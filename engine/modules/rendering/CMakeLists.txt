@@ -11,7 +11,6 @@ endif()
 # Material sources are now excluded: gravitas_material_frontend owns that capability.
 # CPU asset import/loading/cooking implementations are owned by assets targets.
 file(GLOB_RECURSE RENDERING_SOURCES CONFIGURE_DEPENDS
-    "${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/runtime/*.cpp"
@@ -32,7 +31,6 @@ else()
 endif()
 
 target_include_directories(gravitas_rendering PUBLIC
-    "${CMAKE_CURRENT_SOURCE_DIR}/benchmarks"
 
     # Font loader utilities (BitmapFont, BitmapFontLoader, GlyphLayoutEngine)
     "${CMAKE_CURRENT_SOURCE_DIR}/core/fontloader"

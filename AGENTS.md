@@ -27,10 +27,10 @@ relative to the game root. Commands/paths below are relative to this repository.
   and implementation, including any capability-local runtime code.
 - `engine/runtime/`: `GravitasEngine`, startup/platform/loop and coordinated
   execution policy across installed capabilities.
-- `applications/`: validation scenes and benchmark applications. `tools/assetc/`
-  owns the offline C++ cooker; `presets/tooling/` owns maintained launch inputs.
-- `tests/` and `cmake/`: regression coverage and build/dependency enforcement.
-  `external/` is vendor-owned. Assets and GLSL/SPIR-V live under `resources/` and
+- `tools/assetc/` owns the offline C++ cooker; `presets/tooling/` owns maintained
+  launch inputs. `cmake/` holds platform dependency setup. The old test/benchmark
+  suites and validation applications are retired.
+- `external/` is vendor-owned. Assets and GLSL/SPIR-V live under `resources/` and
   `shaders/`; do not change them incidentally during cleanup.
 
 Dependencies point runtime → modules/core and modules → core or another explicit
@@ -38,7 +38,8 @@ capability contract. Core never depends on modules/runtime; modules never depend
 on runtime or an application. Keep concrete feature names/execution recipes out
 of core. Leaf targets own exported include directories. Do not export parent
 source roots, private/test-subject paths or aggregate links to hide an upward edge.
-The existing CMake layer/publication/module checks must remain active.
+Use ordinary CMake PUBLIC/PRIVATE declarations and review API changes. Do not
+restore source-scanning layer checks, permission manifests or generated target graphs.
 
 The public API exposes authored values, capabilities and owned results. Keep GPU
 companions, backend handles, queues/cache registries, command draining, result
@@ -123,40 +124,34 @@ Preserve these cross-feature contracts:
 From the engine repository root, using a compatible existing build tree:
 
 ```sh
-cmake -S . -B build_release -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+cmake -S . -B build_release -DCMAKE_BUILD_TYPE=Release
 cmake --build build_release --parallel
-ctest --test-dir build_release --output-on-failure
 ```
 
-Do not replace an existing build tree's generator/configuration. Run focused tests
-while implementing, then the required complete standalone suite for engine code
-or build-contract changes. Module smoke cases cover supported reduced combinations;
-do not disable checks or remove tests to make cleanup pass. GPU/windowed cases
-require a real suitable environment; a skip is not proof. Inspect screenshots
-for visible rendering/UI changes. For build-performance work compare equal
-configuration/workload, separating clean-build and incremental measurements.
+Do not replace an existing build tree's generator/configuration. Validate engine
+code/build changes through the standalone build and a real consuming application.
+Exercise affected lifecycle, input, rendering and asset paths with repeatable inputs;
+inspect screenshots for visible changes. Keep genuine capability dependency
+conditions (for example tools requiring physics/rendering) in CMake. Reduced builds
+expose available leaf targets; the full facade still requires its complete composition.
+Do not recreate the removed CTest, benchmark or source-scanning suites unless requested.
 
 For documentation-only changes validate links, public signatures, targets,
-examples and command working directories, then `git diff --check`. Build/test only
-for changed executable inputs or unresolved concerns. The consuming application's
-own boundary checks are additional to the engine layer checks.
+examples and command working directories, then `git diff --check`. Build/run for
+changed executable inputs or unresolved concerns. Keep compile/incremental timing
+comparisons meaningful when doing future performance work; no benchmark harness
+is required for ordinary changes.
 
 ## Development tools and generated output
 
-No Python runtime/game logic is present or to be introduced. Retain existing
-Python tooling until its behavior is deliberately replaced:
+The engine builds without Python and contains no first-party Python scripts.
+Do not introduce Python runtime logic, build checkers or per-model exporters.
+Blender's native GLB export supplies models to the C++ importer; preserve source
+assets and report unsupported capabilities explicitly. Vendor GLM's two Conan
+Python recipes remain vendor-owned and are not part of this CMake build.
 
-| File | Responsibility |
-| --- | --- |
-| `applications/GtsPerformanceBenchmarks/compare_reports.py` | Read compatible CPU benchmark JSON, verify schemas/build/work counters and print deltas; no timing pass/fail gate |
-| `applications/GtsPerformanceBenchmarks/tests/test_reports.py` | CTest `performance_harness_reports`: run tiny C++ fixture workloads and verify reports/CLI/failures/deterministic counters |
-| `benchmarks/tools/compare_benchmark_results.py` | Rendering JSON compatibility/counter/timing comparison with configurable warning/failure thresholds; CTest `rendering_benchmark_compare_tool` |
-
-These use standard-library Python and do not implement workloads/rendering. CMake
-discovers Python optionally for engine tooling tests; omitted tests are not a full
-verification run. Vendor GLM's two Conan Python recipes remain vendor-owned.
-
-Keep required CMake, test/tool sources, JSON inputs and assets tracked. Put generated
+Keep required CMake, runtime/tool sources, JSON inputs and assets tracked. Put
 reports, logs, experiments, captures and disposable checks under ignored `build*`
-directories or `screenshots/`. Bytecode caches are ignored; never blanket-ignore
-`.py` or `.json` source extensions. Do not recreate retired audit scripts/history docs.
+directories or `screenshots/`. Bytecode caches remain ignored for vendor/local
+use; never blanket-ignore `.py` or `.json` source extensions. Do not recreate
+retired audit scripts, test/benchmark harnesses or process-history documents.

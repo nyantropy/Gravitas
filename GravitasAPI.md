@@ -106,9 +106,11 @@ GPU state, resource caches or engine command consumers.
 instances and controller contracts; prefer it for application model integration.
 Link the narrow target when only values, authoring or observations are needed.
 Do not obtain a missing header by exporting a source parent or linking an entire
-runtime/tools implementation. An application's own policy may restrict which
-roles consume an otherwise public capability. Engine test-subject access does
-not make an implementation a supported application API.
+runtime/tools implementation. Application code consumes the owning public
+declarations; engine implementation headers are not an application API. CMake
+PUBLIC/PRIVATE dependencies define normal include/link visibility. There is no
+per-file JSON permission catalog or source scanner; review remains necessary for
+deliberate relative/absolute include bypasses.
 
 ## Start an application
 
@@ -585,6 +587,14 @@ atomic filesystem replacement or save-format policy is implied by this API.
 
 ## JSON, assets and cooking
 
+Models can come directly from Blender's native glTF 2.0/GLB exporter. Select the
+intended meshes and armature, include the animation actions you need, and export
+an ordinary `.glb`. Request that file through `requestGtsModel`; the engine's C++
+importer handles hierarchy, materials, skeletons, bindings and clips. No Yune-specific
+Python script or intermediate application exporter is needed. `.blend` remains the
+editable authoring file; use stable clip names matching the application's semantic
+requests. Animated GLB uses the development source-loading route described below.
+
 [GtsJsonParser](engine/core/json/GtsJsonParser.h) parses into owned `GtsJsonValue`
 trees with checked access and serializes them. `parse(source, output, error)`
 returns a boolean; callers own file IO, schema/version validation, defaults and
@@ -611,7 +621,7 @@ From the engine root:
 
 ```sh
 cmake --build build_release --target assetc
-build_release/tools/assetc/assetc import tests/assets/fixtures/canonical-cooking/triangle.obj --output /tmp/gravitas-triangle
+build_release/tools/assetc/assetc import resources/models/cube.obj --output /tmp/gravitas-cube
 ```
 
 `assetc import <source> --output <directory>` supports OBJ/glTF/GLB/image input,
@@ -676,22 +686,23 @@ Keep application rules in the application. Select the owning engine capability,
 include its supported declarations and honor its borrows/identity scope. When a
 needed operation is missing, extend that capability's public contract and paired
 implementation; do not reach through a public type into a private cache/backend.
-Update this reference and meaningful coverage with an API change. A consuming
-project may additionally require explicit source-role/header/target registration.
+Update this reference with an API change and validate the affected behavior in a
+real consuming application. Keep build declarations explicit and simple; no role
+manifest or generated target model is required.
 
-Build and run the standalone engine checks from its root with a compatible tree:
+Build the standalone engine from its root with a compatible tree:
 
 ```sh
-cmake -S . -B build_release -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+cmake -S . -B build_release -DCMAKE_BUILD_TYPE=Release
 cmake --build build_release --parallel
-ctest --test-dir build_release --output-on-failure
 ```
 
-Engine module/publication checks preserve core/module/runtime direction and reduced
-configuration contracts. Tests under `tests/` are executable examples for scenes,
-input, materials/cameras, assets/models, UI, dialogue/VN, requests and tooling.
-The public contract does not grant test-only implementation access to applications.
-Verify real lifecycle/interaction/error paths, not only include visibility.
+Capability options retain their actual dependency conditions; public headers and
+PUBLIC/PRIVATE target dependencies express the normal consumer boundary. The old
+engine tests, benchmark applications and source-scanning build checks are retired.
+A standalone build produces engine libraries and, when enabled, `assetc`; it does
+not launch a demo application. Build/run a consumer to verify lifecycle, interaction,
+asset failures and rendering, rather than treating compilation alone as runtime proof.
 
 This boundary organizes the current engine; it does not promise drop-in binary
 compatibility with another engine. Replacing Gravitas still requires adapting ECS
