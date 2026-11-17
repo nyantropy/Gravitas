@@ -1,7 +1,5 @@
 #pragma once
 
-#include <utility>
-
 #include "UiComposition.h"
 #include "VNDialogueUi.h"
 #include "VNRuntime.h"
@@ -10,53 +8,26 @@ namespace gts::vn
 {
     class VNDialogueComposition : public UiComposition
     {
-    public:
-        VNDialogueComposition(VNDialogueUiConfig inConfig, VNRuntime& inRuntime)
-            : config(std::move(inConfig)),
-              runtime(inRuntime)
-        {
-        }
+        public:
+        VNDialogueComposition(VNDialogueUiConfig           inConfig,
+                              const VNRuntime&             inRuntime,
+                              const VNContinuePromptState& inContinuePrompt);
 
-        void build(UiCompositionContext& context) override
-        {
-            handles = VNDialogueUi::build(context, config);
-        }
+        void build(UiCompositionContext& context) override;
 
-        void update(UiCompositionContext& context) override
-        {
-            VNDialogueUi::sync(context, handles, config, runtime);
-        }
+        void update(UiCompositionContext& context) override;
 
-        void onEvent(UiCompositionContext& context, UiEvent& event) override
-        {
-            if (event.phase != UiEventPhase::Target)
-                return;
+        void onEvent(UiCompositionContext& context, UiEvent& event) override;
 
-            const int choiceIndex = VNDialogueUi::handleChoiceEvent(context, handles, event);
-            if (choiceIndex < 0)
-                return;
+        void destroy(UiCompositionContext& context) override;
 
-            clickedChoiceIndex = choiceIndex;
-            event.consume();
-            event.preventDefault();
-        }
+        int consumeClickedChoiceIndex();
 
-        void destroy(UiCompositionContext& context) override
-        {
-            VNDialogueUi::destroy(context, handles);
-        }
-
-        int consumeClickedChoiceIndex()
-        {
-            const int result = clickedChoiceIndex;
-            clickedChoiceIndex = -1;
-            return result;
-        }
-
-    private:
-        VNDialogueUiConfig config;
-        VNRuntime& runtime;
-        VNDialogueUiHandles handles;
-        int clickedChoiceIndex = -1;
+        private:
+        VNDialogueUiConfig           config;
+        const VNRuntime&             runtime;
+        const VNContinuePromptState& continuePrompt;
+        VNDialogueUiHandles          handles;
+        int                          clickedChoiceIndex = -1;
     };
 } // namespace gts::vn

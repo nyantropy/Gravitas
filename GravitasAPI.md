@@ -39,7 +39,7 @@ flowchart LR
         World[Transform and physics<br/>authored pose, hierarchy, contacts]
         Dialogue[Headless dialogue<br/>graphs, choices and actions]
         Visual[Models, materials and cameras<br/>lights, meshes and particles]
-        UI[Retained UI and VN<br/>compositions, widgets, resources]
+        UI[Retained UI and VN<br/>widgets, resources, keybind prompts]
         Requests[Typed requests and receipts<br/>settings, screenshots, navigation]
         Tools[Tool contracts<br/>labels, observation, camera handoff]
     end
@@ -96,7 +96,7 @@ GPU state, resource caches or engine command consumers.
 | UI font/texture acquisition | `gravitas_rendering_ui_resources` | `IUiResourceProvider.h` |
 | Retained UI values and services | `gravitas_ui` | `UiEvent.h`, `UiLayout.h`, `UiTheme.h`, `UiMountTypes.h`, `UiBindingTypes.h`, `UiControllerContext.h` |
 | Headless dialogue | `gravitas_dialogue` | `DialogueTypes.h`, `DialogueRegistry.h`, `DialogueRuntime.h`, `DialogueSystem.hpp` |
-| VN/frontend adaptation | `gravitas_visualnovel` | `VNRuntime.h`, `VNSystem.hpp`, `VNPresentationProfile.h`, frontend/playback/session components |
+| VN/frontend adaptation | `gravitas_visualnovel` | `VNRuntime.h`, `VNSystem.h`, `VNPresentationProfile.h`, `VNDialogueUi.h`, frontend/playback/session components |
 | Tool metadata/startup observations | `gravitas_tool_contracts` | `ToolEntityLabelComponent.h`, `EngineToolQueries.h`, `ToolCameraHandoff.h`, `ToolLaunchPreset.h` |
 | CPU authoring-manifest IO | `gravitas_tool_asset_manifest` | `AssetManifest.h` |
 | Read-only frame telemetry | `gravitas_profiling` | `GtsFrameStats.h`, `ISceneFrameStats.h` |
@@ -314,6 +314,14 @@ Engine commands run before UI dispatch; application controllers must publish
 semantic gating at the right frame boundary. `IInputSource` is the platform/test
 sampling boundary, not something stored in gameplay snapshots.
 
+[InputBindingDisplay.h](engine/core/input/binding/InputBindingDisplay.h) exposes
+`formatInputTrigger(const InputTrigger&)`, returning an owned display string such
+as `F`, `CTRL+F` or `MOUSE 1`. It shares keyboard names with `InputKeyNames.h` and
+formats modifiers in Ctrl, Shift, Alt, Super order. It does not query bindings,
+choose an action, load defaults or persist settings. Formatting a gamepad trigger
+does not imply input support: the current registry evaluates keyboard and mouse
+buttons only.
+
 ## Transforms, camera and rendering descriptors
 
 Author [TransformComponent](engine/modules/transform/components/TransformComponent.h)
@@ -524,6 +532,76 @@ does not merge the two runtimes or own application business state. Prefer semant
 `VNInteractionLayout` slots; older coordinate profiles remain compatibility inputs.
 Supply `VNExecutionInputs`/runtime profiles from composition so modal entry and
 return restore the intended simulation/controller participation.
+
+### VN continuation prompt
+
+`gravitas_visualnovel` is a compiled feature library. Link it directly for VN
+integration, or obtain it through `GravitasEngine`. It depends on the dialogue,
+rendering/UI and VN execution-contract capabilities; it never depends on the host
+game. `gravitas_dialogue` remains usable without rendering. Include
+[VNSystem.h](engine/modules/narrative/visualnovel/systems/VNSystem.h) for system
+configuration and integration. `VNSystem.hpp` remains a forwarding compatibility
+include.
+
+`VNSystemConfig::runtime.continueAction` names the action to advance dialogue
+(default `engine.ui_primary`). The application registers its bindings and supplies
+the execution selections when adding `VNSystem` to the world's controller systems.
+The system resolves the action's first registered trigger from the live
+`InputBindingRegistry`, using `formatInputTrigger`. Rebinding is reflected on the
+next VN update. The label describes that registered binding, not a guarantee of
+context routing or device availability; no automatic device selection is provided.
+An absent input service, empty action or missing binding uses the unbound caption,
+never a fabricated default key.
+
+| Configuration | Contract |
+| --- | --- |
+| `VNSystemConfig::ui.showContinuePrompt` | Enables the passive prompt; defaults to `true` |
+| `ui.continueCaption` | Text following the binding; defaults to `Continue`; empty shows only the binding |
+| `ui.unboundCaption` | Missing-binding text; defaults to `UNBOUND` |
+| `ui.profile.interactionLayout.continuePromptSlot` | Semantic placement/sizing relative to the dialogue area; select `VNLayoutAuthoringMode::Semantic` |
+| `ui.profile.dialogueSkin.continuePrompt` | Independent panel skin, including its content padding |
+| `ui.profile.dialogueSkin.continueIndicator` | Prompt text color |
+| `ui.profile.dialogueSkin.continueTextScale` | Prompt text scale, default `0.018f` |
+
+The prompt panel is a sibling of the dialogue panel in the VN dialogue layer. Its
+label is inside its own padded content container, outside the dialogue body's
+layout. It has no click handler, pointer capture or navigation entry. Existing
+choice buttons retain their interactions. A content-sized slot grows with the
+binding and caption; margins use normalized surface coordinates, so a negative
+bottom margin places the prompt below the dialogue area's edge. Leave enough
+screen space below the dialogue for that placement.
+
+For example, during scene setup after preparing execution inputs and a font:
+
+```cpp
+gts::vn::VNSystemConfig config;
+config.runtime.continueAction = "example.interact";
+config.ui.font = dialogueFont; // Borrowed; must outlive the mounted UI.
+config.ui.profile.layoutAuthoring = gts::vn::VNLayoutAuthoringMode::Semantic;
+config.ui.profile.interactionLayout.continuePromptSlot = gts::vn::vnOverlaySlot(
+    {UiLayoutUnit::Content, 0.0f},
+    {UiLayoutUnit::Content, 0.0f},
+    UiLayoutAlignment::End,
+    UiLayoutAlignment::End,
+    UiThickness{0.0f, 0.0f, 0.0f, -0.044f});
+world.addControllerSystem<gts::vn::VNSystem>(vnGroup, executionInputs, std::move(config));
+```
+
+The system shows the prompt only for advanceable dialogue after its text has
+finished revealing. Choices, automatic waits, inactive dialogue and interaction
+feedback without progression hide it. This does not change the existing
+progression or typewriter input behavior. In particular, click-anywhere advancement
+is not implemented by this prompt.
+
+Custom hosts using `VNDialogueUi::sync` directly supply an owned
+`VNContinuePromptState`: `available` states whether continuation is accepted, and
+`bindingLabel` contains the formatted live binding (empty uses `unboundCaption`).
+The default state hides the prompt. The UI additionally checks dialogue visibility,
+text completion and absence of choices. `VNDialogueComposition` borrows its runtime
+and prompt state by const reference; both must outlive the mounted composition.
+`VNSystem` owns these values and synchronizes them without retaining input/frame
+services. Use the system for normal integration rather than manipulating its UI
+nodes from gameplay.
 
 ## Typed requests and observed results
 

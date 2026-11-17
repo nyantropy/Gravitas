@@ -87,6 +87,16 @@ Preserve these cross-feature contracts:
 - Tools use public labels/visibility/camera handoff. Selection/gizmos/previews
   remain private. Read-only diagnostics never determine application mechanics.
 
+VN presentation belongs to the compiled `gravitas_visualnovel` target. Use paired
+headers/sources for its UI/system implementation and `VNSystem.h` for integration;
+`VNSystem.hpp` only forwards for compatibility. Keep headless dialogue independent.
+The VN system resolves live bindings with core's `formatInputTrigger` and supplies
+owned prompt presentation values. UI never retains input services or advances
+dialogue itself. Show the passive prompt only after text reveal when continuation
+is available; choices, automatic waits and non-advanceable interaction feedback
+must hide it. Keep prompt placement/skin/captions configurable through the public
+VN API; do not add game action names, assets or settings-file policy to the engine.
+
 ## C++ standards
 
 - Use C++20, four spaces, Allman braces and `.clang-format`. Prefer clear early
