@@ -1,9 +1,8 @@
 #include "GtsModelRenderExtraction.h"
 #include "MaterialRuntimeAccess.h"
 #include "GtsModelResource.h"
-#include <map>
-#include <cmath>
-#include <tuple>
+#include "GtsModelValidationMath.h"
+#include <unordered_map>
 #include <stdexcept>
 
 GtsModelExtractionResult extractModelRenderState(std::shared_ptr<const GtsModelInstance> instance,
@@ -19,16 +18,16 @@ GtsModelExtractionResult extractModelRenderState(std::shared_ptr<const GtsModelI
             throw std::runtime_error("Invalid model instance");
         context = instance->model()->identityPath().string();
         if (!instance->worldMaterialsValid())
-            throw std::runtime_error("Invalid or expired instance materials; clear a destroyed override or rebind after runtime reset");
+            throw std::runtime_error(
+                "Invalid or expired instance materials; clear a destroyed override or rebind after runtime reset");
         if (instance->materials()->scopeToken().lock() != materials.lifetimeToken().lock())
             throw std::runtime_error("Material runtime belongs to another world");
-        const auto& model      = instance->geometry();
+        const auto& model = instance->geometry();
         if (const auto* error = std::get_if<std::string>(&model->authoredNodeTransforms))
             throw std::runtime_error(*error);
         const auto& transforms = std::get<std::vector<glm::mat4>>(model->authoredNodeTransforms);
-        std::map<uint32_t, std::shared_ptr<const GtsSkinPalette>> palettes;
-        std::map<MaterialInstanceHandle, MaterialFrameState, decltype([](auto a, auto b)
-            { return std::tie(a.id, a.generation) < std::tie(b.id, b.generation); })> materialStates;
+        std::unordered_map<uint32_t, std::shared_ptr<const GtsSkinPalette>> palettes;
+        std::unordered_map<MaterialInstanceHandle, MaterialFrameState>      materialStates;
         for (uint32_t index = 0; index < model->occurrences.size(); ++index)
         {
             const auto& occurrence = model->occurrences[index];
@@ -66,11 +65,13 @@ GtsModelExtractionResult extractModelRenderState(std::shared_ptr<const GtsModelI
                 {
                     // Use the ordinary runtime synchronization, including role-specific texture fallbacks.
                     gts::rendering::MaterialRuntimeAccess::synchronizeGpuState(materials, handle, resources);
-                    if (resources && !gts::rendering::MaterialRuntimeAccess::getGpuState(materials, handle))
+                    const auto* gpuState = resources != nullptr
+                                               ? gts::rendering::MaterialRuntimeAccess::getGpuState(materials, handle)
+                                               : nullptr;
+                    if (resources != nullptr && gpuState == nullptr)
                         throw std::runtime_error("Material synchronization produced no runtime state");
-                    auto state = resources ? makeMaterialFrameState(*gts::rendering::MaterialRuntimeAccess::getGpuState(materials, handle))
-                                           : materials.frameState(handle);
-                    found      = materialStates.emplace(handle, state).first;
+                    const auto state = resources ? makeMaterialFrameState(*gpuState) : materials.frameState(handle);
+                    found            = materialStates.emplace(handle, state).first;
                 }
                 GtsModelDraw draw{instance,
                                   index,
@@ -78,10 +79,8 @@ GtsModelExtractionResult extractModelRenderState(std::shared_ptr<const GtsModelI
                                   primitive,
                                   found->second,
                                   skinned ? worldTransform : worldTransform * transforms[occurrence.modelNodeIndex]};
-                for (int column = 0; column < 4; ++column)
-                    for (int row = 0; row < 4; ++row)
-                        if (!std::isfinite(draw.worldFromGeometry[column][row]))
-                            throw std::runtime_error("Non-finite object placement");
+                if (!gts::model::validation_detail::hasFiniteElements(draw.worldFromGeometry))
+                    throw std::runtime_error("Non-finite object placement");
                 if (skinned)
                     result.frame.skinnedDraws.push_back({std::move(draw), *occurrence.skinBindingIndex, palette});
                 else
@@ -96,4 +95,9 @@ GtsModelExtractionResult extractModelRenderState(std::shared_ptr<const GtsModelI
             {GtsModelDiagnosticSeverity::Error, "model.render.extraction", error.what(), context});
     }
     return result;
+}
+
+bool GtsModelExtractionResult::succeeded() const
+{
+    return diagnostics.empty();
 }

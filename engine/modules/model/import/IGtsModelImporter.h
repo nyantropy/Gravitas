@@ -14,7 +14,7 @@ class GtsModelImportResult;
 // parser types and format-specific decisions stop at this boundary
 class IGtsModelImporter
 {
-public:
-    virtual ~IGtsModelImporter() = default;
+    public:
+    virtual ~IGtsModelImporter()                                                                       = default;
     [[nodiscard]] virtual GtsModelImportResult importAsset(const GtsModelImportRequest& request) const = 0;
 };

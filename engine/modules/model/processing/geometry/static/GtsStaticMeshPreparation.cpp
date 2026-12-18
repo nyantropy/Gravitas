@@ -1,30 +1,13 @@
 #include "GtsStaticMeshPreparation.h"
 
-#include <algorithm>
 #include <cstddef>
 #include <limits>
 #include <string>
 #include <utility>
-#include <variant>
 
 #include "GtsPrimitiveGeometryPreparation.h"
 #include "GtsModelAsset.h"
 #include "GtsModelValidation.h"
-
-namespace
-{
-    const std::vector<glm::vec3>& positions(const GtsModelPrimitive& primitive)
-    {
-        const auto found =
-            std::find_if(primitive.attributes.begin(),
-                         primitive.attributes.end(),
-                         [](const auto& attribute)
-                         {
-                             return attribute.semantic == GtsVertexSemantic::Position && attribute.setIndex == 0;
-                         });
-        return std::get<std::vector<glm::vec3>>(found->values);
-    }
-} // namespace
 
 GtsStaticMeshPreparationResult::GtsStaticMeshPreparationResult(std::optional<GtsPreparedStaticMesh> mesh,
                                                                std::vector<GtsModelDiagnostic>      diagnostics)
@@ -34,12 +17,7 @@ GtsStaticMeshPreparationResult::GtsStaticMeshPreparationResult(std::optional<Gts
 
 bool GtsStaticMeshPreparationResult::hasWarnings() const
 {
-    return std::any_of(messages.begin(),
-                       messages.end(),
-                       [](const auto& diagnostic)
-                       {
-                           return diagnostic.severity == GtsModelDiagnosticSeverity::Warning;
-                       });
+    return hasGtsModelDiagnosticSeverity(messages, GtsModelDiagnosticSeverity::Warning);
 }
 
 GtsStaticMeshPreparationResult prepareGtsStaticMesh(const GtsModelMesh& mesh)
@@ -88,7 +66,7 @@ GtsStaticMeshPreparationResult prepareGtsStaticMesh(const GtsModelMesh& mesh)
         }
         if (!valid)
             continue;
-        const size_t vertexCount = positions(primitive).size();
+        const size_t vertexCount = gtsGeometryPreparationDetail::primitivePositions(primitive).size();
         const size_t indexCount  = primitive.indices.empty() ? vertexCount : primitive.indices.size();
         if (vertexCount > maximumCount - totalVertices || indexCount > maximumCount - totalIndices)
         {
@@ -103,12 +81,7 @@ GtsStaticMeshPreparationResult prepareGtsStaticMesh(const GtsModelMesh& mesh)
             totalIndices += indexCount;
         }
     }
-    if (std::any_of(diagnostics.begin(),
-                    diagnostics.end(),
-                    [](const auto& diagnostic)
-                    {
-                        return diagnostic.severity == GtsModelDiagnosticSeverity::Error;
-                    }))
+    if (hasGtsModelDiagnosticSeverity(diagnostics, GtsModelDiagnosticSeverity::Error))
     {
         return {std::nullopt, std::move(diagnostics)};
     }
@@ -120,11 +93,11 @@ GtsStaticMeshPreparationResult prepareGtsStaticMesh(const GtsModelMesh& mesh)
     prepared.primitives.reserve(mesh.primitives.size());
     for (const auto& primitive : mesh.primitives)
     {
-        auto geometry = gtsGeometryPreparationDetail::preparePrimitiveGeometry(primitive);
-        const auto& vertices = geometry.vertices;
-        const auto& indices = geometry.indices;
-        const auto& metadata = geometry.metadata;
-        const auto firstVertex = static_cast<uint32_t>(prepared.vertices.size());
+        auto        geometry    = gtsGeometryPreparationDetail::preparePrimitiveGeometry(primitive);
+        const auto& vertices    = geometry.vertices;
+        const auto& indices     = geometry.indices;
+        const auto& metadata    = geometry.metadata;
+        const auto  firstVertex = static_cast<uint32_t>(prepared.vertices.size());
         prepared.primitives.push_back({static_cast<uint32_t>(prepared.indices.size()),
                                        static_cast<uint32_t>(indices.size()),
                                        primitive.materialIndex,
@@ -141,4 +114,19 @@ GtsStaticMeshPreparationResult prepareGtsStaticMesh(const GtsModelMesh& mesh)
     prepared.metadata.vertexCount = static_cast<uint32_t>(totalVertices);
     prepared.metadata.indexCount  = static_cast<uint32_t>(totalIndices);
     return {std::move(prepared), std::move(diagnostics)};
+}
+
+bool GtsStaticMeshPreparationResult::succeeded() const
+{
+    return preparedMesh.has_value();
+}
+
+const GtsPreparedStaticMesh* GtsStaticMeshPreparationResult::mesh() const
+{
+    return preparedMesh ? &*preparedMesh : nullptr;
+}
+
+const std::vector<GtsModelDiagnostic>& GtsStaticMeshPreparationResult::diagnostics() const
+{
+    return messages;
 }

@@ -12,6 +12,9 @@
 #include "GtsModelValidation.h"
 #include "GtsSkinBinding.h"
 #include "GtsSkinBindingValidation.h"
+#include "GtsModelValidationMath.h"
+
+using gts::model::validation_detail::hasFiniteComponents;
 
 namespace
 {
@@ -27,13 +30,6 @@ namespace
         float    weight;
     };
 
-    template <class Vector> bool finite(const Vector& value)
-    {
-        for (glm::length_t i = 0; i < value.length(); ++i)
-            if (!std::isfinite(value[i]))
-                return false;
-        return true;
-    }
 } // namespace
 
 GtsSkinnedMeshPreparationResult::GtsSkinnedMeshPreparationResult(std::optional<GtsPreparedSkinnedMesh> mesh,
@@ -44,12 +40,7 @@ GtsSkinnedMeshPreparationResult::GtsSkinnedMeshPreparationResult(std::optional<G
 
 bool GtsSkinnedMeshPreparationResult::hasWarnings() const
 {
-    return std::any_of(messages.begin(),
-                       messages.end(),
-                       [](const auto& diagnostic)
-                       {
-                           return diagnostic.severity == GtsModelDiagnosticSeverity::Warning;
-                       });
+    return hasGtsModelDiagnosticSeverity(messages, GtsModelDiagnosticSeverity::Warning);
 }
 
 GtsSkinnedMeshPreparationResult prepareGtsSkinnedMesh(const GtsModelMesh& mesh, const GtsSkinBinding& binding)
@@ -107,12 +98,7 @@ GtsSkinnedMeshPreparationResult prepareGtsSkinnedMesh(const GtsModelMesh& mesh, 
             totalIndices += indexCount;
         }
     }
-    if (std::any_of(diagnostics.begin(),
-                    diagnostics.end(),
-                    [](const auto& diagnostic)
-                    {
-                        return diagnostic.severity == GtsModelDiagnosticSeverity::Error;
-                    }))
+    if (hasGtsModelDiagnosticSeverity(diagnostics, GtsModelDiagnosticSeverity::Error))
         return {std::nullopt, std::move(diagnostics)};
 
     GtsPreparedSkinnedMesh prepared;
@@ -178,8 +164,9 @@ GtsSkinnedMeshPreparationResult prepareGtsSkinnedMesh(const GtsModelMesh& mesh, 
                 vertex.weights[static_cast<glm::length_t>(i)] =
                     static_cast<float>(influences[i].weight / selectedTotal);
             }
-            if (!finite(vertex.pos) || !finite(vertex.normal) || !finite(vertex.tangent) || !finite(vertex.color) ||
-                !finite(vertex.texCoord) || !finite(vertex.weights))
+            if (!hasFiniteComponents(vertex.pos) || !hasFiniteComponents(vertex.normal) ||
+                !hasFiniteComponents(vertex.tangent) || !hasFiniteComponents(vertex.color) ||
+                !hasFiniteComponents(vertex.texCoord) || !hasFiniteComponents(vertex.weights))
             {
                 error("SKINNED_VERTEX_NONFINITE",
                       "Prepared vertex components must be finite.",
@@ -208,4 +195,19 @@ GtsSkinnedMeshPreparationResult prepareGtsSkinnedMesh(const GtsModelMesh& mesh, 
     prepared.metadata.vertexCount = static_cast<uint32_t>(totalVertices);
     prepared.metadata.indexCount  = static_cast<uint32_t>(totalIndices);
     return {std::move(prepared), std::move(diagnostics)};
+}
+
+bool GtsSkinnedMeshPreparationResult::succeeded() const
+{
+    return preparedMesh.has_value();
+}
+
+const GtsPreparedSkinnedMesh* GtsSkinnedMeshPreparationResult::mesh() const
+{
+    return preparedMesh ? &*preparedMesh : nullptr;
+}
+
+const std::vector<GtsModelDiagnostic>& GtsSkinnedMeshPreparationResult::diagnostics() const
+{
+    return messages;
 }

@@ -12,19 +12,10 @@ struct GtsSkinBinding;
 class GtsSkinnedMeshPreparationResult
 {
     public:
-    bool succeeded() const
-    {
-        return preparedMesh.has_value();
-    }
-    const GtsPreparedSkinnedMesh* mesh() const
-    {
-        return preparedMesh ? &*preparedMesh : nullptr;
-    }
-    const std::vector<GtsModelDiagnostic>& diagnostics() const
-    {
-        return messages;
-    }
-    bool hasWarnings() const;
+    bool                                   succeeded() const;
+    const GtsPreparedSkinnedMesh*          mesh() const;
+    const std::vector<GtsModelDiagnostic>& diagnostics() const;
+    bool                                   hasWarnings() const;
 
     private:
     friend GtsSkinnedMeshPreparationResult prepareGtsSkinnedMesh(const GtsModelMesh&, const GtsSkinBinding&);

@@ -27,5 +27,5 @@ namespace gts::obj
     };
 
     bool
-    readSource(const std::filesystem::path& path, SourceData& source, std::vector<GtsModelDiagnostic>& diagnostics);
+    readObjSource(const std::filesystem::path& path, SourceData& source, std::vector<GtsModelDiagnostic>& diagnostics);
 } // namespace gts::obj

@@ -90,6 +90,8 @@ GPU state, resource caches or engine command consumers.
 | Model requests, world occurrences and animation | `gravitas_model_frontend` | `GtsModels.h`, `ModelInstanceComponent.h`, `GtsModelHandle.h`, `GtsModelClipReference.h` |
 | Model request/result values | `gravitas_model_contracts` | `GtsModelRequest.h`, `GtsModelRequestResult.h`, `GtsModelHandle.h`, `GtsModelClipReference.h` |
 | Canonical CPU model data and validation | `gravitas_model_domain`, `gravitas_skeleton_assets`, `gravitas_skin_assets`, `gravitas_animation_assets` | `GtsModelAsset.h`, `GtsModelValidation.h`, skeleton/skin/animation asset and validation headers |
+| CPU model import and geometry preparation | `gravitas_model_import`, `gravitas_obj_importer`, `gravitas_gltf_importer`, `gravitas_static_geometry`, `gravitas_skinned_geometry` | `IGtsModelImporter.h`, `GtsModelImportResult.h`, `GtsObjModelImporter.h`, `GtsGltfModelImporter.h`, static/skinned preparation headers |
+| Static model storage and cooking | `gravitas_model_serialization`, `gravitas_model_cooking` | `ModelAssetTypes.h`, `ModelAssetSerializer.h`, `GtsModelCooker.h` |
 | CPU material authoring | `gravitas_material_frontend` | `MaterialRuntime.h`, `MaterialReferenceHelpers.h`, `MaterialReferenceComponent.h` |
 | Rendering scene authoring | `gravitas_rendering` | `RendererSceneFeature.h`, camera/mesh/light/particle descriptors, `UiSystem.h`, `UiComposition.h`, `UiWidget.h` |
 | Rendering frame observations | `gravitas_rendering_controller_contracts` | `RenderingControllerContext.h` |
@@ -543,6 +545,26 @@ Model skin associations select a skeleton occurrence explicitly; animation track
 evaluation-node indices in their target compatibility contract. Finite-value,
 affine-matrix and unit-quaternion checks are shared private implementation details.
 
+`hasGtsModelDiagnosticSeverity` checks a borrowed diagnostic span for the requested
+severity. Import and preparation results use it for warning/error observations;
+successful results own their products, and product/diagnostic accessors borrow the
+result. `GtsModelImportResult::success` validates the complete bundle before
+publishing it. Warnings retain products; errors discard them. A successful bundle
+may contain associated assets without a primary model, so check `asset()` separately.
+
+Static/skinned preparation consumes validated triangle lists. Both retain authored
+normals while generating missing geometry attributes. Skinned preparation requires
+a binding and reduces more than four positive influences to the strongest four,
+preserving numeric-set/component order for ties before renormalizing. Preparation
+results report reductions and ignored streams through diagnostics. Parser records,
+TinyOBJ adapters and primitive preparation helpers are private to the engine.
+
+Rendering owns model frame extraction. Its compiled extraction operations validate
+instance/material lifetimes and publish an entire instance or diagnostics, without
+evaluating animation. Frame values retain immutable geometry, material observations
+and skin-palette snapshots; they do not retain frame services. Applications author
+instances through the model API rather than invoking extraction themselves.
+
 ## Physics contacts
 
 [installPhysicsFeature](engine/modules/physics/scene/PhysicsSceneFeature.h)
@@ -821,6 +843,20 @@ Cooked-v1 rejects skeletal/animated content instead of losing animation; animate
 source GLB uses the supported development model route until a compatible cooked
 format exists. Complete models preserve hierarchy/material ranges; do not assume
 every source becomes one flattened mesh.
+
+The OBJ/glTF importer implementations expose only their strategy headers; parser
+types and format-specific helpers remain private. OBJ validates source indices and
+color presence before TinyOBJ triangulation. glTF keeps scene pruning, skin
+associations and animation membership at the source boundary. Neither importer
+exposes a partial bundle after failure.
+
+`GtsModelCooker` validates canonical content and cooked-v1 capability separately,
+then prepares and encodes the complete package before publication. A single mesh
+with one identity root may omit `.gmodel`; transformed or hierarchical models keep
+their node transforms and references in that file. `ModelAssetSerializer` preserves
+the existing cooked-v1 encoding and replaces its destination value only on a
+successful read. Cooking failure clears the result's output entries while
+retaining owned diagnostics.
 
 `gravitas_asset_contracts` supplies the shared CPU vertex/geometry values,
 `MaterialInstanceHandle` and `MeshGeometryProcessor.h` operations. Link the target

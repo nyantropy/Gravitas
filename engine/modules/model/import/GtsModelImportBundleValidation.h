@@ -10,10 +10,7 @@ struct GtsModelImportBundleValidationResult
 {
     std::vector<GtsModelDiagnostic> diagnostics;
 
-    bool isValid() const
-    {
-        return diagnostics.empty();
-    }
+    bool isValid() const;
 };
 
 // requires at least one product - all model uses currently share a listed

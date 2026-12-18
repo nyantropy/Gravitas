@@ -11,19 +11,10 @@ struct GtsModelMesh;
 class GtsStaticMeshPreparationResult
 {
     public:
-    bool succeeded() const
-    {
-        return preparedMesh.has_value();
-    }
-    const GtsPreparedStaticMesh* mesh() const
-    {
-        return preparedMesh ? &*preparedMesh : nullptr;
-    }
-    const std::vector<GtsModelDiagnostic>& diagnostics() const
-    {
-        return messages;
-    }
-    bool hasWarnings() const;
+    bool                                   succeeded() const;
+    const GtsPreparedStaticMesh*           mesh() const;
+    const std::vector<GtsModelDiagnostic>& diagnostics() const;
+    bool                                   hasWarnings() const;
 
     private:
     friend GtsStaticMeshPreparationResult prepareGtsStaticMesh(const GtsModelMesh& mesh);

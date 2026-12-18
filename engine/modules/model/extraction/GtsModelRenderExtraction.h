@@ -7,10 +7,7 @@ struct GtsModelExtractionResult
 {
     GtsModelFrameData               frame;
     std::vector<GtsModelDiagnostic> diagnostics;
-    bool                            succeeded() const
-    {
-        return diagnostics.empty();
-    }
+    bool                            succeeded() const;
 };
 
 // All-or-nothing per instance. Does not evaluate animation or realize assets/materials.

@@ -1,5 +1,8 @@
 #pragma once
 #include <array>
+#include <cstdint>
+#include <span>
+#include <string>
 #include <optional>
 #include "GtsImageDecode.h"
 

@@ -107,3 +107,8 @@ GtsModelImportBundleValidationResult validateGtsModelImportBundle(const GtsModel
     }
     return result;
 }
+
+bool GtsModelImportBundleValidationResult::isValid() const
+{
+    return diagnostics.empty();
+}

@@ -6,7 +6,7 @@ target_compile_features(gravitas_model_validation_math PUBLIC cxx_std_20)
 add_subdirectory(skeleton)
 add_subdirectory(animation)
 add_subdirectory(skin)
-add_library(gravitas_model_domain STATIC model/GtsModelValidation.cpp)
+add_library(gravitas_model_domain STATIC model/GtsModelValidation.cpp model/GtsModelDiagnostic.cpp)
 target_link_libraries(gravitas_model_domain PUBLIC gravitas_core gravitas_skin_assets gravitas_animation_assets
     PRIVATE gravitas_model_validation_math)
 target_include_directories(gravitas_model_domain PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/model")

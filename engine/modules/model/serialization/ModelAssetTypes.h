@@ -1,5 +1,10 @@
 #pragma once
 
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "GlmConfig.h"
 #include "AssetTypes.h"
 
 namespace gts::rendering

@@ -1,5 +1,6 @@
 #include "GtsScalarImagePacking.h"
 #include <limits>
+#include <utility>
 bool packGtsScalarImages(const std::array<std::optional<GtsScalarImageChannel>, 4>& channels,
                          GtsDecodedImage&                                           result,
                          std::string*                                               error)
@@ -11,8 +12,8 @@ bool packGtsScalarImages(const std::array<std::optional<GtsScalarImageChannel>, 
             continue;
         const auto& input = *channel;
         if (!input.width || !input.height || input.channel > 3 ||
-            uint64_t(input.width) * input.height > std::numeric_limits<size_t>::max() / 4 ||
-            input.rgba8Pixels.size() != uint64_t(input.width) * input.height * 4)
+            static_cast<uint64_t>(input.width) * input.height > std::numeric_limits<size_t>::max() / 4 ||
+            input.rgba8Pixels.size() != static_cast<uint64_t>(input.width) * input.height * 4)
         {
             if (error)
                 *error = "Invalid scalar image channel";

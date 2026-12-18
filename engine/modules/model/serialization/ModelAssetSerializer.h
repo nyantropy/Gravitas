@@ -1,6 +1,10 @@
 #pragma once
 
-#include "AssetSerializers.h"
+#include <cstdint>
+#include <filesystem>
+#include <string>
+#include <vector>
+
 #include "ModelAssetTypes.h"
 
 namespace gts::rendering

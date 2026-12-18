@@ -1,4 +1,5 @@
 add_library(gravitas_skinned_geometry STATIC GtsSkinnedMeshPreparation.cpp)
-target_link_libraries(gravitas_skinned_geometry PUBLIC gravitas_primitive_geometry gravitas_skin_assets)
+target_link_libraries(gravitas_skinned_geometry PUBLIC gravitas_model_domain gravitas_asset_contracts gravitas_skin_assets
+    PRIVATE gravitas_primitive_geometry gravitas_model_validation_math)
 target_include_directories(gravitas_skinned_geometry PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_features(gravitas_skinned_geometry PUBLIC cxx_std_20)

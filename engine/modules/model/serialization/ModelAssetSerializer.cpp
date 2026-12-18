@@ -1,4 +1,5 @@
 #include "ModelAssetSerializer.h"
+#include "AssetSerializers.h"
 #include "CookedAssetEncoding.h"
 
 #include <limits>

@@ -20,7 +20,7 @@ struct GtsPreparedStaticPrimitive
 struct GtsPreparedStaticMesh
 {
     std::string                             name;
-    std::vector<GtsStaticVertex>                     vertices;
+    std::vector<GtsStaticVertex>            vertices;
     std::vector<uint32_t>                   indices;
     std::vector<GtsPreparedStaticPrimitive> primitives;
 

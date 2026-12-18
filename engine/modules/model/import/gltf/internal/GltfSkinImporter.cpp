@@ -44,7 +44,7 @@ namespace gts::gltf
                                      const std::vector<bool>&                      active,
                                      std::vector<GtsModelDiagnostic>&              diagnostics)
     {
-        const auto& sources = array(data.root.find("skins"), "skins");
+        const auto& sources = readArray(data.root.find("skins"), "skins");
         if (sources.empty())
             return {};
         // the caller has already checked all parent references and cycles
@@ -58,24 +58,24 @@ namespace gts::gltf
         {
             const auto  location = "skins[" + std::to_string(i) + "]";
             const auto& value    = sources[i];
-            object(value, location);
+            requireObject(value, location);
             auto& skin         = skins[i];
-            skin.name          = stringField(value, "name", location);
-            const auto& joints = array(value.find("joints"), location + ".joints");
+            skin.name          = readStringField(value, "name", location);
+            const auto& joints = readArray(value.find("joints"), location + ".joints");
             if (joints.empty())
-                fail("GLTF_SKIN_JOINTS_EMPTY", "Skin requires a nonempty joints list", location);
+                throwDecodeError("GLTF_SKIN_JOINTS_EMPTY", "Skin requires a nonempty joints list", location);
             std::set<uint32_t>      unique;
             std::optional<uint32_t> treeRoot;
             for (size_t slot = 0; slot < joints.size(); ++slot)
             {
                 const auto jointLocation = location + ".joints[" + std::to_string(slot) + "]";
-                auto       node          = integer(joints[slot], jointLocation);
+                auto       node          = readUnsignedInteger(joints[slot], jointLocation);
                 if (node >= model.nodes.size())
-                    fail("GLTF_SKIN_JOINT_REFERENCE",
-                         "Joint slot references invalid source node " + std::to_string(node),
-                         jointLocation);
+                    throwDecodeError("GLTF_SKIN_JOINT_REFERENCE",
+                                     "Joint slot references invalid source node " + std::to_string(node),
+                                     jointLocation);
                 if (!unique.insert(node).second)
-                    fail("GLTF_SKIN_JOINT_DUPLICATE", "Source skin joints must be unique", jointLocation);
+                    throwDecodeError("GLTF_SKIN_JOINT_DUPLICATE", "Source skin joints must be unique", jointLocation);
                 skin.joints.push_back(node);
                 while (true)
                 {
@@ -85,52 +85,53 @@ namespace gts::gltf
                     node = parents[node];
                 }
                 if (treeRoot && *treeRoot != node)
-                    fail("GLTF_SKIN_ROOT", "Skin joints must share a common source ancestor", location);
+                    throwDecodeError("GLTF_SKIN_ROOT", "Skin joints must share a common source ancestor", location);
                 treeRoot = node;
             }
             if (value.find("skeleton"))
             {
-                skin.root = uintField(value, "skeleton", location);
+                skin.root = readUnsignedField(value, "skeleton", location);
                 if (*skin.root >= model.nodes.size())
-                    fail("GLTF_SKIN_ROOT", "Invalid skeleton root node", location + ".skeleton");
+                    throwDecodeError("GLTF_SKIN_ROOT", "Invalid skeleton root node", location + ".skeleton");
                 for (auto joint : skin.joints)
                 {
                     while (joint != *skin.root && parents[joint] != UINT32_MAX)
                         joint = parents[joint];
                     if (joint != *skin.root)
-                        fail("GLTF_SKIN_ROOT",
-                             "Declared skeleton root must be an ancestor of every joint",
-                             location + ".skeleton");
+                        throwDecodeError("GLTF_SKIN_ROOT",
+                                         "Declared skeleton root must be an ancestor of every joint",
+                                         location + ".skeleton");
                 }
             }
             skin.inverseBinds.assign(skin.joints.size(), glm::mat4(1));
             if (value.find("inverseBindMatrices"))
             {
-                const auto index = uintField(value, "inverseBindMatrices", location);
+                const auto index = readUnsignedField(value, "inverseBindMatrices", location);
                 const auto accessorLocation =
                     location + ".inverseBindMatrices.accessors[" + std::to_string(index) + "]";
-                const auto& accessor = data.accessor(index);
+                const auto& accessor = data.requireAccessor(index);
                 if (accessor.type != "MAT4" || accessor.componentType != 5126 || accessor.normalized ||
                     data.views[accessor.view].stride || accessor.count < skin.joints.size())
-                    fail("GLTF_SKIN_INVERSE_BIND_TYPE",
-                         "Inverse binds require tightly packed MAT4 FLOAT data with at least one matrix per joint",
-                         accessorLocation);
+                    throwDecodeError(
+                        "GLTF_SKIN_INVERSE_BIND_TYPE",
+                        "Inverse binds require tightly packed MAT4 FLOAT data with at least one matrix per joint",
+                        accessorLocation);
                 for (size_t slot = 0; slot < skin.joints.size(); ++slot)
                 {
                     auto& matrix = skin.inverseBinds[slot];
                     for (size_t column = 0; column < 4; ++column)
                         for (size_t row = 0; row < 4; ++row)
                         {
-                            matrix[column][row] = data.floatComponent(accessor, slot, column * 4 + row);
+                            matrix[column][row] = data.readFloatComponent(accessor, slot, column * 4 + row);
                             if (!std::isfinite(matrix[column][row]))
-                                fail("GLTF_SKIN_INVERSE_BIND_VALUE",
-                                     "Inverse bind contains nonfinite data",
-                                     accessorLocation + "[" + std::to_string(slot) + "]");
+                                throwDecodeError("GLTF_SKIN_INVERSE_BIND_VALUE",
+                                                 "Inverse bind contains nonfinite data",
+                                                 accessorLocation + "[" + std::to_string(slot) + "]");
                         }
                     if (matrix[0][3] != 0 || matrix[1][3] != 0 || matrix[2][3] != 0 || matrix[3][3] != 1)
-                        fail("GLTF_SKIN_INVERSE_BIND_VALUE",
-                             "Inverse bind must have affine bottom row [0,0,0,1]",
-                             accessorLocation + "[" + std::to_string(slot) + "]");
+                        throwDecodeError("GLTF_SKIN_INVERSE_BIND_VALUE",
+                                         "Inverse bind must have affine bottom row [0,0,0,1]",
+                                         accessorLocation + "[" + std::to_string(slot) + "]");
                 }
             }
         }
@@ -142,17 +143,18 @@ namespace gts::gltf
             skin.used  = true;
             for (auto required : skin.requiredNodes)
                 if (!active[required])
-                    fail("GLTF_SKIN_SCENE",
-                         "Selected skin's joint hierarchy must belong to the selected scene; required node " +
-                             std::to_string(required) + " is outside it",
-                         "nodes[" + std::to_string(node) + "].skin[" + std::to_string(nodeSkins[node]) + "]");
+                    throwDecodeError(
+                        "GLTF_SKIN_SCENE",
+                        "Selected skin's joint hierarchy must belong to the selected scene; required node " +
+                            std::to_string(required) + " is outside it",
+                        "nodes[" + std::to_string(node) + "].skin[" + std::to_string(nodeSkins[node]) + "]");
         }
 
         // merge overlapping joint sets, identical closures, or explicitly shared
         // rig roots - merely sharing a scene ancestor is not evidence of one rig
         std::vector<size_t> groups(skins.size());
         std::iota(groups.begin(), groups.end(), size_t{0});
-        auto group = [&](size_t i)
+        const auto group = [&](size_t i)
         {
             while (groups[i] != i)
                 i = groups[i];
@@ -214,9 +216,9 @@ namespace gts::gltf
                 pending.push_back(children[i - 1]);
             }
         }
-        GltfSkinImportResult                                 result;
-        std::map<size_t, uint32_t>                           groupUses;
-        std::map<size_t, std::map<uint32_t, uint32_t>>       nodeMappings;
+        GltfSkinImportResult                           result;
+        std::map<size_t, uint32_t>                     groupUses;
+        std::map<size_t, std::map<uint32_t, uint32_t>> nodeMappings;
         for (const auto& [rig, required] : requiredByGroup)
         {
             GtsSkeletonAsset skeleton;
@@ -242,9 +244,9 @@ namespace gts::gltf
             if (!compatibility.succeeded())
             {
                 const auto& error = compatibility.diagnostics().front();
-                fail("GLTF_SKIN_SKELETON_INVALID",
-                     error.code + ": " + error.message,
-                     "skins[" + std::to_string(rig) + "]." + error.location);
+                throwDecodeError("GLTF_SKIN_SKELETON_INVALID",
+                                 error.code + ": " + error.message,
+                                 "skins[" + std::to_string(rig) + "]." + error.location);
             }
             use.skeleton = std::make_shared<const GtsSkeletonAsset>(std::move(skeleton));
             result.skeletons.push_back(use.skeleton);

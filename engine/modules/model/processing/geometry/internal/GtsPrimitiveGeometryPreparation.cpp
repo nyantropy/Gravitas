@@ -9,7 +9,8 @@
 namespace
 {
     template <class T>
-    void copyStream(const GtsVertexAttribute& attribute, std::vector<GtsStaticVertex>& vertices, T GtsStaticVertex::* member)
+    void
+    copyStream(const GtsVertexAttribute& attribute, std::vector<GtsStaticVertex>& vertices, T GtsStaticVertex::* member)
     {
         const auto& values = std::get<std::vector<T>>(attribute.values);
         for (size_t i = 0; i < vertices.size(); ++i)
@@ -18,25 +19,26 @@ namespace
         }
     }
 
-    const std::vector<glm::vec3>& positions(const GtsModelPrimitive& primitive)
-    {
-        const auto found =
-            std::find_if(primitive.attributes.begin(),
-                         primitive.attributes.end(),
-                         [](const auto& attribute)
-                         {
-                             return attribute.semantic == GtsVertexSemantic::Position && attribute.setIndex == 0;
-                         });
-        return std::get<std::vector<glm::vec3>>(found->values);
-    }
 } // namespace
+
+const std::vector<glm::vec3>& gtsGeometryPreparationDetail::primitivePositions(const GtsModelPrimitive& primitive)
+{
+    const auto found =
+        std::find_if(primitive.attributes.begin(),
+                     primitive.attributes.end(),
+                     [](const auto& attribute)
+                     {
+                         return attribute.semantic == GtsVertexSemantic::Position && attribute.setIndex == 0;
+                     });
+    return std::get<std::vector<glm::vec3>>(found->values);
+}
 
 gtsGeometryPreparationDetail::PrimitiveGeometry
 gtsGeometryPreparationDetail::preparePrimitiveGeometry(const GtsModelPrimitive& primitive)
 {
     PrimitiveGeometry prepared;
     auto&             vertices = prepared.vertices;
-    vertices.resize(positions(primitive).size());
+    vertices.resize(primitivePositions(primitive).size());
     auto& indices = prepared.indices;
     indices       = primitive.indices;
     if (indices.empty())

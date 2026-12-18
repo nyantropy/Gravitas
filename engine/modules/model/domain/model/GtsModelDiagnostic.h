@@ -1,5 +1,6 @@
 #pragma once
 
+#include <span>
 #include <string>
 
 // we can emit warnings or errors
@@ -18,3 +19,6 @@ struct GtsModelDiagnostic
     // canonical location (e.g. meshes[0].primitives[1]) or importer source location
     std::string location;
 };
+
+bool hasGtsModelDiagnosticSeverity(std::span<const GtsModelDiagnostic> diagnostics,
+                                   GtsModelDiagnosticSeverity severity);

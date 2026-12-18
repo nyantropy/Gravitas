@@ -2,15 +2,10 @@
 #include "GtsModelCooker.h"
 
 #include <algorithm>
-#include <atomic>
+#include <array>
 #include <cctype>
-#include <chrono>
-#include <fstream>
-#include <map>
-#include <memory>
 #include <optional>
 #include <set>
-#include <system_error>
 #include <utility>
 
 #include "AssetSerializers.h"
@@ -29,19 +24,21 @@
 namespace gts::rendering
 {
     using namespace cooking_detail;
-    void addModelDependencies(ModelAssetData& model)
-    {
-        for (const AssetReference& mesh : model.meshes)
-            addUniqueReference(model.dependencies, mesh);
-        for (const AssetReference& material : model.materials)
-            addUniqueReference(model.dependencies, material);
-    }
 
-    // Storage capability policy is separate from canonical-domain validity.
-    static void validateCookedV1ModelSupport(const GtsModelAsset&         model,
-                                             GtsModelCookResult&          result,
-                                             const std::filesystem::path& sourcePath)
+    GtsModelCookResult GtsModelCooker::cookModelAsset(const GtsModelAsset&         model,
+                                                      const std::filesystem::path& sourcePath,
+                                                      const GtsModelCookerOptions& options)
     {
+        GtsModelCookResult result;
+        const auto         validation = validateGtsModelAsset(model);
+        for (const auto& diagnostic : validation.diagnostics)
+            addCookDiagnostic(result,
+                              AssetDiagnosticSeverity::Error,
+                              diagnostic.code,
+                              diagnostic.location + ": " + diagnostic.message,
+                              sourcePath);
+
+        // Storage capability policy is separate from canonical-domain validity.
         if (!model.skinBindings.empty() || !model.skeletonUses.empty())
             addCookDiagnostic(result,
                               AssetDiagnosticSeverity::Error,
@@ -66,7 +63,7 @@ namespace gts::rendering
                               "This cooking target requires model geometry",
                               sourcePath);
         // v1 has only UV0; reject image bindings that preparation cannot realize.
-        auto checkBinding = [&](const GtsModelImageBinding& binding)
+        const auto checkBinding = [&](const GtsModelImageBinding& binding)
         {
             if (binding.texCoordSet != 0)
                 addCookDiagnostic(result,
@@ -85,23 +82,12 @@ namespace gts::rendering
                 if (binding)
                     checkBinding(binding->image);
         }
-    }
 
-    static GtsModelCookResult planModelAsset(const GtsModelAsset&         model,
-                                             const std::filesystem::path& sourcePath,
-                                             const GtsModelCookerOptions& options)
-    {
-        GtsModelCookResult result;
-        const auto         validation = validateGtsModelAsset(model);
-        for (const auto& diagnostic : validation.diagnostics)
-            addCookDiagnostic(result,
-                              AssetDiagnosticSeverity::Error,
-                              diagnostic.code,
-                              diagnostic.location + ": " + diagnostic.message,
-                              sourcePath);
-        validateCookedV1ModelSupport(model, result, sourcePath);
         if (result.hasErrors())
+        {
+            result.outputs.clear();
             return result;
+        }
 
         // Only the genuinely single, identity-root representation can omit a model file.
         const bool flat = model.meshes.size() == 1 && model.nodes.size() == 1 && model.nodes[0].meshIndex == 0 &&
@@ -118,7 +104,10 @@ namespace gts::rendering
                     "mesh[" + std::to_string(meshIndex) + "] " + diagnostic.location + ": " + diagnostic.message,
                     sourcePath);
             if (!prepared.succeeded())
+            {
+                result.outputs.clear();
                 return result;
+            }
             const auto&   geometry = *prepared.mesh();
             MeshAssetData mesh;
             mesh.debugName         = model.meshes[meshIndex].name;
@@ -166,7 +155,7 @@ namespace gts::rendering
         const auto       sourceStem      = sanitizedName(sourcePath.stem().string(), "asset");
         TextureCookCache cache(outputDirectory, sourceStem, options, result);
         // Reuse the existing image decoder/mip machinery, never legacy model DTOs.
-        auto imageInput = [&](uint32_t index)
+        const auto textureInputForImage = [&](uint32_t index)
         {
             const auto&      image = model.images[index];
             TextureCookInput texture;
@@ -185,20 +174,20 @@ namespace gts::rendering
             }
             return texture;
         };
-        auto cookImage =
+        const auto cookTextureBinding =
             [&](const std::optional<GtsModelImageBinding>& binding, MaterialTextureRole role, const std::string& name)
         {
             if (!binding)
                 return AssetReference{};
-            return cache.cookTexture(imageInput(binding->imageIndex),
+            return cache.cookTexture(textureInputForImage(binding->imageIndex),
                                      cookRoleForMaterialRole(role),
                                      materialRoleSuffix(role),
                                      name,
                                      sourcePath);
         };
-        auto decode = [&](const GtsModelScalarImageBinding& binding) -> std::optional<TextureCookInput>
+        const auto decodeScalarImage = [&](const GtsModelScalarImageBinding& binding) -> std::optional<TextureCookInput>
         {
-            auto        texture = imageInput(binding.image.imageIndex);
+            auto        texture = textureInputForImage(binding.image.imageIndex);
             std::string error;
             const bool  loaded = decodeTextureInput(texture, &error);
             if (!loaded)
@@ -212,26 +201,27 @@ namespace gts::rendering
             }
             return texture;
         };
-        auto scalarKey = [](const std::optional<GtsModelScalarImageBinding>& binding)
+        const auto scalarTextureIdentityPart = [](const std::optional<GtsModelScalarImageBinding>& binding)
         {
             return binding ? std::to_string(binding->image.imageIndex) + "_" +
                                  std::to_string(static_cast<int>(binding->channel))
                            : "none";
         };
-        auto cookScalars = [&](const std::optional<GtsModelScalarImageBinding>& first,
-                               const std::optional<GtsModelScalarImageBinding>& second,
-                               bool                                             metallicRoughness,
-                               const std::string&                               name)
+        const auto cookPackedScalarTexture = [&](const std::optional<GtsModelScalarImageBinding>& first,
+                                                 const std::optional<GtsModelScalarImageBinding>& second,
+                                                 bool                                             metallicRoughness,
+                                                 const std::string&                               name)
         {
             if (!first && !second)
                 return AssetReference{};
             const auto role =
                 metallicRoughness ? TextureCookRole::MetallicRoughness : TextureCookRole::AmbientOcclusion;
-            const auto identity = "scalar:" + scalarKey(first) + ":" + scalarKey(second);
+            const auto identity =
+                "scalar:" + scalarTextureIdentityPart(first) + ":" + scalarTextureIdentityPart(second);
             if (const auto* cached = cache.findTexture(identity, role))
                 return *cached;
-            const auto a = first ? decode(*first) : std::nullopt;
-            const auto b = second ? decode(*second) : std::nullopt;
+            const auto a = first ? decodeScalarImage(*first) : std::nullopt;
+            const auto b = second ? decodeScalarImage(*second) : std::nullopt;
             if ((first && !a) || (second && !b))
                 return AssetReference{};
             if (a && b && (a->width != b->width || a->height != b->height))
@@ -282,7 +272,7 @@ namespace gts::rendering
 
         std::vector<AssetReference> materialReferences;
         std::set<std::string>       materialNames;
-        auto                        cookMaterial = [&](const GtsModelMaterial& imported, bool isDefault)
+        const auto                  cookMaterialAsset = [&](const GtsModelMaterial& imported, bool isDefault)
         {
             std::string name = sanitizedName(imported.name, "material_" + std::to_string(materialReferences.size()));
             const auto  baseName = name;
@@ -318,18 +308,20 @@ namespace gts::rendering
             material.vertexColorOnly         = options.vertexColorOnly;
             material.shaderFamily =
                 options.vertexColorOnly ? MaterialShaderFamily::Unlit : MaterialShaderFamily::StandardSurface;
-            material.baseColorTexture = cookImage(imported.baseColorImage, MaterialTextureRole::BaseColor, name);
+            material.baseColorTexture =
+                cookTextureBinding(imported.baseColorImage, MaterialTextureRole::BaseColor, name);
             if (isDefault && !options.baseColorTextureOverride.empty())
                 material.baseColorTexture = cache.cookTexture(textureInputForPath(options.baseColorTextureOverride),
                                                               TextureCookRole::BaseColor,
                                                               "",
                                                               name,
                                                               sourcePath);
-            material.normalTexture   = cookImage(imported.normalImage, MaterialTextureRole::Normal, name);
-            material.emissiveTexture = cookImage(imported.emissiveImage, MaterialTextureRole::Emissive, name);
+            material.normalTexture   = cookTextureBinding(imported.normalImage, MaterialTextureRole::Normal, name);
+            material.emissiveTexture = cookTextureBinding(imported.emissiveImage, MaterialTextureRole::Emissive, name);
             material.metallicRoughnessTexture =
-                cookScalars(imported.metallicImage, imported.roughnessImage, true, name);
-            material.ambientOcclusionTexture = cookScalars(imported.ambientOcclusionImage, std::nullopt, false, name);
+                cookPackedScalarTexture(imported.metallicImage, imported.roughnessImage, true, name);
+            material.ambientOcclusionTexture =
+                cookPackedScalarTexture(imported.ambientOcclusionImage, std::nullopt, false, name);
             addMaterialTextureDependencies(material);
             if (material.baseColorTexture.empty())
                 addCookDiagnostic(result,
@@ -343,7 +335,7 @@ namespace gts::rendering
             return reference;
         };
         for (const auto& material : model.materials)
-            cookMaterial(material, false);
+            cookMaterialAsset(material, false);
         bool unassigned = model.materials.empty();
         for (const auto& sourceMesh : model.meshes)
             for (const auto& primitive : sourceMesh.primitives)
@@ -355,7 +347,7 @@ namespace gts::rendering
             material.name = options.vertexColorOnly ? "vertex_color" : "default";
             if (!model.materials.empty())
                 material.name += "_unassigned";
-            defaultMaterial = cookMaterial(material, true);
+            defaultMaterial = cookMaterialAsset(material, true);
             addCookDiagnostic(result,
                               AssetDiagnosticSeverity::Warning,
                               "ASSET_COOK_DEFAULT_MATERIAL",
@@ -363,7 +355,10 @@ namespace gts::rendering
                               sourcePath);
         }
         if (result.hasErrors())
+        {
+            result.outputs.clear();
             return result;
+        }
 
         std::vector<AssetReference> meshReferences;
         std::set<std::string>       meshNames;
@@ -411,63 +406,54 @@ namespace gts::rendering
                 for (const auto child : node.children)
                     cooked.nodes[child].parentIndex = static_cast<int32_t>(i);
             }
-            addModelDependencies(cooked);
+            for (const AssetReference& mesh : cooked.meshes)
+                addUniqueReference(cooked.dependencies, mesh);
+            for (const AssetReference& material : cooked.materials)
+                addUniqueReference(cooked.dependencies, material);
             result.models.push_back(std::move(cooked));
             result.outputs.push_back({CookedAssetOutputType::Model, path, reference});
         }
-        return result;
-    }
 
-    // Encode the complete plan before touching the destination. Publish the model entry last.
-    // Stage in the destination filesystem; roll back replacements on reported I/O failure.
-    // This protects a package from ordinary failures, not concurrent writers or process crashes.
-    static void publishCookedPackage(GtsModelCookResult& result, const std::filesystem::path& sourcePath)
-    {
-        if (result.hasErrors())
-        {
-            result.outputs.clear();
-            return;
-        }
+        // Encode the complete plan before touching the destination. Publish the model entry last.
+        // Stage in the destination filesystem; roll back replacements on reported I/O failure.
+        // This protects a package from ordinary failures, not concurrent writers or process crashes.
         std::vector<std::vector<uint8_t>> bytes(result.outputs.size());
-        size_t                            mesh = 0, material = 0, texture = 0, model = 0;
+        size_t                            meshOutputIndex     = 0;
+        size_t                            materialOutputIndex = 0;
+        size_t                            textureOutputIndex  = 0;
+        size_t                            modelOutputIndex    = 0;
         for (size_t i = 0; i < result.outputs.size(); ++i)
         {
             std::string error;
-            bool        ok = false;
+            bool        serialized = false;
             switch (result.outputs[i].type)
             {
             case CookedAssetOutputType::Mesh:
-                ok = MeshAssetSerializer::serialize(result.meshes[mesh++], bytes[i], &error);
+                serialized = MeshAssetSerializer::serialize(result.meshes[meshOutputIndex++], bytes[i], &error);
                 break;
             case CookedAssetOutputType::Material:
-                ok = MaterialAssetSerializer::serialize(result.materials[material++], bytes[i], &error);
+                serialized =
+                    MaterialAssetSerializer::serialize(result.materials[materialOutputIndex++], bytes[i], &error);
                 break;
             case CookedAssetOutputType::Texture:
-                ok = TextureAssetSerializer::serialize(result.textures[texture++], bytes[i], &error);
+                serialized = TextureAssetSerializer::serialize(result.textures[textureOutputIndex++], bytes[i], &error);
                 break;
             case CookedAssetOutputType::Model:
-                ok = ModelAssetSerializer::serialize(result.models[model++], bytes[i], &error);
+                serialized = ModelAssetSerializer::serialize(result.models[modelOutputIndex++], bytes[i], &error);
                 break;
             default:
                 break;
             }
-            if (!ok)
+            if (!serialized)
             {
                 addCookDiagnostic(
                     result, AssetDiagnosticSeverity::Error, "ASSET_COOK_SERIALIZATION", error, sourcePath);
                 result.outputs.clear();
-                return;
+                return result;
             }
         }
         publishCookedFiles(result, sourcePath, bytes);
-    }
 
-    GtsModelCookResult GtsModelCooker::cookModelAsset(const GtsModelAsset&         model,
-                                                      const std::filesystem::path& sourcePath,
-                                                      const GtsModelCookerOptions& options)
-    {
-        auto result = planModelAsset(model, sourcePath, options);
-        publishCookedPackage(result, sourcePath);
         return result;
     }
 
@@ -491,8 +477,7 @@ namespace gts::rendering
                               sourcePath);
         if (result.hasErrors())
             return result;
-        result = cookModelAsset(*bundle.model, sourcePath, options);
-        return result;
+        return cookModelAsset(*bundle.model, sourcePath, options);
     }
 
     GtsModelCookResult GtsModelCooker::cookSourceAsset(const std::filesystem::path& sourcePath,
@@ -509,12 +494,10 @@ namespace gts::rendering
         if (options.explicitImporter == "obj" || options.explicitImporter == "gltf" ||
             (options.explicitImporter.empty() && (extension == ".obj" || extension == ".gltf" || extension == ".glb")))
         {
-            std::unique_ptr<IGtsModelImporter> importer;
-            if (options.explicitImporter == "obj" || (options.explicitImporter.empty() && extension == ".obj"))
-                importer = std::make_unique<GtsObjModelImporter>();
-            else
-                importer = std::make_unique<GtsGltfModelImporter>();
-            const auto         imported = importer->importAsset({sourcePath});
+            const bool useObj =
+                options.explicitImporter == "obj" || (options.explicitImporter.empty() && extension == ".obj");
+            const auto         imported = useObj ? GtsObjModelImporter{}.importAsset({sourcePath})
+                                                 : GtsGltfModelImporter{}.importAsset({sourcePath});
             GtsModelCookResult result;
             if (imported.succeeded())
                 result = cookModelBundle(*imported.bundle(), sourcePath, options);
