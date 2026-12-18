@@ -8,7 +8,7 @@
 
 struct InputBindingDocument
 {
-    int version = 1;
+    int                       version = 1;
     std::vector<InputBinding> bindings;
 };
 
@@ -16,6 +16,6 @@ std::optional<InputBindingDocument> parseInputBindingDocument(const std::string&
 std::string serializeInputBindingDocument(const std::vector<InputBinding>& bindings, int version = 1);
 
 bool loadInputBindingDocumentFromFile(const std::string& path, InputBindingDocument& document);
-bool saveInputBindingDocumentToFile(const std::string& path,
+bool saveInputBindingDocumentToFile(const std::string&               path,
                                     const std::vector<InputBinding>& bindings,
-                                    int version = 1);
+                                    int                              version = 1);

@@ -345,6 +345,24 @@ Engine commands run before UI dispatch; application controllers must publish
 semantic gating at the right frame boundary. `IInputSource` is the platform/test
 sampling boundary, not something stored in gameplay snapshots.
 
+Raw-input contracts use [IInputSource.h](engine/core/input/source/IInputSource.h),
+[InputManager.h](engine/core/input/raw/InputManager.h),
+[InputWriter.h](engine/core/input/raw/InputWriter.h),
+[InputSnapshot.h](engine/core/input/snapshot/InputSnapshot.h) and
+[GtsKeyTranslator.h](engine/core/input/raw/GtsKeyTranslator.h), linked through
+`gravitas_core`. `InputWriter` borrows its manager; snapshots borrow their input
+source for the current frame and do not copy device state. Raw press/release flags
+latch every transition until `beginFrame()` clears them, so a press and release
+within one frame can both be observed. The action registry separately retains
+simulation edges until a fixed tick consumes them.
+
+`InputBinding.h` owns binding/trigger values, modifier operators and
+`hasModifier(value, flag)`. Input values, raw sampling and routing have paired
+implementations; applications continue to own defaults and persistence policy.
+`InputBindingSerializer.h` parses/serializes binding documents and provides generic
+file helpers. A failed load preserves its output document; save reports stream
+write/close failures. Version acceptance and migration belong to the application.
+
 [InputBindingDisplay.h](engine/core/input/binding/InputBindingDisplay.h) exposes
 `formatInputTrigger(const InputTrigger&)`, returning an owned display string such
 as `F`, `CTRL+F` or `MOUSE 1`. It shares keyboard names with `InputKeyNames.h` and

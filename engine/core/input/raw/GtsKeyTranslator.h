@@ -7,7 +7,7 @@
 // virtual-key codes — so that translation is layout-independent.
 class GtsKeyTranslator
 {
-public:
+    public:
     virtual ~GtsKeyTranslator() = default;
 
     // Converts a platform scancode (as supplied by the OS key callback) to a GtsKey.

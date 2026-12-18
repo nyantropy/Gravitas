@@ -3,7 +3,7 @@
 #include <array>
 #include <GLFW/glfw3.h>
 
-#include "GtsKeyTranslator.hpp"
+#include "GtsKeyTranslator.h"
 
 // GLFW-specific scancode translator.
 //

@@ -10,7 +10,7 @@
 #include "OutputWindowConfig.h"
 #include "GraphicsMonitorInfo.h"
 #include "GtsKeyEvent.h"
-#include "GtsKeyTranslator.hpp"
+#include "GtsKeyTranslator.h"
 
 class OutputWindow
 {

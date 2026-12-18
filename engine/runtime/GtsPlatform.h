@@ -9,7 +9,9 @@
 #include "SubscriptionToken.h"
 #include "GraphicsBackendRegistry.h"
 #include "IGtsGraphicsModule.hpp"
-#include "InputWriter.hpp"
+#include "InputWriter.h"
+#include "InputManager.h"
+#include "GtsKeyEvent.h"
 #include "InputBindingRegistry.h"
 
 // Owns all OS-facing engine subsystems: graphics, windowing, and input.
@@ -28,6 +30,7 @@ class GtsPlatform
         }
 
         // Snapshot previous frame, poll OS events, then derive action states.
+        // Raw callbacks latch edges; beginFrame clears the previous frame's edges.
         void beginFrame()
         {
             inputWriter.beginFrame();

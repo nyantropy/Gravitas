@@ -3,107 +3,45 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <cstring>
+#include <functional>
 #include <limits>
+#include <unordered_set>
 
 #include "GtsKey.h"
 
 namespace
 {
-    template<typename T>
-    void hashCombine(size_t& seed, const T& value)
+    template <typename T> void hashCombine(size_t& seed, const T& value)
     {
         seed ^= std::hash<T>{}(value) + 0x9e3779b9u + (seed << 6u) + (seed >> 2u);
-    }
-
-    bool isModifierKey(GtsKey key)
-    {
-        switch (key)
-        {
-            case GtsKey::LeftShift:
-            case GtsKey::RightShift:
-            case GtsKey::LeftCtrl:
-            case GtsKey::RightCtrl:
-            case GtsKey::LeftAlt:
-            case GtsKey::RightAlt:
-            case GtsKey::LeftSuper:
-            case GtsKey::RightSuper:
-                return true;
-            default:
-                return false;
-        }
     }
 
     ModifierFlags modifierFlagForKey(GtsKey key)
     {
         switch (key)
         {
-            case GtsKey::LeftShift:
-            case GtsKey::RightShift:
-                return ModifierFlags::Shift;
-            case GtsKey::LeftCtrl:
-            case GtsKey::RightCtrl:
-                return ModifierFlags::Ctrl;
-            case GtsKey::LeftAlt:
-            case GtsKey::RightAlt:
-                return ModifierFlags::Alt;
-            case GtsKey::LeftSuper:
-            case GtsKey::RightSuper:
-                return ModifierFlags::Super;
-            default:
-                return ModifierFlags::None;
+        case GtsKey::LeftShift:
+        case GtsKey::RightShift:
+            return ModifierFlags::Shift;
+        case GtsKey::LeftCtrl:
+        case GtsKey::RightCtrl:
+            return ModifierFlags::Ctrl;
+        case GtsKey::LeftAlt:
+        case GtsKey::RightAlt:
+            return ModifierFlags::Alt;
+        case GtsKey::LeftSuper:
+        case GtsKey::RightSuper:
+            return ModifierFlags::Super;
+        default:
+            return ModifierFlags::None;
         }
     }
-}
-
-bool InputTrigger::operator==(const InputTrigger& other) const
-{
-    return type == other.type
-        && code == other.code
-        && modifiers == other.modifiers
-        && axisIndex == other.axisIndex
-        && std::fabs(deadzone - other.deadzone) < 0.0001f
-        && std::fabs(axisDirection - other.axisDirection) < 0.0001f;
-}
-
-size_t InputTrigger::hash() const
-{
-    size_t seed = 0;
-    hashCombine(seed, static_cast<int>(type));
-    hashCombine(seed, code);
-    hashCombine(seed, static_cast<int>(modifiers));
-    hashCombine(seed, axisIndex);
-    hashCombine(seed, static_cast<int>(deadzone * 10000.0f));
-    hashCombine(seed, static_cast<int>(axisDirection * 10000.0f));
-    return seed;
-}
-
-bool InputBinding::operator==(const InputBinding& other) const
-{
-    return action == other.action
-        && trigger == other.trigger
-        && mode == other.mode
-        && context == other.context
-        && pausePolicy == other.pausePolicy
-        && passthrough == other.passthrough;
-}
+} // namespace
 
 bool InputBindingRegistry::ConsumedInput::operator==(const ConsumedInput& other) const
 {
-    return type == other.type
-        && code == other.code
-        && axisIndex == other.axisIndex
-        && std::fabs(axisDirection - other.axisDirection) < 0.0001f;
-}
-
-size_t InputBindingRegistry::ConsumedInput::hash() const
-{
-    size_t seed = 0;
-    hashCombine(seed, static_cast<int>(type));
-    hashCombine(seed, code);
-    hashCombine(seed, axisIndex);
-    hashCombine(seed, static_cast<int>(axisDirection * 10000.0f));
-    return seed;
+    return type == other.type && code == other.code && axisIndex == other.axisIndex &&
+           std::fabs(axisDirection - other.axisDirection) < 0.0001f;
 }
 
 void InputBindingRegistry::bindDefaults(std::span<const InputBinding> defaults)
@@ -128,46 +66,42 @@ void InputBindingRegistry::bind(const InputBinding& binding)
         return;
 
     bindings.push_back(binding);
-    ensureActionState(binding.action);
     rebuildActionIndex();
     clearSimulationEdges();
 }
 
-void InputBindingRegistry::bind(const std::string& action, InputTrigger trigger,
-                                ActivationMode mode,
+void InputBindingRegistry::bind(const std::string& action,
+                                InputTrigger       trigger,
+                                ActivationMode     mode,
                                 const std::string& context,
-                                PausePolicy pausePolicy)
+                                PausePolicy        pausePolicy)
 {
     bind(InputBinding{action, trigger, mode, context, pausePolicy, false});
 }
 
 void InputBindingRegistry::unbind(const std::string& action, const InputTrigger& trigger)
 {
-    bindings.erase(std::remove_if(bindings.begin(),
-                                  bindings.end(),
-                                  [&](const InputBinding& binding)
-                                  {
-                                      return binding.action == action && binding.trigger == trigger;
-                                  }),
-                   bindings.end());
+    std::erase_if(bindings,
+                  [&](const InputBinding& binding)
+                  {
+                      return binding.action == action && binding.trigger == trigger;
+                  });
     rebuildActionIndex();
     clearSimulationEdges();
 }
 
 void InputBindingRegistry::unbindAll(const std::string& action)
 {
-    bindings.erase(std::remove_if(bindings.begin(),
-                                  bindings.end(),
-                                  [&](const InputBinding& binding)
-                                  {
-                                      return binding.action == action;
-                                  }),
-                   bindings.end());
+    std::erase_if(bindings,
+                  [&](const InputBinding& binding)
+                  {
+                      return binding.action == action;
+                  });
     rebuildActionIndex();
     clearSimulationEdges();
 }
 
-void InputBindingRegistry::rebind(const std::string& action,
+void InputBindingRegistry::rebind(const std::string&  action,
                                   const InputTrigger& oldTrigger,
                                   const InputTrigger& newTrigger)
 {
@@ -232,57 +166,45 @@ bool InputBindingRegistry::isContextActive(const std::string& context) const
 
 bool InputBindingRegistry::isPressed(const std::string& action) const
 {
-    if (paused)
-        return policyPressed(action, PausePolicy::AlwaysActive);
-
-    return policyPressed(action, PausePolicy::Gameplay)
-        || policyPressed(action, PausePolicy::AlwaysActive);
+    const ActionState& state         = actionStateFor(action);
+    const bool         alwaysPressed = state.alwaysActive.current && !state.alwaysActive.previous;
+    return alwaysPressed || (!paused && state.gameplay.current && !state.gameplay.previous);
 }
 
 bool InputBindingRegistry::isHeld(const std::string& action) const
 {
-    if (paused)
-        return policyHeld(action, PausePolicy::AlwaysActive);
-
-    return policyHeld(action, PausePolicy::Gameplay)
-        || policyHeld(action, PausePolicy::AlwaysActive);
+    const ActionState& state = actionStateFor(action);
+    return state.alwaysActive.current || (!paused && state.gameplay.current);
 }
 
 bool InputBindingRegistry::isReleased(const std::string& action) const
 {
-    if (paused)
-        return policyReleased(action, PausePolicy::AlwaysActive);
-
-    return policyReleased(action, PausePolicy::Gameplay)
-        || policyReleased(action, PausePolicy::AlwaysActive);
+    const ActionState& state          = actionStateFor(action);
+    const bool         alwaysReleased = !state.alwaysActive.current && state.alwaysActive.previous;
+    return alwaysReleased || (!paused && !state.gameplay.current && state.gameplay.previous);
 }
 
 float InputBindingRegistry::axisValue(const std::string& action) const
 {
+    const ActionState& state = actionStateFor(action);
     if (paused)
-        return policyAxisValue(action, PausePolicy::AlwaysActive);
+        return state.alwaysActive.axisCurrent;
 
-    const float gameplayValue = policyAxisValue(action, PausePolicy::Gameplay);
-    const float alwaysValue = policyAxisValue(action, PausePolicy::AlwaysActive);
+    const float gameplayValue = state.gameplay.axisCurrent;
+    const float alwaysValue   = state.alwaysActive.axisCurrent;
     return std::fabs(alwaysValue) > std::fabs(gameplayValue) ? alwaysValue : gameplayValue;
 }
 
 bool InputBindingRegistry::isSimulationPressed(const std::string& action) const
 {
-    if (paused)
-        return policySimulationPressed(action, PausePolicy::AlwaysActive);
-
-    return policySimulationPressed(action, PausePolicy::Gameplay)
-        || policySimulationPressed(action, PausePolicy::AlwaysActive);
+    const SimulationEdgeState& edges = simulationEdgesFor(action);
+    return edges.alwaysActivePressed > 0 || (!paused && edges.gameplayPressed > 0);
 }
 
 bool InputBindingRegistry::isSimulationReleased(const std::string& action) const
 {
-    if (paused)
-        return policySimulationReleased(action, PausePolicy::AlwaysActive);
-
-    return policySimulationReleased(action, PausePolicy::Gameplay)
-        || policySimulationReleased(action, PausePolicy::AlwaysActive);
+    const SimulationEdgeState& edges = simulationEdgesFor(action);
+    return edges.alwaysActiveReleased > 0 || (!paused && edges.gameplayReleased > 0);
 }
 
 double InputBindingRegistry::mouseX() const
@@ -324,32 +246,46 @@ bool InputBindingRegistry::isPaused() const
 
 void InputBindingRegistry::update(const InputSnapshot& rawInput)
 {
-    applyPendingContextOps();
+    const bool hadPendingContextOps = !pendingContextOps.empty();
+    for (const auto& op : pendingContextOps)
+    {
+        switch (op.type)
+        {
+        case PendingContextOpType::Push:
+        {
+            std::erase(activeContexts, op.context);
+            activeContexts.push_back(op.context);
+            break;
+        }
+        case PendingContextOpType::Pop:
+            std::erase(activeContexts, op.context);
+            break;
+        case PendingContextOpType::Clear:
+            activeContexts.clear();
+            break;
+        }
+    }
+
+    pendingContextOps.clear();
+    if (hadPendingContextOps)
+        clearActionRuntimeState();
     routingConflicts.clear();
-    currentMouseX = rawInput.mouseX();
-    currentMouseY = rawInput.mouseY();
+    currentMouseX  = rawInput.mouseX();
+    currentMouseY  = rawInput.mouseY();
     currentScrollX = rawInput.scrollX();
     currentScrollY = rawInput.scrollY();
 
-    const ModifierFlags currentModifiers = getCurrentModifiers(rawInput);
+    const ModifierFlags currentModifiers = rawInput.modifiers;
     lastPressedTrigger.reset();
-    for (int keyCode = static_cast<int>(GtsKey::Unknown) + 1;
-         keyCode < static_cast<int>(GtsKey::COUNT);
-         ++keyCode)
+    for (int keyCode = static_cast<int>(GtsKey::Unknown) + 1; keyCode < static_cast<int>(GtsKey::COUNT); ++keyCode)
     {
         const auto key = static_cast<GtsKey>(keyCode);
         if (!rawInput.isKeyPressed(key))
             continue;
 
-        ModifierFlags modifiers = currentModifiers;
-        if (isModifierKey(key))
-            modifiers = modifiers & ~modifierFlagForKey(key);
+        const ModifierFlags modifiers = currentModifiers & ~modifierFlagForKey(key);
 
-        lastPressedTrigger = InputTrigger{
-            InputTrigger::Type::Key,
-            keyCode,
-            modifiers
-        };
+        lastPressedTrigger = InputTrigger{InputTrigger::Type::Key, keyCode, modifiers};
         break;
     }
 
@@ -361,26 +297,15 @@ void InputBindingRegistry::update(const InputSnapshot& rawInput)
             if (!rawInput.isMouseButtonPressed(button))
                 continue;
 
-            lastPressedTrigger = InputTrigger{
-                InputTrigger::Type::MouseButton,
-                button,
-                currentModifiers
-            };
+            lastPressedTrigger = InputTrigger{InputTrigger::Type::MouseButton, button, currentModifiers};
             break;
         }
     }
 
     for (auto& [action, state] : actionStates)
     {
-        state.gameplay.previous = state.gameplay.current;
-        state.gameplay.current = false;
-        state.gameplay.axisPrevious = state.gameplay.axisCurrent;
-        state.gameplay.axisCurrent = 0.0f;
-
-        state.alwaysActive.previous = state.alwaysActive.current;
-        state.alwaysActive.current = false;
-        state.alwaysActive.axisPrevious = state.alwaysActive.axisCurrent;
-        state.alwaysActive.axisCurrent = 0.0f;
+        state.gameplay.beginFrame();
+        state.alwaysActive.beginFrame();
     }
 
     std::unordered_set<ConsumedInput, ConsumedInputHash> consumed;
@@ -388,7 +313,7 @@ void InputBindingRegistry::update(const InputSnapshot& rawInput)
     std::array<std::unordered_set<std::string>, 2> queuedPressedActions;
     std::array<std::unordered_set<std::string>, 2> queuedReleasedActions;
 
-    auto processContext = [&](const std::string& context)
+    const auto processContext = [&](const std::string& context)
     {
         std::unordered_map<ConsumedInput, std::vector<const InputBinding*>, ConsumedInputHash> candidates;
         for (const auto& binding : bindings)
@@ -397,10 +322,19 @@ void InputBindingRegistry::update(const InputSnapshot& rawInput)
                 continue;
             if (paused && binding.pausePolicy == PausePolicy::Gameplay)
                 continue;
-            if (!matchesTrigger(rawInput, binding.trigger, currentModifiers))
+            ModifierFlags effectiveModifiers = currentModifiers;
+            if (binding.trigger.type == InputTrigger::Type::Key)
+                effectiveModifiers =
+                    effectiveModifiers & ~modifierFlagForKey(static_cast<GtsKey>(binding.trigger.code));
+            if (effectiveModifiers != binding.trigger.modifiers)
+                continue;
+            if (!isTriggerActive(rawInput, binding.trigger, ActivationMode::Held) &&
+                !isTriggerActive(rawInput, binding.trigger, ActivationMode::Pressed) &&
+                !isTriggerActive(rawInput, binding.trigger, ActivationMode::Released))
                 continue;
 
-            const ConsumedInput consumedInput = toConsumedInput(binding.trigger);
+            const ConsumedInput consumedInput{
+                binding.trigger.type, binding.trigger.code, binding.trigger.axisIndex, binding.trigger.axisDirection};
             if (consumed.contains(consumedInput))
                 continue;
 
@@ -434,7 +368,7 @@ void InputBindingRegistry::update(const InputSnapshot& rawInput)
                 const size_t policyIndex = binding.pausePolicy == PausePolicy::AlwaysActive ? 1 : 0;
                 PolicyState& policyState =
                     binding.pausePolicy == PausePolicy::AlwaysActive ? actionState.alwaysActive : actionState.gameplay;
-                if (signalActive(rawInput, binding))
+                if (isTriggerActive(rawInput, binding.trigger, binding.mode))
                 {
                     policyState.current = true;
                     if (binding.mode == ActivationMode::Pressed &&
@@ -449,7 +383,10 @@ void InputBindingRegistry::update(const InputSnapshot& rawInput)
                     }
                 }
 
-                const float signalAxis = signalAxisValue(rawInput, binding);
+                const bool  heldKey    = binding.mode == ActivationMode::Held &&
+                                         binding.trigger.type == InputTrigger::Type::Key &&
+                                         rawInput.isKeyDown(static_cast<GtsKey>(binding.trigger.code));
+                const float signalAxis = heldKey ? 1.0f : 0.0f;
                 if (std::fabs(signalAxis) > std::fabs(policyState.axisCurrent))
                     policyState.axisCurrent = signalAxis;
             }
@@ -478,10 +415,14 @@ void InputBindingRegistry::finishSimulationTick()
 {
     for (auto& [_, edge] : simulationEdges)
     {
-        if (edge.gameplayPressed > 0) --edge.gameplayPressed;
-        if (edge.gameplayReleased > 0) --edge.gameplayReleased;
-        if (edge.alwaysActivePressed > 0) --edge.alwaysActivePressed;
-        if (edge.alwaysActiveReleased > 0) --edge.alwaysActiveReleased;
+        if (edge.gameplayPressed > 0)
+            --edge.gameplayPressed;
+        if (edge.gameplayReleased > 0)
+            --edge.gameplayReleased;
+        if (edge.alwaysActivePressed > 0)
+            --edge.alwaysActivePressed;
+        if (edge.alwaysActiveReleased > 0)
+            --edge.alwaysActiveReleased;
     }
 }
 
@@ -494,7 +435,7 @@ void InputBindingRegistry::clearSimulationEdges()
 std::vector<InputTrigger> InputBindingRegistry::getTriggersForAction(const std::string& action) const
 {
     std::vector<InputTrigger> result;
-    const auto it = bindingsByAction.find(action);
+    const auto                it = bindingsByAction.find(action);
     if (it == bindingsByAction.end())
         return result;
 
@@ -505,7 +446,7 @@ std::vector<InputTrigger> InputBindingRegistry::getTriggersForAction(const std::
 }
 
 std::optional<std::string> InputBindingRegistry::getActionForTrigger(const InputTrigger& trigger,
-                                                                     const std::string& context) const
+                                                                     const std::string&  context) const
 {
     for (const auto& binding : bindings)
     {
@@ -549,9 +490,8 @@ std::vector<InputBinding> InputBindingRegistry::getBindingsForContext(const std:
     return result;
 }
 
-std::optional<InputBindingRegistry::BindingConflict> InputBindingRegistry::checkConflict(
-    const InputTrigger& trigger,
-    const std::string& context) const
+std::optional<InputBindingRegistry::BindingConflict>
+InputBindingRegistry::checkConflict(const InputTrigger& trigger, const std::string& context) const
 {
     for (const auto& binding : bindings)
     {
@@ -570,64 +510,20 @@ void InputBindingRegistry::rebuildActionIndex()
     for (size_t i = 0; i < bindings.size(); ++i)
     {
         bindingsByAction[bindings[i].action].push_back(i);
-        ensureActionState(bindings[i].action);
+        actionStates.try_emplace(bindings[i].action);
+        simulationEdges.try_emplace(bindings[i].action);
     }
-}
-
-void InputBindingRegistry::ensureActionState(const std::string& action)
-{
-    actionStates.try_emplace(action);
-    simulationEdges.try_emplace(action);
-}
-
-void InputBindingRegistry::applyPendingContextOps()
-{
-    const bool hadPendingContextOps = !pendingContextOps.empty();
-    for (const auto& op : pendingContextOps)
-    {
-        switch (op.type)
-        {
-            case PendingContextOpType::Push:
-            {
-                activeContexts.erase(std::remove(activeContexts.begin(), activeContexts.end(), op.context),
-                                     activeContexts.end());
-                activeContexts.push_back(op.context);
-                break;
-            }
-            case PendingContextOpType::Pop:
-                activeContexts.erase(std::remove(activeContexts.begin(), activeContexts.end(), op.context),
-                                     activeContexts.end());
-                break;
-            case PendingContextOpType::Clear:
-                activeContexts.clear();
-                break;
-        }
-    }
-
-    pendingContextOps.clear();
-    if (hadPendingContextOps)
-        clearActionRuntimeState();
 }
 
 void InputBindingRegistry::queueSimulationEdge(const InputBinding& binding)
 {
-    auto& edge = simulationEdges[binding.action];
-    uint32_t* counter = nullptr;
-    if (binding.pausePolicy == PausePolicy::AlwaysActive)
-    {
-        counter = binding.mode == ActivationMode::Pressed
-            ? &edge.alwaysActivePressed
-            : &edge.alwaysActiveReleased;
-    }
-    else
-    {
-        counter = binding.mode == ActivationMode::Pressed
-            ? &edge.gameplayPressed
-            : &edge.gameplayReleased;
-    }
-
-    if (*counter < std::numeric_limits<uint32_t>::max())
-        ++(*counter);
+    auto&      edge         = simulationEdges[binding.action];
+    const bool alwaysActive = binding.pausePolicy == PausePolicy::AlwaysActive;
+    uint32_t&  pressed      = alwaysActive ? edge.alwaysActivePressed : edge.gameplayPressed;
+    uint32_t&  released     = alwaysActive ? edge.alwaysActiveReleased : edge.gameplayReleased;
+    uint32_t&  counter      = binding.mode == ActivationMode::Pressed ? pressed : released;
+    if (counter < std::numeric_limits<uint32_t>::max())
+        ++counter;
 }
 
 void InputBindingRegistry::clearActionRuntimeState()
@@ -639,174 +535,66 @@ void InputBindingRegistry::clearActionRuntimeState()
     lastPressedTrigger.reset();
 }
 
-ModifierFlags InputBindingRegistry::getCurrentModifiers(const InputSnapshot& rawInput)
+bool InputBindingRegistry::isTriggerActive(const InputSnapshot& rawInput,
+                                           const InputTrigger&  trigger,
+                                           ActivationMode       mode)
 {
-    return rawInput.modifiers;
-}
-
-bool InputBindingRegistry::isTriggerSupported(const InputTrigger& trigger)
-{
-    return trigger.type == InputTrigger::Type::Key
-        || trigger.type == InputTrigger::Type::MouseButton;
-}
-
-bool InputBindingRegistry::matchesTrigger(const InputSnapshot& rawInput,
-                                         const InputTrigger& trigger,
-                                         ModifierFlags currentModifiers)
-{
-    if (!isTriggerSupported(trigger))
+    if (trigger.type != InputTrigger::Type::Key && trigger.type != InputTrigger::Type::MouseButton)
         return false;
 
-    ModifierFlags effectiveModifiers = currentModifiers;
-    if (trigger.type == InputTrigger::Type::Key)
+    switch (mode)
     {
-        const auto key = static_cast<GtsKey>(trigger.code);
-        if (isModifierKey(key))
-            effectiveModifiers = effectiveModifiers & ~modifierFlagForKey(key);
-    }
-
-    if (effectiveModifiers != trigger.modifiers)
+    case ActivationMode::Pressed:
+        if (trigger.type == InputTrigger::Type::MouseButton)
+            return rawInput.isMouseButtonPressed(trigger.code);
+        return rawInput.isKeyPressed(static_cast<GtsKey>(trigger.code));
+    case ActivationMode::Released:
+        if (trigger.type == InputTrigger::Type::MouseButton)
+            return rawInput.isMouseButtonReleased(trigger.code);
+        return rawInput.isKeyReleased(static_cast<GtsKey>(trigger.code));
+    case ActivationMode::Held:
+        if (trigger.type == InputTrigger::Type::MouseButton)
+            return rawInput.isMouseButtonDown(trigger.code);
+        return rawInput.isKeyDown(static_cast<GtsKey>(trigger.code));
+    case ActivationMode::Repeated:
         return false;
-
-    switch (trigger.type)
-    {
-        case InputTrigger::Type::Key:
-        {
-            const auto key = static_cast<GtsKey>(trigger.code);
-            return rawInput.isKeyDown(key)
-                || rawInput.isKeyPressed(key)
-                || rawInput.isKeyReleased(key);
-        }
-        case InputTrigger::Type::MouseButton:
-            return rawInput.isMouseButtonDown(trigger.code)
-                || rawInput.isMouseButtonPressed(trigger.code)
-                || rawInput.isMouseButtonReleased(trigger.code);
-        case InputTrigger::Type::GamepadButton:
-        case InputTrigger::Type::GamepadAxis:
-            return false;
     }
-
     return false;
 }
 
-bool InputBindingRegistry::signalActive(const InputSnapshot& rawInput, const InputBinding& binding)
+const InputBindingRegistry::ActionState& InputBindingRegistry::actionStateFor(const std::string& action) const
 {
-    if (!isTriggerSupported(binding.trigger))
-        return false;
-
-    switch (binding.mode)
-    {
-        case ActivationMode::Pressed:
-            if (binding.trigger.type == InputTrigger::Type::MouseButton)
-                return rawInput.isMouseButtonPressed(binding.trigger.code);
-            return rawInput.isKeyPressed(static_cast<GtsKey>(binding.trigger.code));
-        case ActivationMode::Released:
-            if (binding.trigger.type == InputTrigger::Type::MouseButton)
-                return rawInput.isMouseButtonReleased(binding.trigger.code);
-            return rawInput.isKeyReleased(static_cast<GtsKey>(binding.trigger.code));
-        case ActivationMode::Held:
-            if (binding.trigger.type == InputTrigger::Type::MouseButton)
-                return rawInput.isMouseButtonDown(binding.trigger.code);
-            return rawInput.isKeyDown(static_cast<GtsKey>(binding.trigger.code));
-        case ActivationMode::Repeated:
-            return false;
-    }
-
-    return false;
+    const auto               found = actionStates.find(action);
+    static const ActionState inactive;
+    return found == actionStates.end() ? inactive : found->second;
 }
 
-float InputBindingRegistry::signalAxisValue(const InputSnapshot& rawInput, const InputBinding& binding)
+const InputBindingRegistry::SimulationEdgeState&
+InputBindingRegistry::simulationEdgesFor(const std::string& action) const
 {
-    if (binding.trigger.type == InputTrigger::Type::GamepadAxis)
-        return 0.0f;
-
-    if (binding.mode != ActivationMode::Held || binding.trigger.type != InputTrigger::Type::Key)
-        return 0.0f;
-
-    const auto key = static_cast<GtsKey>(binding.trigger.code);
-    return rawInput.isKeyDown(key) ? 1.0f : 0.0f;
+    const auto                       found = simulationEdges.find(action);
+    static const SimulationEdgeState inactive;
+    return found == simulationEdges.end() ? inactive : found->second;
 }
 
-InputBindingRegistry::ConsumedInput InputBindingRegistry::toConsumedInput(const InputTrigger& trigger)
+void InputBindingRegistry::PolicyState::beginFrame()
 {
-    return ConsumedInput{
-        trigger.type,
-        trigger.code,
-        trigger.axisIndex,
-        trigger.axisDirection
-    };
+    previous    = current;
+    current     = false;
+    axisCurrent = 0.0f;
 }
 
-bool InputBindingRegistry::policyPressed(const std::string& action, PausePolicy policy) const
+const std::vector<InputBindingRegistry::RoutingConflict>& InputBindingRegistry::getRoutingConflicts() const
 {
-    const auto it = actionStates.find(action);
-    if (it == actionStates.end())
-        return false;
-
-    const PolicyState& state = policy == PausePolicy::AlwaysActive
-        ? it->second.alwaysActive
-        : it->second.gameplay;
-    return state.current && !state.previous;
+    return routingConflicts;
 }
 
-bool InputBindingRegistry::policyHeld(const std::string& action, PausePolicy policy) const
+size_t InputBindingRegistry::ConsumedInputHash::operator()(const ConsumedInput& input) const
 {
-    const auto it = actionStates.find(action);
-    if (it == actionStates.end())
-        return false;
-
-    const PolicyState& state = policy == PausePolicy::AlwaysActive
-        ? it->second.alwaysActive
-        : it->second.gameplay;
-    return state.current;
-}
-
-bool InputBindingRegistry::policyReleased(const std::string& action, PausePolicy policy) const
-{
-    const auto it = actionStates.find(action);
-    if (it == actionStates.end())
-        return false;
-
-    const PolicyState& state = policy == PausePolicy::AlwaysActive
-        ? it->second.alwaysActive
-        : it->second.gameplay;
-    return !state.current && state.previous;
-}
-
-float InputBindingRegistry::policyAxisValue(const std::string& action, PausePolicy policy) const
-{
-    const auto it = actionStates.find(action);
-    if (it == actionStates.end())
-        return 0.0f;
-
-    const PolicyState& state = policy == PausePolicy::AlwaysActive
-        ? it->second.alwaysActive
-        : it->second.gameplay;
-    return state.axisCurrent;
-}
-
-bool InputBindingRegistry::policySimulationPressed(const std::string& action,
-                                                   PausePolicy policy) const
-{
-    const auto it = simulationEdges.find(action);
-    if (it == simulationEdges.end())
-        return false;
-
-    const SimulationEdgeState& state = it->second;
-    return policy == PausePolicy::AlwaysActive
-        ? state.alwaysActivePressed > 0
-        : state.gameplayPressed > 0;
-}
-
-bool InputBindingRegistry::policySimulationReleased(const std::string& action,
-                                                    PausePolicy policy) const
-{
-    const auto it = simulationEdges.find(action);
-    if (it == simulationEdges.end())
-        return false;
-
-    const SimulationEdgeState& state = it->second;
-    return policy == PausePolicy::AlwaysActive
-        ? state.alwaysActiveReleased > 0
-        : state.gameplayReleased > 0;
+    size_t seed = 0;
+    hashCombine(seed, static_cast<int>(input.type));
+    hashCombine(seed, input.code);
+    hashCombine(seed, input.axisIndex);
+    hashCombine(seed, static_cast<int>(input.axisDirection * 10000.0f));
+    return seed;
 }

@@ -7,13 +7,13 @@
 std::string formatInputTrigger(const InputTrigger& trigger)
 {
     std::string result;
-    if (has(trigger.modifiers, ModifierFlags::Ctrl))
+    if (hasModifier(trigger.modifiers, ModifierFlags::Ctrl))
         result += "CTRL+";
-    if (has(trigger.modifiers, ModifierFlags::Shift))
+    if (hasModifier(trigger.modifiers, ModifierFlags::Shift))
         result += "SHIFT+";
-    if (has(trigger.modifiers, ModifierFlags::Alt))
+    if (hasModifier(trigger.modifiers, ModifierFlags::Alt))
         result += "ALT+";
-    if (has(trigger.modifiers, ModifierFlags::Super))
+    if (hasModifier(trigger.modifiers, ModifierFlags::Super))
         result += "SUPER+";
 
     switch (trigger.type)

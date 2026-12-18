@@ -4,25 +4,41 @@
 #include <fstream>
 #include <sstream>
 #include <stdexcept>
+#include <system_error>
+#include <utility>
 
 #include "GtsJsonParser.h"
 #include "InputKeyNames.h"
 
 namespace
 {
-    std::optional<InputBinding> readBinding(const GtsJsonValue& json)
+    constexpr char versionField[]  = "version";
+    constexpr char bindingsField[] = "bindings";
+} // namespace
+
+std::optional<InputBindingDocument> parseInputBindingDocument(const std::string& source)
+{
+    GtsJsonValue root;
+    if (!GtsJsonParser::parse(source, root) || !root.isObject())
+        return std::nullopt;
+    const auto  version  = root.findInt32(versionField);
+    const auto* bindings = root.findArray(bindingsField);
+    if (!version || !bindings)
+        return std::nullopt;
+    InputBindingDocument document;
+    document.version = *version;
+    for (const auto& json : *bindings)
     {
         if (!json.isObject())
             return std::nullopt;
         InputBinding binding;
-        std::string  type = "key";
-        std::string  codeName;
-        const auto action = json.findString("action");
-        const auto code = json.findString("code");
+        std::string  type   = "key";
+        const auto   action = json.findString("action");
+        const auto   code   = json.findString("code");
         if (!action || !code)
             return std::nullopt;
-        binding.action = *action;
-        codeName = *code;
+        binding.action              = *action;
+        const std::string& codeName = *code;
         for (const auto& [key, value] : json.asObject())
         {
             if (key == "type")
@@ -96,28 +112,7 @@ namespace
             if (binding.trigger.type == InputTrigger::Type::GamepadAxis)
                 binding.trigger.axisIndex = binding.trigger.code;
         }
-        return binding;
-    }
-
-} // namespace
-
-std::optional<InputBindingDocument> parseInputBindingDocument(const std::string& source)
-{
-    GtsJsonValue root;
-    if (!GtsJsonParser::parse(source, root) || !root.isObject())
-        return std::nullopt;
-    const auto version = root.findInt32("version");
-    const auto* bindings = root.findArray("bindings");
-    if (!version || !bindings)
-        return std::nullopt;
-    InputBindingDocument document;
-    document.version = *version;
-    for (const auto& value : *bindings)
-    {
-        const auto binding = readBinding(value);
-        if (!binding)
-            return std::nullopt;
-        document.bindings.push_back(*binding);
+        document.bindings.push_back(std::move(binding));
     }
     return document;
 }
@@ -129,7 +124,7 @@ std::string serializeInputBindingDocument(const std::vector<InputBinding>& bindi
     {
         GtsJsonValue::Array modifiers;
         for (const auto& entry : modifierFlagNames)
-            if (has(binding.trigger.modifiers, entry.value))
+            if (hasModifier(binding.trigger.modifiers, entry.value))
                 modifiers.emplace_back(std::string(entry.name));
         GtsJsonValue::Object object{
             {"action", binding.action},
@@ -145,7 +140,8 @@ std::string serializeInputBindingDocument(const std::vector<InputBinding>& bindi
             object.emplace_back("passthrough", true);
         array.emplace_back(std::move(object));
     }
-    return GtsJsonParser::serialize(GtsJsonValue::Object{{"version", version}, {"bindings", std::move(array)}}) + "\n";
+    return GtsJsonParser::serialize(GtsJsonValue::Object{{versionField, version}, {bindingsField, std::move(array)}}) +
+           "\n";
 }
 
 bool loadInputBindingDocumentFromFile(const std::string& path, InputBindingDocument& document)
@@ -156,11 +152,14 @@ bool loadInputBindingDocumentFromFile(const std::string& path, InputBindingDocum
 
     std::ostringstream buffer;
     buffer << file.rdbuf();
-    const auto parsed = parseInputBindingDocument(buffer.str());
+    if (file.bad() || buffer.bad())
+        return false;
+
+    auto parsed = parseInputBindingDocument(buffer.str());
     if (!parsed.has_value())
         return false;
 
-    document = *parsed;
+    document = std::move(*parsed);
     return true;
 }
 
@@ -180,5 +179,6 @@ bool saveInputBindingDocumentToFile(const std::string& path, const std::vector<I
         return false;
 
     file << json;
+    file.close();
     return file.good();
 }
