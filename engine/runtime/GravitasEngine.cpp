@@ -25,6 +25,7 @@
 #include "GtsGameLoop.h"
 
 #include "SceneManager.h"
+#include "GtsScene.h"
 
 #include "GtsCommand.h"
 #include "GtsCommandBuffer.h"

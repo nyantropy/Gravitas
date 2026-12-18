@@ -8,7 +8,7 @@
 #include "DebugDrawPrimitives.h"
 #include "ECSWorld.h"
 #include "EcsControllerContext.h"
-#include "PhysicsWorld.h"
+#include "PhysicsDiagnostics.h"
 #include "SphereColliderComponent.h"
 #include "TransformMatrixHelpers.h"
 #include "WorldTransformComponent.h"
@@ -104,11 +104,10 @@ void PhysicsDebugRenderer::update(const EcsControllerContext& ctx)
             collider.radius);
     });
 
-    if (auto* physicsWorld = dynamic_cast<PhysicsWorld*>(gts::physics::controllerContext(ctx).physics))
+    if (auto* physics = gts::physics::controllerContext(ctx).physics)
     {
         const auto debugEnd = Clock::now();
         const double debugMs = std::chrono::duration<double, std::milli>(debugEnd - debugStart).count();
-        physicsWorld->setDebugProfileStats(colliderCount, debugSegmentCount, debugMs);
-        physicsWorld->maybePrintProfile();
+        gts::physics::recordPhysicsDebugProfile(*physics, colliderCount, debugSegmentCount, debugMs);
     }
 }

@@ -7,8 +7,8 @@ struct EcsControllerContext;
 
 namespace gts::physics
 {
-    void installPhysicsFeature(GtsScene& scene,
-                               EcsControllerContext& ctx,
+    void installPhysicsFeature(GtsScene&                    scene,
+                               EcsControllerContext&        ctx,
                                const EcsExecutionSelection& defaultSelection,
-                               EcsSystemGroup simulationGroup);
+                               EcsSystemGroup               simulationGroup);
 }

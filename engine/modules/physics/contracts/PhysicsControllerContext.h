@@ -1,6 +1,6 @@
 #pragma once
 
-#include "EcsControllerContext.h"
+struct EcsControllerContext;
 
 class IGtsPhysicsModule;
 
@@ -8,16 +8,11 @@ namespace gts::physics
 {
     struct PhysicsControllerContext
     {
+        // Optional borrow for the current controller call; never retain or adopt it.
         IGtsPhysicsModule* physics = nullptr;
     };
 
-    inline const PhysicsControllerContext& controllerContext(const EcsControllerContext& ctx)
-    {
-        return ctx.frameData.get<PhysicsControllerContext>();
-    }
+    const PhysicsControllerContext& controllerContext(const EcsControllerContext& ctx);
 
-    inline PhysicsControllerContext& controllerContext(EcsControllerContext& ctx)
-    {
-        return ctx.frameData.edit<PhysicsControllerContext>();
-    }
+    PhysicsControllerContext& controllerContext(EcsControllerContext& ctx);
 } // namespace gts::physics

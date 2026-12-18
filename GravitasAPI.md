@@ -89,6 +89,7 @@ GPU state, resource caches or engine command consumers.
 | CPU skeletal pose/playback and skin palettes | `gravitas_skeletal_animation`, `gravitas_skin_palette` | `GtsSkeletonPoseEvaluation.h`, `GtsSkeletonPoseValidation.h`, `GtsAnimationPlayback.h`, `GtsSkinPaletteEvaluation.h` |
 | Collision observations | `gravitas_physics_contracts` | `IGtsPhysicsModule.h`, `CollisionEvent.h`, `ScenePhysics.h` |
 | Collision feature installation | `gravitas_physics` | `PhysicsSceneFeature.h`, `PhysicsBodyComponent.h`, `SphereColliderComponent.h` |
+| Physics debug profiling | `gravitas_physics` | `PhysicsDiagnostics.h` |
 | Model requests, world occurrences and animation | `gravitas_model_frontend` | `GtsModels.h`, `ModelInstanceComponent.h`, `GtsModelHandle.h`, `GtsModelClipReference.h` |
 | Model request/result values | `gravitas_model_contracts` | `GtsModelRequest.h`, `GtsModelRequestResult.h`, `GtsModelHandle.h`, `GtsModelClipReference.h` |
 | Canonical CPU model data and validation | `gravitas_model_domain`, `gravitas_skeleton_assets`, `gravitas_skin_assets`, `gravitas_animation_assets` | `GtsModelAsset.h`, `GtsModelValidation.h`, skeleton/skin/animation asset and validation headers |
@@ -638,13 +639,30 @@ installation is guarded until scene reset.
 optional borrowed `IGtsPhysicsModule*`; `requireScenePhysics` returns a borrow or
 throws `std::logic_error`. Const-scene overloads return const access. Lookup does
 not install or own physics. Application contact consumers use const access and
-`getCollisions()`; runtime/system integration owns update/clear, not gameplay.
+`getCollisions()`. This is the only operation on `IGtsPhysicsModule` besides its
+virtual destructor; update/clear are no longer consumer operations. The contracts
+target compiles scene/context access and remains available without the physics
+implementation. The concrete world, simulation system, scene binding and profiling
+state are private; install the feature instead of including their headers.
 
 Entities participate through `WorldTransformComponent`, `PhysicsBodyComponent`
 and `SphereColliderComponent`. Static/static pairs are skipped. Contacts are
 world-local pairs valid until the next physics update/clear; validate entity
 liveness and copy/deduplicate semantic effects before retaining work. Treat a
 contact as a discrete application input, not an automatic reward/pickup/transition.
+
+Each fixed tick clears the previous contacts, resolves transforms, then collects
+collider positions, radii and dynamic flags once in the existing ECS traversal
+order. Per-axis rejection precedes squared-distance sphere overlap; touching
+spheres count as contacts. Each accepted pair appears once in traversal order.
+Positions come from resolved world matrices; radii are used as authored without
+applying transform scale. No contact events or physical response are generated.
+
+Diagnostics use `recordPhysicsDebugProfile(physics, colliderCount, segmentCount,
+debugRenderMs)` from `PhysicsDiagnostics.h` to record debug-drawing counts/timing
+and retain the periodic physics log. It has no effect on contacts and ignores
+other `IGtsPhysicsModule` implementations. Controller-context physics is an
+optional borrow for the current call; do not retain or adopt it.
 
 Current physics is sphere collision detection, not a rigid-body response solver.
 There are no mass/velocity/force/impulse/friction/constraint guarantees or generic

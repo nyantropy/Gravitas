@@ -1,40 +1,16 @@
 #pragma once
 
-#include "GtsScene.h"
-#include "IGtsPhysicsModule.h"
+class GtsScene;
+class IGtsPhysicsModule;
 
 namespace gts::physics
 {
-    namespace detail
-    {
-        // Installed alongside the scene-owned implementation. This binding only
-        // borrows it; destruction never dereferences or deletes the implementation.
-        struct ScenePhysicsBinding
-        {
-            IGtsPhysicsModule& physics;
-        };
-    } // namespace detail
-
     // Borrowed access until scene reset/destruction; lookup never installs physics.
-    inline IGtsPhysicsModule* findScenePhysics(GtsScene& scene)
-    {
-        auto* binding = scene.findSceneResource<detail::ScenePhysicsBinding>();
-        return binding != nullptr ? &binding->physics : nullptr;
-    }
+    IGtsPhysicsModule* findScenePhysics(GtsScene& scene);
 
-    inline const IGtsPhysicsModule* findScenePhysics(const GtsScene& scene)
-    {
-        const auto* binding = scene.findSceneResource<detail::ScenePhysicsBinding>();
-        return binding != nullptr ? &binding->physics : nullptr;
-    }
+    const IGtsPhysicsModule* findScenePhysics(const GtsScene& scene);
 
-    inline IGtsPhysicsModule& requireScenePhysics(GtsScene& scene)
-    {
-        return scene.requireSceneResource<detail::ScenePhysicsBinding>().physics;
-    }
+    IGtsPhysicsModule& requireScenePhysics(GtsScene& scene);
 
-    inline const IGtsPhysicsModule& requireScenePhysics(const GtsScene& scene)
-    {
-        return scene.requireSceneResource<detail::ScenePhysicsBinding>().physics;
-    }
+    const IGtsPhysicsModule& requireScenePhysics(const GtsScene& scene);
 } // namespace gts::physics

@@ -6,14 +6,11 @@ class PhysicsWorld;
 
 class PhysicsSystem : public ECSSimulationSystem
 {
-public:
-    explicit PhysicsSystem(PhysicsWorld* physicsWorld)
-        : physicsWorld(physicsWorld)
-    {
-    }
+    public:
+    explicit PhysicsSystem(PhysicsWorld& physicsWorld);
 
     void update(const EcsSimulationContext& ctx) override;
 
-private:
-    PhysicsWorld* physicsWorld = nullptr;
+    private:
+    PhysicsWorld& physicsWorld;
 };
