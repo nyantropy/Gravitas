@@ -8,14 +8,11 @@ indent_style = space
 indent_size = 4
 trim_trailing_whitespace = true
 
+[*.json]
+indent_size = 2
+
 [*.{md,markdown}]
 trim_trailing_whitespace = false
 
-[*.{vert,frag,comp,glsl}]
-indent_size = 4
-
-[CMakeLists.txt]
-indent_size = 4
-
-[*.cmake]
-indent_size = 4
+[*.{bat,cmd}]
+end_of_line = crlf
