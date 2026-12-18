@@ -1,13 +1,13 @@
 # End of model semantics: immutable renderer-ready frame work.
 add_library(gravitas_model_frontend STATIC GtsModelRenderExtraction.cpp ModelFrameExtraction.cpp)
-target_link_libraries(gravitas_model_frontend PUBLIC gravitas_model_world)
+target_link_libraries(gravitas_model_frontend PUBLIC gravitas_model_world gravitas_material_frontend)
 target_compile_features(gravitas_model_frontend PUBLIC cxx_std_20)
 
 target_include_directories(gravitas_model_frontend PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/contracts")
 
 target_link_libraries(gravitas_model_frontend PUBLIC gravitas_transform)
 
-target_link_libraries(gravitas_model_frontend PRIVATE gravitas_material_runtime_access gravitas_model_validation_math)
+target_link_libraries(gravitas_model_frontend PRIVATE gravitas_material_runtime_access gravitas_model_validation_math gravitas_model_loading_access gravitas_model_realization_access gravitas_model_instance_materials)
 
 add_library(gravitas_model_extraction INTERFACE)
 target_include_directories(gravitas_model_extraction INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}")

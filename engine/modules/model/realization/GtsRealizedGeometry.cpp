@@ -109,3 +109,13 @@ MeshGeometryMetadata GtsRealizedGeometry::metadata() const
     return gts::rendering::meshMetadataFromAssetData(
         *std::get<std::shared_ptr<const gts::rendering::MeshAssetData>>(storage));
 }
+
+const gts::rendering::AssetBounds& GtsRealizedGeometry::bounds() const
+{
+    return meshBounds;
+}
+
+std::span<const GtsRealizedPrimitive> GtsRealizedGeometry::primitives() const
+{
+    return ranges;
+}

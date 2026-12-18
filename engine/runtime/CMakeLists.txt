@@ -23,7 +23,7 @@ target_link_libraries(gravitas_runtime PUBLIC
     gravitas_tool_contracts
     gravitas_modules
     gravitas_runtime_execution
-    PRIVATE gravitas_vulkan_backend gravitas_command_consumer gravitas_model_controller_contracts
+    PRIVATE gravitas_vulkan_backend gravitas_command_consumer gravitas_model_controller_contracts gravitas_model_loading_access gravitas_model_realization_access
 )
 
 target_link_libraries(gravitas_runtime PRIVATE gravitas_material_runtime_access)

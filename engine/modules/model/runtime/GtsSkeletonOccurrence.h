@@ -5,47 +5,30 @@
 #include <vector>
 #include "GtsModelClipReference.h"
 #include "GtsAnimationPlayback.h"
-#include "GtsSkinPalette.h"
 
-struct GtsModelBindingPalette
-{
-    uint32_t       skinBindingIndex = 0;
-    GtsSkinPalette palette;
-};
+struct GtsModelBindingPalette;
 
 // Exclusively owned by a model instance. Immutable skeleton/clip definitions stay resource-owned.
 class GtsSkeletonOccurrence
 {
     public:
-    uint32_t skeletonUseIndex() const
-    {
-        return useIndex;
-    }
-    const GtsSkeletonAsset& skeleton() const
-    {
-        return *definition;
-    }
-    const GtsSkeletonPose& pose() const
-    {
-        return *state.pose;
-    }
-    const GtsAnimationPlayback& playback() const
-    {
-        return state;
-    }
-    const std::optional<GtsModelClipReference>& activeClip() const
-    {
-        return clip;
-    }
-    std::span<const GtsModelBindingPalette> palettes() const
-    {
-        return bindingPalettes;
-    }
+    GtsSkeletonOccurrence();
+    ~GtsSkeletonOccurrence();
+    GtsSkeletonOccurrence(const GtsSkeletonOccurrence&);
+    GtsSkeletonOccurrence& operator=(const GtsSkeletonOccurrence&);
+    GtsSkeletonOccurrence(GtsSkeletonOccurrence&&) noexcept;
+    GtsSkeletonOccurrence& operator=(GtsSkeletonOccurrence&&) noexcept;
+
+    uint32_t                                    skeletonUseIndex() const;
+    const GtsSkeletonAsset&                     skeleton() const;
+    const GtsSkeletonPose&                      pose() const;
+    const GtsAnimationPlayback&                 playback() const;
+    const std::optional<GtsModelClipReference>& activeClip() const;
 
     private:
     friend class GtsModelInstance;
     uint32_t                useIndex   = 0;
-    const GtsSkeletonAsset* definition = nullptr;
+    const GtsSkeletonAsset* definition = nullptr; // Borrowed from definitions retained by the parent instance.
     GtsAnimationPlayback    state; // Its pose is initialized even without an active clip; no second pose copy.
     std::optional<GtsModelClipReference> clip;
     std::vector<GtsModelBindingPalette>  bindingPalettes;
@@ -56,10 +39,7 @@ class GtsSkeletonOccurrence
 class GtsSkeletonOccurrenceReference
 {
     public:
-    const GtsSkeletonOccurrence* get() const
-    {
-        return lifetime.expired() ? nullptr : occurrence;
-    }
+    const GtsSkeletonOccurrence* get() const;
 
     private:
     friend class GtsModelInstance;

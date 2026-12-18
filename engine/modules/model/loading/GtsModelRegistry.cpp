@@ -6,9 +6,9 @@
 #include <utility>
 
 #include "GtsModelResource.h"
-#include "GtsModelSourceLoading.h"
+#include "GtsObjModelImporter.h"
+#include "GtsGltfModelImporter.h"
 #include "GtsModelCookedLoading.h"
-#include "GtsModelImportBundleValidation.h"
 #include "GtsModelImportResult.h"
 #include "RuntimeAssetPolicy.h"
 
@@ -28,18 +28,13 @@ namespace
     }
 } // namespace
 
-GtsModelRequestResult GtsModelRegistry::requestModel(const std::filesystem::path& path)
-{
-    return requestModel(GtsModelRequest{path, {}});
-}
-
 GtsModelRequestResult GtsModelRegistry::requestModel(const GtsModelRequest& request)
 {
     namespace fs = std::filesystem;
     using namespace gts::assets;
     const auto&                     path = request.path;
     std::vector<GtsModelDiagnostic> diagnostics;
-    auto                            failure = [&](const char* code, const std::string& message)
+    const auto                      failure = [&](const char* code, const std::string& message)
     {
         diagnostics.push_back({GtsModelDiagnosticSeverity::Error, code, message, path.string()});
         return GtsModelRequestResult({}, std::move(diagnostics));
@@ -72,16 +67,16 @@ GtsModelRequestResult GtsModelRegistry::requestModel(const GtsModelRequest& requ
         candidates.push_back(expectedCookedMeshAssetPath(identity));
     }
 
-    auto publish = [&](const fs::path&                 representation,
-                       GtsModelHandle                  resource,
-                       std::vector<GtsModelDiagnostic> loadDiagnostics,
-                       bool                            cooked)
+    const auto publish = [&](const fs::path&                 representation,
+                             GtsModelHandle                  resource,
+                             std::vector<GtsModelDiagnostic> loadDiagnostics,
+                             bool                            cooked)
     {
         entries.emplace(EntryKey{identity, representation, cooked}, Entry{resource, loadDiagnostics});
         diagnostics.insert(diagnostics.end(), loadDiagnostics.begin(), loadDiagnostics.end());
         return GtsModelRequestResult(std::move(resource), std::move(diagnostics));
     };
-    auto reuse = [&](const Entry& entry)
+    const auto reuse = [&](const Entry& entry)
     {
         diagnostics.insert(diagnostics.end(), entry.diagnostics.begin(), entry.diagnostics.end());
         return GtsModelRequestResult(entry.resource, std::move(diagnostics));
@@ -161,8 +156,10 @@ GtsModelRequestResult GtsModelRegistry::requestModel(const GtsModelRequest& requ
         }
         return reuse(cached->second);
     }
-    auto imported        = loadGtsModelSource(identity);
-    auto loadDiagnostics = imported.diagnostics();
+    // Internal canonical source dispatch; callers request models through the registry.
+    const auto imported = runtimeSourceMeshFallbackSupported(identity) ? GtsObjModelImporter{}.importAsset({identity})
+                                                                       : GtsGltfModelImporter{}.importAsset({identity});
+    auto       loadDiagnostics = imported.diagnostics();
     if (!imported.succeeded())
     {
         diagnostics.insert(diagnostics.end(), loadDiagnostics.begin(), loadDiagnostics.end());
@@ -170,12 +167,7 @@ GtsModelRequestResult GtsModelRegistry::requestModel(const GtsModelRequest& requ
     }
     if (!imported.bundle()->model)
         return failure("model.request.no_model", "A model resource requires a primary model definition");
-    const auto validation = validateGtsModelImportBundle(*imported.bundle());
-    if (!validation.isValid())
-    {
-        diagnostics.insert(diagnostics.end(), validation.diagnostics.begin(), validation.diagnostics.end());
-        return {{}, std::move(diagnostics)};
-    }
+
     GtsModelHandle resource(new GtsModelResource(identity, *imported.bundle()));
     if (!resource->capabilities().satisfies(request.requiredCapabilities))
     {
@@ -185,17 +177,4 @@ GtsModelRequestResult GtsModelRegistry::requestModel(const GtsModelRequest& requ
             "Model does not satisfy required capabilities (geometry/hierarchy/skeletons/skin bindings/animations)");
     }
     return publish(identity, std::move(resource), std::move(loadDiagnostics), false);
-}
-
-const GtsModelResource* GtsModelRegistry::lookup(const GtsModelHandle& handle) const
-{
-    if (!handle)
-        return nullptr;
-    const auto first = entries.lower_bound({handle->identityPath(), {}, false});
-    for (auto entry = first; entry != entries.end() && std::get<0>(entry->first) == handle->identityPath(); ++entry)
-    {
-        if (entry->second.resource == handle)
-            return handle.get();
-    }
-    return nullptr;
 }

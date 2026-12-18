@@ -21,7 +21,7 @@ GtsModelResource::GtsModelResource(std::filesystem::path identity, GtsPreparedMo
 
 const GtsModelAsset* GtsModelResource::canonicalModel() const
 {
-    return definitions ? &*definitions->model : nullptr;
+    return definitions && definitions->model ? &*definitions->model : nullptr;
 }
 
 const GtsPreparedModelDefinition* GtsModelResource::preparedModel() const
@@ -44,12 +44,6 @@ std::size_t GtsModelResource::meshCount() const
     return definitions ? definitions->model->meshes.size() : prepared->meshes.size();
 }
 
-std::span<const std::shared_ptr<const GtsSkeletonAsset>> GtsModelResource::skeletons() const
-{
-    return definitions ? std::span<const std::shared_ptr<const GtsSkeletonAsset>>(definitions->skeletons)
-                       : std::span<const std::shared_ptr<const GtsSkeletonAsset>>{};
-}
-
 std::span<const GtsAnimationClipAsset> GtsModelResource::clips() const
 {
     return definitions ? std::span<const GtsAnimationClipAsset>(definitions->animationClips)
@@ -59,7 +53,7 @@ std::span<const GtsAnimationClipAsset> GtsModelResource::clips() const
 GtsModelClipLookupResult GtsModelResource::findClip(std::string_view        name,
                                                     std::optional<uint32_t> skeletonUseIndex) const
 {
-    auto failure = [&](const char* code, const std::string& message)
+    const auto failure = [&](const char* code, const std::string& message)
     {
         return GtsModelClipLookupResult{{},
                                         {{GtsModelDiagnosticSeverity::Error,
@@ -121,7 +115,7 @@ GtsModelCapabilities GtsModelResource::capabilities() const
     }
     return {meshCount() != 0,
             hierarchy,
-            !skeletons().empty(),
+            definitions && !definitions->skeletons.empty(),
             definitions && !definitions->model->skinBindings.empty(),
             !clips().empty()};
 }
@@ -136,4 +130,9 @@ std::span<const GtsModelSkinBinding> GtsModelResource::skinBindings() const
 {
     return definitions ? std::span<const GtsModelSkinBinding>(definitions->model->skinBindings)
                        : std::span<const GtsModelSkinBinding>{};
+}
+
+const std::filesystem::path& GtsModelResource::identityPath() const
+{
+    return identity;
 }

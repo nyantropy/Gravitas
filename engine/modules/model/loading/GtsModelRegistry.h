@@ -19,13 +19,7 @@ class GtsModelRegistry
     GtsModelRegistry(const GtsModelRegistry&)            = delete;
     GtsModelRegistry& operator=(const GtsModelRegistry&) = delete;
 
-    GtsModelRequestResult   requestModel(const std::filesystem::path& path);
-    GtsModelRequestResult   requestModel(const GtsModelRequest& request);
-    const GtsModelResource* lookup(const GtsModelHandle& handle) const;
-    std::size_t             size() const
-    {
-        return entries.size();
-    }
+    GtsModelRequestResult requestModel(const GtsModelRequest& request);
 
     private:
     struct Entry

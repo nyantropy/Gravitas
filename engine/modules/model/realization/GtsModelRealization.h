@@ -1,33 +1,19 @@
 #pragma once
 
-#include <utility>
-
 #include "GtsRealizedModel.h"
 #include "GtsModelDiagnostic.h"
 
 class GtsModelRealizationResult
 {
     public:
-    bool succeeded() const
-    {
-        return static_cast<bool>(realized);
-    }
-    const std::shared_ptr<const GtsRealizedModel>& model() const
-    {
-        return realized;
-    }
-    const std::vector<GtsModelDiagnostic>& diagnostics() const
-    {
-        return messages;
-    }
+    bool                                           succeeded() const;
+    const std::shared_ptr<const GtsRealizedModel>& model() const;
+    const std::vector<GtsModelDiagnostic>&         diagnostics() const;
 
     private:
     friend GtsModelRealizationResult realizeGtsModel(GtsModelHandle model);
     GtsModelRealizationResult(std::shared_ptr<const GtsRealizedModel> model,
-                              std::vector<GtsModelDiagnostic>         diagnostics)
-        : realized(std::move(model)), messages(std::move(diagnostics))
-    {
-    }
+                              std::vector<GtsModelDiagnostic>         diagnostics);
     std::shared_ptr<const GtsRealizedModel> realized;
     std::vector<GtsModelDiagnostic>         messages;
 };

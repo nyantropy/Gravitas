@@ -1,17 +1,33 @@
 #pragma once
 
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <vector>
+
+#include "GlmConfig.h"
+#include "GtsModelHandle.h"
+#include "GtsModelDiagnostic.h"
 #include "GtsSkeletonOccurrence.h"
-#include "GtsRealizedModel.h"
-#include "GtsRealizedModelMaterials.h"
 #include "GtsModelMaterialSlot.h"
+#include "MaterialInstanceHandle.h"
+
+struct GtsRealizedModel;
+class GtsRealizedModelMaterials;
+struct GtsSkinPalette;
+class IResourceProvider;
+struct GtsModelExtractionResult;
+namespace gts::rendering
+{
+    class MaterialRuntime;
+}
 
 struct GtsModelInstanceStatus
 {
     std::vector<GtsModelDiagnostic> diagnostics;
-    bool                            succeeded() const
-    {
-        return diagnostics.empty();
-    }
+    bool                            succeeded() const;
 };
 
 class GtsModelInstanceRuntime;
@@ -20,56 +36,44 @@ class GtsModelInstanceRuntime;
 class GtsModelInstance
 {
     public:
+    ~GtsModelInstance();
     GtsModelInstance(const GtsModelInstance&)            = delete;
     GtsModelInstance& operator=(const GtsModelInstance&) = delete;
 
-    const GtsModelHandle& model() const
-    {
-        return resource;
-    }
-    const std::shared_ptr<const GtsRealizedModel>& geometry() const
-    {
-        return realized;
-    }
-    const std::shared_ptr<const GtsRealizedModelMaterials>& materials() const
-    {
-        return materialSet;
-    }
-    bool                                   worldMaterialsValid() const;
-    std::span<const GtsSkeletonOccurrence> skeletonOccurrences() const
-    {
-        return occurrences;
-    }
-    GtsSkeletonOccurrenceReference skeletonOccurrence(uint32_t use) const;
-    // Explicit resource binding indices; no assumed palette-array ordering.
-    const GtsSkinPalette*  palette(uint32_t skinBindingIndex) const;
-    const GtsSkinPalette*  paletteForOccurrence(uint32_t occurrenceIndex) const;
-    MaterialInstanceHandle materialFor(uint32_t occurrenceIndex, uint32_t primitiveIndex) const;
-
-    std::optional<GtsModelMaterialSlot>  materialSlot(const GtsRealizedMaterial& material) const;
-    [[nodiscard]] GtsModelInstanceStatus setMaterialOverride(MaterialInstanceHandle   material,
-                                                             std::weak_ptr<const int> runtimeScope);
-    [[nodiscard]] GtsModelInstanceStatus setMaterialOverride(GtsModelMaterialSlot     slot,
-                                                             MaterialInstanceHandle   material,
-                                                             std::weak_ptr<const int> runtimeScope);
-    void                                 clearMaterialOverride()
-    {
-        materialOverride.reset();
-    }
-    void clearMaterialOverride(GtsModelMaterialSlot slot);
-    void clearMaterialOverrides();
+    const GtsModelHandle&                  model() const;
+    std::span<const GtsSkeletonOccurrence> skeletonOccurrences() const;
+    GtsSkeletonOccurrenceReference         skeletonOccurrence(uint32_t use) const;
+    std::optional<GtsModelMaterialSlot>    materialSlot(uint32_t occurrenceIndex, uint32_t primitiveIndex) const;
+    [[nodiscard]] GtsModelInstanceStatus   setMaterialOverride(MaterialInstanceHandle   material,
+                                                               std::weak_ptr<const int> runtimeScope);
+    [[nodiscard]] GtsModelInstanceStatus   setMaterialOverride(GtsModelMaterialSlot     slot,
+                                                               MaterialInstanceHandle   material,
+                                                               std::weak_ptr<const int> runtimeScope);
+    void                                   clearMaterialOverride();
+    void                                   clearMaterialOverride(GtsModelMaterialSlot slot);
+    void                                   clearMaterialOverrides();
 
     [[nodiscard]] GtsModelInstanceStatus play(uint32_t use, GtsModelClipReference clip);
     [[nodiscard]] GtsModelInstanceStatus stop(uint32_t use);
     [[nodiscard]] GtsModelInstanceStatus setPlaybackPolicy(uint32_t use, float speed, bool looping);
     [[nodiscard]] GtsModelInstanceStatus updateAnimations(double deltaSeconds);
-    [[nodiscard]] GtsModelInstanceStatus rebindMaterials(std::shared_ptr<const GtsRealizedModelMaterials> materials);
 
     private:
     friend class GtsModelInstanceRuntime;
+    friend GtsModelExtractionResult extractModelRenderState(std::shared_ptr<const GtsModelInstance> instance,
+                                                            const glm::mat4&                        worldTransform,
+                                                            gts::rendering::MaterialRuntime&        materials,
+                                                            IResourceProvider*                      resources);
     GtsModelInstance(GtsModelHandle                                   model,
                      std::shared_ptr<const GtsRealizedModel>          geometry,
                      std::shared_ptr<const GtsRealizedModelMaterials> materials);
+    const std::shared_ptr<const GtsRealizedModel>&          geometry() const;
+    const std::shared_ptr<const GtsRealizedModelMaterials>& materials() const;
+    bool                                                    worldMaterialsValid() const;
+    // Explicit resource binding indices; no assumed palette-array ordering.
+    const GtsSkinPalette*  palette(uint32_t skinBindingIndex) const;
+    MaterialInstanceHandle materialFor(uint32_t occurrenceIndex, uint32_t primitiveIndex) const;
+    GtsModelInstanceStatus rebindMaterials(std::shared_ptr<const GtsRealizedModelMaterials> materials);
     struct MaterialOverride
     {
         MaterialInstanceHandle   material;
@@ -81,6 +85,9 @@ class GtsModelInstance
         MaterialOverride     replacement;
     };
     bool                   ownsMaterialSlot(const GtsModelMaterialSlot& slot) const;
+    bool                   materialSlotMatchesPrimitive(const GtsModelMaterialSlot& slot,
+                                                        uint32_t                    geometryIndex,
+                                                        uint32_t                    primitiveIndex) const;
     bool                   validOverride(const MaterialOverride& replacement) const;
     GtsModelInstanceStatus initialize();
     GtsModelInstanceStatus evaluatePalettes(GtsSkeletonOccurrence& occurrence) const;
@@ -93,5 +100,5 @@ class GtsModelInstance
     std::optional<MaterialOverride>                  materialOverride;
     std::vector<SlotOverride>                        slotOverrides;
     std::vector<GtsSkeletonOccurrence>               occurrences; // Sized once; updates preserve occurrence addresses.
-    std::shared_ptr<const int>                       lifetime = std::make_shared<const int>(0);
+    std::shared_ptr<const int>                       lifetime;
 };

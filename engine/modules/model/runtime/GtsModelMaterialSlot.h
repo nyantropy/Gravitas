@@ -1,6 +1,9 @@
 #pragma once
 
-#include "GtsRealizedModel.h"
+#include <cstdint>
+#include <memory>
+
+struct GtsRealizedModel;
 
 // Non-owning logical association scoped to one shared realization. Obtain through materialSlot().
 class GtsModelMaterialSlot
@@ -11,5 +14,6 @@ class GtsModelMaterialSlot
     private:
     friend class GtsModelInstance;
     std::weak_ptr<const GtsRealizedModel> owner;
-    const GtsRealizedMaterial*            association = nullptr;
+    uint32_t                              geometryIndex  = 0;
+    uint32_t                              primitiveIndex = 0;
 };

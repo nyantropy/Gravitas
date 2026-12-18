@@ -2,9 +2,13 @@
 
 #include <memory>
 #include <vector>
-#include "GtsRealizedGeometry.h"
-#include "GtsSkinPalette.h"
+#include <cstdint>
+#include "GlmConfig.h"
+#include "ResourceTypes.h"
 #include "MaterialTypes.h"
+
+class GtsRealizedGeometry;
+struct GtsSkinPalette;
 
 // Immutable frame values. Geometry is an aliasing reference into the shared
 // realization; occurrenceOwner is an opaque lifetime/identity, never sampled by a backend.

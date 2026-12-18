@@ -8,10 +8,6 @@ class GtsModelRealizationCache
 {
     public:
     GtsModelRealizationResult realize(const GtsModelHandle& model);
-    std::size_t               size() const
-    {
-        return entries.size();
-    }
 
     private:
     std::map<GtsModelHandle, GtsModelRealizationResult, std::owner_less<GtsModelHandle>> entries;

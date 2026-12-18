@@ -1,3 +1,4 @@
+#include "GtsRealizedGeometry.h"
 #include "VulkanSkinnedSceneRenderer.h"
 #include <filesystem>
 #include <set>

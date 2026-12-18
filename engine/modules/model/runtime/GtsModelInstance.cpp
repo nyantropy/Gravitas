@@ -1,5 +1,9 @@
 #include "GtsModelResource.h"
 #include "GtsModelInstance.h"
+#include "GtsRealizedModel.h"
+#include "GtsRealizedModelMaterials.h"
+#include "GtsModelBindingPalette.h"
+#include <utility>
 
 #include <algorithm>
 #include <cmath>
@@ -12,7 +16,8 @@
 GtsModelInstance::GtsModelInstance(GtsModelHandle                                   model,
                                    std::shared_ptr<const GtsRealizedModel>          geometry,
                                    std::shared_ptr<const GtsRealizedModelMaterials> materials)
-    : resource(std::move(model)), realized(std::move(geometry)), materialSet(std::move(materials))
+    : resource(std::move(model)), realized(std::move(geometry)), materialSet(std::move(materials)),
+      lifetime(std::make_shared<const int>(0))
 {
 }
 
@@ -113,33 +118,6 @@ const GtsSkinPalette* GtsModelInstance::palette(uint32_t binding) const
     return nullptr;
 }
 
-const GtsSkinPalette* GtsModelInstance::paletteForOccurrence(uint32_t occurrenceIndex) const
-{
-    if (occurrenceIndex >= realized->occurrences.size())
-        return nullptr;
-    const auto& occurrence = realized->occurrences[occurrenceIndex];
-    return occurrence.skinBindingIndex ? palette(*occurrence.skinBindingIndex) : nullptr;
-}
-
-namespace
-{
-    bool sameLogicalMaterial(const GtsRealizedMaterial& a, const GtsRealizedMaterial& b)
-    {
-        if (a.index() != b.index())
-            return false;
-        if (const auto* slot = std::get_if<uint32_t>(&a))
-            return *slot == std::get<uint32_t>(b);
-        if (const auto* external = std::get_if<GtsExternalMaterialReference>(&a))
-        {
-            const auto& other = std::get<GtsExternalMaterialReference>(b);
-            return external->reference.id == other.reference.id &&
-                   external->reference.logicalPath == other.reference.logicalPath &&
-                   external->referenceDirectory == other.referenceDirectory;
-        }
-        return false; // Unassigned/default is not a logical slot.
-    }
-} // namespace
-
 bool GtsModelInstance::validOverride(const MaterialOverride& replacement) const
 {
     const auto scope = replacement.runtimeLifetime.lock();
@@ -158,26 +136,49 @@ bool GtsModelInstance::worldMaterialsValid() const
                        });
 }
 
-std::optional<GtsModelMaterialSlot> GtsModelInstance::materialSlot(const GtsRealizedMaterial& material) const
+std::optional<GtsModelMaterialSlot> GtsModelInstance::materialSlot(uint32_t occurrenceIndex,
+                                                                   uint32_t primitiveIndex) const
 {
-    if (std::holds_alternative<std::monostate>(material))
+    if (occurrenceIndex >= realized->occurrences.size())
+        return {};
+    const auto geometryIndex = realized->occurrences[occurrenceIndex].geometryIndex;
+    if (geometryIndex >= realized->geometry.size())
+        return {};
+    const auto primitives = realized->geometry[geometryIndex].primitives();
+    if (primitiveIndex >= primitives.size() ||
+        std::holds_alternative<std::monostate>(primitives[primitiveIndex].material))
         return {};
     // Bare integers or copied associations cannot establish model ownership.
-    for (const auto& geometry : realized->geometry)
-        for (const auto& primitive : geometry.primitives())
-            if (&primitive.material == &material)
-            {
-                GtsModelMaterialSlot slot;
-                slot.owner       = realized;
-                slot.association = &material;
-                return slot;
-            }
-    return {};
+    // Checked indices select an association in this instance before the token receives its owner.
+    GtsModelMaterialSlot slot;
+    slot.owner          = realized;
+    slot.geometryIndex  = geometryIndex;
+    slot.primitiveIndex = primitiveIndex;
+    return slot;
+}
+
+bool GtsModelInstance::materialSlotMatchesPrimitive(const GtsModelMaterialSlot& slot,
+                                                    uint32_t                    geometryIndex,
+                                                    uint32_t                    primitiveIndex) const
+{
+    const auto& a = realized->geometry[slot.geometryIndex].primitives()[slot.primitiveIndex].material;
+    const auto& b = realized->geometry[geometryIndex].primitives()[primitiveIndex].material;
+
+    if (a.index() != b.index())
+        return false;
+    if (const auto* slot = std::get_if<uint32_t>(&a))
+        return *slot == std::get<uint32_t>(b);
+    if (const auto* external = std::get_if<GtsExternalMaterialReference>(&a))
+    {
+        const auto& other = std::get<GtsExternalMaterialReference>(b);
+        return external->reference == other.reference && external->referenceDirectory == other.referenceDirectory;
+    }
+    return false; // Unassigned/default is not a logical slot.
 }
 
 bool GtsModelInstance::ownsMaterialSlot(const GtsModelMaterialSlot& slot) const
 {
-    return slot.association && slot.owner.lock() == realized;
+    return slot.owner.lock() == realized;
 }
 
 MaterialInstanceHandle GtsModelInstance::materialFor(uint32_t occurrenceIndex, uint32_t primitiveIndex) const
@@ -190,9 +191,8 @@ MaterialInstanceHandle GtsModelInstance::materialFor(uint32_t occurrenceIndex, u
     const auto primitives = realized->geometry[geometryIndex].primitives();
     if (primitiveIndex >= primitives.size())
         return {};
-    const auto& association = primitives[primitiveIndex].material;
     for (const auto& entry : slotOverrides)
-        if (sameLogicalMaterial(*entry.slot.association, association))
+        if (materialSlotMatchesPrimitive(entry.slot, geometryIndex, primitiveIndex))
             return entry.replacement.material;
     if (materialOverride)
         return materialOverride->material;
@@ -221,7 +221,7 @@ GtsModelInstanceStatus GtsModelInstance::setMaterialOverride(GtsModelMaterialSlo
         return failure("model.instance.material_override",
                        "Override requires a live material in this instance's world");
     for (auto& entry : slotOverrides)
-        if (sameLogicalMaterial(*entry.slot.association, *slot.association))
+        if (materialSlotMatchesPrimitive(entry.slot, slot.geometryIndex, slot.primitiveIndex))
         {
             entry.replacement = std::move(replacement);
             return {};
@@ -237,7 +237,7 @@ void GtsModelInstance::clearMaterialOverride(GtsModelMaterialSlot slot)
     std::erase_if(slotOverrides,
                   [&](const SlotOverride& entry)
                   {
-                      return sameLogicalMaterial(*entry.slot.association, *slot.association);
+                      return materialSlotMatchesPrimitive(entry.slot, slot.geometryIndex, slot.primitiveIndex);
                   });
 }
 
@@ -346,3 +346,35 @@ GtsModelInstanceStatus GtsModelInstance::rebindMaterials(std::shared_ptr<const G
     materialSet = std::move(materials);
     return {};
 }
+
+bool GtsModelInstanceStatus::succeeded() const
+{
+    return diagnostics.empty();
+}
+
+const GtsModelHandle& GtsModelInstance::model() const
+{
+    return resource;
+}
+
+const std::shared_ptr<const GtsRealizedModel>& GtsModelInstance::geometry() const
+{
+    return realized;
+}
+
+const std::shared_ptr<const GtsRealizedModelMaterials>& GtsModelInstance::materials() const
+{
+    return materialSet;
+}
+
+std::span<const GtsSkeletonOccurrence> GtsModelInstance::skeletonOccurrences() const
+{
+    return occurrences;
+}
+
+void GtsModelInstance::clearMaterialOverride()
+{
+    materialOverride.reset();
+}
+
+GtsModelInstance::~GtsModelInstance() = default;

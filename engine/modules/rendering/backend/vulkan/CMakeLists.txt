@@ -74,6 +74,7 @@ target_include_directories(gravitas_vulkan_backend PRIVATE
 target_link_libraries(gravitas_vulkan_backend PRIVATE
     gravitas_vulkan_setup
     gravitas_mesh_loading
-    gravitas_model_realization # immutable CPU geometry views for resource caches
+    gravitas_model_realization_access # immutable CPU geometry views for resource caches
+    gravitas_skin_palette
     gravitas_core          # provides foundational contracts and GlmConfig
 )

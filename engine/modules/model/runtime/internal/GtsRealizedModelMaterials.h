@@ -1,7 +1,7 @@
 #pragma once
 #include <memory>
 #include "MaterialInstanceHandle.h"
-class GtsRealizedModel;
+struct GtsRealizedModel;
 
 // World material association boundary. Implemented by the material frontend; no
 // material snapshots or runtime ownership cross into model occurrence state.

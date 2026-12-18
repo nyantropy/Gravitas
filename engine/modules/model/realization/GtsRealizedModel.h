@@ -15,9 +15,9 @@ struct GtsRealizedModelOccurrence
 // Shared derived definition. Hierarchy, bindings, materials and dependencies stay in model.
 struct GtsRealizedModel
 {
-    GtsModelHandle                          model;
+    GtsModelHandle model;
     // Prepared before const publication; deterministic hierarchy errors remain extraction errors.
     std::variant<std::vector<glm::mat4>, std::string> authoredNodeTransforms;
-    std::vector<GtsRealizedGeometry>        geometry;
-    std::vector<GtsRealizedModelOccurrence> occurrences;
+    std::vector<GtsRealizedGeometry>                  geometry;
+    std::vector<GtsRealizedModelOccurrence>           occurrences;
 };

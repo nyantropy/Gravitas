@@ -6,20 +6,13 @@
 #include <string>
 
 #include "AssetSerializers.h"
-#include "ModelAssetLoader.h"
 #include "RuntimeAssetPolicy.h"
+#include "GtsModelValidationMath.h"
+
+using namespace gts::model::validation_detail;
 
 namespace
 {
-    template <typename Vector> bool finite(const Vector& value)
-    {
-        for (int i = 0; i < value.length(); ++i)
-        {
-            if (!std::isfinite(value[i]))
-                return false;
-        }
-        return true;
-    }
 
     bool validPreparedMesh(const gts::rendering::MeshAssetData& mesh, std::string& error)
     {
@@ -32,8 +25,9 @@ namespace
         }
         for (const auto& vertex : mesh.vertices)
         {
-            if (!finite(vertex.pos) || !finite(vertex.normal) || !finite(vertex.tangent) || !finite(vertex.color) ||
-                !finite(vertex.texCoord))
+            if (!hasFiniteComponents(vertex.pos) || !hasFiniteComponents(vertex.normal) ||
+                !hasFiniteComponents(vertex.tangent) || !hasFiniteComponents(vertex.color) ||
+                !hasFiniteComponents(vertex.texCoord))
             {
                 error = "Prepared mesh contains non-finite vertex data";
                 return false;
@@ -47,7 +41,7 @@ namespace
                 return false;
             }
         }
-        if (mesh.bounds.valid && (!finite(mesh.bounds.min) || !finite(mesh.bounds.max) ||
+        if (mesh.bounds.valid && (!hasFiniteComponents(mesh.bounds.min) || !hasFiniteComponents(mesh.bounds.max) ||
                                   glm::any(glm::greaterThan(mesh.bounds.min, mesh.bounds.max))))
         {
             error = "Prepared mesh contains invalid bounds";
@@ -92,7 +86,7 @@ std::optional<GtsPreparedModelDefinition> loadGtsCookedModel(const std::filesyst
     }
 
     ModelAssetData package;
-    if (!ModelAssetLoader::load(path, package, &error))
+    if (!ModelAssetSerializer::readFile(path, package, &error))
         return fail(error);
     if (package.nodes.empty())
         return fail("Cooked model contains no nodes");
@@ -124,13 +118,9 @@ std::optional<GtsPreparedModelDefinition> loadGtsCookedModel(const std::filesyst
         auto&       node    = result.nodes[i];
         node.name           = source.name;
         node.localTransform = source.localTransform;
-        for (int column = 0; column < 4; ++column)
-        {
-            if (!finite(node.localTransform[column]))
-                return fail("Node " + std::to_string(i) + " has non-finite transform");
-        }
-        if (node.localTransform[0][3] != 0 || node.localTransform[1][3] != 0 || node.localTransform[2][3] != 0 ||
-            node.localTransform[3][3] != 1)
+        if (!hasFiniteElements(node.localTransform))
+            return fail("Node " + std::to_string(i) + " has non-finite transform");
+        if (!hasAffineBottomRow(node.localTransform))
         {
             return fail("Node " + std::to_string(i) + " transform must be affine");
         }
@@ -144,13 +134,7 @@ std::optional<GtsPreparedModelDefinition> loadGtsCookedModel(const std::filesyst
             result.nodes[source.parentIndex].children.push_back(i);
         if (!source.mesh.empty())
         {
-            auto found = std::find_if(package.meshes.begin(),
-                                      package.meshes.end(),
-                                      [&](const AssetReference& candidate)
-                                      {
-                                          return candidate.id == source.mesh.id &&
-                                                 candidate.logicalPath == source.mesh.logicalPath;
-                                      });
+            auto found = std::find(package.meshes.begin(), package.meshes.end(), source.mesh);
             if (found == package.meshes.end())
                 return fail("Node " + std::to_string(i) + " references an unlisted mesh");
             node.meshIndex = static_cast<uint32_t>(found - package.meshes.begin());

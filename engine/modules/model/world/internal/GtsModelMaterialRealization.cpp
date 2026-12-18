@@ -1,4 +1,5 @@
 #include "GtsModelMaterialRealization.h"
+#include "GtsRuntimeModelMaterials.h"
 #include "ECSWorld.h"
 #include "IResourceProvider.hpp"
 #include "AssetSerializers.h"
@@ -10,64 +11,17 @@
 #include "GtsModelAsset.h"
 #include "GtsScalarImagePacking.h"
 
-using gts::rendering::MaterialAssetSerializer;
 using gts::rendering::MaterialAssetRealization;
+using gts::rendering::MaterialAssetSerializer;
 using gts::rendering::MaterialRuntime;
-
-class RuntimeModelMaterials final : public GtsRealizedModelMaterials
-{
-    public:
-    // Associations are scoped by the exact realized model, never by a naked slot from another model.
-    MaterialInstanceHandle materialFor(const GtsRealizedModel& owner, uint32_t geometry, uint32_t primitive) const override;
-    bool                   valid() const override;
-    bool isMaterialAlive(MaterialInstanceHandle material) const override
-    {
-        return !lifetime.expired() && runtime->isInstanceAlive(material);
-    }
-    bool belongsTo(const GtsRealizedModel& owner) const override { return model.get() == &owner && valid(); }
-
-    std::weak_ptr<const int> scopeToken() const override { return lifetime; }
-
-    private:
-    friend class GtsModelMaterialRealization;
-    std::shared_ptr<const GtsRealizedModel>          model;
-    gts::rendering::MaterialRuntime*                 runtime = nullptr;
-    std::weak_ptr<const int>                         lifetime;
-    std::vector<std::vector<MaterialInstanceHandle>> bindings;
-};
-
-bool RuntimeModelMaterials::valid() const
-{
-    if (lifetime.expired())
-        return false;
-    for (const auto& geometry : bindings)
-        for (auto handle : geometry)
-            if (!runtime->isInstanceAlive(handle))
-                return false;
-    return true;
-}
-
-MaterialInstanceHandle
-RuntimeModelMaterials::materialFor(const GtsRealizedModel& owner, uint32_t geometry, uint32_t primitive) const
-{
-    if (&owner != model.get() || lifetime.expired() || geometry >= bindings.size() ||
-        primitive >= bindings[geometry].size())
-        return {};
-    const auto handle = bindings[geometry][primitive];
-    return runtime->isInstanceAlive(handle) ? handle : MaterialInstanceHandle{};
-}
 
 GtsModelMaterialRealization::GtsModelMaterialRealization(MaterialRuntime& runtime, IResourceProvider* resources)
     : runtime(runtime), resources(resources), lifetime(runtime.lifetimeToken())
 {
 }
 
-bool GtsModelMaterialRealization::belongsTo(const MaterialRuntime& owner, const IResourceProvider* provider) const
-{
-    return !lifetime.expired() && lifetime.lock() == owner.lifetimeToken().lock() && resources == provider;
-}
-
-std::shared_ptr<const GtsDecodedImage> GtsModelMaterialRealization::image(const GtsModelHandle& model, uint32_t index)
+std::shared_ptr<const GtsDecodedImage> GtsModelMaterialRealization::loadImage(const GtsModelHandle& model,
+                                                                              uint32_t              index)
 {
     auto& cache = images[model];
     if (auto found = cache.find(index); found != cache.end())
@@ -94,8 +48,8 @@ std::shared_ptr<const GtsDecodedImage> GtsModelMaterialRealization::image(const 
     return cache[index] = std::move(decoded);
 }
 
-MaterialTextureBinding GtsModelMaterialRealization::texture(std::shared_ptr<const GtsDecodedImage> image,
-                                                            TextureColorSpace                      space)
+MaterialTextureBinding GtsModelMaterialRealization::realizeTexture(std::shared_ptr<const GtsDecodedImage> image,
+                                                                   TextureColorSpace                      space)
 {
     const auto key = std::make_pair(image, space);
     if (auto found = textures.find(key); found != textures.end())
@@ -109,85 +63,17 @@ MaterialTextureBinding GtsModelMaterialRealization::texture(std::shared_ptr<cons
     return MaterialTextureBinding::resolved(id, space);
 }
 
-MaterialInstance GtsModelMaterialRealization::canonicalInstance(const GtsModelHandle& model, uint32_t slot)
-{
-    const auto* canonical = model->canonicalModel();
-    if (!canonical || slot >= canonical->materials.size())
-        throw std::runtime_error("Invalid canonical material slot");
-    const auto&      source = canonical->materials[slot];
-    MaterialInstance instance;
-    instance.baseColor                = source.baseColor;
-    instance.metallic                 = source.metallic;
-    instance.roughness                = source.roughness;
-    instance.normalScale              = source.normalScale;
-    instance.ambientOcclusionStrength = source.ambientOcclusionStrength;
-    instance.emissiveFactor           = source.emissiveFactor;
-    instance.emissiveStrength         = source.emissiveStrength;
-    instance.renderState.alphaMode    = source.alphaMode == GtsModelAlphaMode::Blend  ? MaterialAlphaMode::Blend
-                                        : source.alphaMode == GtsModelAlphaMode::Mask ? MaterialAlphaMode::Mask
-                                                                                      : MaterialAlphaMode::Opaque;
-    instance.renderState.alphaCutoff  = source.alphaCutoff;
-    instance.renderState.doubleSided  = source.doubleSided;
-    instance.renderState.depthWrite   = source.alphaMode != GtsModelAlphaMode::Blend;
-    auto check                        = [](const GtsModelImageBinding& binding)
-    {
-        if (binding.texCoordSet != 0)
-            throw std::runtime_error("Runtime material profile supports only UV0; requested UV" +
-                                     std::to_string(binding.texCoordSet));
-    };
-    auto direct = [&](const std::optional<GtsModelImageBinding>& binding, TextureColorSpace space)
-    {
-        if (!binding)
-            return MaterialTextureBinding::assetPath({}, space);
-        check(*binding);
-        return texture(image(model, binding->imageIndex), space);
-    };
-    instance.baseColorTexture = direct(source.baseColorImage, TextureColorSpace::SRgb);
-    instance.normalTexture    = direct(source.normalImage, TextureColorSpace::Linear);
-    instance.emissiveTexture  = direct(source.emissiveImage, TextureColorSpace::SRgb);
-    auto scalar               = [&](const std::optional<GtsModelScalarImageBinding>& first,
-                                    const std::optional<GtsModelScalarImageBinding>& second,
-                                    bool                                             metallicRoughness)
-    {
-        if (!first && !second)
-            return MaterialTextureBinding::dataAssetPath({});
-        auto keyFor = [&](const auto& binding)
-        {
-            if (!binding)
-                return std::string("none");
-            check(binding->image);
-            return std::to_string(binding->image.imageIndex) + ":" + std::to_string(static_cast<int>(binding->channel));
-        };
-        const auto key   = std::string(metallicRoughness ? "mr:" : "ao:") + keyFor(first) + "/" + keyFor(second);
-        auto&      cache = packedImages[model];
-        if (auto found = cache.find(key); found != cache.end())
-            return texture(found->second, TextureColorSpace::Linear);
-        const auto a = first ? image(model, first->image.imageIndex) : nullptr;
-        const auto b = second ? image(model, second->image.imageIndex) : nullptr;
-        std::array<std::optional<GtsScalarImageChannel>, 4> channels;
-        if (a)
-            channels[metallicRoughness ? 2 : 0] =
-                GtsScalarImageChannel{a->width, a->height, a->rgba8Pixels, static_cast<uint32_t>(first->channel)};
-        if (b)
-            channels[1] =
-                GtsScalarImageChannel{b->width, b->height, b->rgba8Pixels, static_cast<uint32_t>(second->channel)};
-        auto        packed = std::make_shared<GtsDecodedImage>();
-        std::string error;
-        if (!packGtsScalarImages(channels, *packed, &error))
-            throw std::runtime_error(error);
-        cache[key] = packed;
-        return texture(std::move(packed), TextureColorSpace::Linear);
-    };
-    instance.metallicRoughnessTexture = scalar(source.metallicImage, source.roughnessImage, true);
-    instance.ambientOcclusionTexture  = scalar(source.ambientOcclusionImage, {}, false);
-    return instance;
-}
-
 GtsModelMaterialResult GtsModelMaterialRealization::realize(std::shared_ptr<const GtsRealizedModel> model)
 {
     const std::string identity = model && model->model ? model->model->identityPath().string() : "model";
     std::string       context  = identity;
     std::vector<MaterialInstanceHandle> allocated;
+    const auto                          hasAllTextures = [](const auto& sync)
+    {
+        return sync.state && sync.state->textures.baseColor && sync.state->textures.normal &&
+               sync.state->textures.metallicRoughness && sync.state->textures.ambientOcclusion &&
+               sync.state->textures.emissive;
+    };
     try
     {
         if (lifetime.expired())
@@ -237,7 +123,85 @@ GtsModelMaterialResult GtsModelMaterialRealization::realize(std::shared_ptr<cons
                 {
                     item.handle = {};
                     if (slot)
-                        item.instance = canonicalInstance(model->model, *slot);
+                    {
+                        const auto& modelHandle   = model->model;
+                        const auto  canonicalSlot = *slot;
+
+                        const auto* canonical = modelHandle->canonicalModel();
+                        if (!canonical || canonicalSlot >= canonical->materials.size())
+                            throw std::runtime_error("Invalid canonical material slot");
+                        const auto&      source = canonical->materials[canonicalSlot];
+                        MaterialInstance instance;
+                        instance.baseColor                = source.baseColor;
+                        instance.metallic                 = source.metallic;
+                        instance.roughness                = source.roughness;
+                        instance.normalScale              = source.normalScale;
+                        instance.ambientOcclusionStrength = source.ambientOcclusionStrength;
+                        instance.emissiveFactor           = source.emissiveFactor;
+                        instance.emissiveStrength         = source.emissiveStrength;
+                        instance.renderState.alphaMode =
+                            source.alphaMode == GtsModelAlphaMode::Blend  ? MaterialAlphaMode::Blend
+                            : source.alphaMode == GtsModelAlphaMode::Mask ? MaterialAlphaMode::Mask
+                                                                          : MaterialAlphaMode::Opaque;
+                        instance.renderState.alphaCutoff = source.alphaCutoff;
+                        instance.renderState.doubleSided = source.doubleSided;
+                        instance.renderState.depthWrite  = source.alphaMode != GtsModelAlphaMode::Blend;
+                        const auto check                 = [](const GtsModelImageBinding& binding)
+                        {
+                            if (binding.texCoordSet != 0)
+                                throw std::runtime_error("Runtime material profile supports only UV0; requested UV" +
+                                                         std::to_string(binding.texCoordSet));
+                        };
+                        const auto direct =
+                            [&](const std::optional<GtsModelImageBinding>& binding, TextureColorSpace space)
+                        {
+                            if (!binding)
+                                return MaterialTextureBinding::assetPath({}, space);
+                            check(*binding);
+                            return realizeTexture(loadImage(modelHandle, binding->imageIndex), space);
+                        };
+                        instance.baseColorTexture = direct(source.baseColorImage, TextureColorSpace::SRgb);
+                        instance.normalTexture    = direct(source.normalImage, TextureColorSpace::Linear);
+                        instance.emissiveTexture  = direct(source.emissiveImage, TextureColorSpace::SRgb);
+                        const auto scalar = [&](const std::optional<GtsModelScalarImageBinding>& first,
+                                                const std::optional<GtsModelScalarImageBinding>& second,
+                                                bool                                             metallicRoughness)
+                        {
+                            if (!first && !second)
+                                return MaterialTextureBinding::dataAssetPath({});
+                            const auto keyFor = [&](const auto& binding)
+                            {
+                                if (!binding)
+                                    return std::string("none");
+                                check(binding->image);
+                                return std::to_string(binding->image.imageIndex) + ":" +
+                                       std::to_string(static_cast<int>(binding->channel));
+                            };
+                            const auto key =
+                                std::string(metallicRoughness ? "mr:" : "ao:") + keyFor(first) + "/" + keyFor(second);
+                            auto& cache = packedImages[modelHandle];
+                            if (auto found = cache.find(key); found != cache.end())
+                                return realizeTexture(found->second, TextureColorSpace::Linear);
+                            const auto a = first ? loadImage(modelHandle, first->image.imageIndex) : nullptr;
+                            const auto b = second ? loadImage(modelHandle, second->image.imageIndex) : nullptr;
+                            std::array<std::optional<GtsScalarImageChannel>, 4> channels;
+                            if (a)
+                                channels[metallicRoughness ? 2 : 0] = GtsScalarImageChannel{
+                                    a->width, a->height, a->rgba8Pixels, static_cast<uint32_t>(first->channel)};
+                            if (b)
+                                channels[1] = GtsScalarImageChannel{
+                                    b->width, b->height, b->rgba8Pixels, static_cast<uint32_t>(second->channel)};
+                            auto        packed = std::make_shared<GtsDecodedImage>();
+                            std::string error;
+                            if (!packGtsScalarImages(channels, *packed, &error))
+                                throw std::runtime_error(error);
+                            cache[key] = packed;
+                            return realizeTexture(std::move(packed), TextureColorSpace::Linear);
+                        };
+                        instance.metallicRoughnessTexture = scalar(source.metallicImage, source.roughnessImage, true);
+                        instance.ambientOcclusionTexture  = scalar(source.ambientOcclusionImage, {}, false);
+                        item.instance                     = std::move(instance);
+                    }
                     else
                     {
                         gts::rendering::MaterialAssetData data;
@@ -278,14 +242,13 @@ GtsModelMaterialResult GtsModelMaterialRealization::realize(std::shared_ptr<cons
             allocated.push_back(item.handle);
             if (resources)
             {
-                const auto sync = gts::rendering::MaterialRuntimeAccess::synchronizeGpuState(runtime, item.handle, resources);
-                if (!sync.state || !sync.state->textures.baseColor || !sync.state->textures.normal ||
-                    !sync.state->textures.metallicRoughness || !sync.state->textures.ambientOcclusion ||
-                    !sync.state->textures.emissive)
+                const auto sync =
+                    gts::rendering::MaterialRuntimeAccess::synchronizeGpuState(runtime, item.handle, resources);
+                if (!hasAllTextures(sync))
                     throw std::runtime_error("Material texture/fallback realization failed");
             }
         }
-        auto result      = std::make_shared<RuntimeModelMaterials>();
+        auto result      = std::make_shared<GtsRuntimeModelMaterials>();
         result->model    = model;
         result->runtime  = &runtime;
         result->lifetime = lifetime;
@@ -295,20 +258,19 @@ GtsModelMaterialResult GtsModelMaterialRealization::realize(std::shared_ptr<cons
             for (const auto& key : ranges)
                 bindings.push_back(key.empty() ? runtime.defaultMaterial() : pending.at(key).handle);
         }
+        if (resources)
+        {
+            const auto sync = gts::rendering::MaterialRuntimeAccess::synchronizeGpuState(
+                runtime, runtime.defaultMaterial(), resources);
+            if (!hasAllTextures(sync))
+                throw std::runtime_error("Default material texture realization failed");
+        }
         for (const auto& [key, item] : pending)
         {
             if (item.slot)
                 canonicalHandles[model->model][*item.slot] = item.handle;
             else
                 externalHandles[key] = item.handle;
-        }
-        if (resources)
-        {
-            const auto sync = gts::rendering::MaterialRuntimeAccess::synchronizeGpuState(runtime, runtime.defaultMaterial(), resources);
-            if (!sync.state || !sync.state->textures.baseColor || !sync.state->textures.normal ||
-                !sync.state->textures.metallicRoughness || !sync.state->textures.ambientOcclusion ||
-                !sync.state->textures.emissive)
-                throw std::runtime_error("Default material texture realization failed");
         }
         GtsModelMaterialResult success{result, {}};
         models[model] = success;
@@ -318,9 +280,12 @@ GtsModelMaterialResult GtsModelMaterialRealization::realize(std::shared_ptr<cons
     {
         for (auto handle : allocated)
         {
-            auto definition = runtime.getInstance(handle)->definition;
-            runtime.destroyInstance(handle);
-            runtime.destroyDefinition(definition);
+            if (const auto* instance = runtime.getInstance(handle))
+            {
+                const auto definition = instance->definition;
+                runtime.destroyInstance(handle);
+                runtime.destroyDefinition(definition);
+            }
         }
         return {nullptr, {{GtsModelDiagnosticSeverity::Error, "model.material.realization", error.what(), context}}};
     }
@@ -339,7 +304,13 @@ GtsModelMaterialRealization& modelMaterialRealization(ECSWorld& world, IResource
         world.createSingleton<GtsModelMaterialServiceComponent>();
     auto& service = world.getSingleton<GtsModelMaterialServiceComponent>().service;
     auto& runtime = gts::rendering::materialRuntime(world);
-    if (!service || !service->belongsTo(runtime, resources))
+    if (!service || service->lifetime.expired() || service->lifetime.lock() != runtime.lifetimeToken().lock() ||
+        service->resources != resources)
         service = std::make_shared<GtsModelMaterialRealization>(runtime, resources);
     return *service;
+}
+
+bool GtsModelMaterialResult::succeeded() const
+{
+    return static_cast<bool>(materials);
 }

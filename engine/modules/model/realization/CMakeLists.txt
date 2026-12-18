@@ -1,7 +1,9 @@
-add_library(gravitas_model_realization STATIC
-    GtsRealizedGeometry.cpp GtsModelRealization.cpp GtsModelRealizationCache.cpp)
-target_link_libraries(gravitas_model_realization PUBLIC
-    gravitas_model_loading gravitas_static_geometry gravitas_skinned_geometry)
+add_library(gravitas_model_realization STATIC GtsRealizedGeometry.cpp GtsModelRealization.cpp GtsModelRealizationCache.cpp)
+target_link_libraries(gravitas_model_realization PUBLIC gravitas_model_contracts
+    PRIVATE gravitas_model_loading_access gravitas_static_geometry gravitas_skinned_geometry gravitas_model_validation_math gravitas_cooked_assets)
 target_compile_features(gravitas_model_realization PUBLIC cxx_std_20)
+target_include_directories(gravitas_model_realization PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 
-target_include_directories(gravitas_model_realization PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+add_library(gravitas_model_realization_access INTERFACE)
+target_include_directories(gravitas_model_realization_access INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(gravitas_model_realization_access INTERFACE gravitas_model_realization gravitas_static_geometry gravitas_skinned_geometry gravitas_cooked_assets)

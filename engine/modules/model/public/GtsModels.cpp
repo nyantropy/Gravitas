@@ -3,6 +3,7 @@
 #include "GtsModelControllerContext.h"
 #include "GtsModelRegistry.h"
 #include "GtsModelResource.h"
+#include "GtsModelInstanceInstallation.h"
 #include "EcsControllerContext.h"
 #include <stdexcept>
 

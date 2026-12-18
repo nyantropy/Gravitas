@@ -31,21 +31,17 @@ class GtsModelResource
     GtsModelResource(const GtsModelResource&)            = delete;
     GtsModelResource& operator=(const GtsModelResource&) = delete;
 
-    const std::filesystem::path& identityPath() const
-    {
-        return identity;
-    }
-    GtsModelCapabilities          capabilities() const;
-    std::span<const GtsModelNode> nodes() const;
-    std::span<const uint32_t>     rootNodes() const;
-    std::size_t                   meshCount() const;
+    const std::filesystem::path&         identityPath() const;
+    GtsModelCapabilities                 capabilities() const;
+    std::span<const GtsModelNode>        nodes() const;
+    std::span<const uint32_t>            rootNodes() const;
+    std::size_t                          meshCount() const;
     std::span<const GtsModelSkeletonUse> skeletonUses() const;
     std::span<const GtsModelSkinBinding> skinBindings() const;
     // Representation views for downstream CPU preparation/realization.
-    const GtsModelAsset*                                     canonicalModel() const;
-    const GtsPreparedModelDefinition*                        preparedModel() const;
-    std::span<const std::shared_ptr<const GtsSkeletonAsset>> skeletons() const;
-    std::span<const GtsAnimationClipAsset>                   clips() const;
+    const GtsModelAsset*                   canonicalModel() const;
+    const GtsPreparedModelDefinition*      preparedModel() const;
+    std::span<const GtsAnimationClipAsset> clips() const;
     GtsModelClipLookupResult findClip(std::string_view name, std::optional<uint32_t> skeletonUseIndex = {}) const;
     // foreign-resource references are rejected, even if their numeric index exists here
     const GtsAnimationClipAsset* clip(GtsModelClipReference reference) const;

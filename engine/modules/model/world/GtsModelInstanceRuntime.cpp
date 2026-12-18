@@ -2,6 +2,7 @@
 #include "ECSWorld.h"
 #include "GtsModelMaterialRealization.h"
 #include "GtsModelRealizationCache.h"
+#include "GtsModelInstanceInstallation.h"
 #include <stdexcept>
 #include <utility>
 
@@ -10,8 +11,9 @@ bool GtsModelInstanceCreationResult::succeeded() const
     return static_cast<bool>(instance);
 }
 
-GtsModelInstanceRuntime::GtsModelInstanceRuntime(ECSWorld& world, GtsModelRealizationCache& geometry,
-                                               IResourceProvider* const resources)
+GtsModelInstanceRuntime::GtsModelInstanceRuntime(ECSWorld&                 world,
+                                                 GtsModelRealizationCache& geometry,
+                                                 IResourceProvider* const  resources)
     : world(world), geometry(geometry), resources(resources)
 {
 }
@@ -51,8 +53,6 @@ namespace
     {
         // ECS archetypes copy components during structural migration; this keeps service identity stable.
         std::shared_ptr<GtsModelInstanceRuntime> runtime;
-        GtsModelRealizationCache*                geometry  = nullptr;
-        IResourceProvider*                       resources = nullptr;
     };
 } // namespace
 GtsModelInstanceRuntime&
@@ -61,13 +61,12 @@ modelInstances(ECSWorld& world, GtsModelRealizationCache& geometry, IResourcePro
     if (!world.hasAny<GtsModelInstanceRuntimeComponent>())
         world.createSingleton<GtsModelInstanceRuntimeComponent>();
     auto& service = world.getSingleton<GtsModelInstanceRuntimeComponent>();
-    if (service.runtime && (service.geometry != &geometry || service.resources != resources))
+    if (service.runtime && (&service.runtime->geometry != &geometry || service.runtime->resources != resources))
         throw std::logic_error("Model instance service is already configured for this world");
     if (!service.runtime)
     {
-        service.geometry  = &geometry;
-        service.resources = resources;
-        service.runtime   = std::make_shared<GtsModelInstanceRuntime>(world, geometry, resources);
+        service.runtime =
+            std::shared_ptr<GtsModelInstanceRuntime>(new GtsModelInstanceRuntime(world, geometry, resources));
     }
     return *service.runtime;
 }
@@ -75,5 +74,27 @@ GtsModelInstanceRuntime& modelInstances(ECSWorld& world)
 {
     if (!world.hasAny<GtsModelInstanceRuntimeComponent>())
         throw std::logic_error("Configure the model instance service during world setup first");
-    return *world.getSingleton<GtsModelInstanceRuntimeComponent>().runtime;
+    const auto& runtime = world.getSingleton<GtsModelInstanceRuntimeComponent>().runtime;
+    if (!runtime)
+        throw std::logic_error("Configure the model instance service during world setup first");
+    return *runtime;
+}
+
+GtsModelInstanceStatus GtsModelInstanceRuntime::rebindMaterials(GtsModelInstance& instance)
+{
+    try
+    {
+        const auto materials = modelMaterialRealization(world, resources).realize(instance.realized);
+        if (!materials.succeeded())
+            return {materials.diagnostics};
+        auto result = instance.rebindMaterials(materials.materials);
+        result.diagnostics.insert(
+            result.diagnostics.begin(), materials.diagnostics.begin(), materials.diagnostics.end());
+        return result;
+    }
+    catch (const std::exception& error)
+    {
+        return {
+            {{GtsModelDiagnosticSeverity::Error, "model.instance.material_rebind", error.what(), "model instance"}}};
+    }
 }

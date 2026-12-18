@@ -507,6 +507,11 @@ predicate requires every requested flag and permits additional available feature
 `handle()` and `diagnostics()` borrow their owning result; copy a handle to retain its resource.
 The engine's model registry/realization context is private. Applications request
 models and create occurrences through `GtsModels.h` without accessing those services.
+Loading and realization caches, cooked definitions, realized geometry/material
+associations and palette state also have private engine include paths. The world
+creation service is configured through `modelInstances(world, ctx)`; applications
+do not construct it or supply engine caches/resource providers.
+It is world-owned and noncopyable; retain instances, not the borrowed service.
 
 The handle is a shared immutable `GtsModelResource`. Instance creation returns a
 `unique_ptr<GtsModelInstance>` plus diagnostics. `ModelInstanceComponent` uses
@@ -528,6 +533,24 @@ materials and static/skinned occurrence state. The application neither builds
 skin palettes nor uploads bone matrices. Material overrides are per slot or
 model-wide and must belong to the same live material runtime; teardown invalidates
 associations even if a shared instance object survives. Rebinding is explicit.
+
+`instance.materialSlot(occurrenceIndex, primitiveIndex)` returns an optional opaque
+slot token after checking this instance's realized geometry. Invalid indices and
+unassigned materials return no token. Tokens cannot be constructed from copied
+material associations. Both override overloads require a live material handle and
+the owning material runtime's lifetime token. Slot overrides precede the model-wide
+override. `modelInstances(world).rebindMaterials(instance)` realizes the current
+world's association, reports diagnostics and applies it explicitly; a change of
+material scope clears previous overrides. Geometry/material/palette access used by
+render extraction is private to the engine.
+
+Skeleton occurrence observations have compiled getters. `skeletonOccurrence(use)`
+returns a weak reference whose `get()` becomes null after instance destruction;
+its borrowed view and pose remain main-thread observations. Updates preserve
+occurrence addresses and publish staged time/pose/palette changes only after every
+evaluation succeeds. Clip selection remains idempotent for the active clip;
+`stop(use)` restores the default pose. The parent instance retains the immutable
+definitions referenced by these views.
 
 Canonical authoring/import values live in `GtsModelAsset.h`, `GtsVertexAttribute.h`,
 `GtsSkeletonAsset.h`, `GtsSkinBinding.h` and `GtsAnimationClipAsset.h`. Validators
@@ -910,6 +933,17 @@ building `gravitas_cooked_assets` to enforce cooked-only policy at compile time;
 otherwise `RuntimeAssetPolicy.h` operations consult the environment on each call.
 Missing/corrupt/unsupported assets produce explicit failure diagnostics; the host
 must check them. Source assets are authoring inputs, not disposable build artifacts.
+
+Model requests evaluate policy before consulting cached source representations.
+Successful immutable loads and derived geometry remain cached until their engine
+services shut down; failures are not cached. Source OBJ requests try compatible
+`.gmodel` then `.gmesh` artifacts before development fallback. Source glTF/GLB
+requests keep their complete canonical definition rather than substituting static
+cooked-v1 geometry. Explicit cooked requests and compatible selected artifacts
+report loading failures instead of silently falling back to source. Model loading
+uses `ModelAssetSerializer` directly; `ModelAssetLoader.h` is removed. World
+material associations publish their cache entries only after conversion, allocation
+and required texture/fallback synchronization succeed.
 
 ## Tooling, diagnostics and captures
 

@@ -1,6 +1,9 @@
 #include "GtsModelRenderExtraction.h"
 #include "MaterialRuntimeAccess.h"
 #include "GtsModelResource.h"
+#include "GtsRealizedModel.h"
+#include "GtsRealizedModelMaterials.h"
+#include "GtsSkinPalette.h"
 #include "GtsModelValidationMath.h"
 #include <unordered_map>
 #include <stdexcept>
@@ -44,7 +47,7 @@ GtsModelExtractionResult extractModelRenderState(std::shared_ptr<const GtsModelI
             {
                 if (!occurrence.skinBindingIndex || !occurrence.skeletonUseIndex || !geometry->skinnedMesh())
                     throw std::runtime_error("Skinned profile is missing its binding/skeleton association");
-                const auto* current = instance->paletteForOccurrence(index);
+                const auto* current = instance->palette(*occurrence.skinBindingIndex);
                 if (!current)
                     throw std::runtime_error("Missing CPU palette for binding " +
                                              std::to_string(*occurrence.skinBindingIndex));

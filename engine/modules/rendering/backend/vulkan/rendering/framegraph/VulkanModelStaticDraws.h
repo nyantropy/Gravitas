@@ -1,3 +1,4 @@
+#include "GtsRealizedGeometry.h"
 #pragma once
 #include <array>
 #include <map>

@@ -17,10 +17,7 @@ struct GtsModelMaterialResult
 {
     std::shared_ptr<const GtsRealizedModelMaterials> materials;
     std::vector<GtsModelDiagnostic>                  diagnostics;
-    bool                                             succeeded() const
-    {
-        return static_cast<bool>(materials);
-    }
+    bool                                             succeeded() const;
 };
 
 // One world/runtime and stable resource provider. Shared model definitions contain no handles.
@@ -29,12 +26,12 @@ class GtsModelMaterialRealization
     public:
     GtsModelMaterialRealization(gts::rendering::MaterialRuntime& runtime, IResourceProvider* resources);
     GtsModelMaterialResult realize(std::shared_ptr<const GtsRealizedModel> model);
-    bool belongsTo(const gts::rendering::MaterialRuntime& owner, const IResourceProvider* provider) const;
 
     private:
-    gts::rendering::MaterialRuntime& runtime;
-    IResourceProvider*               resources;
-    std::weak_ptr<const int>         lifetime;
+    friend GtsModelMaterialRealization& modelMaterialRealization(ECSWorld& world, IResourceProvider* resources);
+    gts::rendering::MaterialRuntime&    runtime;
+    IResourceProvider*                  resources;
+    std::weak_ptr<const int>            lifetime;
     using Image         = std::shared_ptr<const GtsDecodedImage>;
     using ImageSlots    = std::map<uint32_t, Image>;
     using PackedImages  = std::map<std::string, Image>;
@@ -54,9 +51,8 @@ class GtsModelMaterialRealization
     std::map<GtsModelHandle, PackedImages, std::owner_less<GtsModelHandle>> packedImages;
     std::map<std::pair<Image, TextureColorSpace>, texture_id_type>          textures;
 
-    std::shared_ptr<const GtsDecodedImage> image(const GtsModelHandle& model, uint32_t index);
-    MaterialTextureBinding texture(std::shared_ptr<const GtsDecodedImage> image, TextureColorSpace space);
-    MaterialInstance       canonicalInstance(const GtsModelHandle& model, uint32_t slot);
+    std::shared_ptr<const GtsDecodedImage> loadImage(const GtsModelHandle& model, uint32_t index);
+    MaterialTextureBinding realizeTexture(std::shared_ptr<const GtsDecodedImage> image, TextureColorSpace space);
 };
 
 // ECS owns the service; MaterialRuntime lifetime tokens invalidate associations on reset/destruction.

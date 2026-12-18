@@ -8,6 +8,7 @@
 #include "ModelInstanceComponent.h"
 #include "WorldTransformComponent.h"
 #include "GtsModelRenderExtraction.h"
+#include "GtsRealizedGeometry.h"
 
 GtsModelFrameData
 extractModelFrame(ECSWorld& world, view_id_type camera, IResourceProvider* resources, const glm::mat4& view)
