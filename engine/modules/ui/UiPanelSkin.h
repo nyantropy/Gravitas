@@ -15,18 +15,18 @@ enum class UiPanelSkinType
 struct UiPanelSkin
 {
     UiPanelSkinType type = UiPanelSkinType::SolidColor;
-    std::string imageAsset;
-    UiColor color = {0.030f, 0.036f, 0.048f, 0.88f};
-    UiColor tint = {1.0f, 1.0f, 1.0f, 1.0f};
-    UiThickness slice;
-    UiThickness contentPadding;
+    std::string     imageAsset;
+    UiColor         color = {0.030f, 0.036f, 0.048f, 0.88f};
+    UiColor         tint  = {1.0f, 1.0f, 1.0f, 1.0f};
+    UiThickness     slice;
+    UiThickness     contentPadding;
 
     bool operator==(const UiPanelSkin&) const = default;
 };
 
 struct UiPanelStateSkin
 {
-    UiPanelSkin normal;
+    UiPanelSkin                normal;
     std::optional<UiPanelSkin> hover;
     std::optional<UiPanelSkin> pressed;
     std::optional<UiPanelSkin> disabled;
@@ -34,16 +34,4 @@ struct UiPanelStateSkin
     bool operator==(const UiPanelStateSkin&) const = default;
 };
 
-inline const UiPanelSkin& resolvePanelSkin(const UiPanelStateSkin& skin, const UiStateFlags& state)
-{
-    if (!state.enabled && skin.disabled.has_value())
-        return *skin.disabled;
-
-    if (state.pressed && skin.pressed.has_value())
-        return *skin.pressed;
-
-    if (state.hovered && skin.hover.has_value())
-        return *skin.hover;
-
-    return skin.normal;
-}
+const UiPanelSkin& resolvePanelSkin(const UiPanelStateSkin& skin, const UiStateFlags& state);

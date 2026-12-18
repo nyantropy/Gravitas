@@ -1,11 +1,11 @@
-#pragma once
+#include "UiDefaultBindings.h"
 
 #include "InputBindingRegistry.h"
 #include "GtsKey.h"
 
 namespace gts::input::defaults::ui
 {
-    inline void install(InputBindingRegistry& registry)
+    void install(InputBindingRegistry& registry)
     {
         const InputBinding bindings[]{
             InputBinding{"engine.ui_cancel",
@@ -75,4 +75,4 @@ namespace gts::input::defaults::ui
         };
         registry.bindDefaults(bindings);
     }
-}
+} // namespace gts::input::defaults::ui

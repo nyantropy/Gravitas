@@ -35,43 +35,40 @@ using UiAnimationValue = std::variant<float, UiVec2, UiColor>;
 
 struct UiAnimationTiming
 {
-    float durationSeconds = 0.12f;
-    float delaySeconds = 0.0f;
-    gts::tween::TweenEase ease = gts::tween::TweenEase::SmoothStep;
-    uint32_t repeatCount = 0;
-    bool loop = false;
-    bool pingPong = false;
-    bool snapToEnd = false;
+    float                 durationSeconds = 0.12f;
+    float                 delaySeconds    = 0.0f;
+    gts::tween::TweenEase ease            = gts::tween::TweenEase::SmoothStep;
+    uint32_t              repeatCount     = 0;
+    bool                  loop            = false;
+    bool                  pingPong        = false;
+    bool                  snapToEnd       = false;
 };
 
 struct UiAnimationDesc
 {
-    UiHandle target = UI_INVALID_HANDLE;
-    UiAnimationProperty property = UiAnimationProperty::Opacity;
-    UiAnimationValue to = 1.0f;
-    std::optional<UiAnimationValue> from;
-    UiAnimationTiming timing;
+    UiHandle                                 target   = UI_INVALID_HANDLE;
+    UiAnimationProperty                      property = UiAnimationProperty::Opacity;
+    UiAnimationValue                         to       = 1.0f;
+    std::optional<UiAnimationValue>          from;
+    UiAnimationTiming                        timing;
     std::function<void(UiAnimationId, bool)> onFinished;
 };
 
 struct UiStyleTransitionDesc
 {
-    UiAnimationTiming timing;
+    UiAnimationTiming           timing;
     std::optional<UiStyleState> fromState;
-    bool animateBackground = true;
-    bool animateForeground = true;
-    bool animateOpacity = true;
+    bool                        animateBackground = true;
+    bool                        animateForeground = true;
+    bool                        animateOpacity    = true;
 };
 
 struct UiAnimationFrameResult
 {
-    uint32_t active = 0;
-    uint32_t updated = 0;
+    uint32_t active    = 0;
+    uint32_t updated   = 0;
     uint32_t completed = 0;
     uint32_t cancelled = 0;
 
-    bool changed() const
-    {
-        return updated > 0 || completed > 0 || cancelled > 0;
-    }
+    bool changed() const;
 };

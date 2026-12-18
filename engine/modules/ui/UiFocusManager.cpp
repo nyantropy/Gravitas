@@ -1,4 +1,5 @@
 #include "UiFocusManager.h"
+#include "UiNodeQueries.h"
 
 #include <algorithm>
 
@@ -71,7 +72,8 @@ bool UiFocusManager::popScope(UiDocument& document, UiFocusScopeId scopeId)
         return true;
 
     const UiFocusScopeId restoreScope = isScopeAlive(scope.restoreScope) ? scope.restoreScope : activeScope();
-    if (scope.restoreFocus != UI_INVALID_HANDLE && isNodeAvailable(document, scope.restoreFocus))
+    if (scope.restoreFocus != UI_INVALID_HANDLE &&
+        gts::ui::detail::isUiNodeVisibleAndEnabled(document, scope.restoreFocus))
         return setKeyboardFocus(document, scope.restoreFocus, UiFocusReason::ScopePopped, false, restoreScope);
 
     if (restoreFocus(document))
@@ -96,7 +98,7 @@ bool UiFocusManager::requestFocus(UiDocument& document, UiHandle handle, UiFocus
     if (handle == UI_INVALID_HANDLE)
         return clearFocus(document, reason);
 
-    if (!isNodeAvailable(document, handle))
+    if (!gts::ui::detail::isUiNodeVisibleAndEnabled(document, handle))
         return false;
 
     return setKeyboardFocus(document, handle, reason, true, activeScope());
@@ -118,7 +120,8 @@ bool UiFocusManager::restoreFocus(UiDocument& document)
         const UiFocusRestoreEntry restore = restorationStack.back();
         restorationStack.pop_back();
 
-        if (restore.handle == UI_INVALID_HANDLE || !isNodeAvailable(document, restore.handle))
+        if (restore.handle == UI_INVALID_HANDLE ||
+            !gts::ui::detail::isUiNodeVisibleAndEnabled(document, restore.handle))
             continue;
 
         const UiFocusScopeId scopeId = isScopeAlive(restore.scope) ? restore.scope : activeScope();
@@ -136,7 +139,7 @@ bool UiFocusManager::requestTextInputFocus(UiDocument& document, UiHandle handle
     if (handle == UI_INVALID_HANDLE)
         return clearTextInputFocus(document);
 
-    if (!isNodeAvailable(document, handle))
+    if (!gts::ui::detail::isUiNodeVisibleAndEnabled(document, handle))
         return false;
 
     textInputFocus = handle;
@@ -160,7 +163,7 @@ bool UiFocusManager::setNavigationFocus(UiDocument&     document,
     if (handle == UI_INVALID_HANDLE)
         return clearNavigationFocus(deviceId);
 
-    if (!isNodeAvailable(document, handle))
+    if (!gts::ui::detail::isUiNodeVisibleAndEnabled(document, handle))
         return false;
 
     navigationFocus[deviceId] = handle;
@@ -181,8 +184,9 @@ UiHandle UiFocusManager::navigationFocusedNode(UiInputDeviceId deviceId) const
 bool UiFocusManager::setHovered(UiDocument& document, UiPointerId pointerId, UiHandle handle)
 {
     UiPointerFocusState& state = pointerState(pointerId);
-    const UiHandle       next =
-        (handle != UI_INVALID_HANDLE && isNodeAvailable(document, handle)) ? handle : UI_INVALID_HANDLE;
+    const UiHandle next = (handle != UI_INVALID_HANDLE && gts::ui::detail::isUiNodeVisibleAndEnabled(document, handle))
+                              ? handle
+                              : UI_INVALID_HANDLE;
 
     if (state.hovered == next)
         return true;
@@ -203,7 +207,7 @@ UiHandle UiFocusManager::hoveredNode(UiPointerId pointerId) const
 
 bool UiFocusManager::capturePointer(UiDocument& document, UiPointerId pointerId, UiHandle handle)
 {
-    if (handle == UI_INVALID_HANDLE || !isNodeAvailable(document, handle))
+    if (handle == UI_INVALID_HANDLE || !gts::ui::detail::isUiNodeVisibleAndEnabled(document, handle))
         return false;
 
     pointerState(pointerId).captured = handle;
@@ -231,7 +235,7 @@ bool UiFocusManager::setActivePointer(UiDocument& document, UiPointerId pointerI
     if (handle == UI_INVALID_HANDLE)
         return clearActivePointer(document, pointerId);
 
-    if (!isNodeAvailable(document, handle))
+    if (!gts::ui::detail::isUiNodeVisibleAndEnabled(document, handle))
         return false;
 
     UiPointerFocusState& state = pointerState(pointerId);
@@ -286,8 +290,7 @@ void UiFocusManager::clearForSubtree(UiDocument& document, UiHandle root)
     std::vector<UiFocusScopeId> removedScopes;
     for (const auto& [scopeId, scope] : scopes)
     {
-        if (scopeId != UI_ROOT_FOCUS_SCOPE &&
-            scope.owner != UI_INVALID_HANDLE &&
+        if (scopeId != UI_ROOT_FOCUS_SCOPE && scope.owner != UI_INVALID_HANDLE &&
             document.isDescendantOf(scope.owner, root))
         {
             removedScopes.push_back(scopeId);
@@ -299,7 +302,7 @@ void UiFocusManager::clearForSubtree(UiDocument& document, UiHandle root)
         if (pointer.hovered != UI_INVALID_HANDLE && document.isDescendantOf(pointer.hovered, root))
         {
             const UiHandle previous = pointer.hovered;
-            pointer.hovered = UI_INVALID_HANDLE;
+            pointer.hovered         = UI_INVALID_HANDLE;
             reflectHovered(document, previous, anyPointerHovered(previous));
         }
 
@@ -309,32 +312,31 @@ void UiFocusManager::clearForSubtree(UiDocument& document, UiHandle root)
         if (pointer.active != UI_INVALID_HANDLE && document.isDescendantOf(pointer.active, root))
         {
             const UiHandle previous = pointer.active;
-            pointer.active = UI_INVALID_HANDLE;
+            pointer.active          = UI_INVALID_HANDLE;
             reflectPressed(document, previous, anyPointerActive(previous));
         }
     }
 
-    restorationStack.erase(
-        std::remove_if(restorationStack.begin(),
-                       restorationStack.end(),
-                       [&](const UiFocusRestoreEntry& restore)
-                       {
-                           return restore.handle != UI_INVALID_HANDLE &&
-                                  document.isDescendantOf(restore.handle, root);
-                       }),
-        restorationStack.end());
+    restorationStack.erase(std::remove_if(restorationStack.begin(),
+                                          restorationStack.end(),
+                                          [&](const UiFocusRestoreEntry& restore)
+                                          {
+                                              return restore.handle != UI_INVALID_HANDLE &&
+                                                     document.isDescendantOf(restore.handle, root);
+                                          }),
+                           restorationStack.end());
 
     if (!removedScopes.empty())
     {
-        restorationStack.erase(
-            std::remove_if(restorationStack.begin(),
-                           restorationStack.end(),
-                           [&](const UiFocusRestoreEntry& restore)
-                           {
-                               return std::find(removedScopes.begin(), removedScopes.end(), restore.scope) !=
-                                      removedScopes.end();
-                           }),
-            restorationStack.end());
+        restorationStack.erase(std::remove_if(restorationStack.begin(),
+                                              restorationStack.end(),
+                                              [&](const UiFocusRestoreEntry& restore)
+                                              {
+                                                  return std::find(removedScopes.begin(),
+                                                                   removedScopes.end(),
+                                                                   restore.scope) != removedScopes.end();
+                                              }),
+                               restorationStack.end());
 
         for (UiFocusScopeId scopeId : removedScopes)
         {
@@ -356,7 +358,7 @@ void UiFocusManager::clearForSubtree(UiDocument& document, UiHandle root)
     if (keyboardFocus != UI_INVALID_HANDLE && document.isDescendantOf(keyboardFocus, root))
     {
         reflectFocused(document, keyboardFocus, false);
-        keyboardFocus = UI_INVALID_HANDLE;
+        keyboardFocus      = UI_INVALID_HANDLE;
         keyboardFocusScope = UI_INVALID_FOCUS_SCOPE;
         restoreFocus(document);
     }
@@ -377,17 +379,20 @@ void UiFocusManager::pruneInvalidHandles(UiDocument& document)
 {
     for (auto& [_, pointer] : pointers)
     {
-        if (pointer.hovered != UI_INVALID_HANDLE && !isNodeAvailable(document, pointer.hovered))
+        if (pointer.hovered != UI_INVALID_HANDLE &&
+            !gts::ui::detail::isUiNodeVisibleAndEnabled(document, pointer.hovered))
         {
             const UiHandle previous = pointer.hovered;
             pointer.hovered         = UI_INVALID_HANDLE;
             reflectHovered(document, previous, anyPointerHovered(previous));
         }
 
-        if (pointer.captured != UI_INVALID_HANDLE && !isNodeAvailable(document, pointer.captured))
+        if (pointer.captured != UI_INVALID_HANDLE &&
+            !gts::ui::detail::isUiNodeVisibleAndEnabled(document, pointer.captured))
             pointer.captured = UI_INVALID_HANDLE;
 
-        if (pointer.active != UI_INVALID_HANDLE && !isNodeAvailable(document, pointer.active))
+        if (pointer.active != UI_INVALID_HANDLE &&
+            !gts::ui::detail::isUiNodeVisibleAndEnabled(document, pointer.active))
         {
             const UiHandle previous = pointer.active;
             pointer.active          = UI_INVALID_HANDLE;
@@ -395,7 +400,7 @@ void UiFocusManager::pruneInvalidHandles(UiDocument& document)
         }
     }
 
-    if (keyboardFocus != UI_INVALID_HANDLE && !isNodeAvailable(document, keyboardFocus))
+    if (keyboardFocus != UI_INVALID_HANDLE && !gts::ui::detail::isUiNodeVisibleAndEnabled(document, keyboardFocus))
     {
         reflectFocused(document, keyboardFocus, false);
         keyboardFocus      = UI_INVALID_HANDLE;
@@ -403,12 +408,12 @@ void UiFocusManager::pruneInvalidHandles(UiDocument& document)
         restoreFocus(document);
     }
 
-    if (textInputFocus != UI_INVALID_HANDLE && !isNodeAvailable(document, textInputFocus))
+    if (textInputFocus != UI_INVALID_HANDLE && !gts::ui::detail::isUiNodeVisibleAndEnabled(document, textInputFocus))
         textInputFocus = UI_INVALID_HANDLE;
 
     for (auto it = navigationFocus.begin(); it != navigationFocus.end();)
     {
-        if (it->second != UI_INVALID_HANDLE && !isNodeAvailable(document, it->second))
+        if (it->second != UI_INVALID_HANDLE && !gts::ui::detail::isUiNodeVisibleAndEnabled(document, it->second))
             it = navigationFocus.erase(it);
         else
             ++it;
@@ -432,7 +437,7 @@ bool UiFocusManager::setKeyboardFocus(
     if (handle == UI_INVALID_HANDLE)
         return clearFocus(document);
 
-    if (!isNodeAvailable(document, handle))
+    if (!gts::ui::detail::isUiNodeVisibleAndEnabled(document, handle))
         return false;
 
     const UiFocusScopeId resolvedScope = isScopeAlive(scopeId) ? scopeId : activeScope();
@@ -466,7 +471,7 @@ void UiFocusManager::reflectHovered(UiDocument& document, UiHandle handle, bool 
     if (handle == UI_INVALID_HANDLE)
         return;
 
-    UiNode* node = document.findNode(handle);
+    const UiNode* node = document.findNode(handle);
     if (node == nullptr || node->state.hovered == hovered)
         return;
 
@@ -480,7 +485,7 @@ void UiFocusManager::reflectPressed(UiDocument& document, UiHandle handle, bool 
     if (handle == UI_INVALID_HANDLE)
         return;
 
-    UiNode* node = document.findNode(handle);
+    const UiNode* node = document.findNode(handle);
     if (node == nullptr || node->state.pressed == pressed)
         return;
 
@@ -494,7 +499,7 @@ void UiFocusManager::reflectFocused(UiDocument& document, UiHandle handle, bool 
     if (handle == UI_INVALID_HANDLE)
         return;
 
-    UiNode* node = document.findNode(handle);
+    const UiNode* node = document.findNode(handle);
     if (node == nullptr || node->state.focused == focused)
         return;
 
@@ -531,24 +536,22 @@ bool UiFocusManager::anyPointerActive(UiHandle handle) const
     return false;
 }
 
-bool UiFocusManager::isNodeAvailable(const UiDocument& document, UiHandle handle) const
-{
-    const UiNode* node = document.findNode(handle);
-    while (node != nullptr)
-    {
-        if (!node->state.visible || !node->state.enabled)
-            return false;
-
-        if (node->parent == UI_INVALID_HANDLE)
-            return true;
-
-        node = document.findNode(node->parent);
-    }
-
-    return false;
-}
-
 bool UiFocusManager::isScopeAlive(UiFocusScopeId scopeId) const
 {
     return scopeId != UI_INVALID_FOCUS_SCOPE && scopes.find(scopeId) != scopes.end();
+}
+
+UiHandle UiFocusManager::focusedNode() const
+{
+    return keyboardFocus;
+}
+
+UiHandle UiFocusManager::keyboardFocusedNode() const
+{
+    return keyboardFocus;
+}
+
+UiHandle UiFocusManager::textInputFocusedNode() const
+{
+    return textInputFocus;
 }

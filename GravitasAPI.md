@@ -685,6 +685,32 @@ capture, focus, navigation, modal routing and drag/drop mechanics. Raw nodes and
 coordinate layouts are lower-level bridges for specialized visuals/projection,
 not the default screen-authoring model.
 
+`gravitas_ui` owns the compiled CPU document, surface and interaction services.
+Ordinary value operations, context access and default input installation are also
+compiled; use `input/UiDefaultBindings.h` in place of the removed `.hpp` include.
+Observable templates and defaulted value comparisons remain header definitions.
+Document tree storage, layout and visual generation have separate implementation
+files. Shared node queries and animation/binding property setters are private.
+Use document setters to preserve dirty/revision tracking when changing authored
+layout, style, state or payload. Node pointers and getter references borrow their
+owning document, manager or surface; do not retain them across removal or clear.
+
+Animation and binding runtime records are private; their former `find(id)` record
+accessors are removed. Retain the returned IDs for cancellation/unbinding and use
+`isAnimating`, `activeCount` or `bindingsForTarget` for supported observations.
+Binding sources that capture an observable by reference require it to outlive the
+binding; the shared-pointer overload captures a weak pointer and expires with its
+source. Theme parents remain owned copies, including during theme copy/assignment.
+
+Input dispatch preserves pointer, drag, navigation, cancel and focus event order.
+A repeated nonzero frame ID returns the previous dispatch without emitting again;
+zero requests a fresh dispatch. Shared node-availability checks include hidden/
+disabled ancestors; modal-layer, scope and group policies apply separately.
+Directional navigation retains its scoring, wrapping and tie order. Disabled
+dispatch clears interaction state. Binding and animation updates retain sorted-ID
+processing and remove finished animations before calling completion callbacks.
+UI frame services remain optional current-call borrows.
+
 UI handlers translate semantic application events/requests into frontend state;
 domain systems do not mutate concrete retained state. For an immediate
 dialogue-to-merchant handoff, the application's handler reports acceptance in the

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "EcsControllerContext.h"
+struct EcsControllerContext;
 
 class UiSystem;
 
@@ -8,16 +8,11 @@ namespace gts::ui
 {
     struct UiControllerContext
     {
+        // Optional borrow for the current controller call; never retain or adopt it.
         UiSystem* ui = nullptr;
     };
 
-    inline const UiControllerContext& controllerContext(const EcsControllerContext& ctx)
-    {
-        return ctx.frameData.get<UiControllerContext>();
-    }
+    const UiControllerContext& controllerContext(const EcsControllerContext& ctx);
 
-    inline UiControllerContext& controllerContext(EcsControllerContext& ctx)
-    {
-        return ctx.frameData.edit<UiControllerContext>();
-    }
+    UiControllerContext& controllerContext(EcsControllerContext& ctx);
 } // namespace gts::ui

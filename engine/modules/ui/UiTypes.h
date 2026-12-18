@@ -61,10 +61,8 @@ enum class UiPositionMode : uint8_t
     Anchored
 };
 
-inline constexpr std::array uiPositionModeNames{
-    gts::EnumName{UiPositionMode::Absolute, "Absolute"},
-    gts::EnumName{UiPositionMode::Anchored, "Anchored"}
-};
+inline constexpr std::array uiPositionModeNames{gts::EnumName{UiPositionMode::Absolute, "Absolute"},
+                                                gts::EnumName{UiPositionMode::Anchored, "Anchored"}};
 
 enum class UiSizeMode : uint8_t
 {
@@ -72,10 +70,8 @@ enum class UiSizeMode : uint8_t
     Fixed
 };
 
-inline constexpr std::array uiSizeModeNames{
-    gts::EnumName{UiSizeMode::FromAnchors, "FromAnchors"},
-    gts::EnumName{UiSizeMode::Fixed, "Fixed"}
-};
+inline constexpr std::array uiSizeModeNames{gts::EnumName{UiSizeMode::FromAnchors, "FromAnchors"},
+                                            gts::EnumName{UiSizeMode::Fixed, "Fixed"}};
 
 enum class UiClipMode : uint8_t
 {
@@ -83,10 +79,8 @@ enum class UiClipMode : uint8_t
     ClipChildren
 };
 
-inline constexpr std::array uiClipModeNames{
-    gts::EnumName{UiClipMode::None, "None"},
-    gts::EnumName{UiClipMode::ClipChildren, "ClipChildren"}
-};
+inline constexpr std::array uiClipModeNames{gts::EnumName{UiClipMode::None, "None"},
+                                            gts::EnumName{UiClipMode::ClipChildren, "ClipChildren"}};
 
 enum class UiTextWrapMode : uint8_t
 {
@@ -94,10 +88,8 @@ enum class UiTextWrapMode : uint8_t
     Word
 };
 
-inline constexpr std::array uiTextWrapModeNames{
-    gts::EnumName{UiTextWrapMode::None, "None"},
-    gts::EnumName{UiTextWrapMode::Word, "Word"}
-};
+inline constexpr std::array uiTextWrapModeNames{gts::EnumName{UiTextWrapMode::None, "None"},
+                                                gts::EnumName{UiTextWrapMode::Word, "Word"}};
 
 enum class UiHorizontalAlign : uint8_t
 {
@@ -106,11 +98,9 @@ enum class UiHorizontalAlign : uint8_t
     Right
 };
 
-inline constexpr std::array uiHorizontalAlignNames{
-    gts::EnumName{UiHorizontalAlign::Left, "Left"},
-    gts::EnumName{UiHorizontalAlign::Center, "Center"},
-    gts::EnumName{UiHorizontalAlign::Right, "Right"}
-};
+inline constexpr std::array uiHorizontalAlignNames{gts::EnumName{UiHorizontalAlign::Left, "Left"},
+                                                   gts::EnumName{UiHorizontalAlign::Center, "Center"},
+                                                   gts::EnumName{UiHorizontalAlign::Right, "Right"}};
 
 enum class UiVerticalAlign : uint8_t
 {
@@ -119,17 +109,15 @@ enum class UiVerticalAlign : uint8_t
     Bottom
 };
 
-inline constexpr std::array uiVerticalAlignNames{
-    gts::EnumName{UiVerticalAlign::Top, "Top"},
-    gts::EnumName{UiVerticalAlign::Middle, "Middle"},
-    gts::EnumName{UiVerticalAlign::Bottom, "Bottom"}
-};
+inline constexpr std::array uiVerticalAlignNames{gts::EnumName{UiVerticalAlign::Top, "Top"},
+                                                 gts::EnumName{UiVerticalAlign::Middle, "Middle"},
+                                                 gts::EnumName{UiVerticalAlign::Bottom, "Bottom"}};
 
 struct UiTextMeasurement
 {
-    float width = 0.0f;
-    float height = 0.0f;
-    int lineCount = 0;
+    float width     = 0.0f;
+    float height    = 0.0f;
+    int   lineCount = 0;
 
     bool operator==(const UiTextMeasurement&) const = default;
 };
@@ -142,18 +130,8 @@ enum class UiDirtyFlags : uint8_t
     Visual    = 1 << 2
 };
 
-inline UiDirtyFlags operator|(UiDirtyFlags lhs, UiDirtyFlags rhs)
-{
-    return static_cast<UiDirtyFlags>(static_cast<uint8_t>(lhs) | static_cast<uint8_t>(rhs));
-}
+UiDirtyFlags operator|(UiDirtyFlags lhs, UiDirtyFlags rhs);
 
-inline UiDirtyFlags& operator|=(UiDirtyFlags& lhs, UiDirtyFlags rhs)
-{
-    lhs = lhs | rhs;
-    return lhs;
-}
+UiDirtyFlags& operator|=(UiDirtyFlags& lhs, UiDirtyFlags rhs);
 
-inline bool hasFlag(UiDirtyFlags value, UiDirtyFlags flag)
-{
-    return (static_cast<uint8_t>(value) & static_cast<uint8_t>(flag)) != 0;
-}
+bool hasFlag(UiDirtyFlags value, UiDirtyFlags flag);

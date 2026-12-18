@@ -19,14 +19,14 @@ struct UiRectPrimitive
 
 struct UiImagePrimitive
 {
-    UiHandle     source = UI_INVALID_HANDLE;
-    UiRect       bounds;
-    UiRect       clipRect;
-    std::string  imageAsset;
+    UiHandle        source = UI_INVALID_HANDLE;
+    UiRect          bounds;
+    UiRect          clipRect;
+    std::string     imageAsset;
     texture_id_type textureID = 0;
-    UiColor      tint;
-    float        imageAspect = 1.0f;
-    float        rotation = 0.0f;
+    UiColor         tint;
+    float           imageAspect = 1.0f;
+    float           rotation    = 0.0f;
 };
 
 struct UiNineSlicePrimitive
@@ -41,19 +41,19 @@ struct UiNineSlicePrimitive
 
 struct UiTextPrimitive
 {
-    UiHandle     source = UI_INVALID_HANDLE;
-    UiRect       bounds;
-    UiRect       clipRect;
-    std::string  text;
-    std::string  fontAsset;
-    UiColor      color;
-    float        scale = 1.0f;
-    UiTextWrapMode wrapMode = UiTextWrapMode::None;
+    UiHandle          source = UI_INVALID_HANDLE;
+    UiRect            bounds;
+    UiRect            clipRect;
+    std::string       text;
+    std::string       fontAsset;
+    UiColor           color;
+    float             scale           = 1.0f;
+    UiTextWrapMode    wrapMode        = UiTextWrapMode::None;
     UiHorizontalAlign horizontalAlign = UiHorizontalAlign::Left;
-    UiVerticalAlign verticalAlign = UiVerticalAlign::Top;
-    int          maxLines = 0;
-    float        lineHeight = 1.0f;
-    float        letterSpacing = 0.0f;
+    UiVerticalAlign   verticalAlign   = UiVerticalAlign::Top;
+    int               maxLines        = 0;
+    float             lineHeight      = 1.0f;
+    float             letterSpacing   = 0.0f;
 };
 
 struct UiLinePrimitive

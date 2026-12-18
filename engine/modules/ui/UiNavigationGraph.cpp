@@ -1,5 +1,8 @@
 #include "UiNavigationGraph.h"
 
+#include <cstddef>
+#include "UiNodeQueries.h"
+
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -10,16 +13,10 @@ namespace
 
     int tabSortKey(const UiNavigationNode& node)
     {
-        return node.desc.tabIndex >= 0
-            ? node.desc.tabIndex
-            : std::numeric_limits<int>::max();
+        return node.desc.tabIndex >= 0 ? node.desc.tabIndex : std::numeric_limits<int>::max();
     }
 
-    bool sameHandle(UiHandle lhs, UiHandle rhs)
-    {
-        return lhs != UI_INVALID_HANDLE && lhs == rhs;
-    }
-}
+} // namespace
 
 void UiNavigationGraph::clear()
 {
@@ -34,7 +31,7 @@ bool UiNavigationGraph::registerNode(UiHandle handle, const UiNavigationNodeDesc
 
     UiNavigationNode node;
     node.handle = handle;
-    node.desc = desc;
+    node.desc   = desc;
 
     const auto it = nodes.find(handle);
     if (it != nodes.end())
@@ -78,8 +75,8 @@ void UiNavigationGraph::pruneInvalidNodes(const UiDocument& document)
 
 bool UiNavigationGraph::setNeighbor(UiHandle handle, UiNavigationDirection direction, UiHandle neighbor)
 {
-    const auto it = nodes.find(handle);
-    const size_t index = uiNavigationDirectionIndex(direction);
+    const auto        it    = nodes.find(handle);
+    const std::size_t index = uiNavigationDirectionIndex(direction);
     if (it == nodes.end() || index >= UI_NAVIGATION_DIRECTION_COUNT)
         return false;
 
@@ -103,38 +100,48 @@ const UiNavigationNode* UiNavigationGraph::findNode(UiHandle handle) const
     return it == nodes.end() ? nullptr : &it->second;
 }
 
-std::vector<UiHandle> UiNavigationGraph::navigationOrder(const UiDocument& document,
+std::vector<UiHandle> UiNavigationGraph::navigationOrder(const UiDocument&     document,
                                                          const UiFocusManager& focusManager,
                                                          const UiModalManager& modalManager,
-                                                         UiHandle current) const
+                                                         UiHandle              current) const
 {
     const std::vector<Candidate> ordered = candidates(document, focusManager, modalManager, current);
-    std::vector<UiHandle> result;
+    std::vector<UiHandle>        result;
     result.reserve(ordered.size());
     for (const Candidate& candidate : ordered)
         result.push_back(candidate.handle);
     return result;
 }
 
-UiNavigationMoveResult UiNavigationGraph::move(UiDocument& document,
-                                               UiFocusManager& focusManager,
+UiNavigationMoveResult UiNavigationGraph::move(UiDocument&           document,
+                                               UiFocusManager&       focusManager,
                                                const UiModalManager& modalManager,
                                                UiNavigationDirection direction,
-                                               UiInputDeviceId deviceId)
+                                               UiInputDeviceId       deviceId)
 {
     UiNavigationMoveResult result;
     result.requested = direction != UiNavigationDirection::None;
     result.direction = direction;
-    result.deviceId = deviceId;
+    result.deviceId  = deviceId;
     if (!result.requested || deviceId == 0)
         return result;
 
     pruneInvalidNodes(document);
 
     const UiHandle current = currentNavigationTarget(document, focusManager, modalManager, deviceId);
-    result.from = current;
+    result.from            = current;
 
-    UiHandle target = resolveExplicitNeighbor(document, focusManager, modalManager, current, direction);
+    UiHandle                target      = UI_INVALID_HANDLE;
+    const UiNavigationNode* currentNode = findNode(current);
+    const std::size_t       index       = uiNavigationDirectionIndex(direction);
+    if (currentNode != nullptr && index < UI_NAVIGATION_DIRECTION_COUNT)
+    {
+        const UiHandle          neighbor     = currentNode->desc.neighbors[index];
+        const UiNavigationNode* neighborNode = findNode(neighbor);
+        if (neighborNode != nullptr &&
+            isNodeAvailable(document, focusManager, modalManager, *neighborNode, currentNode->desc.group))
+            target = neighbor;
+    }
     bool wrapped = false;
     if (target == UI_INVALID_HANDLE)
     {
@@ -149,10 +156,131 @@ UiNavigationMoveResult UiNavigationGraph::move(UiDocument& document,
         if (const UiNavigationNode* currentNode = findNode(current))
             wrap = currentNode->desc.wrapNavigation;
 
-        if (direction == UiNavigationDirection::Next || direction == UiNavigationDirection::Previous)
-            target = resolveLinear(ordered, current, direction, wrap, wrapped);
+        const auto currentIt = std::find_if(ordered.begin(),
+                                            ordered.end(),
+                                            [&](const Candidate& candidate)
+                                            {
+                                                return candidate.handle == current;
+                                            });
+        if (current == UI_INVALID_HANDLE || currentIt == ordered.end())
+            target = (direction == UiNavigationDirection::Down || direction == UiNavigationDirection::Right ||
+                      direction == UiNavigationDirection::Next)
+                         ? ordered.front().handle
+                         : ordered.back().handle;
+        else if (direction == UiNavigationDirection::Next || direction == UiNavigationDirection::Previous)
+        {
+            if (direction == UiNavigationDirection::Previous && currentIt != ordered.begin())
+                target = std::prev(currentIt)->handle;
+            else if (direction == UiNavigationDirection::Next && std::next(currentIt) != ordered.end())
+                target = std::next(currentIt)->handle;
+            else if (wrap)
+            {
+                wrapped = true;
+                target  = direction == UiNavigationDirection::Previous ? ordered.back().handle : ordered.front().handle;
+            }
+        }
         else
-            target = resolveDirectional(ordered, current, direction, wrap, wrapped);
+        {
+            const float cx        = centerX(currentIt->bounds);
+            const float cy        = centerY(currentIt->bounds);
+            UiHandle    best      = UI_INVALID_HANDLE;
+            float       bestScore = std::numeric_limits<float>::max();
+
+            for (const Candidate& candidate : ordered)
+            {
+                if (gts::ui::detail::isSameValidUiHandle(candidate.handle, current))
+                    continue;
+
+                const float dx = centerX(candidate.bounds) - cx;
+                const float dy = centerY(candidate.bounds) - cy;
+
+                float major = 0.0f;
+                float cross = 0.0f;
+                switch (direction)
+                {
+                case UiNavigationDirection::Up:
+                    if (dy >= -EPSILON)
+                        continue;
+                    major = -dy;
+                    cross = std::fabs(dx);
+                    break;
+                case UiNavigationDirection::Down:
+                    if (dy <= EPSILON)
+                        continue;
+                    major = dy;
+                    cross = std::fabs(dx);
+                    break;
+                case UiNavigationDirection::Left:
+                    if (dx >= -EPSILON)
+                        continue;
+                    major = -dx;
+                    cross = std::fabs(dy);
+                    break;
+                case UiNavigationDirection::Right:
+                    if (dx <= EPSILON)
+                        continue;
+                    major = dx;
+                    cross = std::fabs(dy);
+                    break;
+                default:
+                    continue;
+                }
+
+                const float score = major * 4.0f + cross;
+                if (score < bestScore)
+                {
+                    bestScore = score;
+                    best      = candidate.handle;
+                }
+            }
+
+            target = best;
+            if (best == UI_INVALID_HANDLE && wrap)
+            {
+
+                wrapped             = true;
+                UiHandle wrapTarget = UI_INVALID_HANDLE;
+                float    wrapScore  = std::numeric_limits<float>::max();
+                for (const Candidate& candidate : ordered)
+                {
+                    if (gts::ui::detail::isSameValidUiHandle(candidate.handle, current))
+                        continue;
+
+                    float major = 0.0f;
+                    float cross = 0.0f;
+                    switch (direction)
+                    {
+                    case UiNavigationDirection::Up:
+                        major = -centerY(candidate.bounds);
+                        cross = std::fabs(centerX(candidate.bounds) - cx);
+                        break;
+                    case UiNavigationDirection::Down:
+                        major = centerY(candidate.bounds);
+                        cross = std::fabs(centerX(candidate.bounds) - cx);
+                        break;
+                    case UiNavigationDirection::Left:
+                        major = -centerX(candidate.bounds);
+                        cross = std::fabs(centerY(candidate.bounds) - cy);
+                        break;
+                    case UiNavigationDirection::Right:
+                        major = centerX(candidate.bounds);
+                        cross = std::fabs(centerY(candidate.bounds) - cy);
+                        break;
+                    default:
+                        continue;
+                    }
+
+                    const float score = major * 4.0f + cross;
+                    if (score < wrapScore)
+                    {
+                        wrapScore  = score;
+                        wrapTarget = candidate.handle;
+                    }
+                }
+
+                target = wrapTarget;
+            }
+        }
     }
 
     if (target == UI_INVALID_HANDLE)
@@ -173,20 +301,20 @@ UiNavigationMoveResult UiNavigationGraph::move(UiDocument& document,
         return result;
     }
 
-    result.to = target;
+    result.to      = target;
     result.wrapped = wrapped;
-    result.moved = target != current;
+    result.moved   = target != current;
     return result;
 }
 
-UiNavigationSubmitResult UiNavigationGraph::submit(UiDocument& document,
-                                                   UiFocusManager& focusManager,
+UiNavigationSubmitResult UiNavigationGraph::submit(UiDocument&           document,
+                                                   UiFocusManager&       focusManager,
                                                    const UiModalManager& modalManager,
-                                                   UiInputDeviceId deviceId)
+                                                   UiInputDeviceId       deviceId)
 {
     UiNavigationSubmitResult result;
     result.requested = true;
-    result.deviceId = deviceId;
+    result.deviceId  = deviceId;
     if (deviceId == 0)
     {
         result.blocked = true;
@@ -194,24 +322,23 @@ UiNavigationSubmitResult UiNavigationGraph::submit(UiDocument& document,
     }
 
     pruneInvalidNodes(document);
-    const UiHandle target = currentNavigationTarget(document, focusManager, modalManager, deviceId);
-    const UiNavigationNode* node = findNode(target);
+    const UiHandle          target = currentNavigationTarget(document, focusManager, modalManager, deviceId);
+    const UiNavigationNode* node   = findNode(target);
     if (node == nullptr || !node->desc.activateOnSubmit)
     {
         result.blocked = true;
         return result;
     }
 
-    result.target = target;
+    result.target    = target;
     result.submitted = true;
     return result;
 }
 
-std::vector<UiNavigationGraph::Candidate> UiNavigationGraph::candidates(
-    const UiDocument& document,
-    const UiFocusManager& focusManager,
-    const UiModalManager& modalManager,
-    UiHandle current) const
+std::vector<UiNavigationGraph::Candidate> UiNavigationGraph::candidates(const UiDocument&     document,
+                                                                        const UiFocusManager& focusManager,
+                                                                        const UiModalManager& modalManager,
+                                                                        UiHandle              current) const
 {
     std::string currentGroup;
     if (const UiNavigationNode* currentNode = findNode(current))
@@ -249,13 +376,14 @@ std::vector<UiNavigationGraph::Candidate> UiNavigationGraph::candidates(
     return result;
 }
 
-bool UiNavigationGraph::isNodeAvailable(const UiDocument& document,
-                                        const UiFocusManager& focusManager,
-                                        const UiModalManager& modalManager,
+bool UiNavigationGraph::isNodeAvailable(const UiDocument&       document,
+                                        const UiFocusManager&   focusManager,
+                                        const UiModalManager&   modalManager,
                                         const UiNavigationNode& node,
-                                        const std::string& currentGroup) const
+                                        const std::string&      currentGroup) const
 {
-    if (!node.desc.focusable || !node.desc.enabled || !isNodeVisibleAndEnabled(document, node.handle))
+    if (!node.desc.focusable || !node.desc.enabled ||
+        !gts::ui::detail::isUiNodeVisibleAndEnabled(document, node.handle))
         return false;
 
     if (node.desc.scope != 0 && node.desc.scope != focusManager.activeScope())
@@ -278,24 +406,10 @@ bool UiNavigationGraph::isNodeAvailable(const UiDocument& document,
     return true;
 }
 
-bool UiNavigationGraph::isNodeVisibleAndEnabled(const UiDocument& document, UiHandle handle) const
-{
-    const UiNode* node = document.findNode(handle);
-    while (node != nullptr)
-    {
-        if (!node->state.visible || !node->state.enabled)
-            return false;
-        if (node->parent == UI_INVALID_HANDLE)
-            return true;
-        node = document.findNode(node->parent);
-    }
-    return false;
-}
-
-UiHandle UiNavigationGraph::currentNavigationTarget(const UiDocument& document,
+UiHandle UiNavigationGraph::currentNavigationTarget(const UiDocument&     document,
                                                     const UiFocusManager& focusManager,
                                                     const UiModalManager& modalManager,
-                                                    UiInputDeviceId deviceId) const
+                                                    UiInputDeviceId       deviceId) const
 {
     const UiHandle navigationFocus = focusManager.navigationFocusedNode(deviceId);
     if (const UiNavigationNode* node = findNode(navigationFocus))
@@ -312,201 +426,6 @@ UiHandle UiNavigationGraph::currentNavigationTarget(const UiDocument& document,
     }
 
     return UI_INVALID_HANDLE;
-}
-
-UiHandle UiNavigationGraph::resolveExplicitNeighbor(const UiDocument& document,
-                                                    const UiFocusManager& focusManager,
-                                                    const UiModalManager& modalManager,
-                                                    UiHandle current,
-                                                    UiNavigationDirection direction) const
-{
-    const UiNavigationNode* currentNode = findNode(current);
-    const size_t index = uiNavigationDirectionIndex(direction);
-    if (currentNode == nullptr || index >= UI_NAVIGATION_DIRECTION_COUNT)
-        return UI_INVALID_HANDLE;
-
-    const UiHandle neighbor = currentNode->desc.neighbors[index];
-    const UiNavigationNode* neighborNode = findNode(neighbor);
-    if (neighborNode == nullptr)
-        return UI_INVALID_HANDLE;
-
-    return isNodeAvailable(document,
-                           focusManager,
-                           modalManager,
-                           *neighborNode,
-                           currentNode->desc.group)
-        ? neighbor
-        : UI_INVALID_HANDLE;
-}
-
-UiHandle UiNavigationGraph::resolveLinear(const std::vector<Candidate>& candidates,
-                                          UiHandle current,
-                                          UiNavigationDirection direction,
-                                          bool wrap,
-                                          bool& wrapped) const
-{
-    if (candidates.empty())
-        return UI_INVALID_HANDLE;
-
-    if (current == UI_INVALID_HANDLE)
-        return direction == UiNavigationDirection::Previous ? candidates.back().handle : candidates.front().handle;
-
-    const auto it = std::find_if(candidates.begin(),
-                                 candidates.end(),
-                                 [&](const Candidate& candidate)
-                                 {
-                                     return candidate.handle == current;
-                                 });
-    if (it == candidates.end())
-        return direction == UiNavigationDirection::Previous ? candidates.back().handle : candidates.front().handle;
-
-    if (direction == UiNavigationDirection::Previous)
-    {
-        if (it != candidates.begin())
-            return std::prev(it)->handle;
-        if (wrap)
-        {
-            wrapped = true;
-            return candidates.back().handle;
-        }
-        return UI_INVALID_HANDLE;
-    }
-
-    const auto next = std::next(it);
-    if (next != candidates.end())
-        return next->handle;
-    if (wrap)
-    {
-        wrapped = true;
-        return candidates.front().handle;
-    }
-    return UI_INVALID_HANDLE;
-}
-
-UiHandle UiNavigationGraph::resolveDirectional(const std::vector<Candidate>& candidates,
-                                               UiHandle current,
-                                               UiNavigationDirection direction,
-                                               bool wrap,
-                                               bool& wrapped) const
-{
-    if (candidates.empty())
-        return UI_INVALID_HANDLE;
-    if (current == UI_INVALID_HANDLE)
-        return isForwardDirection(direction) ? candidates.front().handle : candidates.back().handle;
-
-    const auto currentIt = std::find_if(candidates.begin(),
-                                        candidates.end(),
-                                        [&](const Candidate& candidate)
-                                        {
-                                            return candidate.handle == current;
-                                        });
-    if (currentIt == candidates.end())
-        return isForwardDirection(direction) ? candidates.front().handle : candidates.back().handle;
-
-    const float cx = centerX(currentIt->bounds);
-    const float cy = centerY(currentIt->bounds);
-    UiHandle best = UI_INVALID_HANDLE;
-    float bestScore = std::numeric_limits<float>::max();
-
-    for (const Candidate& candidate : candidates)
-    {
-        if (sameHandle(candidate.handle, current))
-            continue;
-
-        const float dx = centerX(candidate.bounds) - cx;
-        const float dy = centerY(candidate.bounds) - cy;
-
-        float major = 0.0f;
-        float cross = 0.0f;
-        switch (direction)
-        {
-            case UiNavigationDirection::Up:
-                if (dy >= -EPSILON)
-                    continue;
-                major = -dy;
-                cross = std::fabs(dx);
-                break;
-            case UiNavigationDirection::Down:
-                if (dy <= EPSILON)
-                    continue;
-                major = dy;
-                cross = std::fabs(dx);
-                break;
-            case UiNavigationDirection::Left:
-                if (dx >= -EPSILON)
-                    continue;
-                major = -dx;
-                cross = std::fabs(dy);
-                break;
-            case UiNavigationDirection::Right:
-                if (dx <= EPSILON)
-                    continue;
-                major = dx;
-                cross = std::fabs(dy);
-                break;
-            default:
-                continue;
-        }
-
-        const float score = major * 4.0f + cross;
-        if (score < bestScore)
-        {
-            bestScore = score;
-            best = candidate.handle;
-        }
-    }
-
-    if (best != UI_INVALID_HANDLE || !wrap)
-        return best;
-
-    wrapped = true;
-    UiHandle wrapTarget = UI_INVALID_HANDLE;
-    float wrapScore = std::numeric_limits<float>::max();
-    for (const Candidate& candidate : candidates)
-    {
-        if (sameHandle(candidate.handle, current))
-            continue;
-
-        float major = 0.0f;
-        float cross = 0.0f;
-        switch (direction)
-        {
-            case UiNavigationDirection::Up:
-                major = -centerY(candidate.bounds);
-                cross = std::fabs(centerX(candidate.bounds) - cx);
-                break;
-            case UiNavigationDirection::Down:
-                major = centerY(candidate.bounds);
-                cross = std::fabs(centerX(candidate.bounds) - cx);
-                break;
-            case UiNavigationDirection::Left:
-                major = -centerX(candidate.bounds);
-                cross = std::fabs(centerY(candidate.bounds) - cy);
-                break;
-            case UiNavigationDirection::Right:
-                major = centerX(candidate.bounds);
-                cross = std::fabs(centerY(candidate.bounds) - cy);
-                break;
-            default:
-                continue;
-        }
-
-        const float score = major * 4.0f + cross;
-        if (score < wrapScore)
-        {
-            wrapScore = score;
-            wrapTarget = candidate.handle;
-        }
-    }
-
-    return wrapTarget;
-}
-
-bool UiNavigationGraph::isForwardDirection(UiNavigationDirection direction)
-{
-    return direction == UiNavigationDirection::Down ||
-           direction == UiNavigationDirection::Right ||
-           direction == UiNavigationDirection::Next;
 }
 
 float UiNavigationGraph::centerX(const UiRect& rect)

@@ -3,16 +3,24 @@
 #include "UiDocument.h"
 #include "UiTypes.h"
 
-const UiDispatchResult& UiInputDispatcher::dispatch(
-    UiDocument& document,
-    UiFocusManager& focusManager,
-    UiModalManager& modalManager,
-    UiNavigationGraph& navigationGraph,
-    UiDragDropManager& dragDropManager,
-    const UiInputFrame& input,
-    bool enabled,
-    UiSurfaceId surfaceId,
-    uint64_t frameId)
+namespace
+{
+    void invalidateMissingHandle(const UiDocument& document, UiHandle& handle)
+    {
+        if (handle != UI_INVALID_HANDLE && document.findNode(handle) == nullptr)
+            handle = UI_INVALID_HANDLE;
+    }
+} // namespace
+
+const UiDispatchResult& UiInputDispatcher::dispatch(UiDocument&         document,
+                                                    UiFocusManager&     focusManager,
+                                                    UiModalManager&     modalManager,
+                                                    UiNavigationGraph&  navigationGraph,
+                                                    UiDragDropManager&  dragDropManager,
+                                                    const UiInputFrame& input,
+                                                    bool                enabled,
+                                                    UiSurfaceId         surfaceId,
+                                                    uint64_t            frameId)
 {
     if (frameId != 0 && lastDispatch.dispatched && lastDispatch.frameId == frameId)
         return lastDispatch;
@@ -20,8 +28,29 @@ const UiDispatchResult& UiInputDispatcher::dispatch(
     if (!enabled)
     {
         dragDropManager.clear();
-        clearInteractionState(document, focusManager, modalManager);
-        lastDispatch = makeDisabledResult(input, surfaceId, frameId);
+
+        modalManager.clear(document, focusManager);
+        focusManager.clear(document);
+
+        UiDispatchResult result;
+        result.dispatched              = true;
+        result.frameId                 = frameId;
+        result.dispatchSequence        = ++dispatchSequence;
+        result.surface                 = surfaceId;
+        result.pointerX                = input.pointerX;
+        result.pointerY                = input.pointerY;
+        result.scrollX                 = input.scrollX;
+        result.scrollY                 = input.scrollY;
+        result.primaryDown             = input.primaryDown;
+        result.primaryPressed          = input.primaryPressed;
+        result.primaryReleased         = input.primaryReleased;
+        result.cancelPressed           = input.cancelPressed;
+        result.navigationMoveRequested = input.hasNavigationMove();
+        result.navigationSubmitPressed = input.navigationSubmitPressed;
+        result.navigationDirection     = input.navigationDirection();
+        generatedEvents.clear();
+        lastDispatch = result;
+
         return lastDispatch;
     }
 
@@ -35,13 +64,13 @@ const UiDispatchResult& UiInputDispatcher::dispatch(
     if (hasFlag(document.getDirtyFlags(), UiDirtyFlags::Layout))
         document.updateLayout(1.0f, 1.0f);
 
-    bool dismissedByCancel = false;
-    UiModalId cancelTarget = UI_INVALID_MODAL;
-    UiHandle cancelTargetOwner = UI_INVALID_HANDLE;
+    bool      dismissedByCancel = false;
+    UiModalId cancelTarget      = UI_INVALID_MODAL;
+    UiHandle  cancelTargetOwner = UI_INVALID_HANDLE;
     if (input.cancelPressed)
     {
         cancelTargetOwner = modalManager.topOwner();
-        cancelTarget = modalManager.routeCancel(document, focusManager, dismissedByCancel);
+        cancelTarget      = modalManager.routeCancel(document, focusManager, dismissedByCancel);
     }
 
     modalManager.pruneInvalidModals(document, focusManager);
@@ -57,7 +86,7 @@ const UiDispatchResult& UiInputDispatcher::dispatch(
         hovered = UI_INVALID_HANDLE;
     focusManager.setHovered(document, UI_PRIMARY_POINTER, hovered);
 
-    UiHandle captured = focusManager.capturedNode(UI_PRIMARY_POINTER);
+    UiHandle        captured      = focusManager.capturedNode(UI_PRIMARY_POINTER);
     const UiLayerId capturedLayer = document.getNodeLayer(captured);
     if (modalManager.isLayerBlockedForPointer(document, capturedLayer))
     {
@@ -65,8 +94,8 @@ const UiDispatchResult& UiInputDispatcher::dispatch(
         captured = UI_INVALID_HANDLE;
     }
 
-    const UiHandle activeBeforeInput = focusManager.activePointerNode(UI_PRIMARY_POINTER);
-    const UiLayerId activeLayer = document.getNodeLayer(activeBeforeInput);
+    const UiHandle  activeBeforeInput = focusManager.activePointerNode(UI_PRIMARY_POINTER);
+    const UiLayerId activeLayer       = document.getNodeLayer(activeBeforeInput);
     if (modalManager.isLayerBlockedForPointer(document, activeLayer))
         focusManager.clearActivePointer(document, UI_PRIMARY_POINTER);
 
@@ -80,19 +109,9 @@ const UiDispatchResult& UiInputDispatcher::dispatch(
     }
 
     const UiDragFrameResult dragResult =
-        dragDropManager.update(document,
-                               focusManager,
-                               modalManager,
-                               input,
-                               hovered,
-                               pointerTarget,
-                               UI_PRIMARY_POINTER);
-    const bool suppressClick = dragResult.dragging ||
-                               dragResult.started ||
-                               dragResult.dropped ||
-                               dragResult.rejected ||
-                               dragResult.cancelled ||
-                               dragResult.ended;
+        dragDropManager.update(document, focusManager, modalManager, input, hovered, pointerTarget, UI_PRIMARY_POINTER);
+    const bool suppressClick = dragResult.dragging || dragResult.started || dragResult.dropped || dragResult.rejected ||
+                               dragResult.cancelled || dragResult.ended;
 
     UiHandle released = UI_INVALID_HANDLE;
     UiHandle clicked  = UI_INVALID_HANDLE;
@@ -109,189 +128,242 @@ const UiDispatchResult& UiInputDispatcher::dispatch(
     }
 
     const UiNavigationDirection navigationDirection = input.navigationDirection();
-    UiNavigationMoveResult navigationMove;
-    const bool navigationSuspended = dragDropManager.active() || dragResult.active || dragResult.ended;
+    UiNavigationMoveResult      navigationMove;
+    const bool                  navigationSuspended = dragDropManager.active() || dragResult.active || dragResult.ended;
     if (!navigationSuspended && navigationDirection != UiNavigationDirection::None)
     {
-        navigationMove = navigationGraph.move(document,
-                                             focusManager,
-                                             modalManager,
-                                             navigationDirection,
-                                             UI_PRIMARY_INPUT_DEVICE);
+        navigationMove =
+            navigationGraph.move(document, focusManager, modalManager, navigationDirection, UI_PRIMARY_INPUT_DEVICE);
     }
 
     UiNavigationSubmitResult navigationSubmit;
     if (!navigationSuspended && input.navigationSubmitPressed)
     {
-        navigationSubmit = navigationGraph.submit(document,
-                                                 focusManager,
-                                                 modalManager,
-                                                 UI_PRIMARY_INPUT_DEVICE);
+        navigationSubmit = navigationGraph.submit(document, focusManager, modalManager, UI_PRIMARY_INPUT_DEVICE);
     }
 
     const UiHandle active  = focusManager.activePointerNode(UI_PRIMARY_POINTER);
     const UiHandle pressed = input.primaryDown ? active : UI_INVALID_HANDLE;
 
     UiDispatchResult result;
-    result.dispatched       = true;
-    result.frameId          = frameId;
-    result.dispatchSequence = ++dispatchSequence;
-    result.surface          = surfaceId;
-    result.hovered          = focusManager.hoveredNode(UI_PRIMARY_POINTER);
-    result.focused          = focusManager.focusedNode();
-    result.pressed          = pressed;
-    result.released         = released;
-    result.clicked          = clicked;
-    result.active           = active;
-    result.captured         = focusManager.capturedNode(UI_PRIMARY_POINTER);
-    result.pointerX         = input.pointerX;
-    result.pointerY         = input.pointerY;
-    result.scrollX          = input.scrollX;
-    result.scrollY          = input.scrollY;
-    result.primaryDown      = input.primaryDown;
-    result.primaryPressed   = input.primaryPressed;
-    result.primaryReleased  = input.primaryReleased;
-    result.cancelPressed    = input.cancelPressed;
-    result.navigationMoveRequested = navigationMove.requested;
-    result.navigationSubmitPressed = input.navigationSubmitPressed;
-    result.navigationMoved = navigationMove.moved;
-    result.navigationSubmitted = navigationSubmit.submitted;
+    result.dispatched               = true;
+    result.frameId                  = frameId;
+    result.dispatchSequence         = ++dispatchSequence;
+    result.surface                  = surfaceId;
+    result.hovered                  = focusManager.hoveredNode(UI_PRIMARY_POINTER);
+    result.focused                  = focusManager.focusedNode();
+    result.pressed                  = pressed;
+    result.released                 = released;
+    result.clicked                  = clicked;
+    result.active                   = active;
+    result.captured                 = focusManager.capturedNode(UI_PRIMARY_POINTER);
+    result.pointerX                 = input.pointerX;
+    result.pointerY                 = input.pointerY;
+    result.scrollX                  = input.scrollX;
+    result.scrollY                  = input.scrollY;
+    result.primaryDown              = input.primaryDown;
+    result.primaryPressed           = input.primaryPressed;
+    result.primaryReleased          = input.primaryReleased;
+    result.cancelPressed            = input.cancelPressed;
+    result.navigationMoveRequested  = navigationMove.requested;
+    result.navigationSubmitPressed  = input.navigationSubmitPressed;
+    result.navigationMoved          = navigationMove.moved;
+    result.navigationSubmitted      = navigationSubmit.submitted;
     result.navigationRequestBlocked = navigationMove.blocked || navigationSubmit.blocked;
-    result.navigationWrapped = navigationMove.wrapped;
-    result.navigationDirection = navigationDirection;
-    result.navigationFrom = navigationMove.from;
-    result.navigationTo = navigationMove.to;
-    result.navigationSubmitTarget = navigationSubmit.target;
+    result.navigationWrapped        = navigationMove.wrapped;
+    result.navigationDirection      = navigationDirection;
+    result.navigationFrom           = navigationMove.from;
+    result.navigationTo             = navigationMove.to;
+    result.navigationSubmitTarget   = navigationSubmit.target;
     if (navigationSuspended && (navigationDirection != UiNavigationDirection::None || input.navigationSubmitPressed))
         result.navigationRequestBlocked = true;
-    result.dragActive = dragResult.active || dragDropManager.active();
-    result.dragArmed = dragResult.armed;
-    result.dragging = dragResult.dragging || dragDropManager.dragging();
-    result.dragStarted = dragResult.started;
-    result.dragMoved = dragResult.moved;
-    result.dragTargetChanged = dragResult.targetChanged;
-    result.dragEnteredTarget = dragResult.enteredTarget;
-    result.dragLeftTarget = dragResult.leftTarget;
-    result.dragDropped = dragResult.dropped;
-    result.dragAccepted = dragResult.accepted;
-    result.dragRejected = dragResult.rejected;
-    result.dragCancelled = dragResult.cancelled;
-    result.dragEnded = dragResult.ended;
-    result.dragSource = dragResult.source;
-    result.dragTarget = dragResult.target;
+    result.dragActive         = dragResult.active || dragDropManager.active();
+    result.dragArmed          = dragResult.armed;
+    result.dragging           = dragResult.dragging || dragDropManager.dragging();
+    result.dragStarted        = dragResult.started;
+    result.dragMoved          = dragResult.moved;
+    result.dragTargetChanged  = dragResult.targetChanged;
+    result.dragEnteredTarget  = dragResult.enteredTarget;
+    result.dragLeftTarget     = dragResult.leftTarget;
+    result.dragDropped        = dragResult.dropped;
+    result.dragAccepted       = dragResult.accepted;
+    result.dragRejected       = dragResult.rejected;
+    result.dragCancelled      = dragResult.cancelled;
+    result.dragEnded          = dragResult.ended;
+    result.dragSource         = dragResult.source;
+    result.dragTarget         = dragResult.target;
     result.dragPreviousTarget = dragResult.previousTarget;
-    result.dragPayload = dragResult.payload;
-    result.dragStartX = dragResult.startX;
-    result.dragStartY = dragResult.startY;
-    result.dragDeltaX = dragResult.deltaX;
-    result.dragDeltaY = dragResult.deltaY;
-    result.cancelTargetModal = cancelTarget;
-    result.cancelTargetOwner = cancelTargetOwner;
-    result.dismissedModal = dismissedByCancel ? cancelTarget : UI_INVALID_MODAL;
+    result.dragPayload        = dragResult.payload;
+    result.dragStartX         = dragResult.startX;
+    result.dragStartY         = dragResult.startY;
+    result.dragDeltaX         = dragResult.deltaX;
+    result.dragDeltaY         = dragResult.deltaY;
+    result.cancelTargetModal  = cancelTarget;
+    result.cancelTargetOwner  = cancelTargetOwner;
+    result.dismissedModal     = dismissedByCancel ? cancelTarget : UI_INVALID_MODAL;
     assignLayers(document, result);
-    assignModalState(modalManager, result);
+
+    const UiModalState modalState = modalManager.state();
+    result.modalActive            = modalState.active;
+    result.modalDepth             = modalState.depth;
+    result.modal                  = modalState.modal;
+    result.modalOwner             = modalState.owner;
+    result.modalMount             = modalState.ownerMount;
+    result.modalLayer             = modalState.layer;
+    result.pointerBlocked         = modalState.pointerBlocked;
+    result.keyboardBlocked        = modalState.keyboardBlocked;
+    result.navigationBlocked      = modalState.navigationBlocked;
+    result.textBlocked            = modalState.textBlocked;
 
     result.pointerConsumed = result.hovered != UI_INVALID_HANDLE || result.pressed != UI_INVALID_HANDLE ||
                              result.released != UI_INVALID_HANDLE || result.clicked != UI_INVALID_HANDLE ||
                              result.active != UI_INVALID_HANDLE || result.captured != UI_INVALID_HANDLE ||
-                             result.dragActive || result.dragStarted || result.dragMoved ||
-                             result.dragDropped || result.dragRejected || result.dragCancelled ||
-                             result.pointerBlocked;
+                             result.dragActive || result.dragStarted || result.dragMoved || result.dragDropped ||
+                             result.dragRejected || result.dragCancelled || result.pointerBlocked;
     if ((result.scrollX != 0.0f || result.scrollY != 0.0f) && result.hovered != UI_INVALID_HANDLE)
         result.pointerConsumed = true;
     result.cancelConsumed = result.cancelTargetModal != UI_INVALID_MODAL;
-    result.keyboardConsumed = focusManager.focusedNode() != UI_INVALID_HANDLE ||
-                              result.keyboardBlocked ||
-                              result.cancelConsumed;
-    result.navigationConsumed =
-        focusManager.navigationFocusedNode(UI_PRIMARY_INPUT_DEVICE) != UI_INVALID_HANDLE ||
-        result.navigationMoved ||
-        result.navigationSubmitted ||
-        result.navigationRequestBlocked ||
-        result.navigationBlocked;
-    result.textInputConsumed = focusManager.textInputFocusedNode() != UI_INVALID_HANDLE ||
-                               result.textBlocked;
+    result.keyboardConsumed =
+        focusManager.focusedNode() != UI_INVALID_HANDLE || result.keyboardBlocked || result.cancelConsumed;
+    result.navigationConsumed = focusManager.navigationFocusedNode(UI_PRIMARY_INPUT_DEVICE) != UI_INVALID_HANDLE ||
+                                result.navigationMoved || result.navigationSubmitted ||
+                                result.navigationRequestBlocked || result.navigationBlocked;
+    result.textInputConsumed  = focusManager.textInputFocusedNode() != UI_INVALID_HANDLE || result.textBlocked;
 
-    buildEvents(document, previousDispatch, result, cancelTargetOwner);
+    {
+
+        generatedEvents.clear();
+
+        if (previousDispatch.hovered != result.hovered)
+        {
+            if (previousDispatch.hovered != UI_INVALID_HANDLE)
+                generatedEvents.push_back(
+                    makeEvent(document, UiEventType::PointerLeave, previousDispatch.hovered, result));
+            if (result.hovered != UI_INVALID_HANDLE)
+                generatedEvents.push_back(makeEvent(document, UiEventType::PointerEnter, result.hovered, result));
+        }
+
+        const UiHandle pointerTarget = result.captured != UI_INVALID_HANDLE ? result.captured : result.hovered;
+        if (pointerTarget != UI_INVALID_HANDLE)
+            generatedEvents.push_back(makeEvent(document, UiEventType::PointerMove, pointerTarget, result));
+
+        if (result.primaryPressed && result.pressed != UI_INVALID_HANDLE)
+            generatedEvents.push_back(makeEvent(document, UiEventType::PointerDown, result.pressed, result));
+
+        if (result.primaryReleased && result.released != UI_INVALID_HANDLE)
+            generatedEvents.push_back(makeEvent(document, UiEventType::PointerUp, result.released, result));
+
+        if (result.clicked != UI_INVALID_HANDLE)
+            generatedEvents.push_back(makeEvent(document, UiEventType::PointerClick, result.clicked, result));
+
+        if ((result.scrollX != 0.0f || result.scrollY != 0.0f) && result.hovered != UI_INVALID_HANDLE)
+            generatedEvents.push_back(makeEvent(document, UiEventType::PointerWheel, result.hovered, result));
+
+        if (result.dragStarted && result.dragSource != UI_INVALID_HANDLE)
+            generatedEvents.push_back(makeEvent(document, UiEventType::DragStart, result.dragSource, result));
+
+        if (result.dragLeftTarget && result.dragPreviousTarget != UI_INVALID_HANDLE)
+            generatedEvents.push_back(makeEvent(document, UiEventType::DragLeave, result.dragPreviousTarget, result));
+
+        if (result.dragEnteredTarget && result.dragTarget != UI_INVALID_HANDLE)
+            generatedEvents.push_back(makeEvent(document, UiEventType::DragEnter, result.dragTarget, result));
+
+        if (result.dragMoved && result.dragSource != UI_INVALID_HANDLE)
+            generatedEvents.push_back(makeEvent(document, UiEventType::DragMove, result.dragSource, result));
+
+        if (result.dragging && result.dragTarget != UI_INVALID_HANDLE)
+            generatedEvents.push_back(makeEvent(document, UiEventType::DragOver, result.dragTarget, result));
+
+        if (result.dragDropped && result.dragTarget != UI_INVALID_HANDLE)
+        {
+            generatedEvents.push_back(makeEvent(document, UiEventType::DragDrop, result.dragTarget, result));
+            if (result.dragAccepted)
+                generatedEvents.push_back(makeEvent(document, UiEventType::DragAccept, result.dragTarget, result));
+        }
+        else if (result.dragRejected && result.dragSource != UI_INVALID_HANDLE)
+        {
+            generatedEvents.push_back(makeEvent(document, UiEventType::DragReject, result.dragSource, result));
+        }
+
+        if (result.dragCancelled && result.dragSource != UI_INVALID_HANDLE)
+            generatedEvents.push_back(makeEvent(document, UiEventType::DragCancel, result.dragSource, result));
+
+        if (result.dragEnded && result.dragSource != UI_INVALID_HANDLE)
+            generatedEvents.push_back(makeEvent(document, UiEventType::DragEnd, result.dragSource, result));
+
+        if (result.navigationMoved && result.navigationTo != UI_INVALID_HANDLE)
+        {
+            generatedEvents.push_back(makeEvent(document, UiEventType::NavigationMove, result.navigationTo, result));
+            if (result.navigationWrapped)
+                generatedEvents.push_back(
+                    makeEvent(document, UiEventType::NavigationWrap, result.navigationTo, result));
+        }
+
+        if (result.navigationRequestBlocked)
+        {
+            UiHandle target = result.focused;
+            if (target == UI_INVALID_HANDLE)
+                target = result.navigationFrom;
+            if (target != UI_INVALID_HANDLE)
+                generatedEvents.push_back(makeEvent(document, UiEventType::NavigationBlocked, target, result));
+        }
+
+        if (result.navigationSubmitted && result.navigationSubmitTarget != UI_INVALID_HANDLE)
+        {
+            generatedEvents.push_back(
+                makeEvent(document, UiEventType::NavigationSubmit, result.navigationSubmitTarget, result));
+        }
+
+        if (result.cancelPressed)
+        {
+            UiHandle target = cancelTargetOwner;
+            if (target == UI_INVALID_HANDLE)
+                target = result.focused;
+            if (target != UI_INVALID_HANDLE)
+            {
+                UiEvent event   = makeEvent(document, UiEventType::NavigationCancel, target, result);
+                event.pointerId = 0;
+                event.deviceId  = UI_PRIMARY_INPUT_DEVICE;
+                generatedEvents.push_back(event);
+            }
+        }
+
+        if (previousDispatch.focused != result.focused)
+        {
+            if (previousDispatch.focused != UI_INVALID_HANDLE)
+                generatedEvents.push_back(
+                    makeEvent(document, UiEventType::FocusLost, previousDispatch.focused, result));
+            if (result.focused != UI_INVALID_HANDLE)
+                generatedEvents.push_back(makeEvent(document, UiEventType::FocusGained, result.focused, result));
+        }
+    }
     lastDispatch = result;
     return lastDispatch;
 }
 
 void UiInputDispatcher::clear()
 {
-    lastDispatch     = {};
+    lastDispatch = {};
     generatedEvents.clear();
     dispatchSequence = 0;
 }
 
 void UiInputDispatcher::pruneMissingHandles(const UiDocument& document)
 {
-    if (lastDispatch.hovered != UI_INVALID_HANDLE && document.findNode(lastDispatch.hovered) == nullptr)
-        lastDispatch.hovered = UI_INVALID_HANDLE;
-    if (lastDispatch.focused != UI_INVALID_HANDLE && document.findNode(lastDispatch.focused) == nullptr)
-        lastDispatch.focused = UI_INVALID_HANDLE;
-    if (lastDispatch.pressed != UI_INVALID_HANDLE && document.findNode(lastDispatch.pressed) == nullptr)
-        lastDispatch.pressed = UI_INVALID_HANDLE;
-    if (lastDispatch.released != UI_INVALID_HANDLE && document.findNode(lastDispatch.released) == nullptr)
-        lastDispatch.released = UI_INVALID_HANDLE;
-    if (lastDispatch.clicked != UI_INVALID_HANDLE && document.findNode(lastDispatch.clicked) == nullptr)
-        lastDispatch.clicked = UI_INVALID_HANDLE;
-    if (lastDispatch.active != UI_INVALID_HANDLE && document.findNode(lastDispatch.active) == nullptr)
-        lastDispatch.active = UI_INVALID_HANDLE;
-    if (lastDispatch.captured != UI_INVALID_HANDLE && document.findNode(lastDispatch.captured) == nullptr)
-        lastDispatch.captured = UI_INVALID_HANDLE;
-    if (lastDispatch.navigationFrom != UI_INVALID_HANDLE && document.findNode(lastDispatch.navigationFrom) == nullptr)
-        lastDispatch.navigationFrom = UI_INVALID_HANDLE;
-    if (lastDispatch.navigationTo != UI_INVALID_HANDLE && document.findNode(lastDispatch.navigationTo) == nullptr)
-        lastDispatch.navigationTo = UI_INVALID_HANDLE;
-    if (lastDispatch.navigationSubmitTarget != UI_INVALID_HANDLE &&
-        document.findNode(lastDispatch.navigationSubmitTarget) == nullptr)
-    {
-        lastDispatch.navigationSubmitTarget = UI_INVALID_HANDLE;
-    }
-    if (lastDispatch.dragSource != UI_INVALID_HANDLE && document.findNode(lastDispatch.dragSource) == nullptr)
-        lastDispatch.dragSource = UI_INVALID_HANDLE;
-    if (lastDispatch.dragTarget != UI_INVALID_HANDLE && document.findNode(lastDispatch.dragTarget) == nullptr)
-        lastDispatch.dragTarget = UI_INVALID_HANDLE;
-    if (lastDispatch.dragPreviousTarget != UI_INVALID_HANDLE &&
-        document.findNode(lastDispatch.dragPreviousTarget) == nullptr)
-    {
-        lastDispatch.dragPreviousTarget = UI_INVALID_HANDLE;
-    }
-
+    invalidateMissingHandle(document, lastDispatch.hovered);
+    invalidateMissingHandle(document, lastDispatch.focused);
+    invalidateMissingHandle(document, lastDispatch.pressed);
+    invalidateMissingHandle(document, lastDispatch.released);
+    invalidateMissingHandle(document, lastDispatch.clicked);
+    invalidateMissingHandle(document, lastDispatch.active);
+    invalidateMissingHandle(document, lastDispatch.captured);
+    invalidateMissingHandle(document, lastDispatch.navigationFrom);
+    invalidateMissingHandle(document, lastDispatch.navigationTo);
+    invalidateMissingHandle(document, lastDispatch.navigationSubmitTarget);
+    invalidateMissingHandle(document, lastDispatch.dragSource);
+    invalidateMissingHandle(document, lastDispatch.dragTarget);
+    invalidateMissingHandle(document, lastDispatch.dragPreviousTarget);
     assignLayers(document, lastDispatch);
-}
-
-void UiInputDispatcher::clearInteractionState(UiDocument& document,
-                                              UiFocusManager& focusManager,
-                                              UiModalManager& modalManager)
-{
-    modalManager.clear(document, focusManager);
-    focusManager.clear(document);
-}
-
-UiDispatchResult UiInputDispatcher::makeDisabledResult(const UiInputFrame& input,
-                                                       UiSurfaceId surfaceId,
-                                                       uint64_t frameId)
-{
-    UiDispatchResult result;
-    result.dispatched       = true;
-    result.frameId          = frameId;
-    result.dispatchSequence = ++dispatchSequence;
-    result.surface          = surfaceId;
-    result.pointerX         = input.pointerX;
-    result.pointerY         = input.pointerY;
-    result.scrollX          = input.scrollX;
-    result.scrollY          = input.scrollY;
-    result.primaryDown      = input.primaryDown;
-    result.primaryPressed   = input.primaryPressed;
-    result.primaryReleased  = input.primaryReleased;
-    result.cancelPressed    = input.cancelPressed;
-    result.navigationMoveRequested = input.hasNavigationMove();
-    result.navigationSubmitPressed = input.navigationSubmitPressed;
-    result.navigationDirection = input.navigationDirection();
-    generatedEvents.clear();
-    return result;
 }
 
 void UiInputDispatcher::assignLayers(const UiDocument& document, UiDispatchResult& result) const
@@ -305,207 +377,69 @@ void UiInputDispatcher::assignLayers(const UiDocument& document, UiDispatchResul
     result.capturedLayer = document.getNodeLayer(result.captured);
 }
 
-void UiInputDispatcher::assignModalState(const UiModalManager& modalManager, UiDispatchResult& result) const
+const UiDispatchResult& UiInputDispatcher::dispatchResult() const
 {
-    const UiModalState modalState = modalManager.state();
-    result.modalActive = modalState.active;
-    result.modalDepth = modalState.depth;
-    result.modal = modalState.modal;
-    result.modalOwner = modalState.owner;
-    result.modalMount = modalState.ownerMount;
-    result.modalLayer = modalState.layer;
-    result.pointerBlocked = modalState.pointerBlocked;
-    result.keyboardBlocked = modalState.keyboardBlocked;
-    result.navigationBlocked = modalState.navigationBlocked;
-    result.textBlocked = modalState.textBlocked;
+    return lastDispatch;
 }
 
-void UiInputDispatcher::buildEvents(const UiDocument& document,
-                                    const UiDispatchResult& previous,
-                                    const UiDispatchResult& result,
-                                    UiHandle cancelTargetOwner)
+UiInteractionResult UiInputDispatcher::interactionResult() const
 {
-    generatedEvents.clear();
-
-    if (previous.hovered != result.hovered)
-    {
-        if (previous.hovered != UI_INVALID_HANDLE)
-            generatedEvents.push_back(makePointerEvent(document, UiEventType::PointerLeave, previous.hovered, result));
-        if (result.hovered != UI_INVALID_HANDLE)
-            generatedEvents.push_back(makePointerEvent(document, UiEventType::PointerEnter, result.hovered, result));
-    }
-
-    const UiHandle pointerTarget =
-        result.captured != UI_INVALID_HANDLE ? result.captured : result.hovered;
-    if (pointerTarget != UI_INVALID_HANDLE)
-        generatedEvents.push_back(makePointerEvent(document, UiEventType::PointerMove, pointerTarget, result));
-
-    if (result.primaryPressed && result.pressed != UI_INVALID_HANDLE)
-        generatedEvents.push_back(makePointerEvent(document, UiEventType::PointerDown, result.pressed, result));
-
-    if (result.primaryReleased && result.released != UI_INVALID_HANDLE)
-        generatedEvents.push_back(makePointerEvent(document, UiEventType::PointerUp, result.released, result));
-
-    if (result.clicked != UI_INVALID_HANDLE)
-        generatedEvents.push_back(makePointerEvent(document, UiEventType::PointerClick, result.clicked, result));
-
-    if ((result.scrollX != 0.0f || result.scrollY != 0.0f) && result.hovered != UI_INVALID_HANDLE)
-        generatedEvents.push_back(makePointerEvent(document, UiEventType::PointerWheel, result.hovered, result));
-
-    if (result.dragStarted && result.dragSource != UI_INVALID_HANDLE)
-        generatedEvents.push_back(makeDragEvent(document, UiEventType::DragStart, result.dragSource, result));
-
-    if (result.dragLeftTarget && result.dragPreviousTarget != UI_INVALID_HANDLE)
-        generatedEvents.push_back(makeDragEvent(document, UiEventType::DragLeave, result.dragPreviousTarget, result));
-
-    if (result.dragEnteredTarget && result.dragTarget != UI_INVALID_HANDLE)
-        generatedEvents.push_back(makeDragEvent(document, UiEventType::DragEnter, result.dragTarget, result));
-
-    if (result.dragMoved && result.dragSource != UI_INVALID_HANDLE)
-        generatedEvents.push_back(makeDragEvent(document, UiEventType::DragMove, result.dragSource, result));
-
-    if (result.dragging && result.dragTarget != UI_INVALID_HANDLE)
-        generatedEvents.push_back(makeDragEvent(document, UiEventType::DragOver, result.dragTarget, result));
-
-    if (result.dragDropped && result.dragTarget != UI_INVALID_HANDLE)
-    {
-        generatedEvents.push_back(makeDragEvent(document, UiEventType::DragDrop, result.dragTarget, result));
-        if (result.dragAccepted)
-            generatedEvents.push_back(makeDragEvent(document, UiEventType::DragAccept, result.dragTarget, result));
-    }
-    else if (result.dragRejected && result.dragSource != UI_INVALID_HANDLE)
-    {
-        generatedEvents.push_back(makeDragEvent(document, UiEventType::DragReject, result.dragSource, result));
-    }
-
-    if (result.dragCancelled && result.dragSource != UI_INVALID_HANDLE)
-        generatedEvents.push_back(makeDragEvent(document, UiEventType::DragCancel, result.dragSource, result));
-
-    if (result.dragEnded && result.dragSource != UI_INVALID_HANDLE)
-        generatedEvents.push_back(makeDragEvent(document, UiEventType::DragEnd, result.dragSource, result));
-
-    if (result.navigationMoved && result.navigationTo != UI_INVALID_HANDLE)
-    {
-        generatedEvents.push_back(makeNavigationEvent(document, UiEventType::NavigationMove, result.navigationTo, result));
-        if (result.navigationWrapped)
-            generatedEvents.push_back(makeNavigationEvent(document, UiEventType::NavigationWrap, result.navigationTo, result));
-    }
-
-    if (result.navigationRequestBlocked)
-    {
-        UiHandle target = result.focused;
-        if (target == UI_INVALID_HANDLE)
-            target = result.navigationFrom;
-        if (target != UI_INVALID_HANDLE)
-            generatedEvents.push_back(makeNavigationEvent(document, UiEventType::NavigationBlocked, target, result));
-    }
-
-    if (result.navigationSubmitted && result.navigationSubmitTarget != UI_INVALID_HANDLE)
-    {
-        generatedEvents.push_back(makeNavigationEvent(document,
-                                                     UiEventType::NavigationSubmit,
-                                                     result.navigationSubmitTarget,
-                                                     result));
-    }
-
-    if (result.cancelPressed)
-    {
-        UiHandle target = cancelTargetOwner;
-        if (target == UI_INVALID_HANDLE)
-            target = result.focused;
-        if (target != UI_INVALID_HANDLE)
-        {
-            UiEvent event = makePointerEvent(document, UiEventType::NavigationCancel, target, result);
-            event.pointerId = 0;
-            event.deviceId = UI_PRIMARY_INPUT_DEVICE;
-            generatedEvents.push_back(event);
-        }
-    }
-
-    if (previous.focused != result.focused)
-    {
-        if (previous.focused != UI_INVALID_HANDLE)
-            generatedEvents.push_back(makeFocusEvent(document, UiEventType::FocusLost, previous.focused, result));
-        if (result.focused != UI_INVALID_HANDLE)
-            generatedEvents.push_back(makeFocusEvent(document, UiEventType::FocusGained, result.focused, result));
-    }
+    return lastDispatch.toInteractionResult();
 }
 
-UiEvent UiInputDispatcher::makePointerEvent(const UiDocument& document,
-                                            UiEventType type,
-                                            UiHandle target,
-                                            const UiDispatchResult& result) const
+const std::vector<UiEvent>& UiInputDispatcher::events() const
+{
+    return generatedEvents;
+}
+
+UiEvent UiInputDispatcher::makeEvent(const UiDocument&       document,
+                                     UiEventType             type,
+                                     UiHandle                target,
+                                     const UiDispatchResult& result) const
 {
     UiEvent event;
-    event.type = type;
-    event.surface = result.surface;
-    event.layer = document.getNodeLayer(target);
-    event.target = target;
+    event.type      = type;
+    event.surface   = result.surface;
+    event.layer     = document.getNodeLayer(target);
+    event.target    = target;
     event.timestamp = result.dispatchSequence;
-    event.deviceId = UI_PRIMARY_INPUT_DEVICE;
-    event.pointerId = UI_PRIMARY_POINTER;
-    event.pointerX = result.pointerX;
-    event.pointerY = result.pointerY;
-    event.scrollX = result.scrollX;
-    event.scrollY = result.scrollY;
-    return event;
-}
-
-UiEvent UiInputDispatcher::makeFocusEvent(const UiDocument& document,
-                                          UiEventType type,
-                                          UiHandle target,
-                                          const UiDispatchResult& result) const
-{
-    UiEvent event;
-    event.type = type;
-    event.surface = result.surface;
-    event.layer = document.getNodeLayer(target);
-    event.target = target;
-    event.timestamp = result.dispatchSequence;
-    event.deviceId = UI_PRIMARY_INPUT_DEVICE;
-    event.pointerId = 0;
-    event.pointerX = result.pointerX;
-    event.pointerY = result.pointerY;
-    return event;
-}
-
-UiEvent UiInputDispatcher::makeNavigationEvent(const UiDocument& document,
-                                               UiEventType type,
-                                               UiHandle target,
-                                               const UiDispatchResult& result) const
-{
-    UiEvent event;
-    event.type = type;
-    event.surface = result.surface;
-    event.layer = document.getNodeLayer(target);
-    event.target = target;
-    event.timestamp = result.dispatchSequence;
-    event.deviceId = UI_PRIMARY_INPUT_DEVICE;
-    event.pointerId = 0;
-    event.pointerX = result.pointerX;
-    event.pointerY = result.pointerY;
-    event.navigationDirection = result.navigationDirection;
-    return event;
-}
-
-UiEvent UiInputDispatcher::makeDragEvent(const UiDocument& document,
-                                         UiEventType type,
-                                         UiHandle target,
-                                         const UiDispatchResult& result) const
-{
-    UiEvent event;
-    event.type = type;
-    event.surface = result.surface;
-    event.layer = document.getNodeLayer(target);
-    event.target = target;
-    event.timestamp = result.dispatchSequence;
-    event.deviceId = UI_PRIMARY_INPUT_DEVICE;
-    event.pointerId = UI_PRIMARY_POINTER;
-    event.pointerX = result.pointerX;
-    event.pointerY = result.pointerY;
-    event.dragSource = result.dragSource;
-    event.dragTarget = result.dragTarget;
-    event.dragPayload = result.dragPayload;
-    event.dragAccepted = result.dragAccepted;
+    event.deviceId  = UI_PRIMARY_INPUT_DEVICE;
+    event.pointerX  = result.pointerX;
+    event.pointerY  = result.pointerY;
+    switch (type)
+    {
+    case UiEventType::FocusLost:
+    case UiEventType::FocusGained:
+        event.pointerId = 0;
+        break;
+    case UiEventType::NavigationMove:
+    case UiEventType::NavigationWrap:
+    case UiEventType::NavigationBlocked:
+    case UiEventType::NavigationSubmit:
+        event.pointerId           = 0;
+        event.navigationDirection = result.navigationDirection;
+        break;
+    case UiEventType::DragStart:
+    case UiEventType::DragLeave:
+    case UiEventType::DragEnter:
+    case UiEventType::DragMove:
+    case UiEventType::DragOver:
+    case UiEventType::DragDrop:
+    case UiEventType::DragAccept:
+    case UiEventType::DragReject:
+    case UiEventType::DragCancel:
+    case UiEventType::DragEnd:
+        event.pointerId    = UI_PRIMARY_POINTER;
+        event.dragSource   = result.dragSource;
+        event.dragTarget   = result.dragTarget;
+        event.dragPayload  = result.dragPayload;
+        event.dragAccepted = result.dragAccepted;
+        break;
+    default:
+        event.pointerId = UI_PRIMARY_POINTER;
+        event.scrollX   = result.scrollX;
+        event.scrollY   = result.scrollY;
+        break;
+    }
     return event;
 }

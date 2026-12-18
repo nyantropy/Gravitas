@@ -28,56 +28,56 @@ enum class UiModalDismissReason : uint8_t
 
 struct UiModalDesc
 {
-    UiLayerId layer = UI_INVALID_LAYER;
-    UiHandle owner = UI_INVALID_HANDLE;
-    UiMountId ownerMount = UI_INVALID_MOUNT;
-    UiHandle initialFocus = UI_INVALID_HANDLE;
-    UiModalLayerBlocking layerBlocking = UiModalLayerBlocking::AllOtherLayers;
-    bool dismissOnCancel = true;
-    bool restoreFocus = true;
-    bool consumePointer = true;
-    bool consumeKeyboard = true;
-    bool consumeNavigation = true;
-    bool consumeTextInput = true;
+    UiLayerId                        layer             = UI_INVALID_LAYER;
+    UiHandle                         owner             = UI_INVALID_HANDLE;
+    UiMountId                        ownerMount        = UI_INVALID_MOUNT;
+    UiHandle                         initialFocus      = UI_INVALID_HANDLE;
+    UiModalLayerBlocking             layerBlocking     = UiModalLayerBlocking::AllOtherLayers;
+    bool                             dismissOnCancel   = true;
+    bool                             restoreFocus      = true;
+    bool                             consumePointer    = true;
+    bool                             consumeKeyboard   = true;
+    bool                             consumeNavigation = true;
+    bool                             consumeTextInput  = true;
     std::optional<UiAnimationTiming> openAnimation;
     std::optional<UiAnimationTiming> closeAnimation;
-    float openOpacityFrom = 0.0f;
-    float openOpacityTo = 1.0f;
-    float closeOpacityTo = 0.0f;
+    float                            openOpacityFrom = 0.0f;
+    float                            openOpacityTo   = 1.0f;
+    float                            closeOpacityTo  = 0.0f;
 };
 
 struct UiModal
 {
-    UiModalId id = UI_INVALID_MODAL;
-    UiModalDesc desc;
+    UiModalId      id = UI_INVALID_MODAL;
+    UiModalDesc    desc;
     UiFocusScopeId focusScope = UI_INVALID_FOCUS_SCOPE;
 };
 
 struct UiModalState
 {
-    bool active = false;
-    uint32_t depth = 0;
-    UiModalId modal = UI_INVALID_MODAL;
-    UiHandle owner = UI_INVALID_HANDLE;
-    UiMountId ownerMount = UI_INVALID_MOUNT;
-    UiLayerId layer = UI_INVALID_LAYER;
-    bool pointerBlocked = false;
-    bool keyboardBlocked = false;
-    bool navigationBlocked = false;
-    bool textBlocked = false;
+    bool      active            = false;
+    uint32_t  depth             = 0;
+    UiModalId modal             = UI_INVALID_MODAL;
+    UiHandle  owner             = UI_INVALID_HANDLE;
+    UiMountId ownerMount        = UI_INVALID_MOUNT;
+    UiLayerId layer             = UI_INVALID_LAYER;
+    bool      pointerBlocked    = false;
+    bool      keyboardBlocked   = false;
+    bool      navigationBlocked = false;
+    bool      textBlocked       = false;
 };
 
 class UiModalManager
 {
-public:
+    public:
     UiModalId pushModal(UiDocument& document, UiFocusManager& focusManager, const UiModalDesc& desc);
-    bool popModal(UiDocument& document,
-                  UiFocusManager& focusManager,
-                  UiModalId modalId,
-                  UiModalDismissReason reason = UiModalDismissReason::Programmatic);
-    bool dismissTopModal(UiDocument& document,
-                         UiFocusManager& focusManager,
-                         UiModalDismissReason reason = UiModalDismissReason::Programmatic);
+    bool      popModal(UiDocument&          document,
+                       UiFocusManager&      focusManager,
+                       UiModalId            modalId,
+                       UiModalDismissReason reason = UiModalDismissReason::Programmatic);
+    bool      dismissTopModal(UiDocument&          document,
+                              UiFocusManager&      focusManager,
+                              UiModalDismissReason reason = UiModalDismissReason::Programmatic);
     UiModalId routeCancel(UiDocument& document, UiFocusManager& focusManager, bool& dismissed);
 
     void clear();
@@ -86,13 +86,13 @@ public:
     bool dismissModalsOwnedByMount(UiDocument& document, UiFocusManager& focusManager, UiMountId mountId);
     bool dismissModalsForSubtree(UiDocument& document, UiFocusManager& focusManager, UiHandle root);
 
-    bool hasModal() const { return !modalStack.empty(); }
-    uint32_t depth() const { return static_cast<uint32_t>(modalStack.size()); }
-    UiModalId topModalId() const;
-    UiLayerId topLayer() const;
-    UiHandle topOwner() const;
+    bool           hasModal() const;
+    uint32_t       depth() const;
+    UiModalId      topModalId() const;
+    UiLayerId      topLayer() const;
+    UiHandle       topOwner() const;
     const UiModal* topModal() const;
-    UiModalState state() const;
+    UiModalState   state() const;
 
     bool blocksPointer() const;
     bool blocksKeyboard() const;
@@ -101,11 +101,9 @@ public:
     bool isLayerBlockedForPointer(const UiDocument& document, UiLayerId layerId) const;
     bool restrictsPointerToTopLayer() const;
 
-private:
-    bool isModalAlive(const UiDocument& document, const UiModal& modal, UiModalDismissReason& reason) const;
-    bool isNodeAvailable(const UiDocument& document, UiHandle handle) const;
+    private:
     bool finishPop(UiDocument& document, UiFocusManager& focusManager, UiModal modal);
 
     std::vector<UiModal> modalStack;
-    UiModalId nextModalId = UI_INVALID_MODAL + 1;
+    UiModalId            nextModalId = UI_INVALID_MODAL + 1;
 };

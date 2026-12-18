@@ -2,7 +2,7 @@
 #include "RenderingControllerContext.h"
 #include "ModelFrameExtraction.h"
 #include "../ecssetup/camera/input/CameraDefaultBindings.hpp"
-#include "input/UiDefaultBindings.hpp"
+#include "input/UiDefaultBindings.h"
 
 #include <algorithm>
 #include <any>

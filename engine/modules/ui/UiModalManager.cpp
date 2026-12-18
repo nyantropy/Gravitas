@@ -1,4 +1,5 @@
 #include "UiModalManager.h"
+#include "UiNodeQueries.h"
 
 #include "UiDocument.h"
 #include "UiNode.h"
@@ -9,8 +10,8 @@ UiModalId UiModalManager::pushModal(UiDocument& document, UiFocusManager& focusM
         return UI_INVALID_MODAL;
 
     UiModal modal;
-    modal.id = nextModalId++;
-    modal.desc = desc;
+    modal.id         = nextModalId++;
+    modal.desc       = desc;
     modal.focusScope = focusManager.pushScope(desc.owner);
 
     modalStack.push_back(modal);
@@ -25,9 +26,9 @@ UiModalId UiModalManager::pushModal(UiDocument& document, UiFocusManager& focusM
     return modal.id;
 }
 
-bool UiModalManager::popModal(UiDocument& document,
+bool UiModalManager::popModal(UiDocument&     document,
                               UiFocusManager& focusManager,
-                              UiModalId modalId,
+                              UiModalId       modalId,
                               UiModalDismissReason /*reason*/)
 {
     if (modalStack.empty() || modalId == UI_INVALID_MODAL || modalStack.back().id != modalId)
@@ -38,9 +39,7 @@ bool UiModalManager::popModal(UiDocument& document,
     return finishPop(document, focusManager, modal);
 }
 
-bool UiModalManager::dismissTopModal(UiDocument& document,
-                                     UiFocusManager& focusManager,
-                                     UiModalDismissReason reason)
+bool UiModalManager::dismissTopModal(UiDocument& document, UiFocusManager& focusManager, UiModalDismissReason reason)
 {
     if (modalStack.empty())
         return false;
@@ -83,8 +82,12 @@ void UiModalManager::pruneInvalidModals(UiDocument& document, UiFocusManager& fo
 {
     while (!modalStack.empty())
     {
-        UiModalDismissReason reason = UiModalDismissReason::Programmatic;
-        if (isModalAlive(document, modalStack.back(), reason))
+        const UiModal& top            = modalStack.back();
+        const UiNode*  layer          = document.findNode(document.getLayerRoot(top.desc.layer));
+        const bool     layerAvailable = layer != nullptr && layer->state.visible && layer->state.enabled;
+        const bool     ownerAvailable =
+            top.desc.owner == UI_INVALID_HANDLE || gts::ui::detail::isUiNodeVisibleAndEnabled(document, top.desc.owner);
+        if (layerAvailable && ownerAvailable)
             return;
 
         UiModal modal = modalStack.back();
@@ -93,9 +96,7 @@ void UiModalManager::pruneInvalidModals(UiDocument& document, UiFocusManager& fo
     }
 }
 
-bool UiModalManager::dismissModalsOwnedByMount(UiDocument& document,
-                                               UiFocusManager& focusManager,
-                                               UiMountId mountId)
+bool UiModalManager::dismissModalsOwnedByMount(UiDocument& document, UiFocusManager& focusManager, UiMountId mountId)
 {
     if (mountId == UI_INVALID_MOUNT)
         return false;
@@ -110,9 +111,7 @@ bool UiModalManager::dismissModalsOwnedByMount(UiDocument& document,
     return dismissed;
 }
 
-bool UiModalManager::dismissModalsForSubtree(UiDocument& document,
-                                             UiFocusManager& focusManager,
-                                             UiHandle root)
+bool UiModalManager::dismissModalsForSubtree(UiDocument& document, UiFocusManager& focusManager, UiHandle root)
 {
     if (root == UI_INVALID_HANDLE || document.findNode(root) == nullptr)
         return false;
@@ -155,18 +154,18 @@ UiModalState UiModalManager::state() const
 {
     UiModalState result;
     result.active = !modalStack.empty();
-    result.depth = static_cast<uint32_t>(modalStack.size());
+    result.depth  = static_cast<uint32_t>(modalStack.size());
     if (!modalStack.empty())
     {
-        const UiModal& modal = modalStack.back();
-        result.modal = modal.id;
-        result.owner = modal.desc.owner;
-        result.ownerMount = modal.desc.ownerMount;
-        result.layer = modal.desc.layer;
-        result.pointerBlocked = modal.desc.consumePointer;
-        result.keyboardBlocked = modal.desc.consumeKeyboard;
+        const UiModal& modal     = modalStack.back();
+        result.modal             = modal.id;
+        result.owner             = modal.desc.owner;
+        result.ownerMount        = modal.desc.ownerMount;
+        result.layer             = modal.desc.layer;
+        result.pointerBlocked    = modal.desc.consumePointer;
+        result.keyboardBlocked   = modal.desc.consumeKeyboard;
         result.navigationBlocked = modal.desc.consumeNavigation;
-        result.textBlocked = modal.desc.consumeTextInput;
+        result.textBlocked       = modal.desc.consumeTextInput;
     }
     return result;
 }
@@ -202,23 +201,22 @@ bool UiModalManager::isLayerBlockedForPointer(const UiDocument& document, UiLaye
 
     switch (modal.desc.layerBlocking)
     {
-        case UiModalLayerBlocking::None:
-            return false;
+    case UiModalLayerBlocking::None:
+        return false;
 
-        case UiModalLayerBlocking::AllOtherLayers:
-            return true;
+    case UiModalLayerBlocking::AllOtherLayers:
+        return true;
 
-        case UiModalLayerBlocking::LowerLayers:
+    case UiModalLayerBlocking::LowerLayers:
+    {
+        int modalOrder = 0;
+        int layerOrder = 0;
+        if (!document.getLayerOrder(modal.desc.layer, modalOrder) || !document.getLayerOrder(layerId, layerOrder))
         {
-            int modalOrder = 0;
-            int layerOrder = 0;
-            if (!document.getLayerOrder(modal.desc.layer, modalOrder) ||
-                !document.getLayerOrder(layerId, layerOrder))
-            {
-                return true;
-            }
-            return layerOrder <= modalOrder;
+            return true;
         }
+        return layerOrder <= modalOrder;
+    }
     }
 
     return true;
@@ -226,53 +224,8 @@ bool UiModalManager::isLayerBlockedForPointer(const UiDocument& document, UiLaye
 
 bool UiModalManager::restrictsPointerToTopLayer() const
 {
-    return !modalStack.empty() &&
-           blocksPointer() &&
+    return !modalStack.empty() && blocksPointer() &&
            modalStack.back().desc.layerBlocking == UiModalLayerBlocking::AllOtherLayers;
-}
-
-bool UiModalManager::isModalAlive(const UiDocument& document,
-                                  const UiModal& modal,
-                                  UiModalDismissReason& reason) const
-{
-    const UiHandle layerRoot = document.getLayerRoot(modal.desc.layer);
-    if (layerRoot == UI_INVALID_HANDLE)
-    {
-        reason = UiModalDismissReason::LayerRemoved;
-        return false;
-    }
-
-    const UiNode* layerNode = document.findNode(layerRoot);
-    if (layerNode == nullptr || !layerNode->state.visible || !layerNode->state.enabled)
-    {
-        reason = UiModalDismissReason::LayerRemoved;
-        return false;
-    }
-
-    if (modal.desc.owner != UI_INVALID_HANDLE && !isNodeAvailable(document, modal.desc.owner))
-    {
-        reason = UiModalDismissReason::OwnerRemoved;
-        return false;
-    }
-
-    return true;
-}
-
-bool UiModalManager::isNodeAvailable(const UiDocument& document, UiHandle handle) const
-{
-    const UiNode* node = document.findNode(handle);
-    while (node != nullptr)
-    {
-        if (!node->state.visible || !node->state.enabled)
-            return false;
-
-        if (node->parent == UI_INVALID_HANDLE)
-            return true;
-
-        node = document.findNode(node->parent);
-    }
-
-    return false;
 }
 
 bool UiModalManager::finishPop(UiDocument& document, UiFocusManager& focusManager, UiModal modal)
@@ -281,4 +234,14 @@ bool UiModalManager::finishPop(UiDocument& document, UiFocusManager& focusManage
     if (!modal.desc.restoreFocus)
         focusManager.clearFocus(document, UiFocusReason::Clear);
     return true;
+}
+
+bool UiModalManager::hasModal() const
+{
+    return !modalStack.empty();
+}
+
+uint32_t UiModalManager::depth() const
+{
+    return static_cast<uint32_t>(modalStack.size());
 }

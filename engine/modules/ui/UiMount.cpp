@@ -7,12 +7,12 @@ void UiMountManager::reset(UiDocument& document)
     clear();
 
     UiMount root;
-    root.id = UI_ROOT_MOUNT;
-    root.name = "root";
-    root.root = document.getDocumentRoot();
-    root.layer = UI_INVALID_LAYER;
+    root.id          = UI_ROOT_MOUNT;
+    root.name        = "root";
+    root.root        = document.getDocumentRoot();
+    root.layer       = UI_INVALID_LAYER;
     root.parentMount = UI_INVALID_MOUNT;
-    root.parentNode = UI_INVALID_HANDLE;
+    root.parentNode  = UI_INVALID_HANDLE;
     mounts.emplace(root.id, root);
     rootToMount[root.root] = root.id;
 }
@@ -36,20 +36,20 @@ UiMountId UiMountManager::createMount(UiDocument& document, const UiMountDesc& d
 
     UiLayoutSpec layout;
     layout.positionMode = UiPositionMode::Anchored;
-    layout.widthMode = UiSizeMode::FromAnchors;
-    layout.heightMode = UiSizeMode::FromAnchors;
-    layout.anchorMin = {0.0f, 0.0f};
-    layout.anchorMax = {1.0f, 1.0f};
+    layout.widthMode    = UiSizeMode::FromAnchors;
+    layout.heightMode   = UiSizeMode::FromAnchors;
+    layout.anchorMin    = {0.0f, 0.0f};
+    layout.anchorMax    = {1.0f, 1.0f};
     document.setLayout(root, layout);
     document.setState(root, UiStateFlags{.visible = true, .enabled = true, .interactable = false});
 
     UiMount mount;
-    mount.id = nextMountId++;
-    mount.name = desc.name;
-    mount.root = root;
-    mount.layer = attachment.layer;
+    mount.id          = nextMountId++;
+    mount.name        = desc.name;
+    mount.root        = root;
+    mount.layer       = attachment.layer;
     mount.parentMount = attachment.parentMount;
-    mount.parentNode = attachment.parentNode;
+    mount.parentNode  = attachment.parentNode;
 
     const UiMountId mountId = mount.id;
     mounts.emplace(mountId, mount);
@@ -58,16 +58,16 @@ UiMountId UiMountManager::createMount(UiDocument& document, const UiMountDesc& d
     return mountId;
 }
 
-bool UiMountManager::destroyMount(UiDocument& document,
+bool UiMountManager::destroyMount(UiDocument&     document,
                                   UiFocusManager& focusManager,
                                   UiModalManager& modalManager,
-                                  UiMountId mountId)
+                                  UiMountId       mountId)
 {
     auto it = mounts.find(mountId);
     if (it == mounts.end() || mountId == UI_ROOT_MOUNT)
         return false;
 
-    const UiMount mount = it->second;
+    const UiMount                mount    = it->second;
     const std::vector<UiMountId> children = mount.childMounts;
     for (UiMountId child : children)
         destroyMount(document, focusManager, modalManager, child);
@@ -105,7 +105,7 @@ bool UiMountManager::attachMount(UiDocument& document, UiMountId mountId, const 
 
     detachFromParent(mountId);
     mount.parentMount = attachment.parentMount;
-    mount.parentNode = attachment.parentNode;
+    mount.parentNode  = attachment.parentNode;
     addChild(mount.parentMount, mountId);
     updateLayerRecursive(document, mountId);
     return true;
@@ -114,7 +114,7 @@ bool UiMountManager::attachMount(UiDocument& document, UiMountId mountId, const 
 bool UiMountManager::detachMount(UiDocument& document, UiMountId mountId)
 {
     UiMountAttachment attachment;
-    attachment.layer = document.getDefaultLayer();
+    attachment.layer       = document.getDefaultLayer();
     attachment.parentMount = UI_ROOT_MOUNT;
     return attachMount(document, mountId, attachment);
 }
@@ -135,10 +135,10 @@ void UiMountManager::pruneInvalidMounts(const UiDocument& document)
     }
 }
 
-void UiMountManager::destroyMountsInLayer(UiDocument& document,
+void UiMountManager::destroyMountsInLayer(UiDocument&     document,
                                           UiFocusManager& focusManager,
                                           UiModalManager& modalManager,
-                                          UiLayerId layerId)
+                                          UiLayerId       layerId)
 {
     bool destroyed = true;
     while (destroyed)
@@ -208,10 +208,10 @@ std::vector<UiMountId> UiMountManager::mountsInLayer(UiLayerId layerId) const
     return result;
 }
 
-bool UiMountManager::resolveAttachment(const UiDocument& document,
-                                       UiMountId mountingId,
+bool UiMountManager::resolveAttachment(const UiDocument&        document,
+                                       UiMountId                mountingId,
                                        const UiMountAttachment& requested,
-                                       UiMountAttachment& resolved) const
+                                       UiMountAttachment&       resolved) const
 {
     resolved = requested;
 
@@ -250,7 +250,7 @@ bool UiMountManager::resolveAttachment(const UiDocument& document,
         }
 
         resolved.parentNode = parent->root;
-        resolved.layer = parent->layer;
+        resolved.layer      = parent->layer;
         return resolved.layer != UI_INVALID_LAYER;
     }
 
@@ -293,8 +293,13 @@ void UiMountManager::updateLayerRecursive(const UiDocument& document, UiMountId 
     if (mount == nullptr)
         return;
 
-    mount->layer = document.getNodeLayer(mount->root);
+    mount->layer                          = document.getNodeLayer(mount->root);
     const std::vector<UiMountId> children = mount->childMounts;
     for (UiMountId child : children)
         updateLayerRecursive(document, child);
+}
+
+UiMountId UiMountManager::rootMount() const
+{
+    return UI_ROOT_MOUNT;
 }

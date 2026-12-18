@@ -12,7 +12,7 @@ static constexpr UiLayerId UI_DEFAULT_LAYER = 1;
 
 struct UiLayerState
 {
-    bool visible = true;
+    bool visible      = true;
     bool inputEnabled = true;
 
     bool operator==(const UiLayerState&) const = default;
@@ -20,9 +20,9 @@ struct UiLayerState
 
 struct UiLayer
 {
-    UiLayerId id = UI_INVALID_LAYER;
-    std::string name;
-    int order = 0;
+    UiLayerId    id = UI_INVALID_LAYER;
+    std::string  name;
+    int          order = 0;
     UiLayerState state;
-    UiHandle root = UI_INVALID_HANDLE;
+    UiHandle     root = UI_INVALID_HANDLE;
 };

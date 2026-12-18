@@ -7,7 +7,6 @@
 #include <functional>
 #include <memory>
 #include <optional>
-#include <sstream>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -63,24 +62,16 @@ inline constexpr std::array uiBindablePropertyNames{
     gts::EnumName{UiBindableProperty::LayoutAnchorMin, "LayoutAnchorMin"},
     gts::EnumName{UiBindableProperty::LayoutAnchorMax, "LayoutAnchorMax"},
     gts::EnumName{UiBindableProperty::LayoutFixedSize, "LayoutFixedSize"},
-    gts::EnumName{UiBindableProperty::LayoutContentOffset, "LayoutContentOffset"}
-};
+    gts::EnumName{UiBindableProperty::LayoutContentOffset, "LayoutContentOffset"}};
 
-using UiBindingValue = std::variant<std::monostate,
-                                    bool,
-                                    int64_t,
-                                    double,
-                                    std::string,
-                                    UiColor,
-                                    UiVec2,
-                                    UiLayoutSpec,
-                                    UiNodePayload>;
+using UiBindingValue =
+    std::variant<std::monostate, bool, int64_t, double, std::string, UiColor, UiVec2, UiLayoutSpec, UiNodePayload>;
 
 struct UiBindingSource
 {
     std::function<UiBindingValue()> read;
-    std::function<uint64_t()> revision;
-    std::function<bool()> alive;
+    std::function<uint64_t()>       revision;
+    std::function<bool()>           alive;
 };
 
 using UiBindingTransform = std::function<UiBindingValue(const UiBindingValue&)>;
@@ -88,42 +79,35 @@ using UiBindingFormatter = std::function<std::string(const UiBindingValue&)>;
 
 struct UiBindingDesc
 {
-    UiHandle target = UI_INVALID_HANDLE;
-    UiBindableProperty property = UiBindableProperty::Text;
-    UiBindingSource source;
-    UiBindingTransform transform;
-    UiBindingFormatter formatter;
-    UiMountId ownerMount = UI_INVALID_MOUNT;
-    UiHandle accessibilityTarget = UI_INVALID_HANDLE;
-    std::string debugName;
+    UiHandle                         target   = UI_INVALID_HANDLE;
+    UiBindableProperty               property = UiBindableProperty::Text;
+    UiBindingSource                  source;
+    UiBindingTransform               transform;
+    UiBindingFormatter               formatter;
+    UiMountId                        ownerMount          = UI_INVALID_MOUNT;
+    UiHandle                         accessibilityTarget = UI_INVALID_HANDLE;
+    std::string                      debugName;
     std::optional<UiAnimationTiming> animation;
-    bool animateInitial = false;
-    bool applyImmediately = true;
+    bool                             animateInitial   = false;
+    bool                             applyImmediately = true;
 };
 
 struct UiBindingFrameResult
 {
-    uint32_t active = 0;
+    uint32_t active    = 0;
     uint32_t evaluated = 0;
-    uint32_t applied = 0;
-    uint32_t removed = 0;
+    uint32_t applied   = 0;
+    uint32_t removed   = 0;
 
-    bool changed() const
-    {
-        return applied > 0 || removed > 0;
-    }
+    bool changed() const;
 };
 
-template <typename T>
-class UiObservable
+template <typename T> class UiObservable
 {
-public:
+    public:
     UiObservable() = default;
 
-    explicit UiObservable(T initialValue)
-        : currentValue(std::move(initialValue))
-    {
-    }
+    explicit UiObservable(T initialValue) : currentValue(std::move(initialValue)) {}
 
     const T& get() const
     {
@@ -153,13 +137,12 @@ public:
         return currentRevision;
     }
 
-private:
-    T currentValue{};
+    private:
+    T        currentValue{};
     uint64_t currentRevision = 1;
 };
 
-template <typename T>
-UiBindingValue makeUiBindingValue(const T& value)
+template <typename T> UiBindingValue makeUiBindingValue(const T& value)
 {
     using ValueType = std::decay_t<T>;
 
@@ -189,8 +172,7 @@ UiBindingValue makeUiBindingValue(const T& value)
         static_assert(!sizeof(ValueType), "Unsupported UI binding value type");
 }
 
-template <typename T>
-UiBindingSource bindObservable(UiObservable<T>& observable)
+template <typename T> UiBindingSource bindObservable(UiObservable<T>& observable)
 {
     UiBindingSource source;
     source.read = [&observable]()
@@ -208,11 +190,10 @@ UiBindingSource bindObservable(UiObservable<T>& observable)
     return source;
 }
 
-template <typename T>
-UiBindingSource bindObservable(const std::shared_ptr<UiObservable<T>>& observable)
+template <typename T> UiBindingSource bindObservable(const std::shared_ptr<UiObservable<T>>& observable)
 {
     std::weak_ptr<UiObservable<T>> weak = observable;
-    UiBindingSource source;
+    UiBindingSource                source;
     source.read = [weak]()
     {
         const std::shared_ptr<UiObservable<T>> locked = weak.lock();
@@ -231,12 +212,12 @@ UiBindingSource bindObservable(const std::shared_ptr<UiObservable<T>>& observabl
 }
 
 UiBindingSource makeBindingSource(std::function<UiBindingValue()> read,
-                                  std::function<uint64_t()> revision = {},
-                                  std::function<bool()> alive = {});
+                                  std::function<uint64_t()>       revision = {},
+                                  std::function<bool()>           alive    = {});
 
-bool uiBindingValueAsBool(const UiBindingValue& value, bool& outValue);
-bool uiBindingValueAsFloat(const UiBindingValue& value, float& outValue);
-bool uiBindingValueAsString(const UiBindingValue& value, std::string& outValue);
-bool uiBindingValueAsColor(const UiBindingValue& value, UiColor& outValue);
-bool uiBindingValueAsVec2(const UiBindingValue& value, UiVec2& outValue);
+bool        uiBindingValueAsBool(const UiBindingValue& value, bool& outValue);
+bool        uiBindingValueAsFloat(const UiBindingValue& value, float& outValue);
+bool        uiBindingValueAsString(const UiBindingValue& value, std::string& outValue);
+bool        uiBindingValueAsColor(const UiBindingValue& value, UiColor& outValue);
+bool        uiBindingValueAsVec2(const UiBindingValue& value, UiVec2& outValue);
 std::string uiBindingValueToString(const UiBindingValue& value);

@@ -44,7 +44,7 @@ struct UiFocusScope
 
 class UiFocusManager
 {
-public:
+    public:
     UiFocusManager();
 
     void clear();
@@ -58,22 +58,13 @@ public:
     bool     requestFocus(UiDocument& document, UiHandle handle, UiFocusReason reason = UiFocusReason::Programmatic);
     bool     clearFocus(UiDocument& document, UiFocusReason reason = UiFocusReason::Clear);
     bool     restoreFocus(UiDocument& document);
-    UiHandle focusedNode() const
-    {
-        return keyboardFocus;
-    }
-    UiHandle keyboardFocusedNode() const
-    {
-        return keyboardFocus;
-    }
+    UiHandle focusedNode() const;
+    UiHandle keyboardFocusedNode() const;
 
     bool
     requestTextInputFocus(UiDocument& document, UiHandle handle, UiFocusReason reason = UiFocusReason::Programmatic);
     bool     clearTextInputFocus(UiDocument& document, UiFocusReason reason = UiFocusReason::Clear);
-    UiHandle textInputFocusedNode() const
-    {
-        return textInputFocus;
-    }
+    UiHandle textInputFocusedNode() const;
 
     bool     setNavigationFocus(UiDocument&     document,
                                 UiInputDeviceId deviceId,
@@ -97,7 +88,7 @@ public:
     void clearForSubtree(UiDocument& document, UiHandle root);
     void pruneInvalidHandles(UiDocument& document);
 
-private:
+    private:
     struct UiFocusRestoreEntry
     {
         UiHandle       handle = UI_INVALID_HANDLE;
@@ -114,7 +105,6 @@ private:
     void reflectFocused(UiDocument& document, UiHandle handle, bool focused);
     bool anyPointerHovered(UiHandle handle) const;
     bool anyPointerActive(UiHandle handle) const;
-    bool isNodeAvailable(const UiDocument& document, UiHandle handle) const;
     bool isScopeAlive(UiFocusScopeId scopeId) const;
 
     std::unordered_map<UiPointerId, UiPointerFocusState> pointers;

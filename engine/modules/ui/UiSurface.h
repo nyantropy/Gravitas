@@ -1,5 +1,7 @@
 #pragma once
 
+#include "UiMountTypes.h"
+
 #include <array>
 #include "types/EnumName.h"
 
@@ -30,30 +32,28 @@ enum class UiSurfaceKind : uint8_t
     Custom
 };
 
-inline constexpr std::array uiSurfaceKindNames{
-    gts::EnumName{UiSurfaceKind::Screen, "Screen"},
-    gts::EnumName{UiSurfaceKind::Viewport, "Viewport"},
-    gts::EnumName{UiSurfaceKind::RenderTarget, "RenderTarget"},
-    gts::EnumName{UiSurfaceKind::World, "World"},
-    gts::EnumName{UiSurfaceKind::Window, "Window"},
-    gts::EnumName{UiSurfaceKind::Custom, "Custom"}
-};
+inline constexpr std::array uiSurfaceKindNames{gts::EnumName{UiSurfaceKind::Screen, "Screen"},
+                                               gts::EnumName{UiSurfaceKind::Viewport, "Viewport"},
+                                               gts::EnumName{UiSurfaceKind::RenderTarget, "RenderTarget"},
+                                               gts::EnumName{UiSurfaceKind::World, "World"},
+                                               gts::EnumName{UiSurfaceKind::Window, "Window"},
+                                               gts::EnumName{UiSurfaceKind::Custom, "Custom"}};
 
 struct UiSurfaceDesc
 {
-    std::string name;
-    UiSurfaceKind kind = UiSurfaceKind::Screen;
-    int order = 0;
-    UiRect rect = {0.0f, 0.0f, 1.0f, 1.0f};
-    bool visible = true;
-    bool enabled = true;
-    bool inputEnabled = true;
-    bool renderEnabled = true;
+    std::string   name;
+    UiSurfaceKind kind          = UiSurfaceKind::Screen;
+    int           order         = 0;
+    UiRect        rect          = {0.0f, 0.0f, 1.0f, 1.0f};
+    bool          visible       = true;
+    bool          enabled       = true;
+    bool          inputEnabled  = true;
+    bool          renderEnabled = true;
 };
 
 class UiSurface
 {
-public:
+    public:
     UiSurface();
     UiSurface(UiSurfaceId surfaceId, const UiSurfaceDesc& desc);
 
@@ -61,61 +61,61 @@ public:
     void clear();
     void clearInteractionState();
 
-    UiSurfaceId id() const { return surfaceId; }
-    const UiSurfaceDesc& desc() const { return surfaceDesc; }
-    const std::string& name() const { return surfaceDesc.name; }
-    UiSurfaceKind kind() const { return surfaceDesc.kind; }
-    int order() const { return surfaceDesc.order; }
-    const UiRect& rect() const { return surfaceDesc.rect; }
-    bool isVisible() const { return surfaceDesc.visible; }
-    bool isEnabled() const { return surfaceDesc.enabled; }
-    bool inputEnabled() const { return surfaceDesc.inputEnabled; }
-    bool renderEnabled() const { return surfaceDesc.renderEnabled; }
+    UiSurfaceId          id() const;
+    const UiSurfaceDesc& desc() const;
+    const std::string&   name() const;
+    UiSurfaceKind        kind() const;
+    int                  order() const;
+    const UiRect&        rect() const;
+    bool                 isVisible() const;
+    bool                 isEnabled() const;
+    bool                 inputEnabled() const;
+    bool                 renderEnabled() const;
 
-    bool setDesc(const UiSurfaceDesc& desc);
-    bool participatesInInput() const;
-    bool participatesInRendering() const;
-    bool containsScreenPoint(float x, float y) const;
-    bool hasPointerOwnership(UiPointerId pointerId = UI_PRIMARY_POINTER) const;
-    bool hasKeyboardOwnership() const;
+    bool         setDesc(const UiSurfaceDesc& desc);
+    bool         participatesInInput() const;
+    bool         participatesInRendering() const;
+    bool         containsScreenPoint(float x, float y) const;
+    bool         hasPointerOwnership(UiPointerId pointerId = UI_PRIMARY_POINTER) const;
+    bool         hasKeyboardOwnership() const;
     UiInputFrame toLocalInput(const UiInputFrame& input) const;
 
-    UiDocument& document() { return documentState; }
-    const UiDocument& document() const { return documentState; }
-    UiFocusManager& focusManager() { return focusState; }
-    const UiFocusManager& focusManager() const { return focusState; }
-    UiModalManager& modalManager() { return modalState; }
-    const UiModalManager& modalManager() const { return modalState; }
-    UiMountManager& mountManager() { return mountState; }
-    const UiMountManager& mountManager() const { return mountState; }
-    UiInputDispatcher& inputDispatcher() { return dispatcher; }
-    const UiInputDispatcher& inputDispatcher() const { return dispatcher; }
-    UiDragDropManager& dragDropManager() { return dragDropState; }
-    const UiDragDropManager& dragDropManager() const { return dragDropState; }
-    UiNavigationGraph& navigationGraph() { return navigationState; }
-    const UiNavigationGraph& navigationGraph() const { return navigationState; }
-    UiAnimationManager& animationManager() { return animationState; }
-    const UiAnimationManager& animationManager() const { return animationState; }
-    UiAccessibilityManager& accessibilityManager() { return accessibilityState; }
-    const UiAccessibilityManager& accessibilityManager() const { return accessibilityState; }
-    UiBindingManager& bindingManager() { return bindingState; }
-    const UiBindingManager& bindingManager() const { return bindingState; }
-    UiTheme& theme() { return themeState; }
-    const UiTheme& theme() const { return themeState; }
-    void setTheme(const UiTheme& theme);
+    UiDocument&                   document();
+    const UiDocument&             document() const;
+    UiFocusManager&               focusManager();
+    const UiFocusManager&         focusManager() const;
+    UiModalManager&               modalManager();
+    const UiModalManager&         modalManager() const;
+    UiMountManager&               mountManager();
+    const UiMountManager&         mountManager() const;
+    UiInputDispatcher&            inputDispatcher();
+    const UiInputDispatcher&      inputDispatcher() const;
+    UiDragDropManager&            dragDropManager();
+    const UiDragDropManager&      dragDropManager() const;
+    UiNavigationGraph&            navigationGraph();
+    const UiNavigationGraph&      navigationGraph() const;
+    UiAnimationManager&           animationManager();
+    const UiAnimationManager&     animationManager() const;
+    UiAccessibilityManager&       accessibilityManager();
+    const UiAccessibilityManager& accessibilityManager() const;
+    UiBindingManager&             bindingManager();
+    const UiBindingManager&       bindingManager() const;
+    UiTheme&                      theme();
+    const UiTheme&                theme() const;
+    void                          setTheme(const UiTheme& theme);
 
-private:
-    UiSurfaceId surfaceId = UI_INVALID_SURFACE;
-    UiSurfaceDesc surfaceDesc;
-    UiDocument documentState;
-    UiFocusManager focusState;
-    UiModalManager modalState;
-    UiMountManager mountState;
-    UiInputDispatcher dispatcher;
-    UiDragDropManager dragDropState;
-    UiNavigationGraph navigationState;
-    UiAnimationManager animationState;
+    private:
+    UiSurfaceId            surfaceId = UI_INVALID_SURFACE;
+    UiSurfaceDesc          surfaceDesc;
+    UiDocument             documentState;
+    UiFocusManager         focusState;
+    UiModalManager         modalState;
+    UiMountManager         mountState;
+    UiInputDispatcher      dispatcher;
+    UiDragDropManager      dragDropState;
+    UiNavigationGraph      navigationState;
+    UiAnimationManager     animationState;
     UiAccessibilityManager accessibilityState;
-    UiBindingManager bindingState;
-    UiTheme themeState;
+    UiBindingManager       bindingState;
+    UiTheme                themeState;
 };

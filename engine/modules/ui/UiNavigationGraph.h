@@ -10,14 +10,14 @@
 
 struct UiNavigationNode
 {
-    UiHandle handle = UI_INVALID_HANDLE;
+    UiHandle             handle = UI_INVALID_HANDLE;
     UiNavigationNodeDesc desc;
-    uint64_t registrationOrder = 0;
+    uint64_t             registrationOrder = 0;
 };
 
 class UiNavigationGraph
 {
-public:
+    public:
     void clear();
 
     bool registerNode(UiHandle handle, const UiNavigationNodeDesc& desc = {});
@@ -29,62 +29,45 @@ public:
     bool setNodeEnabled(UiHandle handle, bool enabled);
 
     const UiNavigationNode* findNode(UiHandle handle) const;
-    std::vector<UiHandle> navigationOrder(const UiDocument& document,
-                                          const UiFocusManager& focusManager,
-                                          const UiModalManager& modalManager,
-                                          UiHandle current = UI_INVALID_HANDLE) const;
+    std::vector<UiHandle>   navigationOrder(const UiDocument&     document,
+                                            const UiFocusManager& focusManager,
+                                            const UiModalManager& modalManager,
+                                            UiHandle              current = UI_INVALID_HANDLE) const;
 
-    UiNavigationMoveResult move(UiDocument& document,
-                                UiFocusManager& focusManager,
-                                const UiModalManager& modalManager,
-                                UiNavigationDirection direction,
-                                UiInputDeviceId deviceId = UI_PRIMARY_INPUT_DEVICE);
-    UiNavigationSubmitResult submit(UiDocument& document,
-                                    UiFocusManager& focusManager,
+    UiNavigationMoveResult   move(UiDocument&           document,
+                                  UiFocusManager&       focusManager,
+                                  const UiModalManager& modalManager,
+                                  UiNavigationDirection direction,
+                                  UiInputDeviceId       deviceId = UI_PRIMARY_INPUT_DEVICE);
+    UiNavigationSubmitResult submit(UiDocument&           document,
+                                    UiFocusManager&       focusManager,
                                     const UiModalManager& modalManager,
-                                    UiInputDeviceId deviceId = UI_PRIMARY_INPUT_DEVICE);
+                                    UiInputDeviceId       deviceId = UI_PRIMARY_INPUT_DEVICE);
 
-private:
+    private:
     struct Candidate
     {
-        UiHandle handle = UI_INVALID_HANDLE;
-        UiRect bounds;
+        UiHandle         handle = UI_INVALID_HANDLE;
+        UiRect           bounds;
         UiNavigationNode node;
     };
 
-    std::vector<Candidate> candidates(const UiDocument& document,
+    std::vector<Candidate> candidates(const UiDocument&     document,
                                       const UiFocusManager& focusManager,
                                       const UiModalManager& modalManager,
-                                      UiHandle current = UI_INVALID_HANDLE) const;
-    bool isNodeAvailable(const UiDocument& document,
-                         const UiFocusManager& focusManager,
-                         const UiModalManager& modalManager,
-                         const UiNavigationNode& node,
-                         const std::string& currentGroup) const;
-    bool isNodeVisibleAndEnabled(const UiDocument& document, UiHandle handle) const;
-    UiHandle currentNavigationTarget(const UiDocument& document,
-                                     const UiFocusManager& focusManager,
-                                     const UiModalManager& modalManager,
-                                     UiInputDeviceId deviceId) const;
-    UiHandle resolveExplicitNeighbor(const UiDocument& document,
-                                     const UiFocusManager& focusManager,
-                                     const UiModalManager& modalManager,
-                                     UiHandle current,
-                                     UiNavigationDirection direction) const;
-    UiHandle resolveLinear(const std::vector<Candidate>& candidates,
-                           UiHandle current,
-                           UiNavigationDirection direction,
-                           bool wrap,
-                           bool& wrapped) const;
-    UiHandle resolveDirectional(const std::vector<Candidate>& candidates,
-                                UiHandle current,
-                                UiNavigationDirection direction,
-                                bool wrap,
-                                bool& wrapped) const;
-    static bool isForwardDirection(UiNavigationDirection direction);
-    static float centerX(const UiRect& rect);
-    static float centerY(const UiRect& rect);
+                                      UiHandle              current = UI_INVALID_HANDLE) const;
+    bool                   isNodeAvailable(const UiDocument&       document,
+                                           const UiFocusManager&   focusManager,
+                                           const UiModalManager&   modalManager,
+                                           const UiNavigationNode& node,
+                                           const std::string&      currentGroup) const;
+    UiHandle               currentNavigationTarget(const UiDocument&     document,
+                                                   const UiFocusManager& focusManager,
+                                                   const UiModalManager& modalManager,
+                                                   UiInputDeviceId       deviceId) const;
+    static float           centerX(const UiRect& rect);
+    static float           centerY(const UiRect& rect);
 
     std::unordered_map<UiHandle, UiNavigationNode> nodes;
-    uint64_t nextRegistrationOrder = 1;
+    uint64_t                                       nextRegistrationOrder = 1;
 };
