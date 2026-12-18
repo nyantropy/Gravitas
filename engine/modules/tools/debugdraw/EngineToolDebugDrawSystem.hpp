@@ -9,8 +9,8 @@
 #include "CameraDescriptionComponent.h"
 #include "DebugDrawPrimitives.h"
 #include "DebugDrawSettingsComponent.h"
-#include "ECSControllerSystem.hpp"
-#include "ECSWorld.hpp"
+#include "ECSControllerSystem.h"
+#include "ECSWorld.h"
 #include "EngineToolCameraStateComponent.h"
 #include "EngineGizmoStateComponent.h"
 #include "EngineToolInputCaptureComponent.h"
@@ -80,7 +80,7 @@ namespace gts::tools
             bool valid = false;
         };
 
-        std::unordered_map<entity_id_type, CachedBoundsLines> boundsLineCache;
+        std::unordered_map<EntityId, CachedBoundsLines> boundsLineCache;
         uint64_t boundsCacheFrame = 0;
 
         void drawAllBounds(ECSWorld& world,

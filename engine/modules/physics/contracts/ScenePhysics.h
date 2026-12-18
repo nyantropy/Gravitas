@@ -1,6 +1,6 @@
 #pragma once
 
-#include "GtsScene.hpp"
+#include "GtsScene.h"
 #include "IGtsPhysicsModule.h"
 
 namespace gts::physics

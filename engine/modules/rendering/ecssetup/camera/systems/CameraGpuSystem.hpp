@@ -2,7 +2,7 @@
 
 #include "GlmConfig.h"
 
-#include "ECSControllerSystem.hpp"
+#include "ECSControllerSystem.h"
 #include "CameraDescriptionComponent.h"
 #include "CameraGpuComponent.h"
 #include "CameraOverrideComponent.h"

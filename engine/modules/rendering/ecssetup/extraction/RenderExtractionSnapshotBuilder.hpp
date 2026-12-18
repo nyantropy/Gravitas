@@ -10,7 +10,7 @@
 #include "BoundsComponent.h"
 #include "CameraGpuComponent.h"
 #include "CullFlagsComponent.h"
-#include "ECSWorld.hpp"
+#include "ECSWorld.h"
 #include "FrustumCuller.h"
 #include "GraphicsConstants.h"
 #include "LightExtraction.h"
@@ -105,7 +105,7 @@ class RenderExtractionSnapshotBuilder
         if (world.hasAny<RenderCameraSelectionComponent>())
         {
             const Entity preferred = world.getSingleton<RenderCameraSelectionComponent>().preferredCamera;
-            if (preferred.id != std::numeric_limits<entity_id_type>::max()
+            if (preferred.id != std::numeric_limits<EntityId>::max()
                 && world.hasComponent<CameraGpuComponent>(preferred))
             {
                 CameraGpuComponent& gpu = world.getComponent<CameraGpuComponent>(preferred);
@@ -144,7 +144,7 @@ class RenderExtractionSnapshotBuilder
         const auto dirtyCollectionEnd = std::chrono::steady_clock::now();
 
         const auto inputGatherStart = std::chrono::steady_clock::now();
-        for (entity_id_type entityId : invalidation.snapshotDirtyEntities)
+        for (EntityId entityId : invalidation.snapshotDirtyEntities)
         {
             Entity e{entityId};
             if (!world.hasComponent<RenderDirtyComponent>(e) || !world.hasComponent<RenderGpuComponent>(e) ||

@@ -9,10 +9,10 @@
 
 #include "DebugDrawPrimitives.h"
 #include "DebugDrawSettingsComponent.h"
-#include "ECSControllerSystem.hpp"
+#include "ECSControllerSystem.h"
 #include "DebugDrawSystem.hpp"
-#include "ECSWorld.hpp"
-#include "EcsControllerContext.hpp"
+#include "ECSWorld.h"
+#include "EcsControllerContext.h"
 #include "EngineGizmoStateComponent.h"
 #include "EngineGizmoSystem.hpp"
 #include "EngineToolCameraSystem.hpp"

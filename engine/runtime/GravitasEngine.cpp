@@ -39,8 +39,8 @@
 #include "EngineToolRuntime.hpp"
 #include "ToolLaunchPreset.h"
 
-#include "EcsSimulationContext.hpp"
-#include "EcsControllerContext.hpp"
+#include "EcsSimulationContext.h"
+#include "EcsControllerContext.h"
 
 struct GravitasEngine::Impl
 {

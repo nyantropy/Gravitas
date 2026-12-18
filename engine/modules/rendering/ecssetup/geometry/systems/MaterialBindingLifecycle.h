@@ -1,7 +1,7 @@
 #pragma once
 
 #include "BitmapFont.h"
-#include "ECSWorld.hpp"
+#include "ECSWorld.h"
 #include "GeometryBindingLifecycle.h"
 #include "IResourceProvider.hpp"
 #include "MaterialReferenceComponent.h"

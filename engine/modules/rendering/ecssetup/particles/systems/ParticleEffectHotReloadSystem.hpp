@@ -2,8 +2,8 @@
 
 #include <filesystem>
 
-#include "ECSControllerSystem.hpp"
-#include "ECSWorld.hpp"
+#include "ECSControllerSystem.h"
+#include "ECSWorld.h"
 #include "ParticleEffectAsset.h"
 #include "ParticleEffectAssetIO.h"
 #include "ParticleEmitterComponent.h"

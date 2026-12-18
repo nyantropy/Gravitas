@@ -17,7 +17,7 @@ struct AABB
 };
 
 using FrustumPlanes = std::array<glm::vec4, 6>;
-using RenderableID = entity_id_type;
+using RenderableID = EntityId;
 
 struct RenderableSnapshot
 {

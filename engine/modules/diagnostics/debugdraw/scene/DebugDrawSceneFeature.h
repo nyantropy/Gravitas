@@ -2,8 +2,8 @@
 
 
 #include "DebugDrawSystem.hpp"
-#include "EcsControllerContext.hpp"
-#include "GtsScene.hpp"
+#include "EcsControllerContext.h"
+#include "GtsScene.h"
 
 namespace gts::debugdraw
 {

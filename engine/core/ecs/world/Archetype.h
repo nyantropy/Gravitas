@@ -13,8 +13,8 @@
 
 struct Archetype
 {
-    ComponentSignature signature{};
-    std::vector<Entity> entities;
+    ComponentSignature                                                     signature{};
+    std::vector<Entity>                                                    entities;
     std::unordered_map<std::type_index, std::unique_ptr<IArchetypeColumn>> columns;
 };
 
@@ -23,11 +23,8 @@ struct EntityLocation
     static constexpr uint32_t InvalidIndex = std::numeric_limits<uint32_t>::max();
 
     ComponentSignature signature{};
-    uint32_t archetypeIndex = InvalidIndex;
-    uint32_t rowIndex = InvalidIndex;
+    uint32_t           archetypeIndex = InvalidIndex;
+    uint32_t           rowIndex       = InvalidIndex;
 
-    bool isAssigned() const
-    {
-        return archetypeIndex != InvalidIndex && rowIndex != InvalidIndex;
-    }
+    bool isAssigned() const;
 };

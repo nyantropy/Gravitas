@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 
-#include "ECSWorld.hpp"
+#include "ECSWorld.h"
 #include "HierarchyComponent.h"
 #include "TransformComponent.h"
 #include "TransformInvalidationLifecycle.h"
@@ -159,7 +159,7 @@ namespace gts::transform
 
     void TransformWorldResolver::prepareResultStorage()
     {
-        for (entity_id_type entityId : resultIndexTouchedEntities)
+        for (EntityId entityId : resultIndexTouchedEntities)
         {
             const size_t index = static_cast<size_t>(entityId);
             if (index < resultIndexByEntity.size())

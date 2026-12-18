@@ -15,7 +15,7 @@ class ECSWorld;
 // simulation systems should also only write components they own
 struct EcsSimulationContext
 {
-    ECSWorld&               world;
-    float                   dt;             // fixed timestep delta
+    ECSWorld&                   world;
+    float                       dt; // fixed timestep delta
     const InputBindingRegistry* input = nullptr;
 };

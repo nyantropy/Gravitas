@@ -3,8 +3,8 @@
 #include "GlmConfig.h"
 #include <cmath>
 
-#include "ECSControllerSystem.hpp"
-#include "ECSWorld.hpp"
+#include "ECSControllerSystem.h"
+#include "ECSWorld.h"
 
 #include "CameraDescriptionComponent.h"
 #include "CameraControlOverrideComponent.h"

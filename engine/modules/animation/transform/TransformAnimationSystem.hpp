@@ -2,8 +2,8 @@
 
 #include <cmath>
 
-#include "ECSSimulationSystem.hpp"
-#include "ECSWorld.hpp"
+#include "ECSSimulationSystem.h"
+#include "ECSWorld.h"
 #include "TransformComponent.h"
 #include "TransformDirtyHelpers.h"
 #include "TransformAnimationComponent.h"

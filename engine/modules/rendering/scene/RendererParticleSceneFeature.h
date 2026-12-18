@@ -2,7 +2,7 @@
 
 #include "RendererExecutionInputs.h"
 
-#include "ECSWorld.hpp"
+#include "ECSWorld.h"
 #include "ParticleEffectHotReloadSystem.hpp"
 #include "ParticleEmitterSystem.hpp"
 

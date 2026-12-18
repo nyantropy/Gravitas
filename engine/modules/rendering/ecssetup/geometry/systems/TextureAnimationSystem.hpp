@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-#include "ECSControllerSystem.hpp"
+#include "ECSControllerSystem.h"
 #include "RenderDirtyComponent.h"
 #include "RenderGpuComponent.h"
 #include "RenderInvalidationLifecycle.h"

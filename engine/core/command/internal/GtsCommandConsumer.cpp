@@ -6,7 +6,7 @@
 #include "GtsCommandStorage.h"
 
 void GtsCommandConsumer::consumeMatchingExtensions(GtsCommandBuffer&                                      buffer,
-                                                  const std::function<bool(const GtsExtensionCommand&)>& consume)
+                                                   const std::function<bool(const GtsExtensionCommand&)>& consume)
 {
     auto                    pending = takePendingCommands(buffer);
     std::vector<GtsCommand> remaining;

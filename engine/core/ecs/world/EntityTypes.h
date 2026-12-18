@@ -2,4 +2,4 @@
 
 #include <cstdint>
 
-using entity_id_type = uint32_t;
+using EntityId = uint32_t;

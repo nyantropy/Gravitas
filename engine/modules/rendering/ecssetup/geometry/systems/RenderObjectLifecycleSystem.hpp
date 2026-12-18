@@ -1,7 +1,7 @@
 #pragma once
 
 #include "RenderingControllerContext.h"
-#include "ECSControllerSystem.hpp"
+#include "ECSControllerSystem.h"
 #include "GeometryBindingLifecycle.h"
 #include "RenderObjectLifecycle.h"
 
@@ -15,7 +15,7 @@ public:
             return;
 
         auto& commands = ctx.world.commands();
-        for (entity_id_type entityId : pendingRenderObjects)
+        for (EntityId entityId : pendingRenderObjects)
             gts::rendering::syncRenderObjectLifecycle(ctx.world, Entity{entityId}, gts::rendering::controllerContext(ctx).resources, commands);
     }
 };

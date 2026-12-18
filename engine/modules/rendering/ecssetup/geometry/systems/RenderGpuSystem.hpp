@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <vector>
 
-#include "ECSControllerSystem.hpp"
+#include "ECSControllerSystem.h"
 #include "GeometryBindingLifecycle.h"
 #include "RenderDirtyComponent.h"
 #include "RenderGpuComponent.h"
@@ -81,7 +81,7 @@ public:
         const auto discoveryStart = detailed ? std::chrono::steady_clock::now() : TimePoint{};
         const gts::rendering::RenderTransformSyncQueueStats queueStats =
             gts::rendering::takeRenderTransformSyncQueueStats(ctx.world);
-        std::vector<entity_id_type> pending = gts::rendering::takeRenderTransformSyncs(ctx.world);
+        std::vector<EntityId> pending = gts::rendering::takeRenderTransformSyncs(ctx.world);
         if (detailed)
         {
             const auto discoveryEnd = std::chrono::steady_clock::now();
@@ -187,14 +187,14 @@ private:
     RenderSyncBatchOutput                batchOutput;
 
     void gatherSyncItems(ECSWorld& world,
-                         const std::vector<entity_id_type>& pending,
+                         const std::vector<EntityId>& pending,
                          Metrics& metrics)
     {
         syncItems.clear();
         syncItems.reserve(pending.size());
 
         const bool detailed = detailedMetricsEnabled;
-        for (entity_id_type entityId : pending)
+        for (EntityId entityId : pending)
         {
             Entity entity{entityId};
 

@@ -9,7 +9,7 @@
 #include "CameraDescriptionComponent.h"
 #include "DebugDrawRenderableComponent.h"
 #include "DynamicMeshComponent.h"
-#include "ECSWorld.hpp"
+#include "ECSWorld.h"
 #include "Entity.h"
 #include "MaterialReferenceComponent.h"
 #include "ParticleEmitterComponent.h"
@@ -22,7 +22,7 @@
 
 namespace gts::tools
 {
-    inline constexpr entity_id_type InvalidToolEntityId = std::numeric_limits<entity_id_type>::max();
+    inline constexpr EntityId InvalidToolEntityId = std::numeric_limits<EntityId>::max();
 
     inline Entity invalidToolEntity()
     {

@@ -11,15 +11,15 @@
 #include <stdexcept>
 #include <vector>
 
-#include "ECSWorld.hpp"
-#include "EcsControllerContext.hpp"
+#include "ECSWorld.h"
+#include "EcsControllerContext.h"
 #include "EditorPreviewRenderData.h"
 #include "EngineServiceRegistry.h"
 #include "FrustumCullingStrategy.h"
 #include "GtsCommand.h"
 #include "ScreenshotCommand.h"
 #include "GtsFrameStats.h"
-#include "GtsScene.hpp"
+#include "GtsScene.h"
 #include "ISceneFrameStats.h"
 #include "IGtsGraphicsModule.hpp"
 #include "IResourceProvider.hpp"

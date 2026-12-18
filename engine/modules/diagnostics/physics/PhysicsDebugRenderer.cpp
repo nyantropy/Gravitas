@@ -6,8 +6,8 @@
 #include <cstddef>
 
 #include "DebugDrawPrimitives.h"
-#include "ECSWorld.hpp"
-#include "EcsControllerContext.hpp"
+#include "ECSWorld.h"
+#include "EcsControllerContext.h"
 #include "PhysicsWorld.h"
 #include "SphereColliderComponent.h"
 #include "TransformMatrixHelpers.h"

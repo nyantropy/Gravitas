@@ -1,6 +1,6 @@
 #include "RenderableRuntimeStatus.h"
 
-#include "ECSWorld.hpp"
+#include "ECSWorld.h"
 #include "MaterialReferenceComponent.h"
 #include "MaterialRuntimeAccess.h"
 #include "MaterialRuntimeRegistry.h"

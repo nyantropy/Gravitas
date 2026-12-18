@@ -12,5 +12,5 @@
 // camera without mutating gameplay camera components.
 struct RenderCameraSelectionComponent
 {
-    Entity preferredCamera{std::numeric_limits<entity_id_type>::max()};
+    Entity preferredCamera{std::numeric_limits<EntityId>::max()};
 };

@@ -5,8 +5,8 @@
 #include <algorithm>
 #include <cmath>
 
-#include "ECSWorld.hpp"
-#include "EcsControllerContext.hpp"
+#include "ECSWorld.h"
+#include "EcsControllerContext.h"
 #include "EngineToolInputCaptureComponent.h"
 #include "RenderViewportComponent.h"
 #include "UiSystem.h"

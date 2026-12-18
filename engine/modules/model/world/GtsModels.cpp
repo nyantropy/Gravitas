@@ -4,7 +4,7 @@
 #include "GtsModelRegistry.h"
 #include "GtsModelResource.h"
 #include "GtsModelSkin.h"
-#include "EcsControllerContext.hpp"
+#include "EcsControllerContext.h"
 #include <stdexcept>
 
 GtsModelRequestResult requestGtsModel(const EcsControllerContext& context, const GtsModelRequest& request)

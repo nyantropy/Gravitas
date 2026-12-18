@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ECSControllerSystem.hpp"
+#include "ECSControllerSystem.h"
 #include "GeometryBindingLifecycle.h"
 #include "MeshGpuComponent.h"
 #include "RenderGpuComponent.h"
@@ -19,7 +19,7 @@ public:
             return;
 
         auto& commands = ctx.world.commands();
-        for (entity_id_type entityId : pendingCleanup)
+        for (EntityId entityId : pendingCleanup)
         {
             Entity entity{entityId};
             if (!gts::rendering::hasRenderableGeometryDescriptor(ctx.world, entity))

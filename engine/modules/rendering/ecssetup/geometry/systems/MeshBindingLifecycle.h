@@ -11,7 +11,7 @@
 #include "AssetTypes.h"
 #include "BoundsComponent.h"
 #include "DynamicMeshComponent.h"
-#include "ECSWorld.hpp"
+#include "ECSWorld.h"
 #include "GeometryBindingLifecycle.h"
 #include "IResourceProvider.hpp"
 #include "MaterialReferenceHelpers.h"

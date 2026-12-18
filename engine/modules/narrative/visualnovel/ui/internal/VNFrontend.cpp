@@ -4,7 +4,7 @@
 #include <memory>
 #include <utility>
 
-#include "ECSWorld.hpp"
+#include "ECSWorld.h"
 #include "UiControllerContext.h"
 #include "UiSystem.h"
 #include "VNDialogueComposition.h"

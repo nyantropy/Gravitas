@@ -1,5 +1,5 @@
 #include "GtsModelInstanceRuntime.h"
-#include "ECSWorld.hpp"
+#include "ECSWorld.h"
 #include "GtsModelMaterialRealization.h"
 #include "GtsModelRealizationCache.h"
 #include <stdexcept>

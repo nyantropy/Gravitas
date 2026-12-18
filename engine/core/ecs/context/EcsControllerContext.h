@@ -17,12 +17,12 @@ class ECSWorld;
 // since some subsystems may be rebuilt between frames (e.g window resize)
 struct EcsControllerContext
 {
-    ECSWorld&                       world;
+    ECSWorld& world;
 
-    InputBindingRegistry*           input             = nullptr;
-    const TimeContext*              time              = nullptr;
-    GtsCommandBuffer*               engineCommands    = nullptr;
+    InputBindingRegistry*                   input            = nullptr;
+    const TimeContext*                      time             = nullptr;
+    GtsCommandBuffer*                       engineCommands   = nullptr;
     const std::vector<RegisteredSceneInfo>* registeredScenes = nullptr;
-    const std::string*              activeSceneName   = nullptr;
-    ControllerFrameData             frameData;
+    const std::string*                      activeSceneName  = nullptr;
+    ControllerFrameData                     frameData;
 };

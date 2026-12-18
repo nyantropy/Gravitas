@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ECSWorld.hpp"
+#include "ECSWorld.h"
 #include "GeometryBindingLifecycle.h"
 #include "IResourceProvider.hpp"
 #include "MeshGpuComponent.h"

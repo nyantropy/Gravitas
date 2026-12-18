@@ -5,7 +5,7 @@
 #include <memory>
 #include <vector>
 
-#include "GtsPlatformEventBus.hpp"
+#include "GtsPlatformEventBus.h"
 #include "GtsEventTypes.h"
 #include "OutputWindowConfig.h"
 #include "GraphicsMonitorInfo.h"

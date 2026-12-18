@@ -3,7 +3,7 @@
 #include <string>
 #include <vector>
 
-#include "GtsPlatformEventBus.hpp"
+#include "GtsPlatformEventBus.h"
 #include "GtsKeyEvent.h"
 #include "GtsFrameStats.h"
 #include "GraphicsConfig.h"

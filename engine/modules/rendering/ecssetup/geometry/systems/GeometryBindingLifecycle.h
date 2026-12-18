@@ -7,7 +7,7 @@
 #include <vector>
 
 #include "DynamicMeshComponent.h"
-#include "ECSWorld.hpp"
+#include "ECSWorld.h"
 #include "MaterialReferenceComponent.h"
 #include "MaterialRuntime.h"
 #include "MeshGpuComponent.h"
@@ -36,17 +36,17 @@ namespace gts::rendering
 
         struct MaterialUserIndex
         {
-            std::unordered_map<MaterialInstanceHandle, std::unordered_set<entity_id_type>> usersByMaterial;
-            std::unordered_map<entity_id_type, MaterialInstanceHandle> materialByEntity;
+            std::unordered_map<MaterialInstanceHandle, std::unordered_set<EntityId>> usersByMaterial;
+            std::unordered_map<EntityId, MaterialInstanceHandle> materialByEntity;
         };
 
-        std::unordered_set<entity_id_type> staticMeshRefreshEntities;
-        std::unordered_set<entity_id_type> quadMeshRefreshEntities;
-        std::unordered_set<entity_id_type> dynamicMeshRefreshEntities;
-        std::unordered_set<entity_id_type> materialRefreshEntities;
-        std::unordered_set<entity_id_type> renderObjectRefreshEntities;
-        std::unordered_set<entity_id_type> cleanupEntities;
-        std::vector<entity_id_type> renderTransformSyncEntities;
+        std::unordered_set<EntityId> staticMeshRefreshEntities;
+        std::unordered_set<EntityId> quadMeshRefreshEntities;
+        std::unordered_set<EntityId> dynamicMeshRefreshEntities;
+        std::unordered_set<EntityId> materialRefreshEntities;
+        std::unordered_set<EntityId> renderObjectRefreshEntities;
+        std::unordered_set<EntityId> cleanupEntities;
+        std::vector<EntityId> renderTransformSyncEntities;
         std::vector<uint8_t> renderTransformSyncFlags;
         uint32_t renderTransformSyncQueueAttempts = 0;
         uint32_t renderTransformSyncQueueDeduplications = 0;
@@ -97,55 +97,55 @@ namespace gts::rendering
         resetRenderInvalidationState(world);
     }
 
-    inline std::unordered_set<entity_id_type> takeStaticMeshRefreshes(ECSWorld& world)
+    inline std::unordered_set<EntityId> takeStaticMeshRefreshes(ECSWorld& world)
     {
         auto& state = geometryBindingLifecycleState(world);
-        std::unordered_set<entity_id_type> pending;
+        std::unordered_set<EntityId> pending;
         pending.swap(state.staticMeshRefreshEntities);
         return pending;
     }
 
-    inline std::unordered_set<entity_id_type> takeQuadMeshRefreshes(ECSWorld& world)
+    inline std::unordered_set<EntityId> takeQuadMeshRefreshes(ECSWorld& world)
     {
         auto& state = geometryBindingLifecycleState(world);
-        std::unordered_set<entity_id_type> pending;
+        std::unordered_set<EntityId> pending;
         pending.swap(state.quadMeshRefreshEntities);
         return pending;
     }
 
-    inline std::unordered_set<entity_id_type> takeDynamicMeshRefreshes(ECSWorld& world)
+    inline std::unordered_set<EntityId> takeDynamicMeshRefreshes(ECSWorld& world)
     {
         auto& state = geometryBindingLifecycleState(world);
-        std::unordered_set<entity_id_type> pending;
+        std::unordered_set<EntityId> pending;
         pending.swap(state.dynamicMeshRefreshEntities);
         return pending;
     }
 
-    inline std::unordered_set<entity_id_type> takeMaterialRefreshes(ECSWorld& world)
+    inline std::unordered_set<EntityId> takeMaterialRefreshes(ECSWorld& world)
     {
         auto& state = geometryBindingLifecycleState(world);
-        std::unordered_set<entity_id_type> pending;
+        std::unordered_set<EntityId> pending;
         pending.swap(state.materialRefreshEntities);
         return pending;
     }
 
-    inline std::unordered_set<entity_id_type> takeRenderObjectRefreshes(ECSWorld& world)
+    inline std::unordered_set<EntityId> takeRenderObjectRefreshes(ECSWorld& world)
     {
         auto& state = geometryBindingLifecycleState(world);
-        std::unordered_set<entity_id_type> pending;
+        std::unordered_set<EntityId> pending;
         pending.swap(state.renderObjectRefreshEntities);
         return pending;
     }
 
-    inline std::unordered_set<entity_id_type> takeRenderableCleanupEntities(ECSWorld& world)
+    inline std::unordered_set<EntityId> takeRenderableCleanupEntities(ECSWorld& world)
     {
         auto& state = geometryBindingLifecycleState(world);
-        std::unordered_set<entity_id_type> pending;
+        std::unordered_set<EntityId> pending;
         pending.swap(state.cleanupEntities);
         return pending;
     }
 
-    inline void ensureRenderTransformSyncFlagCapacity(std::vector<uint8_t>& flags, entity_id_type id)
+    inline void ensureRenderTransformSyncFlagCapacity(std::vector<uint8_t>& flags, EntityId id)
     {
         const size_t index = static_cast<size_t>(id);
         if (index >= flags.size())
@@ -172,12 +172,12 @@ namespace gts::rendering
         return true;
     }
 
-    inline std::vector<entity_id_type> takeRenderTransformSyncs(ECSWorld& world)
+    inline std::vector<EntityId> takeRenderTransformSyncs(ECSWorld& world)
     {
         GeometryBindingLifecycleState& state = geometryBindingLifecycleState(world);
-        std::vector<entity_id_type> pending;
+        std::vector<EntityId> pending;
         pending.swap(state.renderTransformSyncEntities);
-        for (entity_id_type id : pending)
+        for (EntityId id : pending)
         {
             const size_t index = static_cast<size_t>(id);
             if (index < state.renderTransformSyncFlags.size())
@@ -204,7 +204,7 @@ namespace gts::rendering
     }
 
     inline void removeIndexedMaterialUser(GeometryBindingLifecycleState& state,
-                                          entity_id_type entityId,
+                                          EntityId entityId,
                                           MaterialInstanceHandle material)
     {
         auto usersIt = state.materialUserIndex.usersByMaterial.find(material);
@@ -266,7 +266,7 @@ namespace gts::rendering
             return users;
 
         users.reserve(usersIt->second.size());
-        for (entity_id_type entityId : usersIt->second)
+        for (EntityId entityId : usersIt->second)
             users.push_back(Entity{entityId});
         return users;
     }

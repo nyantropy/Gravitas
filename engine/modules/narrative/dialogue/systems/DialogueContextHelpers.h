@@ -3,8 +3,8 @@
 #include "DialogueEvents.h"
 #include "DialogueRegistry.h"
 #include "DialogueRuntime.h"
-#include "EcsControllerContext.hpp"
-#include "ECSWorld.hpp"
+#include "EcsControllerContext.h"
+#include "ECSWorld.h"
 
 namespace gts::dialogue
 {

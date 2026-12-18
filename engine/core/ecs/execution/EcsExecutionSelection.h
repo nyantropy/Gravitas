@@ -56,7 +56,7 @@ struct EcsExecutionSelection
     EcsSystemMask enabledSystems = std::numeric_limits<EcsSystemMask>::max();
 
     EcsExecutionSelection() = default;
-    EcsExecutionSelection(std::string id, EcsSystemMask mask) : id(std::move(id)), enabledSystems(mask) {}
+    EcsExecutionSelection(std::string id, EcsSystemMask mask);
 
     template <typename Policy>
     EcsExecutionSelection(std::string id, EcsSystemMask mask, Policy policy)
@@ -64,10 +64,7 @@ struct EcsExecutionSelection
     {
     }
 
-    bool contains(EcsSystemGroup group) const
-    {
-        return containsSystemGroup(enabledSystems, group);
-    }
+    bool contains(EcsSystemGroup group) const;
 
     template <typename Policy> const Policy* policy() const
     {

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "RenderingControllerContext.h"
-#include "ECSControllerSystem.hpp"
+#include "ECSControllerSystem.h"
 #include "GeometryBindingLifecycle.h"
 #include "MeshBindingLifecycle.h"
 #include "QuadMeshComponent.h"
@@ -16,7 +16,7 @@ public:
             return;
 
         auto& commands = ctx.world.commands();
-        for (entity_id_type entityId : pendingQuads)
+        for (EntityId entityId : pendingQuads)
         {
             Entity entity{entityId};
             if (!ctx.world.hasComponent<QuadMeshComponent>(entity))

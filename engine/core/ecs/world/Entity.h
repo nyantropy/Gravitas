@@ -4,19 +4,13 @@
 
 #include "EntityTypes.h"
 
-struct Entity 
+struct Entity
 {
-    entity_id_type id;
+    EntityId id;
 
-    bool operator==(const Entity& other) const
-    {
-        return id == other.id;
-    }
+    bool operator==(const Entity& other) const = default;
 
-    bool operator!=(const Entity& other) const
-    {
-        return id != other.id;
-    }
+    bool operator!=(const Entity& other) const = default;
 };
 
-inline constexpr Entity INVALID_ENTITY = Entity{std::numeric_limits<entity_id_type>::max()};
+inline constexpr Entity INVALID_ENTITY = Entity{std::numeric_limits<EntityId>::max()};

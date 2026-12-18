@@ -1,6 +1,6 @@
 #include "EngineToolQueries.h"
 
-#include "ECSWorld.hpp"
+#include "ECSWorld.h"
 #include "EngineToolStateComponent.h"
 
 namespace gts::tools

@@ -4,7 +4,7 @@
 #include "RenderingControllerContext.h"
 #include <vector>
 
-#include "ECSControllerSystem.hpp"
+#include "ECSControllerSystem.h"
 #include "GeometryBindingLifecycle.h"
 #include "MaterialBindingLifecycle.h"
 #include "MaterialReferenceComponent.h"
@@ -20,7 +20,7 @@ public:
         auto pendingMaterials = gts::rendering::takeMaterialRefreshes(ctx.world);
 
         auto& commands = ctx.world.commands();
-        for (entity_id_type entityId : pendingMaterials)
+        for (EntityId entityId : pendingMaterials)
         {
             Entity entity{entityId};
             gts::rendering::syncWorldTextMaterialBinding(ctx.world, entity, gts::rendering::controllerContext(ctx).resources, commands);

@@ -10,8 +10,8 @@
 
 #include "AssetBrowserSession.h"
 #include "AssetPreviewWorld.hpp"
-#include "ECSWorld.hpp"
-#include "EcsControllerContext.hpp"
+#include "ECSWorld.h"
+#include "EcsControllerContext.h"
 #include "EditorPreviewRenderData.h"
 #include "EngineToolInputCaptureSystem.h"
 #include "ParticleEditorSession.h"

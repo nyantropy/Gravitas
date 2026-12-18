@@ -1,7 +1,7 @@
 #include "SharedUnlitMaterialCache.h"
 
 #include <functional>
-#include "ECSWorld.hpp"
+#include "ECSWorld.h"
 
 namespace gts::rendering
 {

@@ -4,7 +4,7 @@
 #include <unordered_map>
 #include <vector>
 
-#include "ECSWorld.hpp"
+#include "ECSWorld.h"
 
 // Per-world render invalidation queues used to avoid full ECS scans in the
 // transform upload and snapshot extraction hot paths.
@@ -12,7 +12,7 @@ namespace gts::rendering
 {
     struct RenderInvalidationState
     {
-        std::vector<entity_id_type> snapshotDirtyEntities;
+        std::vector<EntityId> snapshotDirtyEntities;
         std::vector<uint8_t>        snapshotDirtyFlags;
     };
 
@@ -52,10 +52,10 @@ namespace gts::rendering
 
     inline bool validInvalidationEntity(Entity entity)
     {
-        return entity.id != std::numeric_limits<entity_id_type>::max();
+        return entity.id != std::numeric_limits<EntityId>::max();
     }
 
-    inline void ensureInvalidationFlagCapacity(std::vector<uint8_t>& flags, entity_id_type id)
+    inline void ensureInvalidationFlagCapacity(std::vector<uint8_t>& flags, EntityId id)
     {
         const size_t index = static_cast<size_t>(id);
         if (index >= flags.size())
@@ -79,7 +79,7 @@ namespace gts::rendering
 
     inline void clearSnapshotDirtyQueue(RenderInvalidationState& state)
     {
-        for (entity_id_type id : state.snapshotDirtyEntities)
+        for (EntityId id : state.snapshotDirtyEntities)
         {
             const size_t index = static_cast<size_t>(id);
             if (index < state.snapshotDirtyFlags.size())

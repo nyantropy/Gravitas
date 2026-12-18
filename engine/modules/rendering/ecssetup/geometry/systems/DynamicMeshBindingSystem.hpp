@@ -4,7 +4,7 @@
 #include <chrono>
 #include <cstdint>
 
-#include "ECSControllerSystem.hpp"
+#include "ECSControllerSystem.h"
 #include "GeometryBindingLifecycle.h"
 #include "DynamicMeshComponent.h"
 #include "MeshBindingLifecycle.h"
@@ -90,7 +90,7 @@ public:
             gts::rendering::controllerContext(ctx).resources->beginProceduralMeshUpdateBatch(metrics.queuedMeshes);
         }
 
-        for (entity_id_type entityId : pendingMeshes)
+        for (EntityId entityId : pendingMeshes)
         {
             metrics.candidateEntities += 1;
             Entity entity{entityId};

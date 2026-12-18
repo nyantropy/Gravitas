@@ -1,8 +1,8 @@
 #pragma once
 
 
-#include "ECSWorld.hpp"
-#include "GtsScene.hpp"
+#include "ECSWorld.h"
+#include "GtsScene.h"
 #include "TransformAnimationSystem.hpp"
 
 namespace gts::animation

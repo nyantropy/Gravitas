@@ -1,7 +1,7 @@
 #include "ToolCameraHandoff.h"
 
 #include <limits>
-#include "ECSWorld.hpp"
+#include "ECSWorld.h"
 #include "EngineToolCameraStateComponent.h"
 
 bool gts::tools::isToolCameraActive(const ECSWorld& world)
@@ -16,6 +16,6 @@ void gts::tools::replaceToolCameraReturnTarget(ECSWorld& world, const Entity ret
         return;
     auto& state = world.getSingleton<EngineToolCameraStateComponent>();
     if (state.previousActiveCamera == retiringCamera ||
-        state.previousActiveCamera.id == std::numeric_limits<entity_id_type>::max())
+        state.previousActiveCamera.id == std::numeric_limits<EntityId>::max())
         state.previousActiveCamera = replacement;
 }

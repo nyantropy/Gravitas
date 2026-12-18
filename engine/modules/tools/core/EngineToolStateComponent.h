@@ -23,8 +23,8 @@ namespace gts::tools
     {
         bool visible = false;
         EditorMode editorMode = EditorMode::Runtime;
-        Entity selectedEntity{std::numeric_limits<entity_id_type>::max()};
-        Entity hoveredEntity{std::numeric_limits<entity_id_type>::max()};
+        Entity selectedEntity{std::numeric_limits<EntityId>::max()};
+        Entity hoveredEntity{std::numeric_limits<EntityId>::max()};
         EngineToolSelectionSource selectionSource = EngineToolSelectionSource::None;
         bool selectionChangedThisFrame = false;
         std::string status = "F6 TO HIDE";

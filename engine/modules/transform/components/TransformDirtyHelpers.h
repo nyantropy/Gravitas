@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <limits>
 
-#include "ECSWorld.hpp"
+#include "ECSWorld.h"
 #include "TransformComponent.h"
 #include "TransformInvalidationLifecycle.h"
 

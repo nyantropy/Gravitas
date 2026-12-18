@@ -2,7 +2,7 @@
 
 #include "RenderingControllerContext.h"
 #include <vector>
-#include "ECSControllerSystem.hpp"
+#include "ECSControllerSystem.h"
 #include "WorldTextComponent.h"
 #include "WorldTextRuntimeComponent.h"
 #include "BoundsComponent.h"
@@ -12,7 +12,7 @@
 #include "GlyphLayoutEngine.h"
 #include "GtsStaticVertex.h"
 #include "GtsGeometryMetadata.h"
-#include "ECSWorld.hpp"
+#include "ECSWorld.h"
 #include "GeometryBindingLifecycle.h"
 #include "TransformDirtyHelpers.h"
 

@@ -6,8 +6,8 @@
 #include "DialogueContextHelpers.h"
 #include "DialogueEvents.h"
 #include "DialogueRuntimeComponent.h"
-#include "ECSControllerSystem.hpp"
-#include "ECSWorld.hpp"
+#include "ECSControllerSystem.h"
+#include "ECSWorld.h"
 
 namespace gts::dialogue
 {

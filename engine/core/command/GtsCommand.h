@@ -19,17 +19,14 @@ struct GtsQuitCommand
 struct GtsExtensionCommand
 {
     std::string name;
-    std::any payload;
+    std::any    payload;
 };
 
 struct GtsChangeSceneCommand
 {
-    std::string name;
+    std::string                             name;
     std::unique_ptr<GtsSceneTransitionData> transitionData;
 };
 
 // all of these should map as gtscommand, but with different payloads
-using GtsCommand = std::variant<GtsTogglePauseCommand,
-                                GtsQuitCommand,
-                                GtsExtensionCommand,
-                                GtsChangeSceneCommand>;
+using GtsCommand = std::variant<GtsTogglePauseCommand, GtsQuitCommand, GtsExtensionCommand, GtsChangeSceneCommand>;

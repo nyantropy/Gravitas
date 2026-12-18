@@ -12,7 +12,7 @@ namespace gts::transform
 {
     struct TransformInvalidationState
     {
-        std::vector<entity_id_type> transformDirtyEntities;
+        std::vector<EntityId> transformDirtyEntities;
         std::vector<uint8_t>        transformDirtyFlags;
         bool                       lifetimeEnrolled = false;
     };

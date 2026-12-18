@@ -11,8 +11,8 @@
 #include "CameraDescriptionComponent.h"
 #include "CameraGpuComponent.h"
 #include "CameraOverrideComponent.h"
-#include "ECSControllerSystem.hpp"
-#include "ECSWorld.hpp"
+#include "ECSControllerSystem.h"
+#include "ECSWorld.h"
 #include "EngineToolCameraStateComponent.h"
 #include "EngineToolInputCaptureComponent.h"
 #include "EngineToolPreviewCameraComponent.h"
@@ -42,7 +42,7 @@ namespace gts::tools
 
         static Entity invalidEntity()
         {
-            return Entity{std::numeric_limits<entity_id_type>::max()};
+            return Entity{std::numeric_limits<EntityId>::max()};
         }
 
         static Entity createToolCameraEntity(ECSWorld& world, float aspectRatio)
@@ -125,7 +125,7 @@ namespace gts::tools
 
         static bool isValidCameraEntity(ECSWorld& world, Entity entity)
         {
-            return entity.id != std::numeric_limits<entity_id_type>::max() &&
+            return entity.id != std::numeric_limits<EntityId>::max() &&
                    world.hasComponent<TransformComponent>(entity) &&
                    world.hasComponent<CameraDescriptionComponent>(entity);
         }

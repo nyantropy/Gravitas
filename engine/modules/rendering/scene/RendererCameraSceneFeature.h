@@ -10,7 +10,7 @@
 #include "CameraGpuSystem.hpp"
 #include "CameraLifecycleSystem.hpp"
 #include "DefaultCameraControlSystem.hpp"
-#include "ECSWorld.hpp"
+#include "ECSWorld.h"
 #include "IResourceProvider.hpp"
 
 namespace gts::rendering

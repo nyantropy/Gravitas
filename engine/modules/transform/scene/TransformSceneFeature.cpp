@@ -1,7 +1,7 @@
 #include "TransformSceneFeature.h"
 
-#include "ECSWorld.hpp"
-#include "GtsScene.hpp"
+#include "ECSWorld.h"
+#include "GtsScene.h"
 #include "HierarchyComponent.h"
 #include "TransformHierarchyHelpers.h"
 #include "TransformDirtyHelpers.h"

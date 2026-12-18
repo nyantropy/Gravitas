@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstdint>
-#include <memory>
 #include <utility>
 #include <vector>
 
@@ -9,16 +8,14 @@ struct IArchetypeColumn
 {
     virtual ~IArchetypeColumn() = default;
 
-    virtual void swapRemove(uint32_t rowIndex) = 0;
-    virtual void* rawPtr(uint32_t rowIndex) = 0;
+    virtual void        swapRemove(uint32_t rowIndex)   = 0;
+    virtual void*       rawPtr(uint32_t rowIndex)       = 0;
     virtual const void* rawPtr(uint32_t rowIndex) const = 0;
-    virtual std::unique_ptr<IArchetypeColumn> cloneEmpty() const = 0;
 };
 
-template<typename Component>
-class ArchetypeColumn final : public IArchetypeColumn
+template <typename Component> class ArchetypeColumn final : public IArchetypeColumn
 {
-public:
+    public:
     void append(const Component& value)
     {
         data.push_back(value);
@@ -58,11 +55,6 @@ public:
         return static_cast<const void*>(&data[rowIndex]);
     }
 
-    std::unique_ptr<IArchetypeColumn> cloneEmpty() const override
-    {
-        return std::make_unique<ArchetypeColumn<Component>>();
-    }
-
-private:
+    private:
     std::vector<Component> data;
 };

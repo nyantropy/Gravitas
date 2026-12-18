@@ -8,8 +8,8 @@
 
 #include "ActiveCameraViewStateComponent.h"
 #include "DebugDrawPrimitives.h"
-#include "ECSControllerSystem.hpp"
-#include "ECSWorld.hpp"
+#include "ECSControllerSystem.h"
+#include "ECSWorld.h"
 #include "EngineGizmoStateComponent.h"
 #include "EngineToolInputCaptureComponent.h"
 #include "EngineToolRaycast.h"
@@ -107,7 +107,7 @@ namespace gts::tools
         }
 
     private:
-        static constexpr entity_id_type InvalidEntityId = std::numeric_limits<entity_id_type>::max();
+        static constexpr EntityId InvalidEntityId = std::numeric_limits<EntityId>::max();
 
         static EngineGizmoStateComponent& ensureGizmoState(ECSWorld& world)
         {

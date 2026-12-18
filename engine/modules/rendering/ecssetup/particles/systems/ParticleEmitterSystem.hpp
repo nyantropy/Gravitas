@@ -8,8 +8,8 @@
 #include <vector>
 
 #include "CameraGpuComponent.h"
-#include "ECSControllerSystem.hpp"
-#include "ECSWorld.hpp"
+#include "ECSControllerSystem.h"
+#include "ECSWorld.h"
 #include "FrustumCuller.h"
 #include "GraphicsConstants.h"
 #include "ParticleEmitterComponent.h"
@@ -356,7 +356,7 @@ private:
         if (world.hasAny<RenderCameraSelectionComponent>())
         {
             const Entity preferred = world.getSingleton<RenderCameraSelectionComponent>().preferredCamera;
-            if (preferred.id != std::numeric_limits<entity_id_type>::max()
+            if (preferred.id != std::numeric_limits<EntityId>::max()
                 && world.hasComponent<CameraGpuComponent>(preferred))
             {
                 CameraGpuComponent& camera = world.getComponent<CameraGpuComponent>(preferred);

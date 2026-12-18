@@ -4,7 +4,7 @@
 
 #include "ActiveCameraViewStateComponent.h"
 #include "CameraGpuComponent.h"
-#include "ECSControllerSystem.hpp"
+#include "ECSControllerSystem.h"
 #include "RenderCameraSelectionComponent.h"
 
 class ActiveCameraViewSystem : public ECSControllerSystem
@@ -18,7 +18,7 @@ public:
         else
             state = &ctx.world.createSingleton<ActiveCameraViewStateComponent>();
 
-        state->activeCamera   = Entity{ std::numeric_limits<entity_id_type>::max() };
+        state->activeCamera   = Entity{ std::numeric_limits<EntityId>::max() };
         state->viewMatrix     = glm::mat4(1.0f);
         state->projMatrix     = glm::mat4(1.0f);
         state->viewProjMatrix = glm::mat4(1.0f);
@@ -28,7 +28,7 @@ public:
         {
             const Entity preferred =
                 ctx.world.getSingleton<RenderCameraSelectionComponent>().preferredCamera;
-            if (preferred.id != std::numeric_limits<entity_id_type>::max()
+            if (preferred.id != std::numeric_limits<EntityId>::max()
                 && ctx.world.hasComponent<CameraGpuComponent>(preferred))
             {
                 const CameraGpuComponent& camera = ctx.world.getComponent<CameraGpuComponent>(preferred);

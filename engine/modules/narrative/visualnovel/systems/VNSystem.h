@@ -4,7 +4,7 @@
 #include <memory>
 #include <string>
 
-#include "ECSControllerSystem.hpp"
+#include "ECSControllerSystem.h"
 #include "VNDialogueUiConfig.h"
 #include "VNExecutionInputs.h"
 #include "VNRuntime.h"

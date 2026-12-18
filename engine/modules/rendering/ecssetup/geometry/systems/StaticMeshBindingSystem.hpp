@@ -1,7 +1,7 @@
 #pragma once
 
 #include "RenderingControllerContext.h"
-#include "ECSControllerSystem.hpp"
+#include "ECSControllerSystem.h"
 #include "GeometryBindingLifecycle.h"
 #include "MeshBindingLifecycle.h"
 #include "StaticMeshComponent.h"
@@ -24,7 +24,7 @@ public:
 
         auto& commands = ctx.world.commands();
 
-        for (entity_id_type entityId : pendingStatic)
+        for (EntityId entityId : pendingStatic)
         {
             Entity entity{entityId};
             if (!ctx.world.hasComponent<StaticMeshComponent>(entity))

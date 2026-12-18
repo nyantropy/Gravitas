@@ -82,7 +82,7 @@ GPU state, resource caches or engine command consumers.
 | Need | CMake target | Principal headers |
 | --- | --- | --- |
 | Complete engine host | `gravitas_runtime`, or full `gravitas_engine` / alias `GravitasEngine` | `GravitasEngine.h`, `EngineConfig.h` |
-| Scenes, ECS, events, input, JSON, time and math | `gravitas_core` | `GtsScene.hpp`, `ECSWorld.hpp`, `EcsSimulationContext.hpp`, `EcsControllerContext.hpp`, `GtsCommandBuffer.h`, `InputBindingRegistry.h`, `GtsJsonParser.h`, `GlmConfig.h` |
+| Scenes, ECS, events, input, JSON, time and math | `gravitas_core` | `GtsScene.h`, `ECSWorld.h`, `EcsSimulationContext.h`, `EcsControllerContext.h`, `GtsCommandBuffer.h`, `InputBindingRegistry.h`, `GtsJsonParser.h`, `GlmConfig.h` |
 | Gravitas execution recipes | `gravitas_runtime_execution` | `SceneExecutionProfile.h`, `BuiltinExecutionGroups.h`, `SceneExecutionPolicy.h`, `VNExecutionProfiles.h` |
 | Transform/hierarchy | `gravitas_transform` | `TransformComponent.h`, `TransformDirtyHelpers.h`, `TransformHierarchyHelpers.h`, `WorldTransformComponent.h`, `TransformSceneFeature.h` |
 | Collision observations | `gravitas_physics_contracts` | `IGtsPhysicsModule.h`, `CollisionEvent.h`, `ScenePhysics.h` |
@@ -146,7 +146,7 @@ own headers; the facade does not implicitly publish their implementations.
 
 ```cpp
 #pragma once
-#include "GtsScene.hpp"
+#include "GtsScene.h"
 
 class ExampleScene final : public GtsScene
 {
@@ -240,7 +240,7 @@ DungeonCrawler, launch from its `build/src/`, where copied resources exist.
 | Graphics receipt | Owned shared const observation; may outlive frames/scenes, read on engine thread |
 | Durable game/session snapshot | Application-owned plain values; no outgoing-world IDs, services, UI state or GPU bindings |
 
-[GtsScene](engine/core/scene/manager/GtsScene.hpp) exposes `onLoad`, fixed-step
+[GtsScene](engine/core/scene/manager/GtsScene.h) exposes `onLoad`, fixed-step
 `onUpdateSimulation`, per-frame `onUpdateControllers` and `onUnload`. Its protected
 world and `resetSceneWorld()` support scene implementation. Reset clears systems,
 entities/subscriptions, registered world state, scene resources and feature
@@ -258,6 +258,8 @@ the old scene, then constructs and loads the destination through its module hook
 Unknown IDs leave the old scene intact. A registered factory/load exception can
 occur after teardown and propagates; there is no general rollback. Direct
 destruction of an isolated scene does not invoke its virtual `onUnload`.
+It still clears the world before releasing scene resources, so systems and
+components cannot outlive the scene resources they borrow.
 
 Simulation systems derive from `ECSSimulationSystem` and receive
 `EcsSimulationContext { world, dt, input }`; controllers derive from
@@ -288,7 +290,7 @@ Core also provides these foundational utilities through `gravitas_core`:
 | [EngineServiceRegistry.h](engine/core/module/EngineServiceRegistry.h) | Registration borrows a service by type; lookup returns an optional non-owning pointer. Unregister/clear remove borrows without deleting services. |
 | [IEngineModule.h](engine/core/module/IEngineModule.h) | Engine composition supplies lifecycle, input-registration and service-registration hooks. Default hooks do nothing; implementations link through core. |
 
-[ECSWorld](engine/core/ecs/world/ECSWorld.hpp) creates/destroys entities, stores
+[ECSWorld](engine/core/ecs/world/ECSWorld.h) creates/destroys entities, stores
 components/singletons, registers systems and dispatches typed events. Add/check
 components with `addComponent`, `hasComponent` and `getComponent`. References can
 be invalidated by structural changes/archetype relocation: reacquire rather than
@@ -296,12 +298,27 @@ holding them across mutations. Use `world.commands()` for deferred structural ed
 when iterating. `forEachNonstructural` explicitly rejects immediate structural
 mutation; its row references must not escape the call.
 
+Core ECS, scene, context, system and event headers use `.h` names and link through
+`gravitas_core`; ordinary implementations live in paired `.cpp` files and template
+definitions remain in headers. `Entity::id` uses the 32-bit `EntityId` alias.
+Archetype columns and component-operation registries are storage implementation,
+not an application integration API.
+
+`getLastControllerTimingSamples()` observes the last frame's samples. Host-owned
+controllers contribute through `recordExternalControllerTimingSample`; individual
+profile accumulation and internal sample recording remain private.
+
 `publish(event)` calls subscribers synchronously before returning on the engine
 thread. `subscribe<Event>(handler)` returns a `SubscriptionToken`; keep that token
 for as long as the handler should be active. Destroying it unsubscribes. Handlers
 may copy semantic values into later work, but must not retain the event argument
 or synchronously destroy their own scene. World reset releases scene subscriptions.
 The platform event bus is separate infrastructure, not the application domain bus.
+[GtsPlatformEventBus](engine/core/event/GtsPlatformEventBus.h) owns queued events
+until `dispatch()` delivers a detached batch; events emitted by handlers wait for a
+later dispatch. It has a stable identity and cannot be copied or moved.
+[SubscriptionToken](engine/core/event/SubscriptionToken.h) remains move-only and
+releases its subscription on destruction; tokens may safely outlive their bus/world.
 
 [InputBindingRegistry](engine/core/input/binding/InputBindingRegistry.h) maps
 named actions to `InputTrigger`, activation mode, context and pause policy.
@@ -397,7 +414,7 @@ views after mutations/creation that can move storage.
 | `frameState`, `lifetimeToken` | Owned read-only snapshot / weak lifetime observation, not ownership of the world |
 
 For example, inside application presentation setup with an existing `world`,
-`entity` and `UnlitMaterialDescriptor descriptor`, include `ECSWorld.hpp`,
+`entity` and `UnlitMaterialDescriptor descriptor`, include `ECSWorld.h`,
 `MaterialReferenceHelpers.h` and `MaterialReferenceComponent.h` explicitly:
 
 ```cpp
@@ -423,7 +440,7 @@ get around this API.
 
 Inside scene/presentation setup, this fragment attaches a static or animated
 model after checking both load and instance creation. Include `GtsModels.h`,
-`ECSWorld.hpp` and the standard `<stdexcept>`, `<memory>` and `<utility>` headers:
+`ECSWorld.h` and the standard `<stdexcept>`, `<memory>` and `<utility>` headers:
 
 ```cpp
 const auto loaded = requestGtsModel(ctx, GtsModelRequest{"resources/models/actor.glb", {}});

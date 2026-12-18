@@ -13,8 +13,8 @@
 #include <vector>
 
 #include "AssetBrowserSession.h"
-#include "ECSControllerSystem.hpp"
-#include "ECSWorld.hpp"
+#include "ECSControllerSystem.h"
+#include "ECSWorld.h"
 #include "EditorPreviewRenderData.h"
 #include "EngineToolInputCaptureSystem.h"
 #include "EngineToolPreviewCoordinator.h"

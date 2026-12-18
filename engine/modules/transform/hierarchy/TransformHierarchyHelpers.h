@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-#include "ECSWorld.hpp"
+#include "ECSWorld.h"
 #include "HierarchyComponent.h"
 #include "TransformDirtyHelpers.h"
 #include "TransformMatrixHelpers.h"

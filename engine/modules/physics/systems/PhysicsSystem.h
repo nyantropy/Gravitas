@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ECSSimulationSystem.hpp"
+#include "ECSSimulationSystem.h"
 
 class PhysicsWorld;
 

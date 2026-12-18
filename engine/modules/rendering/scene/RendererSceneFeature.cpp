@@ -1,8 +1,8 @@
 #include "RendererSceneFeature.h"
 
 #include "RenderingControllerContext.h"
-#include "EcsControllerContext.hpp"
-#include "GtsScene.hpp"
+#include "EcsControllerContext.h"
+#include "GtsScene.h"
 #include "RendererCameraSceneFeature.h"
 #include "RendererGeometrySceneFeature.h"
 #include "RendererParticleSceneFeature.h"

@@ -5,8 +5,8 @@
 #include <utility>
 #include <vector>
 
-#include "ECSWorld.hpp"
-#include "EcsSimulationContext.hpp"
+#include "ECSWorld.h"
+#include "EcsSimulationContext.h"
 #include "PhysicsWorld.h"
 #include "PhysicsBodyComponent.h"
 #include "SphereColliderComponent.h"

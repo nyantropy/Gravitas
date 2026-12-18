@@ -12,6 +12,6 @@ class GtsCommandConsumer
 {
     public:
     static void consumeMatchingExtensions(GtsCommandBuffer&                                      buffer,
-                                         const std::function<bool(const GtsExtensionCommand&)>& consume);
+                                          const std::function<bool(const GtsExtensionCommand&)>& consume);
     static std::vector<GtsCommand> takePendingCommands(GtsCommandBuffer& buffer);
 };

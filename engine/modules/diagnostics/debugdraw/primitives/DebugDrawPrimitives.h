@@ -7,7 +7,7 @@
 #include "ActiveCameraViewStateComponent.h"
 #include "BoundsComponent.h"
 #include "DebugDrawQueueComponent.h"
-#include "ECSWorld.hpp"
+#include "ECSWorld.h"
 #include "GlmConfig.h"
 #include "TransformMatrixHelpers.h"
 

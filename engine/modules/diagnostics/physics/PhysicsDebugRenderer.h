@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ECSControllerSystem.hpp"
+#include "ECSControllerSystem.h"
 
 class PhysicsDebugRenderer : public ECSControllerSystem
 {

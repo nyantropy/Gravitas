@@ -74,7 +74,7 @@ namespace gts::transform
         std::vector<TransformResult>   resolvedTransforms;
         std::vector<BatchRange>        batchRanges;
         std::vector<uint32_t>          resultIndexByEntity;
-        std::vector<entity_id_type>    resultIndexTouchedEntities;
+        std::vector<EntityId>    resultIndexTouchedEntities;
         static inline bool             detailedMetricsEnabled = false;
 
         static float elapsedMs(TimePoint start, TimePoint end);

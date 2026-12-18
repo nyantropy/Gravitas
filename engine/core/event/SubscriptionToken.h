@@ -8,45 +8,29 @@
 // are automatically cleaned up when the system is destroyed (scene teardown).
 class SubscriptionToken
 {
-public:
+    public:
     SubscriptionToken() = default;
 
-    ~SubscriptionToken()
-    {
-        if (unsubscribeFn)
-            unsubscribeFn();
-    }
+    ~SubscriptionToken();
 
-    SubscriptionToken(SubscriptionToken&& other) noexcept
-        : unsubscribeFn(std::exchange(other.unsubscribeFn, nullptr))
-    {
-    }
+    SubscriptionToken(SubscriptionToken&& other) noexcept;
 
-    SubscriptionToken& operator=(SubscriptionToken&& other) noexcept
-    {
-        if (this != &other)
-        {
-            if (unsubscribeFn)
-                unsubscribeFn();
-            unsubscribeFn = std::exchange(other.unsubscribeFn, nullptr);
-        }
-        return *this;
-    }
+    SubscriptionToken& operator=(SubscriptionToken&& other) noexcept;
 
     SubscriptionToken(const SubscriptionToken&)            = delete;
     SubscriptionToken& operator=(const SubscriptionToken&) = delete;
 
-    explicit operator bool() const { return unsubscribeFn != nullptr; }
+    explicit operator bool() const;
 
     // Release the subscription without calling the unsubscribe function.
     // Use when the bus has already been destroyed and the lambda would dangle.
-    void release() { unsubscribeFn = nullptr; }
+    void release();
 
-private:
+    private:
     // Only authorized bus types may construct a valid token.
     friend class ECSWorld;
     friend class GtsPlatformEventBus;
-    explicit SubscriptionToken(std::function<void()> fn) : unsubscribeFn(std::move(fn)) {}
+    explicit SubscriptionToken(std::function<void()> fn);
 
     std::function<void()> unsubscribeFn;
 };

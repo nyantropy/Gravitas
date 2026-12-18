@@ -6,7 +6,7 @@
 
 #include "DynamicMeshBindingSystem.hpp"
 #include "DynamicMeshComponent.h"
-#include "ECSWorld.hpp"
+#include "ECSWorld.h"
 #include "GeometryBindingLifecycle.h"
 #include "IResourceProvider.hpp"
 #include "MaterialBindingSystem.hpp"

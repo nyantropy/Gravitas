@@ -5,8 +5,8 @@
 
 #include "GraphicsConfig.h"
 #include "GtsEventTypes.h"
-#include "GtsPlatformEventBus.hpp"
-#include "SubscriptionToken.hpp"
+#include "GtsPlatformEventBus.h"
+#include "SubscriptionToken.h"
 #include "GraphicsBackendRegistry.h"
 #include "IGtsGraphicsModule.hpp"
 #include "InputWriter.hpp"

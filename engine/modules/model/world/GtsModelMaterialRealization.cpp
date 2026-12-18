@@ -1,5 +1,5 @@
 #include "GtsModelMaterialRealization.h"
-#include "ECSWorld.hpp"
+#include "ECSWorld.h"
 #include "IResourceProvider.hpp"
 #include "MaterialAssetLoader.h"
 #include "MaterialRuntimeAccess.h"

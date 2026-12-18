@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "DebugDrawQueueComponent.h"
-#include "ECSControllerSystem.hpp"
+#include "ECSControllerSystem.h"
 #include "Entity.h"
 
 struct GtsStaticVertex;
@@ -21,7 +21,7 @@ namespace gts::debugdraw
         void update(const EcsControllerContext& ctx) override;
 
         private:
-        static constexpr entity_id_type InvalidEntityId = std::numeric_limits<entity_id_type>::max();
+        static constexpr EntityId InvalidEntityId = std::numeric_limits<EntityId>::max();
         static constexpr size_t         ColorCount      = DebugDrawColorCount;
 
         std::array<Entity, ColorCount> batchEntities{Entity{InvalidEntityId},

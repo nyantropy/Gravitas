@@ -6,7 +6,7 @@
 #include "BoundsComponent.h"
 #include "DebugDrawRenderableComponent.h"
 #include "DynamicMeshComponent.h"
-#include "ECSWorld.hpp"
+#include "ECSWorld.h"
 #include "GeometryBindingLifecycle.h"
 #include "GraphicsConstants.h"
 #include "MaterialReferenceHelpers.h"

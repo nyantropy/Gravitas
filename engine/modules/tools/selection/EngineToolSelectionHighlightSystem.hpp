@@ -7,8 +7,8 @@
 #include <vector>
 
 #include "BoundsComponent.h"
-#include "ECSControllerSystem.hpp"
-#include "ECSWorld.hpp"
+#include "ECSControllerSystem.h"
+#include "ECSWorld.h"
 #include "EngineToolSelectionHelpers.h"
 #include "EngineToolSelectionHighlightComponent.h"
 #include "EngineToolStateComponent.h"

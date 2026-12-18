@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ECSWorld.hpp"
+#include "ECSWorld.h"
 #include "SceneExecutionProfile.h"
 #include "RendererExecutionInputs.h"
 

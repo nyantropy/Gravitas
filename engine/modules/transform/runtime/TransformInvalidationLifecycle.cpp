@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "detail/TransformInvalidationState.h"
-#include "ECSWorld.hpp"
+#include "ECSWorld.h"
 
 namespace gts::transform
 {
@@ -118,10 +118,10 @@ namespace gts::transform
 
     bool validTransformEntity(Entity entity)
     {
-        return entity.id != std::numeric_limits<entity_id_type>::max();
+        return entity.id != std::numeric_limits<EntityId>::max();
     }
 
-    void ensureTransformDirtyFlagCapacity(std::vector<uint8_t>& flags, entity_id_type id)
+    void ensureTransformDirtyFlagCapacity(std::vector<uint8_t>& flags, EntityId id)
     {
         const size_t index = static_cast<size_t>(id);
         if (index >= flags.size())
@@ -145,7 +145,7 @@ namespace gts::transform
 
     void clearTransformDirtyQueue(TransformInvalidationState& state)
     {
-        for (entity_id_type id : state.transformDirtyEntities)
+        for (EntityId id : state.transformDirtyEntities)
         {
             const size_t index = static_cast<size_t>(id);
             if (index < state.transformDirtyFlags.size())

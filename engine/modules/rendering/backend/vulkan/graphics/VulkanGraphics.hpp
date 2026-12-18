@@ -22,8 +22,8 @@
 #include "VulkanBackendContext.h"
 
 #include "GraphicsConfig.h"
-#include "GtsPlatformEventBus.hpp"
-#include "SubscriptionToken.hpp"
+#include "GtsPlatformEventBus.h"
+#include "SubscriptionToken.h"
 #include "GtsEventTypes.h"
 #include "IGtsGraphicsModule.hpp"
 

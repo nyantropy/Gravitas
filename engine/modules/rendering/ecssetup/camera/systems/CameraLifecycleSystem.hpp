@@ -3,7 +3,7 @@
 #include "CameraDescriptionComponent.h"
 #include "CameraGpuComponent.h"
 #include "CameraBindingLifecycle.h"
-#include "ECSControllerSystem.hpp"
+#include "ECSControllerSystem.h"
 
 // Controller system that owns the descriptor -> GPU companion lifecycle for cameras.
 // It only processes queued camera entities and performs structural mutation through
@@ -21,7 +21,7 @@ public:
 
         auto& commands = ctx.world.commands();
 
-        for (entity_id_type entityId : pendingCleanup)
+        for (EntityId entityId : pendingCleanup)
         {
             Entity entity{ entityId };
             const bool refreshQueued = pendingRefresh.contains(entityId);
@@ -38,7 +38,7 @@ public:
                 commands.removeComponent<CameraGpuComponent>(entity);
         }
 
-        for (entity_id_type entityId : pendingRefresh)
+        for (EntityId entityId : pendingRefresh)
         {
             Entity entity{ entityId };
             if (!ctx.world.hasComponent<CameraDescriptionComponent>(entity)

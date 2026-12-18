@@ -2,8 +2,8 @@
 
 
 #include "DebugDrawSceneFeature.h"
-#include "EcsControllerContext.hpp"
-#include "GtsScene.hpp"
+#include "EcsControllerContext.h"
+#include "GtsScene.h"
 #include "PhysicsDebugRenderer.h"
 
 namespace gts::debugdraw

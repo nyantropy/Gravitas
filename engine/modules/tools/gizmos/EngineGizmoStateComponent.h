@@ -32,7 +32,7 @@ namespace gts::tools
 
         EngineGizmoAxis hoveredAxis = EngineGizmoAxis::None;
         EngineGizmoAxis activeAxis = EngineGizmoAxis::None;
-        Entity activeEntity{std::numeric_limits<entity_id_type>::max()};
+        Entity activeEntity{std::numeric_limits<EntityId>::max()};
 
         glm::vec3 dragAxisWorld{1.0f, 0.0f, 0.0f};
         glm::vec3 dragPlaneNormal{0.0f, 0.0f, 1.0f};

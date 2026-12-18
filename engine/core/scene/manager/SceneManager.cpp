@@ -4,14 +4,14 @@
 #include <stdexcept>
 #include <utility>
 
-#include "GtsScene.hpp"
+#include "GtsScene.h"
 
 SceneManager::SceneManager()  = default;
 SceneManager::~SceneManager() = default;
 
 void SceneManager::setActiveScene(std::string name)
 {
-    auto it = scenes.find(name);
+    const auto it = scenes.find(name);
     if (it == scenes.end())
         throw std::runtime_error("Scene not registered: " + name);
 
@@ -30,7 +30,7 @@ void SceneManager::registerScene(std::string name, SceneFactory factory, Registe
     if (info.displayName.empty())
         info.displayName = name;
 
-    const bool isNew = scenes.find(name) == scenes.end();
+    const bool isNew = !scenes.contains(name);
     scenes[info.id]  = RegisteredScene{info, std::move(factory)};
     if (isNew)
     {

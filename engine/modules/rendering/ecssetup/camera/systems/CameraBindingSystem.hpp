@@ -1,7 +1,7 @@
 #pragma once
 
 #include "RenderingControllerContext.h"
-#include "ECSControllerSystem.hpp"
+#include "ECSControllerSystem.h"
 #include "CameraDescriptionComponent.h"
 #include "CameraGpuComponent.h"
 #include "IResourceProvider.hpp"

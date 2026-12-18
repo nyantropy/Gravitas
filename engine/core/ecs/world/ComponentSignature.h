@@ -8,56 +8,24 @@ struct ComponentSignature
 {
     using Storage = uint64_t;
 
-    static constexpr uint32_t BitsPerWord  = 64;
-    static constexpr uint32_t WordCount    = 4;
-    static constexpr uint32_t BitCapacity  = BitsPerWord * WordCount;
+    static constexpr uint32_t BitsPerWord = 64;
+    static constexpr uint32_t WordCount   = 4;
+    static constexpr uint32_t BitCapacity = BitsPerWord * WordCount;
 
     std::array<Storage, WordCount> words{};
 
-    bool containsAll(ComponentSignature other) const
-    {
-        for (uint32_t i = 0; i < WordCount; ++i)
-        {
-            if ((words[i] & other.words[i]) != other.words[i])
-                return false;
-        }
-        return true;
-    }
+    bool containsAll(ComponentSignature other) const;
 
-    void set(uint32_t bitIndex)
-    {
-        const uint32_t wordIndex = bitIndex / BitsPerWord;
-        const uint32_t bitOffset = bitIndex % BitsPerWord;
-        words[wordIndex] |= (Storage{1} << bitOffset);
-    }
+    void set(uint32_t bitIndex);
 
-    void clear(uint32_t bitIndex)
-    {
-        const uint32_t wordIndex = bitIndex / BitsPerWord;
-        const uint32_t bitOffset = bitIndex % BitsPerWord;
-        words[wordIndex] &= ~(Storage{1} << bitOffset);
-    }
+    void clear(uint32_t bitIndex);
 
-    bool test(uint32_t bitIndex) const
-    {
-        const uint32_t wordIndex = bitIndex / BitsPerWord;
-        const uint32_t bitOffset = bitIndex % BitsPerWord;
-        return (words[wordIndex] & (Storage{1} << bitOffset)) != 0;
-    }
+    bool test(uint32_t bitIndex) const;
 
     bool operator==(const ComponentSignature& other) const = default;
 };
 
 struct ComponentSignatureHash
 {
-    size_t operator()(const ComponentSignature& signature) const
-    {
-        size_t hash = 1469598103934665603ull;
-        for (ComponentSignature::Storage word : signature.words)
-        {
-            hash ^= static_cast<size_t>(word);
-            hash *= 1099511628211ull;
-        }
-        return hash;
-    }
+    size_t operator()(const ComponentSignature& signature) const;
 };

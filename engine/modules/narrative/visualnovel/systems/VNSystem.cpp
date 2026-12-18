@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "TimeContext.h"
-#include "ECSWorld.hpp"
+#include "ECSWorld.h"
 #include "DialogueContextHelpers.h"
 #include "DialogueRuntimeComponent.h"
 #include "DialogueRuntime.h"

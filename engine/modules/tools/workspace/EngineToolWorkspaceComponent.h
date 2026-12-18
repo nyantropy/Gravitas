@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-#include "ECSWorld.hpp"
+#include "ECSWorld.h"
 #include "RenderViewportComponent.h"
 #include "ToolWorkspace.h"
 

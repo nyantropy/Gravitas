@@ -5,7 +5,7 @@
 #include <vector>
 
 #include "DirectionalLightComponent.h"
-#include "ECSWorld.hpp"
+#include "ECSWorld.h"
 #include "EnvironmentLightComponent.h"
 #include "LightingFrameData.h"
 #include "PointLightComponent.h"

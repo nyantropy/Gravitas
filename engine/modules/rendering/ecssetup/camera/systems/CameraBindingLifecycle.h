@@ -4,14 +4,14 @@
 #include <unordered_set>
 
 #include "CameraDescriptionComponent.h"
-#include "ECSWorld.hpp"
+#include "ECSWorld.h"
 
 namespace gts::rendering
 {
     struct CameraBindingLifecycleState
     {
-        std::unordered_set<entity_id_type> refreshEntities;
-        std::unordered_set<entity_id_type> cleanupEntities;
+        std::unordered_set<EntityId> refreshEntities;
+        std::unordered_set<EntityId> cleanupEntities;
     };
 
     inline auto& cameraBindingLifecycleRegistry(ECSWorld* world = nullptr)
@@ -48,18 +48,18 @@ namespace gts::rendering
         cameraBindingLifecycleRegistry().erase(&world);
     }
 
-    inline std::unordered_set<entity_id_type> takeCameraRefreshes(ECSWorld& world)
+    inline std::unordered_set<EntityId> takeCameraRefreshes(ECSWorld& world)
     {
         auto& state = cameraBindingLifecycleState(world);
-        std::unordered_set<entity_id_type> pending;
+        std::unordered_set<EntityId> pending;
         pending.swap(state.refreshEntities);
         return pending;
     }
 
-    inline std::unordered_set<entity_id_type> takeCameraCleanupEntities(ECSWorld& world)
+    inline std::unordered_set<EntityId> takeCameraCleanupEntities(ECSWorld& world)
     {
         auto& state = cameraBindingLifecycleState(world);
-        std::unordered_set<entity_id_type> pending;
+        std::unordered_set<EntityId> pending;
         pending.swap(state.cleanupEntities);
         return pending;
     }

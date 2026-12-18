@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ECSControllerSystem.hpp"
+#include "ECSControllerSystem.h"
 #include "TransformWorldResolver.h"
 
 namespace gts::transform

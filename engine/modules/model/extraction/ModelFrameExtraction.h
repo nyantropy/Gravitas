@@ -1,5 +1,5 @@
 #pragma once
-#include "ECSWorld.hpp"
+#include "ECSWorld.h"
 #include "ModelInstanceComponent.h"
 #include "WorldTransformComponent.h"
 #include "GtsModelRenderExtraction.h"

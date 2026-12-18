@@ -28,7 +28,7 @@
 #include "VulkanTimestampManager.h"
 #include "threading/ThreadPool.h"
 
-#include "GtsPlatformEventBus.hpp"
+#include "GtsPlatformEventBus.h"
 #include "GtsFrameEndedEvent.h"
 #include "GtsEventTypes.h"
 

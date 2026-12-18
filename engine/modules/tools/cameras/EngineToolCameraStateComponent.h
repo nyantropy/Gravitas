@@ -9,7 +9,7 @@ namespace gts::tools
     struct EngineToolCameraStateComponent
     {
         bool   active = false;
-        Entity toolCameraEntity{std::numeric_limits<entity_id_type>::max()};
-        Entity previousActiveCamera{std::numeric_limits<entity_id_type>::max()};
+        Entity toolCameraEntity{std::numeric_limits<EntityId>::max()};
+        Entity previousActiveCamera{std::numeric_limits<EntityId>::max()};
     };
 } // namespace gts::tools

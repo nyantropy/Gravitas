@@ -1,8 +1,8 @@
 #include "PhysicsSceneFeature.h"
 
 #include "PhysicsControllerContext.h"
-#include "EcsControllerContext.hpp"
-#include "GtsScene.hpp"
+#include "EcsControllerContext.h"
+#include "GtsScene.h"
 #include "PhysicsSystem.h"
 #include "PhysicsWorld.h"
 #include "ScenePhysics.h"

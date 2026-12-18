@@ -1,6 +1,6 @@
 #pragma once
 
-#include "GtsPlatformEventBus.hpp"
+#include "GtsPlatformEventBus.h"
 #include "WindowManagerConfig.h"
 #include "OutputWindowConfig.h"
 #include "GLFWOutputWindow.hpp"

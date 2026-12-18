@@ -5,8 +5,8 @@
 #include <optional>
 
 #include "BoundsComponent.h"
-#include "ECSControllerSystem.hpp"
-#include "ECSWorld.hpp"
+#include "ECSControllerSystem.h"
+#include "ECSWorld.h"
 #include "EngineToolInputCaptureComponent.h"
 #include "EngineToolRaycast.h"
 #include "EngineToolSelectionHelpers.h"
