@@ -28,11 +28,6 @@ namespace
     }
 } // namespace
 
-GtsModelRequestResult::GtsModelRequestResult(GtsModelHandle resource, std::vector<GtsModelDiagnostic> diagnostics)
-    : resource(std::move(resource)), messages(std::move(diagnostics))
-{
-}
-
 GtsModelRequestResult GtsModelRegistry::requestModel(const std::filesystem::path& path)
 {
     return requestModel(GtsModelRequest{path, {}});

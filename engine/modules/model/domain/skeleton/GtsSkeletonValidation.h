@@ -18,10 +18,7 @@ struct GtsSkeletonValidationResult
 {
     std::vector<GtsSkeletonValidationError> diagnostics;
 
-    bool isValid() const
-    {
-        return diagnostics.empty();
-    }
+    bool isValid() const;
 };
 
 // nonempty forest; every parent precedes its child, and validation never normalizes,

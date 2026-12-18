@@ -5,18 +5,9 @@
 class GtsModelRequestResult
 {
     public:
-    bool succeeded() const
-    {
-        return static_cast<bool>(resource);
-    }
-    const GtsModelHandle& handle() const
-    {
-        return resource;
-    }
-    const std::vector<GtsModelDiagnostic>& diagnostics() const
-    {
-        return messages;
-    }
+    bool                                   succeeded() const;
+    const GtsModelHandle&                  handle() const;
+    const std::vector<GtsModelDiagnostic>& diagnostics() const;
 
     private:
     friend class GtsModelRegistry;

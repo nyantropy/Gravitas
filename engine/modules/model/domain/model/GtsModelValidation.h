@@ -7,6 +7,7 @@
 struct GtsModelAsset;
 struct GtsModelPrimitive;
 struct GtsModelMaterial;
+struct GtsSkinBinding;
 
 // Absolute tolerance on the per-vertex sum across every bound Weights[n] set.
 inline constexpr double GtsModelSkinWeightSumTolerance = 1e-4;
@@ -15,7 +16,7 @@ struct GtsModelValidationResult
 {
     std::vector<GtsModelDiagnostic> diagnostics;
 
-    bool isValid() const { return diagnostics.empty(); }
+    bool isValid() const;
 };
 
 // missing streams must be omitted; present streams must be nonempty, correctly
@@ -26,3 +27,7 @@ struct GtsModelValidationResult
 // checks appearance values and enums; image bounds and UV availability need the asset
 [[nodiscard]] GtsModelValidationResult validateGtsModelMaterial(const GtsModelMaterial& material);
 [[nodiscard]] GtsModelValidationResult validateGtsModelAsset(const GtsModelAsset& asset);
+
+// Generic geometry plus bound influence validation. Binding validity is a separate skin-domain check.
+[[nodiscard]] GtsModelValidationResult validateGtsModelPrimitiveSkin(const GtsModelPrimitive& primitive,
+                                                                     const GtsSkinBinding&    binding);

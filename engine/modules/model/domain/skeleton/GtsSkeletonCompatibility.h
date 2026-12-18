@@ -2,7 +2,6 @@
 
 #include <cstdint>
 #include <optional>
-#include <utility>
 #include <vector>
 
 #include "GtsSkeletonTypes.h"
@@ -25,14 +24,9 @@ class GtsSkeletonCompatibility
     GtsSkeletonCompatibility() = default;
     // explicit record construction requires validation, just like asset input
     // producers deriving from an asset should use makeGtsSkeletonCompatibility
-    explicit GtsSkeletonCompatibility(std::vector<GtsSkeletonCompatibilityNode> nodes) : nodeContracts(std::move(nodes))
-    {
-    }
+    explicit GtsSkeletonCompatibility(std::vector<GtsSkeletonCompatibilityNode> nodes);
 
-    const std::vector<GtsSkeletonCompatibilityNode>& nodes() const
-    {
-        return nodeContracts;
-    }
+    const std::vector<GtsSkeletonCompatibilityNode>& nodes() const;
 
     private:
     std::vector<GtsSkeletonCompatibilityNode> nodeContracts;
@@ -41,18 +35,9 @@ class GtsSkeletonCompatibility
 class GtsSkeletonCompatibilityResult
 {
     public:
-    bool succeeded() const
-    {
-        return value.has_value();
-    }
-    const GtsSkeletonCompatibility* compatibility() const
-    {
-        return value ? &*value : nullptr;
-    }
-    const std::vector<GtsSkeletonValidationError>& diagnostics() const
-    {
-        return validation.diagnostics;
-    }
+    bool                                           succeeded() const;
+    const GtsSkeletonCompatibility*                compatibility() const;
+    const std::vector<GtsSkeletonValidationError>& diagnostics() const;
 
     private:
     friend GtsSkeletonCompatibilityResult makeGtsSkeletonCompatibility(const GtsSkeletonAsset& skeleton);

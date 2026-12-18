@@ -3,15 +3,15 @@
 #include "GtsModelControllerContext.h"
 #include "GtsModelRegistry.h"
 #include "GtsModelResource.h"
-#include "GtsModelSkin.h"
 #include "EcsControllerContext.h"
 #include <stdexcept>
 
 GtsModelRequestResult requestGtsModel(const EcsControllerContext& context, const GtsModelRequest& request)
 {
-    if (!gts::model::controllerContext(context).models)
+    auto* const registry = gts::model::controllerContext(context).models;
+    if (registry == nullptr)
         throw std::logic_error("Model requests require the engine model service");
-    return gts::model::controllerContext(context).models->requestModel(request);
+    return registry->requestModel(request);
 }
 GtsModelRequestResult requestGtsModel(const EcsControllerContext& context, const std::filesystem::path& path)
 {
@@ -19,9 +19,10 @@ GtsModelRequestResult requestGtsModel(const EcsControllerContext& context, const
 }
 GtsModelInstanceRuntime& modelInstances(ECSWorld& world, const EcsControllerContext& context)
 {
-    if (!gts::model::controllerContext(context).modelRealizations)
+    auto* const realizations = gts::model::controllerContext(context).modelRealizations;
+    if (realizations == nullptr)
         throw std::logic_error("Model instances require the engine realization service");
-    return modelInstances(world, *gts::model::controllerContext(context).modelRealizations, gts::rendering::controllerContext(context).resources);
+    return modelInstances(world, *realizations, gts::rendering::controllerContext(context).resources);
 }
 std::size_t gtsModelSkeletonUseCount(const GtsModelHandle& model)
 {

@@ -5,6 +5,11 @@
 #include "GtsModelInstanceRuntime.h"
 #include "ModelInstanceComponent.h"
 #include <string_view>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <optional>
+class ECSWorld;
 struct EcsControllerContext;
 
 // Application boundary. Engine services retain definitions/realizations; entities own instances.

@@ -17,10 +17,7 @@ struct GtsAnimationClipValidationResult
 {
     std::vector<GtsAnimationClipValidationError> diagnostics;
 
-    bool isValid() const
-    {
-        return diagnostics.empty();
-    }
+    bool isValid() const;
 };
 
 // validates the self-contained contract and all key data without repairing input

@@ -10,12 +10,12 @@
 struct GtsModelEmbeddedImage
 {
     std::vector<uint8_t> bytes;
-    std::string mimeType;
+    std::string          mimeType;
 };
 
 // container for the texture
 struct GtsModelImage
 {
-    std::string name;
+    std::string                                                name;
     std::variant<std::filesystem::path, GtsModelEmbeddedImage> source;
 };

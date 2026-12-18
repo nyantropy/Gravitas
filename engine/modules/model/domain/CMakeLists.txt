@@ -1,7 +1,13 @@
+add_library(gravitas_model_validation_math STATIC internal/GtsModelValidationMath.cpp)
+target_link_libraries(gravitas_model_validation_math PUBLIC gravitas_core)
+target_include_directories(gravitas_model_validation_math PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/internal")
+target_compile_features(gravitas_model_validation_math PUBLIC cxx_std_20)
+
 add_subdirectory(skeleton)
 add_subdirectory(animation)
 add_subdirectory(skin)
-add_library(gravitas_model_domain STATIC model/GtsModelValidation.cpp model/GtsModelSkinValidation.cpp)
-target_link_libraries(gravitas_model_domain PUBLIC gravitas_core gravitas_skin_assets gravitas_animation_assets)
+add_library(gravitas_model_domain STATIC model/GtsModelValidation.cpp)
+target_link_libraries(gravitas_model_domain PUBLIC gravitas_core gravitas_skin_assets gravitas_animation_assets
+    PRIVATE gravitas_model_validation_math)
 target_include_directories(gravitas_model_domain PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/model")
 target_compile_features(gravitas_model_domain PUBLIC cxx_std_20)

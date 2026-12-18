@@ -9,7 +9,6 @@
 
 #include "GtsPrimitiveGeometryPreparation.h"
 #include "GtsModelAsset.h"
-#include "GtsModelSkinValidation.h"
 #include "GtsModelValidation.h"
 #include "GtsSkinBinding.h"
 #include "GtsSkinBindingValidation.h"

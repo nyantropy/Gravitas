@@ -10,12 +10,7 @@ struct GtsModelCapabilities
     bool skinBindings = false;
     bool animations   = false;
 
-    bool satisfies(const GtsModelCapabilities& required) const
-    {
-        return (!required.geometry || geometry) && (!required.hierarchy || hierarchy) &&
-               (!required.skeletons || skeletons) && (!required.skinBindings || skinBindings) &&
-               (!required.animations || animations);
-    }
+    bool satisfies(const GtsModelCapabilities& required) const;
 };
 
 struct GtsModelRequest

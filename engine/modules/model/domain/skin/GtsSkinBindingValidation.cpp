@@ -9,28 +9,17 @@
 #include "GtsSkeletonAsset.h"
 #include "GtsSkeletonValidation.h"
 
-namespace
-{
-    void appendSkeletonErrors(const GtsSkeletonValidationResult& validation,
-                              const char*                        code,
-                              const char*                        location,
-                              GtsSkinBindingValidationResult&    result)
-    {
-        for (const auto& error : validation.diagnostics)
-        {
-            result.diagnostics.push_back(
-                {code, error.code + ": " + error.message, std::string(location) + "." + error.location});
-        }
-    }
-} // namespace
+#include "GtsModelValidationMath.h"
+
+using namespace gts::model::validation_detail;
 
 GtsSkinBindingValidationResult validateGtsSkinBinding(const GtsSkinBinding& binding)
 {
     GtsSkinBindingValidationResult result;
-    appendSkeletonErrors(validateGtsSkeletonCompatibility(binding.targetSkeletonCompatibility),
-                         "SKIN_TARGET_INVALID",
-                         "targetSkeletonCompatibility",
-                         result);
+    for (const auto& error : validateGtsSkeletonCompatibility(binding.targetSkeletonCompatibility).diagnostics)
+        result.diagnostics.push_back({"SKIN_TARGET_INVALID",
+                                      error.code + ": " + error.message,
+                                      "targetSkeletonCompatibility." + error.location});
 
     if (binding.joints.empty())
         result.diagnostics.push_back(
@@ -49,15 +38,11 @@ GtsSkinBindingValidationResult validateGtsSkinBinding(const GtsSkinBinding& bind
                                           location + ".skeletonNodeIndex"});
 
         const auto& matrix = joint.inverseBindMatrix;
-        bool        finite = true;
-        for (glm::length_t column = 0; column < 4; ++column)
-            for (glm::length_t row = 0; row < 4; ++row)
-                finite = std::isfinite(matrix[column][row]) && finite;
-        if (!finite)
+        if (!hasFiniteElements(matrix))
             result.diagnostics.push_back({"SKIN_INVERSE_BIND_NONFINITE",
                                           "Inverse-bind matrix elements must be finite.",
                                           location + ".inverseBindMatrix"});
-        else if (matrix[0][3] != 0.0f || matrix[1][3] != 0.0f || matrix[2][3] != 0.0f || matrix[3][3] != 1.0f)
+        else if (!hasAffineBottomRow(matrix))
             result.diagnostics.push_back({"SKIN_INVERSE_BIND_NOT_AFFINE",
                                           "Inverse-bind matrix bottom row must be [0, 0, 0, 1].",
                                           location + ".inverseBindMatrix"});
@@ -88,4 +73,9 @@ GtsSkinBindingValidationResult validateGtsSkinBinding(const GtsSkinBinding& bind
                                           "joints[" + std::to_string(i) + "].skeletonNodeIndex"});
     }
     return result;
+}
+
+bool GtsSkinBindingValidationResult::isValid() const
+{
+    return diagnostics.empty();
 }

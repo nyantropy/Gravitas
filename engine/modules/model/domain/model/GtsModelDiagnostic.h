@@ -13,8 +13,8 @@ enum class GtsModelDiagnosticSeverity
 struct GtsModelDiagnostic
 {
     GtsModelDiagnosticSeverity severity = GtsModelDiagnosticSeverity::Error;
-    std::string code;
-    std::string message;
+    std::string                code;
+    std::string                message;
     // canonical location (e.g. meshes[0].primitives[1]) or importer source location
     std::string location;
 };

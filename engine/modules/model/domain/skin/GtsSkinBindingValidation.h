@@ -17,10 +17,7 @@ struct GtsSkinBindingValidationResult
 {
     std::vector<GtsSkinBindingValidationError> diagnostics;
 
-    bool isValid() const
-    {
-        return diagnostics.empty();
-    }
+    bool isValid() const;
 };
 
 // Checks the stored expectation and binding structure, not remap bounds or mesh data.

@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <map>
 #include <set>
 #include <string>
 #include <utility>
@@ -12,19 +13,131 @@
 #include <vector>
 
 #include "GtsModelAsset.h"
-#include "GtsModelSkinValidation.h"
+#include "GtsSkinBindingValidation.h"
+#include "GtsSkeletonValidation.h"
+#include "GtsSkeletonAsset.h"
+#include "GtsModelValidationMath.h"
+
+using namespace gts::model::validation_detail;
 
 namespace
 {
-    void addError(GtsModelValidationResult& result, std::string code,
-                  std::string message, std::string location)
+    void addError(GtsModelValidationResult& result, std::string code, std::string message, std::string location)
     {
-        result.diagnostics.push_back({GtsModelDiagnosticSeverity::Error,
-                                      std::move(code), std::move(message), std::move(location)});
+        result.diagnostics.push_back(
+            {GtsModelDiagnosticSeverity::Error, std::move(code), std::move(message), std::move(location)});
     }
 
-    template<class Visitor>
-    void visitMaterialImages(const GtsModelMaterial& material, Visitor visitor)
+    template <class Validation>
+    void appendErrors(const Validation& validation, const std::string& location, GtsModelValidationResult& result)
+    {
+        for (const auto& error : validation.diagnostics)
+            result.diagnostics.push_back(
+                {GtsModelDiagnosticSeverity::Error, error.code, error.message, location + "." + error.location});
+    }
+
+    struct InfluenceSet
+    {
+        const GtsVertexAttribute* joints  = nullptr;
+        const GtsVertexAttribute* weights = nullptr;
+    };
+
+    void validatePrimitiveSkin(const GtsModelPrimitive&  primitive,
+                               const GtsSkinBinding&     binding,
+                               const std::string&        location,
+                               GtsModelValidationResult& result)
+    {
+        std::map<uint32_t, InfluenceSet> sets;
+        size_t                           vertexCount = 0;
+        bool                             readable    = true;
+        for (const auto& attribute : primitive.attributes)
+        {
+            if (attribute.semantic == GtsVertexSemantic::Position && attribute.setIndex == 0)
+                if (const auto* values = std::get_if<std::vector<glm::vec3>>(&attribute.values))
+                    vertexCount = values->size();
+            if (attribute.semantic != GtsVertexSemantic::Joints && attribute.semantic != GtsVertexSemantic::Weights)
+                continue;
+            auto& set   = sets[attribute.setIndex];
+            auto& entry = attribute.semantic == GtsVertexSemantic::Joints ? set.joints : set.weights;
+            if (entry)
+                readable = false; // generic validation reports duplicate keys
+            entry = &attribute;
+        }
+        if (sets.empty())
+        {
+            addError(result,
+                     "MODEL_SKIN_INFLUENCES_REQUIRED",
+                     "A bound primitive requires paired Joints/Weights streams.",
+                     location);
+            return;
+        }
+        for (const auto& [index, set] : sets)
+        {
+            if (!set.joints || !set.weights)
+            {
+                addError(result,
+                         "MODEL_SKIN_SET_UNPAIRED",
+                         "Joints and Weights must both exist for set " + std::to_string(index) + ".",
+                         location + ".influences[" + std::to_string(index) + "]");
+                readable = false;
+                continue;
+            }
+            const auto* joints  = std::get_if<std::vector<glm::uvec4>>(&set.joints->values);
+            const auto* weights = std::get_if<std::vector<glm::vec4>>(&set.weights->values);
+            // types/counts belong to generic primitive validation, while we guard access
+            // here without repeating those diagnostics for every node use
+            if (!joints || !weights || joints->size() != vertexCount || weights->size() != vertexCount)
+                readable = false;
+        }
+        if (!readable || vertexCount == 0)
+            return;
+
+        for (size_t vertex = 0; vertex < vertexCount; ++vertex)
+        {
+            double total         = 0;
+            bool   usableWeights = true;
+            for (const auto& [index, set] : sets)
+            {
+                const auto& joints  = std::get<std::vector<glm::uvec4>>(set.joints->values)[vertex];
+                const auto& weights = std::get<std::vector<glm::vec4>>(set.weights->values)[vertex];
+                for (glm::length_t component = 0; component < 4; ++component)
+                {
+                    const auto suffix = "[" + std::to_string(index) + "][" + std::to_string(vertex) + "][" +
+                                        std::to_string(component) + "]";
+                    if (joints[component] >= binding.joints.size())
+                        addError(result,
+                                 "MODEL_SKIN_SLOT_OUT_OF_RANGE",
+                                 "Skin slot " + std::to_string(joints[component]) + " exceeds binding slot count " +
+                                     std::to_string(binding.joints.size()) + ".",
+                                 location + ".Joints" + suffix);
+                    if (!std::isfinite(weights[component]))
+                        usableWeights = false; // generic validation reports nonfinite data
+                    else if (weights[component] < 0)
+                    {
+                        addError(result,
+                                 "MODEL_SKIN_WEIGHT_NEGATIVE",
+                                 "Skin weights must be nonnegative.",
+                                 location + ".Weights" + suffix);
+                        usableWeights = false;
+                    }
+                    total += static_cast<double>(weights[component]);
+                }
+            }
+            if (!usableWeights)
+                continue;
+            const auto vertexLocation = location + ".vertices[" + std::to_string(vertex) + "].skinWeightTotal";
+            if (total <= 0)
+                addError(result, "MODEL_SKIN_WEIGHT_ZERO", "Total skin weight must be positive.", vertexLocation);
+            else if (std::abs(total - 1.0) > GtsModelSkinWeightSumTolerance)
+                addError(result,
+                         "MODEL_SKIN_WEIGHT_SUM",
+                         "Total skin weight across all sets must be within 1e-4 of one; got " + std::to_string(total) +
+                             ".",
+                         vertexLocation);
+        }
+    }
+
+    template <class Visitor> void visitMaterialImages(const GtsModelMaterial& material, Visitor visitor)
     {
         if (material.baseColorImage)
         {
@@ -52,16 +165,20 @@ namespace
         }
     }
 
-    void validateMaterial(const GtsModelMaterial& material, const std::string& location,
-                          GtsModelValidationResult& result)
+    void
+    validateMaterial(const GtsModelMaterial& material, const std::string& location, GtsModelValidationResult& result)
     {
-        visitMaterialImages(material, [&](const GtsModelImageBinding& binding, const char* field)
-        {
-            if (binding.imageIndex == GtsModelImageBinding::InvalidImageIndex)
-            {
-                addError(result, "MODEL_IMAGE_OUT_OF_RANGE", "Image binding requires an initialized image index.", location + "." + field);
-            }
-        });
+        visitMaterialImages(material,
+                            [&](const GtsModelImageBinding& binding, const char* field)
+                            {
+                                if (binding.imageIndex == GtsModelImageBinding::InvalidImageIndex)
+                                {
+                                    addError(result,
+                                             "MODEL_IMAGE_OUT_OF_RANGE",
+                                             "Image binding requires an initialized image index.",
+                                             location + "." + field);
+                                }
+                            });
         const auto checkFactor = [&](float value, float minimum, float maximum, const std::string& field)
         {
             if (!std::isfinite(value))
@@ -70,7 +187,10 @@ namespace
             }
             else if (value < minimum || value > maximum)
             {
-                addError(result, "MODEL_MATERIAL_RANGE", "Material factor is outside its semantic range.", location + "." + field);
+                addError(result,
+                         "MODEL_MATERIAL_RANGE",
+                         "Material factor is outside its semantic range.",
+                         location + "." + field);
             }
         };
         const float maximum = std::numeric_limits<float>::max();
@@ -93,7 +213,8 @@ namespace
         {
         case GtsModelAlphaMode::Opaque:
         case GtsModelAlphaMode::Mask:
-        case GtsModelAlphaMode::Blend: break;
+        case GtsModelAlphaMode::Blend:
+            break;
         default:
             addError(result, "MODEL_ALPHA_MODE_INVALID", "Unknown material alpha mode.", location + ".alphaMode");
         }
@@ -108,36 +229,19 @@ namespace
             case GtsModelTextureChannel::Red:
             case GtsModelTextureChannel::Green:
             case GtsModelTextureChannel::Blue:
-            case GtsModelTextureChannel::Alpha: return;
+            case GtsModelTextureChannel::Alpha:
+                return;
             }
-            addError(result, "MODEL_TEXTURE_CHANNEL_INVALID", "Unknown scalar texture channel.", location + "." + field);
+            addError(
+                result, "MODEL_TEXTURE_CHANNEL_INVALID", "Unknown scalar texture channel.", location + "." + field);
         };
         checkChannel(material.metallicImage, "metallicImage");
         checkChannel(material.roughnessImage, "roughnessImage");
         checkChannel(material.ambientOcclusionImage, "ambientOcclusionImage");
     }
 
-    bool hasCanonicalType(const GtsVertexAttribute& attribute)
-    {
-        switch (attribute.semantic)
-        {
-        case GtsVertexSemantic::Position:
-        case GtsVertexSemantic::Normal:
-            return std::holds_alternative<std::vector<glm::vec3>>(attribute.values);
-        case GtsVertexSemantic::TexCoord:
-            return std::holds_alternative<std::vector<glm::vec2>>(attribute.values);
-        case GtsVertexSemantic::Tangent:
-        case GtsVertexSemantic::Color:
-        case GtsVertexSemantic::Weights:
-            return std::holds_alternative<std::vector<glm::vec4>>(attribute.values);
-        case GtsVertexSemantic::Joints:
-            return std::holds_alternative<std::vector<glm::uvec4>>(attribute.values);
-        }
-        return false;
-    }
-
-    void validatePrimitive(const GtsModelPrimitive& primitive,
-                           const std::string& location, GtsModelValidationResult& result)
+    void
+    validatePrimitive(const GtsModelPrimitive& primitive, const std::string& location, GtsModelValidationResult& result)
     {
         size_t vertexCount = 0;
         for (const GtsVertexAttribute& attribute : primitive.attributes)
@@ -153,41 +257,70 @@ namespace
         }
         if (vertexCount == 0)
         {
-            addError(result, "MODEL_POSITION_REQUIRED", "A primitive requires nonempty Position[0] vec3 data.", location);
+            addError(
+                result, "MODEL_POSITION_REQUIRED", "A primitive requires nonempty Position[0] vec3 data.", location);
         }
 
         std::set<std::pair<GtsVertexSemantic, uint32_t>> keys;
         for (size_t i = 0; i < primitive.attributes.size(); ++i)
         {
-            const GtsVertexAttribute& attribute = primitive.attributes[i];
-            const std::string attributeLocation = location + ".attributes[" + std::to_string(i) + "]";
+            const GtsVertexAttribute& attribute         = primitive.attributes[i];
+            const std::string         attributeLocation = location + ".attributes[" + std::to_string(i) + "]";
             if (!keys.emplace(attribute.semantic, attribute.setIndex).second)
             {
-                addError(result, "MODEL_ATTRIBUTE_DUPLICATE", "Semantic and set index must be unique.", attributeLocation);
+                addError(
+                    result, "MODEL_ATTRIBUTE_DUPLICATE", "Semantic and set index must be unique.", attributeLocation);
             }
-            if (!hasCanonicalType(attribute))
+            bool canonicalType = false;
+            switch (attribute.semantic)
             {
-                addError(result, "MODEL_ATTRIBUTE_TYPE", "Attribute does not have its semantic's canonical type.", attributeLocation);
+            case GtsVertexSemantic::Position:
+            case GtsVertexSemantic::Normal:
+                canonicalType = std::holds_alternative<std::vector<glm::vec3>>(attribute.values);
+                break;
+            case GtsVertexSemantic::TexCoord:
+                canonicalType = std::holds_alternative<std::vector<glm::vec2>>(attribute.values);
+                break;
+            case GtsVertexSemantic::Tangent:
+            case GtsVertexSemantic::Color:
+            case GtsVertexSemantic::Weights:
+                canonicalType = std::holds_alternative<std::vector<glm::vec4>>(attribute.values);
+                break;
+            case GtsVertexSemantic::Joints:
+                canonicalType = std::holds_alternative<std::vector<glm::uvec4>>(attribute.values);
+                break;
+            }
+            if (!canonicalType)
+            {
+                addError(result,
+                         "MODEL_ATTRIBUTE_TYPE",
+                         "Attribute does not have its semantic's canonical type.",
+                         attributeLocation);
                 continue;
             }
-            std::visit([&](const auto& values)
-            {
-                if (values.empty() || values.size() != vertexCount)
+            std::visit(
+                [&](const auto& values)
                 {
-                    addError(result, "MODEL_ATTRIBUTE_COUNT", "Present streams must be nonempty and match Position[0].", attributeLocation);
-                }
-                for (const auto& value : values)
-                {
-                    for (glm::length_t component = 0; component < value.length(); ++component)
+                    if (values.empty() || values.size() != vertexCount)
                     {
-                        if (!std::isfinite(value[component]))
+                        addError(result,
+                                 "MODEL_ATTRIBUTE_COUNT",
+                                 "Present streams must be nonempty and match Position[0].",
+                                 attributeLocation);
+                    }
+                    for (const auto& value : values)
+                    {
+                        if (!hasFiniteComponents(value))
                         {
-                            addError(result, "MODEL_ATTRIBUTE_NONFINITE", "Attribute contains a nonfinite value.", attributeLocation);
+                            addError(result,
+                                     "MODEL_ATTRIBUTE_NONFINITE",
+                                     "Attribute contains a nonfinite value.",
+                                     attributeLocation);
                             return;
                         }
                     }
-                }
-            }, attribute.values);
+                },
+                attribute.values);
         }
 
         for (uint32_t index : primitive.indices)
@@ -200,22 +333,28 @@ namespace
         }
 
         const size_t elementCount = primitive.indices.empty() ? vertexCount : primitive.indices.size();
-        size_t groupSize = 1;
+        size_t       groupSize    = 1;
         switch (primitive.topology)
         {
-        case GtsModelPrimitiveTopology::Points: break;
-        case GtsModelPrimitiveTopology::Lines: groupSize = 2; break;
-        case GtsModelPrimitiveTopology::Triangles: groupSize = 3; break;
+        case GtsModelPrimitiveTopology::Points:
+            break;
+        case GtsModelPrimitiveTopology::Lines:
+            groupSize = 2;
+            break;
+        case GtsModelPrimitiveTopology::Triangles:
+            groupSize = 3;
+            break;
         default:
             addError(result, "MODEL_TOPOLOGY_INVALID", "Unknown primitive topology.", location);
             return;
         }
         if (elementCount % groupSize != 0)
         {
-            addError(result, "MODEL_TOPOLOGY_COUNT", "Element count does not form complete primitive groups.", location);
+            addError(
+                result, "MODEL_TOPOLOGY_COUNT", "Element count does not form complete primitive groups.", location);
         }
     }
-}
+} // namespace
 
 GtsModelValidationResult validateGtsModelPrimitive(const GtsModelPrimitive& primitive)
 {
@@ -229,13 +368,14 @@ GtsModelValidationResult validateGtsModelAsset(const GtsModelAsset& asset)
     GtsModelValidationResult result;
     for (size_t i = 0; i < asset.images.size(); ++i)
     {
-        const auto& source = asset.images[i].source;
+        const auto&       source   = asset.images[i].source;
         const std::string location = "images[" + std::to_string(i) + "]";
         if (const auto* path = std::get_if<std::filesystem::path>(&source))
         {
             if (path->empty() || !path->is_absolute())
             {
-                addError(result, "MODEL_IMAGE_PATH_INVALID", "External image requires an absolute source path.", location);
+                addError(
+                    result, "MODEL_IMAGE_PATH_INVALID", "External image requires an absolute source path.", location);
             }
         }
         else if (const auto* embedded = std::get_if<GtsModelEmbeddedImage>(&source))
@@ -253,16 +393,20 @@ GtsModelValidationResult validateGtsModelAsset(const GtsModelAsset& asset)
     for (size_t i = 0; i < asset.materials.size(); ++i)
     {
         const GtsModelMaterial& material = asset.materials[i];
-        const std::string location = "materials[" + std::to_string(i) + "]";
+        const std::string       location = "materials[" + std::to_string(i) + "]";
         validateMaterial(material, location, result);
-        visitMaterialImages(material, [&](const GtsModelImageBinding& binding, const char* field)
-        {
-            if (binding.imageIndex != GtsModelImageBinding::InvalidImageIndex
-                && binding.imageIndex >= asset.images.size())
-            {
-                addError(result, "MODEL_IMAGE_OUT_OF_RANGE", "Binding must reference a model image.", location + "." + field);
-            }
-        });
+        visitMaterialImages(material,
+                            [&](const GtsModelImageBinding& binding, const char* field)
+                            {
+                                if (binding.imageIndex != GtsModelImageBinding::InvalidImageIndex &&
+                                    binding.imageIndex >= asset.images.size())
+                                {
+                                    addError(result,
+                                             "MODEL_IMAGE_OUT_OF_RANGE",
+                                             "Binding must reference a model image.",
+                                             location + "." + field);
+                                }
+                            });
     }
     for (size_t meshIndex = 0; meshIndex < asset.meshes.size(); ++meshIndex)
     {
@@ -270,53 +414,151 @@ GtsModelValidationResult validateGtsModelAsset(const GtsModelAsset& asset)
         for (size_t primitiveIndex = 0; primitiveIndex < mesh.primitives.size(); ++primitiveIndex)
         {
             const GtsModelPrimitive& primitive = mesh.primitives[primitiveIndex];
-            const std::string location = "meshes[" + std::to_string(meshIndex)
-                + "].primitives[" + std::to_string(primitiveIndex) + "]";
+            const std::string        location =
+                "meshes[" + std::to_string(meshIndex) + "].primitives[" + std::to_string(primitiveIndex) + "]";
             validatePrimitive(primitive, location, result);
             if (primitive.materialIndex && *primitive.materialIndex >= asset.materials.size())
             {
-                addError(result, "MODEL_MATERIAL_OUT_OF_RANGE", "Material index does not reference a model material.", location);
+                addError(result,
+                         "MODEL_MATERIAL_OUT_OF_RANGE",
+                         "Material index does not reference a model material.",
+                         location);
             }
             else if (primitive.materialIndex)
             {
                 visitMaterialImages(asset.materials[*primitive.materialIndex],
-                    [&](const GtsModelImageBinding& binding, const char* field)
-                {
-                    const bool hasTexCoords = std::any_of(primitive.attributes.begin(), primitive.attributes.end(),
-                        [&](const GtsVertexAttribute& attribute)
-                    {
-                        return attribute.semantic == GtsVertexSemantic::TexCoord && attribute.setIndex == binding.texCoordSet;
-                    });
-                    if (!hasTexCoords)
-                    {
-                        addError(result, "MODEL_TEXCOORD_REQUIRED", "Material image binding requires TexCoord["
-                            + std::to_string(binding.texCoordSet) + "] on this primitive.", location + ".material." + field);
-                    }
-                });
+                                    [&](const GtsModelImageBinding& binding, const char* field)
+                                    {
+                                        const bool hasTexCoords =
+                                            std::any_of(primitive.attributes.begin(),
+                                                        primitive.attributes.end(),
+                                                        [&](const GtsVertexAttribute& attribute)
+                                                        {
+                                                            return attribute.semantic == GtsVertexSemantic::TexCoord &&
+                                                                   attribute.setIndex == binding.texCoordSet;
+                                                        });
+                                        if (!hasTexCoords)
+                                        {
+                                            addError(result,
+                                                     "MODEL_TEXCOORD_REQUIRED",
+                                                     "Material image binding requires TexCoord[" +
+                                                         std::to_string(binding.texCoordSet) + "] on this primitive.",
+                                                     location + ".material." + field);
+                                        }
+                                    });
             }
         }
     }
 
-    gtsModelValidationDetail::validateSkinAssociations(asset, result);
+    // internal phase of validateGtsModelAsset; generic primitive validation runs first
+    std::vector<bool> validUses(asset.skeletonUses.size(), false);
+    for (size_t i = 0; i < asset.skeletonUses.size(); ++i)
+    {
+        const auto& use      = asset.skeletonUses[i];
+        const auto  location = "skeletonUses[" + std::to_string(i) + "].skeleton";
+        if (!use.skeleton)
+        {
+            addError(result, "MODEL_SKELETON_REQUIRED", "Skeleton use requires a definition.", location);
+            continue;
+        }
+        const auto validation = validateGtsSkeletonAsset(*use.skeleton);
+        validUses[i]          = validation.isValid();
+        appendErrors(validation, location, result);
+        if (use.modelNodeIndices.empty())
+            continue;
+
+        const auto mappingLocation = "skeletonUses[" + std::to_string(i) + "].modelNodeIndices";
+        if (use.modelNodeIndices.size() != use.skeleton->nodes.size())
+            addError(result,
+                     "MODEL_SKELETON_NODE_COUNT",
+                     "Correspondence must cover every evaluation node.",
+                     mappingLocation);
+        std::set<uint32_t> seen;
+        for (size_t j = 0; j < use.modelNodeIndices.size(); ++j)
+        {
+            const auto index = use.modelNodeIndices[j];
+            const auto entry = mappingLocation + "[" + std::to_string(j) + "]";
+            if (index >= asset.nodes.size())
+                addError(result, "MODEL_SKELETON_NODE_RANGE", "Correspondence must reference a model node.", entry);
+            if (!seen.insert(index).second)
+                addError(result,
+                         "MODEL_SKELETON_NODE_DUPLICATE",
+                         "Evaluation nodes must map to distinct model nodes within a use.",
+                         entry);
+            if (j >= use.skeleton->nodes.size() || !use.skeleton->nodes[j].parentIndex)
+                continue;
+            const auto parent = *use.skeleton->nodes[j].parentIndex;
+            if (parent >= use.modelNodeIndices.size() || use.modelNodeIndices[parent] >= asset.nodes.size())
+                continue;
+            const auto& children = asset.nodes[use.modelNodeIndices[parent]].children;
+            if (std::find(children.begin(), children.end(), index) == children.end())
+                addError(result,
+                         "MODEL_SKELETON_NODE_HIERARCHY",
+                         "Mapped evaluation parent must also be the model parent.",
+                         entry);
+        }
+    }
+    for (size_t i = 0; i < asset.skinBindings.size(); ++i)
+    {
+        const auto& association = asset.skinBindings[i];
+        const auto  location    = "skinBindings[" + std::to_string(i) + "]";
+        const auto  useIndex    = association.skeletonUseIndex;
+        if (useIndex == GtsModelSkinBinding::InvalidSkeletonUseIndex || useIndex >= asset.skeletonUses.size())
+            addError(result,
+                     "MODEL_SKELETON_USE_OUT_OF_RANGE",
+                     "Binding must select a model skeleton use.",
+                     location + ".skeletonUseIndex");
+
+        if (useIndex < validUses.size() && validUses[useIndex])
+        {
+            const auto validation = validateGtsSkinBinding(association.binding, *asset.skeletonUses[useIndex].skeleton);
+            appendErrors(validation, location + ".skeletonUses[" + std::to_string(useIndex) + "].binding", result);
+        }
+        else
+            appendErrors(validateGtsSkinBinding(association.binding), location + ".binding", result);
+    }
+    for (size_t i = 0; i < asset.nodes.size(); ++i)
+    {
+        const auto& node = asset.nodes[i];
+        if (!node.skinBindingIndex)
+            continue;
+        const auto location = "nodes[" + std::to_string(i) + "]";
+        if (!node.meshIndex)
+            addError(result,
+                     "MODEL_SKIN_MESH_REQUIRED",
+                     "A node selecting a skin binding must also select a mesh.",
+                     location);
+        if (*node.skinBindingIndex >= asset.skinBindings.size())
+        {
+            addError(result,
+                     "MODEL_SKIN_BINDING_OUT_OF_RANGE",
+                     "Node must select a model skin binding.",
+                     location + ".skinBindingIndex");
+            continue;
+        }
+        if (!node.meshIndex || *node.meshIndex >= asset.meshes.size())
+            continue; // generic model validation reports invalid mesh references
+        const auto& mesh        = asset.meshes[*node.meshIndex];
+        const auto& association = asset.skinBindings[*node.skinBindingIndex];
+        for (size_t primitive = 0; primitive < mesh.primitives.size(); ++primitive)
+            validatePrimitiveSkin(mesh.primitives[primitive],
+                                  association.binding,
+                                  location + ".meshes[" + std::to_string(*node.meshIndex) + "].primitives[" +
+                                      std::to_string(primitive) + "].skinBindings[" +
+                                      std::to_string(*node.skinBindingIndex) + "]",
+                                  result);
+    }
 
     std::vector<size_t> parentCounts(asset.nodes.size(), 0);
     for (size_t nodeIndex = 0; nodeIndex < asset.nodes.size(); ++nodeIndex)
     {
-        const GtsModelNode& node = asset.nodes[nodeIndex];
-        const std::string location = "nodes[" + std::to_string(nodeIndex) + "]";
+        const GtsModelNode& node     = asset.nodes[nodeIndex];
+        const std::string   location = "nodes[" + std::to_string(nodeIndex) + "]";
         if (node.meshIndex && *node.meshIndex >= asset.meshes.size())
         {
             addError(result, "MODEL_MESH_OUT_OF_RANGE", "Mesh index does not reference a model mesh.", location);
         }
-        bool finiteTransform = true;
-        for (glm::length_t column = 0; column < 4; ++column)
-        {
-            for (glm::length_t row = 0; row < 4; ++row)
-            {
-                finiteTransform = std::isfinite(node.localTransform[column][row]) && finiteTransform;
-            }
-        }
-        if (!finiteTransform)
+        if (!hasFiniteElements(node.localTransform))
         {
             addError(result, "MODEL_TRANSFORM_NONFINITE", "Local transform contains a nonfinite value.", location);
         }
@@ -329,12 +571,15 @@ GtsModelValidationResult validateGtsModelAsset(const GtsModelAsset& asset)
             }
             if (++parentCounts[child] > 1)
             {
-                addError(result, "MODEL_NODE_MULTIPLE_PARENTS", "A node must have only one incoming child reference.", location);
+                addError(result,
+                         "MODEL_NODE_MULTIPLE_PARENTS",
+                         "A node must have only one incoming child reference.",
+                         location);
             }
         }
     }
 
-    std::vector<bool> roots(asset.nodes.size(), false);
+    std::vector<bool>     roots(asset.nodes.size(), false);
     std::vector<uint32_t> pending;
     for (uint32_t root : asset.rootNodes)
     {
@@ -378,7 +623,9 @@ GtsModelValidationResult validateGtsModelAsset(const GtsModelAsset& asset)
     {
         if (!reached[nodeIndex])
         {
-            addError(result, "MODEL_NODE_UNREACHABLE", "Node is unreachable from roots (missing root or hierarchy cycle).",
+            addError(result,
+                     "MODEL_NODE_UNREACHABLE",
+                     "Node is unreachable from roots (missing root or hierarchy cycle).",
                      "nodes[" + std::to_string(nodeIndex) + "]");
         }
     }
@@ -389,5 +636,18 @@ GtsModelValidationResult validateGtsModelMaterial(const GtsModelMaterial& materi
 {
     GtsModelValidationResult result;
     validateMaterial(material, "material", result);
+    return result;
+}
+
+bool GtsModelValidationResult::isValid() const
+{
+    return diagnostics.empty();
+}
+
+GtsModelValidationResult validateGtsModelPrimitiveSkin(const GtsModelPrimitive& primitive,
+                                                       const GtsSkinBinding&    binding)
+{
+    auto result = validateGtsModelPrimitive(primitive);
+    validatePrimitiveSkin(primitive, binding, "primitive", result);
     return result;
 }

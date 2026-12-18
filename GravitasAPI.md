@@ -88,6 +88,8 @@ GPU state, resource caches or engine command consumers.
 | Collision observations | `gravitas_physics_contracts` | `IGtsPhysicsModule.h`, `CollisionEvent.h`, `ScenePhysics.h` |
 | Collision feature installation | `gravitas_physics` | `PhysicsSceneFeature.h`, `PhysicsBodyComponent.h`, `SphereColliderComponent.h` |
 | Model requests, world occurrences and animation | `gravitas_model_frontend` | `GtsModels.h`, `ModelInstanceComponent.h`, `GtsModelHandle.h`, `GtsModelClipReference.h` |
+| Model request/result values | `gravitas_model_contracts` | `GtsModelRequest.h`, `GtsModelRequestResult.h`, `GtsModelHandle.h`, `GtsModelClipReference.h` |
+| Canonical CPU model data and validation | `gravitas_model_domain`, `gravitas_skeleton_assets`, `gravitas_skin_assets`, `gravitas_animation_assets` | `GtsModelAsset.h`, `GtsModelValidation.h`, skeleton/skin/animation asset and validation headers |
 | CPU material authoring | `gravitas_material_frontend` | `MaterialRuntime.h`, `MaterialReferenceHelpers.h`, `MaterialReferenceComponent.h` |
 | Rendering scene authoring | `gravitas_rendering` | `RendererSceneFeature.h`, camera/mesh/light/particle descriptors, `UiSystem.h`, `UiComposition.h`, `UiWidget.h` |
 | Rendering frame observations | `gravitas_rendering_controller_contracts` | `RenderingControllerContext.h` |
@@ -105,7 +107,7 @@ GPU state, resource caches or engine command consumers.
 | Shared asset values / offline cooking | `gravitas_asset_contracts`, `gravitas_cooked_assets`, `gravitas_asset_cooking`, executable `assetc` | `GtsStaticVertex.h`, `AssetTypes.h`, `AssetSerializers.h`, `TextureCooker.h`; cooker CLI below |
 
 `gravitas_model_frontend` composes lower model targets, including world creation,
-instances and controller contracts; prefer it for application model integration.
+instances and public request/result contracts; prefer it for application model integration.
 Link the narrow target when only values, authoring or observations are needed.
 Do not obtain a missing header by exporting a source parent or linking an entire
 runtime/tools implementation. Application code consumes the owning public
@@ -497,6 +499,13 @@ geometry, hierarchy, skeletons, skin bindings and animations; do not assume a
 static cooked definition satisfies an animated request. `GtsModelRequestResult`
 exposes `succeeded()`, immutable `handle()` and `diagnostics()`.
 
+`gravitas_model_contracts` owns the compiled request/result and clip-reference
+operations; `gravitas_model_frontend` includes it transitively. Its capability
+predicate requires every requested flag and permits additional available features.
+`handle()` and `diagnostics()` borrow their owning result; copy a handle to retain its resource.
+The engine's model registry/realization context is private. Applications request
+models and create occurrences through `GtsModels.h` without accessing those services.
+
 The handle is a shared immutable `GtsModelResource`. Instance creation returns a
 `unique_ptr<GtsModelInstance>` plus diagnostics. `ModelInstanceComponent` uses
 shared ownership to keep the mutable occurrence stable across ECS component copies;
@@ -517,6 +526,22 @@ materials and static/skinned occurrence state. The application neither builds
 skin palettes nor uploads bone matrices. Material overrides are per slot or
 model-wide and must belong to the same live material runtime; teardown invalidates
 associations even if a shared instance object survives. Rebinding is explicit.
+
+Canonical authoring/import values live in `GtsModelAsset.h`, `GtsVertexAttribute.h`,
+`GtsSkeletonAsset.h`, `GtsSkinBinding.h` and `GtsAnimationClipAsset.h`. Validators
+never repair or mutate those values. `GtsModelValidation.h` provides primitive,
+material, complete-asset and bound-primitive skin checks; the former
+`GtsModelSkinValidation.h` declarations are consolidated there. Diagnostics retain
+deterministic traversal order, field locations and existing tolerances. Validation
+results report validity through an empty diagnostic list.
+
+Skeleton compatibility owns a structural snapshot of ordered node IDs, parents
+and exact stored transforms. Names are ignored; quaternion signs and TRS/matrix
+alternatives remain significant. `nodes()` and a compatibility result's accessors
+return borrowed const views. Invalid compatibility descriptors never match.
+Model skin associations select a skeleton occurrence explicitly; animation tracks use
+evaluation-node indices in their target compatibility contract. Finite-value,
+affine-matrix and unit-quaternion checks are shared private implementation details.
 
 ## Physics contacts
 

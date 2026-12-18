@@ -11,18 +11,12 @@
 #include "GtsSkeletonAsset.h"
 #include "GtsSkeletonCompatibility.h"
 
+#include "GtsModelValidationMath.h"
+
+using namespace gts::model::validation_detail;
+
 namespace
 {
-    template <class T> bool isFinite(const T& value)
-    {
-        for (glm::length_t i = 0; i < value.length(); ++i)
-        {
-            if (!std::isfinite(value[i]))
-                return false;
-        }
-        return true;
-    }
-
     template <class Node> GtsSkeletonValidationResult validateNodes(const std::vector<Node>& nodes)
     {
         GtsSkeletonValidationResult result;
@@ -59,39 +53,29 @@ namespace
 
             if (const auto* trs = std::get_if<GtsSkeletonTrs>(&node.defaultLocalTransform))
             {
-                if (!isFinite(trs->translation))
+                if (!hasFiniteComponents(trs->translation))
                     error("SKELETON_TRANSLATION_NONFINITE",
                           "Translation must be finite.",
                           "defaultLocalTransform.translation");
-                if (!isFinite(trs->rotation))
+                if (!hasFiniteComponents(trs->rotation))
                     error("SKELETON_ROTATION_NONFINITE", "Rotation must be finite.", "defaultLocalTransform.rotation");
                 else
                 {
-                    double squaredLength = 0.0;
-                    for (glm::length_t c = 0; c < trs->rotation.length(); ++c)
-                    {
-                        const double component = trs->rotation[c];
-                        squaredLength += component * component;
-                    }
                     // matches the existing canonical import acceptance threshold;
                     // this is validity tolerance, never approximate compatibility
-                    if (std::abs(squaredLength - 1.0) > 0.0001)
+                    if (!hasUnitQuaternionMagnitude(trs->rotation))
                         error("SKELETON_ROTATION_NOT_UNIT",
                               "Rotation must have unit magnitude (squared-length tolerance 1e-4).",
                               "defaultLocalTransform.rotation");
                 }
-                if (!isFinite(trs->scale))
+                if (!hasFiniteComponents(trs->scale))
                     error("SKELETON_SCALE_NONFINITE", "Scale must be finite.", "defaultLocalTransform.scale");
             }
             else if (const auto* matrix = std::get_if<glm::mat4>(&node.defaultLocalTransform))
             {
-                bool finite = true;
-                for (glm::length_t column = 0; column < 4; ++column)
-                    finite = isFinite((*matrix)[column]) && finite;
-                if (!finite)
+                if (!hasFiniteElements(*matrix))
                     error("SKELETON_MATRIX_NONFINITE", "Matrix elements must be finite.", "defaultLocalTransform");
-                else if ((*matrix)[0][3] != 0.0f || (*matrix)[1][3] != 0.0f || (*matrix)[2][3] != 0.0f ||
-                         (*matrix)[3][3] != 1.0f)
+                else if (!hasAffineBottomRow(*matrix))
                     error("SKELETON_MATRIX_NOT_AFFINE",
                           "Matrix bottom row must be [0, 0, 0, 1].",
                           "defaultLocalTransform");
@@ -114,4 +98,9 @@ GtsSkeletonValidationResult validateGtsSkeletonAsset(const GtsSkeletonAsset& ske
 GtsSkeletonValidationResult validateGtsSkeletonCompatibility(const GtsSkeletonCompatibility& compatibility)
 {
     return validateNodes(compatibility.nodes());
+}
+
+bool GtsSkeletonValidationResult::isValid() const
+{
+    return diagnostics.empty();
 }

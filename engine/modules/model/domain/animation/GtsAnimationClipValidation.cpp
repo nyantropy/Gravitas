@@ -10,67 +10,46 @@
 #include "GtsSkeletonAsset.h"
 #include "GtsSkeletonValidation.h"
 
+#include "GtsModelValidationMath.h"
+
+using namespace gts::model::validation_detail;
+
 namespace
 {
-    template <class T> bool isFinite(const T& value)
+    void
+    validateAnimationKey(const glm::vec3& value, const std::string& location, GtsAnimationClipValidationResult& result)
     {
-        for (glm::length_t i = 0; i < value.length(); ++i)
-            if (!std::isfinite(value[i]))
-                return false;
-        return true;
-    }
-
-    void validateValue(const glm::vec3& value, const std::string& location, GtsAnimationClipValidationResult& result)
-    {
-        if (!isFinite(value))
+        if (!hasFiniteComponents(value))
             result.diagnostics.push_back({"ANIMATION_VALUE_NONFINITE", "Key value must be finite.", location});
     }
 
-    void validateValue(const glm::quat& value, const std::string& location, GtsAnimationClipValidationResult& result)
+    void
+    validateAnimationKey(const glm::quat& value, const std::string& location, GtsAnimationClipValidationResult& result)
     {
-        if (!isFinite(value))
+        if (!hasFiniteComponents(value))
         {
             result.diagnostics.push_back({"ANIMATION_VALUE_NONFINITE", "Rotation key must be finite.", location});
             return;
         }
-        double squaredLength = 0.0;
-        for (glm::length_t i = 0; i < value.length(); ++i)
-        {
-            const double component = value[i];
-            squaredLength += component * component;
-        }
         // same validity threshold as skeleton defaults; never normalize or change signs
-        if (std::abs(squaredLength - 1.0) > 0.0001)
+        if (!hasUnitQuaternionMagnitude(value))
             result.diagnostics.push_back({"ANIMATION_ROTATION_NOT_UNIT",
                                           "Rotation key must have unit magnitude (squared-length tolerance 1e-4).",
                                           location});
     }
 
     template <class Key>
-    void validateCubicKey(const Key& key, const std::string& location, GtsAnimationClipValidationResult& result)
+    void validateAnimationKey(const Key& key, const std::string& location, GtsAnimationClipValidationResult& result)
     {
-        if (!isFinite(key.inTangent))
+        if (!hasFiniteComponents(key.inTangent))
             result.diagnostics.push_back(
                 {"ANIMATION_TANGENT_NONFINITE", "Incoming derivative must be finite.", location + ".inTangent"});
-        validateValue(key.value, location + ".value", result);
-        if (!isFinite(key.outTangent))
+        validateAnimationKey(key.value, location + ".value", result);
+        if (!hasFiniteComponents(key.outTangent))
             result.diagnostics.push_back(
                 {"ANIMATION_TANGENT_NONFINITE", "Outgoing derivative must be finite.", location + ".outTangent"});
     }
 
-    void validateValue(const GtsAnimationCubicVec3Key&   key,
-                       const std::string&                location,
-                       GtsAnimationClipValidationResult& result)
-    {
-        validateCubicKey(key, location, result);
-    }
-
-    void validateValue(const GtsAnimationCubicRotationKey& key,
-                       const std::string&                  location,
-                       GtsAnimationClipValidationResult&   result)
-    {
-        validateCubicKey(key, location, result);
-    }
 } // namespace
 
 GtsAnimationClipValidationResult validateGtsAnimationClip(const GtsAnimationClipAsset& clip)
@@ -174,7 +153,7 @@ GtsAnimationClipValidationResult validateGtsAnimationClip(const GtsAnimationClip
                 if (values.size() != track.timesSeconds.size())
                     error("ANIMATION_KEY_COUNT", "Each key time requires exactly one value or cubic triple.", "values");
                 for (size_t k = 0; k < values.size(); ++k)
-                    validateValue(values[k], location + ".values[" + std::to_string(k) + "]", result);
+                    validateAnimationKey(values[k], location + ".values[" + std::to_string(k) + "]", result);
             },
             track.values);
     }
@@ -210,4 +189,9 @@ GtsAnimationClipValidationResult validateGtsAnimationClip(const GtsAnimationClip
                                           location});
     }
     return result;
+}
+
+bool GtsAnimationClipValidationResult::isValid() const
+{
+    return diagnostics.empty();
 }

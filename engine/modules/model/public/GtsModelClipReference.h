@@ -8,19 +8,13 @@ class GtsModelResource;
 class GtsModelClipReference
 {
     public:
-    uint32_t index() const
-    {
-        return clipIndex;
-    }
-    const GtsModelResource* model() const
-    {
-        return owner;
-    }
-    bool operator==(const GtsModelClipReference&) const = default;
+    uint32_t                index() const;
+    const GtsModelResource* model() const;
+    bool                    operator==(const GtsModelClipReference&) const = default;
 
     private:
     friend class GtsModelResource;
-    GtsModelClipReference(const GtsModelResource* owner, uint32_t index) : owner(owner), clipIndex(index) {}
+    GtsModelClipReference(const GtsModelResource* owner, uint32_t index);
     const GtsModelResource* owner;
     uint32_t                clipIndex;
 };
@@ -29,8 +23,5 @@ struct GtsModelClipLookupResult
 {
     std::optional<GtsModelClipReference> reference;
     std::vector<GtsModelDiagnostic>      diagnostics;
-    bool                                 succeeded() const
-    {
-        return reference.has_value();
-    }
+    bool                                 succeeded() const;
 };

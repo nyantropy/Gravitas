@@ -78,3 +78,28 @@ bool isGtsSkeletonCompatible(const GtsSkeletonAsset& skeleton, const GtsSkeleton
     const auto derived = makeGtsSkeletonCompatibility(skeleton);
     return derived.succeeded() && areGtsSkeletonCompatibilitiesEqual(*derived.compatibility(), expected);
 }
+
+const std::vector<GtsSkeletonCompatibilityNode>& GtsSkeletonCompatibility::nodes() const
+{
+    return nodeContracts;
+}
+
+bool GtsSkeletonCompatibilityResult::succeeded() const
+{
+    return value.has_value();
+}
+
+const GtsSkeletonCompatibility* GtsSkeletonCompatibilityResult::compatibility() const
+{
+    return value ? &*value : nullptr;
+}
+
+const std::vector<GtsSkeletonValidationError>& GtsSkeletonCompatibilityResult::diagnostics() const
+{
+    return validation.diagnostics;
+}
+
+GtsSkeletonCompatibility::GtsSkeletonCompatibility(std::vector<GtsSkeletonCompatibilityNode> nodes)
+    : nodeContracts(std::move(nodes))
+{
+}
