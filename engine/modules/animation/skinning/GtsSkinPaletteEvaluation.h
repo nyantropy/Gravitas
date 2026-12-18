@@ -2,7 +2,6 @@
 
 #include <optional>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "GtsSkinPalette.h"
@@ -21,27 +20,15 @@ struct GtsSkinPaletteEvaluationError
 class GtsSkinPaletteEvaluationResult
 {
     public:
-    bool succeeded() const
-    {
-        return evaluatedPalette.has_value();
-    }
-    const GtsSkinPalette* palette() const
-    {
-        return evaluatedPalette ? &*evaluatedPalette : nullptr;
-    }
-    const std::vector<GtsSkinPaletteEvaluationError>& diagnostics() const
-    {
-        return errors;
-    }
+    bool                                              succeeded() const;
+    const GtsSkinPalette*                             palette() const;
+    const std::vector<GtsSkinPaletteEvaluationError>& diagnostics() const;
 
     private:
     friend GtsSkinPaletteEvaluationResult
     evaluateGtsSkinPalette(const GtsSkeletonPose&, const GtsSkinBinding&, const GtsSkeletonAsset&);
     GtsSkinPaletteEvaluationResult(std::optional<GtsSkinPalette>              palette,
-                                   std::vector<GtsSkinPaletteEvaluationError> diagnostics)
-        : evaluatedPalette(std::move(palette)), errors(std::move(diagnostics))
-    {
-    }
+                                   std::vector<GtsSkinPaletteEvaluationError> diagnostics);
     std::optional<GtsSkinPalette>              evaluatedPalette;
     std::vector<GtsSkinPaletteEvaluationError> errors;
 };

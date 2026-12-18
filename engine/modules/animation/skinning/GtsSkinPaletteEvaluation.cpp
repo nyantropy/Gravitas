@@ -1,11 +1,16 @@
 #include "GtsSkinPaletteEvaluation.h"
 
-#include <cmath>
+#include <cstddef>
+#include <utility>
+
+#include "GtsModelValidationMath.h"
 
 #include "GtsSkeletonPose.h"
 #include "GtsSkeletonPoseValidation.h"
 #include "GtsSkinBinding.h"
 #include "GtsSkinBindingValidation.h"
+
+using gts::model::validation_detail::hasFiniteElements;
 
 GtsSkinPaletteEvaluationResult
 evaluateGtsSkinPalette(const GtsSkeletonPose& pose, const GtsSkinBinding& binding, const GtsSkeletonAsset& skeleton)
@@ -24,15 +29,34 @@ evaluateGtsSkinPalette(const GtsSkeletonPose& pose, const GtsSkinBinding& bindin
     {
         const auto&     joint  = binding.joints[slot];
         const glm::mat4 matrix = pose.modelTransforms[joint.skeletonNodeIndex] * joint.inverseBindMatrix;
-        for (glm::length_t c = 0; c < 4; ++c)
-            for (glm::length_t r = 0; r < 4; ++r)
-                if (!std::isfinite(matrix[c][r]))
-                    return {std::nullopt,
-                            {{"SKIN_PALETTE_NONFINITE",
-                              "Palette multiplication exceeded finite matrix storage.",
-                              "slots[" + std::to_string(slot) + "].skeletonNodes[" +
-                                  std::to_string(joint.skeletonNodeIndex) + "]"}}};
+        if (!hasFiniteElements(matrix))
+            return {std::nullopt,
+                    {{"SKIN_PALETTE_NONFINITE",
+                      "Palette multiplication exceeded finite matrix storage.",
+                      "slots[" + std::to_string(slot) + "].skeletonNodes[" + std::to_string(joint.skeletonNodeIndex) +
+                          "]"}}};
         palette.matrices.push_back(matrix);
     }
     return {std::move(palette), {}};
+}
+
+bool GtsSkinPaletteEvaluationResult::succeeded() const
+{
+    return evaluatedPalette.has_value();
+}
+
+const GtsSkinPalette* GtsSkinPaletteEvaluationResult::palette() const
+{
+    return evaluatedPalette ? &*evaluatedPalette : nullptr;
+}
+
+const std::vector<GtsSkinPaletteEvaluationError>& GtsSkinPaletteEvaluationResult::diagnostics() const
+{
+    return errors;
+}
+
+GtsSkinPaletteEvaluationResult::GtsSkinPaletteEvaluationResult(std::optional<GtsSkinPalette>              palette,
+                                                               std::vector<GtsSkinPaletteEvaluationError> diagnostics)
+    : evaluatedPalette(std::move(palette)), errors(std::move(diagnostics))
+{
 }

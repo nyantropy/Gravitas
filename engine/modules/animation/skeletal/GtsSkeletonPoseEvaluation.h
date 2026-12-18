@@ -2,7 +2,6 @@
 
 #include <optional>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "GtsSkeletonPose.h"
@@ -20,28 +19,16 @@ struct GtsSkeletonPoseEvaluationError
 class GtsSkeletonPoseEvaluationResult
 {
     public:
-    bool succeeded() const
-    {
-        return evaluatedPose.has_value();
-    }
-    const GtsSkeletonPose* pose() const
-    {
-        return evaluatedPose ? &*evaluatedPose : nullptr;
-    }
-    const std::vector<GtsSkeletonPoseEvaluationError>& diagnostics() const
-    {
-        return errors;
-    }
+    bool                                               succeeded() const;
+    const GtsSkeletonPose*                             pose() const;
+    const std::vector<GtsSkeletonPoseEvaluationError>& diagnostics() const;
 
     private:
     friend GtsSkeletonPoseEvaluationResult evaluateGtsDefaultPose(const GtsSkeletonAsset&);
     friend GtsSkeletonPoseEvaluationResult
     evaluateGtsAnimationPose(const GtsSkeletonAsset&, const GtsAnimationClipAsset&, float);
     GtsSkeletonPoseEvaluationResult(std::optional<GtsSkeletonPose>              pose,
-                                    std::vector<GtsSkeletonPoseEvaluationError> diagnostics)
-        : evaluatedPose(std::move(pose)), errors(std::move(diagnostics))
-    {
-    }
+                                    std::vector<GtsSkeletonPoseEvaluationError> diagnostics);
 
     std::optional<GtsSkeletonPose>              evaluatedPose;
     std::vector<GtsSkeletonPoseEvaluationError> errors;

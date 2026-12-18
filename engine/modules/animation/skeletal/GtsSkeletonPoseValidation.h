@@ -16,10 +16,7 @@ struct GtsSkeletonPoseValidationError
 struct GtsSkeletonPoseValidationResult
 {
     std::vector<GtsSkeletonPoseValidationError> diagnostics;
-    bool                                        isValid() const
-    {
-        return diagnostics.empty();
-    }
+    bool                                        isValid() const;
 };
 
 // validates the exact index contract, array sizes and transform values without rebuilding the hierarchy

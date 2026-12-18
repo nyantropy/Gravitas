@@ -85,6 +85,8 @@ GPU state, resource caches or engine command consumers.
 | Scenes, ECS, events, input, JSON, time and math | `gravitas_core` | `GtsScene.h`, `ECSWorld.h`, `EcsSimulationContext.h`, `EcsControllerContext.h`, `GtsCommandBuffer.h`, `InputBindingRegistry.h`, `GtsJsonParser.h`, `GlmConfig.h` |
 | Gravitas execution recipes | `gravitas_runtime_execution` | `SceneExecutionProfile.h`, `BuiltinExecutionGroups.h`, `SceneExecutionPolicy.h`, `VNExecutionProfiles.h` |
 | Transform/hierarchy | `gravitas_transform` | `TransformComponent.h`, `TransformDirtyHelpers.h`, `TransformHierarchyHelpers.h`, `WorldTransformComponent.h`, `TransformSceneFeature.h` |
+| Transform animation authoring/installation | `gravitas_transform_animation` | `TransformAnimationComponent.h`, `TransformAnimationMode.h`, `AnimationSceneFeature.h` |
+| CPU skeletal pose/playback and skin palettes | `gravitas_skeletal_animation`, `gravitas_skin_palette` | `GtsSkeletonPoseEvaluation.h`, `GtsSkeletonPoseValidation.h`, `GtsAnimationPlayback.h`, `GtsSkinPaletteEvaluation.h` |
 | Collision observations | `gravitas_physics_contracts` | `IGtsPhysicsModule.h`, `CollisionEvent.h`, `ScenePhysics.h` |
 | Collision feature installation | `gravitas_physics` | `PhysicsSceneFeature.h`, `PhysicsBodyComponent.h`, `SphereColliderComponent.h` |
 | Model requests, world occurrences and animation | `gravitas_model_frontend` | `GtsModels.h`, `ModelInstanceComponent.h`, `GtsModelHandle.h`, `GtsModelClipReference.h` |
@@ -551,6 +553,41 @@ occurrence addresses and publish staged time/pose/palette changes only after eve
 evaluation succeeds. Clip selection remains idempotent for the active clip;
 `stop(use)` restores the default pose. The parent instance retains the immutable
 definitions referenced by these views.
+
+For CPU animation consumers, `gravitas_skeletal_animation` supplies owned pose
+evaluation results and explicit playback state. `evaluateGtsAnimationPose` accepts
+finite time in inclusive `[0, duration]`; it neither wraps nor clamps. Stored key
+values are retained at exact key times. Between keys, step holds the left value,
+linear rotation uses shortest-arc spherical interpolation, and cubic interpolation
+uses authored Hermite derivatives scaled by segment duration. Cubic quaternion
+signs remain authored; only the interpolated result is normalized. Interpolation
+uses double intermediates and reports nonfinite/invalid results without a partial
+pose. Sampling types and helpers are private to the capability.
+
+`advanceGtsAnimationPlayback` requires a selected clip and finite, nonnegative
+time, speed and delta. Zero-duration clips evaluate at zero; looping wraps time,
+and non-looping playback clamps to the duration. Pose and time publish after
+successful evaluation; invalid inputs/evaluation throw. `selectClip` resets time
+and pose only when the index changes. Model consumers use the instance methods
+above to enforce resource-scoped clip identity.
+
+`gravitas_skin_palette` evaluates skin-local matrices as the skeleton-reference
+pose matrix multiplied by each slot's authored inverse bind. It validates binding
+and pose contracts first, omits world placement and returns no partial palette.
+Pose/palette results own their values; getters borrow the result. Result operations
+are compiled, and numeric validation shares the existing finite/affine/unit checks
+without changing tolerances or diagnostic order.
+
+Transform animation is a separate fixed-step feature. Link its compiled target,
+default-construct `TransformAnimationComponent`, set its public mode/settings values
+and use `enableMode`/`disableMode` as needed. `installAnimationFeature(scene,
+selection, group)` guards scene installation; the world overload appends a system
+on every call and configures default execution selection only if absent. Register
+it before transform resolution and consumers. The first enabled tick captures the
+local transform, then translation/scale use sine offsets and rotation adds its
+Euler-rate offset from that basis. Disabling freezes elapsed state; only changed
+transforms are marked dirty. Elapsed time, captured values and the system itself
+are private implementation details; `TransformAnimationSystem.hpp` is removed.
 
 Canonical authoring/import values live in `GtsModelAsset.h`, `GtsVertexAttribute.h`,
 `GtsSkeletonAsset.h`, `GtsSkinBinding.h` and `GtsAnimationClipAsset.h`. Validators

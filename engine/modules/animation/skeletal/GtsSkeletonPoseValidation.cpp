@@ -1,32 +1,31 @@
 #include "GtsSkeletonPoseValidation.h"
 
-#include <cmath>
+#include <cstddef>
+
+#include "GtsModelValidationMath.h"
+
 #include <variant>
 
 #include "GtsSkeletonPose.h"
 #include "GtsSkeletonAsset.h"
 #include "GtsSkeletonValidation.h"
 
+using gts::model::validation_detail::hasAffineBottomRow;
+using gts::model::validation_detail::hasFiniteComponents;
+using gts::model::validation_detail::hasFiniteElements;
+using gts::model::validation_detail::hasUnitQuaternionMagnitude;
+
 namespace
 {
-    template <class Vector> bool finite(const Vector& value)
+    void
+    validatePoseMatrix(const glm::mat4& matrix, const std::string& location, GtsSkeletonPoseValidationResult& result)
     {
-        for (glm::length_t i = 0; i < value.length(); ++i)
-            if (!std::isfinite(value[i]))
-                return false;
-        return true;
-    }
-
-    void validateMatrix(const glm::mat4& matrix, const std::string& location, GtsSkeletonPoseValidationResult& result)
-    {
-        for (glm::length_t c = 0; c < 4; ++c)
-            if (!finite(matrix[c]))
-            {
-                result.diagnostics.push_back(
-                    {"POSE_MATRIX_NONFINITE", "Pose matrix elements must be finite.", location});
-                return;
-            }
-        if (matrix[0][3] != 0 || matrix[1][3] != 0 || matrix[2][3] != 0 || matrix[3][3] != 1)
+        if (!hasFiniteElements(matrix))
+        {
+            result.diagnostics.push_back({"POSE_MATRIX_NONFINITE", "Pose matrix elements must be finite.", location});
+            return;
+        }
+        if (!hasAffineBottomRow(matrix))
             result.diagnostics.push_back(
                 {"POSE_MATRIX_NOT_AFFINE", "Pose matrix bottom row must be [0, 0, 0, 1].", location});
     }
@@ -62,27 +61,27 @@ GtsSkeletonPoseValidationResult validateGtsSkeletonPose(const GtsSkeletonPose& p
                 {"POSE_TRANSFORM_FORM", "Pose local transform must retain the skeleton's TRS/matrix form.", location});
         if (const auto* trs = std::get_if<GtsSkeletonTrs>(&local))
         {
-            if (!finite(trs->translation) || !finite(trs->rotation) || !finite(trs->scale))
+            if (!hasFiniteComponents(trs->translation) || !hasFiniteComponents(trs->rotation) ||
+                !hasFiniteComponents(trs->scale))
                 result.diagnostics.push_back({"POSE_TRS_NONFINITE", "Pose TRS components must be finite.", location});
-            else
-            {
-                double squaredLength = 0;
-                for (glm::length_t c = 0; c < 4; ++c)
-                    squaredLength += static_cast<double>(trs->rotation[c]) * trs->rotation[c];
-                if (std::abs(squaredLength - 1) > 1e-4)
-                    result.diagnostics.push_back(
-                        {"POSE_ROTATION_NOT_UNIT",
-                         "Pose rotations must have unit magnitude (squared-length tolerance 1e-4).",
-                         location});
-            }
+            else if (!hasUnitQuaternionMagnitude(trs->rotation))
+                result.diagnostics.push_back(
+                    {"POSE_ROTATION_NOT_UNIT",
+                     "Pose rotations must have unit magnitude (squared-length tolerance 1e-4).",
+                     location});
         }
         else if (const auto* matrix = std::get_if<glm::mat4>(&local))
-            validateMatrix(*matrix, location, result);
+            validatePoseMatrix(*matrix, location, result);
         else
             result.diagnostics.push_back(
                 {"POSE_TRANSFORM_INVALID", "Pose local transform must contain TRS or a matrix.", location});
     }
     for (size_t i = 0; i < pose.modelTransforms.size(); ++i)
-        validateMatrix(pose.modelTransforms[i], "pose.modelTransforms[" + std::to_string(i) + "]", result);
+        validatePoseMatrix(pose.modelTransforms[i], "pose.modelTransforms[" + std::to_string(i) + "]", result);
     return result;
+}
+
+bool GtsSkeletonPoseValidationResult::isValid() const
+{
+    return diagnostics.empty();
 }

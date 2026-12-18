@@ -28,6 +28,18 @@ struct TransformAnimationComponent
     glm::vec3 scaleAmplitude = glm::vec3(0.0f);
     float     scaleSpeed     = 0.0f;
 
+    // ---------------------------
+    // functions to trigger/disable animation modes if needed
+
+    bool hasMode(TransformAnimationMode mode) const;
+
+    void enableMode(TransformAnimationMode mode);
+
+    void disableMode(TransformAnimationMode mode);
+
+    //----------------------------
+    private:
+    friend class TransformAnimationSystem;
     // animation time
     float time = 0.0f;
 
@@ -36,24 +48,4 @@ struct TransformAnimationComponent
     glm::vec3 initialRotation = glm::vec3(0.0f);
     glm::vec3 initialScale    = glm::vec3(1.0f);
     bool      initialized     = false;
-
-    // ---------------------------
-    // functions to trigger/disable animation modes if needed
-
-    inline bool hasMode(TransformAnimationMode mode) const
-    {
-        return (activeModes & static_cast<uint32_t>(mode)) != 0;
-    }
-
-    inline void enableMode(TransformAnimationMode mode)
-    {
-        activeModes |= static_cast<uint32_t>(mode);
-    }
-
-    inline void disableMode(TransformAnimationMode mode)
-    {
-        activeModes &= ~static_cast<uint32_t>(mode);
-    }
-
-    //----------------------------
 };
