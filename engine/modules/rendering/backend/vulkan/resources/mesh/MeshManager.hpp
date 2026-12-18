@@ -12,7 +12,7 @@
 #include <cstring>
 #include <utility>
 
-#include "MeshAssetLoader.h"
+#include "AssetSerializers.h"
 #include "MeshResource.h"
 #include "RuntimeMeshLoading.h"
 #include "IResourceProvider.hpp"

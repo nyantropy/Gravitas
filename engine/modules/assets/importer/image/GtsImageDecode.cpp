@@ -6,11 +6,11 @@ namespace
 {
     void setError(std::string* error, const std::string& message)
     {
-        if (error)
+        if (error != nullptr)
             *error = message;
     }
-    bool assignDecoded(
-        stbi_uc* pixels, int width, int height, int sourceChannels, GtsDecodedImage& texture, std::string* error)
+    bool assignDecodedImage(
+        const stbi_uc* pixels, int width, int height, int sourceChannels, GtsDecodedImage& texture, std::string* error)
     {
         if (pixels == nullptr || width <= 0 || height <= 0)
         {
@@ -47,7 +47,7 @@ bool decodeGtsImage(const std::filesystem::path& path, GtsDecodedImage& texture,
         return false;
     }
 
-    return assignDecoded(pixels.get(), width, height, sourceChannels, texture, error);
+    return assignDecodedImage(pixels.get(), width, height, sourceChannels, texture, error);
 }
 
 bool decodeGtsImage(std::span<const uint8_t> bytes, GtsDecodedImage& texture, std::string* error)
@@ -78,5 +78,5 @@ bool decodeGtsImage(std::span<const uint8_t> bytes, GtsDecodedImage& texture, st
         return false;
     }
 
-    return assignDecoded(pixels.get(), width, height, sourceChannels, texture, error);
+    return assignDecodedImage(pixels.get(), width, height, sourceChannels, texture, error);
 }

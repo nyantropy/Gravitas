@@ -18,7 +18,7 @@
 #include "MaterialTypes.h"
 #include "RuntimeAssetPolicy.h"
 #include "TextureResource.h"
-#include "TextureAssetLoader.h"
+#include "AssetSerializers.h"
 #include "VulkanTexture.hpp"
 #include "ResourceTypes.h"
 #include "VulkanBackendContext.h"
@@ -71,7 +71,7 @@ class TextureManager
             {
                 gts::rendering::TextureAssetData textureAsset;
                 std::string error;
-                if (!gts::rendering::TextureAssetLoader::load(loadPath, textureAsset, &error))
+                if (!gts::rendering::TextureAssetSerializer::readFile(loadPath, textureAsset, &error))
                     throw std::runtime_error("failed to load cooked texture asset: " + loadPath.string() + ": " + error);
 
                 if (textureAsset.colorSpace != colorSpace)

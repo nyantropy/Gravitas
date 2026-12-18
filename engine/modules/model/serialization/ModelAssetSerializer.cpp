@@ -1,6 +1,9 @@
 #include "ModelAssetSerializer.h"
 #include "CookedAssetEncoding.h"
 
+#include <limits>
+#include <utility>
+
 namespace gts::rendering
 {
     using namespace detail;
@@ -52,7 +55,11 @@ namespace gts::rendering
             writer.writeU32(node.parentIndex < 0 ? std::numeric_limits<uint32_t>::max()
                                                  : static_cast<uint32_t>(node.parentIndex));
             writer.writeReference(node.mesh);
-            writeMat4(writer, node.localTransform);
+            for (int column = 0; column < 4; ++column)
+            {
+                for (int row = 0; row < 4; ++row)
+                    writer.writeFloat(node.localTransform[column][row]);
+            }
         }
         for (const AssetReference& mesh : asset.meshes)
             writer.writeReference(mesh);
@@ -97,11 +104,21 @@ namespace gts::rendering
         for (ModelNodeAssetData& node : next.nodes)
         {
             uint32_t parent = 0;
-            if (!reader.readString(node.name) || !reader.readU32(parent) || !reader.readReference(node.mesh) ||
-                !readMat4(reader, node.localTransform))
+            if (!reader.readString(node.name) || !reader.readU32(parent) || !reader.readReference(node.mesh))
             {
                 setError(error, "Cooked model node data is truncated");
                 return false;
+            }
+            for (int column = 0; column < 4; ++column)
+            {
+                for (int row = 0; row < 4; ++row)
+                {
+                    if (!reader.readFloat(node.localTransform[column][row]))
+                    {
+                        setError(error, "Cooked model node data is truncated");
+                        return false;
+                    }
+                }
             }
             node.parentIndex = parent == std::numeric_limits<uint32_t>::max() ? -1 : static_cast<int32_t>(parent);
         }
@@ -132,18 +149,8 @@ namespace gts::rendering
             return false;
         }
 
-        if (header.dependencyTableSize == 0)
-        {
-            next.dependencies.clear();
-        }
-        else
-        {
-            ByteReader dependencyReader(bytes,
-                                        static_cast<size_t>(header.dependencyTableOffset),
-                                        static_cast<size_t>(header.dependencyTableSize));
-            if (!readDependencies(dependencyReader, next.dependencies, error))
-                return false;
-        }
+        if (!readDependencies(bytes, header, next.dependencies, error))
+            return false;
 
         if (!validateModelAsset(next, error))
             return false;

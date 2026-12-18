@@ -1,7 +1,149 @@
 #include "CookedAssetEncoding.h"
 
+#include <bit>
+#include <fstream>
+#include <limits>
+#include <system_error>
+#include <utility>
+
 namespace gts::rendering::detail
 {
+    ByteWriter::ByteWriter(std::vector<uint8_t>& bytes) : bytes(bytes) {}
+
+    size_t ByteWriter::position() const
+    {
+        return bytes.size();
+    }
+
+    void ByteWriter::writeU8(uint8_t value)
+    {
+        bytes.push_back(value);
+    }
+
+    void ByteWriter::writeU16(uint16_t value)
+    {
+        bytes.push_back(static_cast<uint8_t>(value & 0xFFu));
+        bytes.push_back(static_cast<uint8_t>((value >> 8u) & 0xFFu));
+    }
+
+    void ByteWriter::writeU32(uint32_t value)
+    {
+        for (uint32_t shift = 0; shift < 32u; shift += 8u)
+            bytes.push_back(static_cast<uint8_t>((value >> shift) & 0xFFu));
+    }
+
+    void ByteWriter::writeU64(uint64_t value)
+    {
+        for (uint32_t shift = 0; shift < 64u; shift += 8u)
+            bytes.push_back(static_cast<uint8_t>((value >> shift) & 0xFFull));
+    }
+
+    void ByteWriter::writeFloat(float value)
+    {
+        writeU32(std::bit_cast<uint32_t>(value));
+    }
+
+    void ByteWriter::writeString(const std::string& value)
+    {
+        writeU32(static_cast<uint32_t>(value.size()));
+        bytes.insert(bytes.end(), value.begin(), value.end());
+    }
+
+    void ByteWriter::writeReference(const AssetReference& reference)
+    {
+        writeU64(reference.id);
+        writeString(reference.logicalPath);
+    }
+
+    void ByteWriter::patchU64(size_t offset, uint64_t value)
+    {
+        for (uint32_t i = 0; i < 8u; ++i)
+            bytes[offset + i] = static_cast<uint8_t>((value >> (i * 8u)) & 0xFFull);
+    }
+
+    ByteReader::ByteReader(const std::vector<uint8_t>& bytes, size_t begin, size_t size)
+        : bytes(bytes), cursor(begin), end(begin + size)
+    {
+    }
+
+    bool ByteReader::readU8(uint8_t& value)
+    {
+        if (!canRead(1u))
+            return false;
+        value = bytes[cursor++];
+        return true;
+    }
+
+    bool ByteReader::readU16(uint16_t& value)
+    {
+        if (!canRead(2u))
+            return false;
+        value = static_cast<uint16_t>(bytes[cursor + 0u]) | static_cast<uint16_t>(bytes[cursor + 1u] << 8u);
+        cursor += 2u;
+        return true;
+    }
+
+    bool ByteReader::readU32(uint32_t& value)
+    {
+        if (!canRead(4u))
+            return false;
+        value = 0;
+        for (uint32_t i = 0; i < 4u; ++i)
+            value |= static_cast<uint32_t>(bytes[cursor + i]) << (i * 8u);
+        cursor += 4u;
+        return true;
+    }
+
+    bool ByteReader::readU64(uint64_t& value)
+    {
+        if (!canRead(8u))
+            return false;
+        value = 0;
+        for (uint32_t i = 0; i < 8u; ++i)
+            value |= static_cast<uint64_t>(bytes[cursor + i]) << (i * 8u);
+        cursor += 8u;
+        return true;
+    }
+
+    bool ByteReader::readFloat(float& value)
+    {
+        uint32_t bits = 0;
+        if (!readU32(bits))
+            return false;
+        value = std::bit_cast<float>(bits);
+        return true;
+    }
+
+    bool ByteReader::readString(std::string& value)
+    {
+        uint32_t size = 0;
+        if (!readU32(size) || size > MaxCookedAssetStringBytes || !canRead(size))
+            return false;
+        value.assign(reinterpret_cast<const char*>(bytes.data() + cursor), static_cast<size_t>(size));
+        cursor += size;
+        return true;
+    }
+
+    bool ByteReader::readReference(AssetReference& reference)
+    {
+        return readU64(reference.id) && readString(reference.logicalPath);
+    }
+
+    bool ByteReader::consumed() const
+    {
+        return cursor == end;
+    }
+
+    size_t ByteReader::position() const
+    {
+        return cursor;
+    }
+
+    bool ByteReader::canRead(size_t size) const
+    {
+        return cursor <= end && size <= end - cursor;
+    }
+
     void setError(std::string* error, const std::string& message)
     {
         if (error != nullptr)
@@ -101,7 +243,11 @@ namespace gts::rendering::detail
             return false;
         }
 
-        file.seekg(0, std::ios::beg);
+        if (!file.seekg(0, std::ios::beg))
+        {
+            setError(error, "Could not seek cooked asset file: " + path.string());
+            return false;
+        }
         bytes.resize(static_cast<size_t>(size));
         if (!bytes.empty() && !file.read(reinterpret_cast<char*>(bytes.data()), size))
         {
@@ -114,7 +260,15 @@ namespace gts::rendering::detail
     bool writeFileBytes(const std::filesystem::path& path, const std::vector<uint8_t>& bytes, std::string* error)
     {
         if (!path.parent_path().empty())
-            std::filesystem::create_directories(path.parent_path());
+        {
+            std::error_code directoryError;
+            std::filesystem::create_directories(path.parent_path(), directoryError);
+            if (directoryError)
+            {
+                setError(error, "Could not create cooked asset directory: " + directoryError.message());
+                return false;
+            }
+        }
 
         std::ofstream file(path, std::ios::binary | std::ios::trunc);
         if (!file)
@@ -125,6 +279,7 @@ namespace gts::rendering::detail
 
         if (!bytes.empty())
             file.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+        file.close();
         if (!file.good())
         {
             setError(error, "Could not write cooked asset file: " + path.string());
@@ -135,16 +290,17 @@ namespace gts::rendering::detail
 
     void writeHeader(ByteWriter& writer, uint16_t version, CookedAssetType assetType, AssetId assetId)
     {
-        for (uint32_t i = 0; i < CookedAssetHeaderSize; ++i)
-            writer.writeU8(0);
-
-        writer.patchU32(CookedAssetMagicOffset, CookedAssetMagic);
-        writer.patchU16(CookedAssetVersionOffset, version);
-        writer.patchU16(CookedAssetTypeOffset, static_cast<uint16_t>(assetType));
-        writer.patchU32(8, 0);
-        writer.patchU32(12, CookedAssetHeaderSize);
-        writer.patchU64(16, assetId);
-        writer.patchU64(24, CookedAssetHeaderSize);
+        writer.writeU32(CookedAssetMagic);
+        writer.writeU16(version);
+        writer.writeU16(static_cast<uint16_t>(assetType));
+        writer.writeU32(0);
+        writer.writeU32(CookedAssetHeaderSize);
+        writer.writeU64(assetId);
+        writer.writeU64(CookedAssetHeaderSize);
+        writer.writeU64(0);
+        writer.writeU64(0);
+        writer.writeU64(0);
+        writer.writeU64(0);
     }
 
     void
@@ -155,12 +311,6 @@ namespace gts::rendering::detail
                         dependencyTableSize == 0 ? 0 : static_cast<uint64_t>(dependencyTableOffset));
         writer.patchU64(CookedAssetDependencyTableSizeOffset, static_cast<uint64_t>(dependencyTableSize));
         writer.patchU64(56, 0);
-    }
-
-    void writeVec2(ByteWriter& writer, const glm::vec2& value)
-    {
-        writer.writeFloat(value.x);
-        writer.writeFloat(value.y);
     }
 
     void writeVec3(ByteWriter& writer, const glm::vec3& value)
@@ -178,11 +328,6 @@ namespace gts::rendering::detail
         writer.writeFloat(value.w);
     }
 
-    bool readVec2(ByteReader& reader, glm::vec2& value)
-    {
-        return reader.readFloat(value.x) && reader.readFloat(value.y);
-    }
-
     bool readVec3(ByteReader& reader, glm::vec3& value)
     {
         return reader.readFloat(value.x) && reader.readFloat(value.y) && reader.readFloat(value.z);
@@ -194,43 +339,6 @@ namespace gts::rendering::detail
                reader.readFloat(value.w);
     }
 
-    void writeMat4(ByteWriter& writer, const glm::mat4& value)
-    {
-        for (uint32_t col = 0; col < 4u; ++col)
-        {
-            for (uint32_t row = 0; row < 4u; ++row)
-                writer.writeFloat(value[static_cast<int>(col)][static_cast<int>(row)]);
-        }
-    }
-
-    bool readMat4(ByteReader& reader, glm::mat4& value)
-    {
-        for (uint32_t col = 0; col < 4u; ++col)
-        {
-            for (uint32_t row = 0; row < 4u; ++row)
-            {
-                if (!reader.readFloat(value[static_cast<int>(col)][static_cast<int>(row)]))
-                    return false;
-            }
-        }
-        return true;
-    }
-
-    void writeVertex(ByteWriter& writer, const GtsStaticVertex& vertex)
-    {
-        writeVec3(writer, vertex.pos);
-        writeVec3(writer, vertex.normal);
-        writeVec4(writer, vertex.tangent);
-        writeVec4(writer, vertex.color);
-        writeVec2(writer, vertex.texCoord);
-    }
-
-    bool readVertex(ByteReader& reader, GtsStaticVertex& vertex)
-    {
-        return readVec3(reader, vertex.pos) && readVec3(reader, vertex.normal) && readVec4(reader, vertex.tangent) &&
-               readVec4(reader, vertex.color) && readVec2(reader, vertex.texCoord);
-    }
-
     void writeDependencies(ByteWriter& writer, const std::vector<AssetReference>& dependencies)
     {
         writer.writeU32(static_cast<uint32_t>(dependencies.size()));
@@ -238,8 +346,18 @@ namespace gts::rendering::detail
             writer.writeReference(dependency);
     }
 
-    bool readDependencies(ByteReader& reader, std::vector<AssetReference>& dependencies, std::string* error)
+    bool readDependencies(const std::vector<uint8_t>&  bytes,
+                          const Header&                header,
+                          std::vector<AssetReference>& dependencies,
+                          std::string*                 error)
     {
+        if (header.dependencyTableSize == 0)
+        {
+            dependencies.clear();
+            return true;
+        }
+        ByteReader reader(
+            bytes, static_cast<size_t>(header.dependencyTableOffset), static_cast<size_t>(header.dependencyTableSize));
         uint32_t count = 0;
         if (!reader.readU32(count) || count > MaxCookedAssetDependencies)
         {

@@ -4,34 +4,8 @@
 
 namespace gts::rendering
 {
-    inline AssetBounds computeAssetBounds(const std::vector<GtsStaticVertex>& vertices)
-    {
-        AssetBounds bounds;
-        if (vertices.empty())
-            return bounds;
+    AssetBounds computeAssetBounds(const std::vector<GtsStaticVertex>& vertices);
 
-        bounds.min = vertices.front().pos;
-        bounds.max = vertices.front().pos;
-        bounds.valid = true;
+    MeshGeometryMetadata meshMetadataFromAssetData(const MeshAssetData& asset);
 
-        for (const GtsStaticVertex& vertex : vertices)
-        {
-            bounds.min = glm::min(bounds.min, vertex.pos);
-            bounds.max = glm::max(bounds.max, vertex.pos);
-        }
-
-        return bounds;
-    }
-
-    inline MeshGeometryMetadata meshMetadataFromAssetData(const MeshAssetData& asset)
-    {
-        return MeshGeometryMetadata{
-            asset.attributes,
-            static_cast<uint32_t>(asset.vertices.size()),
-            static_cast<uint32_t>(asset.indices.size()),
-            asset.generatedNormals,
-            asset.generatedTangents
-        };
-    }
-
-}
+} // namespace gts::rendering

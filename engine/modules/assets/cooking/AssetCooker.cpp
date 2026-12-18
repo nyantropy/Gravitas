@@ -1,6 +1,24 @@
+#include "AssetCooker.h"
+
+#include <algorithm>
+#include <cctype>
+#include <utility>
+
 #include "AssetCookingSupport.h"
+#include "AssetSerializers.h"
+
 namespace gts::rendering
 {
+    bool AssetCookResult::hasErrors() const
+    {
+        return hasAssetErrors(diagnostics);
+    }
+
+    bool AssetCookResult::succeeded() const
+    {
+        return !hasErrors();
+    }
+
     using namespace cooking_detail;
     AssetCookResult AssetCooker::cookSourceAsset(const std::filesystem::path& sourcePath,
                                                  const AssetCookerOptions&    options)
@@ -19,7 +37,7 @@ namespace gts::rendering
         {
             const auto       outputDirectory = outputDirectoryFor(sourcePath, options);
             const auto       stem            = sanitizedName(sourcePath.stem().string(), "texture");
-            TextureCookCache cache(outputDirectory, stem, options, result, sourcePath);
+            TextureCookCache cache(outputDirectory, stem, options, result);
             auto             texture = textureInputForPath(sourcePath);
             cache.cookTexture(std::move(texture), options.textureRole, "", stem, sourcePath);
             if (result.textures.empty() && !result.hasErrors())
@@ -52,4 +70,5 @@ namespace gts::rendering
                           sourcePath);
         return result;
     }
+
 } // namespace gts::rendering

@@ -5,4 +5,3 @@ enum class TextureColorSpace
     SRgb,
     Linear
 };
-

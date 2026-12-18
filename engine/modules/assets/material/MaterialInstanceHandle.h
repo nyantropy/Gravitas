@@ -1,4 +1,5 @@
 #pragma once
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 
@@ -7,30 +8,18 @@ struct MaterialInstanceHandle
     uint32_t id         = 0;
     uint32_t generation = 0;
 
-    bool valid() const
-    {
-        return id != 0;
-    }
+    bool valid() const;
 };
 
-inline bool operator==(MaterialInstanceHandle lhs, MaterialInstanceHandle rhs)
-{
-    return lhs.id == rhs.id && lhs.generation == rhs.generation;
-}
+bool operator==(MaterialInstanceHandle lhs, MaterialInstanceHandle rhs);
 
-inline bool operator!=(MaterialInstanceHandle lhs, MaterialInstanceHandle rhs)
-{
-    return !(lhs == rhs);
-}
+bool operator!=(MaterialInstanceHandle lhs, MaterialInstanceHandle rhs);
 
 namespace std
 {
     template <> struct hash<MaterialInstanceHandle>
     {
-        size_t operator()(MaterialInstanceHandle handle) const noexcept
-        {
-            return (static_cast<size_t>(handle.id) << 32u) ^ static_cast<size_t>(handle.generation);
-        }
+        size_t operator()(MaterialInstanceHandle handle) const noexcept;
     };
 
 } // namespace std

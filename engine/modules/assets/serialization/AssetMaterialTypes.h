@@ -30,10 +30,10 @@ enum class MaterialTextureRole
 
 struct MaterialRenderState
 {
-    MaterialAlphaMode alphaMode = MaterialAlphaMode::Opaque;
-    float alphaCutoff = 0.5f;
-    bool doubleSided = false;
-    bool depthWrite = true;
+    MaterialAlphaMode alphaMode   = MaterialAlphaMode::Opaque;
+    float             alphaCutoff = 0.5f;
+    bool              doubleSided = false;
+    bool              depthWrite  = true;
 
     // Blend selection used by backend pipeline variants.
     MaterialBlendMode blendMode = MaterialBlendMode::Alpha;

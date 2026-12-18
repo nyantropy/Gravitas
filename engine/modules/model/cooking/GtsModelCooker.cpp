@@ -25,6 +25,7 @@
 #include "TextureCooker.h"
 
 #include "AssetCookingSupport.h"
+#include "MeshAssetGeometry.h"
 namespace gts::rendering
 {
     using namespace cooking_detail;
@@ -163,7 +164,7 @@ namespace gts::rendering
 
         const auto       outputDirectory = outputDirectoryFor(sourcePath, options);
         const auto       sourceStem      = sanitizedName(sourcePath.stem().string(), "asset");
-        TextureCookCache cache(outputDirectory, sourceStem, options, result, sourcePath);
+        TextureCookCache cache(outputDirectory, sourceStem, options, result);
         // Reuse the existing image decoder/mip machinery, never legacy model DTOs.
         auto imageInput = [&](uint32_t index)
         {
@@ -227,9 +228,8 @@ namespace gts::rendering
             const auto role =
                 metallicRoughness ? TextureCookRole::MetallicRoughness : TextureCookRole::AmbientOcclusion;
             const auto identity = "scalar:" + scalarKey(first) + ":" + scalarKey(second);
-            const auto key      = identity + "|role=" + std::to_string(static_cast<uint16_t>(role));
-            if (auto found = cache.referencesByKey.find(key); found != cache.referencesByKey.end())
-                return found->second;
+            if (const auto* cached = cache.findTexture(identity, role))
+                return *cached;
             const auto a = first ? decode(*first) : std::nullopt;
             const auto b = second ? decode(*second) : std::nullopt;
             if ((first && !a) || (second && !b))

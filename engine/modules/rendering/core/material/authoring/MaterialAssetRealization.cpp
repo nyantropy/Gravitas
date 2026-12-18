@@ -1,6 +1,6 @@
 #include "MaterialAssetRealization.h"
 
-#include "MaterialAssetLoader.h"
+#include "AssetSerializers.h"
 
 namespace gts::rendering
 {
@@ -34,7 +34,7 @@ namespace gts::rendering
                                                                      std::string*                 error)
     {
         MaterialAssetData asset;
-        if (!MaterialAssetLoader::load(path, asset, error))
+        if (!MaterialAssetSerializer::readFile(path, asset, error))
             return {};
 
         return createInstance(makeInstance(asset, {}, path.parent_path()), asset.shaderFamily, runtime);

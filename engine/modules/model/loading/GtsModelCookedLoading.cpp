@@ -5,7 +5,7 @@
 #include <cmath>
 #include <string>
 
-#include "MeshAssetLoader.h"
+#include "AssetSerializers.h"
 #include "ModelAssetLoader.h"
 #include "RuntimeAssetPolicy.h"
 
@@ -72,7 +72,7 @@ std::optional<GtsPreparedModelDefinition> loadGtsCookedModel(const std::filesyst
     if (gts::assets::isCookedMeshAssetPath(path))
     {
         MeshAssetData mesh;
-        if (!MeshAssetLoader::load(path, mesh, &error) || !validPreparedMesh(mesh, error))
+        if (!MeshAssetSerializer::readFile(path, mesh, &error) || !validPreparedMesh(mesh, error))
             return fail(error);
         result.dependencies = mesh.dependencies;
         for (const auto& primitive : mesh.submeshes)
@@ -110,7 +110,7 @@ std::optional<GtsPreparedModelDefinition> loadGtsCookedModel(const std::filesyst
         if (!gts::assets::isCookedMeshAssetPath(meshPath))
             return fail("Cooked model mesh reference must identify prepared mesh data: " + reference.logicalPath);
         MeshAssetData mesh;
-        if (!MeshAssetLoader::load(meshPath, mesh, &error) || !validPreparedMesh(mesh, error))
+        if (!MeshAssetSerializer::readFile(meshPath, mesh, &error) || !validPreparedMesh(mesh, error))
         {
             return fail("Mesh reference '" + reference.logicalPath + "': " + error);
         }

@@ -27,10 +27,7 @@ namespace gts::rendering
         uint32_t              sourceChannelCount = 0;
         TextureCookSource     source             = TextureCookSource::ExternalFile;
 
-        bool decoded() const
-        {
-            return width > 0 && height > 0 && !rgba8Pixels.empty();
-        }
+        bool decoded() const;
     };
 
     struct TextureCookerOptions
@@ -46,20 +43,9 @@ namespace gts::rendering
         TextureAssetData             texture;
         std::vector<AssetDiagnostic> diagnostics;
 
-        bool hasErrors() const
-        {
-            for (const AssetDiagnostic& diagnostic : diagnostics)
-            {
-                if (diagnostic.severity == AssetDiagnosticSeverity::Error)
-                    return true;
-            }
-            return false;
-        }
+        bool hasErrors() const;
 
-        bool succeeded() const
-        {
-            return !hasErrors();
-        }
+        bool succeeded() const;
     };
 
     TextureColorSpace  colorSpaceForTextureCookRole(TextureCookRole role);

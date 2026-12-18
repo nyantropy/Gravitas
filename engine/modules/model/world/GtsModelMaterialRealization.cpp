@@ -1,7 +1,7 @@
 #include "GtsModelMaterialRealization.h"
 #include "ECSWorld.h"
 #include "IResourceProvider.hpp"
-#include "MaterialAssetLoader.h"
+#include "AssetSerializers.h"
 #include "MaterialRuntimeAccess.h"
 
 #include <stdexcept>
@@ -10,7 +10,7 @@
 #include "GtsModelAsset.h"
 #include "GtsScalarImagePacking.h"
 
-using gts::rendering::MaterialAssetLoader;
+using gts::rendering::MaterialAssetSerializer;
 using gts::rendering::MaterialAssetRealization;
 using gts::rendering::MaterialRuntime;
 
@@ -242,7 +242,7 @@ GtsModelMaterialResult GtsModelMaterialRealization::realize(std::shared_ptr<cons
                     {
                         gts::rendering::MaterialAssetData data;
                         std::string                       error;
-                        if (!MaterialAssetLoader::load(path, data, &error))
+                        if (!MaterialAssetSerializer::readFile(path, data, &error))
                             throw std::runtime_error(error);
                         for (const auto* reference : {&data.baseColorTexture,
                                                       &data.normalTexture,

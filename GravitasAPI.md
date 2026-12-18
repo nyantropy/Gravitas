@@ -102,7 +102,7 @@ GPU state, resource caches or engine command consumers.
 | Tool metadata/startup observations | `gravitas_tool_contracts` | `ToolEntityLabelComponent.h`, `EngineToolQueries.h`, `ToolCameraHandoff.h`, `ToolLaunchPreset.h` |
 | CPU authoring-manifest IO | `gravitas_tool_asset_manifest` | `AssetManifest.h` |
 | Read-only frame telemetry | `gravitas_profiling` | `GtsFrameStats.h`, `ISceneFrameStats.h` |
-| Shared asset values / offline cooking | `gravitas_asset_contracts`, `gravitas_cooked_assets`, executable `assetc` | `GtsStaticVertex.h`, `TextureColorSpace.h`; cooker CLI below |
+| Shared asset values / offline cooking | `gravitas_asset_contracts`, `gravitas_cooked_assets`, `gravitas_asset_cooking`, executable `assetc` | `GtsStaticVertex.h`, `AssetTypes.h`, `AssetSerializers.h`, `TextureCooker.h`; cooker CLI below |
 
 `gravitas_model_frontend` composes lower model targets, including world creation,
 instances and controller contracts; prefer it for application model integration.
@@ -797,6 +797,33 @@ source GLB uses the supported development model route until a compatible cooked
 format exists. Complete models preserve hierarchy/material ranges; do not assume
 every source becomes one flattened mesh.
 
+`gravitas_asset_contracts` supplies the shared CPU vertex/geometry values,
+`MaterialInstanceHandle` and `MeshGeometryProcessor.h` operations. Link the target
+for their compiled implementations. `prepareMeshGeometry` fills missing normals
+and UV-based tangents in the supplied vertices and returns attribute/count metadata;
+its normalization and accumulation helpers are private.
+
+`gravitas_cooked_assets` adds `AssetTypes.h`, `MeshAssetGeometry.h`,
+`AssetSerializers.h` and `RuntimeAssetPolicy.h`. `AssetReference::fromLogicalPath`
+derives a stable ID from the exact path bytes; equality compares both ID and path.
+`hasAssetErrors` checks diagnostic severity without retaining the supplied span.
+Use `MeshAssetSerializer`, `MaterialAssetSerializer` and `TextureAssetSerializer`
+directly for `serialize`/`deserialize` and `readFile`/`writeFile`; the former loader
+forwarding headers are removed. Reads return false with an optional error string
+and replace the destination asset only on success. Texture serialization currently
+supports RGBA8 linear/sRGB payloads with matching color space. Byte encoding,
+dependency-table helpers and cooking caches are private engine support, excluded
+from application include paths.
+
+Offline CPU callers can link `gravitas_asset_cooking` for `TextureCooker.h` and
+`AssetCooker.h`. Inputs/results own their data; `TextureCookInput::decoded` checks
+for dimensions and pixels, and cooking validates their byte count. Result
+`hasErrors`/`succeeded` inspect diagnostics; check the owned outputs separately.
+The cooker applies role-based color space and sampling, converts single-channel
+font coverage to white RGBA with coverage alpha, and renormalizes normal-map mips.
+Package publication stages every component before replacement and reports failures;
+failed restoration retains the backup directory named in the diagnostic.
+
 From the engine root:
 
 ```sh
@@ -817,6 +844,9 @@ Development loading permits source fallback where supported and reports its path
 `GTS_RUNTIME_ASSET_POLICY=strict`, shipping policy or disabled source fallback
 requires compatible cooked content. Low-level direct mesh fallback is narrower
 than complete-model source loading; use the model API for source glTF/GLB.
+Define `GTS_SHIPPING_BUILD` or `GTS_DISABLE_RUNTIME_SOURCE_ASSET_FALLBACK` when
+building `gravitas_cooked_assets` to enforce cooked-only policy at compile time;
+otherwise `RuntimeAssetPolicy.h` operations consult the environment on each call.
 Missing/corrupt/unsupported assets produce explicit failure diagnostics; the host
 must check them. Source assets are authoring inputs, not disposable build artifacts.
 

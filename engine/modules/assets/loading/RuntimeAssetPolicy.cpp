@@ -1,0 +1,108 @@
+#include "RuntimeAssetPolicy.h"
+
+#include <algorithm>
+#include <cctype>
+#include <cstdlib>
+
+namespace gts::assets
+{
+    namespace
+    {
+        std::string lowercase(std::string value)
+        {
+            std::transform(value.begin(),
+                           value.end(),
+                           value.begin(),
+                           [](unsigned char ch)
+                           {
+                               return static_cast<char>(std::tolower(ch));
+                           });
+            return value;
+        }
+    } // namespace
+
+    bool isCookedMeshAssetPath(const std::filesystem::path& path)
+    {
+        const std::string extension = lowercase(path.extension().string());
+        return extension == ".gmesh";
+    }
+
+    bool isCookedTextureAssetPath(const std::filesystem::path& path)
+    {
+        const std::string extension = lowercase(path.extension().string());
+        return extension == ".gtex";
+    }
+
+    bool isRuntimeSourceMeshAssetPath(const std::filesystem::path& path)
+    {
+        const std::string extension = lowercase(path.extension().string());
+        return extension == ".obj" || extension == ".gltf" || extension == ".glb";
+    }
+
+    bool isRuntimeSourceTextureAssetPath(const std::filesystem::path& path)
+    {
+        const std::string extension = lowercase(path.extension().string());
+        return extension == ".png" || extension == ".jpg" || extension == ".jpeg";
+    }
+
+    bool runtimeSourceMeshFallbackSupported(const std::filesystem::path& path)
+    {
+        const std::string extension = lowercase(path.extension().string());
+        return extension == ".obj";
+    }
+
+    bool runtimeSourceTextureFallbackSupported(const std::filesystem::path& path)
+    {
+        return isRuntimeSourceTextureAssetPath(path);
+    }
+
+    bool runtimeSourceAssetFallbackAllowed()
+    {
+        return runtimeSourceAssetPolicy() == RuntimeSourceAssetPolicy::DevelopmentFallback;
+    }
+
+    std::filesystem::path expectedCookedMeshAssetPath(const std::filesystem::path& sourcePath)
+    {
+        if (isCookedMeshAssetPath(sourcePath))
+            return sourcePath;
+
+        std::filesystem::path cookedPath = sourcePath;
+        cookedPath.replace_extension(".gmesh");
+        return cookedPath;
+    }
+
+    std::filesystem::path expectedCookedTextureAssetPath(const std::filesystem::path& sourcePath)
+    {
+        if (isCookedTextureAssetPath(sourcePath))
+            return sourcePath;
+
+        std::filesystem::path cookedPath = sourcePath;
+        cookedPath.replace_extension(".gtex");
+        return cookedPath;
+    }
+
+    std::filesystem::path expectedCookedModelAssetPath(const std::filesystem::path& sourcePath)
+    {
+        auto cookedPath = sourcePath;
+        cookedPath.replace_extension(".gmodel");
+        return cookedPath;
+    }
+
+    RuntimeSourceAssetPolicy runtimeSourceAssetPolicy()
+    {
+#if defined(GTS_SHIPPING_BUILD) || defined(GTS_DISABLE_RUNTIME_SOURCE_ASSET_FALLBACK)
+        return RuntimeSourceAssetPolicy::CookedOnly;
+#else
+        const char* rawPolicy = std::getenv("GTS_RUNTIME_ASSET_POLICY");
+        if (rawPolicy == nullptr)
+            return RuntimeSourceAssetPolicy::DevelopmentFallback;
+
+        const std::string policy = lowercase(rawPolicy);
+
+        if (policy == "strict" || policy == "shipping" || policy == "cooked-only" || policy == "cooked_only")
+            return RuntimeSourceAssetPolicy::CookedOnly;
+
+        return RuntimeSourceAssetPolicy::DevelopmentFallback;
+#endif
+    }
+} // namespace gts::assets

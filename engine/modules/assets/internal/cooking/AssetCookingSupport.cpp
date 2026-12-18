@@ -1,7 +1,41 @@
 #include "AssetCookingSupport.h"
 
+#include <algorithm>
+#include <atomic>
+#include <cctype>
+#include <chrono>
+#include <fstream>
+#include <span>
+#include <system_error>
+#include <utility>
+
+#include "AssetSerializers.h"
+#include "GtsImageDecode.h"
+
 namespace gts::rendering::cooking_detail
 {
+    namespace
+    {
+        std::string textureCacheKey(const std::string& identity, TextureCookRole role)
+        {
+            return identity + "|role=" + std::to_string(static_cast<uint16_t>(role));
+        }
+    } // namespace
+
+    TextureCookCache::TextureCookCache(const std::filesystem::path& outputDirectory,
+                                       const std::string&           sourceStem,
+                                       const AssetCookerOptions&    options,
+                                       AssetCookResult&             result)
+        : outputDirectory(outputDirectory), sourceStem(sourceStem), options(options), result(result)
+    {
+    }
+
+    const AssetReference* TextureCookCache::findTexture(const std::string& identity, TextureCookRole role) const
+    {
+        const auto found = referencesByKey.find(textureCacheKey(identity, role));
+        return found == referencesByKey.end() ? nullptr : &found->second;
+    }
+
     void addCookDiagnostic(AssetCookResult&             result,
                            AssetDiagnosticSeverity      severity,
                            std::string                  code,
@@ -37,19 +71,9 @@ namespace gts::rendering::cooking_detail
         return name;
     }
 
-    std::string logicalPathForCookedOutput(const std::filesystem::path& path)
-    {
-        return path.filename().generic_string();
-    }
-
     AssetReference referenceForCookedOutput(const std::filesystem::path& path)
     {
-        return AssetReference::fromLogicalPath(logicalPathForCookedOutput(path));
-    }
-
-    bool sameReference(const AssetReference& lhs, const AssetReference& rhs)
-    {
-        return lhs.id == rhs.id && lhs.logicalPath == rhs.logicalPath;
+        return AssetReference::fromLogicalPath(path.filename().generic_string());
     }
 
     void addUniqueReference(std::vector<AssetReference>& references, const AssetReference& reference)
@@ -57,12 +81,7 @@ namespace gts::rendering::cooking_detail
         if (reference.empty())
             return;
 
-        const auto found = std::find_if(references.begin(),
-                                        references.end(),
-                                        [&reference](const AssetReference& existing)
-                                        {
-                                            return sameReference(existing, reference);
-                                        });
+        const auto found = std::find(references.begin(), references.end(), reference);
         if (found == references.end())
             references.push_back(reference);
     }
@@ -83,25 +102,6 @@ namespace gts::rendering::cooking_detail
             return TextureCookRole::Emissive;
         }
         return TextureCookRole::BaseColor;
-    }
-
-    std::string textureIdentityFor(const TextureCookInput& texture)
-    {
-        if (texture.source == TextureCookSource::ExternalFile && !texture.sourcePath.empty())
-            return "file:" + texture.sourcePath.lexically_normal().generic_string();
-        if (!texture.logicalPath.empty())
-            return "logical:" + texture.logicalPath;
-        if (!texture.embeddedBytes.empty())
-        {
-            uint64_t hash = 1469598103934665603ull;
-            for (uint8_t byte : texture.embeddedBytes)
-            {
-                hash ^= byte;
-                hash *= 1099511628211ull;
-            }
-            return "embedded:" + std::to_string(texture.embeddedBytes.size()) + ":" + std::to_string(hash);
-        }
-        return "debug:" + texture.debugName;
     }
 
     std::string textureOutputStemFor(const TextureCookInput& texture, const std::string& fallback)
@@ -136,24 +136,6 @@ namespace gts::rendering::cooking_detail
         addUniqueReference(asset.dependencies, asset.emissiveTexture);
     }
 
-    bool ensureOutputDirectory(const std::filesystem::path& outputDirectory,
-                               AssetCookResult&             result,
-                               const std::filesystem::path& sourcePath)
-    {
-        std::error_code errorCode;
-        std::filesystem::create_directories(outputDirectory, errorCode);
-        if (errorCode)
-        {
-            addCookDiagnostic(result,
-                              AssetDiagnosticSeverity::Error,
-                              "ASSET_COOK_OUTPUT_DIRECTORY_FAILED",
-                              "Could not create asset output directory: " + outputDirectory.string(),
-                              sourcePath);
-            return false;
-        }
-        return true;
-    }
-
     bool decodeTextureInput(TextureCookInput& input, std::string* error)
     {
         if (input.decoded())
@@ -177,14 +159,21 @@ namespace gts::rendering::cooking_detail
     {
         if (result.outputs.empty())
             return;
-        const auto directory = result.outputs.front().path.parent_path();
-        if (!ensureOutputDirectory(directory, result, sourcePath))
+        const auto      directory = result.outputs.front().path.parent_path();
+        std::error_code directoryError;
+        std::filesystem::create_directories(directory, directoryError);
+        if (directoryError)
         {
+            addCookDiagnostic(result,
+                              AssetDiagnosticSeverity::Error,
+                              "ASSET_COOK_OUTPUT_DIRECTORY_FAILED",
+                              "Could not create asset output directory: " + directory.string(),
+                              sourcePath);
             result.outputs.clear();
             return;
         }
         static std::atomic<uint64_t> sequence{0};
-        auto                         staging =
+        const auto                   staging =
             directory / (".assetc-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) +
                          "-" + std::to_string(sequence++));
         std::error_code error;
@@ -198,16 +187,17 @@ namespace gts::rendering::cooking_detail
             result.outputs.clear();
             return;
         }
-        std::vector<size_t> installed, backedUp;
-        auto                fail = [&](const std::string& message)
+        std::vector<size_t> installed;
+        std::vector<size_t> backedUp;
+        const auto          rollbackPublication = [&](const std::string& message)
         {
             addCookDiagnostic(result, AssetDiagnosticSeverity::Error, "ASSET_COOK_WRITE_FAILED", message, sourcePath);
-            for (auto i : installed)
+            for (const size_t i : installed)
             {
                 std::error_code ignored;
                 std::filesystem::remove(result.outputs[i].path, ignored);
             }
-            for (auto i : backedUp)
+            for (const size_t i : backedUp)
             {
                 std::error_code restoreError;
                 std::filesystem::rename(staging / (std::to_string(i) + ".old"), result.outputs[i].path, restoreError);
@@ -228,7 +218,7 @@ namespace gts::rendering::cooking_detail
             file.close();
             if (!file)
             {
-                fail("Cannot stage " + result.outputs[i].path.string());
+                rollbackPublication("Cannot stage " + result.outputs[i].path.string());
                 break;
             }
         }
@@ -239,13 +229,13 @@ namespace gts::rendering::cooking_detail
             {
                 if (!std::filesystem::is_regular_file(path, error))
                 {
-                    fail("Output is not a regular file: " + path.string());
+                    rollbackPublication("Output is not a regular file: " + path.string());
                     break;
                 }
                 std::filesystem::rename(path, staging / (std::to_string(i) + ".old"), error);
                 if (error)
                 {
-                    fail("Cannot replace " + path.string() + ": " + error.message());
+                    rollbackPublication("Cannot replace " + path.string() + ": " + error.message());
                     break;
                 }
                 backedUp.push_back(i);
@@ -253,7 +243,7 @@ namespace gts::rendering::cooking_detail
             std::filesystem::rename(staging / std::to_string(i), path, error);
             if (error)
             {
-                fail("Cannot publish " + path.string() + ": " + error.message());
+                rollbackPublication("Cannot publish " + path.string() + ": " + error.message());
                 break;
             }
             installed.push_back(i);
@@ -293,8 +283,27 @@ namespace gts::rendering::cooking_detail
                                                  const std::filesystem::path& diagnosticSource,
                                                  const std::string&           identityOverride)
     {
-        const std::string identity  = identityOverride.empty() ? textureIdentityFor(texture) : identityOverride;
-        const auto        roleFound = firstRoleByIdentity.find(identity);
+        std::string identity = identityOverride;
+        if (identity.empty())
+        {
+            if (texture.source == TextureCookSource::ExternalFile && !texture.sourcePath.empty())
+                identity = "file:" + texture.sourcePath.lexically_normal().generic_string();
+            else if (!texture.logicalPath.empty())
+                identity = "logical:" + texture.logicalPath;
+            else if (!texture.embeddedBytes.empty())
+            {
+                uint64_t hash = 1469598103934665603ull;
+                for (uint8_t byte : texture.embeddedBytes)
+                {
+                    hash ^= byte;
+                    hash *= 1099511628211ull;
+                }
+                identity = "embedded:" + std::to_string(texture.embeddedBytes.size()) + ":" + std::to_string(hash);
+            }
+            else
+                identity = "debug:" + texture.debugName;
+        }
+        const auto roleFound = firstRoleByIdentity.find(identity);
         if (roleFound == firstRoleByIdentity.end())
         {
             firstRoleByIdentity.emplace(identity, role);
@@ -309,13 +318,17 @@ namespace gts::rendering::cooking_detail
                               diagnosticSource);
         }
 
-        const std::string key            = identity + "|role=" + std::to_string(static_cast<uint16_t>(role));
-        const auto        referenceFound = referencesByKey.find(key);
-        if (referenceFound != referencesByKey.end())
-            return referenceFound->second;
+        const std::string key = textureCacheKey(identity, role);
+        if (const auto* cached = findTexture(identity, role))
+            return *cached;
 
-        if (!decodeTexture(texture, diagnosticSource))
+        std::string decodeError;
+        if (!decodeTextureInput(texture, &decodeError))
+        {
+            addCookDiagnostic(
+                result, AssetDiagnosticSeverity::Error, "TEXTURE_DECODE_FAILED", decodeError, diagnosticSource);
             return {};
+        }
 
         const std::string baseStem       = textureOutputStemFor(texture, sourceStem + "_" + fallbackName);
         std::string       fileStem       = baseStem + outputSuffix;
@@ -353,12 +366,4 @@ namespace gts::rendering::cooking_detail
         return reference;
     }
 
-    bool TextureCookCache::decodeTexture(TextureCookInput& texture, const std::filesystem::path& diagnosticSource)
-    {
-        std::string error;
-        if (decodeTextureInput(texture, &error))
-            return true;
-        addCookDiagnostic(result, AssetDiagnosticSeverity::Error, "TEXTURE_DECODE_FAILED", error, diagnosticSource);
-        return false;
-    }
 } // namespace gts::rendering::cooking_detail

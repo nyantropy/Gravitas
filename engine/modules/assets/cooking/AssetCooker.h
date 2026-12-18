@@ -1,12 +1,10 @@
 #pragma once
 
-#include <algorithm>
 #include <filesystem>
 #include <string>
 #include <vector>
 
 #include "AssetTypes.h"
-#include "MeshAssetGeometry.h"
 
 namespace gts::rendering
 {
@@ -42,20 +40,9 @@ namespace gts::rendering
         std::vector<CookedAssetOutput> outputs;
         std::vector<AssetDiagnostic>   diagnostics;
 
-        bool hasErrors() const
-        {
-            for (const AssetDiagnostic& diagnostic : diagnostics)
-            {
-                if (diagnostic.severity == AssetDiagnosticSeverity::Error)
-                    return true;
-            }
-            return false;
-        }
+        bool hasErrors() const;
 
-        bool succeeded() const
-        {
-            return !hasErrors();
-        }
+        bool succeeded() const;
     };
 
     class AssetCooker
