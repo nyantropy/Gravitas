@@ -1,26 +1,23 @@
 #include "TransformSceneFeature.h"
 
+#include <vector>
+
 #include "ECSWorld.h"
 #include "GtsScene.h"
 #include "HierarchyComponent.h"
-#include "TransformHierarchyHelpers.h"
+#include "TransformComponent.h"
 #include "TransformDirtyHelpers.h"
 #include "TransformInvalidationLifecycle.h"
-#include "TransformSystem.hpp"
-#include "../runtime/detail/TransformInvalidationState.h"
+#include "TransformSystem.h"
+#include "TransformWorldState.h"
 
 namespace gts::transform
 {
-    void resetTransformSceneFeature(ECSWorld& world)
-    {
-        releaseTransformWorldState(world);
-    }
-
     void installTransformRuntime(ECSWorld& world, const EcsExecutionSelection& defaultSelection)
     {
         if (!world.hasConfiguredDefaultExecutionSelection())
             world.configureDefaultExecutionSelection(defaultSelection);
-        installTransformWorldState(world);
+        transformWorldState(world);
         world.registerAddCallback<TransformComponent>(
             [](ECSWorld& world, Entity entity, TransformComponent&)
             {
@@ -31,10 +28,32 @@ namespace gts::transform
             {
                 queueTransformDirty(world, entity);
             });
+        // Removing a hierarchy component or destroying a parent promotes its
+        // children to roots. Entity lifetime stays owned by application/gameplay
+        // code; the transform module only repairs parent-child links.
         world.registerRemoveCallback<HierarchyComponent>(
             [](ECSWorld& world, Entity entity, HierarchyComponent& hierarchy)
             {
-                detachHierarchyForRemoval(world, entity, hierarchy);
+                if (hierarchy.parent != INVALID_ENTITY && world.hasComponent<HierarchyComponent>(hierarchy.parent))
+                {
+                    auto& siblings = world.getComponent<HierarchyComponent>(hierarchy.parent).children;
+                    std::erase(siblings, entity);
+                }
+
+                for (Entity child : hierarchy.children)
+                {
+                    if (!world.hasComponent<HierarchyComponent>(child))
+                        continue;
+
+                    HierarchyComponent& childHierarchy = world.getComponent<HierarchyComponent>(child);
+                    if (childHierarchy.parent.id == entity.id)
+                        childHierarchy.parent = INVALID_ENTITY;
+                    queueTransformDirty(world, child);
+                }
+
+                hierarchy.parent = INVALID_ENTITY;
+                hierarchy.children.clear();
+                queueTransformDirty(world, entity);
             });
 
         world.forEachSnapshot<TransformComponent>(
@@ -52,7 +71,7 @@ namespace gts::transform
     {
         if (!world.hasConfiguredDefaultExecutionSelection())
             world.configureDefaultExecutionSelection(defaultSelection);
-        installTransformWorldState(world);
+        transformWorldState(world);
         world.addControllerSystem<TransformSystem>(resolverGroup);
     }
 

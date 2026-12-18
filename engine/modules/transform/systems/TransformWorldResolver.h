@@ -1,6 +1,5 @@
 #pragma once
 
-#include <chrono>
 #include <cstdint>
 #include <limits>
 #include <vector>
@@ -12,8 +11,6 @@ class ECSWorld;
 
 namespace gts::transform
 {
-    struct TransformInvalidationState;
-
     struct TransformResolveMetrics
     {
         uint32_t queuedTransforms         = 0;
@@ -39,8 +36,6 @@ namespace gts::transform
 
     class TransformWorldResolver
     {
-        using TimePoint = std::chrono::steady_clock::time_point;
-
         public:
         static void setDetailedMetricsEnabled(bool enabled);
 
@@ -49,6 +44,7 @@ namespace gts::transform
         private:
         static constexpr uint32_t InvalidResultIndex = std::numeric_limits<uint32_t>::max();
         static constexpr uint32_t TargetBatchSize    = 1024;
+        static constexpr uint32_t MaxHierarchyDepth  = 4096;
 
         struct TransformWorkItem
         {
@@ -65,45 +61,15 @@ namespace gts::transform
 
         struct BatchRange
         {
-            uint32_t begin          = 0;
-            uint32_t end            = 0;
-            uint32_t hierarchyDepth = 0;
+            uint32_t begin = 0;
+            uint32_t end   = 0;
         };
 
         std::vector<TransformWorkItem> workItems;
         std::vector<TransformResult>   resolvedTransforms;
         std::vector<BatchRange>        batchRanges;
         std::vector<uint32_t>          resultIndexByEntity;
-        std::vector<EntityId>    resultIndexTouchedEntities;
-        static inline bool             detailedMetricsEnabled = false;
-
-        static float elapsedMs(TimePoint start, TimePoint end);
-
-        void
-        collectWorkItems(ECSWorld& world, TransformInvalidationState& invalidation, TransformResolveMetrics& result);
-
-        static uint32_t hierarchyDepth(ECSWorld& world, Entity entity);
-
-        void scheduleBatches(TransformResolveMetrics& result);
-
-        void prepareResultStorage();
-
-        void calculateWorldMatrices(ECSWorld& world);
-
-        glm::mat4 parentWorldMatrix(ECSWorld& world, Entity parent) const;
-
-        void rememberResultIndex(Entity entity, uint32_t resultIndex);
-
-        uint32_t resultIndexFor(Entity entity) const;
-
-        static void publishWorldTransformStorage(ECSWorld& world, Entity entity, const glm::mat4& matrix);
-
-        void publishWorldTransforms(ECSWorld& world, TransformResolveMetrics& result);
-
-        static uint32_t nextWorldTransformVersion(uint32_t version);
-
-        static void queueChildren(ECSWorld& world, Entity entity);
-
-        static TransformResolveMetrics metrics(TimePoint startTime, TransformResolveMetrics result);
+        std::vector<EntityId>          resultIndexTouchedEntities;
+        static bool                    detailedMetricsEnabled;
     };
 } // namespace gts::transform

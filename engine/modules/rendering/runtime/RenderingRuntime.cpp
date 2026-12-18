@@ -35,7 +35,7 @@
 #include "RenderPipeline.h"
 #include "RenderViewportComponent.h"
 #include "TimeContext.h"
-#include "TransformSystem.hpp"
+#include "TransformSystem.h"
 #include "UiCommand.h"
 #include "UiSystem.h"
 

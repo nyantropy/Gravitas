@@ -8,6 +8,6 @@
 // Entities without this component are treated as root-level transforms.
 struct HierarchyComponent
 {
-    Entity              parent   = INVALID_ENTITY;
+    Entity              parent = INVALID_ENTITY;
     std::vector<Entity> children;
 };

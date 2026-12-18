@@ -1,94 +1,55 @@
 #include "TransformInvalidationLifecycle.h"
 
+#include <algorithm>
 #include <cstddef>
-#include <limits>
 #include <unordered_map>
-#include <vector>
 
-#include "detail/TransformInvalidationState.h"
 #include "ECSWorld.h"
+#include "TransformWorldState.h"
 
 namespace gts::transform
 {
     namespace
     {
-        struct TransformWorldRegistries;
-        TransformWorldRegistries* liveRegistries = nullptr;
+        struct TransformWorldRegistry;
+        TransformWorldRegistry* liveRegistry = nullptr;
 
-        struct TransformWorldRegistries
+        struct TransformWorldRegistry
         {
-            std::unordered_map<const ECSWorld*, TransformInvalidationState>                   invalidation;
-            std::unordered_map<const ECSWorld*, std::vector<WorldTransformPublishedCallback>> publication;
+            std::unordered_map<const ECSWorld*, TransformWorldState> worlds;
 
-            TransformWorldRegistries()
+            TransformWorldRegistry()
             {
-                liveRegistries = this;
+                liveRegistry = this;
             }
 
-            ~TransformWorldRegistries()
+            ~TransformWorldRegistry()
             {
-                liveRegistries = nullptr;
+                liveRegistry = nullptr;
             }
         };
 
-        TransformWorldRegistries& registries()
-        {
-            static TransformWorldRegistries state;
-            return state;
-        }
-
-        auto& transformInvalidationRegistry()
-        {
-            return registries().invalidation;
-        }
-
-        auto& worldTransformPublishedCallbackRegistry()
-        {
-            return registries().publication;
-        }
-
-        TransformInvalidationState& createAndEnrollTransformWorldState(ECSWorld& world)
-        {
-            world.registerTeardownCallback(releaseTransformWorldState);
-            auto& state = registries();
-            auto it = state.invalidation.try_emplace(&world).first;
-            state.publication.try_emplace(&world);
-            it->second.lifetimeEnrolled = true;
-            return it->second;
-        }
     } // namespace
-
-    void installTransformWorldState(ECSWorld& world)
-    {
-        createAndEnrollTransformWorldState(world);
-    }
 
     void releaseTransformWorldState(ECSWorld& world) noexcept
     {
         // A static world may outlive the registries during process shutdown.
-        if (liveRegistries == nullptr)
+        if (liveRegistry == nullptr)
             return;
-        liveRegistries->invalidation.erase(&world);
-        liveRegistries->publication.erase(&world);
+        liveRegistry->worlds.erase(&world);
     }
 
-    TransformInvalidationState& transformInvalidationState(ECSWorld& world)
+    TransformWorldState& transformWorldState(ECSWorld& world)
     {
-        auto& state = transformInvalidationRegistry()[&world];
-        if (!state.lifetimeEnrolled)
-        {
-            try
-            {
-                return createAndEnrollTransformWorldState(world);
-            }
-            catch (...)
-            {
-                // Do not leave lazily created state without a teardown owner.
-                releaseTransformWorldState(world);
-                throw;
-            }
-        }
-        return state;
+        static TransformWorldRegistry registry;
+        auto&                         worlds   = registry.worlds;
+        const auto                    existing = worlds.find(&world);
+        if (existing != worlds.end())
+            return existing->second;
+
+        // Do not leave lazily created state without a teardown owner.
+        world.registerTeardownCallback(releaseTransformWorldState);
+        return worlds.try_emplace(&world).first->second;
     }
 
     void registerWorldTransformPublishedCallback(ECSWorld& world, WorldTransformPublishedCallback callback)
@@ -96,82 +57,24 @@ namespace gts::transform
         if (callback == nullptr)
             return;
 
-        installTransformWorldState(world);
-        auto& callbacks = worldTransformPublishedCallbackRegistry()[&world];
-        for (WorldTransformPublishedCallback existing : callbacks)
-        {
-            if (existing == callback)
-                return;
-        }
-        callbacks.push_back(callback);
-    }
-
-    void notifyWorldTransformPublished(ECSWorld& world, Entity entity)
-    {
-        auto it = worldTransformPublishedCallbackRegistry().find(&world);
-        if (it == worldTransformPublishedCallbackRegistry().end())
-            return;
-
-        for (WorldTransformPublishedCallback callback : it->second)
-            callback(world, entity);
-    }
-
-    bool validTransformEntity(Entity entity)
-    {
-        return entity.id != std::numeric_limits<EntityId>::max();
-    }
-
-    void ensureTransformDirtyFlagCapacity(std::vector<uint8_t>& flags, EntityId id)
-    {
-        const size_t index = static_cast<size_t>(id);
-        if (index >= flags.size())
-            flags.resize(index + 1, 0);
+        auto& callbacks = transformWorldState(world).publicationCallbacks;
+        if (std::find(callbacks.begin(), callbacks.end(), callback) == callbacks.end())
+            callbacks.push_back(callback);
     }
 
     void queueTransformDirty(ECSWorld& world, Entity entity)
     {
-        if (!validTransformEntity(entity))
+        if (entity == INVALID_ENTITY)
             return;
 
-        TransformInvalidationState& state = transformInvalidationState(world);
-        ensureTransformDirtyFlagCapacity(state.transformDirtyFlags, entity.id);
-        uint8_t& queued = state.transformDirtyFlags[static_cast<size_t>(entity.id)];
-        if (queued != 0)
+        TransformWorldState& state = transformWorldState(world);
+        const size_t         index = static_cast<size_t>(entity.id);
+        if (index >= state.transformDirtyFlags.size())
+            state.transformDirtyFlags.resize(index + 1, 0);
+        if (state.transformDirtyFlags[index] != 0)
             return;
 
-        queued = 1;
+        state.transformDirtyFlags[index] = 1;
         state.transformDirtyEntities.push_back(entity.id);
-    }
-
-    void clearTransformDirtyQueue(TransformInvalidationState& state)
-    {
-        for (EntityId id : state.transformDirtyEntities)
-        {
-            const size_t index = static_cast<size_t>(id);
-            if (index < state.transformDirtyFlags.size())
-                state.transformDirtyFlags[index] = 0;
-        }
-        state.transformDirtyEntities.clear();
-    }
-
-    TransformWorldStateInspection inspectTransformWorldState(const ECSWorld* world)
-    {
-        const auto&                   invalidation = transformInvalidationRegistry();
-        const auto&                   publication  = worldTransformPublishedCallbackRegistry();
-        TransformWorldStateInspection result;
-        result.invalidationWorlds = invalidation.size();
-        result.publicationWorlds  = publication.size();
-        if (const auto it = invalidation.find(world); it != invalidation.end())
-        {
-            result.hasInvalidation = true;
-            result.queuedEntities  = it->second.transformDirtyEntities.size();
-            result.dirtyFlags      = it->second.transformDirtyFlags.size();
-        }
-        if (const auto it = publication.find(world); it != publication.end())
-        {
-            result.hasPublication = true;
-            result.callbacks      = it->second.size();
-        }
-        return result;
     }
 } // namespace gts::transform

@@ -18,6 +18,7 @@
 #include "TransformComponent.h"
 #include "TransformDirtyHelpers.h"
 #include "TransformHierarchyHelpers.h"
+#include "HierarchyComponent.h"
 #include "TransformMatrixHelpers.h"
 #include "WorldTransformComponent.h"
 

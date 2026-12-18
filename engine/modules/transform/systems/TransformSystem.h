@@ -17,7 +17,7 @@ namespace gts::transform
         void update(const EcsControllerContext& ctx) override;
 
         private:
-        static inline Metrics  lastMetrics{};
+        static Metrics         lastMetrics;
         TransformWorldResolver resolver;
     };
 } // namespace gts::transform

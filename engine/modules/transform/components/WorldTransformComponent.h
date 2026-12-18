@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 #include "GlmConfig.h"
 
 // Resolved scene-space transform. TransformSystem is the only writer.

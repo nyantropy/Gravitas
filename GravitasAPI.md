@@ -380,12 +380,32 @@ local position/rotation/scale. After changing an existing live transform, call
 attachment/detachment uses `TransformHierarchyHelpers.h`, including explicit
 preserve-local/preserve-world behavior; do not maintain a second hierarchy resolver.
 
+Transform values and helpers link through `gravitas_transform`; ordinary matrix,
+dirty-marking and hierarchy implementations live in paired `.cpp` files.
+`resolvedWorldMatrix(const ECSWorld&, Entity)` reads the current authored hierarchy
+without publishing or mutating world state. Reparenting defaults to `PreserveLocal`;
+`attachToParentPreserveWorld` requests local-pose decomposition against the new
+parent. A decomposition failure leaves the local pose unchanged; attachment itself
+is not rolled back. `decomposeMatrixToTransform` returns false without changing
+its output when decomposition fails.
+
 `installTransformRuntime` installs lifetime and component callbacks without
 scheduling a controller. `installTransformResolver` appends resolution at the
 caller's chosen registration position. `installTransformFeature` combines both.
 Install writers before the resolver and consumers afterward. Physics also resolves
 before contacts. Scene overloads guard feature installation; low-level world
 installers are explicit operations and do not reorder/deduplicate systems for you.
+
+For explicit CPU resolution, `TransformWorldResolver.h` exposes `resolve(world)`;
+the controller wrapper is `TransformSystem.h`. Resolution expands dirty roots to
+their descendants, processes parents before children, then publishes resolved
+components and versions. Dirty queues and publication bookkeeping are private
+world-owned state and are released automatically on clear/destruction.
+`TransformInvalidationLifecycle.h` exposes capability-level publication callbacks
+through `registerWorldTransformPublishedCallback`. Duplicate registration is ignored;
+callbacks run after each resolved component is published and last until world
+clear/destruction. They must not retain borrowed components, clear the world or
+change callback registration during notification.
 
 Rendering installs through
 [installRendererFeature](engine/modules/rendering/scene/RendererSceneFeature.h).

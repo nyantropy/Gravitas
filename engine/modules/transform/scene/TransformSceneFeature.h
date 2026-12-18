@@ -7,8 +7,6 @@ class GtsScene;
 
 namespace gts::transform
 {
-    void resetTransformSceneFeature(ECSWorld& world);
-
     // Installs lifetime ownership, component callbacks and initial dirty tracking;
     // does not schedule resolution. Suitable for explicit/physics resolution.
     void installTransformRuntime(ECSWorld& world, const EcsExecutionSelection& defaultSelection);
