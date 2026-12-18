@@ -4,10 +4,8 @@
 
 namespace gts::vn
 {
-    VNDialogueComposition::VNDialogueComposition(VNDialogueUiConfig           inConfig,
-                                                 const VNRuntime&             inRuntime,
-                                                 const VNContinuePromptState& inContinuePrompt)
-        : config(std::move(inConfig)), runtime(inRuntime), continuePrompt(inContinuePrompt)
+    VNDialogueComposition::VNDialogueComposition(VNDialogueUiConfig inConfig, const VNPresentationState& inPresentation)
+        : config(std::move(inConfig)), presentation(inPresentation)
     {
     }
 
@@ -18,7 +16,7 @@ namespace gts::vn
 
     void VNDialogueComposition::update(UiCompositionContext& context)
     {
-        VNDialogueUi::sync(context, handles, config, runtime, continuePrompt);
+        VNDialogueUi::sync(context, handles, config, presentation);
     }
 
     void VNDialogueComposition::onEvent(UiCompositionContext& context, UiEvent& event)

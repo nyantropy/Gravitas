@@ -2,16 +2,14 @@
 
 #include "UiComposition.h"
 #include "VNDialogueUi.h"
-#include "VNRuntime.h"
+#include "VNPresentationState.h"
 
 namespace gts::vn
 {
     class VNDialogueComposition : public UiComposition
     {
         public:
-        VNDialogueComposition(VNDialogueUiConfig           inConfig,
-                              const VNRuntime&             inRuntime,
-                              const VNContinuePromptState& inContinuePrompt);
+        VNDialogueComposition(VNDialogueUiConfig inConfig, const VNPresentationState& inPresentation);
 
         void build(UiCompositionContext& context) override;
 
@@ -24,10 +22,9 @@ namespace gts::vn
         int consumeClickedChoiceIndex();
 
         private:
-        VNDialogueUiConfig           config;
-        const VNRuntime&             runtime;
-        const VNContinuePromptState& continuePrompt;
-        VNDialogueUiHandles          handles;
-        int                          clickedChoiceIndex = -1;
+        VNDialogueUiConfig         config;
+        const VNPresentationState& presentation;
+        VNDialogueUiHandles        handles;
+        int                        clickedChoiceIndex = -1;
     };
 } // namespace gts::vn

@@ -13,30 +13,13 @@
 #include "UiTypes.h"
 #include "VNPresentationProfile.h"
 #include "VNTypes.h"
+#include "VNPresentationState.h"
+#include "VNDialogueUiConfig.h"
 
 class UiSystem;
 
 namespace gts::vn
 {
-    class VNRuntime;
-    class VNStage;
-
-    struct VNDialogueUiConfig
-    {
-        BitmapFont*           font               = nullptr;
-        UiColor               dimColor           = {0.0f, 0.0f, 0.0f, 1.0f};
-        VNPresentationProfile profile            = defaultVNPresentationProfile();
-        bool                  showContinuePrompt = true;
-        std::string           continueCaption    = "Continue";
-        std::string           unboundCaption     = "UNBOUND";
-    };
-
-    struct VNContinuePromptState
-    {
-        bool        available = false;
-        std::string bindingLabel;
-    };
-
     struct VNDialogueUiHandles
     {
         UiHandle                            root       = UI_INVALID_HANDLE;
@@ -73,17 +56,15 @@ namespace gts::vn
 
         static void destroy(UiSystem& ui, VNDialogueUiHandles& handles);
 
-        static void sync(UiCompositionContext&        context,
-                         VNDialogueUiHandles&         handles,
-                         const VNDialogueUiConfig&    config,
-                         const VNRuntime&             runtime,
-                         const VNContinuePromptState& continuePrompt = {});
+        static void sync(UiCompositionContext&      context,
+                         VNDialogueUiHandles&       handles,
+                         const VNDialogueUiConfig&  config,
+                         const VNPresentationState& presentation);
 
-        static void sync(UiSystem&                    ui,
-                         VNDialogueUiHandles&         handles,
-                         const VNDialogueUiConfig&    config,
-                         const VNRuntime&             runtime,
-                         const VNContinuePromptState& continuePrompt = {});
+        static void sync(UiSystem&                  ui,
+                         VNDialogueUiHandles&       handles,
+                         const VNDialogueUiConfig&  config,
+                         const VNPresentationState& presentation);
 
         static int choiceIndexFromInteraction(const VNDialogueUiHandles& handles,
                                               const UiInteractionResult& interaction);
@@ -102,12 +83,11 @@ namespace gts::vn
 
         static void destroy(UiSystem& ui, UiSurfaceId surface, VNDialogueUiHandles& handles);
 
-        static void sync(UiSystem&                    ui,
-                         UiSurfaceId                  surface,
-                         VNDialogueUiHandles&         handles,
-                         const VNDialogueUiConfig&    config,
-                         const VNRuntime&             runtime,
-                         const VNContinuePromptState& continuePrompt);
+        static void sync(UiSystem&                  ui,
+                         UiSurfaceId                surface,
+                         VNDialogueUiHandles&       handles,
+                         const VNDialogueUiConfig&  config,
+                         const VNPresentationState& presentation);
 
         static int
         handleChoiceEvent(gts::ui::UiWidgetContext& widgetContext, VNDialogueUiHandles& handles, UiEvent& event);
@@ -134,16 +114,18 @@ namespace gts::vn
 
         static void setState(gts::ui::UiWidgetContext& context, UiHandle handle, bool visible, bool interactable);
 
-        static void
-        syncBackground(gts::ui::UiWidgetContext& context, const VNDialogueUiHandles& handles, const VNStage& stage);
+        static void syncBackground(gts::ui::UiWidgetContext&  context,
+                                   const VNDialogueUiHandles& handles,
+                                   const VNBackground&        background);
 
         static void syncDimming(gts::ui::UiWidgetContext&  context,
                                 const VNDialogueUiHandles& handles,
                                 const VNDialogueUiConfig&  config,
-                                const VNStage&             stage);
+                                float                      dimming);
 
-        static void
-        syncSprites(gts::ui::UiWidgetContext& context, const VNDialogueUiHandles& handles, const VNStage& stage);
+        static void syncSprites(gts::ui::UiWidgetContext&        context,
+                                const VNDialogueUiHandles&       handles,
+                                const std::vector<VNSpriteView>& sprites);
 
         static void syncDialogue(gts::ui::UiWidgetContext&    context,
                                  VNDialogueUiHandles&         handles,

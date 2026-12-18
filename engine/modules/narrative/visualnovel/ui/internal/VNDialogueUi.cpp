@@ -13,7 +13,7 @@
 #include "UiSystem.h"
 #include "UiWidget.h"
 #include "VNPresentationProfile.h"
-#include "VNRuntime.h"
+#include "VNPresentationState.h"
 
 namespace gts::vn
 {
@@ -46,22 +46,20 @@ namespace gts::vn
         destroy(ui, ui.getDefaultSurface(), handles);
     }
 
-    void VNDialogueUi::sync(UiCompositionContext&        context,
-                            VNDialogueUiHandles&         handles,
-                            const VNDialogueUiConfig&    config,
-                            const VNRuntime&             runtime,
-                            const VNContinuePromptState& continuePrompt)
+    void VNDialogueUi::sync(UiCompositionContext&      context,
+                            VNDialogueUiHandles&       handles,
+                            const VNDialogueUiConfig&  config,
+                            const VNPresentationState& presentation)
     {
-        sync(context.ui, context.surface, handles, config, runtime, continuePrompt);
+        sync(context.ui, context.surface, handles, config, presentation);
     }
 
-    void VNDialogueUi::sync(UiSystem&                    ui,
-                            VNDialogueUiHandles&         handles,
-                            const VNDialogueUiConfig&    config,
-                            const VNRuntime&             runtime,
-                            const VNContinuePromptState& continuePrompt)
+    void VNDialogueUi::sync(UiSystem&                  ui,
+                            VNDialogueUiHandles&       handles,
+                            const VNDialogueUiConfig&  config,
+                            const VNPresentationState& presentation)
     {
-        sync(ui, ui.getDefaultSurface(), handles, config, runtime, continuePrompt);
+        sync(ui, ui.getDefaultSurface(), handles, config, presentation);
     }
 
     int VNDialogueUi::choiceIndexFromInteraction(const VNDialogueUiHandles& handles,
@@ -266,12 +264,11 @@ namespace gts::vn
         handles = VNDialogueUiHandles{};
     }
 
-    void VNDialogueUi::sync(UiSystem&                    ui,
-                            UiSurfaceId                  surface,
-                            VNDialogueUiHandles&         handles,
-                            const VNDialogueUiConfig&    config,
-                            const VNRuntime&             runtime,
-                            const VNContinuePromptState& continuePrompt)
+    void VNDialogueUi::sync(UiSystem&                  ui,
+                            UiSurfaceId                surface,
+                            VNDialogueUiHandles&       handles,
+                            const VNDialogueUiConfig&  config,
+                            const VNPresentationState& presentation)
     {
         if (handles.root == UI_INVALID_HANDLE)
             return;
@@ -283,15 +280,15 @@ namespace gts::vn
         UiCompositionContext     compositionContext{ui, *document, nullptr, surface, UI_INVALID_MOUNT, handles.root};
         gts::ui::UiWidgetContext widgetContext(compositionContext);
 
-        const bool active = runtime.isActive();
+        const bool active = presentation.active;
         setState(widgetContext, handles.root, active, false);
         if (!active)
             return;
 
-        syncBackground(widgetContext, handles, runtime.getStage());
-        syncDimming(widgetContext, handles, config, runtime.getStage());
-        syncSprites(widgetContext, handles, runtime.getStage());
-        syncDialogue(widgetContext, handles, runtime.getDialogue(), config, continuePrompt);
+        syncBackground(widgetContext, handles, presentation.background);
+        syncDimming(widgetContext, handles, config, presentation.dimming);
+        syncSprites(widgetContext, handles, presentation.sprites);
+        syncDialogue(widgetContext, handles, presentation.dialogue, config, presentation.continuePrompt);
     }
 
     int VNDialogueUi::handleChoiceEvent(gts::ui::UiWidgetContext& widgetContext,
@@ -434,9 +431,8 @@ namespace gts::vn
 
     void VNDialogueUi::syncBackground(gts::ui::UiWidgetContext&  context,
                                       const VNDialogueUiHandles& handles,
-                                      const VNStage&             stage)
+                                      const VNBackground&        background)
     {
-        const VNBackground& background = stage.getBackground();
         const bool showImage = background.mode == VNBackgroundMode::FullscreenImage && !background.imageAsset.empty();
         const bool showColor =
             background.mode == VNBackgroundMode::SolidColor || background.mode == VNBackgroundMode::None;
@@ -465,9 +461,9 @@ namespace gts::vn
     void VNDialogueUi::syncDimming(gts::ui::UiWidgetContext&  context,
                                    const VNDialogueUiHandles& handles,
                                    const VNDialogueUiConfig&  config,
-                                   const VNStage&             stage)
+                                   float                      dimming)
     {
-        const float alpha = std::clamp(stage.getDimming(), 0.0f, 1.0f);
+        const float alpha = std::clamp(dimming, 0.0f, 1.0f);
         setState(context, handles.dimming.root(), alpha > 0.0f, false);
         context.ui.setPayload(
             context.surface,
@@ -475,11 +471,10 @@ namespace gts::vn
             UiRectData{UiColor{config.dimColor.r, config.dimColor.g, config.dimColor.b, config.dimColor.a * alpha}});
     }
 
-    void VNDialogueUi::syncSprites(gts::ui::UiWidgetContext&  context,
-                                   const VNDialogueUiHandles& handles,
-                                   const VNStage&             stage)
+    void VNDialogueUi::syncSprites(gts::ui::UiWidgetContext&        context,
+                                   const VNDialogueUiHandles&       handles,
+                                   const std::vector<VNSpriteView>& sprites)
     {
-        const std::vector<VNSpriteView> sprites = stage.spritesForRender();
         for (size_t i = 0; i < handles.spriteImages.size(); ++i)
         {
             const UiHandle spriteHandle = handles.spriteImages[i].root();

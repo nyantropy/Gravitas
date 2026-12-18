@@ -2,6 +2,4 @@
 add_subdirectory(dialogue)
 add_subdirectory(visualnovel/contracts)
 
-if(GTS_ENABLE_RENDERING)
-    add_subdirectory(visualnovel)
-endif()
+add_subdirectory(visualnovel)

@@ -87,11 +87,18 @@ Preserve these cross-feature contracts:
 - Tools use public labels/visibility/camera handoff. Selection/gizmos/previews
   remain private. Read-only diagnostics never determine application mechanics.
 
-VN presentation belongs to the compiled `gravitas_visualnovel` target. Use paired
-headers/sources for its UI/system implementation and `VNSystem.h` for integration;
+VN playback belongs to `gravitas_vn_runtime`, which links core and remains usable
+without rendering/UI. `gravitas_vn_frontend` owns concrete VN widgets, compositions,
+mounts and UI identities; its implementation include directory is PRIVATE.
+`gravitas_visualnovel` combines them through `VNSystem.h`. The system passes owned
+`VNPresentationState` values to its private frontend and accepts semantic choices;
+the frontend must not include or retain `VNRuntime`. Keep UI objects out of the
+system header. Public UI skin/layout configuration and `VNFrontendStateComponent`
+extension slots remain deliberate UI contracts for presentation coordinators.
+Use paired headers/sources for changed implementation and `VNSystem.h` for integration;
 `VNSystem.hpp` only forwards for compatibility. Keep headless dialogue independent.
 The VN system resolves live bindings with core's `formatInputTrigger` and supplies
-owned prompt presentation values. UI never retains input services or advances
+owned prompt presentation values. The frontend never retains input services or advances
 dialogue itself. Show the passive prompt only after text reveal when continuation
 is available; choices, automatic waits and non-advanceable interaction feedback
 must hide it. Keep prompt placement/skin/captions configurable through the public

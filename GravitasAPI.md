@@ -96,7 +96,9 @@ GPU state, resource caches or engine command consumers.
 | UI font/texture acquisition | `gravitas_rendering_ui_resources` | `IUiResourceProvider.h` |
 | Retained UI values and services | `gravitas_ui` | `UiEvent.h`, `UiLayout.h`, `UiTheme.h`, `UiMountTypes.h`, `UiBindingTypes.h`, `UiControllerContext.h` |
 | Headless dialogue | `gravitas_dialogue` | `DialogueTypes.h`, `DialogueRegistry.h`, `DialogueRuntime.h`, `DialogueSystem.hpp` |
-| VN/frontend adaptation | `gravitas_visualnovel` | `VNRuntime.h`, `VNSystem.h`, `VNPresentationProfile.h`, `VNDialogueUi.h`, frontend/playback/session components |
+| VN playback without UI | `gravitas_vn_runtime` | `VNRuntime.h`, `VNTypes.h`, `VNStage.h`, `VNCommandRegistry.h`, `VNPresentationState.h` |
+| VN presentation configuration and UI extension slots | `gravitas_vn_frontend` | `VNDialogueUiConfig.h`, `VNPresentationProfile.h`, `VNFrontendStateComponent.h` |
+| Complete VN integration | `gravitas_visualnovel` | `VNSystem.h`, frontend/playback/external-presentation/session components |
 | Tool metadata/startup observations | `gravitas_tool_contracts` | `ToolEntityLabelComponent.h`, `EngineToolQueries.h`, `ToolCameraHandoff.h`, `ToolLaunchPreset.h` |
 | CPU authoring-manifest IO | `gravitas_tool_asset_manifest` | `AssetManifest.h` |
 | Read-only frame telemetry | `gravitas_profiling` | `GtsFrameStats.h`, `ISceneFrameStats.h` |
@@ -535,10 +537,37 @@ return restore the intended simulation/controller participation.
 
 ### VN continuation prompt
 
-`gravitas_visualnovel` is a compiled feature library. Link it directly for VN
-integration, or obtain it through `GravitasEngine`. It depends on the dialogue,
-rendering/UI and VN execution-contract capabilities; it never depends on the host
-game. `gravitas_dialogue` remains usable without rendering. Include
+`gravitas_visualnovel` is the compiled feature entry point. Link it directly for VN
+integration, or obtain it through `GravitasEngine`. Its runtime and UI frontend
+have separate targets:
+
+```mermaid
+flowchart LR
+    Game[Application] --> VN[gravitas_visualnovel<br/>VNSystem]
+    VN --> Runtime[gravitas_vn_runtime<br/>script, stage, timing]
+    VN --> Frontend[gravitas_vn_frontend<br/>private UI composition]
+    Frontend --> UI[Public UI / rendering API]
+    Runtime --> Core[gravitas_core]
+    VN --> Dialogue[gravitas_dialogue]
+    VN --> Execution[VN execution contracts]
+```
+
+`gravitas_vn_runtime` is available with rendering disabled and links only core.
+It owns `VNRuntime` playback and exposes UI-free values, including
+[VNPresentationState](engine/modules/narrative/visualnovel/runtime/VNPresentationState.h).
+`VNSystem` coordinates runtime updates, input, execution selections and public
+render-pass visibility policy. It sends an owned snapshot of background, sprites,
+dialogue and continuation state to its privately owned frontend. The frontend
+returns a selected-choice index; it does not advance playback or inspect a runtime.
+The system retains no widget, mount or composition identities.
+
+`gravitas_vn_frontend` uses the supported UI/rendering API and exists only with
+rendering enabled. Public skin/layout values in VN configuration are intentional
+dependencies on UI authoring contracts. Its widgets, UI building helpers,
+`VNDialogueComposition` and `VNFrontend` live under a private include directory;
+applications must not include those implementation headers. No abstract renderer
+or backend registry is required for this composition. `gravitas_dialogue` remains
+independent of both VN and rendering. Include
 [VNSystem.h](engine/modules/narrative/visualnovel/systems/VNSystem.h) for system
 configuration and integration. `VNSystem.hpp` remains a forwarding compatibility
 include.
@@ -593,15 +622,21 @@ feedback without progression hide it. This does not change the existing
 progression or typewriter input behavior. In particular, click-anywhere advancement
 is not implemented by this prompt.
 
-Custom hosts using `VNDialogueUi::sync` directly supply an owned
-`VNContinuePromptState`: `available` states whether continuation is accepted, and
-`bindingLabel` contains the formatted live binding (empty uses `unboundCaption`).
-The default state hides the prompt. The UI additionally checks dialogue visibility,
-text completion and absence of choices. `VNDialogueComposition` borrows its runtime
-and prompt state by const reference; both must outlive the mounted composition.
-`VNSystem` owns these values and synchronizes them without retaining input/frame
-services. Use the system for normal integration rather than manipulating its UI
-nodes from gameplay.
+`VNPresentationState::continuePrompt` contains `available` and an owned
+`bindingLabel` (empty uses `unboundCaption`). The default state hides the prompt.
+The frontend additionally checks dialogue visibility, text completion and absence
+of choices. Its mounted composition borrows the frontend's owned snapshot, never
+the runtime or frame/input services. Destroy retained UI before its owning scene
+systems, as the engine's normal scene teardown does. The former `VNDialogueUi`
+direct-building helpers are now private implementation, not a consumer API.
+
+For game-owned UI embedded in VN, `VNFrontendStateComponent` remains the explicit
+UI extension contract. It publishes the current interaction/modal slot identities
+for UI coordinators to mount their content; they are valid only in that live UI
+document. Gameplay and `gravitas_vn_runtime` do not inspect those handles. This
+extension contract deliberately depends on UI and must not be used by a UI-free
+playback host. Applications normally install `VNSystem`; linking the frontend
+alone does not install a system or display a VN interface.
 
 ## Typed requests and observed results
 

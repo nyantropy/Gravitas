@@ -9,7 +9,6 @@
 #include <vector>
 
 #include "TimeContext.h"
-#include "UiControllerContext.h"
 #include "ECSWorld.hpp"
 #include "DialogueContextHelpers.h"
 #include "DialogueRuntimeComponent.h"
@@ -17,21 +16,22 @@
 #include "InputBindingRegistry.h"
 #include "InputBindingDisplay.h"
 #include "RenderPassVisibilityComponent.h"
-#include "UiSystem.h"
 #include "InteractionFrontendSessionComponent.h"
-#include "VNDialogueComposition.h"
-#include "VNDialogueUi.h"
 #include "VNExternalPresentationComponent.h"
-#include "VNFrontendStateComponent.h"
 #include "VNPlaybackStateComponent.h"
+#include "VNFrontend.h"
+#include "VNPresentationState.h"
 
 namespace gts::vn
 {
     VNSystem::VNSystem(VNExecutionInputs inExecution, VNSystemConfig inConfig)
-        : execution(std::move(inExecution)), config(std::move(inConfig)), runtime(config.runtime)
+        : execution(std::move(inExecution)), runtime(inConfig.runtime),
+          frontend(std::make_unique<VNFrontend>(inConfig.ui))
     {
-        runtime.setMotionProfile(config.ui.profile.motionProfile);
+        runtime.setMotionProfile(inConfig.ui.profile.motionProfile);
     }
+
+    VNSystem::~VNSystem() = default;
 
     VNRuntime& VNSystem::getRuntime()
     {
@@ -57,8 +57,6 @@ namespace gts::vn
     {
         if (!ctx.world.hasConfiguredDefaultExecutionSelection())
             ctx.world.configureDefaultExecutionSelection(execution.defaultSelection);
-        buildUiIfNeeded(ctx.world, gts::ui::controllerContext(ctx).ui);
-        writeFrontendState(ctx.world, gts::ui::controllerContext(ctx).ui);
 
         if (dialogueActive(ctx.world))
         {
@@ -82,17 +80,13 @@ namespace gts::vn
         input.dt              = ctx.time == nullptr ? 0.0f : ctx.time->unscaledDeltaTime;
         input.continuePressed = continuePressed(ctx);
 
-        if (gts::ui::controllerContext(ctx).ui != nullptr && uiBuilt && runtime.isActive() &&
-            runtime.getConfig().capturePointerInput)
-        {
-            if (VNDialogueComposition* composition = dialogueComposition(gts::ui::controllerContext(ctx).ui))
-                input.clickedChoiceIndex = composition->consumeClickedChoiceIndex();
-        }
+        input.clickedChoiceIndex =
+            frontend->consumeSelectedChoice(ctx, runtime.isActive() && runtime.getConfig().capturePointerInput);
 
         runtime.update(ctx, input);
         writePlaybackState(ctx.world);
 
-        syncUi(ctx, runtime.getStatus() == VNRuntimeStatus::WaitingForInput);
+        presentFrontend(ctx, runtime.getStatus() == VNRuntimeStatus::WaitingForInput);
     }
 
     bool VNSystem::dialogueActive(ECSWorld& world)
@@ -101,112 +95,27 @@ namespace gts::vn
                world.getSingleton<gts::dialogue::DialogueRuntimeComponent>().runtime.isActive();
     }
 
-    void VNSystem::buildUiIfNeeded(ECSWorld& world, UiSystem* ui)
+    void VNSystem::presentFrontend(const EcsControllerContext& ctx, bool continuationAvailable)
     {
-        if (uiBuilt || ui == nullptr)
-            return;
-
-        UiMountDesc desc;
-        desc.name = "vn-dialogue";
-        dialogueCompositionId =
-            ui->mountComposition(std::make_unique<VNDialogueComposition>(config.ui, runtime, continuePrompt), desc);
-        if (dialogueCompositionId == UI_INVALID_COMPOSITION)
-            return;
-
-        const UiSurfaceId         surface = ui->compositionSurface(dialogueCompositionId);
-        const VNInteractionLayout layout  = resolveVNInteractionLayout(config.ui.profile);
-
-        interactionLayerId = ui->createLayer(surface, "interaction-frontend-view", 300);
-        if (interactionLayerId != UI_INVALID_LAYER)
+        VNPresentationState presentation;
+        presentation.active = runtime.isActive();
+        if (presentation.active)
         {
-            UiMountDesc interactionSlotDesc;
-            interactionSlotDesc.name             = "interaction-slot";
-            interactionSlotDesc.attachment.layer = interactionLayerId;
-            interactionSlotMountId               = ui->createMount(surface, interactionSlotDesc);
-
-            const UiHandle interactionRoot = ui->mountRoot(surface, interactionSlotMountId);
-            if (interactionRoot != UI_INVALID_HANDLE)
+            const VNStage& stage                  = runtime.getStage();
+            presentation.background               = stage.getBackground();
+            presentation.dimming                  = stage.getDimming();
+            presentation.sprites                  = stage.spritesForRender();
+            presentation.dialogue                 = runtime.getDialogue();
+            presentation.continuePrompt.available = continuationAvailable;
+            if (continuationAvailable && ctx.input != nullptr && !runtime.getConfig().continueAction.empty())
             {
-                ui->setLayout(surface, interactionRoot, slotLayout(layout.interactionSlot));
-                ui->setStyleClass(surface, interactionRoot, VNThemeClass::InteractionSlot);
-                ui->setState(
-                    surface, interactionRoot, UiStateFlags{.visible = true, .enabled = true, .interactable = false});
+                const std::vector<InputTrigger> triggers =
+                    ctx.input->getTriggersForAction(runtime.getConfig().continueAction);
+                if (!triggers.empty())
+                    presentation.continuePrompt.bindingLabel = formatInputTrigger(triggers.front());
             }
         }
-
-        modalLayerId = ui->createLayer(surface, "interaction-modal-slot", 400);
-        if (modalLayerId != UI_INVALID_LAYER)
-        {
-            UiMountDesc modalSlotDesc;
-            modalSlotDesc.name             = "interaction-modal-slot";
-            modalSlotDesc.attachment.layer = modalLayerId;
-            modalSlotMountId               = ui->createMount(surface, modalSlotDesc);
-        }
-
-        uiBuilt = true;
-        writeFrontendState(world, ui);
-    }
-
-    UiLayoutSpec VNSystem::slotLayout(const VNOverlaySlotLayout& slot)
-    {
-        const UiRect rect = vnCompatibilityRectFromOverlaySlot(slot);
-        UiLayoutSpec layout;
-        layout.positionMode = UiPositionMode::Anchored;
-        layout.widthMode    = UiSizeMode::FromAnchors;
-        layout.heightMode   = UiSizeMode::FromAnchors;
-        layout.anchorMin    = {std::clamp(rect.x, 0.0f, 1.0f), std::clamp(rect.y, 0.0f, 1.0f)};
-        layout.anchorMax = {std::clamp(rect.x + rect.width, 0.0f, 1.0f), std::clamp(rect.y + rect.height, 0.0f, 1.0f)};
-        return layout;
-    }
-
-    VNDialogueComposition* VNSystem::dialogueComposition(UiSystem* ui) const
-    {
-        if (ui == nullptr || dialogueCompositionId == UI_INVALID_COMPOSITION)
-            return nullptr;
-
-        return dynamic_cast<VNDialogueComposition*>(ui->findComposition(dialogueCompositionId));
-    }
-
-    void VNSystem::syncUi(const EcsControllerContext& ctx, bool continuationAvailable)
-    {
-        UiSystem* const ui = gts::ui::controllerContext(ctx).ui;
-        if (ui == nullptr || !uiBuilt)
-            return;
-
-        continuePrompt.available = continuationAvailable;
-        continuePrompt.bindingLabel.clear();
-        if (continuationAvailable && config.ui.showContinuePrompt && ctx.input != nullptr &&
-            !runtime.getConfig().continueAction.empty())
-        {
-            const std::vector<InputTrigger> triggers =
-                ctx.input->getTriggersForAction(runtime.getConfig().continueAction);
-            if (!triggers.empty())
-                continuePrompt.bindingLabel = formatInputTrigger(triggers.front());
-        }
-        ui->updateComposition(dialogueCompositionId);
-    }
-
-    void VNSystem::writeFrontendState(ECSWorld& world, UiSystem* ui) const
-    {
-        if (!world.hasAny<VNFrontendStateComponent>())
-            world.createSingleton<VNFrontendStateComponent>();
-
-        VNFrontendStateComponent& state = world.getSingleton<VNFrontendStateComponent>();
-        state.mounted                   = uiBuilt && ui != nullptr;
-        state.surface              = ui == nullptr ? UI_DEFAULT_SURFACE : ui->compositionSurface(dialogueCompositionId);
-        state.composition          = dialogueCompositionId;
-        state.interactionLayer     = interactionLayerId;
-        state.interactionSlotMount = interactionSlotMountId;
-        state.interactionSlotRoot  = ui == nullptr || interactionSlotMountId == UI_INVALID_MOUNT
-                                         ? UI_INVALID_HANDLE
-                                         : ui->mountRoot(state.surface, interactionSlotMountId);
-        state.interactionSlot =
-            vnCompatibilityRectFromOverlaySlot(resolveVNInteractionLayout(config.ui.profile).interactionSlot);
-        state.modalLayer     = modalLayerId;
-        state.modalSlotMount = modalSlotMountId;
-        state.modalSlotRoot  = ui == nullptr || modalSlotMountId == UI_INVALID_MOUNT
-                                   ? UI_INVALID_HANDLE
-                                   : ui->mountRoot(state.surface, modalSlotMountId);
+        frontend->present(ctx, std::move(presentation));
     }
 
     bool VNSystem::continuePressed(const EcsControllerContext& ctx) const
@@ -228,18 +137,13 @@ namespace gts::vn
 
     void VNSystem::updateDialoguePresentation(const EcsControllerContext& ctx)
     {
-        auto& dialogueRuntime = ctx.world.getSingleton<gts::dialogue::DialogueRuntimeComponent>().runtime;
-        gts::dialogue::DialogueContext dialogueContext = gts::dialogue::makeDialogueContext(ctx, dialogueRuntime);
-
         const bool acceptDialogueInput = runtime.isExternalDialogueActive();
         const bool continueInput       = acceptDialogueInput && continuePressed(ctx);
-        int        clickedChoiceIndex  = -1;
-        if (acceptDialogueInput && gts::ui::controllerContext(ctx).ui != nullptr && uiBuilt &&
-            runtime.getConfig().capturePointerInput)
-        {
-            if (VNDialogueComposition* composition = dialogueComposition(gts::ui::controllerContext(ctx).ui))
-                clickedChoiceIndex = composition->consumeClickedChoiceIndex();
-        }
+        const int  clickedChoiceIndex =
+            frontend->consumeSelectedChoice(ctx, acceptDialogueInput && runtime.getConfig().capturePointerInput);
+
+        auto& dialogueRuntime = ctx.world.getSingleton<gts::dialogue::DialogueRuntimeComponent>().runtime;
+        gts::dialogue::DialogueContext dialogueContext = gts::dialogue::makeDialogueContext(ctx, dialogueRuntime);
 
         if (clickedChoiceIndex >= 0)
             dialogueRuntime.selectChoice(static_cast<size_t>(clickedChoiceIndex), dialogueContext);
@@ -274,7 +178,7 @@ namespace gts::vn
         }
 
         writePlaybackState(ctx.world);
-        syncUi(ctx, dialogueRuntime.isActive() && dialogueRuntime.getVisibleChoices().empty());
+        presentFrontend(ctx, dialogueRuntime.isActive() && dialogueRuntime.getVisibleChoices().empty());
     }
 
     bool VNSystem::interactionSessionActive(ECSWorld& world)
@@ -285,6 +189,7 @@ namespace gts::vn
 
     void VNSystem::updateInteractionPresentation(const EcsControllerContext& ctx)
     {
+        frontend->consumeSelectedChoice(ctx, false);
         const InteractionFrontendSessionComponent& session =
             ctx.world.getSingleton<InteractionFrontendSessionComponent>();
 
@@ -303,7 +208,7 @@ namespace gts::vn
         runtime.update(ctx, input);
 
         writePlaybackState(ctx.world);
-        syncUi(ctx, false);
+        presentFrontend(ctx, false);
     }
 
     void VNSystem::presentDialogueRuntime(const gts::dialogue::DialogueRuntime& dialogueRuntime)
