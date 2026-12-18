@@ -1,9 +1,8 @@
-#include "threading/ThreadPool.h"
+#include "ThreadPool.h"
 
 #include <algorithm>
 
-ThreadPool::ThreadPool(uint32_t threadCount)
-    : workerCount(threadCount)
+ThreadPool::ThreadPool(uint32_t threadCount) : workerCount(threadCount)
 {
     workers.reserve(workerCount);
     for (uint32_t i = 0; i < workerCount; ++i)
@@ -32,7 +31,12 @@ uint32_t ThreadPool::defaultThreadCount()
     if (concurrency <= 1)
         return 1;
 
-    return std::max(1u, concurrency - 1u);
+    return concurrency - 1;
+}
+
+uint32_t ThreadPool::threadCount() const
+{
+    return workerCount;
 }
 
 void ThreadPool::parallelForImpl(uint32_t taskCount, void (*taskInvoker)(void*, uint32_t), void* userData)
@@ -51,11 +55,11 @@ void ThreadPool::parallelForImpl(uint32_t taskCount, void (*taskInvoker)(void*, 
 
     {
         std::lock_guard<std::mutex> lock(mutex);
-        activeWorkerCount = workerTasks;
+        activeWorkerCount    = workerTasks;
         completedWorkerCount = 0;
-        currentTaskCount = taskCount;
+        currentTaskCount     = taskCount;
         nextTaskIndex.store(0, std::memory_order_relaxed);
-        currentTaskInvoker = taskInvoker;
+        currentTaskInvoker  = taskInvoker;
         currentTaskUserData = userData;
         generation += 1;
     }
@@ -72,10 +76,11 @@ void ThreadPool::parallelForImpl(uint32_t taskCount, void (*taskInvoker)(void*, 
     }
 
     std::unique_lock<std::mutex> lock(mutex);
-    completionCv.wait(lock, [&]()
-    {
-        return completedWorkerCount >= activeWorkerCount;
-    });
+    completionCv.wait(lock,
+                      [&]()
+                      {
+                          return completedWorkerCount >= activeWorkerCount;
+                      });
 }
 
 void ThreadPool::workerLoop(uint32_t workerIndex)
@@ -85,39 +90,37 @@ void ThreadPool::workerLoop(uint32_t workerIndex)
     while (true)
     {
         void (*taskInvoker)(void*, uint32_t) = nullptr;
-        void* userData = nullptr;
-        bool shouldRun = false;
+        void*    userData                    = nullptr;
+        uint32_t taskCount                   = 0;
 
         {
             std::unique_lock<std::mutex> lock(mutex);
-            workerCv.wait(lock, [&]()
-            {
-                return stopping || generation != observedGeneration;
-            });
+            workerCv.wait(lock,
+                          [&]()
+                          {
+                              return stopping || generation != observedGeneration;
+                          });
 
             if (stopping)
                 return;
 
             observedGeneration = generation;
+            if (workerIndex >= activeWorkerCount)
+                continue;
+
             taskInvoker = currentTaskInvoker;
-            userData = currentTaskUserData;
-            shouldRun = workerIndex < activeWorkerCount;
+            userData    = currentTaskUserData;
+            taskCount   = currentTaskCount;
         }
 
-        if (shouldRun)
+        while (true)
         {
-            while (true)
-            {
-                const uint32_t taskIndex = nextTaskIndex.fetch_add(1, std::memory_order_relaxed);
-                if (taskIndex >= currentTaskCount)
-                    break;
+            const uint32_t taskIndex = nextTaskIndex.fetch_add(1, std::memory_order_relaxed);
+            if (taskIndex >= taskCount)
+                break;
 
-                taskInvoker(userData, taskIndex);
-            }
+            taskInvoker(userData, taskIndex);
         }
-
-        if (!shouldRun)
-            continue;
 
         {
             std::lock_guard<std::mutex> lock(mutex);

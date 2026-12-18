@@ -7,10 +7,9 @@
 
 namespace gts
 {
-    template <typename Enum>
-    struct EnumName
+    template <typename Enum> struct EnumName
     {
-        Enum value;
+        Enum             value;
         std::string_view name;
     };
 
@@ -31,4 +30,4 @@ namespace gts
                 return entry.name;
         return std::nullopt;
     }
-}
+} // namespace gts

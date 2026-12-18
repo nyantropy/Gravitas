@@ -2,10 +2,12 @@
 
 #include <charconv>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
-#include <limits>
 #include <stdexcept>
+#include <system_error>
 #include <unordered_set>
+#include <utility>
 
 namespace
 {
@@ -55,34 +57,10 @@ namespace
         return codepoint >= minimum && codepoint <= 0x10ffff && !(codepoint >= 0xd800 && codepoint <= 0xdfff);
     }
 
-    void appendUtf8(std::string& output, uint32_t codepoint)
-    {
-        if (codepoint <= 0x7f)
-            output.push_back(static_cast<char>(codepoint));
-        else if (codepoint <= 0x7ff)
-        {
-            output.push_back(static_cast<char>(0xc0 | (codepoint >> 6)));
-            output.push_back(static_cast<char>(0x80 | (codepoint & 0x3f)));
-        }
-        else if (codepoint <= 0xffff)
-        {
-            output.push_back(static_cast<char>(0xe0 | (codepoint >> 12)));
-            output.push_back(static_cast<char>(0x80 | ((codepoint >> 6) & 0x3f)));
-            output.push_back(static_cast<char>(0x80 | (codepoint & 0x3f)));
-        }
-        else
-        {
-            output.push_back(static_cast<char>(0xf0 | (codepoint >> 18)));
-            output.push_back(static_cast<char>(0x80 | ((codepoint >> 12) & 0x3f)));
-            output.push_back(static_cast<char>(0x80 | ((codepoint >> 6) & 0x3f)));
-            output.push_back(static_cast<char>(0x80 | (codepoint & 0x3f)));
-        }
-    }
-
-    class Reader
+    class JsonReader
     {
         public:
-        explicit Reader(std::string_view source) : source(source) {}
+        explicit JsonReader(std::string_view source) : source(source) {}
 
         bool parse(GtsJsonValue& output, std::string* error)
         {
@@ -90,7 +68,7 @@ namespace
             bool         valid = readValue(parsed, 0);
             skipWhitespace();
             if (valid && position != source.size())
-                valid = fail("Unexpected trailing content");
+                valid = reportError("Unexpected trailing content");
             if (error != nullptr)
                 *error = valid ? "" : message + " at byte " + std::to_string(position);
             if (valid)
@@ -103,7 +81,7 @@ namespace
         size_t           position = 0;
         std::string      message;
 
-        bool fail(const char* reason)
+        bool reportError(const char* reason)
         {
             message = reason;
             return false;
@@ -116,7 +94,7 @@ namespace
                 ++position;
         }
 
-        bool take(char ch)
+        bool consumeCharacter(char ch)
         {
             if (position < source.size() && source[position] == ch)
             {
@@ -126,18 +104,18 @@ namespace
             return false;
         }
 
-        bool digit() const
+        bool nextCharacterIsDigit() const
         {
             return position < source.size() && source[position] >= '0' && source[position] <= '9';
         }
 
-        bool readHex(uint32_t& value)
+        bool readUnicodeEscape(uint32_t& value)
         {
             value = 0;
             for (unsigned i = 0; i < 4; ++i)
             {
                 if (position == source.size())
-                    return fail("Incomplete Unicode escape");
+                    return reportError("Incomplete Unicode escape");
                 const char ch = source[position++];
                 unsigned   digit;
                 if (ch >= '0' && ch <= '9')
@@ -147,7 +125,7 @@ namespace
                 else if (ch >= 'A' && ch <= 'F')
                     digit = ch - 'A' + 10;
                 else
-                    return fail("Invalid Unicode escape");
+                    return reportError("Invalid Unicode escape");
                 value = (value << 4) | digit;
             }
             return true;
@@ -155,21 +133,21 @@ namespace
 
         bool readString(std::string& output)
         {
-            if (!take('"'))
-                return fail("Expected a string");
+            if (!consumeCharacter('"'))
+                return reportError("Expected a string");
             while (position < source.size())
             {
                 const auto ch = static_cast<unsigned char>(source[position++]);
                 if (ch == '"')
                     return true;
                 if (ch < 0x20)
-                    return fail("Unescaped control character");
+                    return reportError("Unescaped control character");
                 if (ch >= 0x80)
                 {
                     const size_t begin = --position;
                     uint32_t     codepoint;
                     if (!readUtf8(source, position, codepoint))
-                        return fail("Invalid UTF-8");
+                        return reportError("Invalid UTF-8");
                     output.append(source.substr(begin, position - begin));
                     continue;
                 }
@@ -179,7 +157,7 @@ namespace
                     continue;
                 }
                 if (position == source.size())
-                    return fail("Incomplete escape");
+                    return reportError("Incomplete escape");
                 switch (source[position++])
                 {
                 case '"':
@@ -209,100 +187,63 @@ namespace
                 case 'u':
                 {
                     uint32_t codepoint;
-                    if (!readHex(codepoint))
+                    if (!readUnicodeEscape(codepoint))
                         return false;
                     if (codepoint >= 0xd800 && codepoint <= 0xdbff)
                     {
-                        if (!take('\\') || !take('u'))
-                            return fail("Missing low surrogate");
+                        if (!consumeCharacter('\\') || !consumeCharacter('u'))
+                            return reportError("Missing low surrogate");
                         uint32_t low;
-                        if (!readHex(low))
+                        if (!readUnicodeEscape(low))
                             return false;
                         if (low < 0xdc00 || low > 0xdfff)
-                            return fail("Invalid low surrogate");
+                            return reportError("Invalid low surrogate");
                         codepoint = 0x10000 + ((codepoint - 0xd800) << 10) + low - 0xdc00;
                     }
                     else if (codepoint >= 0xdc00 && codepoint <= 0xdfff)
-                        return fail("Unpaired low surrogate");
-                    appendUtf8(output, codepoint);
+                        return reportError("Unpaired low surrogate");
+                    if (codepoint <= 0x7f)
+                        output.push_back(static_cast<char>(codepoint));
+                    else if (codepoint <= 0x7ff)
+                    {
+                        output.push_back(static_cast<char>(0xc0 | (codepoint >> 6)));
+                        output.push_back(static_cast<char>(0x80 | (codepoint & 0x3f)));
+                    }
+                    else if (codepoint <= 0xffff)
+                    {
+                        output.push_back(static_cast<char>(0xe0 | (codepoint >> 12)));
+                        output.push_back(static_cast<char>(0x80 | ((codepoint >> 6) & 0x3f)));
+                        output.push_back(static_cast<char>(0x80 | (codepoint & 0x3f)));
+                    }
+                    else
+                    {
+                        output.push_back(static_cast<char>(0xf0 | (codepoint >> 18)));
+                        output.push_back(static_cast<char>(0x80 | ((codepoint >> 12) & 0x3f)));
+                        output.push_back(static_cast<char>(0x80 | ((codepoint >> 6) & 0x3f)));
+                        output.push_back(static_cast<char>(0x80 | (codepoint & 0x3f)));
+                    }
                     break;
                 }
                 default:
-                    return fail("Invalid escape");
+                    return reportError("Invalid escape");
                 }
             }
-            return fail("Unterminated string");
-        }
-
-        bool readNumber(GtsJsonValue& output)
-        {
-            const size_t begin = position;
-            take('-');
-            if (!take('0'))
-            {
-                if (!digit())
-                    return fail("Expected a digit");
-                while (digit())
-                    ++position;
-            }
-            if (take('.'))
-            {
-                if (!digit())
-                    return fail("Expected fractional digits");
-                while (digit())
-                    ++position;
-            }
-            if (take('e') || take('E'))
-            {
-                if (!take('+'))
-                    take('-');
-                if (!digit())
-                    return fail("Expected exponent digits");
-                while (digit())
-                    ++position;
-            }
-            const auto token = source.substr(begin, position - begin);
-            if (token.find_first_of(".eE") == std::string_view::npos && token != "-0")
-            {
-                if (token.front() == '-')
-                {
-                    int64_t    number;
-                    const auto result = std::from_chars(token.data(), token.data() + token.size(), number);
-                    if (result.ec != std::errc{})
-                        return fail("Integer is out of range");
-                    output.value = number;
-                }
-                else
-                {
-                    uint64_t   number;
-                    const auto result = std::from_chars(token.data(), token.data() + token.size(), number);
-                    if (result.ec != std::errc{})
-                        return fail("Integer is out of range");
-                    output.value = number;
-                }
-                return true;
-            }
-            double     number;
-            const auto result = std::from_chars(source.data() + begin, source.data() + position, number);
-            if (result.ec != std::errc{} || result.ptr != source.data() + position || !std::isfinite(number))
-                return fail("Number is out of range");
-            output.value = number;
-            return true;
+            return reportError("Unterminated string");
         }
 
         bool readValue(GtsJsonValue& output, size_t depth)
         {
             skipWhitespace();
             if (position == source.size())
-                return fail("Unexpected end of JSON");
+                return reportError("Unexpected end of JSON");
             if (depth > maxDepth)
-                return fail("Nesting limit exceeded");
-            if (take('{'))
+                return reportError("Nesting limit exceeded");
+            if (consumeCharacter('{'))
             {
                 GtsJsonValue::Object            object;
                 std::unordered_set<std::string> keys;
                 skipWhitespace();
-                if (!take('}'))
+                if (!consumeCharacter('}'))
                 {
                     do
                     {
@@ -311,31 +252,31 @@ namespace
                         if (!readString(key))
                             return false;
                         if (!keys.insert(key).second)
-                            return fail("Duplicate object key");
+                            return reportError("Duplicate object key");
                         skipWhitespace();
-                        if (!take(':'))
-                            return fail("Expected ':'");
+                        if (!consumeCharacter(':'))
+                            return reportError("Expected ':'");
                         GtsJsonValue member;
                         if (!readValue(member, depth + 1))
                             return false;
                         object.emplace_back(std::move(key), std::move(member));
                         skipWhitespace();
-                        if (take('}'))
+                        if (consumeCharacter('}'))
                         {
                             output.value = std::move(object);
                             return true;
                         }
-                    } while (take(','));
-                    return fail("Expected ',' or '}'");
+                    } while (consumeCharacter(','));
+                    return reportError("Expected ',' or '}'");
                 }
                 output.value = std::move(object);
                 return true;
             }
-            if (take('['))
+            if (consumeCharacter('['))
             {
                 GtsJsonValue::Array array;
                 skipWhitespace();
-                if (!take(']'))
+                if (!consumeCharacter(']'))
                 {
                     do
                     {
@@ -344,13 +285,13 @@ namespace
                             return false;
                         array.push_back(std::move(item));
                         skipWhitespace();
-                        if (take(']'))
+                        if (consumeCharacter(']'))
                         {
                             output.value = std::move(array);
                             return true;
                         }
-                    } while (take(','));
-                    return fail("Expected ',' or ']'");
+                    } while (consumeCharacter(','));
+                    return reportError("Expected ',' or ']'");
                 }
                 output.value = std::move(array);
                 return true;
@@ -374,9 +315,61 @@ namespace
                     return true;
                 }
             }
-            if (source[position] == '-' || digit())
-                return readNumber(output);
-            return fail("Unexpected token");
+            if (source[position] != '-' && !nextCharacterIsDigit())
+                return reportError("Unexpected token");
+
+            const size_t begin = position;
+            consumeCharacter('-');
+            if (!consumeCharacter('0'))
+            {
+                if (!nextCharacterIsDigit())
+                    return reportError("Expected a digit");
+                while (nextCharacterIsDigit())
+                    ++position;
+            }
+            if (consumeCharacter('.'))
+            {
+                if (!nextCharacterIsDigit())
+                    return reportError("Expected fractional digits");
+                while (nextCharacterIsDigit())
+                    ++position;
+            }
+            if (consumeCharacter('e') || consumeCharacter('E'))
+            {
+                if (!consumeCharacter('+'))
+                    consumeCharacter('-');
+                if (!nextCharacterIsDigit())
+                    return reportError("Expected exponent digits");
+                while (nextCharacterIsDigit())
+                    ++position;
+            }
+            const auto token = source.substr(begin, position - begin);
+            if (token.find_first_of(".eE") == std::string_view::npos && token != "-0")
+            {
+                if (token.front() == '-')
+                {
+                    int64_t    number;
+                    const auto result = std::from_chars(token.data(), token.data() + token.size(), number);
+                    if (result.ec != std::errc{})
+                        return reportError("Integer is out of range");
+                    output.value = number;
+                }
+                else
+                {
+                    uint64_t   number;
+                    const auto result = std::from_chars(token.data(), token.data() + token.size(), number);
+                    if (result.ec != std::errc{})
+                        return reportError("Integer is out of range");
+                    output.value = number;
+                }
+                return true;
+            }
+            double     number;
+            const auto result = std::from_chars(source.data() + begin, source.data() + position, number);
+            if (result.ec != std::errc{} || result.ptr != source.data() + position || !std::isfinite(number))
+                return reportError("Number is out of range");
+            output.value = number;
+            return true;
         }
     };
 
@@ -431,11 +424,14 @@ namespace
             const double number = value.asNumber();
             if (!std::isfinite(number))
                 throw std::invalid_argument("Cannot serialize a non-finite JSON number");
-            char       buffer[64];
-            const auto result = value.isInteger() ? std::to_chars(buffer, buffer + sizeof(buffer), value.asInteger())
-                                : value.isUnsignedInteger()
-                                    ? std::to_chars(buffer, buffer + sizeof(buffer), value.asUnsignedInteger())
-                                    : std::to_chars(buffer, buffer + sizeof(buffer), number);
+            char                 buffer[64];
+            std::to_chars_result result;
+            if (value.isInteger())
+                result = std::to_chars(buffer, buffer + sizeof(buffer), value.asInteger());
+            else if (value.isUnsignedInteger())
+                result = std::to_chars(buffer, buffer + sizeof(buffer), value.asUnsignedInteger());
+            else
+                result = std::to_chars(buffer, buffer + sizeof(buffer), number);
             if (result.ec != std::errc{})
                 throw std::invalid_argument("Cannot serialize JSON number");
             output.append(buffer, result.ptr);
@@ -468,12 +464,11 @@ namespace
         }
         output.push_back(object ? '}' : ']');
     }
-}
-
+} // namespace
 
 bool GtsJsonParser::parse(std::string_view source, GtsJsonValue& output, std::string* error)
 {
-    return Reader(source).parse(output, error);
+    return JsonReader(source).parse(output, error);
 }
 
 std::string GtsJsonParser::serialize(const GtsJsonValue& value, int indent)

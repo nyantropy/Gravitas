@@ -4,7 +4,6 @@
 #include "types/EnumName.h"
 
 #include <algorithm>
-#include <cmath>
 
 namespace gts::tween
 {
@@ -17,56 +16,32 @@ namespace gts::tween
         SmoothStep
     };
 
-    inline constexpr std::array tweenEaseNames{
-        gts::EnumName{TweenEase::Linear, "Linear"},
-        gts::EnumName{TweenEase::EaseInQuad, "EaseInQuad"},
-        gts::EnumName{TweenEase::EaseOutQuad, "EaseOutQuad"},
-        gts::EnumName{TweenEase::EaseInOutQuad, "EaseInOutQuad"},
-        gts::EnumName{TweenEase::SmoothStep, "SmoothStep"}
-    };
+    inline constexpr std::array tweenEaseNames{gts::EnumName{TweenEase::Linear, "Linear"},
+                                               gts::EnumName{TweenEase::EaseInQuad, "EaseInQuad"},
+                                               gts::EnumName{TweenEase::EaseOutQuad, "EaseOutQuad"},
+                                               gts::EnumName{TweenEase::EaseInOutQuad, "EaseInOutQuad"},
+                                               gts::EnumName{TweenEase::SmoothStep, "SmoothStep"}};
 
-    inline float applyEase(TweenEase ease, float t)
+    float applyEase(TweenEase ease, float progress);
+
+    template <typename T> inline T lerp(const T& from, const T& to, float progress)
     {
-        t = std::clamp(t, 0.0f, 1.0f);
-
-        switch (ease)
-        {
-            case TweenEase::EaseInQuad:
-                return t * t;
-            case TweenEase::EaseOutQuad:
-                return 1.0f - (1.0f - t) * (1.0f - t);
-            case TweenEase::EaseInOutQuad:
-                return t < 0.5f
-                    ? 2.0f * t * t
-                    : 1.0f - std::pow(-2.0f * t + 2.0f, 2.0f) * 0.5f;
-            case TweenEase::SmoothStep:
-                return t * t * (3.0f - 2.0f * t);
-            case TweenEase::Linear:
-            default:
-                return t;
-        }
+        return from + (to - from) * progress;
     }
 
-    template <typename T>
-    inline T lerp(const T& from, const T& to, float t)
+    template <typename T> class Tween
     {
-        return from + (to - from) * t;
-    }
-
-    template <typename T>
-    class Tween
-    {
-    public:
+        public:
         void start(const T& from, const T& to, float seconds, TweenEase inEase = TweenEase::SmoothStep)
         {
-            fromValue = from;
-            toValue = to;
-            currentValue = from;
+            fromValue       = from;
+            toValue         = to;
+            currentValue    = from;
             durationSeconds = std::max(0.0f, seconds);
-            elapsedSeconds = 0.0f;
-            ease = inEase;
-            active = durationSeconds > 0.0f;
-            completed = !active;
+            elapsedSeconds  = 0.0f;
+            ease            = inEase;
+            active          = durationSeconds > 0.0f;
+            completed       = !active;
 
             if (!active)
                 currentValue = toValue;
@@ -77,25 +52,25 @@ namespace gts::tween
             if (!active)
                 return false;
 
-            elapsedSeconds = std::min(durationSeconds, elapsedSeconds + std::max(0.0f, dt));
+            elapsedSeconds         = std::min(durationSeconds, elapsedSeconds + std::max(0.0f, dt));
             const float normalized = durationSeconds <= 0.0f ? 1.0f : elapsedSeconds / durationSeconds;
-            currentValue = lerp(fromValue, toValue, applyEase(ease, normalized));
+            currentValue           = lerp(fromValue, toValue, applyEase(ease, normalized));
 
             if (elapsedSeconds < durationSeconds)
                 return false;
 
             currentValue = toValue;
-            active = false;
-            completed = true;
+            active       = false;
+            completed    = true;
             return true;
         }
 
         void finish()
         {
-            currentValue = toValue;
+            currentValue   = toValue;
             elapsedSeconds = durationSeconds;
-            active = false;
-            completed = true;
+            active         = false;
+            completed      = true;
         }
 
         void clear()
@@ -141,14 +116,14 @@ namespace gts::tween
             return completed;
         }
 
-    private:
-        T fromValue{};
-        T toValue{};
-        T currentValue{};
-        float durationSeconds = 0.0f;
-        float elapsedSeconds = 0.0f;
-        TweenEase ease = TweenEase::SmoothStep;
-        bool active = false;
-        bool completed = true;
+        private:
+        T         fromValue{};
+        T         toValue{};
+        T         currentValue{};
+        float     durationSeconds = 0.0f;
+        float     elapsedSeconds  = 0.0f;
+        TweenEase ease            = TweenEase::SmoothStep;
+        bool      active          = false;
+        bool      completed       = true;
     };
 } // namespace gts::tween

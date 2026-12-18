@@ -2,6 +2,103 @@
 
 #include <cmath>
 #include <limits>
+#include <utility>
+
+GtsJsonValue::GtsJsonValue(bool data) : value(data) {}
+
+GtsJsonValue::GtsJsonValue(double data) : value(data) {}
+
+GtsJsonValue::GtsJsonValue(const char* data) : value(std::string(data)) {}
+
+GtsJsonValue::GtsJsonValue(std::string data) : value(std::move(data)) {}
+
+GtsJsonValue::GtsJsonValue(Array data) : value(std::move(data)) {}
+
+GtsJsonValue::GtsJsonValue(Object data) : value(std::move(data)) {}
+
+GtsJsonValue::Type GtsJsonValue::type() const
+{
+    return isNumber() ? Type::Number : static_cast<Type>(value.index());
+}
+
+bool GtsJsonValue::isNull() const
+{
+    return std::holds_alternative<std::monostate>(value);
+}
+
+bool GtsJsonValue::isBool() const
+{
+    return std::holds_alternative<bool>(value);
+}
+
+bool GtsJsonValue::isNumber() const
+{
+    return std::holds_alternative<double>(value) || isInteger() || isUnsignedInteger();
+}
+
+bool GtsJsonValue::isInteger() const
+{
+    return std::holds_alternative<int64_t>(value);
+}
+
+bool GtsJsonValue::isUnsignedInteger() const
+{
+    return std::holds_alternative<uint64_t>(value);
+}
+
+bool GtsJsonValue::isString() const
+{
+    return std::holds_alternative<std::string>(value);
+}
+
+bool GtsJsonValue::isArray() const
+{
+    return std::holds_alternative<Array>(value);
+}
+
+bool GtsJsonValue::isObject() const
+{
+    return std::holds_alternative<Object>(value);
+}
+
+bool GtsJsonValue::asBool() const
+{
+    return std::get<bool>(value);
+}
+
+double GtsJsonValue::asNumber() const
+{
+    if (isInteger())
+        return static_cast<double>(asInteger());
+    if (isUnsignedInteger())
+        return static_cast<double>(asUnsignedInteger());
+    return std::get<double>(value);
+}
+
+int64_t GtsJsonValue::asInteger() const
+{
+    return std::get<int64_t>(value);
+}
+
+uint64_t GtsJsonValue::asUnsignedInteger() const
+{
+    return std::get<uint64_t>(value);
+}
+
+const std::string& GtsJsonValue::asString() const
+{
+    return std::get<std::string>(value);
+}
+
+const GtsJsonValue::Array& GtsJsonValue::asArray() const
+{
+    return std::get<Array>(value);
+}
+
+const GtsJsonValue::Object& GtsJsonValue::asObject() const
+{
+    return std::get<Object>(value);
+}
 
 const GtsJsonValue* GtsJsonValue::find(std::string_view key) const
 {

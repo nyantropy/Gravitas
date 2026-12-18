@@ -1154,7 +1154,7 @@ namespace gts::tools
         void collectAssetManifests()
         {
             assetSession.refresh({
-                GtsPaths::GetProjectRoot() / "resources/assets",
+                GtsPaths::getProjectRoot() / "resources/assets",
                 "resources/assets",
                 "../resources/assets",
                 "../../resources/assets"

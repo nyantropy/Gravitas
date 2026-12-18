@@ -17,7 +17,7 @@
 #include <stdexcept>
 
 #include "EngineConfig.h"
-#include "Timer.hpp"
+#include "Timer.h"
 #include "TimeContext.h"
 
 #include "GtsPlatform.h"

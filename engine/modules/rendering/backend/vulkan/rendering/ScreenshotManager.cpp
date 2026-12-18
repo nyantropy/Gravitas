@@ -156,10 +156,10 @@ std::string ScreenshotManager::allocateScreenshotPath(const std::string& outputD
     namespace fs = std::filesystem;
 
     fs::path directory = outputDirectory.empty()
-        ? GtsPaths::GetProjectRoot() / "screenshots"
+        ? GtsPaths::getProjectRoot() / "screenshots"
         : fs::path(outputDirectory);
     if (directory.is_relative())
-        directory = GtsPaths::GetProjectRoot() / directory;
+        directory = GtsPaths::getProjectRoot() / directory;
     fs::create_directories(directory);
 
     for (uint32_t index = 0; index < 10000; ++index)

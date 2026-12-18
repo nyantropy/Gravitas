@@ -49,7 +49,7 @@ namespace gts::tools
 
             if (candidate.is_relative())
             {
-                fs::path rooted = GtsPaths::GetProjectRoot() / candidate;
+                fs::path rooted = GtsPaths::getProjectRoot() / candidate;
                 if (fs::exists(rooted))
                     return rooted;
             }

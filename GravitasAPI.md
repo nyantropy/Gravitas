@@ -276,6 +276,18 @@ determinism. Queued ECS structural commands flush after the current system.
 
 ## ECS state, events and input
 
+Core also provides these foundational utilities through `gravitas_core`:
+
+| Header | Contract |
+| --- | --- |
+| [GtsPaths.h](engine/core/paths/GtsPaths.h) | `setProjectRoot(path)` stores a lexically normalized application root; `getProjectRoot()` borrows it, falling back to the compiled engine root before it is set. Set it at startup; changing it is not synchronized. |
+| [EnginePaths.h](engine/core/paths/EnginePaths.h) | Read-only compiled engine/resource paths; `ENGINE_ROOT_CSTR` and `ENGINE_RESOURCES_CSTR` are constant pointers. |
+| [Timer.h](engine/core/time/Timer.h) | `tick()` advances elapsed seconds/frame count and returns frame delta seconds; `getElapsedTime()` and `getFrameCount()` observe that timer. Replaces `Timer.hpp`. |
+| [ThreadPool.h](engine/core/threading/ThreadPool.h) | `parallelFor(count, task)` invokes a borrowed callable once per index and returns after completion. Accepts temporary, named and const callables. The calling thread participates; zero workers runs serially. Dispatches must not overlap or nest on the same pool; tasks must not throw. |
+| [Tween.h](engine/core/tween/Tween.h) | `gts::tween::Tween<T>` owns interpolation state; `lerp` and `applyEase` provide shared interpolation/easing. Template definitions remain in the header; easing links through core. |
+| [EngineServiceRegistry.h](engine/core/module/EngineServiceRegistry.h) | Registration borrows a service by type; lookup returns an optional non-owning pointer. Unregister/clear remove borrows without deleting services. |
+| [IEngineModule.h](engine/core/module/IEngineModule.h) | Engine composition supplies lifecycle, input-registration and service-registration hooks. Default hooks do nothing; implementations link through core. |
+
 [ECSWorld](engine/core/ecs/world/ECSWorld.hpp) creates/destroys entities, stores
 components/singletons, registers systems and dispatches typed events. Add/check
 components with `addComponent`, `hasComponent` and `getComponent`. References can
