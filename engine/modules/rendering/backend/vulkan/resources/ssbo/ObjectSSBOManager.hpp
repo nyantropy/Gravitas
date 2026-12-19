@@ -12,7 +12,7 @@
 
 #include "DescriptorSetManager.hpp"
 #include "VulkanBackendContext.h"
-#include "BufferUtil.hpp"
+#include "BufferUtil.h"
 #include "ObjectUBO.h"
 #include "GraphicsConstants.h"
 #include "ResourceTypes.h"

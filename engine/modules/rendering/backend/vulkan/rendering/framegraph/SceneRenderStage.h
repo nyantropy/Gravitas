@@ -1,5 +1,7 @@
 #pragma once
 
+#include "QueueFamilyIndices.h"
+
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -24,7 +26,7 @@
 #include "RenderViewport.h"
 #include "ObjectUBO.h"
 #include "GraphicsConstants.h"
-#include "BufferUtil.hpp"
+#include "BufferUtil.h"
 #include "DescriptorSetManager.hpp"
 #include "EditorPreviewRenderData.h"
 #include "VulkanBackendContext.h"

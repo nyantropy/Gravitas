@@ -1,5 +1,7 @@
 #pragma once
 
+#include "VulkanContext.h"
+
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -21,7 +23,7 @@
 #include "RenderCommandExtractor.h"
 
 #include "GraphicsConstants.h"
-#include "FormatUtil.hpp"
+#include "FormatUtil.h"
 
 #include "FrameManager.hpp"
 #include "ScreenshotManager.hpp"
@@ -206,7 +208,6 @@ class ForwardRenderer : Renderer
             }
 
             backendContext.vulkanContext().registerFrameOutput(
-                frameOutputTarget->getImages(),
                 frameOutputTarget->getImageViews(),
                 frameOutputTarget->getFormat(),
                 frameOutputTarget->getExtent(),

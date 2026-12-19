@@ -3,49 +3,36 @@
 #include <vector>
 #include <vulkan/vulkan.h>
 
-#include "VulkanContext.hpp"
+class VulkanContext;
+struct QueueFamilyIndices;
 
 class VulkanBackendContext
 {
-public:
-    explicit VulkanBackendContext(VulkanContext& context)
-        : context(context)
-    {
-    }
+    public:
+    explicit VulkanBackendContext(VulkanContext& context);
 
-    VulkanContext& vulkanContext() const { return context; }
+    VulkanContext& vulkanContext() const;
 
-    VkInstance& instance() const { return context.getInstance(); }
-    std::vector<const char*> validationLayers() const { return context.getValidationLayers(); }
+    VkPhysicalDevice          physicalDevice() const;
+    const QueueFamilyIndices& queueFamilyIndices() const;
 
-    VkSurfaceKHR& surface() const { return context.getSurface(); }
+    VkDevice      device() const;
+    VkQueue       graphicsQueue() const;
+    VkQueue       presentQueue() const;
+    VkCommandPool commandPool() const;
 
-    VkPhysicalDevice& physicalDevice() const { return context.getPhysicalDevice(); }
-    QueueFamilyIndices& queueFamilyIndices() const { return context.getQueueFamilyIndices(); }
-    SwapChainSupportDetails& swapChainSupportDetails() const { return context.getSwapChainSupportDetails(); }
-    std::vector<const char*> physicalDeviceExtensions() const { return context.getPhysicalDeviceExtensions(); }
+    VkSwapchainKHR                  swapChain() const;
+    const std::vector<VkImage>&     swapChainImages() const;
+    VkFormat                        swapChainImageFormat() const;
+    VkExtent2D                      swapChainExtent() const;
+    const std::vector<VkImageView>& swapChainImageViews() const;
+    VkPresentModeKHR                presentMode() const;
 
-    VkDevice& device() const { return context.getDevice(); }
-    VkQueue& graphicsQueue() const { return context.getGraphicsQueue(); }
-    VkQueue& presentQueue() const { return context.getPresentQueue(); }
-    VkCommandPool& commandPool() const { return context.getCommandPool(); }
+    const std::vector<VkImageView>& frameOutputImageViews() const;
+    VkFormat                        frameOutputFormat() const;
+    VkExtent2D                      frameOutputExtent() const;
 
-    VkSwapchainKHR& swapChain() const { return context.getSwapChain(); }
-    std::vector<VkImage>& swapChainImages() const { return context.getSwapChainImages(); }
-    VkFormat& swapChainImageFormat() const { return context.getSwapChainImageFormat(); }
-    VkExtent2D& swapChainExtent() const { return context.getSwapChainExtent(); }
-    std::vector<VkImageView>& swapChainImageViews() const { return context.getSwapChainImageViews(); }
-    VkPresentModeKHR presentMode() const { return context.getPresentMode(); }
-
-    const std::vector<VkImage>& frameOutputImages() const { return context.getFrameOutputImages(); }
-    const std::vector<VkImageView>& frameOutputImageViews() const { return context.getFrameOutputImageViews(); }
-    VkFormat frameOutputFormat() const { return context.getFrameOutputFormat(); }
-    VkExtent2D frameOutputExtent() const { return context.getFrameOutputExtent(); }
-    VkPresentModeKHR frameOutputPresentMode() const { return context.getFrameOutputPresentMode(); }
-
-    bool hasSurfaceSupport() const { return context.hasSurfaceSupport(); }
-    bool isHeadless() const { return context.isHeadless(); }
-
-private:
+    private:
+    // Required borrow; the context outlives every backend consumer.
     VulkanContext& context;
 };

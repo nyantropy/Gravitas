@@ -4,8 +4,8 @@
 #include <iostream>
 
 #include "AttachmentConfig.h"
-#include "ImageUtil.hpp"
-#include "MemoryUtil.hpp"
+#include "ImageUtil.h"
+#include "MemoryUtil.h"
 #include "VulkanBackendContext.h"
 
 // a more general class to handle images

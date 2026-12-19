@@ -18,7 +18,7 @@
 #include "IResourceProvider.h"
 #include "RuntimeAssetPolicy.h"
 #include "VulkanBackendContext.h"
-#include "BufferUtil.hpp"
+#include "BufferUtil.h"
 #include "ResourceTypes.h"
 
 class MeshManager 

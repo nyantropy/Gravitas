@@ -1,33 +1,32 @@
 #pragma once
 
 #include <vector>
-#include <vulkan/vulkan.h>
+#include <cstdint>
 #include <string>
 
-#include "OutputWindow.h"
+class OutputWindow;
 #include "PresentationSettings.h"
 
 // all configuration settings for the Vulkan Context object
-struct VulkanContextConfig 
+struct VulkanContextConfig
 {
     // needed for validation
-    bool enableValidationLayers;
+    bool enableValidationLayers = false;
 
     // needed for VulkanInstance
     std::vector<const char*> vulkanInstanceExtensions;
-    std::string applicationName;
+    std::string              applicationName;
 
     // needed for WindowSurface
-    OutputWindow* outputWindowPtr;
+    // Optional host-owned borrow; required when a window extent is needed.
+    OutputWindow*         outputWindowPtr       = nullptr;
     PresentModePreference presentModePreference = PresentModePreference::Immediate;
 
+    bool     enableSurfaceSupport = true;
+    uint32_t renderWidth          = 1;
+    uint32_t renderHeight         = 1;
 
-    bool enableSurfaceSupport = true;
-    bool headless = false;
-    uint32_t renderWidth = 1;
-    uint32_t renderHeight = 1;
+    // std::string appname;
 
-    //std::string appname;
-
-    //std::vector<const char*> extensions;
+    // std::vector<const char*> extensions;
 };

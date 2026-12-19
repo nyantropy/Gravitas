@@ -3,7 +3,7 @@
 #include <cstring>
 #include <limits>
 #include <stdexcept>
-#include "MemoryUtil.hpp"
+#include "MemoryUtil.h"
 
 VulkanSkinningBuffer::VulkanSkinningBuffer(VkDevice           device,
                                            VkPhysicalDevice   physicalDevice,

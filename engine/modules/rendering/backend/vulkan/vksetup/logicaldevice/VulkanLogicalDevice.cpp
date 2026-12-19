@@ -1,109 +1,84 @@
-#include "VulkanLogicalDevice.hpp"
+#include "VulkanLogicalDevice.h"
 
-VulkanLogicalDevice::VulkanLogicalDevice(VulkanLogicalDeviceConfig config)
+#include <vector>
+
+#include <iostream>
+#include <set>
+#include <utility>
+
+#include "VulkanResult.h"
+
+VulkanLogicalDevice::VulkanLogicalDevice(VulkanLogicalDeviceConfig config) : config(std::move(config))
 {
-    this->config = config;
-    createLogicalDevice();
-    createCommandPool();
+    const QueueFamilyIndices& indices = this->config.queueFamilyIndices;
+    std::set<uint32_t>        families{indices.graphicsFamily.value()};
+    if (this->config.requirePresentQueue && indices.presentFamily.has_value())
+        families.insert(indices.presentFamily.value());
+
+    const float                          priority = 1.0f;
+    std::vector<VkDeviceQueueCreateInfo> queues;
+    for (uint32_t family : families)
+    {
+        VkDeviceQueueCreateInfo queue{};
+        queue.sType            = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
+        queue.queueFamilyIndex = family;
+        queue.queueCount       = 1;
+        queue.pQueuePriorities = &priority;
+        queues.push_back(queue);
+    }
+    VkPhysicalDeviceFeatures features{};
+    features.samplerAnisotropy = VK_TRUE;
+    VkDeviceCreateInfo create{};
+    create.sType                   = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
+    create.queueCreateInfoCount    = static_cast<uint32_t>(queues.size());
+    create.pQueueCreateInfos       = queues.data();
+    create.pEnabledFeatures        = &features;
+    create.enabledExtensionCount   = static_cast<uint32_t>(this->config.physicalDeviceExtensions.size());
+    create.ppEnabledExtensionNames = this->config.physicalDeviceExtensions.data();
+    requireVulkanSuccess(vkCreateDevice(this->config.vkPhysicalDevice, &create, nullptr, &device),
+                         "failed to create logical device");
+    vkGetDeviceQueue(device, indices.graphicsFamily.value(), 0, &graphicsQueue);
+    presentQueue = graphicsQueue;
+    if (this->config.requirePresentQueue && indices.presentFamily.has_value())
+        vkGetDeviceQueue(device, indices.presentFamily.value(), 0, &presentQueue);
+
+    VkCommandPoolCreateInfo pool{};
+    pool.sType            = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
+    pool.flags            = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
+    pool.queueFamilyIndex = indices.graphicsFamily.value();
+    const VkResult result = vkCreateCommandPool(device, &pool, nullptr, &commandPool);
+    if (result != VK_SUCCESS)
+    {
+        vkDestroyDevice(device, nullptr);
+        requireVulkanSuccess(result, "failed to create graphics command pool");
+    }
 }
 
 // increased robustness of destructor here
 VulkanLogicalDevice::~VulkanLogicalDevice()
 {
-    vkDeviceWaitIdle(device);
-
-    if (commandPool != VK_NULL_HANDLE) 
-    {
-        vkDestroyCommandPool(device, commandPool, nullptr);
-    }
-
-    if (device != VK_NULL_HANDLE) 
-    {
-        vkDestroyDevice(device, nullptr);
-    }
+    if (device == VK_NULL_HANDLE)
+        return;
+    const VkResult result = vkDeviceWaitIdle(device);
+    if (result != VK_SUCCESS)
+        std::cerr << "[vulkan] device wait failed during teardown (VkResult " << result << ")\n";
+    vkDestroyCommandPool(device, commandPool, nullptr);
+    vkDestroyDevice(device, nullptr);
 }
 
-VkDevice& VulkanLogicalDevice::getDevice()
+VkDevice VulkanLogicalDevice::getDevice() const
 {
     return device;
 }
-
-VkQueue& VulkanLogicalDevice::getGraphicsQueue()
+VkQueue VulkanLogicalDevice::getGraphicsQueue() const
 {
     return graphicsQueue;
 }
-
-VkQueue& VulkanLogicalDevice::getPresentQueue()
+VkQueue VulkanLogicalDevice::getPresentQueue() const
 {
     return presentQueue;
 }
-
-VkCommandPool& VulkanLogicalDevice::getCommandPool()
+VkCommandPool VulkanLogicalDevice::getCommandPool() const
 {
     return commandPool;
-}
-
-
-void VulkanLogicalDevice::createLogicalDevice() 
-{
-    QueueFamilyIndices indices = this->config.queueFamilyIndices;
-
-    std::vector<VkDeviceQueueCreateInfo> queueCreateInfos;
-    std::set<uint32_t> uniqueQueueFamilies = {indices.graphicsFamily.value()};
-    if (config.requirePresentQueue && indices.presentFamily.has_value())
-        uniqueQueueFamilies.insert(indices.presentFamily.value());
-
-    float queuePriority = 1.0f;
-    for (uint32_t queueFamily : uniqueQueueFamilies) 
-    {
-        VkDeviceQueueCreateInfo queueCreateInfo{};
-        queueCreateInfo.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
-        queueCreateInfo.queueFamilyIndex = queueFamily;
-        queueCreateInfo.queueCount = 1;
-        queueCreateInfo.pQueuePriorities = &queuePriority;
-        queueCreateInfos.push_back(queueCreateInfo);
-    }
-
-    VkPhysicalDeviceFeatures deviceFeatures{};
-    deviceFeatures.samplerAnisotropy = VK_TRUE;
-
-    VkDeviceCreateInfo createInfo{};
-    createInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
-
-    createInfo.queueCreateInfoCount = static_cast<uint32_t>(queueCreateInfos.size());
-    createInfo.pQueueCreateInfos = queueCreateInfos.data();
-
-    createInfo.pEnabledFeatures = &deviceFeatures;
-
-    createInfo.enabledExtensionCount = static_cast<uint32_t>(this->config.physicalDeviceExtensions.size());
-    createInfo.ppEnabledExtensionNames = this->config.physicalDeviceExtensions.data();
-
-    createInfo.enabledLayerCount = 0;
-    createInfo.ppEnabledLayerNames = nullptr;
-
-    if (vkCreateDevice(this->config.vkPhysicalDevice, &createInfo, nullptr, &device) != VK_SUCCESS) 
-    {
-        throw std::runtime_error("failed to create logical device!");
-    }
-
-    vkGetDeviceQueue(device, indices.graphicsFamily.value(), 0, &graphicsQueue);
-    if (config.requirePresentQueue && indices.presentFamily.has_value())
-        vkGetDeviceQueue(device, indices.presentFamily.value(), 0, &presentQueue);
-    else
-        presentQueue = graphicsQueue;
-}
-
-void VulkanLogicalDevice::createCommandPool() 
-{
-    QueueFamilyIndices queueFamilyIndices = this->config.queueFamilyIndices;
-
-    VkCommandPoolCreateInfo poolInfo{};
-    poolInfo.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
-    poolInfo.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
-    poolInfo.queueFamilyIndex = queueFamilyIndices.graphicsFamily.value();
-
-    if (vkCreateCommandPool(device, &poolInfo, nullptr, &commandPool) != VK_SUCCESS) 
-    {
-        throw std::runtime_error("failed to create graphics command pool!");
-    }
 }

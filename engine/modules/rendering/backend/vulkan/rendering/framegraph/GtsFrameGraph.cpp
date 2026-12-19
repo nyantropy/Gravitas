@@ -5,8 +5,8 @@
 #include <set>
 #include <unordered_map>
 
-#include "ImageUtil.hpp"
-#include "MemoryUtil.hpp"
+#include "ImageUtil.h"
+#include "MemoryUtil.h"
 
 namespace
 {

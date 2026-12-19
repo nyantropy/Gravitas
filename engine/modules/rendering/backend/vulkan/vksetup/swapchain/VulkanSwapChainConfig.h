@@ -8,13 +8,13 @@
 #include "PresentationSettings.h"
 
 // same story as all other config objects
-struct VulkanSwapChainConfig 
+struct VulkanSwapChainConfig
 {
-    VkInstance vkInstance = VK_NULL_HANDLE;
-    VkSurfaceKHR vkSurface = VK_NULL_HANDLE;
-    VkDevice vkDevice = VK_NULL_HANDLE;
+    VkSurfaceKHR            vkSurface = VK_NULL_HANDLE;
+    VkDevice                vkDevice  = VK_NULL_HANDLE;
     SwapChainSupportDetails swapChainSupportDetails;
-    QueueFamilyIndices queueFamilyIndices;
-    OutputWindow* outputWindowPtr = nullptr;
+    QueueFamilyIndices      queueFamilyIndices;
+    // Optional host-owned borrow; required when a window extent is needed.
+    OutputWindow*         outputWindowPtr       = nullptr;
     PresentModePreference presentModePreference = PresentModePreference::Immediate;
 };

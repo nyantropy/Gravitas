@@ -5,7 +5,8 @@ find_package(Vulkan REQUIRED)
 # The entire vksetup/ tree belongs to this target — GLOB_RECURSE is safe.
 # VulkanContext.cpp exists but is empty (context logic lives in the header);
 # it is harmlessly picked up and compiles as an empty translation unit.
-file(GLOB_RECURSE VULKAN_SETUP_SOURCES
+# The paired context implementation now lives in VulkanContext.cpp.
+file(GLOB_RECURSE VULKAN_SETUP_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp"
 )
 add_library(gravitas_vulkan_setup STATIC ${VULKAN_SETUP_SOURCES})
@@ -55,3 +56,5 @@ target_link_libraries(gravitas_vulkan_setup PUBLIC
 )
 
 target_link_libraries(gravitas_vulkan_setup PRIVATE gravitas_rendering_backend_access)
+
+target_link_libraries(gravitas_vulkan_setup PRIVATE gravitas_vulkan_util)

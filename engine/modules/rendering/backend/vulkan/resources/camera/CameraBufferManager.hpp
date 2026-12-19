@@ -7,7 +7,7 @@
 
 #include "DescriptorSetManager.hpp"
 #include "VulkanBackendContext.h"
-#include "BufferUtil.hpp"
+#include "BufferUtil.h"
 #include "CameraBufferResource.h"
 #include "CameraUBO.h"
 #include "GraphicsConstants.h"

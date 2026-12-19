@@ -1,194 +1,146 @@
-#include "VulkanPhysicalDevice.hpp"
+#include "VulkanPhysicalDevice.h"
 
-VulkanPhysicalDevice::VulkanPhysicalDevice(VulkanPhysicalDeviceConfig config)
+#include <stdexcept>
+
+#include <algorithm>
+#include <cstring>
+#include <utility>
+
+#include "VulkanResult.h"
+
+VulkanPhysicalDevice::VulkanPhysicalDevice(VulkanPhysicalDeviceConfig config) : config(std::move(config))
 {
-    this->config = config;
     if (this->config.requirePresentSupport)
         physicalDeviceExtensions = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
-    this->pickPhysicalDevice();
+
+    uint32_t deviceCount = 0;
+    requireVulkanSuccess(vkEnumeratePhysicalDevices(this->config.vkInstance, &deviceCount, nullptr),
+                         "failed to enumerate Vulkan GPUs");
+    if (deviceCount == 0)
+        throw std::runtime_error("failed to find GPUs with Vulkan support!");
+    std::vector<VkPhysicalDevice> devices(deviceCount);
+    requireVulkanSuccess(vkEnumeratePhysicalDevices(this->config.vkInstance, &deviceCount, devices.data()),
+                         "failed to read Vulkan GPUs");
+    devices.resize(deviceCount);
+    for (VkPhysicalDevice candidate : devices)
+    {
+        QueueFamilyIndices indices;
+        uint32_t           familyCount = 0;
+        vkGetPhysicalDeviceQueueFamilyProperties(candidate, &familyCount, nullptr);
+        std::vector<VkQueueFamilyProperties> families(familyCount);
+        vkGetPhysicalDeviceQueueFamilyProperties(candidate, &familyCount, families.data());
+        families.resize(familyCount);
+        for (uint32_t i = 0; i < familyCount; ++i)
+        {
+            if (families[i].queueFlags & VK_QUEUE_GRAPHICS_BIT)
+                indices.graphicsFamily = i;
+            if (this->config.requirePresentSupport)
+            {
+                VkBool32 supported = VK_FALSE;
+                requireVulkanSuccess(
+                    vkGetPhysicalDeviceSurfaceSupportKHR(candidate, i, this->config.vkSurface, &supported),
+                    "failed to query presentation queue support");
+                if (supported)
+                    indices.presentFamily = i;
+            }
+            if (indices.isComplete(this->config.requirePresentSupport))
+                break;
+        }
+
+        bool extensionsSupported = true;
+        bool swapChainAdequate   = true;
+        if (this->config.requirePresentSupport)
+        {
+            uint32_t extensionCount = 0;
+            requireVulkanSuccess(vkEnumerateDeviceExtensionProperties(candidate, nullptr, &extensionCount, nullptr),
+                                 "failed to enumerate device extensions");
+            std::vector<VkExtensionProperties> extensions(extensionCount);
+            requireVulkanSuccess(
+                vkEnumerateDeviceExtensionProperties(candidate, nullptr, &extensionCount, extensions.data()),
+                "failed to read device extensions");
+            extensions.resize(extensionCount);
+            extensionsSupported =
+                std::all_of(physicalDeviceExtensions.begin(),
+                            physicalDeviceExtensions.end(),
+                            [&](const char* required)
+                            {
+                                return std::any_of(extensions.begin(),
+                                                   extensions.end(),
+                                                   [&](const VkExtensionProperties& available)
+                                                   {
+                                                       return std::strcmp(required, available.extensionName) == 0;
+                                                   });
+                            });
+            if (extensionsSupported)
+            {
+                swapChainSupportDetails = querySwapChainSupport(candidate);
+                swapChainAdequate =
+                    !swapChainSupportDetails.formats.empty() && !swapChainSupportDetails.presentModes.empty();
+            }
+        }
+        VkPhysicalDeviceFeatures supported{};
+        vkGetPhysicalDeviceFeatures(candidate, &supported);
+        if (indices.isComplete(this->config.requirePresentSupport) && extensionsSupported && swapChainAdequate &&
+            supported.samplerAnisotropy)
+        {
+            physicalDevice     = candidate;
+            queueFamilyIndices = indices;
+            break;
+        }
+    }
+    if (physicalDevice == VK_NULL_HANDLE)
+        throw std::runtime_error("failed to find a suitable GPU!");
 }
 
-VulkanPhysicalDevice::~VulkanPhysicalDevice()
-{
-}
+VulkanPhysicalDevice::~VulkanPhysicalDevice() = default;
 
-VkPhysicalDevice& VulkanPhysicalDevice::getPhysicalDevice()
+VkPhysicalDevice VulkanPhysicalDevice::getPhysicalDevice() const
 {
     return physicalDevice;
 }
-
-QueueFamilyIndices& VulkanPhysicalDevice::getQueueFamilyIndices()
+const QueueFamilyIndices& VulkanPhysicalDevice::getQueueFamilyIndices() const
 {
     return queueFamilyIndices;
 }
 
-SwapChainSupportDetails& VulkanPhysicalDevice::getSwapChainSupportDetails()
+const std::vector<const char*>& VulkanPhysicalDevice::getPhysicalDeviceExtensions() const
 {
-    return swapChainSupportDetails;
+    return physicalDeviceExtensions;
 }
 
-SwapChainSupportDetails& VulkanPhysicalDevice::refreshSwapChainSupportDetails()
+const SwapChainSupportDetails& VulkanPhysicalDevice::refreshSwapChainSupportDetails()
 {
     if (config.requirePresentSupport && physicalDevice != VK_NULL_HANDLE)
         swapChainSupportDetails = querySwapChainSupport(physicalDevice);
     return swapChainSupportDetails;
 }
 
-const std::vector<const char*>& VulkanPhysicalDevice::getPhysicalDeviceExtensions()
-{
-    return physicalDeviceExtensions;
-}
-
-void VulkanPhysicalDevice::pickPhysicalDevice() 
-{
-    uint32_t deviceCount = 0;
-    vkEnumeratePhysicalDevices(this->config.vkInstance, &deviceCount, nullptr);
-
-    if (deviceCount == 0) 
-    {
-        throw std::runtime_error("failed to find GPUs with Vulkan support!");
-    }
-
-    std::vector<VkPhysicalDevice> devices(deviceCount);
-    vkEnumeratePhysicalDevices(this->config.vkInstance, &deviceCount, devices.data());
-
-    for (const auto& device : devices) 
-    {
-        QueueFamilyIndices indices = findQueueFamilies(device);
-
-        if (isDeviceSuitable(device, indices)) 
-        {
-            physicalDevice = device;
-            queueFamilyIndices = indices;
-            break;
-        }
-    }
-
-    if (physicalDevice == VK_NULL_HANDLE) 
-    {
-        throw std::runtime_error("failed to find a suitable GPU!");
-    }
-}
-
-bool VulkanPhysicalDevice::isDeviceSuitable(VkPhysicalDevice device, QueueFamilyIndices indices) 
-{
-    bool extensionsSupported = true;
-    bool swapChainAdequate = true;
-
-    if (config.requirePresentSupport)
-    {
-        extensionsSupported = checkDeviceExtensionSupport(device);
-        if (extensionsSupported) 
-        {
-            swapChainSupportDetails = querySwapChainSupport(device);
-            swapChainAdequate = !swapChainSupportDetails.formats.empty() && !swapChainSupportDetails.presentModes.empty();
-        }
-    }
-
-    VkPhysicalDeviceFeatures supportedFeatures;
-    vkGetPhysicalDeviceFeatures(device, &supportedFeatures);
-
-    return indices.isComplete(config.requirePresentSupport)
-        && extensionsSupported
-        && swapChainAdequate
-        && supportedFeatures.samplerAnisotropy;
-}
-
-SwapChainSupportDetails VulkanPhysicalDevice::querySwapChainSupport(VkPhysicalDevice device) 
+SwapChainSupportDetails VulkanPhysicalDevice::querySwapChainSupport(VkPhysicalDevice device)
 {
     SwapChainSupportDetails details;
-
-    vkGetPhysicalDeviceSurfaceCapabilitiesKHR(device, this->config.vkSurface, &details.capabilities);
-
-    uint32_t formatCount;
-    vkGetPhysicalDeviceSurfaceFormatsKHR(device, this->config.vkSurface, &formatCount, nullptr);
-
-    if (formatCount != 0) 
+    requireVulkanSuccess(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(device, config.vkSurface, &details.capabilities),
+                         "failed to query surface capabilities");
+    uint32_t count = 0;
+    requireVulkanSuccess(vkGetPhysicalDeviceSurfaceFormatsKHR(device, config.vkSurface, &count, nullptr),
+                         "failed to enumerate surface formats");
+    if (count != 0)
     {
-        details.formats.resize(formatCount);
-        vkGetPhysicalDeviceSurfaceFormatsKHR(device, this->config.vkSurface, &formatCount, details.formats.data());
+        details.formats.resize(count);
+        requireVulkanSuccess(
+            vkGetPhysicalDeviceSurfaceFormatsKHR(device, config.vkSurface, &count, details.formats.data()),
+            "failed to read surface formats");
+        details.formats.resize(count);
     }
-
-    uint32_t presentModeCount;
-    vkGetPhysicalDeviceSurfacePresentModesKHR(device, this->config.vkSurface, &presentModeCount, nullptr);
-
-    if (presentModeCount != 0) 
+    count = 0;
+    requireVulkanSuccess(vkGetPhysicalDeviceSurfacePresentModesKHR(device, config.vkSurface, &count, nullptr),
+                         "failed to enumerate presentation modes");
+    if (count != 0)
     {
-        details.presentModes.resize(presentModeCount);
-        vkGetPhysicalDeviceSurfacePresentModesKHR(device, this->config.vkSurface, &presentModeCount, details.presentModes.data());
+        details.presentModes.resize(count);
+        requireVulkanSuccess(
+            vkGetPhysicalDeviceSurfacePresentModesKHR(device, config.vkSurface, &count, details.presentModes.data()),
+            "failed to read presentation modes");
+        details.presentModes.resize(count);
     }
-
     return details;
-}
-
-bool VulkanPhysicalDevice::checkDeviceExtensionSupport(VkPhysicalDevice device) 
-{
-    uint32_t extensionCount;
-    vkEnumerateDeviceExtensionProperties(device, nullptr, &extensionCount, nullptr);
-
-    std::vector<VkExtensionProperties> availableExtensions(extensionCount);
-    vkEnumerateDeviceExtensionProperties(device, nullptr, &extensionCount, availableExtensions.data());
-
-    std::set<std::string> requiredExtensions(physicalDeviceExtensions.begin(), physicalDeviceExtensions.end());
-
-    for (const auto& extension : availableExtensions) 
-    {
-        requiredExtensions.erase(extension.extensionName);
-    }
-
-    return requiredExtensions.empty();
-}
-
-QueueFamilyIndices VulkanPhysicalDevice::findQueueFamilies(VkPhysicalDevice device) 
-{
-    QueueFamilyIndices indices;
-
-    uint32_t queueFamilyCount = 0;
-    vkGetPhysicalDeviceQueueFamilyProperties(device, &queueFamilyCount, nullptr);
-
-    std::vector<VkQueueFamilyProperties> queueFamilies(queueFamilyCount);
-    vkGetPhysicalDeviceQueueFamilyProperties(device, &queueFamilyCount, queueFamilies.data());
-
-    int i = 0;
-    for (const auto& queueFamily : queueFamilies) 
-    {
-        if (queueFamily.queueFlags & VK_QUEUE_GRAPHICS_BIT) 
-        {
-            indices.graphicsFamily = i;
-        }
-
-        if (config.requirePresentSupport)
-        {
-            VkBool32 presentSupport = false;
-            vkGetPhysicalDeviceSurfaceSupportKHR(device, i, this->config.vkSurface, &presentSupport);
-
-            if (presentSupport) 
-                indices.presentFamily = i;
-        }
-
-        if (indices.isComplete(config.requirePresentSupport)) 
-        {
-            break;
-        }
-
-        i++;
-    }
-
-    return indices;
-}
-
-uint32_t VulkanPhysicalDevice::findMemoryType(uint32_t typeFilter, VkMemoryPropertyFlags properties) 
-{
-    VkPhysicalDeviceMemoryProperties memProperties;
-    vkGetPhysicalDeviceMemoryProperties(physicalDevice, &memProperties);
-
-    for (uint32_t i = 0; i < memProperties.memoryTypeCount; i++) 
-    {
-        if ((typeFilter & (1 << i)) && (memProperties.memoryTypes[i].propertyFlags & properties) == properties) 
-        {
-            return i;
-        }
-    }
-
-    throw std::runtime_error("failed to find suitable memory type!");
 }

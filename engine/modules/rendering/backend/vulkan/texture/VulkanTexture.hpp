@@ -6,9 +6,9 @@
 #include <stb_image.h>
 
 #include "VulkanBackendContext.h"
-#include "ImageUtil.hpp"
-#include "MemoryUtil.hpp"
-#include "BufferUtil.hpp"
+#include "ImageUtil.h"
+#include "MemoryUtil.h"
+#include "BufferUtil.h"
 #include "TextureColorSpace.h"
 #include "AssetTypes.h"
 

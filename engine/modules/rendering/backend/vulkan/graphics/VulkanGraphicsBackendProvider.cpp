@@ -1,7 +1,7 @@
 #include "VulkanGraphicsBackendProvider.h"
 #include "VulkanBackendInstaller.h"
 
-#include "VulkanGraphics.hpp"
+#include "VulkanGraphics.h"
 
 namespace gts::rendering
 {
@@ -21,4 +21,4 @@ namespace gts::rendering
         static const VulkanGraphicsBackendProvider provider;
         registry.registerProvider(provider);
     }
-}
+} // namespace gts::rendering

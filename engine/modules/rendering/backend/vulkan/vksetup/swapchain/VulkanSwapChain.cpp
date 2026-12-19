@@ -1,207 +1,147 @@
-#include "VulkanSwapChain.hpp"
+#include "VulkanSwapChain.h"
 
-VulkanSwapChain::VulkanSwapChain(VulkanSwapChainConfig config)
+#include <stdexcept>
+
+#include <algorithm>
+#include <limits>
+#include <utility>
+
+#include "ImageUtil.h"
+#include "VulkanResult.h"
+
+VulkanSwapChain::VulkanSwapChain(VulkanSwapChainConfig config) : config(std::move(config))
 {
-    this->config = config;
+    const SwapChainSupportDetails& support = this->config.swapChainSupportDetails;
+    if (support.formats.empty())
+        throw std::runtime_error("no Vulkan surface formats available");
+    const auto               preferred = std::find_if(support.formats.begin(),
+                                                      support.formats.end(),
+                                                      [](const VkSurfaceFormatKHR& format)
+                                                      {
+                                            return format.format == VK_FORMAT_B8G8R8A8_SRGB &&
+                                                   format.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
+                                                      });
+    const VkSurfaceFormatKHR format    = preferred == support.formats.end() ? support.formats.front() : *preferred;
+    const auto               hasMode   = [&](VkPresentModeKHR wanted)
+    {
+        return std::find(support.presentModes.begin(), support.presentModes.end(), wanted) !=
+               support.presentModes.end();
+    };
+    VkPresentModeKHR mode = VK_PRESENT_MODE_FIFO_KHR;
+    switch (this->config.presentModePreference)
+    {
+    case PresentModePreference::Immediate:
+        if (hasMode(VK_PRESENT_MODE_IMMEDIATE_KHR))
+            mode = VK_PRESENT_MODE_IMMEDIATE_KHR;
+        else if (hasMode(VK_PRESENT_MODE_MAILBOX_KHR))
+            mode = VK_PRESENT_MODE_MAILBOX_KHR;
+        break;
+    case PresentModePreference::Mailbox:
+        if (hasMode(VK_PRESENT_MODE_MAILBOX_KHR))
+            mode = VK_PRESENT_MODE_MAILBOX_KHR;
+        else if (hasMode(VK_PRESENT_MODE_IMMEDIATE_KHR))
+            mode = VK_PRESENT_MODE_IMMEDIATE_KHR;
+        break;
+    case PresentModePreference::Fifo:
+        break;
+    }
+    VkExtent2D extent = support.capabilities.currentExtent;
+    if (extent.width == std::numeric_limits<uint32_t>::max())
+    {
+        if (this->config.outputWindowPtr == nullptr)
+            throw std::invalid_argument("swapchain extent requires an output window");
+        int width  = 0;
+        int height = 0;
+        this->config.outputWindowPtr->getSize(width, height);
+        extent.width  = std::clamp(static_cast<uint32_t>(width),
+                                   support.capabilities.minImageExtent.width,
+                                   support.capabilities.maxImageExtent.width);
+        extent.height = std::clamp(static_cast<uint32_t>(height),
+                                   support.capabilities.minImageExtent.height,
+                                   support.capabilities.maxImageExtent.height);
+    }
+    uint32_t count = support.capabilities.minImageCount + 1;
+    if (support.capabilities.maxImageCount > 0 && count > support.capabilities.maxImageCount)
+        count = support.capabilities.maxImageCount;
 
-    createSwapChain();
-    createImageViews();
+    const QueueFamilyIndices& indices = this->config.queueFamilyIndices;
+    const uint32_t            families[]{indices.graphicsFamily.value(), indices.presentFamily.value()};
+    VkSwapchainCreateInfoKHR  create{};
+    create.sType            = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR;
+    create.surface          = this->config.vkSurface;
+    create.minImageCount    = count;
+    create.imageFormat      = format.format;
+    create.imageColorSpace  = format.colorSpace;
+    create.imageExtent      = extent;
+    create.imageArrayLayers = 1;
+    create.imageUsage       = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+    if (indices.graphicsFamily != indices.presentFamily)
+    {
+        create.imageSharingMode      = VK_SHARING_MODE_CONCURRENT;
+        create.queueFamilyIndexCount = 2;
+        create.pQueueFamilyIndices   = families;
+    }
+    else
+        create.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    create.preTransform   = support.capabilities.currentTransform;
+    create.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
+    create.presentMode    = mode;
+    create.clipped        = VK_TRUE;
+    requireVulkanSuccess(vkCreateSwapchainKHR(this->config.vkDevice, &create, nullptr, &swapChain),
+                         "failed to create swap chain");
+    try
+    {
+        requireVulkanSuccess(vkGetSwapchainImagesKHR(this->config.vkDevice, swapChain, &count, nullptr),
+                             "failed to count swapchain images");
+        swapChainImages.resize(count);
+        requireVulkanSuccess(vkGetSwapchainImagesKHR(this->config.vkDevice, swapChain, &count, swapChainImages.data()),
+                             "failed to read swapchain images");
+        swapChainImages.resize(count);
+        swapChainImageFormat = format.format;
+        swapChainExtent      = extent;
+        selectedPresentMode  = mode;
+        swapChainImageViews.reserve(count);
+        for (VkImage image : swapChainImages)
+            swapChainImageViews.push_back(
+                ImageUtil::createImageView(this->config.vkDevice, image, format.format, VK_IMAGE_ASPECT_COLOR_BIT));
+    }
+    catch (...)
+    {
+        for (VkImageView view : swapChainImageViews)
+            vkDestroyImageView(this->config.vkDevice, view, nullptr);
+        vkDestroySwapchainKHR(this->config.vkDevice, swapChain, nullptr);
+        throw;
+    }
 }
 
 VulkanSwapChain::~VulkanSwapChain()
 {
-    for (auto imageView : swapChainImageViews) 
-    {
-        vkDestroyImageView(this->config.vkDevice, imageView, nullptr);
-    }
-
-    vkDestroySwapchainKHR(this->config.vkDevice, swapChain, nullptr); 
+    for (VkImageView view : swapChainImageViews)
+        vkDestroyImageView(config.vkDevice, view, nullptr);
+    vkDestroySwapchainKHR(config.vkDevice, swapChain, nullptr);
 }
 
-VkSwapchainKHR& VulkanSwapChain::getSwapChain()
+VkSwapchainKHR VulkanSwapChain::getSwapChain() const
 {
     return swapChain;
 }
-
-std::vector<VkImage>& VulkanSwapChain::getSwapChainImages()
+const std::vector<VkImage>& VulkanSwapChain::getSwapChainImages() const
 {
     return swapChainImages;
 }
-
-VkFormat& VulkanSwapChain::getSwapChainImageFormat()
+VkFormat VulkanSwapChain::getSwapChainImageFormat() const
 {
     return swapChainImageFormat;
 }
-
-VkExtent2D& VulkanSwapChain::getSwapChainExtent()
+VkExtent2D VulkanSwapChain::getSwapChainExtent() const
 {
     return swapChainExtent;
 }
-
-VkPresentModeKHR VulkanSwapChain::getPresentMode() const
-{
-    return selectedPresentMode;
-}
-
-std::vector<VkImageView>& VulkanSwapChain::getSwapChainImageViews()
+const std::vector<VkImageView>& VulkanSwapChain::getSwapChainImageViews() const
 {
     return swapChainImageViews;
 }
-
-void VulkanSwapChain::createSwapChain() 
+VkPresentModeKHR VulkanSwapChain::getPresentMode() const
 {
-    SwapChainSupportDetails swapChainSupport = this->config.swapChainSupportDetails;
-
-    VkSurfaceFormatKHR surfaceFormat = chooseSwapSurfaceFormat(swapChainSupport.formats);
-    VkPresentModeKHR presentMode = chooseSwapPresentMode(swapChainSupport.presentModes);
-    VkExtent2D extent = chooseSwapExtent(swapChainSupport.capabilities);
-
-    uint32_t imageCount = swapChainSupport.capabilities.minImageCount + 1;
-    if (swapChainSupport.capabilities.maxImageCount > 0 && imageCount > swapChainSupport.capabilities.maxImageCount) 
-    {
-        imageCount = swapChainSupport.capabilities.maxImageCount;
-    }
-
-    VkSwapchainCreateInfoKHR createInfo{};
-    createInfo.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR;
-    createInfo.surface = this->config.vkSurface;
-
-    createInfo.minImageCount = imageCount;
-    createInfo.imageFormat = surfaceFormat.format;
-    createInfo.imageColorSpace = surfaceFormat.colorSpace;
-    createInfo.imageExtent = extent;
-    createInfo.imageArrayLayers = 1;
-    createInfo.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
-
-    QueueFamilyIndices indices = this->config.queueFamilyIndices;
-    uint32_t queueFamilyIndices[] = {indices.graphicsFamily.value(), indices.presentFamily.value()};
-
-    if (indices.graphicsFamily != indices.presentFamily) 
-    {
-        createInfo.imageSharingMode = VK_SHARING_MODE_CONCURRENT;
-        createInfo.queueFamilyIndexCount = 2;
-        createInfo.pQueueFamilyIndices = queueFamilyIndices;
-    } 
-    else
-    {
-        createInfo.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
-    }
-
-    createInfo.preTransform = swapChainSupport.capabilities.currentTransform;
-    createInfo.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
-    createInfo.presentMode = presentMode;
-    createInfo.clipped = VK_TRUE;
-
-    if (vkCreateSwapchainKHR(this->config.vkDevice, &createInfo, nullptr, &swapChain) != VK_SUCCESS) 
-    {
-        throw std::runtime_error("failed to create swap chain!");
-    }
-
-    vkGetSwapchainImagesKHR(this->config.vkDevice, swapChain, &imageCount, nullptr);
-    swapChainImages.resize(imageCount);
-    vkGetSwapchainImagesKHR(this->config.vkDevice, swapChain, &imageCount, swapChainImages.data());
-
-    swapChainImageFormat = surfaceFormat.format;
-    swapChainExtent = extent;
-    selectedPresentMode = presentMode;
-}
-
-VkSurfaceFormatKHR VulkanSwapChain::chooseSwapSurfaceFormat(const std::vector<VkSurfaceFormatKHR>& availableFormats) 
-{
-    for (const auto& availableFormat : availableFormats) 
-    {
-        if (availableFormat.format == VK_FORMAT_B8G8R8A8_SRGB && availableFormat.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) 
-        {
-            return availableFormat;
-        }
-    }
-
-    return availableFormats[0];
-}
-
-VkPresentModeKHR VulkanSwapChain::chooseSwapPresentMode(const std::vector<VkPresentModeKHR>& availablePresentModes) 
-{
-    auto hasMode = [&](VkPresentModeKHR wanted)
-    {
-        return std::find(availablePresentModes.begin(), availablePresentModes.end(), wanted)
-            != availablePresentModes.end();
-    };
-
-    switch (config.presentModePreference)
-    {
-        case PresentModePreference::Immediate:
-            if (hasMode(VK_PRESENT_MODE_IMMEDIATE_KHR))
-                return VK_PRESENT_MODE_IMMEDIATE_KHR;
-            if (hasMode(VK_PRESENT_MODE_MAILBOX_KHR))
-                return VK_PRESENT_MODE_MAILBOX_KHR;
-            break;
-
-        case PresentModePreference::Mailbox:
-            if (hasMode(VK_PRESENT_MODE_MAILBOX_KHR))
-                return VK_PRESENT_MODE_MAILBOX_KHR;
-            if (hasMode(VK_PRESENT_MODE_IMMEDIATE_KHR))
-                return VK_PRESENT_MODE_IMMEDIATE_KHR;
-            break;
-
-        case PresentModePreference::Fifo:
-            break;
-    }
-
-    return VK_PRESENT_MODE_FIFO_KHR;
-}
-
-VkExtent2D VulkanSwapChain::chooseSwapExtent(const VkSurfaceCapabilitiesKHR& capabilities) 
-{
-    if (capabilities.currentExtent.width != std::numeric_limits<uint32_t>::max()) 
-    {
-        return capabilities.currentExtent;
-    } 
-    else 
-    {
-        int width, height;
-        config.outputWindowPtr->getSize(width, height);
-
-        VkExtent2D actualExtent = 
-        {
-            static_cast<uint32_t>(width),
-            static_cast<uint32_t>(height)
-        };
-
-        actualExtent.width = std::clamp(actualExtent.width, capabilities.minImageExtent.width, capabilities.maxImageExtent.width);
-        actualExtent.height = std::clamp(actualExtent.height, capabilities.minImageExtent.height, capabilities.maxImageExtent.height);
-
-        return actualExtent;
-    }
-}
-
-void VulkanSwapChain::createImageViews() 
-{
-    swapChainImageViews.resize(swapChainImages.size());
-
-    for (uint32_t i = 0; i < swapChainImages.size(); i++) 
-    {
-        swapChainImageViews[i] = createImageView(swapChainImages[i], swapChainImageFormat, VK_IMAGE_ASPECT_COLOR_BIT);
-    }
-}
-
-VkImageView VulkanSwapChain::createImageView(VkImage image, VkFormat format, VkImageAspectFlags aspectFlags) 
-{
-    VkImageViewCreateInfo viewInfo{};
-    viewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
-    viewInfo.image = image;
-    viewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
-    viewInfo.format = format;
-    viewInfo.subresourceRange.aspectMask = aspectFlags;
-    viewInfo.subresourceRange.baseMipLevel = 0;
-    viewInfo.subresourceRange.levelCount = 1;
-    viewInfo.subresourceRange.baseArrayLayer = 0;
-    viewInfo.subresourceRange.layerCount = 1;
-
-    VkImageView imageView;
-    if (vkCreateImageView(this->config.vkDevice, &viewInfo, nullptr, &imageView) != VK_SUCCESS) 
-    {
-        throw std::runtime_error("failed to create image view!");
-    }
-
-    return imageView;
+    return selectedPresentMode;
 }

@@ -532,6 +532,28 @@ height. `GlyphLayoutEngine::buildWorldTextGeometry` replaces `build` for world t
 UI measurement and drawing retain byte-based glyph lookup, wrapping, alignment
 and clipping. Font-file writes report close failures as well as write failures.
 
+Vulkan context, graphics, setup and utility implementations use paired `.h`/`.cpp`
+files. `gravitas_vulkan_util` provides compiled buffer/image/memory/format operations
+to the private setup and backend targets. Applications select graphics through the
+engine contracts; native Vulkan owners, handles and utility headers remain private.
+Graphics owns its window, contexts, renderer and resize subscription. Contexts own
+their instance, concrete GLFW surface, selected device and swapchain in dependency
+order. Native handle queries return values and container queries return const views.
+Output views borrow the current frame-output owner and require registration after
+replacement. A surface-enabled context borrows a window that must outlive it.
+
+Vulkan failures report the operation and result code. Partial setup, buffer binding,
+mapping and swapchain-view creation release their acquired resources on failure.
+Vertex/index uploads share the staging implementation; uniform and dynamic buffers
+share checked host-visible/coherent mapping. Allocation outputs and mapped capacity
+are published after successful creation/binding/mapping. Dynamic growth waits for
+the device, allocates before replacing the old buffer and avoids size-doubling
+overflow; both allocations can coexist temporarily. Device teardown reports wait
+failures without throwing from its destructor. No device-loss recovery is promised.
+GPU/queue selection, presentation fallback, transfer waits and image barriers retain
+their existing successful-path policies. Windowed output still depends on a valid
+GLFW surface; headless startup omits surface and presentation requirements.
+
 GLFW owns its native window through an exclusive pointer with a destroy/terminate
 deleter; successful window creation is also cleaned up if later constructor work
 throws. Its event bus is borrowed and must outlive the window. Key mapping is built

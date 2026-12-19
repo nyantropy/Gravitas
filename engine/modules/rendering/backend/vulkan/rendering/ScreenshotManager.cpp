@@ -17,7 +17,7 @@
 
 #include <stb_image_write.h>
 
-#include "BufferUtil.hpp"
+#include "BufferUtil.h"
 #include "GtsPaths.h"
 
 namespace

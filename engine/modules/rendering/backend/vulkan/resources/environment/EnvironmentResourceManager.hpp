@@ -17,14 +17,14 @@
 #include <stb_image.h>
 #include <vulkan/vulkan.h>
 
-#include "BufferUtil.hpp"
+#include "BufferUtil.h"
 #include "DescriptorSetManager.hpp"
 #include "GlmConfig.h"
 #include "GraphicsConstants.h"
 #include "LightingFrameData.h"
 #include "LightingMath.h"
 #include "MaterialTypes.h"
-#include "MemoryUtil.hpp"
+#include "MemoryUtil.h"
 #include "VulkanBackendContext.h"
 
 namespace gts::vulkan

@@ -41,7 +41,7 @@ namespace
             : VK_SAMPLER_ADDRESS_MODE_REPEAT;
     }
 
-    void createImage2D(VkDevice& device,
+    void createImage2D(VkDevice device,
                        uint32_t width,
                        uint32_t height,
                        uint32_t mipLevels,
@@ -69,9 +69,9 @@ namespace
             throw std::runtime_error("failed to create image!");
     }
 
-    void transitionImageLayoutMips(VkDevice& device,
-                                   VkCommandPool& commandPool,
-                                   VkQueue& graphicsQueue,
+    void transitionImageLayoutMips(VkDevice device,
+                                   VkCommandPool commandPool,
+                                   VkQueue graphicsQueue,
                                    VkImage image,
                                    uint32_t mipLevels,
                                    VkImageLayout oldLayout,
@@ -131,9 +131,9 @@ namespace
         BufferUtil::endSingleTimeCommands(device, graphicsQueue, commandPool, commandBuffer);
     }
 
-    void copyBufferToImageMips(VkDevice& device,
-                               VkCommandPool& commandPool,
-                               VkQueue& graphicsQueue,
+    void copyBufferToImageMips(VkDevice device,
+                               VkCommandPool commandPool,
+                               VkQueue graphicsQueue,
                                VkBuffer buffer,
                                VkImage image,
                                const std::vector<VkBufferImageCopy>& regions)
