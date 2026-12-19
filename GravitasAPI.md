@@ -102,7 +102,7 @@ GPU state, resource caches or engine command consumers.
 | Rendering requests/results | `gravitas_rendering_command_contracts` | `RenderEngineCommands.h`, `GraphicsSettingsRequest.h`, `ScreenshotCommand.h` |
 | UI font/texture acquisition | `gravitas_rendering_ui_resources` | `IUiResourceProvider.h` |
 | Retained UI values and services | `gravitas_ui` | `UiEvent.h`, `UiLayout.h`, `UiTheme.h`, `UiMountTypes.h`, `UiBindingTypes.h`, `UiControllerContext.h` |
-| Headless dialogue | `gravitas_dialogue` | `DialogueTypes.h`, `DialogueRegistry.h`, `DialogueRuntime.h`, `DialogueSystem.hpp` |
+| Headless dialogue | `gravitas_dialogue` | `DialogueTypes.h`, `DialogueRegistry.h`, `DialogueRuntime.h`, `DialogueSystem.h` |
 | VN playback without UI | `gravitas_vn_runtime` | `VNRuntime.h`, `VNTypes.h`, `VNStage.h`, `VNCommandRegistry.h`, `VNPresentationState.h` |
 | VN presentation configuration and UI extension slots | `gravitas_vn_frontend` | `VNDialogueUiConfig.h`, `VNPresentationProfile.h`, `VNFrontendStateComponent.h` |
 | Complete VN integration | `gravitas_visualnovel` | `VNSystem.h`, frontend/playback/external-presentation/session components |
@@ -743,6 +743,31 @@ unknown actions are ignored and missing nodes end dialogue; configure
 `DialogueRuntimeComponent`, graph/start-request components, `DialogueSystem` and
 semantic dialogue events provide ECS integration. Callback contexts borrow the
 current world only for their call. Headless dialogue links core without rendering.
+
+`gravitas_dialogue` is compiled. Include `DialogueSystem.h` in place of the removed
+`.hpp`; it remains the controller-system entry point. Register graphs through
+`DialogueGraphRegistryComponent::addGraph` and request starts through
+`DialogueStartRequestComponent::requestGraphId` or `requestGraph`. Registry storage
+and pending-request fields are private. The system consumes a pending request once,
+including an unknown graph ID; an unresolved ID leaves the current runtime alone.
+
+`start` copies or moves the supplied graph and replaces the previous graph without
+running its exit actions. Choice filtering preserves authored order, short-circuits
+on the first false/unknown condition and accepts choices with no conditions.
+`selectChoice` uses the filtered index and refreshes conditions before selecting;
+`advance` refuses while a visible choice exists. Choice actions precede current-node
+exit actions and target-node entry actions. Existing exit timing is retained: an
+empty-target choice runs its exit pass before `end`, which runs that pass again.
+`end` retains its guard against recursively running exit actions. Each action
+notifies `actionRequested` before looking up/executing its registered handler.
+
+Graph/node/choice getters borrow runtime data; do not retain views across operations
+that replace or refresh it. Context variables and IDs are owned values; world/frame
+services are optional borrows and are never retained by the runtime. State events
+remain controller-update observations: start, then revised node/choices, then end.
+Choice refresh alone does not increment the revision. Replacing a graph while
+already active does not publish another start event; the eventual end event retains
+the graph ID observed at the last inactive-to-active transition.
 
 `gts::vn` adds `VNRuntime`, stage/script timing, typewriter and retained frontend
 adaptation. `VNSystem` owns runtime integration; `VNPresentationProfile` and

@@ -23,15 +23,15 @@ namespace gts::dialogue
 
     struct DialogueChoicesChangedEvent
     {
-        std::string graphId;
-        std::string nodeId;
+        std::string                        graphId;
+        std::string                        nodeId;
         std::vector<DialogueVisibleChoice> choices;
     };
 
     struct DialogueActionRequestedEvent
     {
-        std::string graphId;
-        std::string nodeId;
+        std::string    graphId;
+        std::string    nodeId;
         DialogueAction action;
     };
 

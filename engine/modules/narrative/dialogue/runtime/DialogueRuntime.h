@@ -3,7 +3,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "DialogueRegistry.h"
@@ -20,296 +19,64 @@ namespace gts::dialogue
 
     class DialogueRuntime
     {
-    public:
-        DialogueRuntime() = default;
+        public:
+        DialogueRuntime();
 
-        explicit DialogueRuntime(DialogueRuntimeConfig inConfig)
-            : config(inConfig)
-        {
-        }
+        explicit DialogueRuntime(DialogueRuntimeConfig inConfig);
 
-        void setConfig(const DialogueRuntimeConfig& inConfig)
-        {
-            config = inConfig;
-        }
+        void setConfig(const DialogueRuntimeConfig& inConfig);
 
-        const DialogueRuntimeConfig& getConfig() const
-        {
-            return config;
-        }
+        const DialogueRuntimeConfig& getConfig() const;
 
-        DialogueConditionRegistry& conditions()
-        {
-            return conditionRegistry;
-        }
+        DialogueConditionRegistry& conditions();
 
-        const DialogueConditionRegistry& conditions() const
-        {
-            return conditionRegistry;
-        }
+        const DialogueConditionRegistry& conditions() const;
 
-        DialogueActionRegistry& actions()
-        {
-            return actionRegistry;
-        }
+        DialogueActionRegistry& actions();
 
-        const DialogueActionRegistry& actions() const
-        {
-            return actionRegistry;
-        }
+        const DialogueActionRegistry& actions() const;
 
-        bool start(const DialogueGraph& graph, DialogueContext context = {})
-        {
-            activeGraph = graph;
-            status = DialogueRuntimeStatus::Active;
-            currentNodeId.clear();
-            visibleChoices.clear();
-            revision++;
+        bool start(const DialogueGraph& graph, DialogueContext context = {});
 
-            context.graphId = activeGraph.id;
-            return enterNode(activeGraph.startNode, context);
-        }
+        bool start(DialogueGraph&& graph, DialogueContext context = {});
 
-        bool start(DialogueGraph&& graph, DialogueContext context = {})
-        {
-            activeGraph = std::move(graph);
-            status = DialogueRuntimeStatus::Active;
-            currentNodeId.clear();
-            visibleChoices.clear();
-            revision++;
+        void end(DialogueContext context = {});
 
-            context.graphId = activeGraph.id;
-            return enterNode(activeGraph.startNode, context);
-        }
+        bool advance(DialogueContext context = {});
 
-        void end(DialogueContext context = {})
-        {
-            if (!isActive())
-                return;
+        bool selectChoice(std::size_t visibleChoiceIndex, DialogueContext context = {});
 
-            if (ending)
-            {
-                currentNodeId.clear();
-                visibleChoices.clear();
-                status = DialogueRuntimeStatus::Ended;
-                revision++;
-                return;
-            }
+        void refreshVisibleChoices(DialogueContext context = {});
 
-            ending = true;
-            context.graphId = activeGraph.id;
-            context.nodeId = currentNodeId;
-            executeCurrentExitActions(context);
-            ending = false;
-            currentNodeId.clear();
-            visibleChoices.clear();
-            status = DialogueRuntimeStatus::Ended;
-            revision++;
-        }
+        bool isActive() const;
 
-        bool advance(DialogueContext context = {})
-        {
-            if (!isActive())
-                return false;
+        DialogueRuntimeStatus getStatus() const;
 
-            refreshVisibleChoices(context);
-            if (!visibleChoices.empty())
-                return false;
+        const DialogueGraph& getGraph() const;
 
-            const DialogueNode* node = getCurrentNode();
-            if (node != nullptr && !node->nextNode.empty())
-            {
-                const std::string targetNode = node->nextNode;
-                context.graphId = activeGraph.id;
-                context.nodeId = currentNodeId;
-                executeCurrentExitActions(context);
-                return enterNode(targetNode, context);
-            }
+        const DialogueNode* getCurrentNode() const;
 
-            end(context);
-            return true;
-        }
+        const std::string& getCurrentNodeId() const;
 
-        bool selectChoice(size_t visibleChoiceIndex, DialogueContext context = {})
-        {
-            if (!isActive())
-                return false;
+        const std::vector<DialogueVisibleChoice>& getVisibleChoices() const;
 
-            refreshVisibleChoices(context);
-            if (visibleChoiceIndex >= visibleChoices.size())
-                return false;
+        uint64_t getRevision() const;
 
-            const DialogueVisibleChoice visibleChoice = visibleChoices[visibleChoiceIndex];
-            const DialogueNode* node = getCurrentNode();
-            if (node == nullptr || visibleChoice.sourceIndex >= node->choices.size())
-            {
-                if (config.endOnMissingNode)
-                    end(context);
-                return false;
-            }
-
-            DialogueChoice choice = node->choices[visibleChoice.sourceIndex];
-            context.graphId = activeGraph.id;
-            context.nodeId = currentNodeId;
-
-            if (!executeActions(choice.actions, context))
-                return false;
-
-            executeCurrentExitActions(context);
-            if (choice.targetNode.empty())
-            {
-                end(context);
-                return true;
-            }
-
-            return enterNode(choice.targetNode, context);
-        }
-
-        void refreshVisibleChoices(DialogueContext context = {})
-        {
-            visibleChoices.clear();
-
-            const DialogueNode* node = getCurrentNode();
-            if (node == nullptr)
-                return;
-
-            context.graphId = activeGraph.id;
-            context.nodeId = currentNodeId;
-
-            for (size_t i = 0; i < node->choices.size(); ++i)
-            {
-                const DialogueChoice& choice = node->choices[i];
-                if (!conditionsPass(choice.conditions, context))
-                    continue;
-
-                visibleChoices.push_back(DialogueVisibleChoice{
-                    i,
-                    choice.text,
-                    choice.targetNode
-                });
-            }
-        }
-
-        bool isActive() const
-        {
-            return status == DialogueRuntimeStatus::Active;
-        }
-
-        DialogueRuntimeStatus getStatus() const
-        {
-            return status;
-        }
-
-        const DialogueGraph& getGraph() const
-        {
-            return activeGraph;
-        }
-
-        const DialogueNode* getCurrentNode() const
-        {
-            if (!isActive() || currentNodeId.empty())
-                return nullptr;
-
-            return activeGraph.findNode(currentNodeId);
-        }
-
-        const std::string& getCurrentNodeId() const
-        {
-            return currentNodeId;
-        }
-
-        const std::vector<DialogueVisibleChoice>& getVisibleChoices() const
-        {
-            return visibleChoices;
-        }
-
-        uint64_t getRevision() const
-        {
-            return revision;
-        }
-
-    private:
-        DialogueRuntimeConfig config;
-        DialogueConditionRegistry conditionRegistry;
-        DialogueActionRegistry actionRegistry;
-        DialogueGraph activeGraph;
-        DialogueRuntimeStatus status = DialogueRuntimeStatus::Idle;
-        std::string currentNodeId;
+        private:
+        DialogueRuntimeConfig              config;
+        DialogueConditionRegistry          conditionRegistry;
+        DialogueActionRegistry             actionRegistry;
+        DialogueGraph                      activeGraph;
+        DialogueRuntimeStatus              status = DialogueRuntimeStatus::Idle;
+        std::string                        currentNodeId;
         std::vector<DialogueVisibleChoice> visibleChoices;
-        uint64_t revision = 1;
-        bool ending = false;
+        uint64_t                           revision = 1;
+        bool                               ending   = false;
 
-        bool enterNode(const std::string& nodeId, DialogueContext context)
-        {
-            const DialogueNode* node = activeGraph.findNode(nodeId);
-            if (node == nullptr)
-            {
-                if (config.endOnMissingNode)
-                    end(context);
-                return false;
-            }
+        bool enterNode(const std::string& nodeId, DialogueContext context);
 
-            currentNodeId = nodeId;
-            context.graphId = activeGraph.id;
-            context.nodeId = currentNodeId;
+        void executeCurrentExitActions(DialogueContext& context);
 
-            if (!executeActions(node->onEnterActions, context))
-                return false;
-
-            if (node->end)
-            {
-                end(context);
-                return true;
-            }
-
-            refreshVisibleChoices(context);
-            revision++;
-            return true;
-        }
-
-        void executeCurrentExitActions(DialogueContext& context)
-        {
-            const DialogueNode* node = getCurrentNode();
-            if (node == nullptr)
-                return;
-
-            context.graphId = activeGraph.id;
-            context.nodeId = currentNodeId;
-            executeActions(node->onExitActions, context);
-        }
-
-        bool executeActions(const std::vector<DialogueAction>& actionsToRun,
-                            DialogueContext& context)
-        {
-            for (const DialogueAction& action : actionsToRun)
-            {
-                if (context.actionRequested)
-                    context.actionRequested(action, context);
-
-                const bool executed = actionRegistry.execute(action, context);
-                if (executed)
-                    continue;
-
-                if (config.unknownActionPolicy == DialogueUnknownActionPolicy::EndDialogue)
-                {
-                    end(context);
-                    return false;
-                }
-            }
-
-            return true;
-        }
-
-        bool conditionsPass(const std::vector<DialogueCondition>& conditionsToCheck,
-                            const DialogueContext& context) const
-        {
-            for (const DialogueCondition& condition : conditionsToCheck)
-            {
-                if (!conditionRegistry.evaluate(condition, context))
-                    return false;
-            }
-
-            return true;
-        }
+        bool executeActions(const std::vector<DialogueAction>& actionsToRun, DialogueContext& context);
     };
 } // namespace gts::dialogue

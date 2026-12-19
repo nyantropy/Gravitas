@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -8,52 +9,48 @@ namespace gts::dialogue
 {
     struct DialogueAction
     {
-        std::string id;
+        std::string                                  id;
         std::unordered_map<std::string, std::string> args;
     };
 
     struct DialogueCondition
     {
-        std::string id;
+        std::string                                  id;
         std::unordered_map<std::string, std::string> args;
     };
 
     struct DialogueChoice
     {
-        std::string text;
-        std::string targetNode;
+        std::string                    text;
+        std::string                    targetNode;
         std::vector<DialogueCondition> conditions;
-        std::vector<DialogueAction> actions;
+        std::vector<DialogueAction>    actions;
     };
 
     struct DialogueNode
     {
-        std::string id;
-        std::string speaker;
-        std::string text;
-        std::string nextNode;
+        std::string                 id;
+        std::string                 speaker;
+        std::string                 text;
+        std::string                 nextNode;
         std::vector<DialogueChoice> choices;
         std::vector<DialogueAction> onEnterActions;
         std::vector<DialogueAction> onExitActions;
-        bool end = false;
+        bool                        end = false;
     };
 
     struct DialogueGraph
     {
-        std::string id;
-        std::string startNode;
+        std::string                                   id;
+        std::string                                   startNode;
         std::unordered_map<std::string, DialogueNode> nodes;
 
-        const DialogueNode* findNode(const std::string& nodeId) const
-        {
-            const auto it = nodes.find(nodeId);
-            return it == nodes.end() ? nullptr : &it->second;
-        }
+        const DialogueNode* findNode(const std::string& nodeId) const;
     };
 
     struct DialogueVisibleChoice
     {
-        size_t sourceIndex = 0;
+        std::size_t sourceIndex = 0;
         std::string text;
         std::string targetNode;
     };
@@ -67,6 +64,6 @@ namespace gts::dialogue
     struct DialogueRuntimeConfig
     {
         DialogueUnknownActionPolicy unknownActionPolicy = DialogueUnknownActionPolicy::Ignore;
-        bool endOnMissingNode = true;
+        bool                        endOnMissingNode    = true;
     };
 } // namespace gts::dialogue
