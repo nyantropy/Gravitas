@@ -18,7 +18,7 @@
 #include "AttachmentConfig.h"
 
 #include "RenderResourceManager.hpp"
-#include "RenderCommandExtractor.hpp"
+#include "RenderCommandExtractor.h"
 
 #include "GraphicsConstants.h"
 #include "FormatUtil.hpp"

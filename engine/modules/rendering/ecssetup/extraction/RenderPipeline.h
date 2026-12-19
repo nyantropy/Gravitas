@@ -6,8 +6,8 @@
 
 #include "IVisibilityStrategy.h"
 #include "RenderCommand.h"
-#include "RenderCommandExtractor.hpp"
-#include "RenderExtractionSnapshotBuilder.hpp"
+#include "RenderCommandExtractor.h"
+#include "RenderExtractionSnapshotBuilder.h"
 
 class ECSWorld;
 
@@ -21,82 +21,27 @@ class RenderPipeline
         float visibilityCpuMs    = 0.0f;
     };
 
-    explicit RenderPipeline(std::unique_ptr<IVisibilityStrategy> strategy) : visibilityStrategy(std::move(strategy)) {}
+    explicit RenderPipeline(std::unique_ptr<IVisibilityStrategy> strategy);
 
-    const std::vector<RenderCommand>& build(ECSWorld& world)
-    {
-        const auto                t0       = std::chrono::steady_clock::now();
-        RenderExtractionSnapshot& snapshot = snapshotBuilder.build(world);
-        const auto                t1       = std::chrono::steady_clock::now();
+    const std::vector<RenderCommand>& build(ECSWorld& world);
 
-        if (visibilityStrategy)
-            visibilityStrategy->filter(snapshot);
-        const auto t2 = std::chrono::steady_clock::now();
+    PipelineMetrics getLastPipelineMetrics() const;
 
-        const auto& result = extractor.extract(snapshot);
+    RenderCommandExtractor&       getExtractor();
+    const RenderCommandExtractor& getExtractor() const;
 
-        lastPipelineMetrics.snapshotBuildCpuMs = std::chrono::duration<float, std::milli>(t1 - t0).count();
-        lastPipelineMetrics.visibilityCpuMs    = std::chrono::duration<float, std::milli>(t2 - t1).count();
+    RenderExtractionSnapshotBuilder& getSnapshotBuilder();
+    const RenderExtractionSnapshot&  getLatestSnapshot() const;
 
-        return result;
-    }
+    void setVisibilityEnabled(bool enabled);
 
-    PipelineMetrics getLastPipelineMetrics() const
-    {
-        return lastPipelineMetrics;
-    }
+    bool isVisibilityEnabled() const;
 
-    RenderCommandExtractor& getExtractor()
-    {
-        return extractor;
-    }
-    const RenderCommandExtractor& getExtractor() const
-    {
-        return extractor;
-    }
+    void setVisibilityFrozen(bool frozen);
 
-    RenderExtractionSnapshotBuilder& getSnapshotBuilder()
-    {
-        return snapshotBuilder;
-    }
-    const RenderExtractionSnapshot& getLatestSnapshot() const
-    {
-        return snapshotBuilder.getLatestSnapshot();
-    }
+    bool isVisibilityFrozen() const;
 
-    void setVisibilityEnabled(bool enabled)
-    {
-        if (visibilityStrategy)
-            visibilityStrategy->setEnabled(enabled);
-    }
-
-    bool isVisibilityEnabled() const
-    {
-        return visibilityStrategy ? visibilityStrategy->isEnabled() : true;
-    }
-
-    void setVisibilityFrozen(bool frozen)
-    {
-        if (!visibilityStrategy)
-            return;
-
-        if (visibilityStrategy->isFrozen() != frozen)
-            visibilityStrategy->toggleFreeze();
-    }
-
-    bool isVisibilityFrozen() const
-    {
-        return visibilityStrategy ? visibilityStrategy->isFrozen() : false;
-    }
-
-    void resetSceneState()
-    {
-        snapshotBuilder.resetSceneState();
-        extractor.reset();
-        if (visibilityStrategy)
-            visibilityStrategy->resetCache();
-        lastPipelineMetrics = {};
-    }
+    void resetSceneState();
 
     private:
     RenderExtractionSnapshotBuilder      snapshotBuilder;

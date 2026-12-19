@@ -1,0 +1,262 @@
+#include "LightExtraction.h"
+#include <algorithm>
+#include <cmath>
+#include <vector>
+#include "DirectionalLightComponent.h"
+#include "ECSWorld.h"
+#include "EnvironmentLightComponent.h"
+#include "LightingFrameData.h"
+#include "LightingMath.h"
+#include "PointLightComponent.h"
+#include "SpotLightComponent.h"
+#include "WorldTransformComponent.h"
+
+namespace gts::rendering
+{
+    namespace
+    {
+        glm::vec3 positionFromWorldMatrix(const glm::mat4& worldMatrix)
+        {
+            return glm::vec3(worldMatrix[3]);
+        }
+
+        glm::vec3 directionToLightFromWorldMatrix(const glm::mat4& worldMatrix)
+        {
+            // Local -Z is the direction light rays travel. Shading uses the
+            // opposite vector: direction from the surface point toward the light.
+            return safeLightingNormalize(glm::vec3(worldMatrix[2]), {0.0f, 0.0f, 1.0f});
+        }
+
+        glm::mat4 resolvedLightWorldMatrix(ECSWorld& world, Entity entity)
+        {
+            return world.hasComponent<WorldTransformComponent>(entity)
+                       ? world.getComponent<WorldTransformComponent>(entity).matrix
+                       : glm::mat4(1.0f);
+        }
+
+        bool directionalLightRequiresSanitization(const DirectionalLightComponent& light)
+        {
+            return light.intensity < 0.0f || !std::isfinite(light.intensity) || light.ambientIntensity < 0.0f ||
+                   !std::isfinite(light.ambientIntensity) || light.color.x < 0.0f || light.color.y < 0.0f ||
+                   light.color.z < 0.0f || !std::isfinite(light.color.x) || !std::isfinite(light.color.y) ||
+                   !std::isfinite(light.color.z);
+        }
+
+        bool pointLightRequiresSanitization(const PointLightComponent& light)
+        {
+            return light.range < MinLightRange || !std::isfinite(light.range) || light.intensity < 0.0f ||
+                   !std::isfinite(light.intensity) || light.color.x < 0.0f || light.color.y < 0.0f ||
+                   light.color.z < 0.0f || !std::isfinite(light.color.x) || !std::isfinite(light.color.y) ||
+                   !std::isfinite(light.color.z);
+        }
+
+        bool spotLightRequiresSanitization(const SpotLightComponent& light)
+        {
+            float innerAngle = 0.0f;
+            float outerAngle = 0.0f;
+            sanitizeSpotConeAngles(light.innerConeAngle, light.outerConeAngle, innerAngle, outerAngle);
+            return pointLightRequiresSanitization(
+                       PointLightComponent{light.color, light.intensity, light.range, light.enabled, light.priority}) ||
+                   !std::isfinite(light.innerConeAngle) || !std::isfinite(light.outerConeAngle) ||
+                   std::abs(innerAngle - light.innerConeAngle) > 1.0e-6f ||
+                   std::abs(outerAngle - light.outerConeAngle) > 1.0e-6f;
+        }
+
+        bool environmentLightRequiresSanitization(const EnvironmentLightComponent& environment)
+        {
+            return environment.intensity < 0.0f || !std::isfinite(environment.intensity) ||
+                   !std::isfinite(environment.rotationRadians);
+        }
+
+    } // namespace
+    LightingFrameData extractLightingFrameData(ECSWorld& world, const glm::vec3& activeCameraPosition)
+    {
+        struct RankedDirectional
+        {
+            Entity entity;
+            int    priority = 0;
+        };
+
+        struct RankedLocal
+        {
+            Entity entity;
+            int    priority        = 0;
+            float  distanceSquared = 0.0f;
+        };
+
+        struct RankedEnvironment
+        {
+            Entity entity;
+            int    priority = 0;
+        };
+
+        LightingFrameData              frame = defaultLightingFrameData();
+        std::vector<RankedDirectional> directionalCandidates;
+        std::vector<RankedLocal>       pointCandidates;
+        std::vector<RankedLocal>       spotCandidates;
+        std::vector<RankedEnvironment> environmentCandidates;
+
+        for (Entity entity : world.getAllEntitiesWith<DirectionalLightComponent>())
+        {
+            frame.diagnostics.totalDirectionalLights += 1;
+            const DirectionalLightComponent& light = world.getComponent<DirectionalLightComponent>(entity);
+            if (directionalLightRequiresSanitization(light))
+                frame.diagnostics.sanitizedLights += 1;
+            if (!light.enabled || !light.active)
+                continue;
+
+            directionalCandidates.push_back({entity, light.priority});
+        }
+
+        for (Entity entity : world.getAllEntitiesWith<PointLightComponent>())
+        {
+            frame.diagnostics.totalPointLights += 1;
+            const PointLightComponent& light = world.getComponent<PointLightComponent>(entity);
+            if (pointLightRequiresSanitization(light))
+                frame.diagnostics.sanitizedLights += 1;
+            if (!light.enabled)
+                continue;
+
+            const glm::vec3 position = positionFromWorldMatrix(resolvedLightWorldMatrix(world, entity));
+            pointCandidates.push_back(
+                {entity, light.priority, glm::dot(position - activeCameraPosition, position - activeCameraPosition)});
+        }
+
+        for (Entity entity : world.getAllEntitiesWith<SpotLightComponent>())
+        {
+            frame.diagnostics.totalSpotLights += 1;
+            const SpotLightComponent& light = world.getComponent<SpotLightComponent>(entity);
+            if (spotLightRequiresSanitization(light))
+                frame.diagnostics.sanitizedLights += 1;
+            if (!light.enabled)
+                continue;
+
+            const glm::vec3 position = positionFromWorldMatrix(resolvedLightWorldMatrix(world, entity));
+            spotCandidates.push_back(
+                {entity, light.priority, glm::dot(position - activeCameraPosition, position - activeCameraPosition)});
+        }
+
+        for (Entity entity : world.getAllEntitiesWith<EnvironmentLightComponent>())
+        {
+            frame.diagnostics.totalEnvironmentLights += 1;
+            const EnvironmentLightComponent& environment = world.getComponent<EnvironmentLightComponent>(entity);
+            if (environmentLightRequiresSanitization(environment))
+                frame.diagnostics.sanitizedEnvironmentLights += 1;
+            if (!environment.enabled)
+                continue;
+
+            environmentCandidates.push_back({entity, environment.priority});
+        }
+
+        std::sort(directionalCandidates.begin(),
+                  directionalCandidates.end(),
+                  [](const RankedDirectional& lhs, const RankedDirectional& rhs)
+                  {
+                      if (lhs.priority != rhs.priority)
+                          return lhs.priority > rhs.priority;
+                      return lhs.entity.id < rhs.entity.id;
+                  });
+
+        auto localLightLess = [](const RankedLocal& lhs, const RankedLocal& rhs)
+        {
+            if (lhs.priority != rhs.priority)
+                return lhs.priority > rhs.priority;
+            if (lhs.distanceSquared != rhs.distanceSquared)
+                return lhs.distanceSquared < rhs.distanceSquared;
+            return lhs.entity.id < rhs.entity.id;
+        };
+        std::sort(pointCandidates.begin(), pointCandidates.end(), localLightLess);
+        std::sort(spotCandidates.begin(), spotCandidates.end(), localLightLess);
+        std::sort(environmentCandidates.begin(),
+                  environmentCandidates.end(),
+                  [](const RankedEnvironment& lhs, const RankedEnvironment& rhs)
+                  {
+                      if (lhs.priority != rhs.priority)
+                          return lhs.priority > rhs.priority;
+                      return lhs.entity.id < rhs.entity.id;
+                  });
+
+        frame.directionalCount =
+            std::min<uint32_t>(static_cast<uint32_t>(directionalCandidates.size()), MaxDirectionalLights);
+        frame.pointCount = std::min<uint32_t>(static_cast<uint32_t>(pointCandidates.size()), MaxPointLights);
+        frame.spotCount  = std::min<uint32_t>(static_cast<uint32_t>(spotCandidates.size()), MaxSpotLights);
+        frame.diagnostics.droppedDirectionalLights =
+            static_cast<uint32_t>(directionalCandidates.size()) - frame.directionalCount;
+        frame.diagnostics.droppedPointLights = static_cast<uint32_t>(pointCandidates.size()) - frame.pointCount;
+        frame.diagnostics.droppedSpotLights  = static_cast<uint32_t>(spotCandidates.size()) - frame.spotCount;
+        frame.diagnostics.droppedEnvironmentLights =
+            environmentCandidates.empty() ? 0u : static_cast<uint32_t>(environmentCandidates.size() - 1u);
+
+        for (uint32_t i = 0; i < frame.directionalCount; ++i)
+        {
+            Entity                           entity      = directionalCandidates[i].entity;
+            const DirectionalLightComponent& light       = world.getComponent<DirectionalLightComponent>(entity);
+            const glm::mat4                  worldMatrix = resolvedLightWorldMatrix(world, entity);
+
+            DirectionalLightFrameData& output = frame.directional[i];
+            output                            = {};
+            output.directionToLight           = directionToLightFromWorldMatrix(worldMatrix);
+            output.intensity                  = sanitizeLightIntensity(light.intensity);
+            output.color                      = sanitizeLightColor(light.color);
+            output.active                     = light.enabled && light.active;
+        }
+        if (frame.directionalCount > 0)
+        {
+            const DirectionalLightComponent& primary =
+                world.getComponent<DirectionalLightComponent>(directionalCandidates[0].entity);
+            frame.ambientIntensity =
+                std::isfinite(primary.ambientIntensity) ? std::max(0.0f, primary.ambientIntensity) : 0.12f;
+        }
+
+        for (uint32_t i = 0; i < frame.pointCount; ++i)
+        {
+            Entity                     entity      = pointCandidates[i].entity;
+            const PointLightComponent& light       = world.getComponent<PointLightComponent>(entity);
+            const glm::mat4            worldMatrix = resolvedLightWorldMatrix(world, entity);
+
+            PointLightFrameData& output = frame.point[i];
+            output                      = {};
+            output.position             = positionFromWorldMatrix(worldMatrix);
+            output.range                = sanitizeLightRange(light.range);
+            output.color                = sanitizeLightColor(light.color);
+            output.intensity            = sanitizeLightIntensity(light.intensity);
+        }
+
+        for (uint32_t i = 0; i < frame.spotCount; ++i)
+        {
+            Entity                    entity      = spotCandidates[i].entity;
+            const SpotLightComponent& light       = world.getComponent<SpotLightComponent>(entity);
+            const glm::mat4           worldMatrix = resolvedLightWorldMatrix(world, entity);
+
+            float innerAngle = 0.0f;
+            float outerAngle = 0.0f;
+            sanitizeSpotConeAngles(light.innerConeAngle, light.outerConeAngle, innerAngle, outerAngle);
+
+            SpotLightFrameData& output = frame.spot[i];
+            output                     = {};
+            output.position            = positionFromWorldMatrix(worldMatrix);
+            output.range               = sanitizeLightRange(light.range);
+            output.directionFromLight  = -directionToLightFromWorldMatrix(worldMatrix);
+            output.intensity           = sanitizeLightIntensity(light.intensity);
+            output.color               = sanitizeLightColor(light.color);
+            output.innerConeCos        = std::cos(innerAngle);
+            output.outerConeCos        = std::cos(outerAngle);
+        }
+
+        if (!environmentCandidates.empty())
+        {
+            const Entity                     entity      = environmentCandidates.front().entity;
+            const EnvironmentLightComponent& environment = world.getComponent<EnvironmentLightComponent>(entity);
+
+            EnvironmentFrameData& output = frame.environment;
+            output                       = {};
+            output.environmentPath       = environment.environmentPath;
+            output.intensity             = sanitizeEnvironmentIntensity(environment.intensity);
+            output.rotationRadians       = sanitizeEnvironmentRotation(environment.rotationRadians);
+            output.enabled               = environment.enabled && output.intensity > 0.0f;
+        }
+
+        return frame;
+    }
+
+} // namespace gts::rendering

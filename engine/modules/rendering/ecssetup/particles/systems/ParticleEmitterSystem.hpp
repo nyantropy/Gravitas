@@ -1,5 +1,7 @@
 #pragma once
 
+#include "IResourceProvider.h"
+
 #include "RenderingControllerContext.h"
 #include <algorithm>
 #include <chrono>

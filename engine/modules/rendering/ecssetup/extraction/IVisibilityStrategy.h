@@ -5,26 +5,17 @@
 class IVisibilityStrategy
 {
     public:
-    virtual ~IVisibilityStrategy() = default;
+    virtual ~IVisibilityStrategy();
 
     virtual void filter(RenderExtractionSnapshot& snapshot) = 0;
 
-    virtual void setEnabled(bool enabled)
-    {
-        (void)enabled;
-    }
+    virtual void setEnabled(bool enabled);
 
-    virtual bool isEnabled() const
-    {
-        return true;
-    }
+    virtual bool isEnabled() const;
 
-    virtual void toggleFreeze() {}
+    virtual void toggleFreeze();
 
-    virtual bool isFrozen() const
-    {
-        return false;
-    }
+    virtual bool isFrozen() const;
 
-    virtual void resetCache() {}
+    virtual void resetCache();
 };

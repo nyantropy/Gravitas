@@ -15,4 +15,6 @@
 // A camera can hold both, one, or neither of these components independently.
 // Scene-specific camera systems can override input handling and matrix
 // generation separately.
-struct CameraControlOverrideComponent {};
+struct CameraControlOverrideComponent
+{
+};

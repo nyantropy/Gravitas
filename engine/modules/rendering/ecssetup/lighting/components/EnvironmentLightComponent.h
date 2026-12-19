@@ -7,8 +7,8 @@
 struct EnvironmentLightComponent
 {
     std::string environmentPath;
-    float intensity = 1.0f;
-    float rotationRadians = 0.0f;
-    bool enabled = true;
-    int priority = 0;
+    float       intensity       = 1.0f;
+    float       rotationRadians = 0.0f;
+    bool        enabled         = true;
+    int         priority        = 0;
 };

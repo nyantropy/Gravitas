@@ -15,32 +15,29 @@
 struct SubmeshMaterialRuntimeBinding
 {
     MaterialInstanceHandle material;
-    MaterialGpuHandle materialGpu;
-    MaterialVariantKey variantKey{};
-    RenderQueue renderQueue = RenderQueue::Opaque;
+    MaterialGpuHandle      materialGpu;
+    MaterialVariantKey     variantKey{};
+    RenderQueue            renderQueue = RenderQueue::Opaque;
 
-    bool valid() const
-    {
-        return material.valid() && materialGpu.valid();
-    }
+    bool valid() const;
 
     bool operator==(const SubmeshMaterialRuntimeBinding&) const = default;
 };
 
 struct RenderCommand
 {
-    mesh_id_type meshID = 0;
-    uint32_t firstIndex = 0;
-    uint32_t indexCount = 0;
-    ssbo_id_type objectSSBOSlot = 0;
-    view_id_type cameraViewID = 0;
-    MaterialInstanceHandle material;
-    MaterialGpuHandle materialGpu;
-    MaterialVariantKey variantKey{};
-    RenderQueue renderQueue = RenderQueue::Opaque;
+    mesh_id_type                               meshID         = 0;
+    uint32_t                                   firstIndex     = 0;
+    uint32_t                                   indexCount     = 0;
+    ssbo_id_type                               objectSSBOSlot = 0;
+    view_id_type                               cameraViewID   = 0;
+    MaterialInstanceHandle                     material;
+    MaterialGpuHandle                          materialGpu;
+    MaterialVariantKey                         variantKey{};
+    RenderQueue                                renderQueue = RenderQueue::Opaque;
     std::vector<SubmeshMaterialRuntimeBinding> submeshMaterials;
-    uint64_t sortKey = 0;
-    float cameraDepth = 0;
+    uint64_t                                   sortKey     = 0;
+    float                                      cameraDepth = 0;
 };
 
 struct ObjectUploadCommand
@@ -52,10 +49,9 @@ struct ObjectUploadCommand
 
 struct CameraUploadCommand
 {
-    view_id_type cameraViewID      = 0;
-    glm::mat4    viewMatrix        = glm::mat4(1.0f);
-    glm::mat4    projMatrix        = glm::mat4(1.0f);
-    glm::vec3    cameraWorldPosition = {0.0f, 0.0f, 0.0f};
-    gts::rendering::LightingFrameData lighting =
-        gts::rendering::defaultLightingFrameData();
+    view_id_type                      cameraViewID        = 0;
+    glm::mat4                         viewMatrix          = glm::mat4(1.0f);
+    glm::mat4                         projMatrix          = glm::mat4(1.0f);
+    glm::vec3                         cameraWorldPosition = {0.0f, 0.0f, 0.0f};
+    gts::rendering::LightingFrameData lighting            = gts::rendering::defaultLightingFrameData();
 };

@@ -424,7 +424,7 @@ consumers. Public authoring does not entail explicit renderer cache resets.
 | --- | --- |
 | `CameraDescriptionComponent` + `TransformComponent` | Active camera, eye pose, target/up, FOV, aspect and near/far planes |
 | `CameraControlOverrideComponent` | Application-owned camera input, retaining the normal matrix pipeline |
-| `StaticMeshComponent`, `QuadMeshComponent`, `DynamicMeshComponent` | Direct/procedural geometry intent; update authoritative dynamic-mesh versions as required |
+| `StaticMeshComponent`, `QuadMeshComponent`, `DynamicMeshComponent` | Direct/procedural geometry intent; call `gts::rendering::markDynamicMeshChanged(world, entity)` after editing dynamic vertices/indices/attributes |
 | `MaterialReferenceComponent` | World-scoped CPU material identity |
 | `DirectionalLightComponent`, `PointLightComponent` | Lighting intent |
 | `ParticleEmitterComponent`, `TextureAnimationComponent` | Effect/animation authoring values; simulation/extraction remains engine-owned |
@@ -438,6 +438,27 @@ Use the observed active-camera view for UI projection, not as a mutable camera.
 Tool camera finalization may occur after ordinary controllers; validate a completed
 frame when observing takeover. Keep camera aspect synchronized with the actual
 scene viewport/window as the surface changes.
+
+Camera controls, matrix/binding/lifecycle systems, extraction/culling pipelines and
+light extraction are compiled renderer implementations. Their include directories
+are private to engine integration, as are camera/object/mesh GPU companions,
+texture-animation/world-text runtime components and scene-feature subinstallers.
+Applications use `RendererSceneFeature.h`, the authored components above, bounds/
+culling flags and read-only observations. Engine consumers use the paired `.h`
+system/extraction headers in place of the former `.hpp` files. Camera default
+bindings are compiled and retain their existing actions and pause policy.
+
+`markDynamicMeshChanged`, declared in `DynamicMeshComponent.h`, increments the
+geometry version (wrapping the maximum to 1) and queues geometry synchronization.
+Unchanged versions and already failed versions retain their existing skip policy.
+Dynamic meshes and world text share local bounds calculation; culling retains
+conservative world bounds and frozen-frustum behavior. Light selection retains
+priority, distance and entity-ID ordering, capacities and sanitization diagnostics.
+Snapshot extraction keeps dense slot ordering, authoritative removal callbacks,
+versioned caches and transparent depth sorting. Its registered world borrow is
+detached on clear/destruction; the builder cannot be copied. Camera, geometry and
+snapshot-invalidation queues share private world-scoped storage that is released
+on world teardown. Feature resets clear their own queue state.
 
 ### Rendering settings and private integration
 

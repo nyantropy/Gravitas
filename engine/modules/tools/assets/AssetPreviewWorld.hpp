@@ -10,15 +10,15 @@
 #include <string>
 #include <vector>
 
-#include "ActiveCameraViewSystem.hpp"
+#include "ActiveCameraViewSystem.h"
 #include "AssetManifest.h"
 #include "BoundsComponent.h"
 #include "CameraBindingLifecycle.h"
-#include "CameraBindingSystem.hpp"
+#include "CameraBindingSystem.h"
 #include "CameraDescriptionComponent.h"
 #include "CameraGpuComponent.h"
-#include "CameraGpuSystem.hpp"
-#include "CameraLifecycleSystem.hpp"
+#include "CameraGpuSystem.h"
+#include "CameraLifecycleSystem.h"
 #include "DirectionalLightComponent.h"
 #include "DynamicMeshComponent.h"
 #include "ECSWorld.h"

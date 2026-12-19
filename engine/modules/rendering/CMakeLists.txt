@@ -3,6 +3,17 @@ include("${GTS_ENGINE_ROOT}/cmake/GravitasGlfw.cmake")
 # Backend integration is an engine-private include boundary.
 add_library(gravitas_rendering_backend_access INTERFACE)
 target_include_directories(gravitas_rendering_backend_access INTERFACE
+    # Renderer realization and extraction stay inside engine consumers.
+    "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/camera/components/internal"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/camera/input"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/camera/systems"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/extraction"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/extraction/frustumcull"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/geometry/components/internal"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/geometry/systems"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/lighting/systems"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/internal"
+    "${CMAKE_CURRENT_SOURCE_DIR}/scene/internal"
     # Abstract interfaces (IGtsGraphicsModule, IResourceProvider)
     "${CMAKE_CURRENT_SOURCE_DIR}/core/interface"
     # Editor/tool preview render packets
@@ -34,6 +45,8 @@ list(FILTER RENDERING_SOURCES EXCLUDE REGEX "/core/material/")
 list(FILTER RENDERING_SOURCES EXCLUDE REGEX "/core/init/(GraphicsSettings|RenderSettings|GraphicsRuntimeState)\\.cpp$")
 list(APPEND RENDERING_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/scene/RendererSceneFeature.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/scene/internal/RendererCameraSceneFeature.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/scene/internal/RendererGeometrySceneFeature.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/external/stb_image_write_impl.cpp"
 )
 add_library(gravitas_rendering STATIC ${RENDERING_SOURCES})
@@ -67,17 +80,11 @@ target_include_directories(gravitas_rendering PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/runtime"
 
     # ECS rendering components and systems
+    # Only authoring components are public; systems use private integration above.
     "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/camera/components"
-    "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/camera/debug"
-    "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/camera/input"
-    "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/camera/systems"
-    "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/extraction"
-    "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/extraction/frustumcull"
     "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/extraction/frustumcull/components"
     "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/geometry/components"
-    "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/geometry/systems"
     "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/lighting/components"
-    "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/lighting/systems"
     "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/particles/assets"
     "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/particles/components"
     "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/particles/extraction"
