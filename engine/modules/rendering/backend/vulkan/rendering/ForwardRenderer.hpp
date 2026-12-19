@@ -1,4 +1,5 @@
 #pragma once
+#include "DescriptorSetManager.h"
 
 #include "VulkanContext.h"
 
@@ -19,7 +20,7 @@
 #include "Attachment.hpp"
 #include "AttachmentConfig.h"
 
-#include "RenderResourceManager.hpp"
+#include "RenderResourceManager.h"
 #include "RenderCommandExtractor.h"
 
 #include "GraphicsConstants.h"

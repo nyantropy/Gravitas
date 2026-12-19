@@ -19,7 +19,7 @@
 #include "VulkanRenderPass.hpp"
 #include "VulkanRenderPassConfig.h"
 #include "RenderViewport.h"
-#include "DescriptorSetManager.hpp"
+#include "DescriptorSetManager.h"
 #include "VulkanBackendContext.h"
 
 class UpscaleRenderStage : public GtsRenderStage

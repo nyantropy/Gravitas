@@ -10,7 +10,7 @@
 
 #include "VulkanPipelineConfig.h"
 
-#include "DescriptorSetManager.hpp"
+#include "DescriptorSetManager.h"
 #include "VulkanBackendContext.h"
 
 class VulkanPipeline

@@ -554,6 +554,34 @@ GPU/queue selection, presentation fallback, transfer waits and image barriers re
 their existing successful-path policies. Windowed output still depends on a valid
 GLFW surface; headless startup omits surface and presentation requirements.
 
+Vulkan resource managers and texture uploads use paired `.h`/`.cpp` files in the
+private backend. Resource queries expose const mesh, texture and
+camera views; native texture image/memory ownership is not exposed. The backend,
+descriptor pools and submitted GPU uses must outlive their resources. Camera and
+sampled-image descriptor sets are released before their buffers/images; object
+SSBO sets remain pool-owned. Descriptor layouts retain sets 0–3, their binding
+counts, shader stages and fixed pool capacities. Layout/pool setup and buffer/image
+descriptor allocation share private implementations.
+
+Source and cooked textures share staging/upload code, preserving sampler/color-space
+cache identities and grayscale pixel-font alpha conversion. Direct texture uploads
+reject invalid dimensions, mip counts and tightly packed RGBA8 payloads. Staging,
+camera/object buffer setup and sampled-image construction clean up completed
+allocations when later creation or mapping fails. Map, flush and synchronization
+results are checked; descriptor-set release failures are reported during teardown.
+Procedural vertex/index growth shares checked capacity doubling and creates the
+replacement allocation before releasing the old one; whole-upload rollback is not
+promised. Object slot reuse, pending-frame queues and dirty-range flushes retain
+their existing frame-fence requirements.
+
+Environment CPU preprocessing is separate from image ownership and cache policy.
+Radiance, irradiance and specular preprocessing share cubemap traversal while
+retaining sampling formulas, face/mip order and preprocessing version. The BRDF
+lookup remains shared; disabled/failed environments use the black fallback, and
+failed source cache keys retain the existing no-retry policy. Font atlases keep
+their path-resolution, pixel-filtering and linear color-space rules; their texture manager is a
+required borrow.
+
 GLFW owns its native window through an exclusive pointer with a destroy/terminate
 deleter; successful window creation is also cleaned up if later constructor work
 throws. Its event bus is borrowed and must outlive the window. Key mapping is built

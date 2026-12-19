@@ -1,14 +1,18 @@
 #include "VulkanSkinnedMeshResource.h"
-
 #include <algorithm>
 #include <cmath>
 #include <limits>
 #include <stdexcept>
+#include <string>
 #include "VulkanSkinningBuffer.h"
 #include "VulkanSkinPaletteBuffer.h"
 
-void VulkanSkinnedMeshResource::validate(const GtsPreparedSkinnedMesh& mesh)
+VulkanSkinnedMeshResource::VulkanSkinnedMeshResource(VkDevice                      device,
+                                                     VkPhysicalDevice              physicalDevice,
+                                                     const GtsPreparedSkinnedMesh& mesh)
+    : ranges(mesh.primitives)
 {
+
     if (mesh.vertices.empty() || mesh.indices.empty() || mesh.primitives.empty() ||
         mesh.vertices.size() > std::numeric_limits<uint32_t>::max() ||
         mesh.indices.size() > std::numeric_limits<uint32_t>::max())
@@ -50,14 +54,7 @@ void VulkanSkinnedMeshResource::validate(const GtsPreparedSkinnedMesh& mesh)
     }
     if (end != mesh.indices.size())
         throw std::invalid_argument("Skinned primitive ranges must cover indices");
-}
 
-VulkanSkinnedMeshResource::VulkanSkinnedMeshResource(VkDevice                      device,
-                                                     VkPhysicalDevice              physicalDevice,
-                                                     const GtsPreparedSkinnedMesh& mesh)
-    : ranges(mesh.primitives)
-{
-    validate(mesh);
     for (const auto& vertex : mesh.vertices)
         for (int c = 0; c < 4; ++c)
             paletteSize = std::max(paletteSize, vertex.joints[c] + 1);
@@ -101,4 +98,14 @@ void VulkanSkinnedMeshResource::drawPrimitive(VkCommandBuffer                com
     vkCmdBindVertexBuffers(commandBuffer, 0, 2, vertexBuffers, offsets);
     vkCmdBindIndexBuffer(commandBuffer, indices->handle(), 0, VK_INDEX_TYPE_UINT32);
     vkCmdDrawIndexed(commandBuffer, range.indexCount, instanceCount, range.firstIndex, 0, firstInstance);
+}
+
+const std::vector<GtsPreparedSkinnedPrimitive>& VulkanSkinnedMeshResource::primitives() const
+{
+    return ranges;
+}
+
+uint32_t VulkanSkinnedMeshResource::requiredPaletteSize() const
+{
+    return paletteSize;
 }

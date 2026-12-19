@@ -4,7 +4,7 @@
 #include <map>
 #include "GtsModelFrameData.h"
 #include "RenderCommand.h"
-#include "RenderResourceManager.hpp"
+#include "RenderResourceManager.h"
 
 // Adapts already-extracted static draws to the existing static command/batch path.
 // Called only after the current frame fence. Geometry belongs to MeshManager.

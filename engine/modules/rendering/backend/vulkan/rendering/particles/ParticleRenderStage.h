@@ -17,7 +17,7 @@
 #include "GtsRenderStage.h"
 #include "GraphicsConstants.h"
 #include "ParticleFrameData.h"
-#include "RenderResourceManager.hpp"
+#include "RenderResourceManager.h"
 #include "RenderViewport.h"
 #include "MeshResource.h"
 #include "TextureResource.h"
@@ -28,7 +28,7 @@
 #include "VulkanStaticVertexDescription.h"
 #include "VulkanRenderPass.hpp"
 #include "VulkanRenderPassConfig.h"
-#include "DescriptorSetManager.hpp"
+#include "DescriptorSetManager.h"
 #include "VulkanBackendContext.h"
 
 class ParticleRenderStage : public GtsRenderStage
@@ -186,7 +186,7 @@ public:
         if (frameData.empty() || frameData.cameraViewID == 0 || resources == nullptr)
             return;
 
-        CameraBufferResource* cameraView = resources->getCameraView(frameData.cameraViewID);
+        const CameraBufferResource* cameraView = resources->getCameraView(frameData.cameraViewID);
         if (cameraView == nullptr)
             return;
 
@@ -233,7 +233,7 @@ public:
 
             for (const ParticleDrawCommand& draw : frameData.drawCommands)
             {
-                TextureResource* texture = resources->getTexture(draw.textureID);
+                const TextureResource* texture = resources->getTexture(draw.textureID);
                 if (texture == nullptr)
                     continue;
 
@@ -283,8 +283,8 @@ public:
 
             for (const ParticleMeshDrawCommand& draw : frameData.meshDrawCommands)
             {
-                MeshResource* mesh = resources->getMesh(draw.meshID);
-                TextureResource* texture = resources->getTexture(draw.textureID);
+                const MeshResource* mesh = resources->getMesh(draw.meshID);
+                const TextureResource* texture = resources->getTexture(draw.textureID);
                 if (mesh == nullptr || texture == nullptr)
                     continue;
 

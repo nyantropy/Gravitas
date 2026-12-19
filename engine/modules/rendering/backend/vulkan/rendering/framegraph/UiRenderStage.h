@@ -16,10 +16,11 @@
 #include "VulkanPipelineConfig.h"
 #include "FramebufferManager.hpp"
 #include "FramebufferManagerConfig.h"
-#include "RenderResourceManager.hpp"
+#include "RenderResourceManager.h"
+#include "TextureResource.h"
 #include "GraphicsConstants.h"
 #include "UiVertexDescription.h"
-#include "DescriptorSetManager.hpp"
+#include "DescriptorSetManager.h"
 #include "VulkanBackendContext.h"
 #include "VulkanDynamicBuffer.h"
 #include <UiCommand.h>
@@ -236,7 +237,7 @@ public:
                     ? drawCmd.textureID
                     : fallbackTextureID;
 
-            TextureResource* tex = resources->getTexture(resolvedID);
+            const TextureResource* tex = resources->getTexture(resolvedID);
             if (!tex) tex = resources->getTexture(fallbackTextureID);
             if (!tex)
             {

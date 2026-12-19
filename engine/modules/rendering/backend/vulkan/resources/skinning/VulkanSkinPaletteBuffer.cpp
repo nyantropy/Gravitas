@@ -1,10 +1,11 @@
 #include "VulkanSkinPaletteBuffer.h"
-
 #include <cmath>
 #include <limits>
 #include <stdexcept>
-#include "VulkanSkinningBuffer.h"
+#include <string>
 #include "GtsSkinPalette.h"
+#include "VulkanSkinningBuffer.h"
+#include "VulkanResult.h"
 
 static_assert(sizeof(glm::mat4) == VulkanSkinPaletteBuffer::MatrixStride);
 static_assert(sizeof(glm::mat4::col_type) == 16 && sizeof(float) == 4);
@@ -31,22 +32,22 @@ VulkanSkinPaletteBuffer::VulkanSkinPaletteBuffer(VkDevice device, VkPhysicalDevi
         VkDescriptorSetLayoutCreateInfo layoutInfo{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
         layoutInfo.bindingCount = 1;
         layoutInfo.pBindings    = &binding;
-        if (vkCreateDescriptorSetLayout(device, &layoutInfo, nullptr, &descriptorLayout) != VK_SUCCESS)
-            throw std::runtime_error("Cannot create skin palette descriptor layout");
+        requireVulkanSuccess(vkCreateDescriptorSetLayout(device, &layoutInfo, nullptr, &descriptorLayout),
+                             "Cannot create skin palette descriptor layout");
         VkDescriptorPoolSize       size{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, frameCount};
         VkDescriptorPoolCreateInfo poolInfo{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
         poolInfo.maxSets       = frameCount;
         poolInfo.poolSizeCount = 1;
         poolInfo.pPoolSizes    = &size;
-        if (vkCreateDescriptorPool(device, &poolInfo, nullptr, &pool) != VK_SUCCESS)
-            throw std::runtime_error("Cannot create skin palette descriptor pool");
+        requireVulkanSuccess(vkCreateDescriptorPool(device, &poolInfo, nullptr, &pool),
+                             "Cannot create skin palette descriptor pool");
         std::vector<VkDescriptorSetLayout> layouts(frameCount, descriptorLayout);
         VkDescriptorSetAllocateInfo        allocation{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
         allocation.descriptorPool     = pool;
         allocation.descriptorSetCount = frameCount;
         allocation.pSetLayouts        = layouts.data();
-        if (vkAllocateDescriptorSets(device, &allocation, sets.data()) != VK_SUCCESS)
-            throw std::runtime_error("Cannot allocate skin palette descriptors");
+        requireVulkanSuccess(vkAllocateDescriptorSets(device, &allocation, sets.data()),
+                             "Cannot allocate skin palette descriptors");
     }
     catch (...)
     {
@@ -101,4 +102,9 @@ void VulkanSkinPaletteBuffer::update(uint32_t frame, const GtsSkinPalette& palet
     write.pBufferInfo     = &info;
     vkUpdateDescriptorSets(device, 1, &write, 0, nullptr);
     counts.at(frame) = static_cast<uint32_t>(count);
+}
+
+VkDescriptorSetLayout VulkanSkinPaletteBuffer::layout() const
+{
+    return descriptorLayout;
 }

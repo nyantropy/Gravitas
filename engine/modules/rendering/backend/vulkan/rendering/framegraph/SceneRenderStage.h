@@ -1,4 +1,6 @@
 #pragma once
+#include "CameraBufferResource.h"
+#include "MeshResource.h"
 
 #include "QueueFamilyIndices.h"
 
@@ -21,13 +23,13 @@
 #include "VulkanPipelineConfig.h"
 #include "FramebufferManager.hpp"
 #include "FramebufferManagerConfig.h"
-#include "RenderResourceManager.hpp"
+#include "RenderResourceManager.h"
 #include "RenderCommand.h"
 #include "RenderViewport.h"
 #include "ObjectUBO.h"
 #include "GraphicsConstants.h"
 #include "BufferUtil.h"
-#include "DescriptorSetManager.hpp"
+#include "DescriptorSetManager.h"
 #include "EditorPreviewRenderData.h"
 #include "VulkanBackendContext.h"
 #include "VulkanSceneMaterialPushConstants.h"
@@ -332,7 +334,7 @@ private:
         uint32_t indexCount = 0;
         uint32_t instanceOffset = 0;
         uint32_t instanceCount = 0;
-        MeshResource* mesh = nullptr;
+        const MeshResource* mesh = nullptr;
         const std::vector<VkDescriptorSet>* materialTextureSets = nullptr;
         bool litCompatible = true;
         bool normalMapCompatible = true;
@@ -733,7 +735,7 @@ private:
         uint32_t instanceHead = 0;
         for (const RenderCommand& command : renderList)
         {
-            MeshResource* mesh = resources->getMesh(command.meshID);
+            const MeshResource* mesh = resources->getMesh(command.meshID);
             if (mesh == nullptr)
                 continue;
 
@@ -954,7 +956,7 @@ private:
 
     GlobalDescriptorSets resolveGlobalDescriptorSets(uint32_t currentFrame, view_id_type cameraViewID) const
     {
-        CameraBufferResource* cameraView = resources->getCameraView(cameraViewID);
+        const CameraBufferResource* cameraView = resources->getCameraView(cameraViewID);
         const std::vector<VkDescriptorSet>* environmentSets =
             resources->getEnvironmentTextureDescriptorSets(cameraView->environment);
         return {
@@ -1000,7 +1002,7 @@ private:
         for (uint32_t batchIndex = batchStart; batchIndex < batchEnd; ++batchIndex)
         {
             const PreparedBatch& batch = preparedBatches[batchIndex];
-            MeshResource* mesh = batch.mesh;
+            const MeshResource* mesh = batch.mesh;
             if (mesh == nullptr || batch.materialTextureSets == nullptr)
                 continue;
 

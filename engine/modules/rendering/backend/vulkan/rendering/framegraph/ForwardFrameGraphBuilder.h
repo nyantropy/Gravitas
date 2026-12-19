@@ -5,7 +5,7 @@
 #include "Attachment.hpp"
 #include "GtsFrameGraph.h"
 #include "GtsFrameStats.h"
-#include "RenderResourceManager.hpp"
+#include "RenderResourceManager.h"
 #include "SceneRenderStage.h"
 #include "ParticleRenderStage.h"
 #include "UpscaleRenderStage.h"

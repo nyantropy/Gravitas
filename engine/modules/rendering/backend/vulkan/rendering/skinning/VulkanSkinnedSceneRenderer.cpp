@@ -1,3 +1,4 @@
+#include "CameraBufferResource.h"
 #include "GtsRealizedGeometry.h"
 #include "VulkanSkinnedSceneRenderer.h"
 #include <filesystem>

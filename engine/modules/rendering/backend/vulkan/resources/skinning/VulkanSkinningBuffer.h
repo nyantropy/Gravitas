@@ -14,18 +14,11 @@ class VulkanSkinningBuffer
     VulkanSkinningBuffer(const VulkanSkinningBuffer&)            = delete;
     VulkanSkinningBuffer& operator=(const VulkanSkinningBuffer&) = delete;
 
-    VkBuffer handle() const
-    {
-        return buffer;
-    }
-    VkDeviceSize capacity() const
-    {
-        return bytes;
-    }
-    void write(const void* data, VkDeviceSize size);
+    VkBuffer     handle() const;
+    VkDeviceSize capacity() const;
+    void         write(const void* data, VkDeviceSize size);
 
     private:
-    void           release();
     VkDevice       device;
     VkDeviceSize   bytes;
     VkBuffer       buffer = VK_NULL_HANDLE;

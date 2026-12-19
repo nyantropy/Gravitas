@@ -8,7 +8,7 @@
 #include "VulkanSkinPaletteBuffer.h"
 #include "VulkanSkinningBuffer.h"
 #include "VulkanPipeline.hpp"
-#include "RenderResourceManager.hpp"
+#include "RenderResourceManager.h"
 #include "GraphicsConstants.h"
 
 // Per-frame references survive until the corresponding fence is waited/reset.

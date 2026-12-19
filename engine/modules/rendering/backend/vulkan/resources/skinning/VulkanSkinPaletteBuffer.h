@@ -21,12 +21,9 @@ class VulkanSkinPaletteBuffer
     VulkanSkinPaletteBuffer& operator=(const VulkanSkinPaletteBuffer&) = delete;
 
     static VkDescriptorSetLayoutBinding layoutBinding();
-    VkDescriptorSetLayout               layout() const
-    {
-        return descriptorLayout;
-    }
-    uint32_t        matrixCount(uint32_t frame) const;
-    VkDescriptorSet descriptorSet(uint32_t frame) const;
+    VkDescriptorSetLayout               layout() const;
+    uint32_t                            matrixCount(uint32_t frame) const;
+    VkDescriptorSet                     descriptorSet(uint32_t frame) const;
 
     // Update only after this frame slot's fence has completed and before recording/submitting its draws.
     // Destroy only after all uses complete. Device and physicalDevice outlive this resource.
