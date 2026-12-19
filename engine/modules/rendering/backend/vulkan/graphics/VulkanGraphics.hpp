@@ -3,7 +3,7 @@
 #include "GraphicsConstants.h"
 
 // window manager include
-#include "WindowManager.hpp"
+#include "WindowManager.h"
 #include "WindowManagerConfig.h"
 
 // Vulkan Context include
@@ -12,7 +12,7 @@
 
 // output window includes
 #include "OutputWindowConfig.h"
-#include "GLFWOutputWindow.hpp"
+#include "GLFWOutputWindow.h"
 
 // renderer includes
 #include "Renderer.hpp"
@@ -25,7 +25,7 @@
 #include "GtsPlatformEventBus.h"
 #include "SubscriptionToken.h"
 #include "GtsEventTypes.h"
-#include "IGtsGraphicsModule.hpp"
+#include "IGtsGraphicsModule.h"
 
 #include <algorithm>
 #include <iostream>

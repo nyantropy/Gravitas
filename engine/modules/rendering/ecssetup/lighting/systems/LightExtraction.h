@@ -8,6 +8,7 @@
 #include "ECSWorld.h"
 #include "EnvironmentLightComponent.h"
 #include "LightingFrameData.h"
+#include "LightingMath.h"
 #include "PointLightComponent.h"
 #include "SpotLightComponent.h"
 #include "WorldTransformComponent.h"
@@ -318,6 +319,6 @@ namespace gts::rendering
         const LightingFrameData frame = extractLightingFrameData(world, {0.0f, 0.0f, 0.0f});
         return frame.directionalCount > 0
             ? frame.directional[0]
-            : defaultDirectionalLightFrameData();
+            : DirectionalLightFrameData{};
     }
 }

@@ -8,11 +8,11 @@
 // snapshot of what the renderer currently uses
 struct GraphicsRuntimeState
 {
-    std::optional<WindowSettings> window;
-    Extent2D outputExtent;
-    Extent2D renderExtent;
+    std::optional<WindowSettings>        window;
+    Extent2D                             outputExtent;
+    Extent2D                             renderExtent;
     std::optional<PresentModePreference> presentMode;
-    bool pending = false;
+    bool                                 pending = false;
 };
 
 // used when applying new graphics settings
@@ -27,7 +27,7 @@ enum class GraphicsSettingsApplyStatus
 struct GraphicsSettingsApplyResult
 {
     GraphicsSettingsApplyStatus status = GraphicsSettingsApplyStatus::Rejected;
-    std::string message;
+    std::string                 message;
 
-    bool accepted() const { return status != GraphicsSettingsApplyStatus::Rejected; }
+    bool accepted() const;
 };

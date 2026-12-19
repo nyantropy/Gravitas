@@ -53,3 +53,5 @@ target_link_libraries(gravitas_vulkan_setup PUBLIC
     gravitas_rendering_window_contracts
     glfw
 )
+
+target_link_libraries(gravitas_vulkan_setup PRIVATE gravitas_rendering_backend_access)

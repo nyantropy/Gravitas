@@ -13,7 +13,7 @@
 #include "DynamicMeshComponent.h"
 #include "ECSWorld.h"
 #include "GeometryBindingLifecycle.h"
-#include "IResourceProvider.hpp"
+#include "IResourceProvider.h"
 #include "MaterialReferenceHelpers.h"
 #include "MeshGpuComponent.h"
 #include "QuadMeshComponent.h"

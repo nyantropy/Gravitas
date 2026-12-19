@@ -22,6 +22,8 @@
 #include "GlmConfig.h"
 #include "GraphicsConstants.h"
 #include "LightingFrameData.h"
+#include "LightingMath.h"
+#include "MaterialTypes.h"
 #include "MemoryUtil.hpp"
 #include "VulkanBackendContext.h"
 

@@ -8,6 +8,5 @@
 struct OutputWindowConfig
 {
     WindowSettings settings;
-    std::string title = "Gravitas";
-
+    std::string    title = "Gravitas";
 };

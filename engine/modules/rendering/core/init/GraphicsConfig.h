@@ -9,8 +9,8 @@
 struct GraphicsConfig
 {
     GraphicsStartupOptions startup;
-    GraphicsSettings settings;
-    std::string windowTitle = "Gravitas";
-    ScreenshotSettings screenshots;
+    GraphicsSettings       settings;
+    std::string            windowTitle = "Gravitas";
+    ScreenshotSettings     screenshots;
     // Extend here later: antialiasing, render scale, shadow quality, etc.
 };

@@ -4,7 +4,7 @@
 #include "DescriptorSetManager.hpp"
 #include "EnvironmentResourceManager.hpp"
 #include "GraphicsConstants.h"
-#include "IResourceProvider.hpp"
+#include "IResourceProvider.h"
 #include "MeshManager.hpp"
 #include "TextureManager.hpp"
 #include "FontManager.hpp"

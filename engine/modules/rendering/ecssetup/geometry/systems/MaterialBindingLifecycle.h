@@ -3,7 +3,7 @@
 #include "BitmapFont.h"
 #include "ECSWorld.h"
 #include "GeometryBindingLifecycle.h"
-#include "IResourceProvider.hpp"
+#include "IResourceProvider.h"
 #include "MaterialReferenceComponent.h"
 #include "MaterialRuntime.h"
 #include "WorldTextComponent.h"

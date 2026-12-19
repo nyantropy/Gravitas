@@ -2,7 +2,7 @@
 
 #include "ECSWorld.h"
 #include "GeometryBindingLifecycle.h"
-#include "IResourceProvider.hpp"
+#include "IResourceProvider.h"
 #include "MeshGpuComponent.h"
 #include "RenderDirtyComponent.h"
 #include "RenderGpuComponent.h"

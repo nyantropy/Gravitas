@@ -15,11 +15,9 @@ enum class PresentModePreference
     Fifo
 };
 
-inline constexpr std::array presentModePreferenceNames{
-    gts::EnumName{PresentModePreference::Immediate, "immediate"},
-    gts::EnumName{PresentModePreference::Mailbox, "mailbox"},
-    gts::EnumName{PresentModePreference::Fifo, "fifo"}
-};
+inline constexpr std::array presentModePreferenceNames{gts::EnumName{PresentModePreference::Immediate, "immediate"},
+                                                       gts::EnumName{PresentModePreference::Mailbox, "mailbox"},
+                                                       gts::EnumName{PresentModePreference::Fifo, "fifo"}};
 
 // how completed frames are presented
 struct PresentationSettings

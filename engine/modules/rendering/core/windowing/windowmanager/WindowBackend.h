@@ -1,3 +1,6 @@
 #pragma once
 
-enum class WindowBackend { GLFW };
+enum class WindowBackend
+{
+    GLFW
+};

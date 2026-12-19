@@ -12,6 +12,7 @@
 #include "CameraUBO.h"
 #include "GraphicsConstants.h"
 #include "LightingFrameData.h"
+#include "LightingMath.h"
 #include "ResourceTypes.h"
 
 // Manages camera (view) UBOs exclusively.

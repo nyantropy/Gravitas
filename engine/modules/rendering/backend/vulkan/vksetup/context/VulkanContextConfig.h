@@ -4,7 +4,7 @@
 #include <vulkan/vulkan.h>
 #include <string>
 
-#include "OutputWindow.hpp"
+#include "OutputWindow.h"
 #include "PresentationSettings.h"
 
 // all configuration settings for the Vulkan Context object

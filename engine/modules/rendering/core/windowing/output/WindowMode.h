@@ -11,8 +11,6 @@ enum class WindowMode
     Fullscreen            // Exclusive fullscreen; minimises on focus loss.
 };
 
-inline constexpr std::array windowModeNames{
-    gts::EnumName{WindowMode::Windowed, "windowed"},
-    gts::EnumName{WindowMode::BorderlessFullscreen, "borderless_fullscreen"},
-    gts::EnumName{WindowMode::Fullscreen, "fullscreen"}
-};
+inline constexpr std::array windowModeNames{gts::EnumName{WindowMode::Windowed, "windowed"},
+                                            gts::EnumName{WindowMode::BorderlessFullscreen, "borderless_fullscreen"},
+                                            gts::EnumName{WindowMode::Fullscreen, "fullscreen"}};

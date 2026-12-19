@@ -1,4 +1,6 @@
-#include "GLFWOutputWindow.hpp"
+#include "GLFWOutputWindow.h"
+
+#include <GLFW/glfw3.h>
 
 #include <algorithm>
 #include <stdexcept>
@@ -6,40 +8,29 @@
 #include <utility>
 #include <vector>
 
+#include "GLFWKeyTranslator.h"
+#include "GtsPlatformEventBus.h"
+#include "GtsKeyEvent.h"
+#include "GtsEventTypes.h"
+
 GLFWOutputWindow::GLFWOutputWindow(OutputWindowConfig config, GtsPlatformEventBus& eventBus)
     : OutputWindow(config, eventBus)
-{
-    this->init();
-    this->keyTranslator = std::make_unique<GLFWKeyTranslator>();
-}
-
-GLFWOutputWindow::~GLFWOutputWindow()
-{
-    if(static_cast<GLFWwindow*>(this->window))
-    {
-        glfwDestroyWindow(static_cast<GLFWwindow*>(this->window));
-        glfwTerminate();
-    }
-}
-
-void GLFWOutputWindow::init()
 {
     if (glfwInit() != GLFW_TRUE)
         throw std::runtime_error("Failed to initialize GLFW");
 
     glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
-    this->window = glfwCreateWindow(
-        config.settings.width, config.settings.height, config.title.c_str(), nullptr, nullptr);
+    window.reset(
+        glfwCreateWindow(config.settings.width, config.settings.height, config.title.c_str(), nullptr, nullptr));
 
-    auto* glfwWindow = static_cast<GLFWwindow*>(this->window);
+    GLFWwindow* const glfwWindow = window.get();
     if (glfwWindow == nullptr)
     {
         const char* description = nullptr;
         glfwGetError(&description);
         glfwTerminate();
-        throw std::runtime_error(
-            std::string("Failed to create GLFW window")
-            + (description != nullptr ? std::string(": ") + description : std::string{}));
+        throw std::runtime_error(std::string("Failed to create GLFW window") +
+                                 (description != nullptr ? std::string(": ") + description : std::string{}));
     }
 
     glfwSetWindowUserPointer(glfwWindow, this);
@@ -51,183 +42,51 @@ void GLFWOutputWindow::init()
 
     switch (config.settings.windowMode)
     {
-        case WindowMode::BorderlessFullscreen: setBorderlessFullscreen(); break;
-        case WindowMode::Fullscreen:           setFullscreen();           break;
-        case WindowMode::Windowed:             setWindowed();             break;
-    }
-}
-
-int GLFWOutputWindow::resolveMonitorIndex(int monitorIndex, const std::string& monitorName) const
-{
-    int count = 0;
-    GLFWmonitor** monitors = glfwGetMonitors(&count);
-    if (count <= 0 || monitors == nullptr)
-        return 0;
-
-    if (!monitorName.empty())
-    {
-        for (int i = 0; i < count; ++i)
-        {
-            const char* name = glfwGetMonitorName(monitors[i]);
-            if (name != nullptr && monitorName == name)
-                return i;
-        }
+    case WindowMode::BorderlessFullscreen:
+        setBorderlessFullscreen();
+        break;
+    case WindowMode::Fullscreen:
+        setFullscreen();
+        break;
+    case WindowMode::Windowed:
+        setWindowed();
+        break;
     }
 
-    return std::clamp(monitorIndex, 0, count - 1);
+    keyTranslator = std::make_unique<GLFWKeyTranslator>();
 }
 
-GLFWmonitor* GLFWOutputWindow::resolveMonitor(int monitorIndex) const
+GLFWOutputWindow::~GLFWOutputWindow() = default;
+
+void GLFWOutputWindow::WindowDeleter::operator()(GLFWwindow* nativeWindow) const noexcept
 {
-    int count = 0;
-    GLFWmonitor** monitors = glfwGetMonitors(&count);
-    if (count <= 0 || monitors == nullptr)
-        return glfwGetPrimaryMonitor();
-
-    const int index = std::clamp(monitorIndex, 0, count - 1);
-    return monitors[index];
-}
-
-std::string GLFWOutputWindow::monitorNameForIndex(int monitorIndex) const
-{
-    int count = 0;
-    GLFWmonitor** monitors = glfwGetMonitors(&count);
-    if (count <= 0 || monitors == nullptr)
-        return {};
-
-    const int index = std::clamp(monitorIndex, 0, count - 1);
-    const char* name = glfwGetMonitorName(monitors[index]);
-    return name != nullptr ? std::string{name} : std::string{};
-}
-
-void GLFWOutputWindow::getMonitorWorkArea(GLFWmonitor* monitor, int& x, int& y, int& width, int& height) const
-{
-    if (monitor == nullptr)
-    {
-        x = 0;
-        y = 0;
-        width = std::max(1, config.settings.width);
-        height = std::max(1, config.settings.height);
-        return;
-    }
-
-    glfwGetMonitorWorkarea(monitor, &x, &y, &width, &height);
-}
-
-void GLFWOutputWindow::applyWindowed(GLFWmonitor* monitor, bool centerOnMonitor)
-{
-    GLFWwindow* gw = static_cast<GLFWwindow*>(this->window);
-    const int targetWidth = std::max(1, config.settings.width);
-    const int targetHeight = std::max(1, config.settings.height);
-    glfwSetWindowAttrib(gw, GLFW_DECORATED, GLFW_TRUE);
-    glfwSetWindowAttrib(gw, GLFW_RESIZABLE, GLFW_TRUE);
-
-    int workX = 0;
-    int workY = 0;
-    int workW = targetWidth;
-    int workH = targetHeight;
-    getMonitorWorkArea(monitor, workX, workY, workW, workH);
-
-    int frameLeft = 0;
-    int frameTop = 0;
-    int frameRight = 0;
-    int frameBottom = 0;
-    glfwGetWindowFrameSize(gw, &frameLeft, &frameTop, &frameRight, &frameBottom);
-
-    int x = savedX;
-    int y = savedY;
-    if (centerOnMonitor)
-    {
-        x = workX + (workW - (targetWidth + frameLeft + frameRight)) / 2 + frameLeft;
-        y = workY + (workH - (targetHeight + frameTop + frameBottom)) / 2 + frameTop;
-    }
-
-    const int minX = workX + frameLeft;
-    const int minY = workY + frameTop;
-    const int maxX = workX + workW - frameRight - targetWidth;
-    const int maxY = workY + workH - frameBottom - targetHeight;
-    x = std::clamp(x, minX, std::max(minX, maxX));
-    y = std::clamp(y, minY, std::max(minY, maxY));
-
-    glfwSetWindowMonitor(gw, nullptr, x, y, targetWidth, targetHeight, 0);
-    savedX = x;
-    savedY = y;
-    savedW = targetWidth;
-    savedH = targetHeight;
-    config.settings.windowMode = WindowMode::Windowed;
-}
-
-void GLFWOutputWindow::applyBorderless(GLFWmonitor* monitor)
-{
-    GLFWwindow*        gw      = static_cast<GLFWwindow*>(this->window);
-    if (monitor == nullptr)
-        return;
-
-    const GLFWvidmode* mode = glfwGetVideoMode(monitor);
-    if (mode == nullptr)
-        return;
-
-    if (config.settings.windowMode == WindowMode::Windowed)
-    {
-        glfwGetWindowPos(gw, &savedX, &savedY);
-        glfwGetWindowSize(gw, &savedW, &savedH);
-    }
-    int monitorX = 0;
-    int monitorY = 0;
-    glfwGetMonitorPos(monitor, &monitorX, &monitorY);
-    glfwSetWindowAttrib(gw, GLFW_DECORATED,    GLFW_FALSE);
-    glfwSetWindowAttrib(gw, GLFW_AUTO_ICONIFY, GLFW_FALSE);
-    glfwSetWindowMonitor(gw, monitor, monitorX, monitorY, mode->width, mode->height, mode->refreshRate);
-    config.settings.windowMode = WindowMode::BorderlessFullscreen;
-}
-
-void GLFWOutputWindow::applyFullscreen(GLFWmonitor* monitor)
-{
-    GLFWwindow*        gw      = static_cast<GLFWwindow*>(this->window);
-    if (monitor == nullptr)
-        return;
-
-    const GLFWvidmode* mode = glfwGetVideoMode(monitor);
-    if (mode == nullptr)
-        return;
-
-    if (config.settings.windowMode == WindowMode::Windowed)
-    {
-        glfwGetWindowPos(gw, &savedX, &savedY);
-        glfwGetWindowSize(gw, &savedW, &savedH);
-    }
-
-    const int targetWidth = std::max(1, config.settings.width);
-    const int targetHeight = std::max(1, config.settings.height);
-    glfwSetWindowAttrib(gw, GLFW_DECORATED, GLFW_FALSE);
-    glfwSetWindowAttrib(gw, GLFW_AUTO_ICONIFY, GLFW_TRUE);
-    glfwSetWindowMonitor(gw, monitor, 0, 0, targetWidth, targetHeight, mode->refreshRate);
-    config.settings.windowMode = WindowMode::Fullscreen;
+    glfwDestroyWindow(nativeWindow);
+    glfwTerminate();
 }
 
 std::vector<GraphicsMonitorInfo> GLFWOutputWindow::getAvailableMonitors() const
 {
     std::vector<GraphicsMonitorInfo> result;
-    int count = 0;
-    GLFWmonitor** monitors = glfwGetMonitors(&count);
-    GLFWmonitor* primary = glfwGetPrimaryMonitor();
+    int                              count    = 0;
+    GLFWmonitor**                    monitors = glfwGetMonitors(&count);
+    GLFWmonitor*                     primary  = glfwGetPrimaryMonitor();
 
     for (int i = 0; i < count; ++i)
     {
         const GLFWvidmode* mode = glfwGetVideoMode(monitors[i]);
-        int x = 0;
-        int y = 0;
+        int                x    = 0;
+        int                y    = 0;
         glfwGetMonitorPos(monitors[i], &x, &y);
 
         GraphicsMonitorInfo info;
-        info.index = i;
+        info.index       = i;
         const char* name = glfwGetMonitorName(monitors[i]);
-        info.name = name != nullptr ? name : ("Monitor " + std::to_string(i + 1));
-        info.x = x;
-        info.y = y;
-        info.width = mode != nullptr ? mode->width : 0;
-        info.height = mode != nullptr ? mode->height : 0;
-        info.primary = monitors[i] == primary;
+        info.name        = name != nullptr ? name : ("Monitor " + std::to_string(i + 1));
+        info.x           = x;
+        info.y           = y;
+        info.width       = mode != nullptr ? mode->width : 0;
+        info.height      = mode != nullptr ? mode->height : 0;
+        info.primary     = monitors[i] == primary;
         result.push_back(std::move(info));
     }
 
@@ -237,37 +96,124 @@ std::vector<GraphicsMonitorInfo> GLFWOutputWindow::getAvailableMonitors() const
     return result;
 }
 
-void GLFWOutputWindow::applyWindowSettings(int width,
-                                           int height,
-                                           WindowMode mode,
-                                           int monitorIndex,
-                                           const std::string& monitorName)
+void GLFWOutputWindow::applyWindowSettings(
+    int width, int height, WindowMode mode, int monitorIndex, const std::string& monitorName)
 {
-    const WindowMode previousMode = config.settings.windowMode;
-    const int previousMonitor = config.settings.monitorIndex;
-    config.settings.width = std::max(1, width);
-    config.settings.height = std::max(1, height);
-    config.settings.monitorIndex = resolveMonitorIndex(monitorIndex, monitorName);
-    config.settings.monitorName = monitorNameForIndex(config.settings.monitorIndex);
+    const std::string requestedMonitorName = monitorName;
+    const WindowMode  previousMode         = config.settings.windowMode;
+    const int         previousMonitor      = config.settings.monitorIndex;
+    config.settings.width                  = std::max(1, width);
+    config.settings.height                 = std::max(1, height);
 
-    GLFWmonitor* monitor = resolveMonitor(config.settings.monitorIndex);
+    int                 monitorCount = 0;
+    GLFWmonitor** const monitors     = glfwGetMonitors(&monitorCount);
+    GLFWmonitor*        monitor      = nullptr;
+    config.settings.monitorIndex     = 0;
+    config.settings.monitorName.clear();
+    if (monitorCount > 0 && monitors != nullptr)
+    {
+        int selectedIndex = std::clamp(monitorIndex, 0, monitorCount - 1);
+        if (!requestedMonitorName.empty())
+        {
+            for (int i = 0; i < monitorCount; ++i)
+            {
+                const char* name = glfwGetMonitorName(monitors[i]);
+                if (name != nullptr && requestedMonitorName == name)
+                {
+                    selectedIndex = i;
+                    break;
+                }
+            }
+        }
+        config.settings.monitorIndex = selectedIndex;
+        monitor                      = monitors[selectedIndex];
+        const char* name             = glfwGetMonitorName(monitor);
+        config.settings.monitorName  = name == nullptr ? std::string{} : std::string{name};
+    }
+    else
+    {
+        monitor = glfwGetPrimaryMonitor();
+    }
+
+    GLFWwindow* const gw = window.get();
     switch (mode)
     {
-        case WindowMode::Windowed:
-            applyWindowed(monitor, previousMode != WindowMode::Windowed || previousMonitor != config.settings.monitorIndex);
-            break;
-        case WindowMode::BorderlessFullscreen:
-            applyBorderless(monitor);
-            break;
-        case WindowMode::Fullscreen:
-            applyFullscreen(monitor);
-            break;
+    case WindowMode::Windowed:
+    {
+        const int targetWidth  = std::max(1, config.settings.width);
+        const int targetHeight = std::max(1, config.settings.height);
+        glfwSetWindowAttrib(gw, GLFW_DECORATED, GLFW_TRUE);
+        glfwSetWindowAttrib(gw, GLFW_RESIZABLE, GLFW_TRUE);
+
+        int workX = 0;
+        int workY = 0;
+        int workW = targetWidth;
+        int workH = targetHeight;
+        if (monitor != nullptr)
+            glfwGetMonitorWorkarea(monitor, &workX, &workY, &workW, &workH);
+
+        int frameLeft   = 0;
+        int frameTop    = 0;
+        int frameRight  = 0;
+        int frameBottom = 0;
+        glfwGetWindowFrameSize(gw, &frameLeft, &frameTop, &frameRight, &frameBottom);
+
+        int x = savedX;
+        int y = savedY;
+        if (previousMode != WindowMode::Windowed || previousMonitor != config.settings.monitorIndex)
+        {
+            x = workX + (workW - (targetWidth + frameLeft + frameRight)) / 2 + frameLeft;
+            y = workY + (workH - (targetHeight + frameTop + frameBottom)) / 2 + frameTop;
+        }
+
+        const int minX = workX + frameLeft;
+        const int minY = workY + frameTop;
+        const int maxX = workX + workW - frameRight - targetWidth;
+        const int maxY = workY + workH - frameBottom - targetHeight;
+        x              = std::clamp(x, minX, std::max(minX, maxX));
+        y              = std::clamp(y, minY, std::max(minY, maxY));
+
+        glfwSetWindowMonitor(gw, nullptr, x, y, targetWidth, targetHeight, 0);
+        savedX                     = x;
+        savedY                     = y;
+        config.settings.windowMode = WindowMode::Windowed;
+
+        break;
+    }
+    case WindowMode::BorderlessFullscreen:
+    case WindowMode::Fullscreen:
+    {
+        if (monitor == nullptr)
+            return;
+        const GLFWvidmode* videoMode = glfwGetVideoMode(monitor);
+        if (videoMode == nullptr)
+            return;
+        if (config.settings.windowMode == WindowMode::Windowed)
+            glfwGetWindowPos(gw, &savedX, &savedY);
+
+        const bool borderless = mode == WindowMode::BorderlessFullscreen;
+        int        monitorX   = 0;
+        int        monitorY   = 0;
+        if (borderless)
+            glfwGetMonitorPos(monitor, &monitorX, &monitorY);
+        const int targetWidth  = borderless ? videoMode->width : config.settings.width;
+        const int targetHeight = borderless ? videoMode->height : config.settings.height;
+        glfwSetWindowAttrib(gw, GLFW_DECORATED, GLFW_FALSE);
+        glfwSetWindowAttrib(gw, GLFW_AUTO_ICONIFY, borderless ? GLFW_FALSE : GLFW_TRUE);
+        glfwSetWindowMonitor(gw, monitor, monitorX, monitorY, targetWidth, targetHeight, videoMode->refreshRate);
+        config.settings.windowMode = mode;
+        break;
+    }
     }
 }
 
 void GLFWOutputWindow::setWindowed()
 {
-    applyWindowSettings(config.settings.width, config.settings.height, WindowMode::Windowed, config.settings.monitorIndex, config.settings.monitorName);
+    applyWindowSettings(config.settings.width,
+                        config.settings.height,
+                        WindowMode::Windowed,
+                        config.settings.monitorIndex,
+                        config.settings.monitorName);
 }
 
 void GLFWOutputWindow::setBorderlessFullscreen()
@@ -281,22 +227,25 @@ void GLFWOutputWindow::setBorderlessFullscreen()
 
 void GLFWOutputWindow::setFullscreen()
 {
-    applyWindowSettings(config.settings.width, config.settings.height, WindowMode::Fullscreen, config.settings.monitorIndex, config.settings.monitorName);
+    applyWindowSettings(config.settings.width,
+                        config.settings.height,
+                        WindowMode::Fullscreen,
+                        config.settings.monitorIndex,
+                        config.settings.monitorName);
 }
 
 void GLFWOutputWindow::setWindowMode(WindowMode mode)
 {
-    applyWindowSettings(config.settings.width, config.settings.height, mode, config.settings.monitorIndex, config.settings.monitorName);
+    applyWindowSettings(
+        config.settings.width, config.settings.height, mode, config.settings.monitorIndex, config.settings.monitorName);
 }
 
 void GLFWOutputWindow::setWindowSize(int width, int height)
 {
-    config.settings.width = std::max(1, width);
+    config.settings.width  = std::max(1, width);
     config.settings.height = std::max(1, height);
-    savedW = config.settings.width;
-    savedH = config.settings.height;
 
-    GLFWwindow* gw = static_cast<GLFWwindow*>(this->window);
+    GLFWwindow* const gw = window.get();
     if (config.settings.windowMode == WindowMode::Windowed)
     {
         glfwSetWindowSize(gw, config.settings.width, config.settings.height);
@@ -311,28 +260,92 @@ void GLFWOutputWindow::setWindowSize(int width, int height)
         if (monitor == nullptr)
             return;
 
-        const GLFWvidmode* mode = glfwGetVideoMode(monitor);
-        const int refreshRate = mode != nullptr ? mode->refreshRate : GLFW_DONT_CARE;
+        const GLFWvidmode* mode        = glfwGetVideoMode(monitor);
+        const int          refreshRate = mode != nullptr ? mode->refreshRate : GLFW_DONT_CARE;
         glfwSetWindowMonitor(gw, monitor, 0, 0, config.settings.width, config.settings.height, refreshRate);
     }
 }
 
-bool GLFWOutputWindow::shouldClose() const 
+bool GLFWOutputWindow::shouldClose() const
 {
-    return glfwWindowShouldClose(static_cast<GLFWwindow*>(this->window));
+    return glfwWindowShouldClose(window.get());
 }
 
-void GLFWOutputWindow::pollEvents() 
+void GLFWOutputWindow::pollEvents()
 {
     glfwPollEvents();
 }
 
-void GLFWOutputWindow::getSize(int& width, int& height) const 
+void GLFWOutputWindow::getSize(int& width, int& height) const
 {
-    glfwGetFramebufferSize(static_cast<GLFWwindow*>(this->window), &width, &height);
+    glfwGetFramebufferSize(window.get(), &width, &height);
 }
 
 void* GLFWOutputWindow::getWindow() const
 {
-    return static_cast<GLFWwindow*>(this->window);
+    return window.get();
+}
+
+WindowSettings GLFWOutputWindow::getRuntimeSettings() const
+{
+    WindowSettings settings = config.settings;
+    glfwGetWindowSize(window.get(), &settings.width, &settings.height);
+    return settings;
+}
+
+void GLFWOutputWindow::framebufferResizeCallbackStatic(GLFWwindow* window, int width, int height)
+{
+    auto* const app = static_cast<GLFWOutputWindow*>(glfwGetWindowUserPointer(window));
+    if (app)
+        app->eventBus.emit(GtsWindowResizeEvent{width, height});
+}
+
+void GLFWOutputWindow::onKeyPressedCallbackStatic(GLFWwindow* window, int key, int scancode, int action, int mods)
+{
+    auto* const app = static_cast<GLFWOutputWindow*>(glfwGetWindowUserPointer(window));
+    if (!app)
+        return;
+
+    const GtsKey gtsKey  = app->keyTranslator->fromPlatformScancode(scancode);
+    const bool   pressed = !app->keyTranslator->isReleaseAction(action);
+    app->eventBus.emit(GtsKeyEvent{gtsKey, pressed, mods});
+}
+
+void GLFWOutputWindow::onMouseButtonCallbackStatic(GLFWwindow* window, int button, int action, int mods)
+{
+    auto* const app = static_cast<GLFWOutputWindow*>(glfwGetWindowUserPointer(window));
+    if (!app)
+        return;
+
+    app->eventBus.emit(GtsMouseButtonEvent{button, action != GLFW_RELEASE, mods});
+}
+
+void GLFWOutputWindow::onCursorPositionCallbackStatic(GLFWwindow* window, double xpos, double ypos)
+{
+    auto* const app = static_cast<GLFWOutputWindow*>(glfwGetWindowUserPointer(window));
+    if (!app)
+        return;
+
+    int windowWidth       = 1;
+    int windowHeight      = 1;
+    int framebufferWidth  = 1;
+    int framebufferHeight = 1;
+    glfwGetWindowSize(window, &windowWidth, &windowHeight);
+    glfwGetFramebufferSize(window, &framebufferWidth, &framebufferHeight);
+
+    const double scaleX =
+        windowWidth > 0 ? static_cast<double>(framebufferWidth) / static_cast<double>(windowWidth) : 1.0;
+    const double scaleY =
+        windowHeight > 0 ? static_cast<double>(framebufferHeight) / static_cast<double>(windowHeight) : 1.0;
+
+    app->eventBus.emit(GtsCursorPositionEvent{xpos * scaleX, ypos * scaleY});
+}
+
+void GLFWOutputWindow::onScrollCallbackStatic(GLFWwindow* window, double xoffset, double yoffset)
+{
+    auto* const app = static_cast<GLFWOutputWindow*>(glfwGetWindowUserPointer(window));
+    if (!app)
+        return;
+
+    app->eventBus.emit(GtsScrollEvent{xoffset, yoffset});
 }

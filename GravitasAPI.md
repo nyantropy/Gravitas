@@ -439,6 +439,42 @@ Tool camera finalization may occur after ordinary controllers; validate a comple
 frame when observing takeover. Keep camera aspect synchronized with the actual
 scene viewport/window as the surface changes.
 
+### Rendering settings and private integration
+
+`gravitas_rendering_window_contracts` is compiled and remains independent of GLFW,
+Vulkan and the rendering implementation. `validateGraphicsSettings` returns an
+empty string on success or the first validation message. `resolveRenderExtent`
+returns no extent for invalid output or policy values: every mode requires nonzero
+output dimensions; fixed mode also requires nonzero authored dimensions; scale
+mode requires a finite positive scale and rejects results beyond 32-bit extents.
+Scaled dimensions round to the nearest integer and are at least one pixel.
+`GraphicsSettingsApplyResult::accepted` accepts both Applied and Pending results.
+
+`RenderViewportRect` operations and `RenderPassVisibilityComponent::allVisible`
+are compiled in `gravitas_rendering`. Pointer remapping accepts framebuffer-pixel
+coordinates, writes clamped normalized coordinates even outside the viewport, and
+returns whether the point is inside its inclusive edges. Viewport clamps retain
+at least a one-pixel area. Use these values with the scene/window metrics supplied
+by `RenderingControllerContext`.
+
+Backend factories, broad resource allocation, native windows, shader paths, preview
+packets and CPU lighting math are engine-private. Their include directories are
+PRIVATE dependencies of the engine consumers; applications author descriptors and
+request typed operations through the public contracts. `LightingFrameData.h`
+retains owned frame values; extraction and environment preparation use private
+compiled calculations. The remaining backend/window interfaces use paired
+`.h`/`.cpp` files in place of their former `.hpp` implementations.
+`BitmapFontLoader.h` accepts the narrow `IUiResourceProvider` acquisition contract.
+
+GLFW owns its native window through an exclusive pointer with a destroy/terminate
+deleter; successful window creation is also cleaned up if later constructor work
+throws. Its event bus is borrowed and must outlive the window. Key mapping is built
+after GLFW initialization; cursor events retain framebuffer scaling. Monitor-name
+matching precedes a clamped monitor index, with primary-monitor fallback when no
+monitor list is available. Windowed placement retains work-area/frame constraints;
+borderless uses monitor dimensions and exclusive fullscreen uses requested sizes.
+Headless rendering creates no GLFW window and reports no applied window mode.
+
 ## Materials
 
 [MaterialRuntime.h](engine/modules/rendering/core/material/authoring/MaterialRuntime.h)

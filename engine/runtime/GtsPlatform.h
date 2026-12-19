@@ -8,7 +8,7 @@
 #include "GtsPlatformEventBus.h"
 #include "SubscriptionToken.h"
 #include "GraphicsBackendRegistry.h"
-#include "IGtsGraphicsModule.hpp"
+#include "IGtsGraphicsModule.h"
 #include "InputWriter.h"
 #include "InputManager.h"
 #include "GtsKeyEvent.h"

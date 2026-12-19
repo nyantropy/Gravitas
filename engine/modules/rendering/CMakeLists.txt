@@ -1,5 +1,19 @@
 include("${GTS_ENGINE_ROOT}/cmake/GravitasGlfw.cmake")
 
+# Backend integration is an engine-private include boundary.
+add_library(gravitas_rendering_backend_access INTERFACE)
+target_include_directories(gravitas_rendering_backend_access INTERFACE
+    # Abstract interfaces (IGtsGraphicsModule, IResourceProvider)
+    "${CMAKE_CURRENT_SOURCE_DIR}/core/interface"
+    # Editor/tool preview render packets
+    "${CMAKE_CURRENT_SOURCE_DIR}/core/preview"
+    # Windowing
+    "${CMAKE_CURRENT_SOURCE_DIR}/core/windowing/glfwWindow"
+    "${CMAKE_CURRENT_SOURCE_DIR}/core/windowing/windowmanager"
+    "${CMAKE_CURRENT_SOURCE_DIR}/core/windowing/output/internal"
+    "${CMAKE_CURRENT_SOURCE_DIR}/core/lighting/internal"
+)
+
 # Add selected backend targets.
 if(GTS_ENABLE_VULKAN_BACKEND)
     add_subdirectory(backend/vulkan)
@@ -16,6 +30,8 @@ file(GLOB_RECURSE RENDERING_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/runtime/*.cpp"
 )
 list(FILTER RENDERING_SOURCES EXCLUDE REGEX "/core/material/")
+# Compiled configuration operations belong to the lightweight window target.
+list(FILTER RENDERING_SOURCES EXCLUDE REGEX "/core/init/(GraphicsSettings|RenderSettings|GraphicsRuntimeState)\\.cpp$")
 list(APPEND RENDERING_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/scene/RendererSceneFeature.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/external/stb_image_write_impl.cpp"
@@ -38,21 +54,11 @@ target_include_directories(gravitas_rendering PUBLIC
     # Graphics config / init headers
     "${CMAKE_CURRENT_SOURCE_DIR}/core/lighting"
 
-    # Abstract interfaces (IGtsGraphicsModule, IResourceProvider)
-    "${CMAKE_CURRENT_SOURCE_DIR}/core/interface"
-
     # Render viewport contract
     "${CMAKE_CURRENT_SOURCE_DIR}/core/viewport"
 
     # Render pass visibility controls
     "${CMAKE_CURRENT_SOURCE_DIR}/core/visibility"
-
-    # Editor/tool preview render packets
-    "${CMAKE_CURRENT_SOURCE_DIR}/core/preview"
-
-    # Windowing
-    "${CMAKE_CURRENT_SOURCE_DIR}/core/windowing/glfwWindow"
-    "${CMAKE_CURRENT_SOURCE_DIR}/core/windowing/windowmanager"
 
     # Scene-level renderer feature installer
     "${CMAKE_CURRENT_SOURCE_DIR}/scene"
@@ -83,7 +89,6 @@ target_include_directories(gravitas_rendering PUBLIC
 )
 
 target_link_libraries(gravitas_rendering PUBLIC
-    glfw
     gravitas_core
     gravitas_rendering_window_contracts
     gravitas_ui
@@ -103,7 +108,6 @@ endif()
 
 target_link_libraries(gravitas_rendering PUBLIC gravitas_model_frontend PRIVATE gravitas_model_extraction)
 
-
 target_link_libraries(gravitas_rendering PUBLIC gravitas_rendering_execution_contracts)
 
 target_include_directories(gravitas_rendering PRIVATE "${GTS_ENGINE_ROOT}/external/stb")
@@ -111,3 +115,5 @@ target_include_directories(gravitas_rendering PRIVATE "${GTS_ENGINE_ROOT}/extern
 target_link_libraries(gravitas_rendering PRIVATE gravitas_material_runtime_access)
 
 target_link_libraries(gravitas_rendering PRIVATE gravitas_rendering_request_completion)
+
+target_link_libraries(gravitas_rendering PRIVATE glfw gravitas_rendering_backend_access)

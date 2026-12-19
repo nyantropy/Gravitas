@@ -7,6 +7,6 @@
 
 struct WindowManagerConfig
 {
-    WindowBackend windowBackend         = WindowBackend::GLFW;
+    WindowBackend      windowBackend = WindowBackend::GLFW;
     OutputWindowConfig window;
 };

@@ -4,7 +4,7 @@
 #include <memory>
 #include <unordered_map>
 #include <utility>
-#include "IResourceProvider.hpp"
+#include "IResourceProvider.h"
 #include "MaterialGpuState.h"
 
 namespace gts::rendering

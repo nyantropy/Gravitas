@@ -15,7 +15,7 @@
 #include "AssetSerializers.h"
 #include "MeshResource.h"
 #include "RuntimeMeshLoading.h"
-#include "IResourceProvider.hpp"
+#include "IResourceProvider.h"
 #include "RuntimeAssetPolicy.h"
 #include "VulkanBackendContext.h"
 #include "BufferUtil.hpp"

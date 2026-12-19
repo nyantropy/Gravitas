@@ -11,7 +11,7 @@
 #include "CameraLifecycleSystem.hpp"
 #include "DefaultCameraControlSystem.hpp"
 #include "ECSWorld.h"
-#include "IResourceProvider.hpp"
+#include "IResourceProvider.h"
 
 namespace gts::rendering
 {

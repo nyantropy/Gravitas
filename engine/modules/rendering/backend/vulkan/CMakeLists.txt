@@ -78,3 +78,5 @@ target_link_libraries(gravitas_vulkan_backend PRIVATE
     gravitas_skin_palette
     gravitas_core          # provides foundational contracts and GlmConfig
 )
+
+target_link_libraries(gravitas_vulkan_backend PRIVATE gravitas_rendering_backend_access)

@@ -4,7 +4,7 @@
 #include "ECSControllerSystem.h"
 #include "CameraDescriptionComponent.h"
 #include "CameraGpuComponent.h"
-#include "IResourceProvider.hpp"
+#include "IResourceProvider.h"
 
 // Controller system — camera resource lifetime only, no matrix math.
 // Matrix calculations can be found in the CameraGpuSystem.

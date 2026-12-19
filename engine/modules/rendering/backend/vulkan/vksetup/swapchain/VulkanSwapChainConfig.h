@@ -2,7 +2,7 @@
 
 #include <vulkan/vulkan.h>
 
-#include "OutputWindow.hpp"
+#include "OutputWindow.h"
 #include "SwapChainSupportDetails.h"
 #include "QueueFamilyIndices.h"
 #include "PresentationSettings.h"

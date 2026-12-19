@@ -27,7 +27,7 @@
 #include "EngineToolViewportCameraControl.h"
 #include "FrustumCullingStrategy.h"
 #include "GlmConfig.h"
-#include "IResourceProvider.hpp"
+#include "IResourceProvider.h"
 #include "MaterialReferenceComponent.h"
 #include "MaterialReferenceHelpers.h"
 #include "PointLightComponent.h"

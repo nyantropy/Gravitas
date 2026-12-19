@@ -8,7 +8,7 @@
 #include "BitmapFont.h"
 #include "GtsFrameStats.h"
 #include "UiCommand.h"
-#include "IResourceProvider.hpp"
+#include "IResourceProvider.h"
 #include "GraphicsConstants.h"
 #include "GlyphLayoutEngine.h"
 

@@ -23,7 +23,7 @@
 #include "EngineToolViewportCameraControl.h"
 #include "FrustumCullingStrategy.h"
 #include "GlmConfig.h"
-#include "IResourceProvider.hpp"
+#include "IResourceProvider.h"
 #include "MaterialReferenceHelpers.h"
 #include "ParticleEffectAsset.h"
 #include "ParticleEmitterComponent.h"

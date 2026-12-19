@@ -4,7 +4,8 @@
 
 #include "BitmapFont.h"
 #include "FontAsset.h"
-#include "IResourceProvider.hpp"
+#include "IUiResourceProvider.h"
+#include "TextureColorSpace.h"
 
 // Utility for loading a uniform-grid bitmap font atlas.
 // Each row of cells shares the same width/height; characters are packed
@@ -96,7 +97,7 @@ namespace BitmapFontLoader
     // lineHeight     : vertical advance per line in world units
     // pixelSampling  : true → nearest-neighbour (requestPixelTexture); false → bilinear
     inline BitmapFont load(
-        IResourceProvider* resources,
+        IUiResourceProvider* resources,
         const std::string& atlasPath,
         int atlasW, int atlasH,
         int cellW, int cellH, int cols,
