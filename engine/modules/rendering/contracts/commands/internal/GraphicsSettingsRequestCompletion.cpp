@@ -18,11 +18,12 @@ namespace gts::rendering::detail
             result->status = GraphicsSettingsRequestStatus::Abandoned;
     }
 
-    void GraphicsSettingsRequestCompletion::publish(GraphicsSettingsRequestStatus status, std::string message,
-                                                    GraphicsRuntimeState observed)
+    void GraphicsSettingsRequestCompletion::publish(GraphicsSettingsRequestStatus status,
+                                                    std::string                   message,
+                                                    GraphicsRuntimeState          observed)
     {
-        result->message = std::move(message);
+        result->message  = std::move(message);
         result->observed = std::move(observed);
-        result->status = status;
+        result->status   = status;
     }
 } // namespace gts::rendering::detail

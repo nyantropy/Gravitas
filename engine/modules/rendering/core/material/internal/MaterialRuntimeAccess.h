@@ -1,6 +1,7 @@
 #pragma once
 
 #include "MaterialRuntime.h"
+#include "MaterialGpuState.h"
 
 namespace gts::rendering
 {
@@ -14,8 +15,6 @@ namespace gts::rendering
         static const MaterialGpuState* getGpuState(const MaterialRuntime& runtime, MaterialInstanceHandle handle);
         static void                    queueMaterialSync(MaterialRuntime& runtime, MaterialInstanceHandle handle);
         static std::vector<MaterialInstanceHandle> takeQueuedMaterialSyncs(MaterialRuntime& runtime);
-        static size_t                              queuedMaterialSyncCount(const MaterialRuntime& runtime);
-        static bool   materialNeedsGpuSync(const MaterialRuntime& runtime, MaterialInstanceHandle requestedHandle);
-        static size_t gpuStateCount(const MaterialRuntime& runtime);
+        static bool materialNeedsGpuSync(const MaterialRuntime& runtime, MaterialInstanceHandle requestedHandle);
     };
 } // namespace gts::rendering

@@ -1,4 +1,6 @@
 #include "RenderEngineCommands.h"
+#include "GtsCommandBuffer.h"
+#include "RenderCommandPayloads.h"
 
 namespace gts::rendering
 {

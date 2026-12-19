@@ -3,6 +3,8 @@
 add_library(gravitas_material_frontend STATIC
     authoring/MaterialAssetRealization.cpp
     authoring/MaterialRuntime.cpp
+    authoring/MaterialTypes.cpp
+    internal/MaterialGpuState.cpp
     authoring/MaterialReferenceHelpers.cpp
     internal/MaterialRuntimeAccess.cpp
     internal/MaterialRuntimeRegistry.cpp

@@ -1,8 +1,10 @@
 #pragma once
 
+#include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <memory>
-#include <unordered_map>
+#include <string>
 #include <unordered_set>
 #include <vector>
 
@@ -10,6 +12,9 @@
 
 class ECSWorld;
 class IResourceProvider;
+struct MaterialGpuState;
+struct MaterialSyncResult;
+struct MaterialTextureCacheState;
 
 namespace gts::rendering
 {
@@ -18,6 +23,7 @@ namespace gts::rendering
     {
         public:
         MaterialRuntime();
+        ~MaterialRuntime();
 
         MaterialRuntime(const MaterialRuntime&)                    = delete;
         MaterialRuntime&         operator=(const MaterialRuntime&) = delete;
@@ -65,14 +71,9 @@ namespace gts::rendering
 
         std::vector<MaterialInstanceHandle> takeQueuedMaterialSyncs();
 
-        size_t queuedMaterialSyncCount() const;
-
         bool materialNeedsGpuSync(MaterialInstanceHandle requestedHandle) const;
 
-        size_t gpuStateCount() const;
-
-        private:
-        std::shared_ptr<const int> lifetime = std::make_shared<const int>(0);
+        std::shared_ptr<const int> lifetime;
         MaterialGpuState describeInstance(MaterialInstanceHandle handle, const MaterialTextureIds& textureIDs) const;
 
         struct DefinitionSlot
@@ -91,25 +92,21 @@ namespace gts::rendering
             bool             builtIn    = false;
         };
 
-        std::vector<DefinitionSlot>                                  definitions;
-        std::vector<InstanceSlot>                                    instances;
-        std::unordered_map<MaterialInstanceHandle, MaterialGpuState> gpuStates;
-        std::vector<MaterialInstanceHandle>                          queuedMaterials;
-        std::unordered_set<MaterialInstanceHandle>                   queuedMaterialSet;
-        MaterialDefinitionHandle                                     defaultDefinitionHandle;
-        MaterialDefinitionHandle                                     standardSurfaceDefinitionHandle;
-        MaterialInstanceHandle                                       defaultMaterialHandle;
-        MaterialInstanceHandle                                       vertexColorOnlyMaterialHandle;
-        MaterialInstanceHandle                                       defaultStandardSurfaceMaterialHandle;
-        uint32_t                                                     nextGpuHandle = 1;
-
-        void initializeBuiltIns();
+        std::vector<DefinitionSlot> definitions;
+        std::vector<InstanceSlot>   instances;
+        struct GpuCache;
+        std::unique_ptr<GpuCache>                  gpuCache;
+        std::vector<MaterialInstanceHandle>        queuedMaterials;
+        std::unordered_set<MaterialInstanceHandle> queuedMaterialSet;
+        MaterialDefinitionHandle                   defaultDefinitionHandle;
+        MaterialDefinitionHandle                   standardSurfaceDefinitionHandle;
+        MaterialInstanceHandle                     defaultMaterialHandle;
+        MaterialInstanceHandle                     vertexColorOnlyMaterialHandle;
+        MaterialInstanceHandle                     defaultStandardSurfaceMaterialHandle;
 
         MaterialInstanceHandle createInstanceInternal(MaterialInstance instance, bool builtIn);
 
         static void sanitizeMaterialInstance(MaterialInstance& instance);
-
-        DefinitionSlot* findDefinitionSlot(MaterialDefinitionHandle handle);
 
         const DefinitionSlot* findDefinitionSlot(MaterialDefinitionHandle handle) const;
 
@@ -126,18 +123,11 @@ namespace gts::rendering
 
         static MaterialTextureCacheState makeTextureCacheState(const MaterialInstance& instance);
 
-        static bool textureCacheMatchesRole(const MaterialTextureCacheState& current,
-                                            const MaterialTextureCacheState& desired,
-                                            MaterialTextureRole              role);
-
-        texture_id_type resolveTexture(MaterialTextureRole     role,
-                                       const MaterialInstance& instance,
-                                       const MaterialGpuState& currentState,
-                                       IResourceProvider*      resources) const;
-
-        MaterialTextureIds resolveTextures(const MaterialInstance& instance,
-                                           const MaterialGpuState& currentState,
-                                           IResourceProvider*      resources) const;
+        texture_id_type resolveTexture(MaterialTextureRole              role,
+                                       const MaterialInstance&          instance,
+                                       const MaterialGpuState&          currentState,
+                                       const MaterialTextureCacheState& desiredCache,
+                                       IResourceProvider*               resources) const;
     };
 
     MaterialRuntime& materialRuntime(ECSWorld& world);

@@ -1,4 +1,6 @@
 #include "ScreenshotCommand.h"
+#include "GtsCommandBuffer.h"
+#include "RenderCommandPayloads.h"
 
 #include <utility>
 

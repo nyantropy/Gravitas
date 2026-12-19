@@ -18,6 +18,7 @@
 #include "FrustumCullingStrategy.h"
 #include "GtsCommand.h"
 #include "ScreenshotCommand.h"
+#include "RenderCommandPayloads.h"
 #include "GtsFrameStats.h"
 #include "GtsScene.h"
 #include "ISceneFrameStats.h"

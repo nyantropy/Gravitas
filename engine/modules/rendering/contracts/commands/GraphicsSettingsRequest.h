@@ -21,9 +21,9 @@ namespace gts::rendering
 
     struct GraphicsSettingsRequestResult
     {
-        GraphicsSettingsRequestStatus status = GraphicsSettingsRequestStatus::Queued;
-        GraphicsSettings requested;
-        std::string message;
+        GraphicsSettingsRequestStatus       status = GraphicsSettingsRequestStatus::Queued;
+        GraphicsSettings                    requested;
+        std::string                         message;
         std::optional<GraphicsRuntimeState> observed;
     };
 
@@ -31,6 +31,5 @@ namespace gts::rendering
     // retain a borrowed controller service to observe a request on later frames.
     using GraphicsSettingsRequest = std::shared_ptr<const GraphicsSettingsRequestResult>;
 
-    GraphicsSettingsRequest requestApplyGraphicsSettings(GtsCommandBuffer& commands,
-                                                         const GraphicsSettings& settings);
+    GraphicsSettingsRequest requestApplyGraphicsSettings(GtsCommandBuffer& commands, const GraphicsSettings& settings);
 } // namespace gts::rendering

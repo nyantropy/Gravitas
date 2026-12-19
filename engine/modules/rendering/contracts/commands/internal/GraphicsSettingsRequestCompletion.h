@@ -5,13 +5,12 @@ namespace gts::rendering::detail
 {
     class GraphicsSettingsRequestCompletion
     {
-      public:
+        public:
         explicit GraphicsSettingsRequestCompletion(std::shared_ptr<GraphicsSettingsRequestResult> result);
         ~GraphicsSettingsRequestCompletion();
-        void publish(GraphicsSettingsRequestStatus status, std::string message,
-                     GraphicsRuntimeState observed);
+        void publish(GraphicsSettingsRequestStatus status, std::string message, GraphicsRuntimeState observed);
 
-      private:
+        private:
         std::shared_ptr<GraphicsSettingsRequestResult> result;
     };
 } // namespace gts::rendering::detail

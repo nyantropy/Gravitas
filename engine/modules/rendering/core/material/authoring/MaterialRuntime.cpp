@@ -1,15 +1,59 @@
 #include "MaterialRuntime.h"
 
 #include <algorithm>
+#include <memory>
+#include <unordered_map>
 #include <utility>
 #include "IResourceProvider.hpp"
+#include "MaterialGpuState.h"
 
 namespace gts::rendering
 {
-    MaterialRuntime::MaterialRuntime()
+    struct MaterialRuntime::GpuCache
     {
-        initializeBuiltIns();
+        std::unordered_map<MaterialInstanceHandle, MaterialGpuState> states;
+        std::uint32_t                                                nextHandle = 1;
+    };
+
+    MaterialRuntime::MaterialRuntime()
+        : lifetime(std::make_shared<const int>(0)), gpuCache(std::make_unique<GpuCache>())
+    {
+        MaterialDefinition definition;
+        definition.shaderFamily = MaterialShaderFamily::Unlit;
+        defaultDefinitionHandle = createDefinition(definition);
+        if (!definitions.empty())
+            definitions.back().builtIn = true;
+
+        MaterialInstance defaultInstance;
+        defaultInstance.definition             = defaultDefinitionHandle;
+        defaultInstance.baseColorTexture       = MaterialTextureBinding::assetPath({});
+        defaultInstance.renderState.alphaMode  = MaterialAlphaMode::Opaque;
+        defaultInstance.renderState.depthWrite = true;
+        defaultMaterialHandle                  = createInstanceInternal(defaultInstance, true);
+
+        MaterialInstance vertexColorInstance        = defaultInstance;
+        vertexColorInstance.vertexColorOnly         = true;
+        vertexColorInstance.renderState.doubleSided = true;
+        vertexColorOnlyMaterialHandle               = createInstanceInternal(vertexColorInstance, true);
+
+        MaterialDefinition standardDefinition;
+        standardDefinition.shaderFamily = MaterialShaderFamily::StandardSurface;
+        standardSurfaceDefinitionHandle = createDefinition(standardDefinition);
+        if (!definitions.empty())
+            definitions.back().builtIn = true;
+
+        MaterialInstance standardInstance;
+        standardInstance.definition             = standardSurfaceDefinitionHandle;
+        standardInstance.baseColorTexture       = MaterialTextureBinding::assetPath({});
+        standardInstance.baseColor              = {1.0f, 1.0f, 1.0f, 1.0f};
+        standardInstance.metallic               = 0.0f;
+        standardInstance.roughness              = 1.0f;
+        standardInstance.renderState.alphaMode  = MaterialAlphaMode::Opaque;
+        standardInstance.renderState.depthWrite = true;
+        defaultStandardSurfaceMaterialHandle    = createInstanceInternal(standardInstance, true);
     }
+
+    MaterialRuntime::~MaterialRuntime() = default;
 
     std::weak_ptr<const int> MaterialRuntime::lifetimeToken() const
     {
@@ -40,7 +84,7 @@ namespace gts::rendering
 
     bool MaterialRuntime::destroyDefinition(MaterialDefinitionHandle handle)
     {
-        DefinitionSlot* slot = findDefinitionSlot(handle);
+        const DefinitionSlot* slot = findDefinitionSlot(handle);
         if (slot == nullptr || slot->builtIn)
             return false;
 
@@ -50,8 +94,8 @@ namespace gts::rendering
                 return false;
         }
 
-        slot->alive = false;
-        slot->generation += 1;
+        definitions[handle.id - 1].alive = false;
+        definitions[handle.id - 1].generation += 1;
         return true;
     }
 
@@ -79,7 +123,7 @@ namespace gts::rendering
 
         slot->alive = false;
         slot->generation += 1;
-        gpuStates.erase(handle);
+        gpuCache->states.erase(handle);
         queueMaterialSync(handle);
         return true;
     }
@@ -166,15 +210,22 @@ namespace gts::rendering
         if (instance == nullptr)
             return {};
 
-        auto [it, inserted]     = gpuStates.emplace(handle, MaterialGpuState{});
+        auto [it, inserted]     = gpuCache->states.emplace(handle, MaterialGpuState{});
         MaterialGpuState& state = it->second;
         if (inserted)
         {
-            state.gpuHandle = {nextGpuHandle++, handle.generation};
+            state.gpuHandle = {gpuCache->nextHandle++, handle.generation};
             state.instance  = handle;
         }
 
-        const MaterialTextureIds textureIDs = resolveTextures(*instance, state, resources);
+        const MaterialTextureCacheState desiredCache =
+            resources == nullptr ? MaterialTextureCacheState{} : makeTextureCacheState(*instance);
+        const MaterialTextureIds textureIDs = {
+            resolveTexture(MaterialTextureRole::BaseColor, *instance, state, desiredCache, resources),
+            resolveTexture(MaterialTextureRole::MetallicRoughness, *instance, state, desiredCache, resources),
+            resolveTexture(MaterialTextureRole::Normal, *instance, state, desiredCache, resources),
+            resolveTexture(MaterialTextureRole::AmbientOcclusion, *instance, state, desiredCache, resources),
+            resolveTexture(MaterialTextureRole::Emissive, *instance, state, desiredCache, resources)};
         if (textureIDs.baseColor == 0 && resources == nullptr)
             return {&state, false, false, false};
 
@@ -205,8 +256,8 @@ namespace gts::rendering
 
     const MaterialGpuState* MaterialRuntime::getGpuState(MaterialInstanceHandle handle) const
     {
-        auto it = gpuStates.find(resolveInstanceHandle(handle));
-        return it == gpuStates.end() ? nullptr : &it->second;
+        const auto it = gpuCache->states.find(resolveInstanceHandle(handle));
+        return it == gpuCache->states.end() ? nullptr : &it->second;
     }
 
     void MaterialRuntime::queueMaterialSync(MaterialInstanceHandle handle)
@@ -226,11 +277,6 @@ namespace gts::rendering
         return pending;
     }
 
-    size_t MaterialRuntime::queuedMaterialSyncCount() const
-    {
-        return queuedMaterials.size();
-    }
-
     bool MaterialRuntime::materialNeedsGpuSync(MaterialInstanceHandle requestedHandle) const
     {
         const MaterialInstanceHandle handle   = resolveInstanceHandle(requestedHandle);
@@ -238,13 +284,8 @@ namespace gts::rendering
         if (instance == nullptr)
             return false;
 
-        auto it = gpuStates.find(handle);
-        return it == gpuStates.end() || it->second.uploadedVersion != instance->version;
-    }
-
-    size_t MaterialRuntime::gpuStateCount() const
-    {
-        return gpuStates.size();
+        auto it = gpuCache->states.find(handle);
+        return it == gpuCache->states.end() || it->second.uploadedVersion != instance->version;
     }
 
     MaterialGpuState MaterialRuntime::describeInstance(MaterialInstanceHandle    handle,
@@ -254,65 +295,53 @@ namespace gts::rendering
         const MaterialDefinition*  definition = getDefinition(instance->definition);
         const MaterialShaderFamily shaderFamily =
             definition != nullptr ? definition->shaderFamily : MaterialShaderFamily::Unlit;
-        const MaterialFeatureFlags featureFlags = materialFeatureFlagsForInstance(*instance);
+
+        MaterialFeatureFlags flags = MaterialFeatureFlags::None;
+        if (materialTextureBindingPresent(instance->baseColorTexture))
+            flags |= MaterialFeatureFlags::HasBaseColorTexture;
+        if (materialTextureBindingPresent(instance->metallicRoughnessTexture))
+            flags |= MaterialFeatureFlags::HasMetallicRoughnessTexture;
+        if (materialTextureBindingPresent(instance->normalTexture))
+            flags |= MaterialFeatureFlags::HasNormalTexture;
+        if (materialTextureBindingPresent(instance->ambientOcclusionTexture))
+            flags |= MaterialFeatureFlags::HasAmbientOcclusionTexture;
+        if (materialTextureBindingPresent(instance->emissiveTexture))
+            flags |= MaterialFeatureFlags::HasEmissiveTexture;
 
         MaterialGpuState next;
-        next.instance           = handle;
-        next.uploadedVersion    = instance->version;
-        next.shaderFamily       = shaderFamily;
-        next.textures           = textureIDs;
-        next.baseColorTextureID = textureIDs.baseColor;
-        next.parameters         = makeMaterialGpuParameters(instance->baseColor,
-                                                            instance->metallic,
-                                                            instance->roughness,
-                                                            instance->normalScale,
-                                                            instance->ambientOcclusionStrength,
-                                                            instance->emissiveFactor,
-                                                            instance->emissiveStrength);
-        next.renderState        = instance->renderState;
-        next.vertexColorOnly    = instance->vertexColorOnly;
-        next.featureFlags       = featureFlags;
-        next.variantKey         = makeMaterialVariantKey(shaderFamily, *instance, featureFlags);
-        next.textureCache       = makeTextureCacheState(*instance);
+        next.instance                     = handle;
+        next.uploadedVersion              = instance->version;
+        next.shaderFamily                 = shaderFamily;
+        next.textures                     = textureIDs;
+        next.baseColorTextureID           = textureIDs.baseColor;
+        next.parameters.baseColor         = instance->baseColor;
+        next.parameters.surfaceParameters = {
+            sanitizeMaterialMetallic(instance->metallic),
+            sanitizeMaterialRoughness(instance->roughness),
+            sanitizeMaterialNormalScale(instance->normalScale),
+            sanitizeMaterialAmbientOcclusionStrength(instance->ambientOcclusionStrength)};
+        next.parameters.emissiveFactorStrength =
+            glm::vec4(sanitizeMaterialEmissiveFactor(instance->emissiveFactor),
+                      sanitizeMaterialEmissiveStrength(instance->emissiveStrength));
+        next.renderState     = instance->renderState;
+        next.vertexColorOnly = instance->vertexColorOnly;
+        next.featureFlags    = flags;
+
+        const uint64_t shader    = static_cast<uint64_t>(shaderFamily) & 0xFFull;
+        const uint64_t alphaMode = static_cast<uint64_t>(instance->renderState.alphaMode) & 0x3ull;
+        // Blend mode is part of the backend material variant key while alpha and
+        // additive rendering use separate pipeline states.
+        const uint64_t blendMode   = static_cast<uint64_t>(instance->renderState.blendMode) & 0x3ull;
+        const uint64_t depth       = instance->renderState.depthWrite ? 1ull : 0ull;
+        const uint64_t sidedness   = instance->renderState.doubleSided ? 1ull : 0ull;
+        const uint64_t vertexColor = instance->vertexColorOnly ? 1ull : 0ull;
+        const uint64_t normalMap   = hasMaterialFeature(flags, MaterialFeatureFlags::HasNormalTexture) ? 1ull : 0ull;
+        next.variantKey = MaterialVariantKey{(normalMap << 16) | (shader << 8) | (alphaMode << 5) | (blendMode << 3) |
+                                             (depth << 2) | (sidedness << 1) | vertexColor};
+
+        next.textureCache = makeTextureCacheState(*instance);
 
         return next;
-    }
-
-    void MaterialRuntime::initializeBuiltIns()
-    {
-        MaterialDefinition definition;
-        definition.shaderFamily = MaterialShaderFamily::Unlit;
-        defaultDefinitionHandle = createDefinition(definition);
-        if (!definitions.empty())
-            definitions.back().builtIn = true;
-
-        MaterialInstance defaultInstance;
-        defaultInstance.definition             = defaultDefinitionHandle;
-        defaultInstance.baseColorTexture       = MaterialTextureBinding::assetPath({});
-        defaultInstance.renderState.alphaMode  = MaterialAlphaMode::Opaque;
-        defaultInstance.renderState.depthWrite = true;
-        defaultMaterialHandle                  = createInstanceInternal(defaultInstance, true);
-
-        MaterialInstance vertexColorInstance        = defaultInstance;
-        vertexColorInstance.vertexColorOnly         = true;
-        vertexColorInstance.renderState.doubleSided = true;
-        vertexColorOnlyMaterialHandle               = createInstanceInternal(vertexColorInstance, true);
-
-        MaterialDefinition standardDefinition;
-        standardDefinition.shaderFamily = MaterialShaderFamily::StandardSurface;
-        standardSurfaceDefinitionHandle = createDefinition(standardDefinition);
-        if (!definitions.empty())
-            definitions.back().builtIn = true;
-
-        MaterialInstance standardInstance;
-        standardInstance.definition             = standardSurfaceDefinitionHandle;
-        standardInstance.baseColorTexture       = MaterialTextureBinding::assetPath({});
-        standardInstance.baseColor              = {1.0f, 1.0f, 1.0f, 1.0f};
-        standardInstance.metallic               = 0.0f;
-        standardInstance.roughness              = 1.0f;
-        standardInstance.renderState.alphaMode  = MaterialAlphaMode::Opaque;
-        standardInstance.renderState.depthWrite = true;
-        defaultStandardSurfaceMaterialHandle    = createInstanceInternal(standardInstance, true);
     }
 
     MaterialInstanceHandle MaterialRuntime::createInstanceInternal(MaterialInstance instance, bool builtIn)
@@ -330,7 +359,7 @@ namespace gts::rendering
         slot.generation = 1;
 
         instances.push_back(slot);
-        MaterialInstanceHandle handle{static_cast<uint32_t>(instances.size()), slot.generation};
+        const MaterialInstanceHandle handle{static_cast<uint32_t>(instances.size()), slot.generation};
         if (!builtIn)
             queueMaterialSync(handle);
         return handle;
@@ -350,17 +379,6 @@ namespace gts::rendering
         instance.normalTexture.colorSpace            = textureColorSpaceForRole(MaterialTextureRole::Normal);
         instance.ambientOcclusionTexture.colorSpace  = textureColorSpaceForRole(MaterialTextureRole::AmbientOcclusion);
         instance.emissiveTexture.colorSpace          = textureColorSpaceForRole(MaterialTextureRole::Emissive);
-    }
-
-    MaterialRuntime::DefinitionSlot* MaterialRuntime::findDefinitionSlot(MaterialDefinitionHandle handle)
-    {
-        if (!handle.valid() || handle.id > definitions.size())
-            return nullptr;
-
-        DefinitionSlot& slot = definitions[handle.id - 1];
-        if (!slot.alive || slot.generation != handle.generation)
-            return nullptr;
-        return &slot;
     }
 
     const MaterialRuntime::DefinitionSlot* MaterialRuntime::findDefinitionSlot(MaterialDefinitionHandle handle) const
@@ -455,53 +473,54 @@ namespace gts::rendering
         return cache;
     }
 
-    bool MaterialRuntime::textureCacheMatchesRole(const MaterialTextureCacheState& current,
-                                                  const MaterialTextureCacheState& desired,
-                                                  MaterialTextureRole              role)
-    {
-        switch (role)
-        {
-        case MaterialTextureRole::BaseColor:
-            return current.baseColorPath == desired.baseColorPath &&
-                   current.baseColorColorSpace == desired.baseColorColorSpace;
-        case MaterialTextureRole::MetallicRoughness:
-            return current.metallicRoughnessPath == desired.metallicRoughnessPath &&
-                   current.metallicRoughnessColorSpace == desired.metallicRoughnessColorSpace;
-        case MaterialTextureRole::Normal:
-            return current.normalPath == desired.normalPath && current.normalColorSpace == desired.normalColorSpace;
-        case MaterialTextureRole::AmbientOcclusion:
-            return current.ambientOcclusionPath == desired.ambientOcclusionPath &&
-                   current.ambientOcclusionColorSpace == desired.ambientOcclusionColorSpace;
-        case MaterialTextureRole::Emissive:
-            return current.emissivePath == desired.emissivePath &&
-                   current.emissiveColorSpace == desired.emissiveColorSpace;
-        }
-        return false;
-    }
-
-    texture_id_type MaterialRuntime::resolveTexture(MaterialTextureRole     role,
-                                                    const MaterialInstance& instance,
-                                                    const MaterialGpuState& currentState,
-                                                    IResourceProvider*      resources) const
+    texture_id_type MaterialRuntime::resolveTexture(MaterialTextureRole              role,
+                                                    const MaterialInstance&          instance,
+                                                    const MaterialGpuState&          currentState,
+                                                    const MaterialTextureCacheState& desiredCache,
+                                                    IResourceProvider*               resources) const
     {
         const MaterialTextureBinding& texture = textureBindingForRole(instance, role);
         if (texture.source == MaterialTextureSource::ResolvedTexture)
         {
             if (texture.resolvedTextureID != 0)
                 return texture.resolvedTextureID;
-
-            if (resources == nullptr)
-                return textureIdForRole(currentState.textures, role);
         }
 
         if (resources == nullptr)
             return textureIdForRole(currentState.textures, role);
 
-        const MaterialTextureCacheState currentCache   = makeTextureCacheState(instance);
-        const texture_id_type           currentTexture = textureIdForRole(currentState.textures, role);
-        if (currentTexture != 0 && textureCacheMatchesRole(currentState.textureCache, currentCache, role))
+        const texture_id_type currentTexture = textureIdForRole(currentState.textures, role);
+        if (currentTexture != 0)
         {
-            return currentTexture;
+            bool matches = false;
+            switch (role)
+            {
+            case MaterialTextureRole::BaseColor:
+                matches = currentState.textureCache.baseColorPath == desiredCache.baseColorPath &&
+                          currentState.textureCache.baseColorColorSpace == desiredCache.baseColorColorSpace;
+                break;
+            case MaterialTextureRole::MetallicRoughness:
+                matches =
+                    currentState.textureCache.metallicRoughnessPath == desiredCache.metallicRoughnessPath &&
+                    currentState.textureCache.metallicRoughnessColorSpace == desiredCache.metallicRoughnessColorSpace;
+                break;
+            case MaterialTextureRole::Normal:
+                matches = currentState.textureCache.normalPath == desiredCache.normalPath &&
+                          currentState.textureCache.normalColorSpace == desiredCache.normalColorSpace;
+                break;
+            case MaterialTextureRole::AmbientOcclusion:
+                matches =
+                    currentState.textureCache.ambientOcclusionPath == desiredCache.ambientOcclusionPath &&
+                    currentState.textureCache.ambientOcclusionColorSpace == desiredCache.ambientOcclusionColorSpace;
+                break;
+            case MaterialTextureRole::Emissive:
+                matches = currentState.textureCache.emissivePath == desiredCache.emissivePath &&
+                          currentState.textureCache.emissiveColorSpace == desiredCache.emissiveColorSpace;
+                break;
+            }
+
+            if (matches)
+                return currentTexture;
         }
 
         if (texture.source == MaterialTextureSource::ResolvedTexture || texture.source == MaterialTextureSource::None ||
@@ -513,14 +532,4 @@ namespace gts::rendering
         return resources->requestTexture(texture.path, textureColorSpaceForRole(role));
     }
 
-    MaterialTextureIds MaterialRuntime::resolveTextures(const MaterialInstance& instance,
-                                                        const MaterialGpuState& currentState,
-                                                        IResourceProvider*      resources) const
-    {
-        return {resolveTexture(MaterialTextureRole::BaseColor, instance, currentState, resources),
-                resolveTexture(MaterialTextureRole::MetallicRoughness, instance, currentState, resources),
-                resolveTexture(MaterialTextureRole::Normal, instance, currentState, resources),
-                resolveTexture(MaterialTextureRole::AmbientOcclusion, instance, currentState, resources),
-                resolveTexture(MaterialTextureRole::Emissive, instance, currentState, resources)};
-    }
 } // namespace gts::rendering

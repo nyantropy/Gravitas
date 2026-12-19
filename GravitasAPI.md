@@ -474,6 +474,27 @@ material route rather than being interpreted as an image. Material load failures
 remain explicit diagnostics/exceptions. Handles cannot be persisted or reused
 in another world, even if their numeric values happen to match.
 
+Material value operations and frame-data lookups are compiled in
+`gravitas_material_frontend`; ordinary definitions live in `MaterialTypes.cpp`.
+The frame packet's lookup index is private; use `clear`, `reserve`, `upsert` and
+`find` to maintain it. `MaterialFrameState` remains an owned observation used by
+model extraction and rendering. Its IDs/packed parameters do not grant allocation,
+upload or mutation access to a live renderer.
+
+Mutable `MaterialGpuState`, texture-cache records and synchronization results are
+private implementation types. The runtime exclusively owns its GPU cache and
+destroys it out of line. One private world registry owns the lazily created
+material runtime and shared-unlit cache, and clears both on world teardown,
+including CPU-only worlds. Applications do not access or reset that registry.
+
+Texture synchronization preserves base-color/emissive sRGB interpretation and
+linear data maps, cached texture reuse and role-specific fallback requests.
+A nonzero resolved texture ID is used directly; without a resource provider,
+synchronization retains previously resolved IDs. `modifyInstance` edits the live
+CPU instance: its callback must return `true` when it changes values; returning
+`false` does not roll back writes. The callback must neither retain its reference
+nor create/destroy material storage while that borrow is in use.
+
 ## Models, instances and animation
 
 [GtsModels.h](engine/modules/model/public/GtsModels.h) is the application entry
@@ -935,6 +956,13 @@ IDs reject before unload; unknown extension names have no application guarantee.
 Screenshot plus quit can capture the final frame, and shutdown drains pending
 image writes. Quit marks loop termination without discarding later FIFO entries
 in that already-detached batch.
+
+Rendering requests expose the typed producer functions only. Command names,
+transport payloads and completion writers are engine-private; consumers must not
+construct extension payloads directly. Screenshot directory ownership and FIFO
+ordering remain unchanged. The compiled `gravitas_rendering_controller_contracts`
+target supplies both `controllerContext` overloads; returned contexts and their
+optional resource services borrow the current frame and must not be retained.
 
 ### Graphics receipts and persistence
 
