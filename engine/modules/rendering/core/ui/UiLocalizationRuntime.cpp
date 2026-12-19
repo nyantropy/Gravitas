@@ -24,7 +24,7 @@ namespace
     std::vector<std::string> splitLocale(std::string_view value)
     {
         std::vector<std::string> parts;
-        size_t start = 0;
+        size_t                   start = 0;
         while (start <= value.size())
         {
             const size_t sep = value.find('-', start);
@@ -75,24 +75,6 @@ namespace
             appendLocale(locales, candidate);
     }
 
-    void appendCandidate(std::vector<UiLocalizationRuntime::LookupCandidate>& candidates,
-                         UiLocalizationRuntime::LookupCandidate candidate)
-    {
-        if (candidate.key.empty())
-            return;
-
-        const auto it = std::find_if(candidates.begin(),
-                                     candidates.end(),
-                                     [&candidate](const UiLocalizationRuntime::LookupCandidate& existing)
-                                     {
-                                         return existing.packageId == candidate.packageId &&
-                                                existing.namespaceId == candidate.namespaceId &&
-                                                existing.key == candidate.key;
-                                     });
-        if (it == candidates.end())
-            candidates.push_back(std::move(candidate));
-    }
-
     bool hasBalancedPlaceholders(const std::string& text)
     {
         bool open = false;
@@ -114,11 +96,6 @@ namespace
         return !open;
     }
 
-    std::string catalogKey(const UiLocalizationAsset& asset)
-    {
-        return uiAssetKey(asset.asset);
-    }
-
     std::string placeholderFor(const UiLocalizationKey& key)
     {
         std::string prefix;
@@ -128,7 +105,7 @@ namespace
             prefix = key.packageId + ".";
         return "!" + prefix + key.key + "!";
     }
-}
+} // namespace
 
 UiLocaleId parseUiLocaleId(std::string_view tag)
 {
@@ -163,7 +140,7 @@ UiLocaleId parseUiLocaleId(std::string_view tag)
 std::vector<UiLocaleId> uiLocaleFallbackChain(const UiLocaleId& locale)
 {
     std::vector<UiLocaleId> result;
-    UiLocaleId current = parseUiLocaleId(locale.tag);
+    UiLocaleId              current = parseUiLocaleId(locale.tag);
     while (!current.tag.empty())
     {
         appendLocale(result, current);
@@ -175,13 +152,13 @@ std::vector<UiLocaleId> uiLocaleFallbackChain(const UiLocaleId& locale)
     return result;
 }
 
-bool parseUiLocalizationAsset(const std::string& json,
-                              UiLocalizationAsset& outAsset,
+bool parseUiLocalizationAsset(const std::string&            json,
+                              UiLocalizationAsset&          outAsset,
                               UiSerializedValidationResult* outValidation)
 {
     UiSerializedValidationResult validation;
-    GtsJsonValue root;
-    std::string parseError;
+    GtsJsonValue                 root;
+    std::string                  parseError;
     if (!GtsJsonParser::parse(json, root, &parseError))
     {
         validation.error("$", parseError.empty() ? "localization asset JSON parse failed" : parseError);
@@ -200,10 +177,10 @@ bool parseUiLocalizationAsset(const std::string& json,
 
     UiLocalizationAsset asset;
     asset.schemaVersion = root.findInt32("schema").value_or(UI_LOCALIZATION_SCHEMA_VERSION);
-    asset.asset = UiAssetReference{UiAssetType::Localization, root.findString("id").value_or("")};
-    asset.packageId = root.findString("package").value_or("");
-    asset.namespaceId = root.findString("namespace").value_or("");
-    asset.locale = parseUiLocaleId(root.findString("locale").value_or(""));
+    asset.asset         = UiAssetReference{UiAssetType::Localization, root.findString("id").value_or("")};
+    asset.packageId     = root.findString("package").value_or("");
+    asset.namespaceId   = root.findString("namespace").value_or("");
+    asset.locale        = parseUiLocaleId(root.findString("locale").value_or(""));
 
     const std::string sourceLocale = root.findString("sourceLocale").value_or("");
     if (!sourceLocale.empty())
@@ -236,8 +213,8 @@ bool parseUiLocalizationAsset(const std::string& json,
             }
             else if (value.isObject())
             {
-                entry.text = value.findString("text").value_or("");
-                entry.context = value.findString("context").value_or("");
+                entry.text           = value.findString("text").value_or("");
+                entry.context        = value.findString("context").value_or("");
                 entry.translatorNote = value.findString("note").value_or("");
             }
             else
@@ -250,11 +227,9 @@ bool parseUiLocalizationAsset(const std::string& json,
         }
     }
 
-    UiLocalizationRuntime runtime;
+    UiLocalizationRuntime        runtime;
     UiSerializedValidationResult assetValidation = runtime.validateCatalog(asset);
-    validation.issues.insert(validation.issues.end(),
-                             assetValidation.issues.begin(),
-                             assetValidation.issues.end());
+    validation.issues.insert(validation.issues.end(), assetValidation.issues.begin(), assetValidation.issues.end());
 
     if (outValidation != nullptr)
         *outValidation = validation;
@@ -290,7 +265,7 @@ std::string serializeUiLocalizationAsset(const UiLocalizationAsset& asset)
     for (const std::string& key : keys)
     {
         const UiLocalizationEntry& entry = asset.entries.at(key);
-        GtsJsonValue::Object entryObject;
+        GtsJsonValue::Object       entryObject;
         entryObject.emplace_back("text", GtsJsonValue(entry.text));
         if (!entry.context.empty())
             entryObject.emplace_back("context", GtsJsonValue(entry.context));
@@ -302,8 +277,7 @@ std::string serializeUiLocalizationAsset(const UiLocalizationAsset& asset)
     return GtsJsonParser::serialize(GtsJsonValue::Object(std::move(root)));
 }
 
-bool UiLocalizationRuntime::registerCatalog(const UiLocalizationAsset& asset,
-                                            UiSerializedValidationResult* validation)
+bool UiLocalizationRuntime::registerCatalog(const UiLocalizationAsset& asset, UiSerializedValidationResult* validation)
 {
     UiSerializedValidationResult localValidation = validateCatalog(asset);
     if (validation != nullptr)
@@ -312,14 +286,14 @@ bool UiLocalizationRuntime::registerCatalog(const UiLocalizationAsset& asset,
         return false;
 
     CatalogRecord record;
-    record.asset = asset;
+    record.asset        = asset;
     record.asset.locale = parseUiLocaleId(record.asset.locale.tag);
     if (record.asset.sourceLocale)
         record.asset.sourceLocale = parseUiLocaleId(record.asset.sourceLocale->tag);
     if (record.asset.fallbackLocale)
         record.asset.fallbackLocale = parseUiLocaleId(record.asset.fallbackLocale->tag);
-    record.order = nextOrder++;
-    catalogs[catalogKey(record.asset)] = std::move(record);
+    record.order                             = nextOrder++;
+    catalogs[uiAssetKey(record.asset.asset)] = std::move(record);
     return true;
 }
 
@@ -357,51 +331,50 @@ void UiLocalizationRuntime::setDefaultLocale(std::string_view locale)
     setDefaultLocale(parseUiLocaleId(locale));
 }
 
-UiLocalizedString UiLocalizationRuntime::resolve(const UiLocalizedTextRef& ref,
-                                                 const UiLocalizationScope& scope) const
+UiLocalizedString UiLocalizationRuntime::resolve(const UiLocalizedTextRef& ref, const UiLocalizationScope& scope) const
 {
     UiLocalizedString result;
-    result.key = ref.key;
+    result.key    = ref.key;
     result.locale = activeLocale;
 
     if (ref.key.key.empty())
     {
-        result.text = ref.fallbackText.empty() ? "!!" : ref.fallbackText;
+        result.text               = ref.fallbackText.empty() ? "!!" : ref.fallbackText;
         result.usedInlineFallback = !ref.fallbackText.empty();
-        result.missing = true;
-        result.diagnostic = "localization key is empty";
+        result.missing            = true;
+        result.diagnostic         = "localization key is empty";
         addDiagnostic(ref.key, scope, result.diagnostic);
         return result;
     }
 
     const std::vector<LookupCandidate> candidates = lookupCandidates(ref.key, scope);
-    const std::vector<UiLocaleId> locales = fallbackLocales(candidates);
+    const std::vector<UiLocaleId>      locales    = fallbackLocales(candidates);
     for (const UiLocaleId& localeCandidate : locales)
     {
         for (const LookupCandidate& candidate : candidates)
         {
-            UiLocalizationEntry entry;
+            UiLocalizationEntry  entry;
             const CatalogRecord* catalog = findEntry(candidate, localeCandidate, entry);
             if (catalog == nullptr)
                 continue;
 
-            result.text = entry.text;
-            result.locale = localeCandidate;
-            result.asset = catalog->asset.asset;
-            result.key.packageId = candidate.packageId;
-            result.key.namespaceId = candidate.namespaceId;
-            result.key.key = candidate.key;
-            result.found = true;
+            result.text               = entry.text;
+            result.locale             = localeCandidate;
+            result.asset              = catalog->asset.asset;
+            result.key.packageId      = candidate.packageId;
+            result.key.namespaceId    = candidate.namespaceId;
+            result.key.key            = candidate.key;
+            result.found              = true;
             result.usedFallbackLocale = localeCandidate != activeLocale;
             return result;
         }
     }
 
-    result.missing = true;
+    result.missing    = true;
     result.diagnostic = "missing localization key '" + ref.key.key + "' for locale '" + activeLocale.tag + "'";
     if (!ref.fallbackText.empty())
     {
-        result.text = ref.fallbackText;
+        result.text               = ref.fallbackText;
         result.usedInlineFallback = true;
     }
     else
@@ -412,12 +385,12 @@ UiLocalizedString UiLocalizationRuntime::resolve(const UiLocalizedTextRef& ref,
     return result;
 }
 
-UiLocalizedString UiLocalizationRuntime::resolveKey(const std::string& key,
+UiLocalizedString UiLocalizationRuntime::resolveKey(const std::string&         key,
                                                     const UiLocalizationScope& scope,
-                                                    const std::string& fallbackText) const
+                                                    const std::string&         fallbackText) const
 {
     UiLocalizedTextRef ref;
-    ref.key.key = key;
+    ref.key.key      = key;
     ref.fallbackText = fallbackText;
     return resolve(ref, scope);
 }
@@ -482,8 +455,7 @@ std::vector<UiLocalizationDiagnostic> UiLocalizationRuntime::drainDiagnostics() 
 }
 
 std::vector<UiLocalizationRuntime::LookupCandidate>
-UiLocalizationRuntime::lookupCandidates(const UiLocalizationKey& key,
-                                        const UiLocalizationScope& scope) const
+UiLocalizationRuntime::lookupCandidates(const UiLocalizationKey& key, const UiLocalizationScope& scope) const
 {
     std::vector<LookupCandidate> candidates;
     if (key.key.empty())
@@ -491,24 +463,23 @@ UiLocalizationRuntime::lookupCandidates(const UiLocalizationKey& key,
 
     if (!key.packageId.empty() || !key.namespaceId.empty())
     {
-        appendCandidate(candidates,
-                        LookupCandidate{key.packageId.empty() ? scope.packageId : key.packageId,
-                                        key.namespaceId.empty() ? scope.namespaceId : key.namespaceId,
-                                        key.key});
+        appendLookupCandidate(candidates,
+                              LookupCandidate{key.packageId.empty() ? scope.packageId : key.packageId,
+                                              key.namespaceId.empty() ? scope.namespaceId : key.namespaceId,
+                                              key.key});
         return candidates;
     }
 
     appendKnownNamespaceCandidates(key.key, candidates);
 
     if (!scope.packageId.empty() || !scope.namespaceId.empty())
-        appendCandidate(candidates, LookupCandidate{scope.packageId, scope.namespaceId, key.key});
+        appendLookupCandidate(candidates, LookupCandidate{scope.packageId, scope.namespaceId, key.key});
 
-    appendCandidate(candidates, LookupCandidate{{}, {}, key.key});
+    appendLookupCandidate(candidates, LookupCandidate{{}, {}, key.key});
     return candidates;
 }
 
-std::vector<UiLocaleId>
-UiLocalizationRuntime::fallbackLocales(const std::vector<LookupCandidate>& candidates) const
+std::vector<UiLocaleId> UiLocalizationRuntime::fallbackLocales(const std::vector<LookupCandidate>& candidates) const
 {
     std::vector<UiLocaleId> result;
     appendLocaleWithParents(result, activeLocale);
@@ -550,12 +521,11 @@ UiLocalizationRuntime::fallbackLocales(const std::vector<LookupCandidate>& candi
     return result;
 }
 
-const UiLocalizationRuntime::CatalogRecord*
-UiLocalizationRuntime::findEntry(const LookupCandidate& candidate,
-                                 const UiLocaleId& locale,
-                                 UiLocalizationEntry& outEntry) const
+const UiLocalizationRuntime::CatalogRecord* UiLocalizationRuntime::findEntry(const LookupCandidate& candidate,
+                                                                             const UiLocaleId&      locale,
+                                                                             UiLocalizationEntry&   outEntry) const
 {
-    const CatalogRecord* best = nullptr;
+    const CatalogRecord*       best      = nullptr;
     const UiLocalizationEntry* bestEntry = nullptr;
     for (const auto& [_, record] : catalogs)
     {
@@ -569,7 +539,7 @@ UiLocalizationRuntime::findEntry(const LookupCandidate& candidate,
 
         if (best == nullptr || record.order > best->order)
         {
-            best = &record;
+            best      = &record;
             bestEntry = &entryIt->second;
         }
     }
@@ -580,7 +550,7 @@ UiLocalizationRuntime::findEntry(const LookupCandidate& candidate,
 }
 
 bool UiLocalizationRuntime::catalogMatchesCandidate(const UiLocalizationAsset& asset,
-                                                    const LookupCandidate& candidate) const
+                                                    const LookupCandidate&     candidate) const
 {
     if (!candidate.packageId.empty() && asset.packageId != candidate.packageId)
         return false;
@@ -589,9 +559,8 @@ bool UiLocalizationRuntime::catalogMatchesCandidate(const UiLocalizationAsset& a
     return true;
 }
 
-void UiLocalizationRuntime::appendKnownNamespaceCandidates(
-    const std::string& key,
-    std::vector<LookupCandidate>& candidates) const
+void UiLocalizationRuntime::appendKnownNamespaceCandidates(const std::string&            key,
+                                                           std::vector<LookupCandidate>& candidates) const
 {
     struct KnownNamespace
     {
@@ -603,13 +572,13 @@ void UiLocalizationRuntime::appendKnownNamespaceCandidates(
     for (const auto& [_, record] : catalogs)
     {
         const KnownNamespace known{record.asset.packageId, record.asset.namespaceId};
-        const auto it = std::find_if(namespaces.begin(),
-                                     namespaces.end(),
-                                     [&known](const KnownNamespace& existing)
-                                     {
-                                         return existing.packageId == known.packageId &&
-                                                existing.namespaceId == known.namespaceId;
-                                     });
+        const auto           it =
+            std::find_if(namespaces.begin(),
+                         namespaces.end(),
+                         [&known](const KnownNamespace& existing)
+                         {
+                             return existing.packageId == known.packageId && existing.namespaceId == known.namespaceId;
+                         });
         if (it == namespaces.end())
             namespaces.push_back(known);
     }
@@ -626,25 +595,64 @@ void UiLocalizationRuntime::appendKnownNamespaceCandidates(
     for (const KnownNamespace& known : namespaces)
     {
         const std::string prefix = known.namespaceId + ".";
-        if (!known.namespaceId.empty() && key.size() > prefix.size() &&
-            key.substr(0, prefix.size()) == prefix)
+        if (!known.namespaceId.empty() && key.size() > prefix.size() && key.substr(0, prefix.size()) == prefix)
         {
-            appendCandidate(candidates,
-                            LookupCandidate{known.packageId,
-                                            known.namespaceId,
-                                            key.substr(prefix.size())});
+            appendLookupCandidate(candidates,
+                                  LookupCandidate{known.packageId, known.namespaceId, key.substr(prefix.size())});
         }
     }
 }
 
-void UiLocalizationRuntime::addDiagnostic(const UiLocalizationKey& key,
+void UiLocalizationRuntime::addDiagnostic(const UiLocalizationKey&   key,
                                           const UiLocalizationScope& scope,
-                                          std::string message) const
+                                          std::string                message) const
 {
     UiLocalizationDiagnostic diagnostic;
-    diagnostic.key = key;
-    diagnostic.scope = scope;
-    diagnostic.locale = activeLocale;
+    diagnostic.key     = key;
+    diagnostic.scope   = scope;
+    diagnostic.locale  = activeLocale;
     diagnostic.message = std::move(message);
     lastDiagnostics.push_back(std::move(diagnostic));
+}
+
+bool UiLocaleId::empty() const
+{
+    return tag.empty();
+}
+
+bool UiLocalizationKey::empty() const
+{
+    return key.empty();
+}
+
+UiLocaleId UiLocalizationRuntime::locale() const
+{
+    return activeLocale;
+}
+
+UiLocaleId UiLocalizationRuntime::defaultLocale() const
+{
+    return fallbackLocale;
+}
+
+const std::vector<UiLocalizationDiagnostic>& UiLocalizationRuntime::diagnostics() const
+{
+    return lastDiagnostics;
+}
+
+void UiLocalizationRuntime::appendLookupCandidate(std::vector<LookupCandidate>& candidates, LookupCandidate candidate)
+{
+    if (candidate.key.empty())
+        return;
+
+    const auto it = std::find_if(candidates.begin(),
+                                 candidates.end(),
+                                 [&candidate](const LookupCandidate& existing)
+                                 {
+                                     return existing.packageId == candidate.packageId &&
+                                            existing.namespaceId == candidate.namespaceId &&
+                                            existing.key == candidate.key;
+                                 });
+    if (it == candidates.end())
+        candidates.push_back(std::move(candidate));
 }

@@ -464,7 +464,11 @@ request typed operations through the public contracts. `LightingFrameData.h`
 retains owned frame values; extraction and environment preparation use private
 compiled calculations. The remaining backend/window interfaces use paired
 `.h`/`.cpp` files in place of their former `.hpp` implementations.
-`BitmapFontLoader.h` accepts the narrow `IUiResourceProvider` acquisition contract.
+`BitmapFontLoader::load` requires an `IUiResourceProvider&`; grid construction and
+font metrics are compiled in `gravitas_rendering`. Grid metrics normalize to cell
+height. `GlyphLayoutEngine::buildWorldTextGeometry` replaces `build` for world text;
+UI measurement and drawing retain byte-based glyph lookup, wrapping, alignment
+and clipping. Font-file writes report close failures as well as write failures.
 
 GLFW owns its native window through an exclusive pointer with a destroy/terminate
 deleter; successful window creation is also cleaned up if later constructor work
@@ -741,6 +745,22 @@ layout: Stack, Grid, Dock, Scroll, Constraint, Aspect and Overlay. Handle retain
 capture, focus, navigation, modal routing and drag/drop mechanics. Raw nodes and
 coordinate layouts are lower-level bridges for specialized visuals/projection,
 not the default screen-authoring model.
+
+Renderer-side compositions, widgets, panel-skin bridges, draw buffers and glyph
+layout use paired `.h`/`.cpp` implementations in `gravitas_rendering`. Include
+`UiSystem.h` directly when calling system operations; `UiWidget.h` forward-declares
+the system. System implementation files separate surface/node ownership, input,
+composition/assets, services and rendering. Visual resolution, clipping helpers
+and JSON helpers are private renderer details; `UiRenderResolver.h` is no longer
+a consumer header. Localization lookup candidates are private runtime state.
+
+`UiSystem` borrows its optional resource provider for its own lifetime. Bound font
+pointers must outlive their retained nodes, and a tracked asset consumer's optional
+binding resolver must outlive that consumer. `clear()` releases compositions,
+surfaces and consumers while retaining registered widget assets, packages and
+localization catalogs. Reloads preserve existing validation, dependency and
+consumer-rebuild order; localization preserves namespace and locale fallback
+precedence. Serialized UI and widget-asset saves also report close failures.
 
 `gravitas_ui` owns the compiled CPU document, surface and interaction services.
 Ordinary value operations, context access and default input installation are also

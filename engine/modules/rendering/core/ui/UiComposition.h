@@ -10,21 +10,21 @@ class UiSystem;
 
 struct UiCompositionContext
 {
-    UiSystem& ui;
-    UiDocument& document;
+    UiSystem&            ui;
+    UiDocument&          document;
     IUiResourceProvider* resources = nullptr;
-    UiSurfaceId surface = UI_DEFAULT_SURFACE;
-    UiMountId mount = UI_INVALID_MOUNT;
-    UiHandle root = UI_INVALID_HANDLE;
+    UiSurfaceId          surface   = UI_DEFAULT_SURFACE;
+    UiMountId            mount     = UI_INVALID_MOUNT;
+    UiHandle             root      = UI_INVALID_HANDLE;
 };
 
 class UiComposition
 {
-public:
-    virtual ~UiComposition() = default;
+    public:
+    virtual ~UiComposition();
 
     virtual void build(UiCompositionContext& context) = 0;
-    virtual void update(UiCompositionContext& context) {}
-    virtual void onEvent(UiCompositionContext& context, UiEvent& event) {}
-    virtual void destroy(UiCompositionContext& context) {}
+    virtual void update(UiCompositionContext& context);
+    virtual void onEvent(UiCompositionContext& context, UiEvent& event);
+    virtual void destroy(UiCompositionContext& context);
 };

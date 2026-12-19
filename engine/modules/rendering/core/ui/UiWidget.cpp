@@ -1,0 +1,709 @@
+#include "UiWidget.h"
+
+#include <algorithm>
+#include <utility>
+#include <variant>
+
+#include "UiNode.h"
+#include "UiSystem.h"
+
+namespace gts::ui
+{
+    UiLayoutSpec fillLayout()
+    {
+        UiLayoutSpec layout;
+        layout.positionMode = UiPositionMode::Anchored;
+        layout.widthMode    = UiSizeMode::FromAnchors;
+        layout.heightMode   = UiSizeMode::FromAnchors;
+        layout.anchorMin    = {0.0f, 0.0f};
+        layout.anchorMax    = {1.0f, 1.0f};
+        return layout;
+    }
+
+    bool eventTargetsHandle(const UiEvent& event, UiHandle handle)
+    {
+        if (handle == UI_INVALID_HANDLE)
+            return false;
+        if (event.target == handle)
+            return true;
+
+        return std::find(event.targetPath.begin(), event.targetPath.end(), handle) != event.targetPath.end();
+    }
+
+    void setWidgetState(UiWidgetContext& context, UiHandle handle, bool visible, bool enabled, bool interactable)
+    {
+        UiStateFlags state;
+        if (const UiNode* node = context.ui.findNode(context.surface, handle))
+            state = node->state;
+
+        state.visible      = visible;
+        state.enabled      = enabled;
+        state.interactable = interactable;
+        if (!visible || !enabled)
+        {
+            state.hovered = false;
+            state.focused = false;
+            state.pressed = false;
+        }
+
+        context.ui.setState(context.surface, handle, state);
+    }
+
+    UiWidgetContext::UiWidgetContext(UiSystem& inUi)
+        : ui(inUi), document(inUi.getDocument()), surface(inUi.getDefaultSurface()), compositionRoot(inUi.getRoot())
+    {
+    }
+
+    UiWidgetContext::UiWidgetContext(UiCompositionContext& context)
+        : ui(context.ui), document(context.document), resources(context.resources), surface(context.surface),
+          mount(context.mount), compositionRoot(context.root)
+    {
+    }
+
+    void UiLabelWidget::build(UiWidgetContext& context, UiHandle parent, const UiLabelDesc& desc)
+    {
+        rootHandle = context.ui.createNode(context.surface, UiNodeType::Text, parent);
+        context.ui.setLayout(context.surface, rootHandle, desc.layout);
+        setWidgetState(context, rootHandle, desc.visible, false, false);
+        {
+            UiTextData payload;
+            payload.text            = desc.text;
+            payload.wrapMode        = desc.wrapMode;
+            payload.horizontalAlign = desc.horizontalAlign;
+            payload.verticalAlign   = desc.verticalAlign;
+            payload.maxLines        = desc.maxLines;
+            if (desc.color)
+                payload.color = *desc.color;
+            if (desc.scale)
+                payload.scale = *desc.scale;
+            if (desc.lineHeight)
+                payload.lineHeight = *desc.lineHeight;
+            if (desc.letterSpacing)
+                payload.letterSpacing = *desc.letterSpacing;
+            context.ui.setPayload(context.surface, rootHandle, payload);
+
+            if (!desc.styleClass.empty())
+                context.ui.setStyleClass(context.surface, rootHandle, desc.styleClass);
+        }
+        setText(context, desc.text);
+        if (desc.font != nullptr)
+            context.ui.setTextFont(context.surface, rootHandle, desc.font);
+        {
+            if (rootHandle == UI_INVALID_HANDLE || desc.accessibilityHidden)
+                return;
+
+            UiSemanticDesc semantic;
+            semantic.role        = desc.semanticRole;
+            semantic.name        = desc.accessibilityName;
+            semantic.description = desc.accessibilityDescription;
+            semantic.hint        = desc.accessibilityHint;
+            semantic.value       = desc.text;
+            semantic.liveRegion  = desc.liveRegion;
+            semantic.ownerMount  = context.mount;
+            context.ui.setSemantics(context.surface, rootHandle, semantic);
+        }
+    }
+
+    void UiLabelWidget::setText(UiWidgetContext& context, const std::string& text)
+    {
+        if (rootHandle == UI_INVALID_HANDLE)
+            return;
+
+        UiTextData    payload;
+        const UiNode* node = context.ui.findNode(context.surface, rootHandle);
+        if (node != nullptr && node->type == UiNodeType::Text)
+            payload = std::get<UiTextData>(node->payload);
+        payload.text = text;
+        context.ui.setPayload(context.surface, rootHandle, payload);
+        if (UiAccessibilityManager* accessibility = context.ui.accessibilityManager(context.surface))
+        {
+            accessibility->applyBindingValue(
+                context.document, rootHandle, UiBindableProperty::Text, UiBindingValue{text});
+        }
+    }
+
+    UiBindingId UiLabelWidget::bindText(UiWidgetContext& context, UiBindingSource source, UiBindingFormatter formatter)
+    {
+        UiBindingDesc desc;
+        desc.target              = rootHandle;
+        desc.property            = UiBindableProperty::Text;
+        desc.source              = std::move(source);
+        desc.formatter           = std::move(formatter);
+        desc.ownerMount          = context.mount;
+        desc.accessibilityTarget = rootHandle;
+        return context.ui.bind(context.surface, desc);
+    }
+
+    UiBindingId UiLabelWidget::bindVisible(UiWidgetContext& context, UiBindingSource source)
+    {
+        UiBindingDesc desc;
+        desc.target     = rootHandle;
+        desc.property   = UiBindableProperty::Visible;
+        desc.source     = std::move(source);
+        desc.ownerMount = context.mount;
+        return context.ui.bind(context.surface, desc);
+    }
+
+    void UiLabelWidget::setVisible(UiWidgetContext& context, bool visible)
+    {
+        setWidgetState(context, rootHandle, visible, false, false);
+    }
+
+    void UiPanelWidget::build(UiWidgetContext& context, UiHandle parent, const UiPanelDesc& desc)
+    {
+        enabled      = desc.enabled;
+        interactable = desc.interactable;
+        rootHandle   = context.ui.createNode(context.surface, UiNodeType::Rect, parent);
+        context.ui.setLayout(context.surface, rootHandle, desc.layout);
+        setWidgetState(context, rootHandle, desc.visible, desc.enabled, desc.interactable);
+        if (!desc.styleClass.empty())
+            context.ui.setStyleClass(context.surface, rootHandle, desc.styleClass);
+        context.ui.setPayload(context.surface, rootHandle, UiRectData{});
+        if (desc.exposeSemantics)
+        {
+            UiSemanticDesc semantic;
+            semantic.role        = desc.semanticRole;
+            semantic.name        = desc.accessibilityName;
+            semantic.description = desc.accessibilityDescription;
+            semantic.hint        = desc.accessibilityHint;
+            semantic.liveRegion  = desc.liveRegion;
+            semantic.ownerMount  = context.mount;
+            context.ui.setSemantics(context.surface, rootHandle, semantic);
+        }
+        if (desc.dragSource)
+            context.ui.registerDragSource(context.surface, rootHandle, *desc.dragSource);
+        if (desc.dropTarget)
+            context.ui.registerDropTarget(context.surface, rootHandle, *desc.dropTarget);
+
+        contentHandle              = context.ui.createNode(context.surface, UiNodeType::Container, rootHandle);
+        UiLayoutSpec contentLayout = fillLayout();
+        {
+            UiThickness    padding = desc.padding;
+            const UiTheme* theme   = context.ui.theme(context.surface);
+
+            if (theme != nullptr && !desc.styleClass.empty())
+            {
+                UiComputedStyle style;
+                if (theme->resolveStyle(desc.styleClass, UiStyleState::Normal, style))
+                {
+                    if (style.hasPadding)
+                        padding = style.padding;
+                    else if (style.hasSkin)
+                        padding = style.skin.contentPadding;
+                }
+            }
+
+            if (!desc.uniformPaddingMetric.empty())
+            {
+                const float value = theme == nullptr ? 0.0f : theme->metricOr(desc.uniformPaddingMetric, 0.0f);
+                padding           = {value, value, value, value};
+            }
+
+            contentLayout.padding = padding;
+        }
+        context.ui.setLayout(context.surface, contentHandle, contentLayout);
+        setWidgetState(context, contentHandle, desc.visible, desc.enabled, false);
+    }
+
+    UiHandle UiPanelWidget::content() const
+    {
+        return contentHandle;
+    }
+
+    void UiPanelWidget::setVisible(UiWidgetContext& context, bool visible)
+    {
+        setWidgetState(context, rootHandle, visible, visible && enabled, interactable && visible && enabled);
+        setWidgetState(context, contentHandle, visible, visible && enabled, false);
+    }
+
+    UiBindingId UiPanelWidget::bindVisible(UiWidgetContext& context, UiBindingSource source)
+    {
+        UiBindingDesc desc;
+        desc.target     = rootHandle;
+        desc.property   = UiBindableProperty::Visible;
+        desc.source     = std::move(source);
+        desc.ownerMount = context.mount;
+        return context.ui.bind(context.surface, desc);
+    }
+
+    void UiPanelWidget::destroy(UiWidgetContext& context)
+    {
+        context.ui.unregisterDragSource(context.surface, rootHandle);
+        context.ui.unregisterDropTarget(context.surface, rootHandle);
+        UiWidget::destroy(context);
+        contentHandle = UI_INVALID_HANDLE;
+    }
+
+    void UiButtonWidget::build(UiWidgetContext& context, UiHandle parent, const UiButtonDesc& desc)
+    {
+        buttonDesc     = desc;
+        pressed        = false;
+        lastStyleState = desc.enabled ? UiStyleState::Normal : UiStyleState::Disabled;
+
+        rootHandle = context.ui.createNode(context.surface, UiNodeType::Rect, parent);
+        context.ui.setLayout(context.surface, rootHandle, desc.layout);
+        setWidgetState(context, rootHandle, desc.visible, desc.enabled, desc.enabled);
+        if (!desc.styleClass.empty())
+            context.ui.setStyleClass(context.surface, rootHandle, desc.styleClass);
+        context.ui.setPayload(context.surface, rootHandle, UiRectData{});
+        if (buttonDesc.focusable && rootHandle != UI_INVALID_HANDLE)
+        {
+
+            UiNavigationNodeDesc navigation;
+            navigation.role             = buttonDesc.navigationRole;
+            navigation.group            = buttonDesc.navigationGroup;
+            navigation.tabIndex         = buttonDesc.tabIndex;
+            navigation.wrapNavigation   = buttonDesc.wrapNavigation;
+            navigation.activateOnSubmit = true;
+            context.ui.registerNavigationNode(context.surface, rootHandle, navigation);
+        }
+        if (desc.dragSource)
+            context.ui.registerDragSource(context.surface, rootHandle, *desc.dragSource);
+        if (desc.dropTarget)
+            context.ui.registerDropTarget(context.surface, rootHandle, *desc.dropTarget);
+
+        labelHandle = context.ui.createNode(context.surface, UiNodeType::Text, rootHandle);
+        context.ui.setLayout(context.surface, labelHandle, desc.labelLayout);
+        setWidgetState(context, labelHandle, desc.visible, false, false);
+        if (!desc.labelStyleClass.empty())
+            context.ui.setStyleClass(context.surface, labelHandle, desc.labelStyleClass);
+        if (desc.font != nullptr)
+            context.ui.setTextFont(context.surface, labelHandle, desc.font);
+
+        applyText(context);
+        if (rootHandle != UI_INVALID_HANDLE)
+        {
+
+            UiSemanticDesc semantic;
+            semantic.role        = buttonDesc.semanticRole;
+            semantic.name        = buttonDesc.accessibilityName;
+            semantic.description = buttonDesc.accessibilityDescription;
+            semantic.hint        = buttonDesc.accessibilityHint;
+            semantic.value       = buttonDesc.text;
+            semantic.liveRegion  = buttonDesc.liveRegion;
+            semantic.ownerMount  = context.mount;
+            if (labelHandle != UI_INVALID_HANDLE)
+                semantic.relationships.labelledBy.push_back(labelHandle);
+            context.ui.setSemantics(context.surface, rootHandle, semantic);
+        }
+        applyPanelStateSkin(context);
+    }
+
+    UiHandle UiButtonWidget::label() const
+    {
+        return labelHandle;
+    }
+
+    void UiButtonWidget::setText(UiWidgetContext& context, const std::string& text)
+    {
+        buttonDesc.text = text;
+        applyText(context);
+        if (UiAccessibilityManager* accessibility = context.ui.accessibilityManager(context.surface))
+        {
+            accessibility->applyBindingValue(
+                context.document, rootHandle, UiBindableProperty::Text, UiBindingValue{text});
+        }
+    }
+
+    UiBindingId UiButtonWidget::bindText(UiWidgetContext& context, UiBindingSource source, UiBindingFormatter formatter)
+    {
+        UiBindingDesc desc;
+        desc.target              = labelHandle;
+        desc.property            = UiBindableProperty::Text;
+        desc.source              = std::move(source);
+        desc.formatter           = std::move(formatter);
+        desc.ownerMount          = context.mount;
+        desc.accessibilityTarget = rootHandle;
+        return context.ui.bind(context.surface, desc);
+    }
+
+    void UiButtonWidget::setEnabled(UiWidgetContext& context, bool enabled)
+    {
+        buttonDesc.enabled = enabled;
+        setWidgetState(context, rootHandle, buttonDesc.visible, enabled, enabled);
+        setWidgetState(context, labelHandle, buttonDesc.visible, false, false);
+        applyPanelStateSkin(context);
+        applyStateAnimation(context);
+    }
+
+    UiBindingId UiButtonWidget::bindEnabled(UiWidgetContext& context, UiBindingSource source)
+    {
+        UiBindingDesc desc;
+        desc.target     = rootHandle;
+        desc.property   = UiBindableProperty::Enabled;
+        desc.source     = std::move(source);
+        desc.ownerMount = context.mount;
+        return context.ui.bind(context.surface, desc);
+    }
+
+    void UiButtonWidget::setVisible(UiWidgetContext& context, bool visible)
+    {
+        buttonDesc.visible = visible;
+        setWidgetState(context, rootHandle, visible, visible && buttonDesc.enabled, visible && buttonDesc.enabled);
+        setWidgetState(context, labelHandle, visible, false, false);
+        applyPanelStateSkin(context);
+        applyStateAnimation(context);
+    }
+
+    UiBindingId UiButtonWidget::bindVisible(UiWidgetContext& context, UiBindingSource source)
+    {
+        UiBindingDesc desc;
+        desc.target     = rootHandle;
+        desc.property   = UiBindableProperty::Visible;
+        desc.source     = std::move(source);
+        desc.ownerMount = context.mount;
+        return context.ui.bind(context.surface, desc);
+    }
+
+    bool UiButtonWidget::consumePressed()
+    {
+        const bool result = pressed;
+        pressed           = false;
+        return result;
+    }
+
+    void UiButtonWidget::onEvent(UiWidgetContext& context, UiEvent& event)
+    {
+        if (rootHandle == UI_INVALID_HANDLE || !eventTargetsHandle(event, rootHandle))
+            return;
+
+        if (event.type == UiEventType::PointerEnter || event.type == UiEventType::PointerLeave ||
+            event.type == UiEventType::PointerDown || event.type == UiEventType::PointerUp ||
+            event.type == UiEventType::FocusGained || event.type == UiEventType::FocusLost ||
+            event.type == UiEventType::NavigationFocus || event.type == UiEventType::NavigationBlur)
+        {
+            applyPanelStateSkin(context);
+            applyStateAnimation(context);
+        }
+
+        if (event.phase != UiEventPhase::Target ||
+            (event.type != UiEventType::PointerClick && event.type != UiEventType::NavigationSubmit))
+        {
+            return;
+        }
+
+        const UiNode* node = context.ui.findNode(context.surface, rootHandle);
+        if (node == nullptr || !node->state.visible || !node->state.enabled)
+            return;
+
+        pressed = true;
+        if (buttonDesc.onPressed)
+            buttonDesc.onPressed();
+        context.ui.announceAccessibility(context.surface,
+                                         rootHandle,
+                                         UiAccessibilityAnnouncementKind::Action,
+                                         buttonDesc.accessibilityName.empty() ? buttonDesc.text
+                                                                              : buttonDesc.accessibilityName);
+        applyPanelStateSkin(context);
+        applyStateAnimation(context);
+
+        if (buttonDesc.preventDefault)
+            event.preventDefault();
+        if (buttonDesc.consumeClick)
+            event.consume();
+    }
+
+    void UiButtonWidget::destroy(UiWidgetContext& context)
+    {
+        context.ui.unregisterNavigationNode(context.surface, rootHandle);
+        context.ui.unregisterDragSource(context.surface, rootHandle);
+        context.ui.unregisterDropTarget(context.surface, rootHandle);
+        UiWidget::destroy(context);
+        labelHandle = UI_INVALID_HANDLE;
+        pressed     = false;
+    }
+
+    void UiButtonWidget::applyText(UiWidgetContext& context)
+    {
+        if (labelHandle == UI_INVALID_HANDLE)
+            return;
+
+        UiTextData label;
+        label.text            = buttonDesc.text;
+        label.horizontalAlign = buttonDesc.horizontalAlign;
+        label.verticalAlign   = buttonDesc.verticalAlign;
+        label.wrapMode        = buttonDesc.wrapMode;
+        label.maxLines        = buttonDesc.maxLines;
+        if (buttonDesc.textColor)
+            label.color = *buttonDesc.textColor;
+        if (buttonDesc.textScale)
+            label.scale = *buttonDesc.textScale;
+        if (buttonDesc.lineHeight)
+            label.lineHeight = *buttonDesc.lineHeight;
+        if (buttonDesc.letterSpacing)
+            label.letterSpacing = *buttonDesc.letterSpacing;
+        context.ui.setPayload(context.surface, labelHandle, label);
+    }
+
+    void UiButtonWidget::applyPanelStateSkin(UiWidgetContext& context)
+    {
+        if (!buttonDesc.panelStateSkin || rootHandle == UI_INVALID_HANDLE)
+            return;
+
+        const UiNode* node = context.ui.findNode(context.surface, rootHandle);
+        if (node == nullptr)
+            return;
+
+        const UiPanelSkin& skin = resolvePanelSkin(*buttonDesc.panelStateSkin, node->state);
+        if (skin.type == UiPanelSkinType::SolidColor)
+            context.ui.setPayload(context.surface, rootHandle, UiRectData{skin.color});
+    }
+
+    void UiButtonWidget::applyStateAnimation(UiWidgetContext& context)
+    {
+        if (!buttonDesc.stateAnimation || rootHandle == UI_INVALID_HANDLE)
+            return;
+
+        const UiNode* node = context.ui.findNode(context.surface, rootHandle);
+        if (node == nullptr)
+            return;
+
+        UiStyleTransitionDesc transitionDesc = *buttonDesc.stateAnimation;
+        transitionDesc.fromState             = lastStyleState;
+        const UiStyleState targetState       = uiStyleStateFromFlags(node->state);
+        context.ui.transitionStyleState(context.surface, rootHandle, targetState, transitionDesc);
+        lastStyleState = targetState;
+    }
+
+    void UiImageWidget::build(UiWidgetContext& context, UiHandle parent, const UiImageDesc& desc)
+    {
+        rootHandle = context.ui.createNode(context.surface, UiNodeType::Image, parent);
+        context.ui.setLayout(context.surface, rootHandle, desc.layout);
+        setWidgetState(context, rootHandle, desc.visible, false, false);
+
+        UiImageData image;
+        image.imageAsset  = desc.imageAsset;
+        image.textureID   = desc.textureID;
+        image.tint        = desc.tint;
+        image.imageAspect = desc.imageAspect;
+        image.rotation    = desc.rotation;
+        context.ui.setPayload(context.surface, rootHandle, image);
+        if (!desc.decorative || !desc.accessibilityName.empty())
+        {
+            UiSemanticDesc semantic;
+            semantic.role        = UiSemanticRole::Image;
+            semantic.name        = desc.accessibilityName;
+            semantic.description = desc.accessibilityDescription;
+            semantic.value       = desc.imageAsset;
+            semantic.decorative  = desc.decorative && desc.accessibilityName.empty();
+            semantic.ownerMount  = context.mount;
+            context.ui.setSemantics(context.surface, rootHandle, semantic);
+        }
+    }
+
+    UiBindingId UiImageWidget::bindImageAsset(UiWidgetContext& context, UiBindingSource source)
+    {
+        UiBindingDesc desc;
+        desc.target     = rootHandle;
+        desc.property   = UiBindableProperty::ImageAsset;
+        desc.source     = std::move(source);
+        desc.ownerMount = context.mount;
+        return context.ui.bind(context.surface, desc);
+    }
+
+    void UiImageWidget::setVisible(UiWidgetContext& context, bool visible)
+    {
+        setWidgetState(context, rootHandle, visible, false, false);
+    }
+
+    UiBindingId UiImageWidget::bindTint(UiWidgetContext&                 context,
+                                        UiBindingSource                  source,
+                                        std::optional<UiAnimationTiming> animation)
+    {
+        UiBindingDesc desc;
+        desc.target     = rootHandle;
+        desc.property   = UiBindableProperty::ImageTint;
+        desc.source     = std::move(source);
+        desc.ownerMount = context.mount;
+        desc.animation  = animation;
+        return context.ui.bind(context.surface, desc);
+    }
+
+    void UiStackWidget::build(UiWidgetContext& context, UiHandle parent, const UiStackDesc& desc)
+    {
+        rootHandle                = context.ui.createNode(context.surface, UiNodeType::Container, parent);
+        UiLayoutSpec layout       = desc.layout;
+        layout.layoutMode         = UiLayoutMode::Stack;
+        layout.stackAxis          = desc.axis;
+        layout.mainAxisAlignment  = desc.mainAxisAlignment;
+        layout.crossAxisAlignment = desc.crossAxisAlignment;
+        layout.gap                = desc.gap;
+        if (!desc.gapMetric.empty())
+        {
+            const UiTheme* theme = context.ui.theme(context.surface);
+            if (theme != nullptr)
+                layout.gap = theme->metricOr(desc.gapMetric, desc.gap);
+        }
+        context.ui.setLayout(context.surface, rootHandle, layout);
+        setWidgetState(context, rootHandle, desc.visible, true, false);
+    }
+
+    void UiStackWidget::setVisible(UiWidgetContext& context, bool visible)
+    {
+        setWidgetState(context, rootHandle, visible, visible, false);
+    }
+
+    void UiSpacerWidget::build(UiWidgetContext& context, UiHandle parent, const UiSpacerDesc& desc)
+    {
+        rootHandle = context.ui.createNode(context.surface, UiNodeType::Container, parent);
+        context.ui.setLayout(context.surface, rootHandle, desc.layout);
+        setWidgetState(context, rootHandle, desc.visible, true, false);
+    }
+
+    void UiSpacerWidget::setVisible(UiWidgetContext& context, bool visible)
+    {
+        setWidgetState(context, rootHandle, visible, visible, false);
+    }
+
+    void UiSeparatorWidget::build(UiWidgetContext& context, UiHandle parent, const UiSeparatorDesc& desc)
+    {
+        rootHandle = context.ui.createNode(context.surface, UiNodeType::Rect, parent);
+        context.ui.setLayout(context.surface, rootHandle, desc.layout);
+        setWidgetState(context, rootHandle, desc.visible, false, false);
+        if (!desc.styleClass.empty())
+            context.ui.setStyleClass(context.surface, rootHandle, desc.styleClass);
+        context.ui.setPayload(context.surface, rootHandle, UiRectData{});
+    }
+
+    void UiSeparatorWidget::setVisible(UiWidgetContext& context, bool visible)
+    {
+        setWidgetState(context, rootHandle, visible, false, false);
+    }
+
+    void UiScrollViewWidget::build(UiWidgetContext& context, UiHandle parent, const UiScrollViewDesc& desc)
+    {
+        rootHandle           = context.ui.createNode(context.surface, UiNodeType::Container, parent);
+        UiLayoutSpec layout  = desc.layout;
+        layout.layoutMode    = UiLayoutMode::Scroll;
+        layout.clipMode      = UiClipMode::ClipChildren;
+        layout.contentOffset = desc.contentOffset;
+        context.ui.setLayout(context.surface, rootHandle, layout);
+        setWidgetState(context, rootHandle, desc.visible, true, false);
+    }
+
+    void UiScrollViewWidget::setVisible(UiWidgetContext& context, bool visible)
+    {
+        setWidgetState(context, rootHandle, visible, visible, false);
+    }
+
+    void UiScrollViewWidget::setContentOffset(UiWidgetContext& context, UiVec2 offset)
+    {
+        if (rootHandle == UI_INVALID_HANDLE)
+            return;
+
+        const UiNode* node = context.ui.findNode(context.surface, rootHandle);
+        if (node == nullptr)
+            return;
+
+        UiLayoutSpec layout  = node->layout;
+        layout.contentOffset = offset;
+        context.ui.setLayout(context.surface, rootHandle, layout);
+    }
+
+    void UiProgressBarWidget::build(UiWidgetContext& context, UiHandle parent, const UiProgressBarDesc& desc)
+    {
+        progressDesc = desc;
+        rootHandle   = context.ui.createNode(context.surface, UiNodeType::Rect, parent);
+        context.ui.setLayout(context.surface, rootHandle, desc.layout);
+        setWidgetState(context, rootHandle, desc.visible, false, false);
+        if (!desc.trackStyleClass.empty())
+            context.ui.setStyleClass(context.surface, rootHandle, desc.trackStyleClass);
+        context.ui.setPayload(context.surface, rootHandle, UiRectData{});
+
+        fillHandle = context.ui.createNode(context.surface, UiNodeType::Rect, rootHandle);
+        setWidgetState(context, fillHandle, desc.visible, false, false);
+        if (!desc.fillStyleClass.empty())
+            context.ui.setStyleClass(context.surface, fillHandle, desc.fillStyleClass);
+        context.ui.setPayload(context.surface, fillHandle, UiRectData{});
+        setValue(context, desc.value);
+        applySemantics(context);
+    }
+
+    UiHandle UiProgressBarWidget::fill() const
+    {
+        return fillHandle;
+    }
+
+    void UiProgressBarWidget::setVisible(UiWidgetContext& context, bool visible)
+    {
+        setWidgetState(context, rootHandle, visible, false, false);
+        setWidgetState(context, fillHandle, visible, false, false);
+    }
+
+    void UiProgressBarWidget::setValue(UiWidgetContext& context, float value)
+    {
+        progressDesc.value = std::clamp(value, 0.0f, 1.0f);
+
+        UiLayoutSpec fill = fillLayout();
+        fill.anchorMax    = {progressDesc.value, 1.0f};
+        context.ui.setLayout(context.surface, fillHandle, fill);
+        applySemantics(context);
+    }
+
+    UiBindingId UiProgressBarWidget::bindValue(UiWidgetContext&                 context,
+                                               UiBindingSource                  source,
+                                               std::optional<UiAnimationTiming> animation)
+    {
+        UiBindingDesc desc;
+        desc.target              = fillHandle;
+        desc.property            = UiBindableProperty::Progress;
+        desc.source              = std::move(source);
+        desc.ownerMount          = context.mount;
+        desc.animation           = animation;
+        desc.accessibilityTarget = rootHandle;
+        return context.ui.bind(context.surface, desc);
+    }
+
+    void UiProgressBarWidget::destroy(UiWidgetContext& context)
+    {
+        UiWidget::destroy(context);
+        fillHandle = UI_INVALID_HANDLE;
+    }
+
+    void UiProgressBarWidget::applySemantics(UiWidgetContext& context)
+    {
+        if (rootHandle == UI_INVALID_HANDLE)
+            return;
+
+        UiSemanticDesc semantic;
+        semantic.role        = UiSemanticRole::ProgressBar;
+        semantic.name        = progressDesc.accessibilityName;
+        semantic.description = progressDesc.accessibilityDescription;
+        semantic.hint        = progressDesc.accessibilityHint;
+        semantic.value       = std::to_string(progressDesc.value);
+        semantic.liveRegion  = progressDesc.liveRegion;
+        semantic.ownerMount  = context.mount;
+        semantic.hasRange    = true;
+        semantic.rangeMin    = 0.0f;
+        semantic.rangeMax    = 1.0f;
+        semantic.rangeValue  = progressDesc.value;
+        context.ui.setSemantics(context.surface, rootHandle, semantic);
+    }
+
+    UiWidget::~UiWidget() = default;
+
+    UiHandle UiWidget::root() const
+    {
+        return rootHandle;
+    }
+
+    bool UiWidget::valid() const
+    {
+        return rootHandle != UI_INVALID_HANDLE;
+    }
+
+    void UiWidget::destroy(UiWidgetContext& context)
+    {
+        if (rootHandle != UI_INVALID_HANDLE)
+            context.ui.removeNode(context.surface, rootHandle);
+        rootHandle = UI_INVALID_HANDLE;
+    }
+
+    void UiWidget::onEvent(UiWidgetContext& /*context*/, UiEvent& /*event*/) {}
+
+    bool UiWidget::contains(const UiEvent& event) const
+    {
+        return eventTargetsHandle(event, rootHandle);
+    }
+
+} // namespace gts::ui

@@ -70,7 +70,7 @@ public:
             {
                 std::vector<GtsStaticVertex> verts;
                 std::vector<uint32_t> indices;
-                GlyphLayoutEngine::build(wtc, *font, verts, indices);
+                GlyphLayoutEngine::buildWorldTextGeometry(wtc, *font, verts, indices);
 
                 if (verts.empty() || indices.empty())
                 {

@@ -117,3 +117,5 @@ target_link_libraries(gravitas_rendering PRIVATE gravitas_material_runtime_acces
 target_link_libraries(gravitas_rendering PRIVATE gravitas_rendering_request_completion)
 
 target_link_libraries(gravitas_rendering PRIVATE glfw gravitas_rendering_backend_access)
+
+target_include_directories(gravitas_rendering PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/core/ui/internal")

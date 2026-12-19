@@ -9,12 +9,6 @@
 
 namespace
 {
-    bool startsWith(const std::string& value, const char* prefix)
-    {
-        const std::string_view text(value);
-        const std::string_view start(prefix);
-        return text.size() >= start.size() && text.substr(0, start.size()) == start;
-    }
 
     void appendUnique(std::vector<UiAssetReference>& refs, const UiAssetReference& ref)
     {
@@ -65,39 +59,28 @@ namespace
         return refs;
     }
 
-    std::string readTextFile(const std::filesystem::path& path)
-    {
-        std::ifstream file(path);
-        if (!file)
-            return {};
-
-        std::ostringstream buffer;
-        buffer << file.rdbuf();
-        return buffer.str();
-    }
-
     bool containsReference(const std::vector<UiAssetReference>& refs, const UiAssetReference& ref)
     {
         return std::find(refs.begin(), refs.end(), ref) != refs.end();
     }
 
-    UiAssetReloadEvent makeReloadEvent(UiAssetReloadEventKind kind,
-                                       UiAssetReference asset = {},
-                                       std::string consumerId = {},
-                                       std::string message = {},
-                                       UiSerializedValidationResult validation = {},
-                                       uint64_t runtimeVersion = 0)
+    UiAssetReloadEvent makeReloadEvent(UiAssetReloadEventKind       kind,
+                                       UiAssetReference             asset          = {},
+                                       std::string                  consumerId     = {},
+                                       std::string                  message        = {},
+                                       UiSerializedValidationResult validation     = {},
+                                       uint64_t                     runtimeVersion = 0)
     {
         UiAssetReloadEvent event;
-        event.kind = kind;
-        event.asset = std::move(asset);
-        event.consumerId = std::move(consumerId);
-        event.message = std::move(message);
-        event.validation = std::move(validation);
+        event.kind           = kind;
+        event.asset          = std::move(asset);
+        event.consumerId     = std::move(consumerId);
+        event.message        = std::move(message);
+        event.validation     = std::move(validation);
         event.runtimeVersion = runtimeVersion;
         return event;
     }
-}
+} // namespace
 
 std::string uiAssetTypeName(UiAssetType type)
 {
@@ -123,72 +106,64 @@ std::string uiAssetKey(const UiAssetReference& reference)
 
 UiAssetReference uiAssetReferenceFromDependencyString(const std::string& dependency)
 {
-    if (startsWith(dependency, "theme:"))
+    if (dependency.starts_with("theme:"))
         return UiAssetReference{UiAssetType::Theme, dependency.substr(6)};
-    if (startsWith(dependency, "widget:"))
+    if (dependency.starts_with("widget:"))
         return UiAssetReference{UiAssetType::WidgetAsset, dependency.substr(7)};
-    if (startsWith(dependency, "ui:"))
+    if (dependency.starts_with("ui:"))
         return UiAssetReference{UiAssetType::SerializedUi, dependency.substr(3)};
-    if (startsWith(dependency, "locale:"))
+    if (dependency.starts_with("locale:"))
         return UiAssetReference{UiAssetType::Localization, dependency.substr(7)};
-    if (startsWith(dependency, "localization:"))
+    if (dependency.starts_with("localization:"))
         return UiAssetReference{UiAssetType::Localization, dependency.substr(13)};
     return UiAssetReference{UiAssetType::WidgetAsset, dependency};
 }
 
-std::string uiWidgetAssetConsumerId(const UiWidgetAssetInstanceDesc& desc,
-                                    UiSurfaceId surface,
-                                    UiMountId mount)
+std::string uiWidgetAssetConsumerId(const UiWidgetAssetInstanceDesc& desc, UiSurfaceId surface, UiMountId mount)
 {
-    return "widget:" + desc.assetId + ":surface=" + std::to_string(surface) +
-           ":mount=" + std::to_string(mount);
+    return "widget:" + desc.assetId + ":surface=" + std::to_string(surface) + ":mount=" + std::to_string(mount);
 }
 
-std::string uiSerializedAssetConsumerId(const UiSerializedAsset& asset,
-                                        UiSurfaceId surface,
-                                        UiMountId mount)
+std::string uiSerializedAssetConsumerId(const UiSerializedAsset& asset, UiSurfaceId surface, UiMountId mount)
 {
     const std::string assetId = asset.id.empty() ? "anonymous" : asset.id;
-    return "serialized:" + assetId + ":surface=" + std::to_string(surface) +
-           ":mount=" + std::to_string(mount);
+    return "serialized:" + assetId + ":surface=" + std::to_string(surface) + ":mount=" + std::to_string(mount);
 }
 
-bool UiAssetRuntime::registerSerializedAsset(UiSystem& ui,
-                                             const UiSerializedAsset& asset,
+bool UiAssetRuntime::registerSerializedAsset(UiSystem&                     ui,
+                                             const UiSerializedAsset&      asset,
                                              UiSerializedValidationResult* outValidation,
-                                             std::filesystem::path sourcePath)
+                                             std::filesystem::path         sourcePath)
 {
     std::vector<UiAssetReference> changed;
     return applySerializedAsset(ui, asset, sourcePath, outValidation, nullptr, &changed);
 }
 
-bool UiAssetRuntime::registerWidgetAsset(UiSystem& ui,
+bool UiAssetRuntime::registerWidgetAsset(UiSystem&                      ui,
                                          const UiWidgetAssetDefinition& asset,
-                                         UiSerializedValidationResult* outValidation,
-                                         std::filesystem::path sourcePath)
+                                         UiSerializedValidationResult*  outValidation,
+                                         std::filesystem::path          sourcePath)
 {
     std::vector<UiAssetReference> changed;
     return applyWidgetAsset(ui, asset, sourcePath, outValidation, nullptr, &changed);
 }
 
-bool UiAssetRuntime::registerThemeAsset(UiSystem& ui,
-                                        const std::string& id,
-                                        const UiTheme& theme,
+bool UiAssetRuntime::registerThemeAsset(UiSystem&                     ui,
+                                        const std::string&            id,
+                                        const UiTheme&                theme,
                                         std::vector<UiAssetReference> dependencies,
-                                        std::filesystem::path sourcePath)
+                                        std::filesystem::path         sourcePath)
 {
     std::vector<UiAssetReference> changed;
     return applyThemeAsset(ui, id, theme, dependencies, sourcePath, nullptr, &changed);
 }
 
-bool UiAssetRuntime::unregisterAsset(UiSystem& ui,
-                                     const UiAssetReference& reference,
-                                     UiAssetReloadResult* outResult)
+bool UiAssetRuntime::unregisterAsset(UiSystem& ui, const UiAssetReference& reference, UiAssetReloadResult* outResult)
 {
-    UiAssetReloadResult localResult;
+    UiAssetReloadResult  localResult;
     UiAssetReloadResult& result = outResult == nullptr ? localResult : *outResult;
-    const std::string key = uiAssetKey(reference);
-    const auto it = records.find(key);
+    const std::string    key    = uiAssetKey(reference);
+    const auto           it     = records.find(key);
     if (it == records.end())
         return false;
 
@@ -210,9 +185,9 @@ bool UiAssetRuntime::queueSerializedAssetReload(const UiSerializedAsset& asset, 
     if (asset.id.empty())
         return false;
     PendingReload reload;
-    reload.type = UiAssetType::SerializedUi;
+    reload.type            = UiAssetType::SerializedUi;
     reload.serializedAsset = asset;
-    reload.sourcePath = std::move(sourcePath);
+    reload.sourcePath      = std::move(sourcePath);
     pendingReloads.push_back(std::move(reload));
     return true;
 }
@@ -222,26 +197,26 @@ bool UiAssetRuntime::queueWidgetAssetReload(const UiWidgetAssetDefinition& asset
     if (asset.id.empty())
         return false;
     PendingReload reload;
-    reload.type = UiAssetType::WidgetAsset;
+    reload.type        = UiAssetType::WidgetAsset;
     reload.widgetAsset = asset;
-    reload.sourcePath = std::move(sourcePath);
+    reload.sourcePath  = std::move(sourcePath);
     pendingReloads.push_back(std::move(reload));
     return true;
 }
 
-bool UiAssetRuntime::queueThemeReload(const std::string& id,
-                                      const UiTheme& theme,
+bool UiAssetRuntime::queueThemeReload(const std::string&            id,
+                                      const UiTheme&                theme,
                                       std::vector<UiAssetReference> dependencies,
-                                      std::filesystem::path sourcePath)
+                                      std::filesystem::path         sourcePath)
 {
     if (id.empty())
         return false;
     PendingReload reload;
-    reload.type = UiAssetType::Theme;
-    reload.themeId = id;
-    reload.theme = theme;
+    reload.type         = UiAssetType::Theme;
+    reload.themeId      = id;
+    reload.theme        = theme;
     reload.dependencies = std::move(dependencies);
-    reload.sourcePath = std::move(sourcePath);
+    reload.sourcePath   = std::move(sourcePath);
     pendingReloads.push_back(std::move(reload));
     return true;
 }
@@ -251,9 +226,9 @@ bool UiAssetRuntime::queueReloadFromSource(const UiAssetReference& reference)
     if (!reference.valid())
         return false;
     PendingReload reload;
-    reload.type = reference.type;
+    reload.type            = reference.type;
     reload.sourceReference = reference;
-    reload.fromSource = true;
+    reload.fromSource      = true;
     pendingReloads.push_back(std::move(reload));
     return true;
 }
@@ -284,7 +259,8 @@ UiAssetReloadResult UiAssetRuntime::processReloads(UiSystem& ui)
         }
         else if (reload.type == UiAssetType::Theme && reload.theme)
         {
-            applied = applyThemeAsset(ui, reload.themeId, *reload.theme, reload.dependencies, reload.sourcePath, &result, &changed);
+            applied = applyThemeAsset(
+                ui, reload.themeId, *reload.theme, reload.dependencies, reload.sourcePath, &result, &changed);
         }
 
         result.success = result.success && applied;
@@ -295,8 +271,7 @@ UiAssetReloadResult UiAssetRuntime::processReloads(UiSystem& ui)
     return result;
 }
 
-bool UiAssetRuntime::trackConsumer(const UiAssetConsumerDesc& desc,
-                                   const UiSerializedLoadResult* loadResult)
+bool UiAssetRuntime::trackConsumer(const UiAssetConsumerDesc& desc, const UiSerializedLoadResult* loadResult)
 {
     if (desc.id.empty() || !desc.enabled)
         return false;
@@ -305,8 +280,8 @@ bool UiAssetRuntime::trackConsumer(const UiAssetConsumerDesc& desc,
     state.desc = desc;
     if (loadResult != nullptr)
         state.loadResult = *loadResult;
-    const auto existing = consumers.find(desc.id);
-    state.rebuildCount = existing == consumers.end() ? 0 : existing->second.rebuildCount;
+    const auto existing     = consumers.find(desc.id);
+    state.rebuildCount      = existing == consumers.end() ? 0 : existing->second.rebuildCount;
     state.lastReloadVersion = existing == consumers.end() ? 0 : existing->second.lastReloadVersion;
     rebuildConsumerDependencies(state);
     consumers[state.desc.id] = std::move(state);
@@ -372,7 +347,7 @@ std::vector<UiAssetReference> UiAssetRuntime::dependenciesOf(const UiAssetRefere
 {
     std::vector<UiAssetReference> result;
     std::vector<UiAssetReference> stack;
-    const UiAssetRecord* record = findAsset(reference);
+    const UiAssetRecord*          record = findAsset(reference);
     if (record != nullptr)
         stack = record->dependencies;
 
@@ -392,10 +367,12 @@ std::vector<UiAssetReference> UiAssetRuntime::dependenciesOf(const UiAssetRefere
         }
     }
 
-    std::sort(result.begin(), result.end(), [](const UiAssetReference& lhs, const UiAssetReference& rhs)
-    {
-        return uiAssetKey(lhs) < uiAssetKey(rhs);
-    });
+    std::sort(result.begin(),
+              result.end(),
+              [](const UiAssetReference& lhs, const UiAssetReference& rhs)
+              {
+                  return uiAssetKey(lhs) < uiAssetKey(rhs);
+              });
     return result;
 }
 
@@ -403,7 +380,7 @@ std::vector<UiAssetReference> UiAssetRuntime::dependentsOf(const UiAssetReferenc
 {
     std::vector<UiAssetReference> result;
     std::vector<UiAssetReference> stack;
-    const auto it = reverseDependencies.find(uiAssetKey(reference));
+    const auto                    it = reverseDependencies.find(uiAssetKey(reference));
     if (it != reverseDependencies.end())
         stack = it->second;
 
@@ -423,10 +400,12 @@ std::vector<UiAssetReference> UiAssetRuntime::dependentsOf(const UiAssetReferenc
         }
     }
 
-    std::sort(result.begin(), result.end(), [](const UiAssetReference& lhs, const UiAssetReference& rhs)
-    {
-        return uiAssetKey(lhs) < uiAssetKey(rhs);
-    });
+    std::sort(result.begin(),
+              result.end(),
+              [](const UiAssetReference& lhs, const UiAssetReference& rhs)
+              {
+                  return uiAssetKey(lhs) < uiAssetKey(rhs);
+              });
     return result;
 }
 
@@ -437,11 +416,11 @@ std::vector<UiAssetReloadEvent> UiAssetRuntime::drainEvents()
     return drained;
 }
 
-bool UiAssetRuntime::applySerializedAsset(UiSystem& ui,
-                                          const UiSerializedAsset& asset,
-                                          const std::filesystem::path& sourcePath,
-                                          UiSerializedValidationResult* outValidation,
-                                          UiAssetReloadResult* result,
+bool UiAssetRuntime::applySerializedAsset(UiSystem&                      ui,
+                                          const UiSerializedAsset&       asset,
+                                          const std::filesystem::path&   sourcePath,
+                                          UiSerializedValidationResult*  outValidation,
+                                          UiAssetReloadResult*           result,
                                           std::vector<UiAssetReference>* changed)
 {
     UiSerializedValidationResult validation = validateUiSerializedAsset(asset, &ui.theme(), &ui.widgetAssets());
@@ -462,26 +441,26 @@ bool UiAssetRuntime::applySerializedAsset(UiSystem& ui,
     }
 
     UiAssetRecord record;
-    record.reference = UiAssetReference{UiAssetType::SerializedUi, asset.id};
+    record.reference        = UiAssetReference{UiAssetType::SerializedUi, asset.id};
     record.authoringVersion = asset.schemaVersion;
-    record.sourcePath = sourcePath;
-    record.state = UiAssetLoadState::Loaded;
-    record.validation = validation;
-    record.dependencies = collectSerializedAssetDependencies(asset);
-    record.serializedAsset = asset;
+    record.sourcePath       = sourcePath;
+    record.state            = UiAssetLoadState::Loaded;
+    record.validation       = validation;
+    record.dependencies     = collectSerializedAssetDependencies(asset);
+    record.serializedAsset  = asset;
     upsertRecord(std::move(record), result, changed);
     return true;
 }
 
-bool UiAssetRuntime::applyWidgetAsset(UiSystem& ui,
+bool UiAssetRuntime::applyWidgetAsset(UiSystem&                      ui,
                                       const UiWidgetAssetDefinition& asset,
-                                      const std::filesystem::path& sourcePath,
-                                      UiSerializedValidationResult* outValidation,
-                                      UiAssetReloadResult* result,
+                                      const std::filesystem::path&   sourcePath,
+                                      UiSerializedValidationResult*  outValidation,
+                                      UiAssetReloadResult*           result,
                                       std::vector<UiAssetReference>* changed)
 {
     UiSerializedValidationResult validation;
-    const bool registered = ui.widgetAssets().registerAsset(asset, &validation);
+    const bool                   registered = ui.widgetAssets().registerAsset(asset, &validation);
     if (outValidation != nullptr)
         *outValidation = validation;
     if (!registered || !validation.valid())
@@ -499,69 +478,69 @@ bool UiAssetRuntime::applyWidgetAsset(UiSystem& ui,
     }
 
     UiAssetRecord record;
-    record.reference = UiAssetReference{UiAssetType::WidgetAsset, asset.id};
+    record.reference        = UiAssetReference{UiAssetType::WidgetAsset, asset.id};
     record.authoringVersion = asset.version;
-    record.sourcePath = sourcePath;
-    record.state = UiAssetLoadState::Loaded;
-    record.validation = validation;
-    record.dependencies = collectWidgetAssetDependencies(asset);
-    record.widgetAsset = asset;
+    record.sourcePath       = sourcePath;
+    record.state            = UiAssetLoadState::Loaded;
+    record.validation       = validation;
+    record.dependencies     = collectWidgetAssetDependencies(asset);
+    record.widgetAsset      = asset;
     upsertRecord(std::move(record), result, changed);
     return true;
 }
 
 bool UiAssetRuntime::applyThemeAsset(UiSystem&,
-                                     const std::string& id,
-                                     const UiTheme& theme,
+                                     const std::string&                   id,
+                                     const UiTheme&                       theme,
                                      const std::vector<UiAssetReference>& dependencies,
-                                     const std::filesystem::path& sourcePath,
-                                     UiAssetReloadResult* result,
-                                     std::vector<UiAssetReference>* changed)
+                                     const std::filesystem::path&         sourcePath,
+                                     UiAssetReloadResult*                 result,
+                                     std::vector<UiAssetReference>*       changed)
 {
     if (id.empty())
         return false;
 
     UiAssetRecord record;
-    record.reference = UiAssetReference{UiAssetType::Theme, id};
+    record.reference        = UiAssetReference{UiAssetType::Theme, id};
     record.authoringVersion = 1;
-    record.sourcePath = sourcePath;
-    record.state = UiAssetLoadState::Loaded;
-    record.dependencies = dependencies;
-    record.theme = theme;
+    record.sourcePath       = sourcePath;
+    record.state            = UiAssetLoadState::Loaded;
+    record.dependencies     = dependencies;
+    record.theme            = theme;
     upsertRecord(std::move(record), result, changed);
     return true;
 }
 
-bool UiAssetRuntime::applyReloadFromSource(UiSystem& ui,
-                                           const UiAssetReference& reference,
-                                           UiAssetReloadResult& result,
+bool UiAssetRuntime::applyReloadFromSource(UiSystem&                      ui,
+                                           const UiAssetReference&        reference,
+                                           UiAssetReloadResult&           result,
                                            std::vector<UiAssetReference>& changed)
 {
     const UiAssetRecord* existing = findAsset(reference);
     if (existing == nullptr || existing->sourcePath.empty())
     {
         result.success = false;
-        result.events.push_back(makeReloadEvent(UiAssetReloadEventKind::AssetFailedValidation,
-                                                reference,
-                                                {},
-                                                "asset has no source path to reload"));
+        result.events.push_back(makeReloadEvent(
+            UiAssetReloadEventKind::AssetFailedValidation, reference, {}, "asset has no source path to reload"));
         return false;
     }
 
-    const std::string source = readTextFile(existing->sourcePath);
+    std::ifstream      sourceFile(existing->sourcePath);
+    std::ostringstream sourceBuffer;
+    if (sourceFile)
+        sourceBuffer << sourceFile.rdbuf();
+    const std::string source = sourceFile.bad() ? std::string{} : sourceBuffer.str();
     if (source.empty())
     {
         result.success = false;
-        result.events.push_back(makeReloadEvent(UiAssetReloadEventKind::AssetFailedValidation,
-                                                reference,
-                                                {},
-                                                "asset source could not be read"));
+        result.events.push_back(makeReloadEvent(
+            UiAssetReloadEventKind::AssetFailedValidation, reference, {}, "asset source could not be read"));
         return false;
     }
 
     if (reference.type == UiAssetType::SerializedUi)
     {
-        UiSerializedAsset asset;
+        UiSerializedAsset            asset;
         UiSerializedValidationResult validation;
         if (!parseUiSerializedAsset(source, asset, &validation))
         {
@@ -578,7 +557,7 @@ bool UiAssetRuntime::applyReloadFromSource(UiSystem& ui,
 
     if (reference.type == UiAssetType::WidgetAsset)
     {
-        UiWidgetAssetDefinition asset;
+        UiWidgetAssetDefinition      asset;
         UiSerializedValidationResult validation;
         if (!parseUiWidgetAssetDefinition(source, asset, &validation))
         {
@@ -594,21 +573,19 @@ bool UiAssetRuntime::applyReloadFromSource(UiSystem& ui,
     }
 
     result.success = false;
-    result.events.push_back(makeReloadEvent(UiAssetReloadEventKind::AssetFailedValidation,
-                                            reference,
-                                            {},
-                                            "asset type cannot be reloaded from source yet"));
+    result.events.push_back(makeReloadEvent(
+        UiAssetReloadEventKind::AssetFailedValidation, reference, {}, "asset type cannot be reloaded from source yet"));
     return false;
 }
 
-void UiAssetRuntime::upsertRecord(UiAssetRecord record,
-                                  UiAssetReloadResult* result,
+void UiAssetRuntime::upsertRecord(UiAssetRecord                  record,
+                                  UiAssetReloadResult*           result,
                                   std::vector<UiAssetReference>* changed)
 {
-    const std::string key = uiAssetKey(record.reference);
-    const bool existed = records.find(key) != records.end();
-    record.runtimeVersion = nextRuntimeVersion++;
-    records[key] = std::move(record);
+    const std::string key     = uiAssetKey(record.reference);
+    const bool        existed = records.find(key) != records.end();
+    record.runtimeVersion     = nextRuntimeVersion++;
+    records[key]              = std::move(record);
     rebuildReverseDependencies();
 
     if (changed != nullptr)
@@ -616,13 +593,13 @@ void UiAssetRuntime::upsertRecord(UiAssetRecord record,
 
     if (result != nullptr)
     {
-        result->events.push_back(makeReloadEvent(existed ? UiAssetReloadEventKind::AssetReloaded
-                                                         : UiAssetReloadEventKind::AssetLoaded,
-                                                 records.at(key).reference,
-                                                 {},
-                                                 {},
-                                                 {},
-                                                 records.at(key).runtimeVersion));
+        result->events.push_back(
+            makeReloadEvent(existed ? UiAssetReloadEventKind::AssetReloaded : UiAssetReloadEventKind::AssetLoaded,
+                            records.at(key).reference,
+                            {},
+                            {},
+                            {},
+                            records.at(key).runtimeVersion));
         result->events.push_back(makeReloadEvent(UiAssetReloadEventKind::DependenciesChanged,
                                                  records.at(key).reference,
                                                  {},
@@ -711,12 +688,8 @@ bool UiAssetRuntime::rebuildConsumer(UiSystem& ui, const std::string& consumerId
         rebuildConsumerDependencies(previous);
         consumers[consumerId] = std::move(previous);
         result.rebuiltConsumers++;
-        result.events.push_back(makeReloadEvent(UiAssetReloadEventKind::ConsumerRebuilt,
-                                                record->reference,
-                                                consumerId,
-                                                {},
-                                                {},
-                                                record->runtimeVersion));
+        result.events.push_back(makeReloadEvent(
+            UiAssetReloadEventKind::ConsumerRebuilt, record->reference, consumerId, {}, {}, record->runtimeVersion));
         return true;
     }
 
@@ -774,12 +747,8 @@ bool UiAssetRuntime::rebuildConsumer(UiSystem& ui, const std::string& consumerId
     if (loaded)
     {
         result.rebuiltConsumers++;
-        result.events.push_back(makeReloadEvent(UiAssetReloadEventKind::ConsumerRebuilt,
-                                                {},
-                                                consumerId,
-                                                {},
-                                                {},
-                                                previous.lastReloadVersion));
+        result.events.push_back(makeReloadEvent(
+            UiAssetReloadEventKind::ConsumerRebuilt, {}, consumerId, {}, {}, previous.lastReloadVersion));
     }
     else
     {
@@ -794,15 +763,15 @@ bool UiAssetRuntime::rebuildConsumer(UiSystem& ui, const std::string& consumerId
     return loaded;
 }
 
-void UiAssetRuntime::rebuildAffectedConsumers(UiSystem& ui,
+void UiAssetRuntime::rebuildAffectedConsumers(UiSystem&                            ui,
                                               const std::vector<UiAssetReference>& changed,
-                                              UiAssetReloadResult& result)
+                                              UiAssetReloadResult&                 result)
 {
     if (changed.empty())
         return;
 
     const std::vector<UiAssetReference> invalidated = collectInvalidatedAssets(changed);
-    result.invalidatedAssets = invalidated;
+    result.invalidatedAssets                        = invalidated;
     for (const UiAssetReference& ref : invalidated)
     {
         result.events.push_back(makeReloadEvent(UiAssetReloadEventKind::AssetInvalidated, ref));
@@ -817,9 +786,8 @@ void UiAssetRuntime::rebuildAffectedConsumers(UiSystem& ui,
             if (containsReference(invalidated, dependency))
             {
                 affectedConsumers.push_back(consumerId);
-                result.events.push_back(makeReloadEvent(UiAssetReloadEventKind::ConsumerInvalidated,
-                                                        dependency,
-                                                        consumerId));
+                result.events.push_back(
+                    makeReloadEvent(UiAssetReloadEventKind::ConsumerInvalidated, dependency, consumerId));
                 break;
             }
         }
@@ -831,7 +799,8 @@ void UiAssetRuntime::rebuildAffectedConsumers(UiSystem& ui,
         rebuildConsumer(ui, consumerId, result);
 }
 
-std::vector<UiAssetReference> UiAssetRuntime::collectInvalidatedAssets(const std::vector<UiAssetReference>& changed) const
+std::vector<UiAssetReference>
+UiAssetRuntime::collectInvalidatedAssets(const std::vector<UiAssetReference>& changed) const
 {
     std::vector<UiAssetReference> result;
     for (const UiAssetReference& ref : changed)
@@ -839,10 +808,12 @@ std::vector<UiAssetReference> UiAssetRuntime::collectInvalidatedAssets(const std
         appendUnique(result, ref);
         appendUnique(result, dependentsOf(ref, true));
     }
-    std::sort(result.begin(), result.end(), [](const UiAssetReference& lhs, const UiAssetReference& rhs)
-    {
-        return uiAssetKey(lhs) < uiAssetKey(rhs);
-    });
+    std::sort(result.begin(),
+              result.end(),
+              [](const UiAssetReference& lhs, const UiAssetReference& rhs)
+              {
+                  return uiAssetKey(lhs) < uiAssetKey(rhs);
+              });
     return result;
 }
 
@@ -867,9 +838,9 @@ std::string UiAssetRuntime::focusedWidgetId(UiSystem& ui, const UiAssetConsumerS
     return {};
 }
 
-void UiAssetRuntime::restoreFocusedWidget(UiSystem& ui,
+void UiAssetRuntime::restoreFocusedWidget(UiSystem&                   ui,
                                           const UiAssetConsumerState& consumer,
-                                          const std::string& widgetId) const
+                                          const std::string&          widgetId) const
 {
     if (widgetId.empty())
         return;
@@ -883,4 +854,14 @@ void UiAssetRuntime::restoreFocusedWidget(UiSystem& ui,
         return;
 
     surface->focusManager().requestFocus(surface->document(), handleIt->second, UiFocusReason::Restore);
+}
+
+const std::vector<UiAssetReloadEvent>& UiAssetRuntime::events() const
+{
+    return lastEvents;
+}
+
+bool UiAssetReference::valid() const
+{
+    return type != UiAssetType::Unknown && !id.empty();
 }

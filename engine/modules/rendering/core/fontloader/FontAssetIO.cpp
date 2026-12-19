@@ -3,6 +3,7 @@
 #include <fstream>
 #include <sstream>
 #include <stdexcept>
+#include <utility>
 
 #include "GtsJsonParser.h"
 
@@ -18,8 +19,8 @@ namespace gts::fonts
             for (const auto& [key, member] : value.asObject())
                 if (!member.isNumber())
                     return false;
-            output.sizeX = value.findFloat("sizeX").value_or(output.sizeX);
-            output.sizeY = value.findFloat("sizeY").value_or(output.sizeY);
+            output.sizeX   = value.findFloat("sizeX").value_or(output.sizeX);
+            output.sizeY   = value.findFloat("sizeY").value_or(output.sizeY);
             output.advance = value.findFloat("advance").value_or(output.advance);
             return true;
         }
@@ -29,7 +30,7 @@ namespace gts::fonts
             return GtsJsonValue::Object{
                 {"sizeX", metrics.sizeX}, {"sizeY", metrics.sizeY}, {"advance", metrics.advance}};
         }
-    }
+    } // namespace
 
     bool loadFontAsset(const std::string& path, FontAsset& asset)
     {
@@ -38,28 +39,30 @@ namespace gts::fonts
             return false;
         std::ostringstream buffer;
         buffer << file.rdbuf();
+        if (file.bad())
+            return false;
         GtsJsonValue root;
         if (!GtsJsonParser::parse(buffer.str(), root) || !root.isObject())
             return false;
-        FontAsset   parsed;
-        const auto atlas = root.findString("atlas");
-        const auto order = root.findString("charOrder");
-        const auto atlasWidth = root.findUInt32("atlasWidth");
+        FontAsset  parsed;
+        const auto atlas       = root.findString("atlas");
+        const auto order       = root.findString("charOrder");
+        const auto atlasWidth  = root.findUInt32("atlasWidth");
         const auto atlasHeight = root.findUInt32("atlasHeight");
-        const auto cellWidth = root.findUInt32("cellWidth");
-        const auto cellHeight = root.findUInt32("cellHeight");
-        const auto columns = root.findUInt32("columns");
-        const auto lineHeight = root.findFloat("lineHeight");
+        const auto cellWidth   = root.findUInt32("cellWidth");
+        const auto cellHeight  = root.findUInt32("cellHeight");
+        const auto columns     = root.findUInt32("columns");
+        const auto lineHeight  = root.findFloat("lineHeight");
         if (!atlas || !order || !atlasWidth || !atlasHeight || !cellWidth || !cellHeight || !columns || !lineHeight)
             return false;
-        parsed.atlasPath = *atlas;
-        parsed.charOrder = *order;
-        parsed.atlasWidth = *atlasWidth;
-        parsed.atlasHeight = *atlasHeight;
-        parsed.cellWidth = *cellWidth;
-        parsed.cellHeight = *cellHeight;
-        parsed.columns = *columns;
-        parsed.lineHeight = *lineHeight;
+        parsed.atlasPath     = *atlas;
+        parsed.charOrder     = *order;
+        parsed.atlasWidth    = *atlasWidth;
+        parsed.atlasHeight   = *atlasHeight;
+        parsed.cellWidth     = *cellWidth;
+        parsed.cellHeight    = *cellHeight;
+        parsed.columns       = *columns;
+        parsed.lineHeight    = *lineHeight;
         parsed.pixelSampling = root.findBool("pixelSampling").value_or(parsed.pixelSampling);
         if (const auto* defaults = root.find("glyphDefaults"))
             readMetrics(*defaults, parsed.glyphDefaults);
@@ -115,6 +118,7 @@ namespace gts::fonts
         if (!file)
             return false;
         file << json << '\n';
-        return file.good();
+        file.close();
+        return !file.fail();
     }
-}
+} // namespace gts::fonts

@@ -1,5 +1,6 @@
 #include "UiPackageRuntime.h"
 #include "GtsJsonParser.h"
+#include "UiJson.h"
 
 #include <algorithm>
 #include <charconv>
@@ -11,29 +12,6 @@
 
 namespace
 {
-    bool startsWith(const std::string& value, const std::string& prefix)
-    {
-        return value.size() >= prefix.size() && value.substr(0, prefix.size()) == prefix;
-    }
-
-    std::string packageAssetKey(const UiAssetReference& reference)
-    {
-        return uiAssetKey(reference);
-    }
-
-    std::vector<std::string> jsonStringArray(const GtsJsonValue* value)
-    {
-        std::vector<std::string> result;
-        if (value == nullptr || !value->isArray())
-            return result;
-
-        for (const GtsJsonValue& item : value->asArray())
-        {
-            if (item.isString())
-                result.push_back(item.asString());
-        }
-        return result;
-    }
 
     UiPackageDependency parseDependency(const GtsJsonValue& value, bool optionalFallback)
     {
@@ -48,9 +26,9 @@ namespace
         if (!value.isObject())
             return dependency;
 
-        dependency.packageId = value.findString("id").value_or("");
+        dependency.packageId  = value.findString("id").value_or("");
         dependency.minVersion = value.findString("minVersion").value_or("");
-        dependency.optional = value.findBool("optional").value_or(optionalFallback);
+        dependency.optional   = value.findBool("optional").value_or(optionalFallback);
         return dependency;
     }
 
@@ -75,12 +53,12 @@ namespace
         if (!value.isObject())
             return plugin;
 
-        plugin.id = value.findString("id").value_or("");
-        plugin.displayName = value.findString("displayName").value_or("");
-        plugin.version = value.findString("version").value_or("");
-        plugin.description = value.findString("description").value_or("");
-        plugin.nativeCode = value.findBool("nativeCode").value_or(false);
-        plugin.capabilities = jsonStringArray(value.find("capabilities"));
+        plugin.id           = value.findString("id").value_or("");
+        plugin.displayName  = value.findString("displayName").value_or("");
+        plugin.version      = value.findString("version").value_or("");
+        plugin.description  = value.findString("description").value_or("");
+        plugin.nativeCode   = value.findBool("nativeCode").value_or(false);
+        plugin.capabilities = gts::ui::detail::readStringArray(value.find("capabilities"));
         return plugin;
     }
 
@@ -98,7 +76,6 @@ namespace
         }
         return result;
     }
-
 
     GtsJsonValue serializeDependency(const UiPackageDependency& dependency)
     {
@@ -133,7 +110,8 @@ namespace
             if (!plugin.description.empty())
                 object.emplace_back("description", plugin.description);
             if (!plugin.capabilities.empty())
-                object.emplace_back("capabilities", GtsJsonValue::Array(plugin.capabilities.begin(), plugin.capabilities.end()));
+                object.emplace_back("capabilities",
+                                    GtsJsonValue::Array(plugin.capabilities.begin(), plugin.capabilities.end()));
             if (plugin.nativeCode)
                 object.emplace_back("nativeCode", true);
             array.push_back(std::move(object));
@@ -141,20 +119,20 @@ namespace
         return array;
     }
 
-    UiPackageEvent makePackageEvent(UiPackageEventKind kind,
-                                    std::string packageId = {},
-                                    std::string dependencyId = {},
-                                    UiAssetReference asset = {},
-                                    std::string message = {},
-                                    UiSerializedValidationResult validation = {})
+    UiPackageEvent makePackageEvent(UiPackageEventKind           kind,
+                                    std::string                  packageId    = {},
+                                    std::string                  dependencyId = {},
+                                    UiAssetReference             asset        = {},
+                                    std::string                  message      = {},
+                                    UiSerializedValidationResult validation   = {})
     {
         UiPackageEvent event;
-        event.kind = kind;
-        event.packageId = std::move(packageId);
+        event.kind         = kind;
+        event.packageId    = std::move(packageId);
         event.dependencyId = std::move(dependencyId);
-        event.asset = std::move(asset);
-        event.message = std::move(message);
-        event.validation = std::move(validation);
+        event.asset        = std::move(asset);
+        event.message      = std::move(message);
+        event.validation   = std::move(validation);
         return event;
     }
 
@@ -162,9 +140,9 @@ namespace
     {
         if (text.empty())
             return false;
-        const char* begin = text.data();
-        const char* end = begin + text.size();
-        int value = 0;
+        const char*                  begin  = text.data();
+        const char*                  end    = begin + text.size();
+        int                          value  = 0;
         const std::from_chars_result result = std::from_chars(begin, end, value);
         if (result.ec != std::errc() || result.ptr != end)
             return false;
@@ -175,7 +153,7 @@ namespace
     std::vector<std::string_view> splitVersion(std::string_view version)
     {
         std::vector<std::string_view> parts;
-        size_t start = 0;
+        size_t                        start = 0;
         while (start <= version.size())
         {
             const size_t dot = version.find('.', start);
@@ -190,17 +168,13 @@ namespace
         return parts;
     }
 
-    bool containsPackage(const std::vector<std::string>& packages, const std::string& id)
-    {
-        return std::find(packages.begin(), packages.end(), id) != packages.end();
-    }
-}
+} // namespace
 
 UiPackageVersion parseUiPackageVersion(const std::string& version)
 {
     UiPackageVersion parsed;
-    parsed.text = version;
-    const size_t labelPos = version.find_first_of("-+");
+    parsed.text                     = version;
+    const size_t           labelPos = version.find_first_of("-+");
     const std::string_view numeric(version.data(), labelPos == std::string::npos ? version.size() : labelPos);
     if (labelPos != std::string::npos)
         parsed.label = version.substr(labelPos + 1);
@@ -226,13 +200,13 @@ int compareUiPackageVersions(const UiPackageVersion& lhs, const UiPackageVersion
     return 0;
 }
 
-bool parseUiPackageManifest(const std::string& json,
-                            UiPackageManifest& outManifest,
+bool parseUiPackageManifest(const std::string&            json,
+                            UiPackageManifest&            outManifest,
                             UiSerializedValidationResult* outValidation)
 {
     UiSerializedValidationResult validation;
-    GtsJsonValue root;
-    std::string parseError;
+    GtsJsonValue                 root;
+    std::string                  parseError;
     if (!GtsJsonParser::parse(json, root, &parseError))
     {
         validation.error("$", parseError.empty() ? "package manifest JSON parse failed" : parseError);
@@ -250,19 +224,19 @@ bool parseUiPackageManifest(const std::string& json,
     }
 
     UiPackageManifest manifest;
-    manifest.schemaVersion = root.findInt32("schema").value_or(UI_PACKAGE_MANIFEST_SCHEMA_VERSION);
-    manifest.id = root.findString("id").value_or("");
-    manifest.displayName = root.findString("displayName").value_or("");
-    manifest.author = root.findString("author").value_or("");
-    manifest.version = root.findString("version").value_or("1.0.0");
-    manifest.namespaceId = root.findString("namespace").value_or("");
-    manifest.engineCompatibility = root.findString("engineCompatibility").value_or("");
-    manifest.description = root.findString("description").value_or("");
-    manifest.tags = jsonStringArray(root.find("tags"));
-    manifest.assetRoots = jsonStringArray(root.find("assetRoots"));
-    manifest.dependencies = parseDependencies(root.find("dependencies"), false);
+    manifest.schemaVersion        = root.findInt32("schema").value_or(UI_PACKAGE_MANIFEST_SCHEMA_VERSION);
+    manifest.id                   = root.findString("id").value_or("");
+    manifest.displayName          = root.findString("displayName").value_or("");
+    manifest.author               = root.findString("author").value_or("");
+    manifest.version              = root.findString("version").value_or("1.0.0");
+    manifest.namespaceId          = root.findString("namespace").value_or("");
+    manifest.engineCompatibility  = root.findString("engineCompatibility").value_or("");
+    manifest.description          = root.findString("description").value_or("");
+    manifest.tags                 = gts::ui::detail::readStringArray(root.find("tags"));
+    manifest.assetRoots           = gts::ui::detail::readStringArray(root.find("assetRoots"));
+    manifest.dependencies         = parseDependencies(root.find("dependencies"), false);
     manifest.optionalDependencies = parseDependencies(root.find("optionalDependencies"), true);
-    manifest.plugins = parsePlugins(root.find("plugins"));
+    manifest.plugins              = parsePlugins(root.find("plugins"));
 
     if (manifest.id.empty())
         validation.error("$.id", "package id is required");
@@ -322,46 +296,42 @@ UiPackageLoadResult UiPackageRuntime::registerPackage(UiSystem& ui, const UiPack
         return result;
     }
 
-    const bool existed = packages.find(package.manifest.id) != packages.end();
+    const bool      existed = packages.find(package.manifest.id) != packages.end();
     UiPackageRecord record;
-    record.desc = package;
-    record.validation = result.validation;
-    record.loadIndex = existed ? packages.at(package.manifest.id).loadIndex : nextLoadIndex++;
+    record.desc                   = package;
+    record.validation             = result.validation;
+    record.loadIndex              = existed ? packages.at(package.manifest.id).loadIndex : nextLoadIndex++;
     packages[package.manifest.id] = std::move(record);
-    if (!containsPackage(loadOrder, package.manifest.id))
+    if (std::find(loadOrder.begin(), loadOrder.end(), package.manifest.id) == loadOrder.end())
         loadOrder.push_back(package.manifest.id);
 
     for (const UiPackageDependency& dependency : package.manifest.dependencies)
     {
-        result.events.push_back(makePackageEvent(UiPackageEventKind::DependencyResolved,
-                                                 package.manifest.id,
-                                                 dependency.packageId));
+        result.events.push_back(
+            makePackageEvent(UiPackageEventKind::DependencyResolved, package.manifest.id, dependency.packageId));
     }
     for (const UiPackageDependency& dependency : package.manifest.optionalDependencies)
     {
         if (packages.find(dependency.packageId) != packages.end())
         {
-            result.events.push_back(makePackageEvent(UiPackageEventKind::DependencyResolved,
-                                                     package.manifest.id,
-                                                     dependency.packageId));
+            result.events.push_back(
+                makePackageEvent(UiPackageEventKind::DependencyResolved, package.manifest.id, dependency.packageId));
         }
     }
 
-    const std::unordered_map<std::string, EffectiveAsset> nextEffective =
-        buildEffectiveAssetMap(result.events);
+    const std::unordered_map<std::string, EffectiveAsset> nextEffective = buildEffectiveAssetMap(result.events);
     applyEffectiveAssetChanges(ui, nextEffective, package.manifest.id, result);
-    result.events.push_back(makePackageEvent(existed ? UiPackageEventKind::PackageReloaded
-                                                     : UiPackageEventKind::PackageLoaded,
-                                             package.manifest.id));
+    result.events.push_back(makePackageEvent(
+        existed ? UiPackageEventKind::PackageReloaded : UiPackageEventKind::PackageLoaded, package.manifest.id));
     result.success = result.success && result.validation.valid() && result.assetReload.success;
-    lastEvents = result.events;
+    lastEvents     = result.events;
     return result;
 }
 
 UiPackageLoadResult UiPackageRuntime::unregisterPackage(UiSystem& ui, const std::string& packageId)
 {
     UiPackageLoadResult result;
-    const auto it = packages.find(packageId);
+    const auto          it = packages.find(packageId);
     if (it == packages.end())
     {
         result.success = false;
@@ -378,12 +348,11 @@ UiPackageLoadResult UiPackageRuntime::unregisterPackage(UiSystem& ui, const std:
 
     packages.erase(it);
     loadOrder.erase(std::remove(loadOrder.begin(), loadOrder.end(), packageId), loadOrder.end());
-    const std::unordered_map<std::string, EffectiveAsset> nextEffective =
-        buildEffectiveAssetMap(result.events);
+    const std::unordered_map<std::string, EffectiveAsset> nextEffective = buildEffectiveAssetMap(result.events);
     applyEffectiveAssetChanges(ui, nextEffective, packageId, result);
     result.events.push_back(makePackageEvent(UiPackageEventKind::PackageUnloaded, packageId));
     result.success = result.assetReload.success;
-    lastEvents = result.events;
+    lastEvents     = result.events;
     return result;
 }
 
@@ -399,7 +368,7 @@ void UiPackageRuntime::clear()
 UiSerializedValidationResult UiPackageRuntime::validatePackage(const UiPackageDesc& package) const
 {
     UiSerializedValidationResult validation;
-    const UiPackageManifest& manifest = package.manifest;
+    const UiPackageManifest&     manifest = package.manifest;
     if (manifest.schemaVersion != UI_PACKAGE_MANIFEST_SCHEMA_VERSION)
         validation.error("$.schema", "package manifest schema version is not supported");
     if (manifest.id.empty())
@@ -426,9 +395,7 @@ UiSerializedValidationResult UiPackageRuntime::validatePackage(const UiPackageDe
     }
 
     UiSerializedValidationResult assetValidation = validatePackageAssets(package);
-    validation.issues.insert(validation.issues.end(),
-                             assetValidation.issues.begin(),
-                             assetValidation.issues.end());
+    validation.issues.insert(validation.issues.end(), assetValidation.issues.begin(), assetValidation.issues.end());
     return validation;
 }
 
@@ -443,7 +410,7 @@ std::vector<std::string> UiPackageRuntime::packageLoadOrder() const
     return loadOrder;
 }
 
-UiAssetReference UiPackageRuntime::resolveAsset(UiAssetType type,
+UiAssetReference UiPackageRuntime::resolveAsset(UiAssetType        type,
                                                 const std::string& assetId,
                                                 const std::string& requestingPackageId) const
 {
@@ -467,7 +434,7 @@ UiAssetReference UiPackageRuntime::resolveAsset(UiAssetType type,
 
 const UiPackageAssetOrigin* UiPackageRuntime::findAssetOrigin(const UiAssetReference& reference) const
 {
-    const auto it = effectiveAssets.find(packageAssetKey(reference));
+    const auto it = effectiveAssets.find(uiAssetKey(reference));
     return it == effectiveAssets.end() ? nullptr : &it->second.origin;
 }
 
@@ -477,10 +444,12 @@ std::vector<UiPackageAssetOrigin> UiPackageRuntime::assetOrigins() const
     result.reserve(effectiveAssets.size());
     for (const auto& [_, effective] : effectiveAssets)
         result.push_back(effective.origin);
-    std::sort(result.begin(), result.end(), [](const UiPackageAssetOrigin& lhs, const UiPackageAssetOrigin& rhs)
-    {
-        return packageAssetKey(lhs.reference) < packageAssetKey(rhs.reference);
-    });
+    std::sort(result.begin(),
+              result.end(),
+              [](const UiPackageAssetOrigin& lhs, const UiPackageAssetOrigin& rhs)
+              {
+                  return uiAssetKey(lhs.reference) < uiAssetKey(rhs.reference);
+              });
     return result;
 }
 
@@ -491,9 +460,9 @@ std::vector<UiPackageEvent> UiPackageRuntime::drainEvents()
     return drained;
 }
 
-bool UiPackageRuntime::dependencySatisfied(const UiPackageDependency& dependency,
+bool UiPackageRuntime::dependencySatisfied(const UiPackageDependency&    dependency,
                                            UiSerializedValidationResult& validation,
-                                           const std::string& path) const
+                                           const std::string&            path) const
 {
     const auto it = packages.find(dependency.packageId);
     if (it == packages.end())
@@ -505,13 +474,12 @@ bool UiPackageRuntime::dependencySatisfied(const UiPackageDependency& dependency
 
     if (!dependency.minVersion.empty())
     {
-        const UiPackageVersion loaded = parseUiPackageVersion(it->second.desc.manifest.version);
+        const UiPackageVersion loaded   = parseUiPackageVersion(it->second.desc.manifest.version);
         const UiPackageVersion required = parseUiPackageVersion(dependency.minVersion);
         if (compareUiPackageVersions(loaded, required) < 0)
         {
             validation.error(path,
-                             "package '" + dependency.packageId + "' version " +
-                                 it->second.desc.manifest.version +
+                             "package '" + dependency.packageId + "' version " + it->second.desc.manifest.version +
                                  " does not satisfy minimum " + dependency.minVersion);
             return false;
         }
@@ -519,8 +487,8 @@ bool UiPackageRuntime::dependencySatisfied(const UiPackageDependency& dependency
     return true;
 }
 
-bool UiPackageRuntime::packageDependsOn(const std::string& packageId,
-                                        const std::string& targetPackageId,
+bool UiPackageRuntime::packageDependsOn(const std::string&        packageId,
+                                        const std::string&        targetPackageId,
                                         std::vector<std::string>& stack) const
 {
     if (std::find(stack.begin(), stack.end(), packageId) != stack.end())
@@ -534,15 +502,13 @@ bool UiPackageRuntime::packageDependsOn(const std::string& packageId,
     const UiPackageManifest& manifest = it->second.desc.manifest;
     for (const UiPackageDependency& dependency : manifest.dependencies)
     {
-        if (dependency.packageId == targetPackageId ||
-            packageDependsOn(dependency.packageId, targetPackageId, stack))
+        if (dependency.packageId == targetPackageId || packageDependsOn(dependency.packageId, targetPackageId, stack))
             return true;
     }
     for (const UiPackageDependency& dependency : manifest.optionalDependencies)
     {
         if (packages.find(dependency.packageId) != packages.end() &&
-            (dependency.packageId == targetPackageId ||
-             packageDependsOn(dependency.packageId, targetPackageId, stack)))
+            (dependency.packageId == targetPackageId || packageDependsOn(dependency.packageId, targetPackageId, stack)))
             return true;
     }
     return false;
@@ -550,36 +516,34 @@ bool UiPackageRuntime::packageDependsOn(const std::string& packageId,
 
 UiSerializedValidationResult UiPackageRuntime::validatePackageAssets(const UiPackageDesc& package) const
 {
-    UiSerializedValidationResult validation;
+    UiSerializedValidationResult    validation;
     std::unordered_set<std::string> packageAssetIds;
-    const std::string namespacePrefix = package.manifest.namespaceId.empty()
-        ? std::string{}
-        : package.manifest.namespaceId + ".";
+    const std::string               namespacePrefix =
+        package.manifest.namespaceId.empty() ? std::string{} : package.manifest.namespaceId + ".";
 
     for (size_t i = 0; i < package.assets.size(); ++i)
     {
         const UiPackageAssetDesc& asset = package.assets[i];
-        const std::string path = "$.assets[" + std::to_string(i) + "]";
+        const std::string         path  = "$.assets[" + std::to_string(i) + "]";
         if (!asset.reference.valid())
         {
             validation.error(path, "package asset reference is required");
             continue;
         }
 
-        if (!namespacePrefix.empty() && !startsWith(asset.reference.id, namespacePrefix))
+        if (!namespacePrefix.empty() && !asset.reference.id.starts_with(namespacePrefix))
         {
             validation.warning(path + ".id",
                                "asset id '" + asset.reference.id + "' is outside package namespace '" +
                                    package.manifest.namespaceId + "'");
         }
 
-        const std::string key = packageAssetKey(asset.reference);
+        const std::string key = uiAssetKey(asset.reference);
         if (!packageAssetIds.insert(key).second)
             validation.error(path, "package contains duplicate asset '" + key + "'");
 
         const auto effectiveIt = effectiveAssets.find(key);
-        if (effectiveIt != effectiveAssets.end() &&
-            effectiveIt->second.origin.packageId != package.manifest.id &&
+        if (effectiveIt != effectiveAssets.end() && effectiveIt->second.origin.packageId != package.manifest.id &&
             asset.overridePolicy != UiPackageAssetOverridePolicy::Replace)
         {
             validation.error(path, "asset '" + key + "' already exists and no override policy was provided");
@@ -601,9 +565,8 @@ UiSerializedValidationResult UiPackageRuntime::validatePackageAssets(const UiPac
             {
                 UiSerializedValidationResult catalogValidation =
                     UiLocalizationRuntime{}.validateCatalog(*asset.localizationAsset);
-                validation.issues.insert(validation.issues.end(),
-                                         catalogValidation.issues.begin(),
-                                         catalogValidation.issues.end());
+                validation.issues.insert(
+                    validation.issues.end(), catalogValidation.issues.begin(), catalogValidation.issues.end());
                 if (asset.localizationAsset->asset != asset.reference)
                     validation.error(path, "localization package asset reference does not match catalog id");
                 if (asset.localizationAsset->packageId != package.manifest.id)
@@ -630,8 +593,8 @@ UiPackageRuntime::buildEffectiveAssetMap(std::vector<UiPackageEvent>& events) co
 
         for (const UiPackageAssetDesc& asset : packageIt->second.desc.assets)
         {
-            const std::string key = packageAssetKey(asset.reference);
-            const auto existing = result.find(key);
+            const std::string key      = uiAssetKey(asset.reference);
+            const auto        existing = result.find(key);
             if (existing != result.end() && asset.overridePolicy == UiPackageAssetOverridePolicy::Replace)
             {
                 events.push_back(makePackageEvent(UiPackageEventKind::OverrideApplied,
@@ -645,21 +608,20 @@ UiPackageRuntime::buildEffectiveAssetMap(std::vector<UiPackageEvent>& events) co
             }
 
             EffectiveAsset effective;
-            effective.origin.reference = asset.reference;
-            effective.origin.packageId = packageId;
+            effective.origin.reference      = asset.reference;
+            effective.origin.packageId      = packageId;
             effective.origin.overridePolicy = asset.overridePolicy;
-            effective.asset = asset;
-            result[key] = std::move(effective);
+            effective.asset                 = asset;
+            result[key]                     = std::move(effective);
         }
     }
     return result;
 }
 
-void UiPackageRuntime::applyEffectiveAssetChanges(
-    UiSystem& ui,
-    const std::unordered_map<std::string, EffectiveAsset>& nextEffective,
-    const std::string& changedPackageId,
-    UiPackageLoadResult& result)
+void UiPackageRuntime::applyEffectiveAssetChanges(UiSystem&                                              ui,
+                                                  const std::unordered_map<std::string, EffectiveAsset>& nextEffective,
+                                                  const std::string&   changedPackageId,
+                                                  UiPackageLoadResult& result)
 {
     for (const auto& [key, current] : effectiveAssets)
     {
@@ -674,24 +636,21 @@ void UiPackageRuntime::applyEffectiveAssetChanges(
 
     for (const auto& [key, next] : nextEffective)
     {
-        const auto currentIt = effectiveAssets.find(key);
-        const bool changedProvider =
-            currentIt == effectiveAssets.end() ||
-            currentIt->second.origin.packageId != next.origin.packageId ||
-            next.origin.packageId == changedPackageId;
+        const auto currentIt       = effectiveAssets.find(key);
+        const bool changedProvider = currentIt == effectiveAssets.end() ||
+                                     currentIt->second.origin.packageId != next.origin.packageId ||
+                                     next.origin.packageId == changedPackageId;
         if (changedProvider)
         {
             if (next.asset.reference.type == UiAssetType::Localization && next.asset.localizationAsset)
             {
                 UiSerializedValidationResult validation;
-                const bool registered = ui.localization().registerCatalog(*next.asset.localizationAsset,
-                                                                          &validation);
+                const bool registered = ui.localization().registerCatalog(*next.asset.localizationAsset, &validation);
                 if (!registered || !validation.valid())
                 {
                     result.success = false;
-                    result.validation.issues.insert(result.validation.issues.end(),
-                                                    validation.issues.begin(),
-                                                    validation.issues.end());
+                    result.validation.issues.insert(
+                        result.validation.issues.end(), validation.issues.begin(), validation.issues.end());
                     result.events.push_back(makePackageEvent(UiPackageEventKind::PackageValidationFailed,
                                                              next.origin.packageId,
                                                              {},
@@ -710,12 +669,11 @@ void UiPackageRuntime::applyEffectiveAssetChanges(
     UiAssetReloadResult reload = ui.processUiAssetReloads();
     result.assetReload.success = result.assetReload.success && reload.success;
     result.assetReload.events.insert(result.assetReload.events.end(), reload.events.begin(), reload.events.end());
-    result.assetReload.invalidatedAssets.insert(result.assetReload.invalidatedAssets.end(),
-                                                reload.invalidatedAssets.begin(),
-                                                reload.invalidatedAssets.end());
+    result.assetReload.invalidatedAssets.insert(
+        result.assetReload.invalidatedAssets.end(), reload.invalidatedAssets.begin(), reload.invalidatedAssets.end());
     result.assetReload.rebuiltConsumers += reload.rebuiltConsumers;
     result.assetReload.failedConsumers += reload.failedConsumers;
-    result.success = result.success && reload.success;
+    result.success  = result.success && reload.success;
     effectiveAssets = nextEffective;
 }
 
@@ -733,4 +691,9 @@ bool UiPackageRuntime::queuePackageAssetReload(UiSystem& ui, const UiPackageAsse
         return ui.localization().registerCatalog(*asset.localizationAsset, &validation);
     }
     return false;
+}
+
+const std::vector<UiPackageEvent>& UiPackageRuntime::events() const
+{
+    return lastEvents;
 }

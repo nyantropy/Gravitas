@@ -1,5 +1,6 @@
 #include "UiWidgetAsset.h"
 #include "GtsJsonParser.h"
+#include "UiJson.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -14,7 +15,7 @@
 namespace
 {
     using Object = GtsJsonValue::Object;
-    using Array = GtsJsonValue::Array;
+    using Array  = GtsJsonValue::Array;
 
     std::string scalarToString(const GtsJsonValue& value)
     {
@@ -25,25 +26,10 @@ namespace
         return {};
     }
 
-    std::vector<std::string> parseStringArray(const GtsJsonValue* value)
-    {
-        std::vector<std::string> result;
-        const Array* array = value == nullptr ? nullptr : value->tryArray();
-        if (array == nullptr)
-            return result;
-        for (const GtsJsonValue& item : *array)
-        {
-            if (const auto string = item.tryString())
-                result.push_back(*string);
-        }
-        return result;
-    }
-
-
     std::unordered_map<std::string, std::string> parseStringMap(const GtsJsonValue* value)
     {
         std::unordered_map<std::string, std::string> result;
-        const Object* object = value == nullptr ? nullptr : value->tryObject();
+        const Object*                                object = value == nullptr ? nullptr : value->tryObject();
         if (object == nullptr)
             return result;
         for (const auto& [key, member] : *object)
@@ -81,8 +67,7 @@ namespace
         return result;
     }
 
-    GtsJsonValue serializeSlotContent(
-        const std::unordered_map<std::string, std::vector<UiSerializedWidget>>& values)
+    GtsJsonValue serializeSlotContent(const std::unordered_map<std::string, std::vector<UiSerializedWidget>>& values)
     {
         Object object;
         for (const auto& [slotName, children] : values)
@@ -106,7 +91,7 @@ namespace
         if (const GtsJsonValue* defaultValue = json.find("default"))
             parameter.defaultValue = scalarToString(*defaultValue);
         parameter.description = json.findString("description").value_or(parameter.description);
-        parameter.required = json.findBool("required").value_or(parameter.required);
+        parameter.required    = json.findBool("required").value_or(parameter.required);
         return parameter;
     }
 
@@ -114,8 +99,7 @@ namespace
     {
         return GtsJsonValue::Object(
             {{"name", parameter.name},
-             {"type",
-                  std::string(gts::enumName(uiWidgetAssetParameterTypeNames, parameter.type).value_or("String"))},
+             {"type", std::string(gts::enumName(uiWidgetAssetParameterTypeNames, parameter.type).value_or("String"))},
              {"default", parameter.defaultValue},
              {"description", parameter.description},
              {"required", parameter.required}});
@@ -126,8 +110,8 @@ namespace
         UiWidgetAssetSlot slot;
         if (!json.isObject())
             return slot;
-        slot.name = json.findString("name").value_or(slot.name);
-        slot.target = json.findString("target").value_or(slot.target);
+        slot.name        = json.findString("name").value_or(slot.name);
+        slot.target      = json.findString("target").value_or(slot.target);
         slot.description = json.findString("description").value_or(slot.description);
         if (const GtsJsonValue* children = json.find("children"))
         {
@@ -149,12 +133,10 @@ namespace
         Array children;
         for (const UiSerializedWidget& child : slot.defaultChildren)
             children.push_back(serializeUiSerializedWidget(child));
-        return GtsJsonValue::Object({
-            {"name", slot.name},
-            {"target", slot.target},
-            {"description", slot.description},
-            {"children", std::move(children)}
-        });
+        return GtsJsonValue::Object({{"name", slot.name},
+                                     {"target", slot.target},
+                                     {"description", slot.description},
+                                     {"children", std::move(children)}});
     }
 
     UiWidgetAssetVariant parseVariant(const GtsJsonValue& json)
@@ -162,12 +144,12 @@ namespace
         UiWidgetAssetVariant variant;
         if (!json.isObject())
             return variant;
-        variant.name = json.findString("name").value_or(variant.name);
-        variant.displayName = json.findString("displayName").value_or(variant.displayName);
-        variant.description = json.findString("description").value_or(variant.description);
-        variant.tags = parseStringArray(json.find("tags"));
+        variant.name              = json.findString("name").value_or(variant.name);
+        variant.displayName       = json.findString("displayName").value_or(variant.displayName);
+        variant.description       = json.findString("description").value_or(variant.description);
+        variant.tags              = gts::ui::detail::readStringArray(json.find("tags"));
         variant.parameterDefaults = parseStringMap(json.find("parameters"));
-        variant.slotDefaults = parseSlotContent(json.find("slots"));
+        variant.slotDefaults      = parseSlotContent(json.find("slots"));
         if (const GtsJsonValue* root = json.find("root"))
         {
             parseUiSerializedWidget(*root, variant.rootOverride);
@@ -178,14 +160,12 @@ namespace
 
     GtsJsonValue serializeVariant(const UiWidgetAssetVariant& variant)
     {
-        Object object = {
-            {"name", variant.name},
-            {"displayName", variant.displayName},
-            {"description", variant.description},
-            {"tags", GtsJsonValue::Array(variant.tags.begin(), variant.tags.end())},
-            {"parameters", serializeStringMap(variant.parameterDefaults)},
-            {"slots", serializeSlotContent(variant.slotDefaults)}
-        };
+        Object object = {{"name", variant.name},
+                         {"displayName", variant.displayName},
+                         {"description", variant.description},
+                         {"tags", GtsJsonValue::Array(variant.tags.begin(), variant.tags.end())},
+                         {"parameters", serializeStringMap(variant.parameterDefaults)},
+                         {"slots", serializeSlotContent(variant.slotDefaults)}};
         if (variant.hasRootOverride)
             object.emplace_back("root", serializeUiSerializedWidget(variant.rootOverride));
         return object;
@@ -205,8 +185,7 @@ namespace
         }
     }
 
-    void mergeBindings(std::vector<UiSerializedBinding>& target,
-                       const std::vector<UiSerializedBinding>& source)
+    void mergeBindings(std::vector<UiSerializedBinding>& target, const std::vector<UiSerializedBinding>& source)
     {
         for (const UiSerializedBinding& binding : source)
         {
@@ -228,82 +207,97 @@ namespace
         if (!hasWidgetDefinition(base))
             return overlay;
 
-        if (!overlay.id.empty()) base.id = overlay.id;
-        if (!overlay.type.empty()) base.type = overlay.type;
-        if (!overlay.asset.empty()) base.asset = overlay.asset;
-        if (!overlay.variant.empty()) base.variant = overlay.variant;
+        if (!overlay.id.empty())
+            base.id = overlay.id;
+        if (!overlay.type.empty())
+            base.type = overlay.type;
+        if (!overlay.asset.empty())
+            base.asset = overlay.asset;
+        if (!overlay.variant.empty())
+            base.variant = overlay.variant;
         for (const auto& [name, value] : overlay.parameters)
             base.parameters[name] = value;
         for (const auto& [name, children] : overlay.slots)
             base.slots[name] = children;
         if (overlay.hasLayout)
         {
-            base.layout = overlay.layout;
+            base.layout    = overlay.layout;
             base.hasLayout = true;
         }
-        if (!overlay.styleClass.empty()) base.styleClass = overlay.styleClass;
-        if (!overlay.labelStyleClass.empty()) base.labelStyleClass = overlay.labelStyleClass;
-        if (!overlay.text.empty()) base.text = overlay.text;
+        if (!overlay.styleClass.empty())
+            base.styleClass = overlay.styleClass;
+        if (!overlay.labelStyleClass.empty())
+            base.labelStyleClass = overlay.labelStyleClass;
+        if (!overlay.text.empty())
+            base.text = overlay.text;
         if (overlay.hasTextKey || !overlay.textKey.empty())
         {
-            base.textKey = overlay.textKey;
+            base.textKey    = overlay.textKey;
             base.hasTextKey = true;
         }
-        if (!overlay.imageAsset.empty()) base.imageAsset = overlay.imageAsset;
+        if (!overlay.imageAsset.empty())
+            base.imageAsset = overlay.imageAsset;
         base.horizontalAlign = overlay.horizontalAlign;
-        base.verticalAlign = overlay.verticalAlign;
-        base.wrapMode = overlay.wrapMode;
-        if (overlay.maxLines != 0) base.maxLines = overlay.maxLines;
+        base.verticalAlign   = overlay.verticalAlign;
+        base.wrapMode        = overlay.wrapMode;
+        if (overlay.maxLines != 0)
+            base.maxLines = overlay.maxLines;
         base.imageTint = overlay.imageTint;
-        if (overlay.imageAspect != 1.0f) base.imageAspect = overlay.imageAspect;
-        if (overlay.rotation != 0.0f) base.rotation = overlay.rotation;
-        if (overlay.progressValue != 0.0f) base.progressValue = overlay.progressValue;
+        if (overlay.imageAspect != 1.0f)
+            base.imageAspect = overlay.imageAspect;
+        if (overlay.rotation != 0.0f)
+            base.rotation = overlay.rotation;
+        if (overlay.progressValue != 0.0f)
+            base.progressValue = overlay.progressValue;
         if (overlay.contentOffset.x != 0.0f || overlay.contentOffset.y != 0.0f)
             base.contentOffset = overlay.contentOffset;
         if (overlay.hasVisible)
         {
-            base.visible = overlay.visible;
+            base.visible    = overlay.visible;
             base.hasVisible = true;
         }
         if (overlay.hasEnabled)
         {
-            base.enabled = overlay.enabled;
+            base.enabled    = overlay.enabled;
             base.hasEnabled = true;
         }
         if (overlay.hasInteractable)
         {
-            base.interactable = overlay.interactable;
+            base.interactable    = overlay.interactable;
             base.hasInteractable = true;
         }
         if (overlay.hasDecorative)
         {
-            base.decorative = overlay.decorative;
+            base.decorative    = overlay.decorative;
             base.hasDecorative = true;
         }
         if (overlay.hasSemantics)
         {
-            base.semantics = overlay.semantics;
+            base.semantics            = overlay.semantics;
             base.semanticLocalization = overlay.semanticLocalization;
-            base.hasSemantics = true;
+            base.hasSemantics         = true;
         }
         else if (overlay.semanticLocalization.any())
         {
             base.semanticLocalization = overlay.semanticLocalization;
-            base.hasSemantics = true;
+            base.hasSemantics         = true;
         }
         if (overlay.hasSemanticRelationships)
         {
-            base.semanticRelationships = overlay.semanticRelationships;
+            base.semanticRelationships    = overlay.semanticRelationships;
             base.hasSemanticRelationships = true;
         }
         if (overlay.hasNavigation)
         {
-            base.navigation = overlay.navigation;
+            base.navigation    = overlay.navigation;
             base.hasNavigation = true;
         }
-        if (overlay.dragSource) base.dragSource = overlay.dragSource;
-        if (overlay.dropTarget) base.dropTarget = overlay.dropTarget;
-        if (overlay.stateTransition) base.stateTransition = overlay.stateTransition;
+        if (overlay.dragSource)
+            base.dragSource = overlay.dragSource;
+        if (overlay.dropTarget)
+            base.dropTarget = overlay.dropTarget;
+        if (overlay.stateTransition)
+            base.stateTransition = overlay.stateTransition;
         mergeBindings(base.bindings, overlay.bindings);
 
         for (const UiSerializedWidget& child : overlay.children)
@@ -322,13 +316,16 @@ namespace
         return base;
     }
 
-    UiWidgetAssetDefinition mergeDefinition(UiWidgetAssetDefinition base,
-                                            const UiWidgetAssetDefinition& overlay)
+    UiWidgetAssetDefinition mergeDefinition(UiWidgetAssetDefinition base, const UiWidgetAssetDefinition& overlay)
     {
-        if (!overlay.id.empty()) base.id = overlay.id;
-        if (overlay.version != 1) base.version = overlay.version;
-        if (!overlay.displayName.empty()) base.displayName = overlay.displayName;
-        if (!overlay.description.empty()) base.description = overlay.description;
+        if (!overlay.id.empty())
+            base.id = overlay.id;
+        if (overlay.version != 1)
+            base.version = overlay.version;
+        if (!overlay.displayName.empty())
+            base.displayName = overlay.displayName;
+        if (!overlay.description.empty())
+            base.description = overlay.description;
         appendUnique(base.tags, overlay.tags);
         appendUnique(base.dependencies, overlay.dependencies);
         base.baseAsset = overlay.baseAsset;
@@ -343,8 +340,7 @@ namespace
         return base;
     }
 
-    void applyVariant(UiWidgetAssetDefinition& definition,
-                      const UiWidgetAssetVariant& variant)
+    void applyVariant(UiWidgetAssetDefinition& definition, const UiWidgetAssetVariant& variant)
     {
         appendUnique(definition.tags, variant.tags);
         for (const auto& [name, value] : variant.parameterDefaults)
@@ -365,8 +361,7 @@ namespace
             definition.root = mergeWidget(definition.root, variant.rootOverride);
     }
 
-    bool validateParameterValue(const UiWidgetAssetParameter& parameter,
-                                const std::string& value)
+    bool validateParameterValue(const UiWidgetAssetParameter& parameter, const std::string& value)
     {
         if (value.empty())
             return !parameter.required;
@@ -381,13 +376,13 @@ namespace
         return true;
     }
 
-    std::string substituteString(const std::string& value,
+    std::string substituteString(const std::string&                                  value,
                                  const std::unordered_map<std::string, std::string>& parameters,
-                                 UiSerializedValidationResult& validation,
-                                 const std::string& path)
+                                 UiSerializedValidationResult&                       validation,
+                                 const std::string&                                  path)
     {
         std::string result;
-        size_t cursor = 0;
+        size_t      cursor = 0;
         while (cursor < value.size())
         {
             const size_t open = value.find("{{", cursor);
@@ -404,7 +399,7 @@ namespace
                 break;
             }
             const std::string key = value.substr(open + 2, close - open - 2);
-            const auto it = parameters.find(key);
+            const auto        it  = parameters.find(key);
             if (it == parameters.end())
             {
                 validation.error(path, "unknown widget asset parameter '" + key + "'");
@@ -418,47 +413,51 @@ namespace
         return result;
     }
 
-    void substituteWidget(UiSerializedWidget& widget,
+    void substituteWidget(UiSerializedWidget&                                 widget,
                           const std::unordered_map<std::string, std::string>& parameters,
-                          UiSerializedValidationResult& validation,
-                          const std::string& path)
+                          UiSerializedValidationResult&                       validation,
+                          const std::string&                                  path)
     {
-        widget.id = substituteString(widget.id, parameters, validation, path + ".id");
-        widget.type = substituteString(widget.type, parameters, validation, path + ".type");
-        widget.asset = substituteString(widget.asset, parameters, validation, path + ".asset");
-        widget.variant = substituteString(widget.variant, parameters, validation, path + ".variant");
+        widget.id         = substituteString(widget.id, parameters, validation, path + ".id");
+        widget.type       = substituteString(widget.type, parameters, validation, path + ".type");
+        widget.asset      = substituteString(widget.asset, parameters, validation, path + ".asset");
+        widget.variant    = substituteString(widget.variant, parameters, validation, path + ".variant");
         widget.styleClass = substituteString(widget.styleClass, parameters, validation, path + ".styleClass");
-        widget.labelStyleClass = substituteString(widget.labelStyleClass, parameters, validation, path + ".labelStyleClass");
-        widget.text = substituteString(widget.text, parameters, validation, path + ".text");
-        widget.textKey = substituteString(widget.textKey, parameters, validation, path + ".textKey");
+        widget.labelStyleClass =
+            substituteString(widget.labelStyleClass, parameters, validation, path + ".labelStyleClass");
+        widget.text       = substituteString(widget.text, parameters, validation, path + ".text");
+        widget.textKey    = substituteString(widget.textKey, parameters, validation, path + ".textKey");
         widget.imageAsset = substituteString(widget.imageAsset, parameters, validation, path + ".imageAsset");
-        widget.navigation.group = substituteString(widget.navigation.group, parameters, validation, path + ".navigation.group");
+        widget.navigation.group =
+            substituteString(widget.navigation.group, parameters, validation, path + ".navigation.group");
         for (auto& [_, target] : widget.navigation.neighbors)
             target = substituteString(target, parameters, validation, path + ".navigation.neighbors");
         if (widget.hasSemantics || widget.semanticLocalization.any())
         {
-            widget.semantics.name = substituteString(widget.semantics.name, parameters, validation, path + ".semantics.name");
-            widget.semantics.description = substituteString(widget.semantics.description, parameters, validation, path + ".semantics.description");
-            widget.semantics.hint = substituteString(widget.semantics.hint, parameters, validation, path + ".semantics.hint");
-            widget.semantics.value = substituteString(widget.semantics.value, parameters, validation, path + ".semantics.value");
-            widget.semanticLocalization.nameKey =
-                substituteString(widget.semanticLocalization.nameKey, parameters, validation, path + ".semantics.nameKey");
-            widget.semanticLocalization.descriptionKey =
-                substituteString(widget.semanticLocalization.descriptionKey,
-                                 parameters,
-                                 validation,
-                                 path + ".semantics.descriptionKey");
-            widget.semanticLocalization.hintKey =
-                substituteString(widget.semanticLocalization.hintKey, parameters, validation, path + ".semantics.hintKey");
-            widget.semanticLocalization.valueKey =
-                substituteString(widget.semanticLocalization.valueKey, parameters, validation, path + ".semantics.valueKey");
+            widget.semantics.name =
+                substituteString(widget.semantics.name, parameters, validation, path + ".semantics.name");
+            widget.semantics.description =
+                substituteString(widget.semantics.description, parameters, validation, path + ".semantics.description");
+            widget.semantics.hint =
+                substituteString(widget.semantics.hint, parameters, validation, path + ".semantics.hint");
+            widget.semantics.value =
+                substituteString(widget.semantics.value, parameters, validation, path + ".semantics.value");
+            widget.semanticLocalization.nameKey = substituteString(
+                widget.semanticLocalization.nameKey, parameters, validation, path + ".semantics.nameKey");
+            widget.semanticLocalization.descriptionKey = substituteString(
+                widget.semanticLocalization.descriptionKey, parameters, validation, path + ".semantics.descriptionKey");
+            widget.semanticLocalization.hintKey = substituteString(
+                widget.semanticLocalization.hintKey, parameters, validation, path + ".semantics.hintKey");
+            widget.semanticLocalization.valueKey = substituteString(
+                widget.semanticLocalization.valueKey, parameters, validation, path + ".semantics.valueKey");
         }
         if (widget.hasSemanticRelationships)
         {
             const auto substituteRefs = [&](std::vector<std::string>& refs, const std::string& refPath)
             {
                 for (size_t i = 0; i < refs.size(); ++i)
-                    refs[i] = substituteString(refs[i], parameters, validation, refPath + "[" + std::to_string(i) + "]");
+                    refs[i] =
+                        substituteString(refs[i], parameters, validation, refPath + "[" + std::to_string(i) + "]");
             };
             substituteRefs(widget.semanticRelationships.labelledBy, path + ".semantics.relationships.labelledBy");
             substituteRefs(widget.semanticRelationships.describedBy, path + ".semantics.relationships.describedBy");
@@ -469,10 +468,8 @@ namespace
                                  parameters,
                                  validation,
                                  path + ".semantics.relationships.activeDescendant");
-            widget.semanticRelationships.popup = substituteString(widget.semanticRelationships.popup,
-                                                                  parameters,
-                                                                  validation,
-                                                                  path + ".semantics.relationships.popup");
+            widget.semanticRelationships.popup = substituteString(
+                widget.semanticRelationships.popup, parameters, validation, path + ".semantics.relationships.popup");
             widget.semanticRelationships.tooltip = substituteString(widget.semanticRelationships.tooltip,
                                                                     parameters,
                                                                     validation,
@@ -480,8 +477,10 @@ namespace
         }
         if (widget.dragSource)
         {
-            widget.dragSource->payloadType = substituteString(widget.dragSource->payloadType, parameters, validation, path + ".dragSource.payloadType");
-            widget.dragSource->payloadLabel = substituteString(widget.dragSource->payloadLabel, parameters, validation, path + ".dragSource.payloadLabel");
+            widget.dragSource->payloadType = substituteString(
+                widget.dragSource->payloadType, parameters, validation, path + ".dragSource.payloadType");
+            widget.dragSource->payloadLabel = substituteString(
+                widget.dragSource->payloadLabel, parameters, validation, path + ".dragSource.payloadLabel");
         }
         if (widget.dropTarget)
         {
@@ -491,8 +490,10 @@ namespace
         for (UiSerializedBinding& binding : widget.bindings)
         {
             binding.path = substituteString(binding.path, parameters, validation, path + ".binding.path");
-            binding.formatter = substituteString(binding.formatter, parameters, validation, path + ".binding.formatter");
-            binding.transform = substituteString(binding.transform, parameters, validation, path + ".binding.transform");
+            binding.formatter =
+                substituteString(binding.formatter, parameters, validation, path + ".binding.formatter");
+            binding.transform =
+                substituteString(binding.transform, parameters, validation, path + ".binding.transform");
         }
         for (auto& [name, value] : widget.parameters)
             value = substituteString(value, parameters, validation, path + ".parameters." + name);
@@ -501,12 +502,13 @@ namespace
         for (auto& [slotName, children] : widget.slots)
         {
             for (size_t i = 0; i < children.size(); ++i)
-                substituteWidget(children[i], parameters, validation, path + ".slots." + slotName + "[" + std::to_string(i) + "]");
+                substituteWidget(
+                    children[i], parameters, validation, path + ".slots." + slotName + "[" + std::to_string(i) + "]");
         }
     }
 
-    bool insertSlotChildren(UiSerializedWidget& widget,
-                            const std::string& target,
+    bool insertSlotChildren(UiSerializedWidget&                    widget,
+                            const std::string&                     target,
                             const std::vector<UiSerializedWidget>& children)
     {
         if (target.empty() || widget.id == target)
@@ -522,9 +524,7 @@ namespace
         return false;
     }
 
-    std::string prefixedId(const std::string& id,
-                           const std::string& rootId,
-                           const std::string& prefix)
+    std::string prefixedId(const std::string& id, const std::string& rootId, const std::string& prefix)
     {
         if (prefix.empty() || id.empty())
             return id;
@@ -533,9 +533,7 @@ namespace
         return prefix + "." + id;
     }
 
-    void prefixWidgetIds(UiSerializedWidget& widget,
-                         const std::string& rootId,
-                         const std::string& prefix)
+    void prefixWidgetIds(UiSerializedWidget& widget, const std::string& rootId, const std::string& prefix)
     {
         if (prefix.empty())
             return;
@@ -555,69 +553,75 @@ namespace
     {
         if (reference.hasLayout)
         {
-            target.layout = reference.layout;
+            target.layout    = reference.layout;
             target.hasLayout = true;
         }
-        if (!reference.styleClass.empty()) target.styleClass = reference.styleClass;
-        if (!reference.labelStyleClass.empty()) target.labelStyleClass = reference.labelStyleClass;
-        if (!reference.text.empty()) target.text = reference.text;
+        if (!reference.styleClass.empty())
+            target.styleClass = reference.styleClass;
+        if (!reference.labelStyleClass.empty())
+            target.labelStyleClass = reference.labelStyleClass;
+        if (!reference.text.empty())
+            target.text = reference.text;
         if (reference.hasTextKey || !reference.textKey.empty())
         {
-            target.textKey = reference.textKey;
+            target.textKey    = reference.textKey;
             target.hasTextKey = true;
         }
-        if (!reference.imageAsset.empty()) target.imageAsset = reference.imageAsset;
+        if (!reference.imageAsset.empty())
+            target.imageAsset = reference.imageAsset;
         if (reference.hasVisible)
         {
-            target.visible = reference.visible;
+            target.visible    = reference.visible;
             target.hasVisible = true;
         }
         if (reference.hasEnabled)
         {
-            target.enabled = reference.enabled;
+            target.enabled    = reference.enabled;
             target.hasEnabled = true;
         }
         if (reference.hasInteractable)
         {
-            target.interactable = reference.interactable;
+            target.interactable    = reference.interactable;
             target.hasInteractable = true;
         }
         if (reference.hasDecorative)
         {
-            target.decorative = reference.decorative;
+            target.decorative    = reference.decorative;
             target.hasDecorative = true;
         }
         if (reference.hasSemantics)
         {
-            target.semantics = reference.semantics;
+            target.semantics            = reference.semantics;
             target.semanticLocalization = reference.semanticLocalization;
-            target.hasSemantics = true;
+            target.hasSemantics         = true;
         }
         else if (reference.semanticLocalization.any())
         {
             target.semanticLocalization = reference.semanticLocalization;
-            target.hasSemantics = true;
+            target.hasSemantics         = true;
         }
         if (reference.hasSemanticRelationships)
         {
-            target.semanticRelationships = reference.semanticRelationships;
+            target.semanticRelationships    = reference.semanticRelationships;
             target.hasSemanticRelationships = true;
         }
         if (reference.hasNavigation)
         {
-            target.navigation = reference.navigation;
+            target.navigation    = reference.navigation;
             target.hasNavigation = true;
         }
-        if (reference.dragSource) target.dragSource = reference.dragSource;
-        if (reference.dropTarget) target.dropTarget = reference.dropTarget;
-        if (reference.stateTransition) target.stateTransition = reference.stateTransition;
+        if (reference.dragSource)
+            target.dragSource = reference.dragSource;
+        if (reference.dropTarget)
+            target.dropTarget = reference.dropTarget;
+        if (reference.stateTransition)
+            target.stateTransition = reference.stateTransition;
         mergeBindings(target.bindings, reference.bindings);
     }
 
-    std::unordered_map<std::string, std::string> collectParameterValues(
-        const UiWidgetAssetDefinition& definition,
-        const UiWidgetAssetInstanceDesc& desc,
-        UiSerializedValidationResult& validation)
+    std::unordered_map<std::string, std::string> collectParameterValues(const UiWidgetAssetDefinition&   definition,
+                                                                        const UiWidgetAssetInstanceDesc& desc,
+                                                                        UiSerializedValidationResult&    validation)
     {
         std::unordered_map<std::string, std::string> values;
         for (const auto& [name, parameter] : definition.parameters)
@@ -640,48 +644,15 @@ namespace
         return values;
     }
 
-    GtsJsonValue serializeAssetJson(const UiWidgetAssetDefinition& asset)
-    {
-        Array tags;
-        for (const std::string& tag : asset.tags)
-            tags.push_back(tag);
-        Array dependencies;
-        for (const std::string& dependency : asset.dependencies)
-            dependencies.push_back(dependency);
-        Array parameters;
-        for (const auto& [_, parameter] : asset.parameters)
-            parameters.push_back(serializeParameter(parameter));
-        Array slots;
-        for (const auto& [_, slot] : asset.slots)
-            slots.push_back(serializeSlot(slot));
-        Array variants;
-        for (const auto& [_, variant] : asset.variants)
-            variants.push_back(serializeVariant(variant));
+} // namespace
 
-        return GtsJsonValue::Object({
-            {"schema", asset.schemaVersion},
-            {"id", asset.id},
-            {"version", asset.version},
-            {"displayName", asset.displayName},
-            {"description", asset.description},
-            {"tags", std::move(tags)},
-            {"dependencies", std::move(dependencies)},
-            {"base", asset.baseAsset},
-            {"parameters", std::move(parameters)},
-            {"slots", std::move(slots)},
-            {"variants", std::move(variants)},
-            {"root", serializeUiSerializedWidget(asset.root)}
-        });
-    }
-}
-
-bool parseUiWidgetAssetDefinition(const std::string& json,
-                                  UiWidgetAssetDefinition& outAsset,
+bool parseUiWidgetAssetDefinition(const std::string&            json,
+                                  UiWidgetAssetDefinition&      outAsset,
                                   UiSerializedValidationResult* outValidation)
 {
     UiSerializedValidationResult validation;
-    GtsJsonValue root;
-    std::string error;
+    GtsJsonValue                 root;
+    std::string                  error;
     if (!GtsJsonParser::parse(json, root, &error))
     {
         validation.error("$", error);
@@ -699,13 +670,13 @@ bool parseUiWidgetAssetDefinition(const std::string& json,
 
     UiWidgetAssetDefinition asset;
     asset.schemaVersion = root.findInt32("schema").value_or(asset.schemaVersion);
-    asset.id = root.findString("id").value_or(asset.id);
-    asset.version = root.findInt32("version").value_or(asset.version);
-    asset.displayName = root.findString("displayName").value_or(asset.displayName);
-    asset.description = root.findString("description").value_or(asset.description);
-    asset.tags = parseStringArray(root.find("tags"));
-    asset.dependencies = parseStringArray(root.find("dependencies"));
-    asset.baseAsset = root.findString("base").value_or(root.findString("baseAsset").value_or(asset.baseAsset));
+    asset.id            = root.findString("id").value_or(asset.id);
+    asset.version       = root.findInt32("version").value_or(asset.version);
+    asset.displayName   = root.findString("displayName").value_or(asset.displayName);
+    asset.description   = root.findString("description").value_or(asset.description);
+    asset.tags          = gts::ui::detail::readStringArray(root.find("tags"));
+    asset.dependencies  = gts::ui::detail::readStringArray(root.find("dependencies"));
+    asset.baseAsset     = root.findString("base").value_or(root.findString("baseAsset").value_or(asset.baseAsset));
 
     if (const GtsJsonValue* parameters = root.find("parameters"))
     {
@@ -723,7 +694,7 @@ bool parseUiWidgetAssetDefinition(const std::string& json,
             for (const auto& [name, value] : *object)
             {
                 UiWidgetAssetParameter parameter;
-                parameter.name = name;
+                parameter.name         = name;
                 parameter.defaultValue = scalarToString(value);
                 asset.parameters[name] = std::move(parameter);
             }
@@ -781,11 +752,39 @@ bool parseUiWidgetAssetDefinition(const std::string& json,
 
 std::string serializeUiWidgetAssetDefinition(const UiWidgetAssetDefinition& asset)
 {
-    return GtsJsonParser::serialize(serializeAssetJson(asset), 0);
+    Array tags;
+    for (const std::string& tag : asset.tags)
+        tags.push_back(tag);
+    Array dependencies;
+    for (const std::string& dependency : asset.dependencies)
+        dependencies.push_back(dependency);
+    Array parameters;
+    for (const auto& [_, parameter] : asset.parameters)
+        parameters.push_back(serializeParameter(parameter));
+    Array slots;
+    for (const auto& [_, slot] : asset.slots)
+        slots.push_back(serializeSlot(slot));
+    Array variants;
+    for (const auto& [_, variant] : asset.variants)
+        variants.push_back(serializeVariant(variant));
+
+    return GtsJsonParser::serialize(GtsJsonValue::Object({{"schema", asset.schemaVersion},
+                                                          {"id", asset.id},
+                                                          {"version", asset.version},
+                                                          {"displayName", asset.displayName},
+                                                          {"description", asset.description},
+                                                          {"tags", std::move(tags)},
+                                                          {"dependencies", std::move(dependencies)},
+                                                          {"base", asset.baseAsset},
+                                                          {"parameters", std::move(parameters)},
+                                                          {"slots", std::move(slots)},
+                                                          {"variants", std::move(variants)},
+                                                          {"root", serializeUiSerializedWidget(asset.root)}}),
+                                    0);
 }
 
-bool loadUiWidgetAssetFromFile(const std::string& path,
-                               UiWidgetAssetDefinition& outAsset,
+bool loadUiWidgetAssetFromFile(const std::string&            path,
+                               UiWidgetAssetDefinition&      outAsset,
                                UiSerializedValidationResult* outValidation)
 {
     std::ifstream file(path);
@@ -822,6 +821,7 @@ bool saveUiWidgetAssetToFile(const std::string& path, const UiWidgetAssetDefinit
         return false;
     }
     file << json;
+    file.close();
     if (!file.good())
     {
         if (outError != nullptr)
@@ -905,13 +905,11 @@ UiSerializedValidationResult UiWidgetAssetRegistry::validateAsset(const UiWidget
     if (hasWidgetDefinition(asset.root))
     {
         UiSerializedAsset serialized;
-        serialized.id = asset.id;
-        serialized.root = asset.root;
-        UiSerializedValidationResult serializedValidation =
-            validateUiSerializedAsset(serialized, nullptr, this);
-        validation.issues.insert(validation.issues.end(),
-                                 serializedValidation.issues.begin(),
-                                 serializedValidation.issues.end());
+        serialized.id                                     = asset.id;
+        serialized.root                                   = asset.root;
+        UiSerializedValidationResult serializedValidation = validateUiSerializedAsset(serialized, nullptr, this);
+        validation.issues.insert(
+            validation.issues.end(), serializedValidation.issues.begin(), serializedValidation.issues.end());
     }
     return validation;
 }
@@ -923,12 +921,11 @@ UiWidgetAssetResolveResult UiWidgetAssetRegistry::resolveAsset(const std::string
     return resolveAssetRecursive(assetId, variant, stack);
 }
 
-UiWidgetAssetResolveResult UiWidgetAssetRegistry::resolveAssetRecursive(
-    const std::string& assetId,
-    const std::string& variant,
-    std::vector<std::string>& stack) const
+UiWidgetAssetResolveResult UiWidgetAssetRegistry::resolveAssetRecursive(const std::string&        assetId,
+                                                                        const std::string&        variant,
+                                                                        std::vector<std::string>& stack) const
 {
-    UiWidgetAssetResolveResult result;
+    UiWidgetAssetResolveResult     result;
     const UiWidgetAssetDefinition* asset = findAsset(assetId);
     if (asset == nullptr)
     {
@@ -946,9 +943,8 @@ UiWidgetAssetResolveResult UiWidgetAssetRegistry::resolveAssetRecursive(
     if (!asset->baseAsset.empty())
     {
         UiWidgetAssetResolveResult base = resolveAssetRecursive(asset->baseAsset, {}, stack);
-        result.validation.issues.insert(result.validation.issues.end(),
-                                        base.validation.issues.begin(),
-                                        base.validation.issues.end());
+        result.validation.issues.insert(
+            result.validation.issues.end(), base.validation.issues.begin(), base.validation.issues.end());
         if (!base.success)
         {
             stack.pop_back();
@@ -968,7 +964,7 @@ UiWidgetAssetResolveResult UiWidgetAssetRegistry::resolveAssetRecursive(
 
     stack.pop_back();
     result.definition = std::move(resolved);
-    result.success = result.validation.valid();
+    result.success    = result.validation.valid();
     return result;
 }
 
@@ -978,9 +974,8 @@ UiWidgetAssetExpandResult UiWidgetAssetRegistry::expandAsset(const UiWidgetAsset
     return expandAssetRecursive(desc, stack);
 }
 
-UiWidgetAssetExpandResult UiWidgetAssetRegistry::expandAssetRecursive(
-    const UiWidgetAssetInstanceDesc& desc,
-    std::vector<std::string>& stack) const
+UiWidgetAssetExpandResult UiWidgetAssetRegistry::expandAssetRecursive(const UiWidgetAssetInstanceDesc& desc,
+                                                                      std::vector<std::string>&        stack) const
 {
     UiWidgetAssetExpandResult result;
     if (std::find(stack.begin(), stack.end(), desc.assetId) != stack.end())
@@ -990,11 +985,10 @@ UiWidgetAssetExpandResult UiWidgetAssetRegistry::expandAssetRecursive(
     }
 
     stack.push_back(desc.assetId);
-    std::vector<std::string> inheritanceStack;
+    std::vector<std::string>   inheritanceStack;
     UiWidgetAssetResolveResult resolved = resolveAssetRecursive(desc.assetId, desc.variant, inheritanceStack);
-    result.validation.issues.insert(result.validation.issues.end(),
-                                    resolved.validation.issues.begin(),
-                                    resolved.validation.issues.end());
+    result.validation.issues.insert(
+        result.validation.issues.end(), resolved.validation.issues.begin(), resolved.validation.issues.end());
     if (!resolved.success)
     {
         stack.pop_back();
@@ -1007,7 +1001,7 @@ UiWidgetAssetExpandResult UiWidgetAssetRegistry::expandAssetRecursive(
     UiSerializedWidget root = resolved.definition.root;
     for (const auto& [slotName, slot] : resolved.definition.slots)
     {
-        auto overrideIt = desc.slotContent.find(slotName);
+        auto                                   overrideIt = desc.slotContent.find(slotName);
         const std::vector<UiSerializedWidget>& children =
             overrideIt == desc.slotContent.end() ? slot.defaultChildren : overrideIt->second;
         if (!children.empty() && !insertSlotChildren(root, slot.target, children))
@@ -1028,49 +1022,47 @@ UiWidgetAssetExpandResult UiWidgetAssetRegistry::expandAssetRecursive(
     return result;
 }
 
-bool UiWidgetAssetRegistry::expandSerializedWidget(const UiSerializedWidget& widget,
-                                                   UiSerializedWidget& outWidget,
+bool UiWidgetAssetRegistry::expandSerializedWidget(const UiSerializedWidget&     widget,
+                                                   UiSerializedWidget&           outWidget,
                                                    UiSerializedValidationResult* outValidation) const
 {
     UiSerializedValidationResult validation;
-    std::vector<std::string> stack;
-    const bool success = expandSerializedWidgetRecursive(widget, outWidget, validation, stack);
+    std::vector<std::string>     stack;
+    const bool                   success = expandSerializedWidgetRecursive(widget, outWidget, validation, stack);
     if (outValidation != nullptr)
         *outValidation = validation;
     return success && validation.valid();
 }
 
-bool UiWidgetAssetRegistry::expandSerializedAsset(const UiSerializedAsset& asset,
-                                                  UiSerializedAsset& outAsset,
+bool UiWidgetAssetRegistry::expandSerializedAsset(const UiSerializedAsset&      asset,
+                                                  UiSerializedAsset&            outAsset,
                                                   UiSerializedValidationResult* outValidation) const
 {
     UiSerializedValidationResult validation;
     outAsset = asset;
     std::vector<std::string> stack;
-    const bool success = expandSerializedWidgetRecursive(asset.root, outAsset.root, validation, stack);
+    const bool               success = expandSerializedWidgetRecursive(asset.root, outAsset.root, validation, stack);
     if (outValidation != nullptr)
         *outValidation = validation;
     return success && validation.valid();
 }
 
-bool UiWidgetAssetRegistry::expandSerializedWidgetRecursive(
-    const UiSerializedWidget& widget,
-    UiSerializedWidget& outWidget,
-    UiSerializedValidationResult& validation,
-    std::vector<std::string>& stack) const
+bool UiWidgetAssetRegistry::expandSerializedWidgetRecursive(const UiSerializedWidget&     widget,
+                                                            UiSerializedWidget&           outWidget,
+                                                            UiSerializedValidationResult& validation,
+                                                            std::vector<std::string>&     stack) const
 {
     if (!widget.asset.empty())
     {
         UiWidgetAssetInstanceDesc desc;
-        desc.assetId = widget.asset;
-        desc.variant = widget.variant;
-        desc.idPrefix = widget.id;
-        desc.parameterOverrides = widget.parameters;
-        desc.slotContent = widget.slots;
+        desc.assetId                       = widget.asset;
+        desc.variant                       = widget.variant;
+        desc.idPrefix                      = widget.id;
+        desc.parameterOverrides            = widget.parameters;
+        desc.slotContent                   = widget.slots;
         UiWidgetAssetExpandResult expanded = expandAssetRecursive(desc, stack);
-        validation.issues.insert(validation.issues.end(),
-                                 expanded.validation.issues.begin(),
-                                 expanded.validation.issues.end());
+        validation.issues.insert(
+            validation.issues.end(), expanded.validation.issues.begin(), expanded.validation.issues.end());
         if (!expanded.success)
             return false;
 
@@ -1102,31 +1094,23 @@ bool UiWidgetAssetRegistry::expandSerializedWidgetRecursive(
     return validation.valid();
 }
 
-UiSerializedLoadResult UiWidgetAssetRegistry::instantiate(
-    UiSystem& ui,
-    UiSurfaceId surface,
-    UiMountId mount,
-    const UiWidgetAssetInstanceDesc& desc,
-    const IUiSerializedBindingResolver* bindingResolver,
-    const UiTheme* validationTheme) const
+UiSerializedLoadResult UiWidgetAssetRegistry::instantiate(UiSystem&                           ui,
+                                                          UiSurfaceId                         surface,
+                                                          UiMountId                           mount,
+                                                          const UiWidgetAssetInstanceDesc&    desc,
+                                                          const IUiSerializedBindingResolver* bindingResolver,
+                                                          const UiTheme*                      validationTheme) const
 {
-    UiSerializedLoadResult result;
+    UiSerializedLoadResult    result;
     UiWidgetAssetExpandResult expanded = expandAsset(desc);
-    result.validation.issues.insert(result.validation.issues.end(),
-                                    expanded.validation.issues.begin(),
-                                    expanded.validation.issues.end());
+    result.validation.issues.insert(
+        result.validation.issues.end(), expanded.validation.issues.begin(), expanded.validation.issues.end());
     if (!expanded.success)
         return result;
 
     UiSerializedAsset asset;
-    asset.id = desc.assetId;
+    asset.id   = desc.assetId;
     asset.root = std::move(expanded.widget);
-    result = UiSerializationRuntime::instantiate(ui,
-                                                 surface,
-                                                 mount,
-                                                 asset,
-                                                 bindingResolver,
-                                                 validationTheme,
-                                                 this);
+    result     = UiSerializationRuntime::instantiate(ui, surface, mount, asset, bindingResolver, validationTheme, this);
     return result;
 }
