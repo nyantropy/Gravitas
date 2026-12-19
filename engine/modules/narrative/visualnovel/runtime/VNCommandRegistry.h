@@ -4,25 +4,27 @@
 #include <string>
 #include <unordered_map>
 
-#include "EcsControllerContext.h"
-#include "VNStage.h"
 #include "VNTypes.h"
+
+struct EcsControllerContext;
 
 namespace gts::vn
 {
     class VNRuntime;
+    class VNStage;
 
     struct VNCommandResult
     {
-        bool complete = true;
+        bool        complete = true;
         std::string jumpLabel;
-        bool stopScript = false;
+        bool        stopScript = false;
     };
 
     struct VNCommandExecutionContext
     {
         VNRuntime& runtime;
-        VNStage& stage;
+        VNStage&   stage;
+        // Borrowed for this handler call; never retain frame services.
         const EcsControllerContext& frame;
     };
 
@@ -30,37 +32,17 @@ namespace gts::vn
 
     class VNCommandRegistry
     {
-    public:
-        void registerCommand(const std::string& name, VNCommandHandler handler)
-        {
-            if (name.empty())
-                return;
+        public:
+        void registerCommand(const std::string& name, VNCommandHandler handler);
 
-            handlers[name] = std::move(handler);
-        }
+        void unregisterCommand(const std::string& name);
 
-        void unregisterCommand(const std::string& name)
-        {
-            handlers.erase(name);
-        }
+        bool hasCommand(const std::string& name) const;
 
-        bool hasCommand(const std::string& name) const
-        {
-            return handlers.find(name) != handlers.end();
-        }
+        VNCommandResult
+        execute(const std::string& name, const VNCommandExecutionContext& context, const VNCommand& command) const;
 
-        VNCommandResult execute(const std::string& name,
-                                const VNCommandExecutionContext& context,
-                                const VNCommand& command) const
-        {
-            const auto it = handlers.find(name);
-            if (it == handlers.end())
-                return {};
-
-            return it->second(context, command);
-        }
-
-    private:
+        private:
         std::unordered_map<std::string, VNCommandHandler> handlers;
     };
 } // namespace gts::vn

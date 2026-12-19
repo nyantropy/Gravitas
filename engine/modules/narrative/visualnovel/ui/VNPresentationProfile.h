@@ -71,16 +71,16 @@ namespace gts::vn
         // Compatibility layout seeds for existing VN content. New authoring
         // should set VNPresentationProfile::layoutAuthoring to Semantic and
         // fill interactionLayout instead of adding more raw rectangles here.
-        UiRect dialogue          = {0.060f, 0.720f, 0.880f, 0.220f};
-        UiRect nameplate         = {0.040f, -0.090f, 0.320f, 0.180f};
-        UiRect speakerText       = {0.060f, 0.0f, 0.880f, 1.0f};
-        UiRect bodyText          = {0.045f, 0.260f, 0.880f, 0.560f};
-        UiRect continueIndicator = {0.690f, 0.890f, 0.310f, 0.150f};
-        UiRect interaction       = {0.060f, 0.110f, 0.880f, 0.560f};
-        UiRect choices           = {0.560f, 0.390f, 0.380f, 0.300f};
-        float  choiceRowGap      = 0.014f;
-        size_t maxChoices        = 6;
-        size_t maxSprites        = 8;
+        UiRect      dialogue          = {0.060f, 0.720f, 0.880f, 0.220f};
+        UiRect      nameplate         = {0.040f, -0.090f, 0.320f, 0.180f};
+        UiRect      speakerText       = {0.060f, 0.0f, 0.880f, 1.0f};
+        UiRect      bodyText          = {0.045f, 0.260f, 0.880f, 0.560f};
+        UiRect      continueIndicator = {0.690f, 0.890f, 0.310f, 0.150f};
+        UiRect      interaction       = {0.060f, 0.110f, 0.880f, 0.560f};
+        UiRect      choices           = {0.560f, 0.390f, 0.380f, 0.300f};
+        float       choiceRowGap      = 0.014f;
+        std::size_t maxChoices        = 6;
+        std::size_t maxSprites        = 8;
     };
 
     enum class VNLayoutAuthoringMode : uint8_t
@@ -111,7 +111,7 @@ namespace gts::vn
         UiLayoutAlignment verticalAlignment   = UiLayoutAlignment::Center;
         UiThickness       margin;
         float             gap        = 0.0f;
-        size_t            maxChoices = 6;
+        std::size_t       maxChoices = 6;
     };
 
     struct VNInteractionLayout
@@ -123,7 +123,7 @@ namespace gts::vn
         VNOverlaySlotLayout continuePromptSlot;
         VNChoiceStackLayout choiceStack;
         VNOverlaySlotLayout interactionSlot;
-        size_t              maxSprites = 8;
+        std::size_t         maxSprites = 8;
     };
 
     struct VNPresentationProfile

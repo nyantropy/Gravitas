@@ -778,6 +778,29 @@ does not merge the two runtimes or own application business state. Prefer semant
 Supply `VNExecutionInputs`/runtime profiles from composition so modal entry and
 return restore the intended simulation/controller participation.
 
+VN stage operations, script/value helpers and command registration are compiled in
+`gravitas_vn_runtime` with neighboring `.h`/`.cpp` files. Runtime and stage getters
+borrow their owner; `findSprite` and `findPreset` return optional borrows. Do not
+retain sprite views across stage clear/removal, or runtime data across reset/start.
+`spritesForRender` returns an owned snapshot sorted by z-order, then sprite ID.
+Command handlers borrow the runtime, stage and frame only during their call; they
+must not retain frame services. Missing custom handlers complete without an action.
+
+Playback updates stage tweens, then typewriter text, then the current wait state,
+then commands while running. Continue first reveals unfinished text; a later press
+resumes command processing. Each update executes at most 512 commands before
+waiting for `resumeExternalCommand`. Animation waits cover all active stage tweens.
+Both script-start overloads share the same reset path; starting preserves the stage,
+while `stop` clears it. These existing playback rules remain unchanged.
+
+The full system prioritizes active dialogue, then an accepted interaction session,
+then standalone script playback. Dialogue input is gated on an already-active
+external presentation. Synchronous dialogue callbacks can hand off to an
+interaction session in the same update. Presentation revisions control stage
+rebuilding; pending animation requests also rebuild it and are consumed once.
+Execution-profile restoration retains stack ownership: a failed pop leaves the
+system's profile marked as pushed so it can retry.
+
 ### VN continuation prompt
 
 `gravitas_visualnovel` is the compiled feature entry point. Link it directly for VN
@@ -807,7 +830,7 @@ The system retains no widget, mount or composition identities.
 `gravitas_vn_frontend` uses the supported UI/rendering API and exists only with
 rendering enabled. Public skin/layout values in VN configuration are intentional
 dependencies on UI authoring contracts. Its widgets, UI building helpers,
-`VNDialogueComposition` and `VNFrontend` live under a private include directory;
+`VNDialogueUi` and `VNFrontend` live under a private include directory;
 applications must not include those implementation headers. No abstract renderer
 or backend registry is required for this composition. `gravitas_dialogue` remains
 independent of both VN and rendering. Include
@@ -872,6 +895,8 @@ of choices. Its mounted composition borrows the frontend's owned snapshot, never
 the runtime or frame/input services. Destroy retained UI before its owning scene
 systems, as the engine's normal scene teardown does. The former `VNDialogueUi`
 direct-building helpers are now private implementation, not a consumer API.
+The private `VNDialogueUi` composition owns its widgets and choice-event handling;
+there is no separate forwarding composition or default-surface builder.
 
 For game-owned UI embedded in VN, `VNFrontendStateComponent` remains the explicit
 UI extension contract. It publishes the current interaction/modal slot identities

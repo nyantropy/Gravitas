@@ -20,30 +20,17 @@ namespace gts::vn
 
     struct InteractionFrontendSessionComponent
     {
-        bool active = false;
-        InteractionFrontendMode mode = InteractionFrontendMode::None;
-        std::string npcId;
-        std::string npcName;
-        std::string merchantId;
-        std::string speakerName;
-        std::string feedbackText;
-        uint64_t revision = 1;
+        bool                    active = false;
+        InteractionFrontendMode mode   = InteractionFrontendMode::None;
+        std::string             npcId;
+        std::string             npcName;
+        std::string             merchantId;
+        std::string             speakerName;
+        std::string             feedbackText;
+        uint64_t                revision = 1;
 
-        bool isInteractionViewActive() const
-        {
-            return active && mode != InteractionFrontendMode::None && mode != InteractionFrontendMode::Dialogue;
-        }
+        bool isInteractionViewActive() const;
 
-        void clear()
-        {
-            active = false;
-            mode = InteractionFrontendMode::None;
-            npcId.clear();
-            npcName.clear();
-            merchantId.clear();
-            speakerName.clear();
-            feedbackText.clear();
-            ++revision;
-        }
+        void clear();
     };
 } // namespace gts::vn

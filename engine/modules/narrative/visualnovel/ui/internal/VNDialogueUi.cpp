@@ -1,128 +1,32 @@
 #include "VNDialogueUi.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <string>
-#include <variant>
+#include <utility>
 #include <vector>
 
-#include "BitmapFont.h"
-#include "UiDocument.h"
-#include "UiEvent.h"
-#include "UiInteraction.h"
 #include "UiNode.h"
 #include "UiSystem.h"
-#include "UiWidget.h"
-#include "VNPresentationProfile.h"
-#include "VNPresentationState.h"
+#include "UiTheme.h"
+#include "UiTypes.h"
 
 namespace gts::vn
 {
-    VNDialogueUiHandles VNDialogueUi::build(UiCompositionContext& context, const VNDialogueUiConfig& config)
+    VNDialogueUi::VNDialogueUi(VNDialogueUiConfig inConfig, const VNPresentationState& inPresentation)
+        : config(std::move(inConfig)), presentation(inPresentation)
     {
-        installTheme(context.ui, context.surface, config.profile);
-        gts::ui::UiWidgetContext widgetContext(context);
-        return build(widgetContext, context.root, config);
     }
 
-    VNDialogueUiHandles VNDialogueUi::build(UiSystem& ui, const VNDialogueUiConfig& config)
+    void VNDialogueUi::build(UiCompositionContext& context)
     {
-        return build(ui, UI_INVALID_HANDLE, config);
-    }
-
-    VNDialogueUiHandles VNDialogueUi::build(UiSystem& ui, UiHandle parent, const VNDialogueUiConfig& config)
-    {
-        installTheme(ui, ui.getDefaultSurface(), config.profile);
-        gts::ui::UiWidgetContext widgetContext(ui);
-        return build(widgetContext, parent == UI_INVALID_HANDLE ? ui.getRoot() : parent, config);
-    }
-
-    void VNDialogueUi::destroy(UiCompositionContext& context, VNDialogueUiHandles& handles)
-    {
-        destroy(context.ui, context.surface, handles);
-    }
-
-    void VNDialogueUi::destroy(UiSystem& ui, VNDialogueUiHandles& handles)
-    {
-        destroy(ui, ui.getDefaultSurface(), handles);
-    }
-
-    void VNDialogueUi::sync(UiCompositionContext&      context,
-                            VNDialogueUiHandles&       handles,
-                            const VNDialogueUiConfig&  config,
-                            const VNPresentationState& presentation)
-    {
-        sync(context.ui, context.surface, handles, config, presentation);
-    }
-
-    void VNDialogueUi::sync(UiSystem&                  ui,
-                            VNDialogueUiHandles&       handles,
-                            const VNDialogueUiConfig&  config,
-                            const VNPresentationState& presentation)
-    {
-        sync(ui, ui.getDefaultSurface(), handles, config, presentation);
-    }
-
-    int VNDialogueUi::choiceIndexFromInteraction(const VNDialogueUiHandles& handles,
-                                                 const UiInteractionResult& interaction)
-    {
-        if (interaction.clicked == UI_INVALID_HANDLE)
-            return -1;
-
-        for (size_t i = 0; i < handles.choiceButtons.size(); ++i)
-        {
-            if (interaction.clicked == handles.choiceButtons[i].root() ||
-                interaction.clicked == handles.choiceButtons[i].label())
-            {
-                return static_cast<int>(i);
-            }
-        }
-
-        return -1;
-    }
-
-    int VNDialogueUi::choiceIndexFromEvent(const VNDialogueUiHandles& handles, const UiEvent& event)
-    {
-        if (event.type != UiEventType::PointerClick && event.type != UiEventType::NavigationSubmit)
-            return -1;
-
-        for (size_t i = 0; i < handles.choiceButtons.size(); ++i)
-        {
-            if (eventTargetsHandle(event, handles.choiceButtons[i].root()) ||
-                eventTargetsHandle(event, handles.choiceButtons[i].label()))
-            {
-                return static_cast<int>(i);
-            }
-        }
-
-        return -1;
-    }
-
-    int VNDialogueUi::handleChoiceEvent(UiCompositionContext& context, VNDialogueUiHandles& handles, UiEvent& event)
-    {
-        gts::ui::UiWidgetContext widgetContext(context);
-        return handleChoiceEvent(widgetContext, handles, event);
-    }
-
-    int VNDialogueUi::handleChoiceEvent(UiSystem& ui, VNDialogueUiHandles& handles, UiEvent& event)
-    {
-        gts::ui::UiWidgetContext widgetContext(ui);
-        return handleChoiceEvent(widgetContext, handles, event);
-    }
-
-    void VNDialogueUi::installTheme(UiSystem& ui, UiSurfaceId surface, const VNPresentationProfile& profile)
-    {
-        const UiTheme* parentTheme = ui.theme(surface);
-        ui.setTheme(surface, vnThemeFromPresentationProfile(profile, parentTheme));
-    }
-
-    VNDialogueUiHandles
-    VNDialogueUi::build(gts::ui::UiWidgetContext& widgetContext, UiHandle parent, const VNDialogueUiConfig& config)
-    {
-        VNDialogueUiHandles          handles;
+        context.ui.setTheme(context.surface,
+                            vnThemeFromPresentationProfile(config.profile, context.ui.theme(context.surface)));
+        gts::ui::UiWidgetContext     widgetContext(context);
         const VNPresentationProfile& profile = config.profile;
         const VNInteractionLayout    layout  = resolveVNInteractionLayout(profile);
 
-        handles.root            = widgetContext.ui.createNode(widgetContext.surface, UiNodeType::Container, parent);
+        handles.root = widgetContext.ui.createNode(widgetContext.surface, UiNodeType::Container, context.root);
         UiLayoutSpec rootLayout = gts::ui::fillLayout();
         rootLayout.layoutMode   = UiLayoutMode::Overlay;
         widgetContext.ui.setLayout(widgetContext.surface, handles.root, rootLayout);
@@ -172,9 +76,14 @@ namespace gts::vn
         setState(widgetContext, handles.dialogueLayer, false, false);
 
         gts::ui::UiPanelDesc shadowDesc;
-        shadowDesc.layout     = shadowLayout(widgetContext);
-        shadowDesc.styleClass = VNThemeClass::DialoguePanelShadow;
-        shadowDesc.visible    = false;
+        const UiTheme*       theme = widgetContext.ui.theme(widgetContext.surface);
+        const float  offsetX = theme == nullptr ? 0.010f : theme->metricOr(VNThemeMetric::PanelShadowOffsetX, 0.010f);
+        const float  offsetY = theme == nullptr ? 0.030f : theme->metricOr(VNThemeMetric::PanelShadowOffsetY, 0.030f);
+        UiLayoutSpec shadowLayout = gts::ui::fillLayout();
+        shadowLayout.margin       = {offsetX, offsetY, -offsetX, -offsetY};
+        shadowDesc.layout         = shadowLayout;
+        shadowDesc.styleClass     = VNThemeClass::DialoguePanelShadow;
+        shadowDesc.visible        = false;
         handles.panelShadow.build(widgetContext, handles.dialogueLayer, shadowDesc);
 
         gts::ui::UiPanelDesc panelDesc;
@@ -225,19 +134,28 @@ namespace gts::vn
         handles.continueIndicator.build(widgetContext, handles.continuePanel.content(), continueDesc);
 
         gts::ui::UiStackDesc choiceStackDesc;
-        choiceStackDesc.layout             = choiceLayerLayout(layout.choiceStack);
-        choiceStackDesc.axis               = UiLayoutAxis::Vertical;
-        choiceStackDesc.crossAxisAlignment = UiLayoutAlignment::Stretch;
-        choiceStackDesc.gapMetric          = VNThemeMetric::ChoiceGap;
-        choiceStackDesc.visible            = false;
+        UiLayoutSpec         choiceLayout;
+        choiceLayout.constraints.preferredWidth      = layout.choiceStack.width;
+        choiceLayout.constraints.preferredHeight     = {UiLayoutUnit::Content, 0.0f};
+        choiceLayout.constraints.horizontalAlignment = layout.choiceStack.horizontalAlignment;
+        choiceLayout.constraints.verticalAlignment   = layout.choiceStack.verticalAlignment;
+        choiceLayout.margin                          = layout.choiceStack.margin;
+        choiceStackDesc.layout                       = choiceLayout;
+        choiceStackDesc.axis                         = UiLayoutAxis::Vertical;
+        choiceStackDesc.crossAxisAlignment           = UiLayoutAlignment::Stretch;
+        choiceStackDesc.gapMetric                    = VNThemeMetric::ChoiceGap;
+        choiceStackDesc.visible                      = false;
         handles.choiceLayer.build(widgetContext, handles.root, choiceStackDesc);
 
         handles.choiceButtons.resize(layout.choiceStack.maxChoices);
-        for (size_t i = 0; i < handles.choiceButtons.size(); ++i)
+        const float choiceHeight =
+            theme == nullptr ? 0.044f : theme->metricOr(VNThemeMetric::ChoiceButtonHeight, 0.044f);
+        const float choiceInset = theme == nullptr ? 0.045f : theme->metricOr(VNThemeMetric::ChoiceLabelInset, 0.045f);
+        for (std::size_t i = 0; i < handles.choiceButtons.size(); ++i)
         {
             gts::ui::UiButtonDesc choiceDesc;
-            choiceDesc.layout            = choiceButtonLayout(widgetContext);
-            choiceDesc.labelLayout       = choiceLabelLayout(widgetContext);
+            choiceDesc.layout.constraints.preferredHeight = {UiLayoutUnit::Normalized, choiceHeight};
+            choiceDesc.labelLayout       = anchored(choiceInset, 0.0f, std::max(0.0f, 1.0f - choiceInset * 2.0f), 1.0f);
             choiceDesc.font              = config.font;
             choiceDesc.styleClass        = VNThemeClass::ChoiceButton;
             choiceDesc.labelStyleClass   = VNThemeClass::ChoiceLabel;
@@ -252,70 +170,155 @@ namespace gts::vn
             choiceDesc.accessibilityHint = "Select dialogue choice";
             handles.choiceButtons[i].build(widgetContext, handles.choiceLayer.root(), choiceDesc);
         }
-
-        return handles;
     }
 
-    void VNDialogueUi::destroy(UiSystem& ui, UiSurfaceId surface, VNDialogueUiHandles& handles)
-    {
-        if (handles.root != UI_INVALID_HANDLE)
-            ui.removeNode(surface, handles.root);
-
-        handles = VNDialogueUiHandles{};
-    }
-
-    void VNDialogueUi::sync(UiSystem&                  ui,
-                            UiSurfaceId                surface,
-                            VNDialogueUiHandles&       handles,
-                            const VNDialogueUiConfig&  config,
-                            const VNPresentationState& presentation)
+    void VNDialogueUi::update(UiCompositionContext& context)
     {
         if (handles.root == UI_INVALID_HANDLE)
             return;
 
-        UiDocument* document = ui.findDocument(surface);
-        if (document == nullptr)
-            return;
-
-        UiCompositionContext     compositionContext{ui, *document, nullptr, surface, UI_INVALID_MOUNT, handles.root};
-        gts::ui::UiWidgetContext widgetContext(compositionContext);
+        gts::ui::UiWidgetContext widgetContext(context);
 
         const bool active = presentation.active;
         setState(widgetContext, handles.root, active, false);
         if (!active)
             return;
 
-        syncBackground(widgetContext, handles, presentation.background);
-        syncDimming(widgetContext, handles, config, presentation.dimming);
-        syncSprites(widgetContext, handles, presentation.sprites);
-        syncDialogue(widgetContext, handles, presentation.dialogue, config, presentation.continuePrompt);
+        const VNBackground& background = presentation.background;
+        const bool showImage = background.mode == VNBackgroundMode::FullscreenImage && !background.imageAsset.empty();
+        const bool showColor =
+            background.mode == VNBackgroundMode::SolidColor || background.mode == VNBackgroundMode::None;
+
+        setState(widgetContext, handles.backgroundImage.root(), showImage, false);
+        setState(widgetContext, handles.backgroundColor.root(), showColor, false);
+
+        if (showImage)
+        {
+            UiImageData image;
+            image.imageAsset = background.imageAsset;
+            image.tint       = {1.0f, 1.0f, 1.0f, 1.0f};
+            widgetContext.ui.setPayload(widgetContext.surface, handles.backgroundImage.root(), image);
+        }
+
+        if (showColor)
+        {
+            const UiColor color =
+                background.mode == VNBackgroundMode::None
+                    ? UiColor{0.0f, 0.0f, 0.0f, 0.0f}
+                    : UiColor{background.color.r, background.color.g, background.color.b, background.color.a};
+            widgetContext.ui.setPayload(widgetContext.surface, handles.backgroundColor.root(), UiRectData{color});
+        }
+        const float dimming = presentation.dimming;
+        const float alpha   = std::clamp(dimming, 0.0f, 1.0f);
+        setState(widgetContext, handles.dimming.root(), alpha > 0.0f, false);
+        widgetContext.ui.setPayload(
+            widgetContext.surface,
+            handles.dimming.root(),
+            UiRectData{UiColor{config.dimColor.r, config.dimColor.g, config.dimColor.b, config.dimColor.a * alpha}});
+        const std::vector<VNSpriteView>& sprites = presentation.sprites;
+        for (std::size_t i = 0; i < handles.spriteImages.size(); ++i)
+        {
+            const UiHandle spriteHandle = handles.spriteImages[i].root();
+            if (i >= sprites.size())
+            {
+                setState(widgetContext, spriteHandle, false, false);
+                continue;
+            }
+
+            const VNSprite& sprite = sprites[i].sprite;
+            const float     width  = std::max(0.0f, sprite.size.x * sprite.scale.x);
+            const float     height = std::max(0.0f, sprite.size.y * sprite.scale.y);
+            const float     x      = sprite.position.x - width * 0.5f;
+            const float     y      = sprite.position.y - height * 0.5f;
+
+            widgetContext.ui.setLayout(widgetContext.surface, spriteHandle, absolute(x, y, width, height));
+            setState(widgetContext, spriteHandle, true, false);
+
+            UiImageData image;
+            image.imageAsset = sprite.imageAsset;
+            image.tint       = {1.0f, 1.0f, 1.0f, std::clamp(sprite.alpha, 0.0f, 1.0f)};
+            image.rotation   = sprite.rotation;
+            widgetContext.ui.setPayload(widgetContext.surface, spriteHandle, image);
+        }
+        const VNDialogueState&       dialogue       = presentation.dialogue;
+        const VNContinuePromptState& continuePrompt = presentation.continuePrompt;
+        const bool                   showDialogue   = dialogue.visible || !dialogue.choices.empty();
+        const bool                   showChoices    = !dialogue.choices.empty();
+        setState(widgetContext, handles.dialogueLayer, showDialogue, false);
+        setState(widgetContext, handles.choiceLayer.root(), showChoices, false);
+        handles.panelShadow.setVisible(widgetContext, showDialogue);
+        handles.panel.setVisible(widgetContext, showDialogue);
+        handles.nameplate.setVisible(widgetContext, showDialogue && !dialogue.speaker.empty());
+
+        if (!showDialogue)
+            return;
+
+        handles.speakerText.setVisible(widgetContext, !dialogue.speaker.empty());
+        handles.speakerText.setText(widgetContext, dialogue.speaker);
+
+        handles.bodyText.setVisible(widgetContext, dialogue.visible);
+        handles.bodyText.setText(widgetContext, dialogue.visibleText);
+
+        const bool showContinue =
+            config.showContinuePrompt && continuePrompt.available && dialogue.continueIndicatorVisible && !showChoices;
+        handles.continuePanel.setVisible(widgetContext, showContinue);
+        handles.continueIndicator.setVisible(widgetContext, showContinue);
+        if (showContinue)
+        {
+            std::string promptText =
+                continuePrompt.bindingLabel.empty() ? config.unboundCaption : continuePrompt.bindingLabel;
+            if (!config.continueCaption.empty())
+            {
+                if (!promptText.empty())
+                    promptText += "  ";
+                promptText += config.continueCaption;
+            }
+            handles.continueIndicator.setText(widgetContext, promptText);
+        }
+
+        for (std::size_t i = 0; i < handles.choiceButtons.size(); ++i)
+        {
+            const bool visible = i < dialogue.choices.size();
+            handles.choiceButtons[i].setVisible(widgetContext, visible);
+
+            if (!visible)
+                continue;
+
+            handles.choiceButtons[i].setText(widgetContext, dialogue.choices[i].label);
+        }
     }
 
-    int VNDialogueUi::handleChoiceEvent(gts::ui::UiWidgetContext& widgetContext,
-                                        VNDialogueUiHandles&      handles,
-                                        UiEvent&                  event)
+    void VNDialogueUi::onEvent(UiCompositionContext& context, UiEvent& event)
     {
+        if (event.phase != UiEventPhase::Target)
+            return;
+        gts::ui::UiWidgetContext widgetContext(context);
         if (event.type != UiEventType::PointerClick && event.type != UiEventType::NavigationSubmit)
-            return -1;
+            return;
 
-        for (size_t i = 0; i < handles.choiceButtons.size(); ++i)
+        for (std::size_t i = 0; i < handles.choiceButtons.size(); ++i)
         {
             handles.choiceButtons[i].onEvent(widgetContext, event);
             if (handles.choiceButtons[i].consumePressed())
-                return static_cast<int>(i);
+            {
+                clickedChoiceIndex = static_cast<int>(i);
+                event.consume();
+                event.preventDefault();
+                return;
+            }
         }
-
-        return -1;
     }
 
-    bool VNDialogueUi::eventTargetsHandle(const UiEvent& event, UiHandle handle)
+    void VNDialogueUi::destroy(UiCompositionContext& context)
     {
-        if (handle == UI_INVALID_HANDLE)
-            return false;
-        if (event.target == handle)
-            return true;
+        if (handles.root != UI_INVALID_HANDLE)
+            context.ui.removeNode(context.surface, handles.root);
+        handles = VNDialogueUiHandles{};
+    }
 
-        return std::find(event.targetPath.begin(), event.targetPath.end(), handle) != event.targetPath.end();
+    int VNDialogueUi::consumeClickedChoiceIndex()
+    {
+        return std::exchange(clickedChoiceIndex, -1);
     }
 
     UiLayoutSpec VNDialogueUi::overlaySlotLayout(const VNOverlaySlotLayout& slot)
@@ -329,50 +332,12 @@ namespace gts::vn
         return layout;
     }
 
-    UiLayoutSpec VNDialogueUi::choiceLayerLayout(const VNChoiceStackLayout& stack)
-    {
-        UiLayoutSpec layout;
-        layout.constraints.preferredWidth      = stack.width;
-        layout.constraints.preferredHeight     = {UiLayoutUnit::Content, 0.0f};
-        layout.constraints.horizontalAlignment = stack.horizontalAlignment;
-        layout.constraints.verticalAlignment   = stack.verticalAlignment;
-        layout.margin                          = stack.margin;
-        return layout;
-    }
-
     UiLayoutSpec VNDialogueUi::contentSlotLayout(const VNContentSlotLayout& slot)
     {
         return anchored(slot.inset.left,
                         slot.inset.top,
                         std::max(0.0f, 1.0f - slot.inset.left - slot.inset.right),
                         std::max(0.0f, 1.0f - slot.inset.top - slot.inset.bottom));
-    }
-
-    UiLayoutSpec VNDialogueUi::shadowLayout(gts::ui::UiWidgetContext& context)
-    {
-        const UiTheme* theme   = context.ui.theme(context.surface);
-        const float    offsetX = theme == nullptr ? 0.010f : theme->metricOr(VNThemeMetric::PanelShadowOffsetX, 0.010f);
-        const float    offsetY = theme == nullptr ? 0.030f : theme->metricOr(VNThemeMetric::PanelShadowOffsetY, 0.030f);
-        UiLayoutSpec   layout  = gts::ui::fillLayout();
-        layout.margin          = {offsetX, offsetY, -offsetX, -offsetY};
-        return layout;
-    }
-
-    UiLayoutSpec VNDialogueUi::choiceButtonLayout(gts::ui::UiWidgetContext& context)
-    {
-        const UiTheme* theme  = context.ui.theme(context.surface);
-        const float    height = theme == nullptr ? 0.044f : theme->metricOr(VNThemeMetric::ChoiceButtonHeight, 0.044f);
-
-        UiLayoutSpec layout;
-        layout.constraints.preferredHeight = {UiLayoutUnit::Normalized, height};
-        return layout;
-    }
-
-    UiLayoutSpec VNDialogueUi::choiceLabelLayout(gts::ui::UiWidgetContext& context)
-    {
-        const UiTheme* theme = context.ui.theme(context.surface);
-        const float    inset = theme == nullptr ? 0.045f : theme->metricOr(VNThemeMetric::ChoiceLabelInset, 0.045f);
-        return anchored(inset, 0.0f, std::max(0.0f, 1.0f - inset * 2.0f), 1.0f);
     }
 
     UiLayoutSpec VNDialogueUi::anchored(float x, float y, float width, float height)
@@ -429,127 +394,4 @@ namespace gts::vn
         context.ui.setState(context.surface, handle, state);
     }
 
-    void VNDialogueUi::syncBackground(gts::ui::UiWidgetContext&  context,
-                                      const VNDialogueUiHandles& handles,
-                                      const VNBackground&        background)
-    {
-        const bool showImage = background.mode == VNBackgroundMode::FullscreenImage && !background.imageAsset.empty();
-        const bool showColor =
-            background.mode == VNBackgroundMode::SolidColor || background.mode == VNBackgroundMode::None;
-
-        setState(context, handles.backgroundImage.root(), showImage, false);
-        setState(context, handles.backgroundColor.root(), showColor, false);
-
-        if (showImage)
-        {
-            UiImageData image;
-            image.imageAsset = background.imageAsset;
-            image.tint       = {1.0f, 1.0f, 1.0f, 1.0f};
-            context.ui.setPayload(context.surface, handles.backgroundImage.root(), image);
-        }
-
-        if (showColor)
-        {
-            const UiColor color =
-                background.mode == VNBackgroundMode::None
-                    ? UiColor{0.0f, 0.0f, 0.0f, 0.0f}
-                    : UiColor{background.color.r, background.color.g, background.color.b, background.color.a};
-            context.ui.setPayload(context.surface, handles.backgroundColor.root(), UiRectData{color});
-        }
-    }
-
-    void VNDialogueUi::syncDimming(gts::ui::UiWidgetContext&  context,
-                                   const VNDialogueUiHandles& handles,
-                                   const VNDialogueUiConfig&  config,
-                                   float                      dimming)
-    {
-        const float alpha = std::clamp(dimming, 0.0f, 1.0f);
-        setState(context, handles.dimming.root(), alpha > 0.0f, false);
-        context.ui.setPayload(
-            context.surface,
-            handles.dimming.root(),
-            UiRectData{UiColor{config.dimColor.r, config.dimColor.g, config.dimColor.b, config.dimColor.a * alpha}});
-    }
-
-    void VNDialogueUi::syncSprites(gts::ui::UiWidgetContext&        context,
-                                   const VNDialogueUiHandles&       handles,
-                                   const std::vector<VNSpriteView>& sprites)
-    {
-        for (size_t i = 0; i < handles.spriteImages.size(); ++i)
-        {
-            const UiHandle spriteHandle = handles.spriteImages[i].root();
-            if (i >= sprites.size())
-            {
-                setState(context, spriteHandle, false, false);
-                continue;
-            }
-
-            const VNSprite& sprite = sprites[i].sprite;
-            const float     width  = std::max(0.0f, sprite.size.x * sprite.scale.x);
-            const float     height = std::max(0.0f, sprite.size.y * sprite.scale.y);
-            const float     x      = sprite.position.x - width * 0.5f;
-            const float     y      = sprite.position.y - height * 0.5f;
-
-            context.ui.setLayout(context.surface, spriteHandle, absolute(x, y, width, height));
-            setState(context, spriteHandle, true, false);
-
-            UiImageData image;
-            image.imageAsset = sprite.imageAsset;
-            image.tint       = {1.0f, 1.0f, 1.0f, std::clamp(sprite.alpha, 0.0f, 1.0f)};
-            image.rotation   = sprite.rotation;
-            context.ui.setPayload(context.surface, spriteHandle, image);
-        }
-    }
-
-    void VNDialogueUi::syncDialogue(gts::ui::UiWidgetContext&    context,
-                                    VNDialogueUiHandles&         handles,
-                                    const VNDialogueState&       dialogue,
-                                    const VNDialogueUiConfig&    config,
-                                    const VNContinuePromptState& continuePrompt)
-    {
-        const bool showDialogue = dialogue.visible || !dialogue.choices.empty();
-        const bool showChoices  = !dialogue.choices.empty();
-        setState(context, handles.dialogueLayer, showDialogue, false);
-        setState(context, handles.choiceLayer.root(), showChoices, false);
-        handles.panelShadow.setVisible(context, showDialogue);
-        handles.panel.setVisible(context, showDialogue);
-        handles.nameplate.setVisible(context, showDialogue && !dialogue.speaker.empty());
-
-        if (!showDialogue)
-            return;
-
-        handles.speakerText.setVisible(context, !dialogue.speaker.empty());
-        handles.speakerText.setText(context, dialogue.speaker);
-
-        handles.bodyText.setVisible(context, dialogue.visible);
-        handles.bodyText.setText(context, dialogue.visibleText);
-
-        const bool showContinue =
-            config.showContinuePrompt && continuePrompt.available && dialogue.continueIndicatorVisible && !showChoices;
-        handles.continuePanel.setVisible(context, showContinue);
-        handles.continueIndicator.setVisible(context, showContinue);
-        if (showContinue)
-        {
-            std::string promptText =
-                continuePrompt.bindingLabel.empty() ? config.unboundCaption : continuePrompt.bindingLabel;
-            if (!config.continueCaption.empty())
-            {
-                if (!promptText.empty())
-                    promptText += "  ";
-                promptText += config.continueCaption;
-            }
-            handles.continueIndicator.setText(context, promptText);
-        }
-
-        for (size_t i = 0; i < handles.choiceButtons.size(); ++i)
-        {
-            const bool visible = i < dialogue.choices.size();
-            handles.choiceButtons[i].setVisible(context, visible);
-
-            if (!visible)
-                continue;
-
-            handles.choiceButtons[i].setText(context, dialogue.choices[i].label);
-        }
-    }
 } // namespace gts::vn

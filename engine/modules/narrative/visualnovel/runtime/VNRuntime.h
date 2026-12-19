@@ -88,33 +88,11 @@ namespace gts::vn
         VNCommandRegistry     commandRegistry;
         VNSpriteMotionProfile motionProfile;
         VNRuntimeStatus       status                 = VNRuntimeStatus::Idle;
-        size_t                cursor                 = 0;
+        std::size_t           cursor                 = 0;
         float                 waitRemainingSeconds   = 0.0f;
         bool                  externalDialogueActive = false;
 
-        void updateWaitState(const VNRuntimeInput& input);
-
-        void updateTypewriter(float dt);
-
         void revealDialogueText();
-
-        void advanceDialogueInput();
-
-        void choose(size_t index);
-
-        void processCommands(const EcsControllerContext& ctx);
-
-        void executeCommand(const EcsControllerContext& ctx, const VNCommand& command);
-
-        void executeSay(const VNCommand& command);
-
-        void executeShowSprite(const VNCommand& command);
-
-        void executeSetBackground(const VNCommand& command);
-
-        void executeAnimateSprite(const VNCommand& command);
-
-        void executeChoice(const VNCommand& command);
 
         void executeCustom(const EcsControllerContext& ctx, const std::string& name, const VNCommand& command);
 

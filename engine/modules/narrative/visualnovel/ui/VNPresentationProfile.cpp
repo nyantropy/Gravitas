@@ -221,10 +221,11 @@ namespace gts::vn
         const float choiceButtonHeight =
             layout.choiceStack.maxChoices == 0
                 ? 0.044f
-                : std::max(0.0f,
-                           (layout.choiceStack.heightBudget.value -
-                            choiceGap * static_cast<float>(std::max<size_t>(1, layout.choiceStack.maxChoices) - 1)) /
-                               static_cast<float>(std::max<size_t>(1, layout.choiceStack.maxChoices)));
+                : std::max(
+                      0.0f,
+                      (layout.choiceStack.heightBudget.value -
+                       choiceGap * static_cast<float>(std::max<std::size_t>(1, layout.choiceStack.maxChoices) - 1)) /
+                          static_cast<float>(std::max<std::size_t>(1, layout.choiceStack.maxChoices)));
         theme.setMetric(VNThemeMetric::ChoiceGap, choiceGap);
         theme.setMetric(VNThemeMetric::ChoiceButtonHeight, choiceButtonHeight);
         theme.setMetric(VNThemeMetric::ChoiceLabelInset,

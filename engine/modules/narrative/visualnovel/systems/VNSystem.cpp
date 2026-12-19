@@ -1,6 +1,7 @@
 #include "VNSystem.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -58,9 +59,59 @@ namespace gts::vn
         if (!ctx.world.hasConfiguredDefaultExecutionSelection())
             ctx.world.configureDefaultExecutionSelection(execution.defaultSelection);
 
-        if (dialogueActive(ctx.world))
+        if (ctx.world.hasAny<gts::dialogue::DialogueRuntimeComponent>() &&
+            ctx.world.getSingleton<gts::dialogue::DialogueRuntimeComponent>().runtime.isActive())
         {
-            updateDialoguePresentation(ctx);
+            const bool acceptDialogueInput = runtime.isExternalDialogueActive();
+            const bool continueInput       = acceptDialogueInput && continuePressed(ctx);
+            const int  clickedChoiceIndex =
+                frontend->consumeSelectedChoice(ctx, acceptDialogueInput && runtime.getConfig().capturePointerInput);
+
+            auto& dialogueRuntime = ctx.world.getSingleton<gts::dialogue::DialogueRuntimeComponent>().runtime;
+            gts::dialogue::DialogueContext dialogueContext = gts::dialogue::makeDialogueContext(ctx, dialogueRuntime);
+
+            if (clickedChoiceIndex >= 0)
+                dialogueRuntime.selectChoice(static_cast<std::size_t>(clickedChoiceIndex), dialogueContext);
+            else if (continueInput && dialogueRuntime.getVisibleChoices().empty())
+                dialogueRuntime.advance(dialogueContext);
+
+            VNRuntimeInput input;
+            input.dt                 = ctx.time == nullptr ? 0.0f : ctx.time->unscaledDeltaTime;
+            input.continuePressed    = false;
+            input.clickedChoiceIndex = -1;
+
+            if (dialogueRuntime.isActive())
+            {
+                dialogueRuntime.refreshVisibleChoices(dialogueContext);
+                const gts::dialogue::DialogueNode* node = dialogueRuntime.getCurrentNode();
+                if (node != nullptr)
+                {
+                    std::vector<VNChoiceOption> choices;
+                    choices.reserve(dialogueRuntime.getVisibleChoices().size());
+                    for (const gts::dialogue::DialogueVisibleChoice& choice : dialogueRuntime.getVisibleChoices())
+                    {
+                        choices.push_back(VNChoiceOption{choice.text, choice.targetNode});
+                    }
+
+                    runtime.presentExternalDialogue(node->speaker, node->text, choices);
+                }
+                const bool fullscreenPresentation = applyExternalPresentation(ctx.world);
+                applyDialogueExecutionProfile(ctx.world, fullscreenPresentation);
+                runtime.update(ctx, input);
+            }
+            else
+            {
+                if (interactionSessionActive(ctx.world))
+                {
+                    updateInteractionPresentation(ctx);
+                    return;
+                }
+
+                resetExternalPresentation(ctx.world);
+            }
+
+            writePlaybackState(ctx.world);
+            presentFrontend(ctx, dialogueRuntime.isActive() && dialogueRuntime.getVisibleChoices().empty());
             return;
         }
 
@@ -70,11 +121,7 @@ namespace gts::vn
             return;
         }
 
-        if (runtime.isExternalDialogueActive())
-            runtime.stopExternalDialogue();
-        resetRenderPassVisibilityIfNeeded(ctx.world);
-        resetDialogueExecutionProfileIfNeeded(ctx.world);
-        lastExternalPresentationRevision = 0;
+        resetExternalPresentation(ctx.world);
 
         VNRuntimeInput input;
         input.dt              = ctx.time == nullptr ? 0.0f : ctx.time->unscaledDeltaTime;
@@ -89,10 +136,12 @@ namespace gts::vn
         presentFrontend(ctx, runtime.getStatus() == VNRuntimeStatus::WaitingForInput);
     }
 
-    bool VNSystem::dialogueActive(ECSWorld& world)
+    void VNSystem::resetExternalPresentation(ECSWorld& world)
     {
-        return world.hasAny<gts::dialogue::DialogueRuntimeComponent>() &&
-               world.getSingleton<gts::dialogue::DialogueRuntimeComponent>().runtime.isActive();
+        runtime.stopExternalDialogue();
+        resetRenderPassVisibilityIfNeeded(world);
+        resetDialogueExecutionProfileIfNeeded(world);
+        lastExternalPresentationRevision = 0;
     }
 
     void VNSystem::presentFrontend(const EcsControllerContext& ctx, bool continuationAvailable)
@@ -135,52 +184,6 @@ namespace gts::vn
         return std::find(triggers.begin(), triggers.end(), *lastPressed) != triggers.end();
     }
 
-    void VNSystem::updateDialoguePresentation(const EcsControllerContext& ctx)
-    {
-        const bool acceptDialogueInput = runtime.isExternalDialogueActive();
-        const bool continueInput       = acceptDialogueInput && continuePressed(ctx);
-        const int  clickedChoiceIndex =
-            frontend->consumeSelectedChoice(ctx, acceptDialogueInput && runtime.getConfig().capturePointerInput);
-
-        auto& dialogueRuntime = ctx.world.getSingleton<gts::dialogue::DialogueRuntimeComponent>().runtime;
-        gts::dialogue::DialogueContext dialogueContext = gts::dialogue::makeDialogueContext(ctx, dialogueRuntime);
-
-        if (clickedChoiceIndex >= 0)
-            dialogueRuntime.selectChoice(static_cast<size_t>(clickedChoiceIndex), dialogueContext);
-        else if (continueInput && dialogueRuntime.getVisibleChoices().empty())
-            dialogueRuntime.advance(dialogueContext);
-
-        VNRuntimeInput input;
-        input.dt                 = ctx.time == nullptr ? 0.0f : ctx.time->unscaledDeltaTime;
-        input.continuePressed    = false;
-        input.clickedChoiceIndex = -1;
-
-        if (dialogueRuntime.isActive())
-        {
-            dialogueRuntime.refreshVisibleChoices(dialogueContext);
-            presentDialogueRuntime(dialogueRuntime);
-            const bool fullscreenPresentation = applyExternalPresentation(ctx.world);
-            applyDialogueExecutionProfile(ctx.world, fullscreenPresentation);
-            runtime.update(ctx, input);
-        }
-        else
-        {
-            if (interactionSessionActive(ctx.world))
-            {
-                updateInteractionPresentation(ctx);
-                return;
-            }
-
-            runtime.stopExternalDialogue();
-            resetRenderPassVisibilityIfNeeded(ctx.world);
-            resetDialogueExecutionProfileIfNeeded(ctx.world);
-            lastExternalPresentationRevision = 0;
-        }
-
-        writePlaybackState(ctx.world);
-        presentFrontend(ctx, dialogueRuntime.isActive() && dialogueRuntime.getVisibleChoices().empty());
-    }
-
     bool VNSystem::interactionSessionActive(ECSWorld& world)
     {
         return world.hasAny<InteractionFrontendSessionComponent>() &&
@@ -211,27 +214,12 @@ namespace gts::vn
         presentFrontend(ctx, false);
     }
 
-    void VNSystem::presentDialogueRuntime(const gts::dialogue::DialogueRuntime& dialogueRuntime)
-    {
-        const gts::dialogue::DialogueNode* node = dialogueRuntime.getCurrentNode();
-        if (node == nullptr)
-            return;
-
-        std::vector<VNChoiceOption> choices;
-        choices.reserve(dialogueRuntime.getVisibleChoices().size());
-        for (const gts::dialogue::DialogueVisibleChoice& choice : dialogueRuntime.getVisibleChoices())
-        {
-            choices.push_back(VNChoiceOption{choice.text, choice.targetNode});
-        }
-
-        runtime.presentExternalDialogue(node->speaker, node->text, choices);
-    }
-
     bool VNSystem::applyExternalPresentation(ECSWorld& world)
     {
         VNStage& stage = runtime.getStage();
 
-        if (!world.hasAny<VNExternalPresentationComponent>())
+        if (!world.hasAny<VNExternalPresentationComponent>() ||
+            !world.getSingleton<VNExternalPresentationComponent>().active)
         {
             stage.clearSprites();
             stage.clearBackgroundOverride();
@@ -242,15 +230,6 @@ namespace gts::vn
         }
 
         VNExternalPresentationComponent& presentation = world.getSingleton<VNExternalPresentationComponent>();
-        if (!presentation.active)
-        {
-            stage.clearSprites();
-            stage.clearBackgroundOverride();
-            stage.setDimming(0.0f);
-            resetRenderPassVisibilityIfNeeded(world);
-            lastExternalPresentationRevision = 0;
-            return false;
-        }
 
         if (presentation.revision != lastExternalPresentationRevision || !presentation.animationRequests.empty())
         {
@@ -274,19 +253,6 @@ namespace gts::vn
             lastExternalPresentationRevision = presentation.revision;
         }
 
-        writeRenderPassVisibility(world, presentation);
-        return isFullscreenPresentation(presentation);
-    }
-
-    bool VNSystem::isFullscreenPresentation(const VNExternalPresentationComponent& presentation)
-    {
-        return presentation.suppressSceneRendering ||
-               presentation.background.mode == VNBackgroundMode::FullscreenImage ||
-               presentation.background.mode == VNBackgroundMode::SolidColor;
-    }
-
-    void VNSystem::writeRenderPassVisibility(ECSWorld& world, const VNExternalPresentationComponent& presentation)
-    {
         if (!world.hasAny<RenderPassVisibilityComponent>())
             world.createSingleton<RenderPassVisibilityComponent>();
 
@@ -294,6 +260,9 @@ namespace gts::vn
         visibility.renderScene                    = !presentation.suppressSceneRendering;
         visibility.renderParticles                = !presentation.suppressParticles;
         renderPassVisibilityOverridden            = true;
+        return presentation.suppressSceneRendering ||
+               presentation.background.mode == VNBackgroundMode::FullscreenImage ||
+               presentation.background.mode == VNBackgroundMode::SolidColor;
     }
 
     void VNSystem::resetRenderPassVisibilityIfNeeded(ECSWorld& world)

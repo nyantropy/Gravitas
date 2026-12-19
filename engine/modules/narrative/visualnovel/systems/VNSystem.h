@@ -12,15 +12,9 @@
 
 class ECSWorld;
 
-namespace gts::dialogue
-{
-    class DialogueRuntime;
-}
-
 namespace gts::vn
 {
     class VNFrontend;
-    struct VNExternalPresentationComponent;
 
     struct VNSystemConfig
     {
@@ -54,25 +48,17 @@ namespace gts::vn
         std::string                 activeExecutionProfileId;
         uint64_t                    lastExternalPresentationRevision = 0;
 
-        static bool dialogueActive(ECSWorld& world);
+        void resetExternalPresentation(ECSWorld& world);
 
         void presentFrontend(const EcsControllerContext& ctx, bool continuationAvailable);
 
         bool continuePressed(const EcsControllerContext& ctx) const;
 
-        void updateDialoguePresentation(const EcsControllerContext& ctx);
-
         static bool interactionSessionActive(ECSWorld& world);
 
         void updateInteractionPresentation(const EcsControllerContext& ctx);
 
-        void presentDialogueRuntime(const gts::dialogue::DialogueRuntime& dialogueRuntime);
-
         bool applyExternalPresentation(ECSWorld& world);
-
-        static bool isFullscreenPresentation(const VNExternalPresentationComponent& presentation);
-
-        void writeRenderPassVisibility(ECSWorld& world, const VNExternalPresentationComponent& presentation);
 
         void resetRenderPassVisibilityIfNeeded(ECSWorld& world);
 

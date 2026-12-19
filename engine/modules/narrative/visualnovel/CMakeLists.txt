@@ -1,4 +1,9 @@
-add_library(gravitas_vn_runtime STATIC runtime/VNRuntime.cpp)
+add_library(gravitas_vn_runtime STATIC
+    runtime/VNRuntime.cpp
+    runtime/VNStage.cpp
+    runtime/VNTypes.cpp
+    runtime/VNCommandRegistry.cpp
+)
 target_compile_features(gravitas_vn_runtime PUBLIC cxx_std_20)
 target_include_directories(gravitas_vn_runtime PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/runtime")
 target_link_libraries(gravitas_vn_runtime PUBLIC gravitas_core)
@@ -6,9 +11,10 @@ target_link_libraries(gravitas_vn_runtime PUBLIC gravitas_core)
 if(GTS_ENABLE_RENDERING)
     add_library(gravitas_vn_frontend STATIC
         ui/internal/VNFrontend.cpp
-        ui/internal/VNDialogueComposition.cpp
         ui/internal/VNDialogueUi.cpp
         ui/VNPresentationProfile.cpp
+        components/InteractionFrontendSessionComponent.cpp
+        components/VNExternalPresentationComponent.cpp
     )
     target_compile_features(gravitas_vn_frontend PUBLIC cxx_std_20)
     target_include_directories(gravitas_vn_frontend

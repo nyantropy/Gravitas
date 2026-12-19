@@ -26,12 +26,8 @@ namespace gts::vn
 
     void VNRuntime::start(const VNScript& inScript)
     {
-        script               = inScript;
-        cursor               = 0;
-        waitRemainingSeconds = 0.0f;
-        status               = VNRuntimeStatus::Running;
-        dialogue.clear();
-        dialogue.typewriterCharactersPerSecond = config.typewriterCharactersPerSecond;
+        VNScript ownedScript = inScript;
+        start(std::move(ownedScript));
     }
 
     void VNRuntime::start(VNScript&& inScript)
@@ -95,7 +91,6 @@ namespace gts::vn
     {
         if (externalDialogueActive)
         {
-            externalDialogueActive = false;
             stop();
         }
     }
@@ -112,16 +107,238 @@ namespace gts::vn
 
         const float dt = std::max(0.0f, input.dt);
         stage.update(dt);
-        updateTypewriter(dt);
-        updateWaitState(input);
+        if (dialogue.visible && !dialogue.text.empty())
+        {
+            if (dialogue.visibleCharacters >= dialogue.text.size())
+            {
+                dialogue.visibleText              = dialogue.text;
+                dialogue.continueIndicatorVisible = status == VNRuntimeStatus::WaitingForInput;
+            }
+            else if (dialogue.typewriterCharactersPerSecond <= 0.0f)
+            {
+                revealDialogueText();
+            }
+            else
+            {
+                dialogue.typewriterAccumulator += dt * dialogue.typewriterCharactersPerSecond;
+                const std::size_t visible =
+                    std::min(dialogue.text.size(), static_cast<std::size_t>(dialogue.typewriterAccumulator));
+                if (visible != dialogue.visibleCharacters)
+                {
+                    dialogue.visibleCharacters = visible;
+                    dialogue.visibleText       = dialogue.text.substr(0, dialogue.visibleCharacters);
+                }
+                dialogue.continueIndicatorVisible =
+                    status == VNRuntimeStatus::WaitingForInput && dialogue.visibleCharacters >= dialogue.text.size();
+            }
+        }
 
-        if (status == VNRuntimeStatus::Running)
-            processCommands(ctx);
+        switch (status)
+        {
+        case VNRuntimeStatus::WaitingForTimer:
+            waitRemainingSeconds -= input.dt;
+            if (waitRemainingSeconds <= 0.0f)
+                status = VNRuntimeStatus::Running;
+            break;
+        case VNRuntimeStatus::WaitingForAnimation:
+            if (!stage.hasActiveTweens())
+                status = VNRuntimeStatus::Running;
+            break;
+        case VNRuntimeStatus::WaitingForInput:
+            if (input.continuePressed)
+            {
+                if (dialogue.visibleCharacters < dialogue.text.size())
+                    revealDialogueText();
+                else
+                {
+                    dialogue.waitingForContinue       = false;
+                    dialogue.continueIndicatorVisible = false;
+                    status                            = VNRuntimeStatus::Running;
+                }
+            }
+            break;
+        case VNRuntimeStatus::WaitingForChoice:
+            if (input.clickedChoiceIndex >= 0 &&
+                static_cast<std::size_t>(input.clickedChoiceIndex) < dialogue.choices.size())
+            {
+                const std::string targetLabel =
+                    dialogue.choices[static_cast<std::size_t>(input.clickedChoiceIndex)].targetLabel;
+                dialogue.choices.clear();
+                dialogue.visible                  = false;
+                dialogue.waitingForContinue       = false;
+                dialogue.continueIndicatorVisible = false;
+                if (!targetLabel.empty())
+                    jumpToLabel(targetLabel);
+                else
+                    status = VNRuntimeStatus::Running;
+            }
+            break;
+        default:
+            break;
+        }
+
+        constexpr std::size_t MaxCommandsPerFrame = 512;
+        std::size_t           processed           = 0;
+        while (status == VNRuntimeStatus::Running)
+        {
+            if (cursor >= script.commands.size())
+            {
+                completeScript();
+                return;
+            }
+            if (++processed > MaxCommandsPerFrame)
+            {
+                status = VNRuntimeStatus::WaitingForExternalCommand;
+                return;
+            }
+
+            const VNCommand command = script.commands[cursor++];
+            switch (command.type)
+            {
+            case VNCommandType::Say:
+            {
+                dialogue.visible = true;
+                dialogue.speaker = command.speaker;
+                dialogue.text    = command.text;
+                dialogue.visibleText.clear();
+                dialogue.choices.clear();
+                dialogue.visibleCharacters     = 0;
+                dialogue.typewriterAccumulator = 0.0f;
+                dialogue.typewriterCharactersPerSecond =
+                    command.durationSeconds > 0.0f ? static_cast<float>(command.text.size()) / command.durationSeconds
+                                                   : config.typewriterCharactersPerSecond;
+                dialogue.waitingForContinue       = true;
+                dialogue.continueIndicatorVisible = false;
+                status                            = VNRuntimeStatus::WaitingForInput;
+            }
+            break;
+            case VNCommandType::ShowSprite:
+            {
+                VNSprite sprite;
+                sprite.imageAsset = command.imageAsset;
+                sprite.expression = command.expression;
+                sprite.position   = command.position;
+                sprite.size       = command.size;
+                sprite.scale      = command.scale;
+                sprite.rotation   = command.rotation;
+                sprite.alpha      = command.alpha;
+                sprite.zOrder     = command.zOrder;
+                sprite.visible    = true;
+
+                stage.showSprite(command.target, sprite, command.durationSeconds, command.ease);
+                waitForAnimationIfRequested(command);
+            }
+            break;
+            case VNCommandType::HideSprite:
+                stage.hideSprite(command.target, command.durationSeconds, command.ease);
+                waitForAnimationIfRequested(command);
+                break;
+            case VNCommandType::MoveSprite:
+                stage.moveSprite(command.target, command.position, command.durationSeconds, command.ease);
+                waitForAnimationIfRequested(command);
+                break;
+            case VNCommandType::FadeSprite:
+                stage.fadeSprite(command.target, command.alpha, command.durationSeconds, command.ease);
+                waitForAnimationIfRequested(command);
+                break;
+            case VNCommandType::ScaleSprite:
+                stage.scaleSprite(command.target, command.scale, command.durationSeconds, command.ease);
+                waitForAnimationIfRequested(command);
+                break;
+            case VNCommandType::RotateSprite:
+                stage.rotateSprite(command.target, command.rotation, command.durationSeconds, command.ease);
+                waitForAnimationIfRequested(command);
+                break;
+            case VNCommandType::ShakeSprite:
+                stage.shakeSprite(
+                    command.target, command.durationSeconds, command.intensity, command.frequency, command.ease);
+                waitForAnimationIfRequested(command);
+                break;
+            case VNCommandType::AnimateSprite:
+            {
+                const std::string presetName = !command.presetName.empty() ? command.presetName : command.commandName;
+                const VNSpriteMotionPreset* preset = motionProfile.findPreset(presetName);
+                const VNSprite*             sprite = stage.findSprite(command.target);
+                if (preset == nullptr || sprite == nullptr)
+                    break;
+
+                const float duration =
+                    command.durationSeconds > 0.0f ? command.durationSeconds : preset->durationSeconds;
+
+                if (preset->positionOffset.x != 0.0f || preset->positionOffset.y != 0.0f)
+                    stage.moveSprite(command.target, sprite->position + preset->positionOffset, duration, preset->ease);
+
+                if (preset->scaleOffset.x != 0.0f || preset->scaleOffset.y != 0.0f)
+                    stage.scaleSprite(command.target, sprite->scale + preset->scaleOffset, duration, preset->ease);
+
+                if (preset->rotationOffset != 0.0f)
+                    stage.rotateSprite(
+                        command.target, sprite->rotation + preset->rotationOffset, duration, preset->ease);
+
+                if (preset->alphaOffset != 0.0f)
+                    stage.fadeSprite(command.target,
+                                     std::clamp(sprite->alpha + preset->alphaOffset, 0.0f, 1.0f),
+                                     duration,
+                                     preset->ease);
+
+                if ((command.waitForCompletion || preset->waitForCompletion) && duration > 0.0f)
+                    status = VNRuntimeStatus::WaitingForAnimation;
+            }
+            break;
+            case VNCommandType::ChangeExpression:
+                stage.changeExpression(command.target, command.imageAsset, command.expression);
+                break;
+            case VNCommandType::SetBackground:
+            {
+                VNBackground background = command.background;
+                if (!command.imageAsset.empty())
+                {
+                    background.mode       = VNBackgroundMode::FullscreenImage;
+                    background.imageAsset = command.imageAsset;
+                }
+
+                stage.setBackground(background);
+            }
+            break;
+            case VNCommandType::SetDimming:
+                stage.setDimming(command.alpha, command.durationSeconds, command.ease);
+                waitForAnimationIfRequested(command);
+                break;
+            case VNCommandType::Wait:
+                waitRemainingSeconds = std::max(0.0f, command.durationSeconds);
+                if (waitRemainingSeconds > 0.0f)
+                    status = VNRuntimeStatus::WaitingForTimer;
+                break;
+            case VNCommandType::Choice:
+            {
+                dialogue.visible                  = true;
+                dialogue.speaker                  = command.speaker;
+                dialogue.text                     = command.text;
+                dialogue.visibleText              = command.text;
+                dialogue.visibleCharacters        = command.text.size();
+                dialogue.typewriterAccumulator    = static_cast<float>(dialogue.visibleCharacters);
+                dialogue.choices                  = command.choices;
+                dialogue.waitingForContinue       = false;
+                dialogue.continueIndicatorVisible = false;
+                status                            = VNRuntimeStatus::WaitingForChoice;
+            }
+            break;
+            case VNCommandType::Jump:
+                jumpToLabel(command.label);
+                break;
+            case VNCommandType::PlaySound:
+                executeCustom(ctx, "play_sound", command);
+                break;
+            case VNCommandType::Custom:
+                executeCustom(ctx, command.commandName, command);
+                break;
+            }
+        }
     }
 
     bool VNRuntime::jumpToLabel(const std::string& label)
     {
-        size_t nextCursor = 0;
+        std::size_t nextCursor = 0;
         if (!script.findLabel(label, nextCursor))
             return false;
 
@@ -175,62 +392,6 @@ namespace gts::vn
         return commandRegistry;
     }
 
-    void VNRuntime::updateWaitState(const VNRuntimeInput& input)
-    {
-        switch (status)
-        {
-        case VNRuntimeStatus::WaitingForTimer:
-            waitRemainingSeconds -= input.dt;
-            if (waitRemainingSeconds <= 0.0f)
-                status = VNRuntimeStatus::Running;
-            break;
-        case VNRuntimeStatus::WaitingForAnimation:
-            if (!stage.hasActiveTweens())
-                status = VNRuntimeStatus::Running;
-            break;
-        case VNRuntimeStatus::WaitingForInput:
-            if (input.continuePressed)
-                advanceDialogueInput();
-            break;
-        case VNRuntimeStatus::WaitingForChoice:
-            if (input.clickedChoiceIndex >= 0)
-                choose(static_cast<size_t>(input.clickedChoiceIndex));
-            break;
-        default:
-            break;
-        }
-    }
-
-    void VNRuntime::updateTypewriter(float dt)
-    {
-        if (!dialogue.visible || dialogue.text.empty())
-            return;
-
-        if (dialogue.visibleCharacters >= dialogue.text.size())
-        {
-            dialogue.visibleText              = dialogue.text;
-            dialogue.continueIndicatorVisible = status == VNRuntimeStatus::WaitingForInput;
-            return;
-        }
-
-        if (dialogue.typewriterCharactersPerSecond <= 0.0f)
-        {
-            revealDialogueText();
-            return;
-        }
-
-        dialogue.typewriterAccumulator += dt * dialogue.typewriterCharactersPerSecond;
-        const size_t visible = std::min(dialogue.text.size(), static_cast<size_t>(dialogue.typewriterAccumulator));
-        if (visible != dialogue.visibleCharacters)
-        {
-            dialogue.visibleCharacters = visible;
-            dialogue.visibleText       = dialogue.text.substr(0, dialogue.visibleCharacters);
-        }
-
-        dialogue.continueIndicatorVisible =
-            status == VNRuntimeStatus::WaitingForInput && dialogue.visibleCharacters >= dialogue.text.size();
-    }
-
     void VNRuntime::revealDialogueText()
     {
         dialogue.visibleCharacters        = dialogue.text.size();
@@ -239,222 +400,13 @@ namespace gts::vn
         dialogue.continueIndicatorVisible = status == VNRuntimeStatus::WaitingForInput;
     }
 
-    void VNRuntime::advanceDialogueInput()
-    {
-        if (dialogue.visibleCharacters < dialogue.text.size())
-        {
-            revealDialogueText();
-            return;
-        }
-
-        dialogue.waitingForContinue       = false;
-        dialogue.continueIndicatorVisible = false;
-        status                            = VNRuntimeStatus::Running;
-    }
-
-    void VNRuntime::choose(size_t index)
-    {
-        if (index >= dialogue.choices.size())
-            return;
-
-        const std::string targetLabel = dialogue.choices[index].targetLabel;
-        dialogue.choices.clear();
-        dialogue.visible                  = false;
-        dialogue.waitingForContinue       = false;
-        dialogue.continueIndicatorVisible = false;
-
-        if (!targetLabel.empty())
-            jumpToLabel(targetLabel);
-        else
-            status = VNRuntimeStatus::Running;
-    }
-
-    void VNRuntime::processCommands(const EcsControllerContext& ctx)
-    {
-        constexpr size_t MaxCommandsPerFrame = 512;
-        size_t           processed           = 0;
-
-        while (status == VNRuntimeStatus::Running)
-        {
-            if (cursor >= script.commands.size())
-            {
-                completeScript();
-                return;
-            }
-
-            if (++processed > MaxCommandsPerFrame)
-            {
-                status = VNRuntimeStatus::WaitingForExternalCommand;
-                return;
-            }
-
-            VNCommand command = script.commands[cursor++];
-            executeCommand(ctx, command);
-        }
-    }
-
-    void VNRuntime::executeCommand(const EcsControllerContext& ctx, const VNCommand& command)
-    {
-        switch (command.type)
-        {
-        case VNCommandType::Say:
-            executeSay(command);
-            break;
-        case VNCommandType::ShowSprite:
-            executeShowSprite(command);
-            break;
-        case VNCommandType::HideSprite:
-            stage.hideSprite(command.target, command.durationSeconds, command.ease);
-            waitForAnimationIfRequested(command);
-            break;
-        case VNCommandType::MoveSprite:
-            stage.moveSprite(command.target, command.position, command.durationSeconds, command.ease);
-            waitForAnimationIfRequested(command);
-            break;
-        case VNCommandType::FadeSprite:
-            stage.fadeSprite(command.target, command.alpha, command.durationSeconds, command.ease);
-            waitForAnimationIfRequested(command);
-            break;
-        case VNCommandType::ScaleSprite:
-            stage.scaleSprite(command.target, command.scale, command.durationSeconds, command.ease);
-            waitForAnimationIfRequested(command);
-            break;
-        case VNCommandType::RotateSprite:
-            stage.rotateSprite(command.target, command.rotation, command.durationSeconds, command.ease);
-            waitForAnimationIfRequested(command);
-            break;
-        case VNCommandType::ShakeSprite:
-            stage.shakeSprite(
-                command.target, command.durationSeconds, command.intensity, command.frequency, command.ease);
-            waitForAnimationIfRequested(command);
-            break;
-        case VNCommandType::AnimateSprite:
-            executeAnimateSprite(command);
-            break;
-        case VNCommandType::ChangeExpression:
-            stage.changeExpression(command.target, command.imageAsset, command.expression);
-            break;
-        case VNCommandType::SetBackground:
-            executeSetBackground(command);
-            break;
-        case VNCommandType::SetDimming:
-            stage.setDimming(command.alpha, command.durationSeconds, command.ease);
-            waitForAnimationIfRequested(command);
-            break;
-        case VNCommandType::Wait:
-            waitRemainingSeconds = std::max(0.0f, command.durationSeconds);
-            if (waitRemainingSeconds > 0.0f)
-                status = VNRuntimeStatus::WaitingForTimer;
-            break;
-        case VNCommandType::Choice:
-            executeChoice(command);
-            break;
-        case VNCommandType::Jump:
-            jumpToLabel(command.label);
-            break;
-        case VNCommandType::PlaySound:
-            executeCustom(ctx, "play_sound", command);
-            break;
-        case VNCommandType::Custom:
-            executeCustom(ctx, command.commandName, command);
-            break;
-        }
-    }
-
-    void VNRuntime::executeSay(const VNCommand& command)
-    {
-        dialogue.visible = true;
-        dialogue.speaker = command.speaker;
-        dialogue.text    = command.text;
-        dialogue.visibleText.clear();
-        dialogue.choices.clear();
-        dialogue.visibleCharacters             = 0;
-        dialogue.typewriterAccumulator         = 0.0f;
-        dialogue.typewriterCharactersPerSecond = command.durationSeconds > 0.0f
-                                                     ? static_cast<float>(command.text.size()) / command.durationSeconds
-                                                     : config.typewriterCharactersPerSecond;
-        dialogue.waitingForContinue            = true;
-        dialogue.continueIndicatorVisible      = false;
-        status                                 = VNRuntimeStatus::WaitingForInput;
-    }
-
-    void VNRuntime::executeShowSprite(const VNCommand& command)
-    {
-        VNSprite sprite;
-        sprite.imageAsset = command.imageAsset;
-        sprite.expression = command.expression;
-        sprite.position   = command.position;
-        sprite.size       = command.size;
-        sprite.scale      = command.scale;
-        sprite.rotation   = command.rotation;
-        sprite.alpha      = command.alpha;
-        sprite.zOrder     = command.zOrder;
-        sprite.visible    = true;
-
-        stage.showSprite(command.target, sprite, command.durationSeconds, command.ease);
-        waitForAnimationIfRequested(command);
-    }
-
-    void VNRuntime::executeSetBackground(const VNCommand& command)
-    {
-        VNBackground background = command.background;
-        if (!command.imageAsset.empty())
-        {
-            background.mode       = VNBackgroundMode::FullscreenImage;
-            background.imageAsset = command.imageAsset;
-        }
-
-        stage.setBackground(background);
-    }
-
-    void VNRuntime::executeAnimateSprite(const VNCommand& command)
-    {
-        const std::string           presetName = !command.presetName.empty() ? command.presetName : command.commandName;
-        const VNSpriteMotionPreset* preset     = motionProfile.findPreset(presetName);
-        const VNSprite*             sprite     = stage.findSprite(command.target);
-        if (preset == nullptr || sprite == nullptr)
-            return;
-
-        const float duration = command.durationSeconds > 0.0f ? command.durationSeconds : preset->durationSeconds;
-
-        if (preset->positionOffset.x != 0.0f || preset->positionOffset.y != 0.0f)
-            stage.moveSprite(command.target, sprite->position + preset->positionOffset, duration, preset->ease);
-
-        if (preset->scaleOffset.x != 0.0f || preset->scaleOffset.y != 0.0f)
-            stage.scaleSprite(command.target, sprite->scale + preset->scaleOffset, duration, preset->ease);
-
-        if (preset->rotationOffset != 0.0f)
-            stage.rotateSprite(command.target, sprite->rotation + preset->rotationOffset, duration, preset->ease);
-
-        if (preset->alphaOffset != 0.0f)
-            stage.fadeSprite(
-                command.target, std::clamp(sprite->alpha + preset->alphaOffset, 0.0f, 1.0f), duration, preset->ease);
-
-        if ((command.waitForCompletion || preset->waitForCompletion) && duration > 0.0f)
-            status = VNRuntimeStatus::WaitingForAnimation;
-    }
-
-    void VNRuntime::executeChoice(const VNCommand& command)
-    {
-        dialogue.visible                  = true;
-        dialogue.speaker                  = command.speaker;
-        dialogue.text                     = command.text;
-        dialogue.visibleText              = command.text;
-        dialogue.visibleCharacters        = command.text.size();
-        dialogue.typewriterAccumulator    = static_cast<float>(dialogue.visibleCharacters);
-        dialogue.choices                  = command.choices;
-        dialogue.waitingForContinue       = false;
-        dialogue.continueIndicatorVisible = false;
-        status                            = VNRuntimeStatus::WaitingForChoice;
-    }
-
     void VNRuntime::executeCustom(const EcsControllerContext& ctx, const std::string& name, const VNCommand& command)
     {
         if (name.empty())
             return;
 
-        VNCommandExecutionContext commandCtx{.runtime = *this, .stage = stage, .frame = ctx};
-        const VNCommandResult     result = commandRegistry.execute(name, commandCtx, command);
+        const VNCommandExecutionContext commandCtx{.runtime = *this, .stage = stage, .frame = ctx};
+        const VNCommandResult           result = commandRegistry.execute(name, commandCtx, command);
 
         if (result.stopScript)
         {
