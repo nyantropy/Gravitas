@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ParticleEffectRegistry.h"
+
 #include "RenderingControllerContext.h"
 #include "UiControllerContext.h"
 #include <algorithm>

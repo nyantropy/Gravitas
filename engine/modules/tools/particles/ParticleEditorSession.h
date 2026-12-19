@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ParticleGraphAuthoring.h"
+
 #include <algorithm>
 #include <cstdint>
 #include <filesystem>

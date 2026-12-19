@@ -6,6 +6,7 @@
 #include <fstream>
 #include <sstream>
 #include <stdexcept>
+#include <system_error>
 
 #include "ParticleGraphAuthoring.h"
 #include "ParticleProgramCompiler.h"
@@ -78,7 +79,7 @@ namespace
             if (fields == nullptr || fields->size() != 2u)
                 return false;
             const auto time = (*fields)[0].tryFloat();
-            glm::vec4 color;
+            glm::vec4  color;
             if (!time || !readVec4(&(*fields)[1], color))
                 return false;
             parsed.push_back({*time, color});
@@ -99,7 +100,7 @@ namespace
             const auto* fields = point.tryArray();
             if (fields == nullptr || fields->size() != 2u)
                 return false;
-            const auto time = (*fields)[0].tryFloat();
+            const auto time  = (*fields)[0].tryFloat();
             const auto value = (*fields)[1].tryFloat();
             if (!time || !value)
                 return false;
@@ -121,11 +122,11 @@ namespace
             const auto* fields = point.tryArray();
             if (fields == nullptr || fields->size() != 5u)
                 return false;
-            const auto time = (*fields)[0].tryFloat();
+            const auto time     = (*fields)[0].tryFloat();
             const auto countMin = (*fields)[1].tryUInt32();
             const auto countMax = (*fields)[2].tryUInt32();
             const auto interval = (*fields)[3].tryFloat();
-            const auto repeat = (*fields)[4].tryUInt32();
+            const auto repeat   = (*fields)[4].tryUInt32();
             if (!time || !countMin || !countMax || !interval || !repeat)
                 return false;
             parsed.push_back({*time, *countMin, std::max(*countMin, *countMax), *interval, *repeat});
@@ -137,23 +138,24 @@ namespace
     void readEmitter(const GtsJsonValue& source, ParticleEmitterComponent& emitter)
     {
         {
-            const auto* section = source.find("simulation");
-            const auto& simulation = section != nullptr && section->isObject() ? *section : source;
-            emitter.schemaVersion = simulation.findUInt32("schemaVersion").value_or(emitter.schemaVersion);
-            emitter.enabled = simulation.findBool("enabled").value_or(emitter.enabled);
-            emitter.localSpace = simulation.findBool("localSpace").value_or(emitter.localSpace);
-            emitter.looping = simulation.findBool("looping").value_or(emitter.looping);
-            emitter.duration = simulation.findFloat("duration").value_or(emitter.duration);
-            emitter.startDelay = simulation.findFloat("startDelay").value_or(emitter.startDelay);
-            emitter.intensity = simulation.findFloat("intensity").value_or(emitter.intensity);
-            emitter.runtime.effectScale = simulation.findFloat("effectScale").value_or(emitter.runtime.effectScale);
-            emitter.runtime.importance = simulation.findFloat("importance").value_or(emitter.runtime.importance);
+            const auto* section          = source.find("simulation");
+            const auto& simulation       = section != nullptr && section->isObject() ? *section : source;
+            emitter.schemaVersion        = simulation.findUInt32("schemaVersion").value_or(emitter.schemaVersion);
+            emitter.enabled              = simulation.findBool("enabled").value_or(emitter.enabled);
+            emitter.localSpace           = simulation.findBool("localSpace").value_or(emitter.localSpace);
+            emitter.looping              = simulation.findBool("looping").value_or(emitter.looping);
+            emitter.duration             = simulation.findFloat("duration").value_or(emitter.duration);
+            emitter.startDelay           = simulation.findFloat("startDelay").value_or(emitter.startDelay);
+            emitter.intensity            = simulation.findFloat("intensity").value_or(emitter.intensity);
+            emitter.runtime.effectScale  = simulation.findFloat("effectScale").value_or(emitter.runtime.effectScale);
+            emitter.runtime.importance   = simulation.findFloat("importance").value_or(emitter.runtime.importance);
             emitter.runtime.budgetWeight = simulation.findUInt32("budgetWeight").value_or(emitter.runtime.budgetWeight);
-            emitter.runtime.maxSpawnPerFrame = simulation.findUInt32("maxSpawnPerFrame").value_or(emitter.runtime.maxSpawnPerFrame);
+            emitter.runtime.maxSpawnPerFrame =
+                simulation.findUInt32("maxSpawnPerFrame").value_or(emitter.runtime.maxSpawnPerFrame);
         }
 
         {
-            const auto* section = source.find("renderer");
+            const auto* section  = source.find("renderer");
             const auto& renderer = section != nullptr && section->isObject() ? *section : source;
             if (const auto text = renderer.findString("blend"))
                 emitter.blend = gts::enumValue(particleBlendModeNames, *text).value_or(ParticleBlendMode::Alpha);
@@ -163,64 +165,75 @@ namespace
             if (const auto text = renderer.findString("spriteShape"))
                 emitter.spriteShape =
                     gts::enumValue(particleSpriteShapeNames, *text).value_or(ParticleSpriteShape::SoftCircle);
-            emitter.texturePath = renderer.findString("texturePath").value_or(emitter.texturePath);
-            emitter.meshPath = renderer.findString("meshPath").value_or(emitter.meshPath);
-            emitter.materialPath = renderer.findString("materialPath").value_or(emitter.materialPath);
+            emitter.texturePath        = renderer.findString("texturePath").value_or(emitter.texturePath);
+            emitter.meshPath           = renderer.findString("meshPath").value_or(emitter.meshPath);
+            emitter.materialPath       = renderer.findString("materialPath").value_or(emitter.materialPath);
             emitter.spriteEdgeSoftness = renderer.findFloat("spriteEdgeSoftness").value_or(emitter.spriteEdgeSoftness);
-            emitter.softness = renderer.findFloat("softness").value_or(emitter.softness);
+            emitter.softness           = renderer.findFloat("softness").value_or(emitter.softness);
             emitter.runtime.meshSoftness = renderer.findFloat("meshSoftness").value_or(emitter.runtime.meshSoftness);
-            emitter.runtime.lightingInfluence = renderer.findFloat("lightingInfluence").value_or(emitter.runtime.lightingInfluence);
-            emitter.runtime.frustumCulling = renderer.findBool("frustumCulling").value_or(emitter.runtime.frustumCulling);
-            emitter.runtime.distanceCulling = renderer.findBool("distanceCulling").value_or(emitter.runtime.distanceCulling);
-            emitter.runtime.simulateWhenCulled = renderer.findBool("simulateWhenCulled").value_or(emitter.runtime.simulateWhenCulled);
+            emitter.runtime.lightingInfluence =
+                renderer.findFloat("lightingInfluence").value_or(emitter.runtime.lightingInfluence);
+            emitter.runtime.frustumCulling =
+                renderer.findBool("frustumCulling").value_or(emitter.runtime.frustumCulling);
+            emitter.runtime.distanceCulling =
+                renderer.findBool("distanceCulling").value_or(emitter.runtime.distanceCulling);
+            emitter.runtime.simulateWhenCulled =
+                renderer.findBool("simulateWhenCulled").value_or(emitter.runtime.simulateWhenCulled);
             emitter.runtime.cullPadding = renderer.findFloat("cullPadding").value_or(emitter.runtime.cullPadding);
-            emitter.runtime.maxDrawDistance = renderer.findFloat("maxDrawDistance").value_or(emitter.runtime.maxDrawDistance);
-            emitter.runtime.lodNearDistance = renderer.findFloat("lodNearDistance").value_or(emitter.runtime.lodNearDistance);
-            emitter.runtime.lodFarDistance = renderer.findFloat("lodFarDistance").value_or(emitter.runtime.lodFarDistance);
-            emitter.runtime.lodMinSpawnScale = renderer.findFloat("lodMinSpawnScale").value_or(emitter.runtime.lodMinSpawnScale);
-            emitter.runtime.lodMinRenderScale = renderer.findFloat("lodMinRenderScale").value_or(emitter.runtime.lodMinRenderScale);
-            emitter.runtime.velocityStretch = renderer.findFloat("velocityStretch").value_or(emitter.runtime.velocityStretch);
-            emitter.runtime.velocityStretchMax = renderer.findFloat("velocityStretchMax").value_or(emitter.runtime.velocityStretchMax);
+            emitter.runtime.maxDrawDistance =
+                renderer.findFloat("maxDrawDistance").value_or(emitter.runtime.maxDrawDistance);
+            emitter.runtime.lodNearDistance =
+                renderer.findFloat("lodNearDistance").value_or(emitter.runtime.lodNearDistance);
+            emitter.runtime.lodFarDistance =
+                renderer.findFloat("lodFarDistance").value_or(emitter.runtime.lodFarDistance);
+            emitter.runtime.lodMinSpawnScale =
+                renderer.findFloat("lodMinSpawnScale").value_or(emitter.runtime.lodMinSpawnScale);
+            emitter.runtime.lodMinRenderScale =
+                renderer.findFloat("lodMinRenderScale").value_or(emitter.runtime.lodMinRenderScale);
+            emitter.runtime.velocityStretch =
+                renderer.findFloat("velocityStretch").value_or(emitter.runtime.velocityStretch);
+            emitter.runtime.velocityStretchMax =
+                renderer.findFloat("velocityStretchMax").value_or(emitter.runtime.velocityStretchMax);
             readVec3(renderer.find("meshScale"), emitter.meshScale);
         }
 
         {
-            const auto* section = source.find("spawn");
-            const auto& spawn = section != nullptr && section->isObject() ? *section : source;
+            const auto* section  = source.find("spawn");
+            const auto& spawn    = section != nullptr && section->isObject() ? *section : source;
             emitter.emissionRate = spawn.findFloat("emissionRate").value_or(emitter.emissionRate);
             emitter.maxParticles = spawn.findUInt32("maxParticles").value_or(emitter.maxParticles);
-            emitter.lifetimeMin = spawn.findFloat("lifetimeMin").value_or(emitter.lifetimeMin);
-            emitter.lifetimeMax = spawn.findFloat("lifetimeMax").value_or(emitter.lifetimeMax);
+            emitter.lifetimeMin  = spawn.findFloat("lifetimeMin").value_or(emitter.lifetimeMin);
+            emitter.lifetimeMax  = spawn.findFloat("lifetimeMax").value_or(emitter.lifetimeMax);
         }
 
         {
             const auto* section = source.find("shape");
-            const auto& shape = section != nullptr && section->isObject() ? *section : source;
+            const auto& shape   = section != nullptr && section->isObject() ? *section : source;
             if (const auto text = shape.findString("shape"))
                 emitter.shape = gts::enumValue(particleEmitterShapeNames, *text).value_or(ParticleEmitterShape::Sphere);
             emitter.sphereRadius = shape.findFloat("sphereRadius").value_or(emitter.sphereRadius);
             readVec3(shape.find("boxExtents"), emitter.boxExtents);
-            emitter.discRadius = shape.findFloat("discRadius").value_or(emitter.discRadius);
+            emitter.discRadius      = shape.findFloat("discRadius").value_or(emitter.discRadius);
             emitter.ringInnerRadius = shape.findFloat("ringInnerRadius").value_or(emitter.ringInnerRadius);
             emitter.ringOuterRadius = shape.findFloat("ringOuterRadius").value_or(emitter.ringOuterRadius);
-            emitter.cylinderRadius = shape.findFloat("cylinderRadius").value_or(emitter.cylinderRadius);
-            emitter.cylinderHeight = shape.findFloat("cylinderHeight").value_or(emitter.cylinderHeight);
+            emitter.cylinderRadius  = shape.findFloat("cylinderRadius").value_or(emitter.cylinderRadius);
+            emitter.cylinderHeight  = shape.findFloat("cylinderHeight").value_or(emitter.cylinderHeight);
         }
 
         {
-            const auto* section = source.find("velocity");
+            const auto* section  = source.find("velocity");
             const auto& velocity = section != nullptr && section->isObject() ? *section : source;
             readVec3(velocity.find("initialVelocity"), emitter.initialVelocity);
-            emitter.velocitySpread = velocity.findFloat("velocitySpread").value_or(emitter.velocitySpread);
+            emitter.velocitySpread    = velocity.findFloat("velocitySpread").value_or(emitter.velocitySpread);
             emitter.radialVelocityMin = velocity.findFloat("radialVelocityMin").value_or(emitter.radialVelocityMin);
             emitter.radialVelocityMax = velocity.findFloat("radialVelocityMax").value_or(emitter.radialVelocityMax);
-            emitter.tangentVelocity = velocity.findFloat("tangentVelocity").value_or(emitter.tangentVelocity);
-            emitter.drag = velocity.findFloat("drag").value_or(emitter.drag);
+            emitter.tangentVelocity   = velocity.findFloat("tangentVelocity").value_or(emitter.tangentVelocity);
+            emitter.drag              = velocity.findFloat("drag").value_or(emitter.drag);
         }
 
         {
             const auto* section = source.find("forces");
-            const auto& forces = section != nullptr && section->isObject() ? *section : source;
+            const auto& forces  = section != nullptr && section->isObject() ? *section : source;
             if (const auto text = forces.findString("collisionMode"))
                 emitter.collision.mode =
                     gts::enumValue(particleCollisionModeNames, *text).value_or(ParticleCollisionMode::None);
@@ -228,21 +241,26 @@ namespace
             readVec3(forces.find("forceWind"), emitter.forces.wind);
             emitter.forces.vortex = forces.findFloat("forceVortex").value_or(emitter.forces.vortex);
             emitter.forces.radial = forces.findFloat("forceRadial").value_or(emitter.forces.radial);
-            emitter.forces.noiseStrength = forces.findFloat("forceNoiseStrength").value_or(emitter.forces.noiseStrength);
+            emitter.forces.noiseStrength =
+                forces.findFloat("forceNoiseStrength").value_or(emitter.forces.noiseStrength);
             emitter.forces.noiseScale = forces.findFloat("forceNoiseScale").value_or(emitter.forces.noiseScale);
             emitter.collision.groundY = forces.findFloat("collisionGroundY").value_or(emitter.collision.groundY);
-            emitter.collision.bounce = forces.findFloat("collisionBounce").value_or(emitter.collision.bounce);
+            emitter.collision.bounce  = forces.findFloat("collisionBounce").value_or(emitter.collision.bounce);
             emitter.collision.damping = forces.findFloat("collisionDamping").value_or(emitter.collision.damping);
-            emitter.collision.killOnCollision = forces.findBool("killOnCollision").value_or(emitter.collision.killOnCollision);
-            emitter.collision.spawnOnDeathCount = forces.findUInt32("spawnOnDeathCount").value_or(emitter.collision.spawnOnDeathCount);
-            emitter.collision.spawnOnCollisionCount = forces.findUInt32("spawnOnCollisionCount").value_or(emitter.collision.spawnOnCollisionCount);
-            emitter.collision.maxEventSpawnsPerFrame = forces.findUInt32("maxEventSpawnsPerFrame").value_or(emitter.collision.maxEventSpawnsPerFrame);
+            emitter.collision.killOnCollision =
+                forces.findBool("killOnCollision").value_or(emitter.collision.killOnCollision);
+            emitter.collision.spawnOnDeathCount =
+                forces.findUInt32("spawnOnDeathCount").value_or(emitter.collision.spawnOnDeathCount);
+            emitter.collision.spawnOnCollisionCount =
+                forces.findUInt32("spawnOnCollisionCount").value_or(emitter.collision.spawnOnCollisionCount);
+            emitter.collision.maxEventSpawnsPerFrame =
+                forces.findUInt32("maxEventSpawnsPerFrame").value_or(emitter.collision.maxEventSpawnsPerFrame);
         }
 
         {
-            const auto* section = source.find("color");
-            const auto& color = section != nullptr && section->isObject() ? *section : source;
-            emitter.hueVariation = color.findFloat("hueVariation").value_or(emitter.hueVariation);
+            const auto* section    = source.find("color");
+            const auto& color      = section != nullptr && section->isObject() ? *section : source;
+            emitter.hueVariation   = color.findFloat("hueVariation").value_or(emitter.hueVariation);
             emitter.valueVariation = color.findFloat("valueVariation").value_or(emitter.valueVariation);
             readVec4(color.find("baseTint"), emitter.baseTint);
             readColorCurve(color.find("colorOverLifetime"), emitter.colorOverLifetime);
@@ -250,8 +268,8 @@ namespace
         }
 
         {
-            const auto* section = source.find("size");
-            const auto& size = section != nullptr && section->isObject() ? *section : source;
+            const auto* section    = source.find("size");
+            const auto& size       = section != nullptr && section->isObject() ? *section : source;
             emitter.sizeRandomness = size.findFloat("sizeRandomness").value_or(emitter.sizeRandomness);
             emitter.aspectRatioMin = size.findFloat("aspectRatioMin").value_or(emitter.aspectRatioMin);
             emitter.aspectRatioMax = size.findFloat("aspectRatioMax").value_or(emitter.aspectRatioMax);
@@ -259,24 +277,27 @@ namespace
         }
 
         {
-            const auto* section = source.find("rotation");
+            const auto* section  = source.find("rotation");
             const auto& rotation = section != nullptr && section->isObject() ? *section : source;
-            emitter.spinMin = rotation.findFloat("spinMin").value_or(emitter.spinMin);
-            emitter.spinMax = rotation.findFloat("spinMax").value_or(emitter.spinMax);
+            emitter.spinMin      = rotation.findFloat("spinMin").value_or(emitter.spinMin);
+            emitter.spinMax      = rotation.findFloat("spinMax").value_or(emitter.spinMax);
             readVec3(rotation.find("meshAngularVelocityMin"), emitter.meshAngularVelocityMin);
             readVec3(rotation.find("meshAngularVelocityMax"), emitter.meshAngularVelocityMax);
             emitter.randomMeshRotation = rotation.findBool("randomMeshRotation").value_or(emitter.randomMeshRotation);
         }
 
         {
-            const auto* section = source.find("flipbook");
-            const auto& flipbook = section != nullptr && section->isObject() ? *section : source;
+            const auto* section      = source.find("flipbook");
+            const auto& flipbook     = section != nullptr && section->isObject() ? *section : source;
             emitter.flipbook.columns = flipbook.findUInt32("flipbookColumns").value_or(emitter.flipbook.columns);
-            emitter.flipbook.rows = flipbook.findUInt32("flipbookRows").value_or(emitter.flipbook.rows);
-            emitter.flipbook.frameCount = flipbook.findUInt32("flipbookFrameCount").value_or(emitter.flipbook.frameCount);
+            emitter.flipbook.rows    = flipbook.findUInt32("flipbookRows").value_or(emitter.flipbook.rows);
+            emitter.flipbook.frameCount =
+                flipbook.findUInt32("flipbookFrameCount").value_or(emitter.flipbook.frameCount);
             emitter.flipbook.frameRate = flipbook.findFloat("flipbookFrameRate").value_or(emitter.flipbook.frameRate);
-            emitter.flipbook.lifetimeDriven = flipbook.findBool("flipbookLifetimeDriven").value_or(emitter.flipbook.lifetimeDriven);
-            emitter.flipbook.randomStart = flipbook.findBool("flipbookRandomStart").value_or(emitter.flipbook.randomStart);
+            emitter.flipbook.lifetimeDriven =
+                flipbook.findBool("flipbookLifetimeDriven").value_or(emitter.flipbook.lifetimeDriven);
+            emitter.flipbook.randomStart =
+                flipbook.findBool("flipbookRandomStart").value_or(emitter.flipbook.randomStart);
         }
 
         emitter.effectEmitterId = source.findString("effectEmitterId").value_or(emitter.effectEmitterId);
@@ -350,9 +371,12 @@ namespace
         GtsJsonValue::Array parameters;
         for (const auto& parameter : module.parameters)
             parameters.push_back(moduleParameterJson(parameter));
-        return GtsJsonValue::Object{
-            {"id", module.stableId}, {"type", module.typeId}, {"displayName", module.displayName},
-            {"version", module.version}, {"enabled", module.enabled}, {"parameters", std::move(parameters)}};
+        return GtsJsonValue::Object{{"id", module.stableId},
+                                    {"type", module.typeId},
+                                    {"displayName", module.displayName},
+                                    {"version", module.version},
+                                    {"enabled", module.enabled},
+                                    {"parameters", std::move(parameters)}};
     }
 
     GtsJsonValue graphJson(const ParticleEffectGraph& graph)
@@ -383,9 +407,11 @@ namespace
                 GtsJsonValue::Object{{"id", comment.id},
                                      {"text", comment.text},
                                      {"position", GtsJsonValue::Array{comment.position.x, comment.position.y}}});
-        return GtsJsonValue::Object{
-            {"schemaVersion", graph.schemaVersion}, {"nodes", std::move(nodes)}, {"links", std::move(links)},
-            {"frames", std::move(frames)}, {"comments", std::move(comments)}};
+        return GtsJsonValue::Object{{"schemaVersion", graph.schemaVersion},
+                                    {"nodes", std::move(nodes)},
+                                    {"links", std::move(links)},
+                                    {"frames", std::move(frames)},
+                                    {"comments", std::move(comments)}};
     }
 
     std::string defaultEmitterId(size_t index)
@@ -411,9 +437,9 @@ namespace
         if (metadataObject == nullptr || !metadataObject->isObject())
             return;
 
-        metadata.name = metadataObject->findString("name").value_or(metadata.name);
+        metadata.name        = metadataObject->findString("name").value_or(metadata.name);
         metadata.description = metadataObject->findString("description").value_or(metadata.description);
-        metadata.author = metadataObject->findString("author").value_or(metadata.author);
+        metadata.author      = metadataObject->findString("author").value_or(metadata.author);
     }
 
     void readPreview(const GtsJsonValue& source, ParticleEffectPreviewSettings& preview)
@@ -443,7 +469,7 @@ namespace
         return it == definition->parameters.end() ? nullptr : &*it;
     }
 
-    bool readModuleParameter(const GtsJsonValue&                                source,
+    bool readModuleParameter(const GtsJsonValue&                             source,
                              const gts::particles::ParticleModuleDefinition* definition,
                              gts::particles::ParticleModuleParameter&        parameter)
     {
@@ -516,11 +542,11 @@ namespace
         for (const auto& moduleObject : *moduleObjects)
         {
             gts::particles::ParticleModuleInstance module;
-            module.stableId = moduleObject.findString("id").value_or(module.stableId);
-            module.typeId = moduleObject.findString("type").value_or(module.typeId);
+            module.stableId    = moduleObject.findString("id").value_or(module.stableId);
+            module.typeId      = moduleObject.findString("type").value_or(module.typeId);
             module.displayName = moduleObject.findString("displayName").value_or(module.displayName);
-            module.version = moduleObject.findUInt32("version").value_or(module.version);
-            module.enabled = moduleObject.findBool("enabled").value_or(module.enabled);
+            module.version     = moduleObject.findUInt32("version").value_or(module.version);
+            module.enabled     = moduleObject.findBool("enabled").value_or(module.enabled);
 
             const gts::particles::ParticleModuleDefinition* definition =
                 gts::particles::findParticleModuleDefinition(module.typeId);
@@ -557,11 +583,11 @@ namespace
             for (const auto& nodeObject : *nodeObjects)
             {
                 ParticleGraphNode node;
-                node.id = nodeObject.findString("id").value_or(node.id);
+                node.id             = nodeObject.findString("id").value_or(node.id);
                 node.moduleStableId = nodeObject.findString("moduleStableId").value_or(node.moduleStableId);
-                node.typeId = nodeObject.findString("type").value_or(node.typeId);
-                node.displayName = nodeObject.findString("displayName").value_or(node.displayName);
-                node.frameId = nodeObject.findString("frameId").value_or(node.frameId);
+                node.typeId         = nodeObject.findString("type").value_or(node.typeId);
+                node.displayName    = nodeObject.findString("displayName").value_or(node.displayName);
+                node.frameId        = nodeObject.findString("frameId").value_or(node.frameId);
                 readVec2(nodeObject.find("position"), node.position);
                 parsed.nodes.push_back(std::move(node));
             }
@@ -573,11 +599,11 @@ namespace
             for (const auto& linkObject : *linkObjects)
             {
                 ParticleGraphLink link;
-                link.id = linkObject.findString("id").value_or(link.id);
+                link.id         = linkObject.findString("id").value_or(link.id);
                 link.fromNodeId = linkObject.findString("from").value_or(link.fromNodeId);
                 link.fromPortId = linkObject.findString("fromPort").value_or(link.fromPortId);
-                link.toNodeId = linkObject.findString("to").value_or(link.toNodeId);
-                link.toPortId = linkObject.findString("toPort").value_or(link.toPortId);
+                link.toNodeId   = linkObject.findString("to").value_or(link.toNodeId);
+                link.toPortId   = linkObject.findString("toPort").value_or(link.toPortId);
                 parsed.links.push_back(std::move(link));
             }
         }
@@ -588,7 +614,7 @@ namespace
             for (const auto& frameObject : *frameObjects)
             {
                 ParticleGraphFrame frame;
-                frame.id = frameObject.findString("id").value_or(frame.id);
+                frame.id    = frameObject.findString("id").value_or(frame.id);
                 frame.title = frameObject.findString("title").value_or(frame.title);
                 readVec2(frameObject.find("position"), frame.position);
                 readVec2(frameObject.find("size"), frame.size);
@@ -602,7 +628,7 @@ namespace
             for (const auto& commentObject : *commentObjects)
             {
                 ParticleGraphComment comment;
-                comment.id = commentObject.findString("id").value_or(comment.id);
+                comment.id   = commentObject.findString("id").value_or(comment.id);
                 comment.text = commentObject.findString("text").value_or(comment.text);
                 readVec2(commentObject.find("position"), comment.position);
                 parsed.comments.push_back(std::move(comment));
@@ -625,7 +651,7 @@ namespace
         {
             ParticleEffectEmitter emitter;
             emitter.stableId = (*emitterObjects)[i].findString("id").value_or(defaultEmitterId(i));
-            emitter.name = (*emitterObjects)[i].findString("name").value_or(defaultEmitterName(i));
+            emitter.name     = (*emitterObjects)[i].findString("name").value_or(defaultEmitterName(i));
             readEmitter((*emitterObjects)[i], emitter.descriptor);
             readEmitterModules((*emitterObjects)[i], emitter.modules);
             readEmitterGraph((*emitterObjects)[i], emitter.graph);
@@ -846,6 +872,8 @@ namespace gts::particles
 
         std::stringstream buffer;
         buffer << file.rdbuf();
+        if (file.bad() || buffer.bad())
+            return false;
         const std::string source = buffer.str();
 
         GtsJsonValue root;
@@ -853,9 +881,10 @@ namespace gts::particles
             return false;
 
         ParticleEffectAsset loaded;
-        const auto schema = root.findUInt32("schemaVersion");
-        const bool schemaRead = schema.has_value();
-        if (schema) loaded.schemaVersion = *schema;
+        const auto          schema     = root.findUInt32("schemaVersion");
+        const bool          schemaRead = schema.has_value();
+        if (schema)
+            loaded.schemaVersion = *schema;
         readMetadata(root, loaded.metadata);
         readPreview(root, loaded.preview);
         if (!readEffectEmitters(root, loaded))
@@ -924,11 +953,17 @@ namespace gts::particles
         }
         const std::filesystem::path parent = std::filesystem::path(path).parent_path();
         if (!parent.empty())
-            std::filesystem::create_directories(parent);
+        {
+            std::error_code error;
+            std::filesystem::create_directories(parent, error);
+            if (error)
+                return false;
+        }
         std::ofstream out(path);
         if (!out)
             return false;
         out << json << '\n';
+        out.close();
         return out.good();
     }
 

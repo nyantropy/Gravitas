@@ -460,6 +460,47 @@ detached on clear/destruction; the builder cannot be copied. Camera, geometry an
 snapshot-invalidation queues share private world-scoped storage that is released
 on world teardown. Feature resets clear their own queue state.
 
+### Particle authoring and playback
+
+`ParticleEmitterComponent.h` and `ParticleTypes.h` expose authored emission,
+shape, movement, curves, bursts, flipbooks, collision and runtime-policy values.
+`ParticleEffectAsset.h` owns multi-emitter descriptors, metadata, graph layout and
+compiled results. `ParticleEffectAssetIO.h`, `ParticleModuleAuthoring.h`,
+`ParticleGraphAuthoring.h` and `ParticleProgramCompiler.h` provide compiled asset,
+module, graph and compilation operations through `gravitas_rendering`. Module
+definitions, validation, parameters and descriptor conversion have separate source
+files. Definition-construction helpers and shared diagnostic plumbing are private.
+Use `particleModuleDefinitions` and `makeDefaultModuleInstance` for authoring.
+The compiler header exposes emitter/asset compilation and runtime-descriptor
+selection; include graph authoring directly when using graph operations.
+
+Definition pointers borrow immutable engine tables. Module/graph/emitter pointers
+and references borrow their owning values and must be reacquired after mutation.
+`selectParticleEffectEmitter` falls back to the first emitter when the requested
+ID is absent. `loadParticleEffect` preserves the caller's random seed and selects
+the loaded emitter ID. Loading accepts legacy flat descriptors and current effect
+assets, migrates supported versions and retains graph diagnostics. An invalid
+compiled program falls back to the authored descriptor; successful loading does
+not promise a valid compiled graph. File reads, directory creation, writes and
+close failures use the existing boolean IO results.
+
+The renderer owns runtime particles, reload registries, budget singletons, frame
+packets and the scene subinstaller behind private include paths. The emitter,
+math and reload systems use paired `.h`/`.cpp` implementations; simulation and
+render extraction have separate source files. Failed reload/stat operations leave
+the active descriptor unchanged. Successful reloads reset live particles, emitter
+time, burst counts and resource bindings while preserving random state and preview
+playback controls. Frame services remain current-call borrows.
+
+Simulation retains random sampling order, emission/burst timing, swap removal,
+event-spawn limits, distance LOD and culling policy. Ground-plane collision uses
+the particle's simulation coordinates (local or world according to `localSpace`).
+Disabling emission does not remove existing particles. Render-budget clipping
+retains billboard-alpha, billboard-additive, mesh-alpha, mesh-additive bucket
+order and importance/depth priority within each bucket. Alpha draws sort by depth;
+additive billboards group by texture and additive meshes by mesh/texture, with
+depth as the secondary ordering. These mechanics remain independent of game rules.
+
 ### Rendering settings and private integration
 
 `gravitas_rendering_window_contracts` is compiled and remains independent of GLFW,

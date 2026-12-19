@@ -14,6 +14,10 @@ target_include_directories(gravitas_rendering_backend_access INTERFACE
     "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/lighting/systems"
     "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/internal"
     "${CMAKE_CURRENT_SOURCE_DIR}/scene/internal"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/particles/assets/internal"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/particles/components/internal"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/particles/extraction"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/particles/systems"
     # Abstract interfaces (IGtsGraphicsModule, IResourceProvider)
     "${CMAKE_CURRENT_SOURCE_DIR}/core/interface"
     # Editor/tool preview render packets
@@ -47,6 +51,7 @@ list(APPEND RENDERING_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/scene/RendererSceneFeature.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/scene/internal/RendererCameraSceneFeature.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/scene/internal/RendererGeometrySceneFeature.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/scene/internal/RendererParticleSceneFeature.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/external/stb_image_write_impl.cpp"
 )
 add_library(gravitas_rendering STATIC ${RENDERING_SOURCES})
@@ -87,8 +92,6 @@ target_include_directories(gravitas_rendering PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/lighting/components"
     "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/particles/assets"
     "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/particles/components"
-    "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/particles/extraction"
-    "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/particles/systems"
 
     # Engine UI system + renderer-side UI extraction
     "${CMAKE_CURRENT_SOURCE_DIR}/core/ui"

@@ -1,8 +1,7 @@
 #pragma once
 
-#include <filesystem>
+#include <cstdint>
 #include <string>
-#include <unordered_map>
 #include <vector>
 
 #include "GlmConfig.h"
@@ -73,12 +72,12 @@ struct ParticleEffectGraph
 
 struct ParticleEffectEmitter
 {
-    std::string              stableId = "emitter";
-    std::string              name     = "Emitter";
-    ParticleEmitterComponent descriptor;
+    std::string                                         stableId = "emitter";
+    std::string                                         name     = "Emitter";
+    ParticleEmitterComponent                            descriptor;
     std::vector<gts::particles::ParticleModuleInstance> modules;
-    ParticleEffectGraph graph;
-    gts::particles::ParticleCompiledParticleProgram compiledProgram;
+    ParticleEffectGraph                                 graph;
+    gts::particles::ParticleCompiledParticleProgram     compiledProgram;
 };
 
 struct ParticleEffectAsset
@@ -87,17 +86,4 @@ struct ParticleEffectAsset
     ParticleEffectMetadata             metadata;
     ParticleEffectPreviewSettings      preview;
     std::vector<ParticleEffectEmitter> emitters;
-};
-
-struct ParticleEffectRegistryEntry
-{
-    ParticleEffectAsset             asset;
-    std::filesystem::file_time_type lastWriteTime{};
-    uint64_t                        version = 1;
-    bool                            loaded  = false;
-};
-
-struct ParticleEffectRegistryComponent
-{
-    std::unordered_map<std::string, ParticleEffectRegistryEntry> effects;
 };
