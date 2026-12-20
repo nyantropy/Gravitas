@@ -16,11 +16,11 @@
 #include "threading/ThreadPool.h"
 #include "GtsFrameGraph.h"
 #include "GtsRenderStage.h"
-#include "VulkanRenderPass.hpp"
+#include "VulkanRenderPass.h"
 #include "VulkanRenderPassConfig.h"
-#include "VulkanPipeline.hpp"
+#include "VulkanPipeline.h"
 #include "VulkanPipelineConfig.h"
-#include "FramebufferManager.hpp"
+#include "FramebufferManager.h"
 #include "FramebufferManagerConfig.h"
 #include "RenderResourceManager.h"
 #include "RenderCommand.h"
@@ -331,8 +331,8 @@ void SceneRenderStage::recordInline(VkCommandBuffer                   cmd,
     }
     if (skinnedRenderer)
     {
-        lastDrawCalls += skinnedRenderer->drawCalls;
-        lastTriangleCount += skinnedRenderer->triangles;
+        lastDrawCalls += skinnedRenderer->getDrawCalls();
+        lastTriangleCount += skinnedRenderer->getTriangleCount();
     }
     vkCmdEndRenderPass(cmd);
 }

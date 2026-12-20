@@ -24,12 +24,15 @@ struct EcsExecutionSelection;
 
 namespace gts::rendering
 {
-    namespace detail { class GraphicsSettingsRequestCompletion; }
+    namespace detail
+    {
+        class GraphicsSettingsRequestCompletion;
+    }
     using FrameBuildModeSelector = FrameBuildMode (*)(const EcsExecutionSelection&);
 
     class RenderingRuntime : public IEngineModule
     {
-    public:
+        public:
         using GraphicsSettingsCallback = std::function<GraphicsSettingsApplyResult(const GraphicsSettings&)>;
 
         RenderingRuntime(bool                     frustumCullingEnabled,
@@ -39,51 +42,48 @@ namespace gts::rendering
         ~RenderingRuntime() override;
 
         const char* name() const override;
-        void registerInputBindings(InputBindingRegistry& input) override;
-        void registerServices(EngineServiceRegistry& services) override;
-        void unregisterServices(EngineServiceRegistry& services) override;
-        void afterSceneUnload(EngineServiceRegistry& services) override;
+        void        registerInputBindings(InputBindingRegistry& input) override;
+        void        registerServices(EngineServiceRegistry& services) override;
+        void        unregisterServices(EngineServiceRegistry& services) override;
+        void        afterSceneUnload(EngineServiceRegistry& services) override;
 
-        IResourceProvider* resources();
-        UiSystem* ui();
+        IResourceProvider* resources() const;
+        UiSystem*          ui() const;
 
         void clearUi();
         void setUiEnabled(bool enabled);
-        bool isUiEnabled() const;
 
         void resetSceneState();
         void setVisibilityEnabled(bool enabled);
         void setVisibilityFrozen(bool frozen);
         bool applyExtensionCommand(const GtsExtensionCommand& command);
 
-        void applySceneViewportMetrics(EcsControllerContext& ctx,
-                                       int windowPixelWidth,
-                                       int windowPixelHeight) const;
+        void applySceneViewportMetrics(EcsControllerContext& ctx, int windowPixelWidth, int windowPixelHeight) const;
         void dispatchUiInput(const InputBindingRegistry* input,
-                             int windowPixelWidth,
-                             int windowPixelHeight,
-                             uint64_t frameId);
+                             int                         windowPixelWidth,
+                             int                         windowPixelHeight,
+                             uint64_t                    frameId);
 
-        void renderFrame(float dt,
-                         GtsScene& activeScene,
-                         const TimeContext& time,
-                         uint32_t simulationTickCount,
-                         float simulationCpuMs,
-                         float controllerCpuMs,
-                         float frameCpuMs,
-                         uint32_t extraControllerSystemCount,
-                         int windowPixelWidth,
-                         int windowPixelHeight,
+        void renderFrame(float               dt,
+                         GtsScene&           activeScene,
+                         const TimeContext&  time,
+                         uint32_t            simulationTickCount,
+                         float               simulationCpuMs,
+                         float               controllerCpuMs,
+                         float               frameCpuMs,
+                         uint32_t            extraControllerSystemCount,
+                         int                 windowPixelWidth,
+                         int                 windowPixelHeight,
                          ProfileAccumulator& profiler);
 
-    private:
-        IGtsGraphicsModule& graphics;
-        FrameBuildModeSelector          frameBuildModeSelector;
-        GraphicsSettingsCallback graphicsSettingsCallback;
-        std::unique_ptr<RenderPipeline> renderPipeline;
-        std::unique_ptr<UiSystem> uiSystem;
-        bool uiEnabled = true;
-        GtsModelFrameData modelFrame;
+        private:
+        IGtsGraphicsModule&                                        graphics;
+        FrameBuildModeSelector                                     frameBuildModeSelector;
+        GraphicsSettingsCallback                                   graphicsSettingsCallback;
+        std::unique_ptr<RenderPipeline>                            renderPipeline;
+        std::unique_ptr<UiSystem>                                  uiSystem;
+        bool                                                       uiEnabled = true;
+        GtsModelFrameData                                          modelFrame;
         std::shared_ptr<detail::GraphicsSettingsRequestCompletion> pendingGraphicsRequest;
     };
-}
+} // namespace gts::rendering

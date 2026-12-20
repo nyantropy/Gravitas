@@ -10,7 +10,7 @@
 #include "RenderResourceManager.h"
 #include "GtsFrameStats.h"
 #include "GtsFrameGraph.h"
-#include "Attachment.hpp"
+#include "Attachment.h"
 
 #include <cassert>
 #include <memory>
@@ -92,7 +92,7 @@ ForwardFrameGraphStageRefs ForwardFrameGraphBuilder::build(GtsFrameGraph&       
     refs.sceneStage = ownedScene.get();
     graph.addStage(std::move(ownedScene));
 
-    auto ownedParticles = std::make_unique<ParticleRenderStage>(&config.resources,
+    auto ownedParticles = std::make_unique<ParticleRenderStage>(config.resources,
                                                                 config.backendContext,
                                                                 descriptorSetManager,
                                                                 sceneColorViews,
@@ -148,7 +148,7 @@ ForwardFrameGraphStageRefs ForwardFrameGraphBuilder::build(GtsFrameGraph&       
         graph.addStage(std::move(ownedPreviewScene));
 
         auto ownedPreviewParticles =
-            std::make_unique<ParticleRenderStage>(&config.resources,
+            std::make_unique<ParticleRenderStage>(config.resources,
                                                   config.backendContext,
                                                   descriptorSetManager,
                                                   previewColorViews,

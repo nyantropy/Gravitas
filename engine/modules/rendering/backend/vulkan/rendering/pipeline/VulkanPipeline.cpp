@@ -1,65 +1,35 @@
-#include "VulkanPipeline.hpp"
+#include "VulkanPipeline.h"
+#include "VulkanPipelineConfig.h"
+#include "VulkanBackendContext.h"
+#include "DescriptorSetManager.h"
+#include "VulkanShader.h"
+#include "VulkanShaderConfig.h"
+#include "VulkanResult.h"
+#include <array>
+#include <span>
 
-VulkanPipeline::VulkanPipeline(VulkanBackendContext& backendContext,
-                               DescriptorSetManager& descriptorSetManager,
-                               VulkanPipelineConfig& config)
+VulkanPipeline::VulkanPipeline(VulkanBackendContext&       backendContext,
+                               DescriptorSetManager&       descriptorSetManager,
+                               const VulkanPipelineConfig& config)
     : backendContext(backendContext)
-    , descriptorSetManager(descriptorSetManager)
 {
-    this->config = config;
-    createVertexShader();
-    createFragmentShader();
-    createGraphicsPipeline();
-}
+    // create the vertex shader
+    const VulkanShader vertexShader({backendContext.device(), config.vertexShaderPath});
+    // create the fragment shader
+    const VulkanShader fragmentShader({backendContext.device(), config.fragmentShaderPath});
 
-VulkanPipeline::~VulkanPipeline()
-{
-    vkDestroyPipeline(backendContext.device(), graphicsPipeline, nullptr);
-    vkDestroyPipelineLayout(backendContext.device(), pipelineLayout, nullptr);
-}
-
-VkPipelineLayout& VulkanPipeline::getPipelineLayout()
-{
-    return pipelineLayout;
-}
-
-VkPipeline& VulkanPipeline::getPipeline()
-{
-    return graphicsPipeline;
-}
-
-// create the vertex shader
-void VulkanPipeline::createVertexShader()
-{
-    VulkanShaderConfig vsConfig;
-    vsConfig.shaderFile = config.vertexShaderPath;
-    vsConfig.vkDevice = backendContext.device();
-    vertexShader = std::make_unique<VulkanShader>(vsConfig);
-}
-
-// create the fragment shader
-void VulkanPipeline::createFragmentShader()
-{
-    VulkanShaderConfig fsConfig;
-    fsConfig.shaderFile = config.fragmentShaderPath;
-    fsConfig.vkDevice = backendContext.device();
-    fragmentShader = std::make_unique<VulkanShader>(fsConfig);
-}
-
-// build a graphics pipeline
-void VulkanPipeline::createGraphicsPipeline() 
-{
+    // build a graphics pipeline
     VkPipelineShaderStageCreateInfo vertShaderStageInfo{};
-    vertShaderStageInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-    vertShaderStageInfo.stage = VK_SHADER_STAGE_VERTEX_BIT;
-    vertShaderStageInfo.module = vertexShader->getShaderModule();
-    vertShaderStageInfo.pName = "main";
+    vertShaderStageInfo.sType  = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    vertShaderStageInfo.stage  = VK_SHADER_STAGE_VERTEX_BIT;
+    vertShaderStageInfo.module = vertexShader.getShaderModule();
+    vertShaderStageInfo.pName  = "main";
 
     VkPipelineShaderStageCreateInfo fragShaderStageInfo{};
-    fragShaderStageInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-    fragShaderStageInfo.stage = VK_SHADER_STAGE_FRAGMENT_BIT;
-    fragShaderStageInfo.module = fragmentShader->getShaderModule();
-    fragShaderStageInfo.pName = "main";
+    fragShaderStageInfo.sType  = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    fragShaderStageInfo.stage  = VK_SHADER_STAGE_FRAGMENT_BIT;
+    fragShaderStageInfo.module = fragmentShader.getShaderModule();
+    fragShaderStageInfo.pName  = "main";
 
     VkPipelineShaderStageCreateInfo shaderStages[] = {vertShaderStageInfo, fragShaderStageInfo};
 
@@ -72,40 +42,41 @@ void VulkanPipeline::createGraphicsPipeline()
     vertexInputInfo.pVertexAttributeDescriptions    = config.vertexAttributes.data();
 
     VkPipelineInputAssemblyStateCreateInfo inputAssembly{};
-    inputAssembly.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
-    inputAssembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+    inputAssembly.sType                  = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
+    inputAssembly.topology               = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
     inputAssembly.primitiveRestartEnable = VK_FALSE;
 
     VkPipelineViewportStateCreateInfo viewportState{};
-    viewportState.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
+    viewportState.sType         = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
     viewportState.viewportCount = 1;
-    viewportState.scissorCount = 1;
+    viewportState.scissorCount  = 1;
 
     VkPipelineRasterizationStateCreateInfo rasterizer{};
-    rasterizer.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
-    rasterizer.depthClampEnable = VK_FALSE;
+    rasterizer.sType                   = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
+    rasterizer.depthClampEnable        = VK_FALSE;
     rasterizer.rasterizerDiscardEnable = VK_FALSE;
-    rasterizer.polygonMode = VK_POLYGON_MODE_FILL;
-    rasterizer.lineWidth = 1.0f;
-    rasterizer.cullMode = config.cullMode;
-    rasterizer.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
-    rasterizer.depthBiasEnable = VK_FALSE;
+    rasterizer.polygonMode             = VK_POLYGON_MODE_FILL;
+    rasterizer.lineWidth               = 1.0f;
+    rasterizer.cullMode                = config.cullMode;
+    rasterizer.frontFace               = VK_FRONT_FACE_COUNTER_CLOCKWISE;
+    rasterizer.depthBiasEnable         = VK_FALSE;
 
     VkPipelineMultisampleStateCreateInfo multisampling{};
-    multisampling.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
-    multisampling.sampleShadingEnable = VK_FALSE;
+    multisampling.sType                = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
+    multisampling.sampleShadingEnable  = VK_FALSE;
     multisampling.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
 
     VkPipelineDepthStencilStateCreateInfo depthStencil{};
-    depthStencil.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
-    depthStencil.depthTestEnable  = config.depthTestEnable  ? VK_TRUE : VK_FALSE;
-    depthStencil.depthWriteEnable = config.depthWriteEnable ? VK_TRUE : VK_FALSE;
-    depthStencil.depthCompareOp = VK_COMPARE_OP_LESS;
+    depthStencil.sType                 = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
+    depthStencil.depthTestEnable       = config.depthTestEnable ? VK_TRUE : VK_FALSE;
+    depthStencil.depthWriteEnable      = config.depthWriteEnable ? VK_TRUE : VK_FALSE;
+    depthStencil.depthCompareOp        = VK_COMPARE_OP_LESS;
     depthStencil.depthBoundsTestEnable = VK_FALSE;
-    depthStencil.stencilTestEnable = VK_FALSE;
+    depthStencil.stencilTestEnable     = VK_FALSE;
 
     VkPipelineColorBlendAttachmentState colorBlendAttachment{};
-    colorBlendAttachment.colorWriteMask      = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
+    colorBlendAttachment.colorWriteMask =
+        VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
     colorBlendAttachment.blendEnable         = config.blendEnable ? VK_TRUE : VK_FALSE;
     colorBlendAttachment.srcColorBlendFactor = config.srcColorBlendFactor;
     colorBlendAttachment.dstColorBlendFactor = config.dstColorBlendFactor;
@@ -115,38 +86,27 @@ void VulkanPipeline::createGraphicsPipeline()
     colorBlendAttachment.alphaBlendOp        = config.alphaBlendOp;
 
     VkPipelineColorBlendStateCreateInfo colorBlending{};
-    colorBlending.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
-    colorBlending.logicOpEnable = VK_FALSE;
-    colorBlending.logicOp = VK_LOGIC_OP_COPY;
-    colorBlending.attachmentCount = 1;
-    colorBlending.pAttachments = &colorBlendAttachment;
+    colorBlending.sType             = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
+    colorBlending.logicOpEnable     = VK_FALSE;
+    colorBlending.logicOp           = VK_LOGIC_OP_COPY;
+    colorBlending.attachmentCount   = 1;
+    colorBlending.pAttachments      = &colorBlendAttachment;
     colorBlending.blendConstants[0] = 0.0f;
     colorBlending.blendConstants[1] = 0.0f;
     colorBlending.blendConstants[2] = 0.0f;
     colorBlending.blendConstants[3] = 0.0f;
 
-    std::vector<VkDynamicState> dynamicStates = {
-        VK_DYNAMIC_STATE_VIEWPORT,
-        VK_DYNAMIC_STATE_SCISSOR
-    };
+    const std::array                 dynamicStates = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR};
     VkPipelineDynamicStateCreateInfo dynamicState{};
-    dynamicState.sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
+    dynamicState.sType             = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
     dynamicState.dynamicStateCount = static_cast<uint32_t>(dynamicStates.size());
-    dynamicState.pDynamicStates = dynamicStates.data();
+    dynamicState.pDynamicStates    = dynamicStates.data();
 
     // Descriptor set layouts: use config override if provided, else backend default layouts.
-    const auto& defaultLayouts = descriptorSetManager.getDescriptorSetLayouts();
-    const std::vector<VkDescriptorSetLayout>* setLayoutsPtr = nullptr;
-    std::vector<VkDescriptorSetLayout> defaultLayoutsVec;
-    if (!config.descriptorSetLayouts.empty())
-    {
-        setLayoutsPtr = &config.descriptorSetLayouts;
-    }
-    else
-    {
-        defaultLayoutsVec = std::vector<VkDescriptorSetLayout>(defaultLayouts.begin(), defaultLayouts.end());
-        setLayoutsPtr = &defaultLayoutsVec;
-    }
+    const auto&                                  defaultLayouts = descriptorSetManager.getDescriptorSetLayouts();
+    const std::span<const VkDescriptorSetLayout> setLayouts =
+        config.descriptorSetLayouts.empty() ? std::span<const VkDescriptorSetLayout>(defaultLayouts)
+                                            : std::span<const VkDescriptorSetLayout>(config.descriptorSetLayouts);
 
     // Push constants: omit if size == 0.
     VkPushConstantRange pushConstantRange{};
@@ -156,35 +116,52 @@ void VulkanPipeline::createGraphicsPipeline()
 
     VkPipelineLayoutCreateInfo pipelineLayoutInfo{};
     pipelineLayoutInfo.sType                  = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
-    pipelineLayoutInfo.setLayoutCount         = static_cast<uint32_t>(setLayoutsPtr->size());
-    pipelineLayoutInfo.pSetLayouts            = setLayoutsPtr->data();
+    pipelineLayoutInfo.setLayoutCount         = static_cast<uint32_t>(setLayouts.size());
+    pipelineLayoutInfo.pSetLayouts            = setLayouts.data();
     pipelineLayoutInfo.pushConstantRangeCount = (config.pushConstantSize > 0) ? 1 : 0;
     pipelineLayoutInfo.pPushConstantRanges    = (config.pushConstantSize > 0) ? &pushConstantRange : nullptr;
 
-    if (vkCreatePipelineLayout(backendContext.device(), &pipelineLayoutInfo, nullptr, &pipelineLayout) != VK_SUCCESS)
-    {
-        throw std::runtime_error("failed to create pipeline layout!");
-    }
+    requireVulkanSuccess(vkCreatePipelineLayout(backendContext.device(), &pipelineLayoutInfo, nullptr, &pipelineLayout),
+                         "Create pipeline layout");
 
     VkGraphicsPipelineCreateInfo pipelineInfo{};
-    pipelineInfo.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
-    pipelineInfo.stageCount = 2;
-    pipelineInfo.pStages = shaderStages;
-    pipelineInfo.pVertexInputState = &vertexInputInfo;
+    pipelineInfo.sType               = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
+    pipelineInfo.stageCount          = 2;
+    pipelineInfo.pStages             = shaderStages;
+    pipelineInfo.pVertexInputState   = &vertexInputInfo;
     pipelineInfo.pInputAssemblyState = &inputAssembly;
-    pipelineInfo.pViewportState = &viewportState;
+    pipelineInfo.pViewportState      = &viewportState;
     pipelineInfo.pRasterizationState = &rasterizer;
-    pipelineInfo.pMultisampleState = &multisampling;
-    pipelineInfo.pDepthStencilState = &depthStencil;
-    pipelineInfo.pColorBlendState = &colorBlending;
-    pipelineInfo.pDynamicState = &dynamicState;
-    pipelineInfo.layout = pipelineLayout;
-    pipelineInfo.renderPass = config.vkRenderPass;
-    pipelineInfo.subpass = 0;
-    pipelineInfo.basePipelineHandle = VK_NULL_HANDLE;
+    pipelineInfo.pMultisampleState   = &multisampling;
+    pipelineInfo.pDepthStencilState  = &depthStencil;
+    pipelineInfo.pColorBlendState    = &colorBlending;
+    pipelineInfo.pDynamicState       = &dynamicState;
+    pipelineInfo.layout              = pipelineLayout;
+    pipelineInfo.renderPass          = config.vkRenderPass;
+    pipelineInfo.subpass             = 0;
+    pipelineInfo.basePipelineHandle  = VK_NULL_HANDLE;
 
-    if (vkCreateGraphicsPipelines(backendContext.device(), VK_NULL_HANDLE, 1, &pipelineInfo, nullptr, &graphicsPipeline) != VK_SUCCESS) 
+    const VkResult result = vkCreateGraphicsPipelines(
+        backendContext.device(), VK_NULL_HANDLE, 1, &pipelineInfo, nullptr, &graphicsPipeline);
+    if (result != VK_SUCCESS)
     {
-        throw std::runtime_error("failed to create graphics pipeline!");
+        // A failed native pipeline creation may still return a handle.
+        vkDestroyPipeline(backendContext.device(), graphicsPipeline, nullptr);
+        vkDestroyPipelineLayout(backendContext.device(), pipelineLayout, nullptr);
+        requireVulkanSuccess(result, "Create graphics pipeline");
     }
+}
+
+VulkanPipeline::~VulkanPipeline()
+{
+    vkDestroyPipeline(backendContext.device(), graphicsPipeline, nullptr);
+    vkDestroyPipelineLayout(backendContext.device(), pipelineLayout, nullptr);
+}
+VkPipelineLayout VulkanPipeline::getPipelineLayout() const
+{
+    return pipelineLayout;
+}
+VkPipeline VulkanPipeline::getPipeline() const
+{
+    return graphicsPipeline;
 }

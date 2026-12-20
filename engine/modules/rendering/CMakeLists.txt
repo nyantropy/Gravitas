@@ -18,6 +18,8 @@ target_include_directories(gravitas_rendering_backend_access INTERFACE
     "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/particles/components/internal"
     "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/particles/extraction"
     "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/particles/systems"
+    # Engine-owned rendering runtime integration
+    "${CMAKE_CURRENT_SOURCE_DIR}/runtime"
     # Abstract interfaces (IGtsGraphicsModule, IResourceProvider)
     "${CMAKE_CURRENT_SOURCE_DIR}/core/interface"
     # Editor/tool preview render packets
@@ -82,7 +84,7 @@ target_include_directories(gravitas_rendering PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/scene"
 
     # Engine runtime integration
-    "${CMAKE_CURRENT_SOURCE_DIR}/runtime"
+    # The runtime directory is private through gravitas_rendering_backend_access.
 
     # ECS rendering components and systems
     # Only authoring components are public; systems use private integration above.

@@ -1,57 +1,49 @@
-#include "VulkanShader.hpp"
+#include "VulkanShader.h"
+#include "VulkanShaderConfig.h"
+#include "VulkanResult.h"
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <limits>
+#include <stdexcept>
+#include <vector>
 
-static std::vector<char> readFile(const std::string& filename) 
+VulkanShader::VulkanShader(const VulkanShaderConfig& config) : device(config.vkDevice)
 {
-    std::ifstream file(filename, std::ios::ate | std::ios::binary);
+    std::ifstream file(config.shaderFile, std::ios::ate | std::ios::binary);
+    if (!file.is_open())
+        throw std::runtime_error("Failed to open shader: " + config.shaderFile +
+                                 "\n  Current working directory: " + std::filesystem::current_path().string());
 
-    if (!file.is_open()) 
-    {
-        std::ostringstream oss;
-        oss << "failed to open file!\n"
-            << "  Requested path: " << filename << "\n"
-            << "  Current working directory: " 
-            << std::filesystem::current_path();
+    const auto fileSize = file.tellg();
+    if (fileSize <= 0 || static_cast<uintmax_t>(fileSize) % sizeof(uint32_t) != 0 ||
+        static_cast<uintmax_t>(fileSize) > static_cast<uintmax_t>(std::numeric_limits<std::streamsize>::max()) ||
+        static_cast<uintmax_t>(fileSize) / sizeof(uint32_t) > std::vector<uint32_t>().max_size())
+        throw std::runtime_error("Invalid SPIR-V shader size: " + config.shaderFile);
 
-        throw std::runtime_error(oss.str());
-    }
-
-    size_t fileSize = (size_t) file.tellg();
-    std::vector<char> buffer(fileSize);
-
+    // SPIR-V words require uint32_t alignment, including during module creation.
+    std::vector<uint32_t> code(static_cast<size_t>(fileSize) / sizeof(uint32_t));
     file.seekg(0);
-    file.read(buffer.data(), fileSize);
-
+    file.read(reinterpret_cast<char*>(code.data()), static_cast<std::streamsize>(fileSize));
+    if (!file)
+        throw std::runtime_error("Failed to read shader: " + config.shaderFile);
     file.close();
+    if (file.fail())
+        throw std::runtime_error("Failed to close shader: " + config.shaderFile);
 
-    return buffer;
-}
-
-VulkanShader::VulkanShader(VulkanShaderConfig& config)
-{
-    this->config = config;
-    const std::vector<char> code = readFile(config.shaderFile);
-    createShaderModule(code);
+    VkShaderModuleCreateInfo createInfo{};
+    createInfo.sType    = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
+    createInfo.codeSize = static_cast<size_t>(fileSize);
+    createInfo.pCode    = code.data();
+    requireVulkanSuccess(vkCreateShaderModule(device, &createInfo, nullptr, &shaderModule), "Create shader module");
 }
 
 VulkanShader::~VulkanShader()
 {
-    vkDestroyShaderModule(config.vkDevice, shaderModule, nullptr);
+    vkDestroyShaderModule(device, shaderModule, nullptr);
 }
 
-VkShaderModule& VulkanShader::getShaderModule()
+VkShaderModule VulkanShader::getShaderModule() const
 {
     return shaderModule;
-}
-
-void VulkanShader::createShaderModule(const std::vector<char>& code) 
-{
-    VkShaderModuleCreateInfo createInfo{};
-    createInfo.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
-    createInfo.codeSize = code.size();
-    createInfo.pCode = reinterpret_cast<const uint32_t*>(code.data());
-
-    if (vkCreateShaderModule(config.vkDevice, &createInfo, nullptr, &shaderModule) != VK_SUCCESS) 
-    {
-        throw std::runtime_error("failed to create shader module!");
-    }
 }

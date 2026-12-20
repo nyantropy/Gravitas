@@ -13,7 +13,8 @@ layout(location = 0) out vec2 fragTexCoord;
 layout(location = 1) out vec3 fragColor;
 layout(location = 2) out vec4 fragInstanceColor;
 
-layout(set = 0, binding = 0) uniform CameraUBO {
+layout(set = 0, binding = 0) uniform CameraUBO
+{
     mat4 view;
     mat4 proj;
     vec4 cameraPosition;
@@ -27,11 +28,13 @@ layout(set = 0, binding = 0) uniform CameraUBO {
     vec4 spotDirectionIntensity[16];
     vec4 spotColorInnerCone[16];
     vec4 spotOuterCone[16];
-} cam;
+}
+cam;
 
-void main() {
-    gl_Position = cam.proj * cam.view * inModel * vec4(inPosition, 1.0);
-    fragTexCoord = inTexCoord * inUvTransform.xy + inUvTransform.zw;
-    fragColor = inColor.rgb;
+void main()
+{
+    gl_Position       = cam.proj * cam.view * inModel * vec4(inPosition, 1.0);
+    fragTexCoord      = inTexCoord * inUvTransform.xy + inUvTransform.zw;
+    fragColor         = inColor.rgb;
     fragInstanceColor = inInstanceColor;
 }

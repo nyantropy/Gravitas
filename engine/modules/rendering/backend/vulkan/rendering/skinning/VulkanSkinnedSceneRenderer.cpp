@@ -3,10 +3,58 @@
 #include "VulkanSkinnedSceneRenderer.h"
 #include <filesystem>
 #include <set>
-#include <iostream>
 #include <stdexcept>
-#include "VulkanSkinnedPipelineConfig.h"
+#include "VulkanPipelineConfig.h"
+#include "VulkanSkinnedVertexDescription.h"
+#include "VulkanPipeline.h"
+#include "VulkanSkinnedMeshResource.h"
+#include "VulkanSkinPaletteBuffer.h"
+#include "VulkanSkinningBuffer.h"
+#include "RenderResourceManager.h"
+#include "DescriptorSetManager.h"
+#include "VulkanBackendContext.h"
 #include "VulkanSceneMaterialPushConstants.h"
+
+struct VulkanSkinnedSceneRenderer::Geometry
+{
+    std::shared_ptr<const GtsRealizedGeometry> source;
+    std::unique_ptr<VulkanSkinnedMeshResource> mesh;
+};
+struct VulkanSkinnedSceneRenderer::Placement
+{
+    explicit Placement(RenderResourceManager& resources);
+    std::weak_ptr<const void>             owner;
+    std::unique_ptr<VulkanSkinningBuffer> objectIndex;
+    RenderResourceManager&                resources;
+    ssbo_id_type                          objectSlot = 0;
+    bool                                  ownsSlot   = false;
+    ~Placement();
+};
+struct VulkanSkinnedSceneRenderer::Palette
+{
+    std::weak_ptr<const void>                owner;
+    std::unique_ptr<VulkanSkinPaletteBuffer> buffer;
+};
+
+VulkanSkinnedSceneRenderer::Placement::Placement(RenderResourceManager& resources) : resources(resources) {}
+VulkanSkinnedSceneRenderer::Placement::~Placement()
+{
+    if (ownsSlot)
+        resources.releaseObjectSlot(objectSlot);
+}
+VulkanSkinnedSceneRenderer::~VulkanSkinnedSceneRenderer() = default;
+uint32_t VulkanSkinnedSceneRenderer::getDrawCalls() const
+{
+    return drawCalls;
+}
+uint32_t VulkanSkinnedSceneRenderer::getTriangleCount() const
+{
+    return triangles;
+}
+bool VulkanSkinnedSceneRenderer::hasDraws(uint32_t frame) const
+{
+    return !frames.at(frame).empty();
+}
 
 VulkanSkinnedSceneRenderer::VulkanSkinnedSceneRenderer(VulkanBackendContext&  context,
                                                        DescriptorSetManager&  descriptors,
@@ -44,9 +92,8 @@ void VulkanSkinnedSceneRenderer::prepare(const GtsModelFrameData& data, uint32_t
             placement.reset();
         if (!placement)
         {
-            auto created         = std::make_shared<Placement>();
+            auto created         = std::make_shared<Placement>(resources);
             created->owner       = draw.occurrenceOwner;
-            created->resources   = &resources;
             created->objectSlot  = resources.requestObjectSlot();
             created->ownsSlot    = true;
             created->objectIndex = std::make_unique<VulkanSkinningBuffer>(
@@ -99,41 +146,14 @@ void VulkanSkinnedSceneRenderer::prepare(const GtsModelFrameData& data, uint32_t
                   });
 }
 
-VulkanPipeline& VulkanSkinnedSceneRenderer::pipeline(const MaterialFrameState& material, VkDescriptorSetLayout palette)
-{
-    // This first character uses opaque scalar materials. Other queues need joint
-    // static/skinned sorting; reject them explicitly until that policy is added.
-    if (material.renderState.alphaMode != MaterialAlphaMode::Opaque || !material.renderState.depthWrite)
-        throw std::runtime_error("Skinned scene submission currently requires opaque depth-writing materials");
-    auto  key    = std::make_pair(material.shaderFamily, material.renderState.doubleSided);
-    auto& result = pipelines[key];
-    if (!result)
-    {
-        VulkanPipelineConfig config;
-        config.vkRenderPass       = renderPass;
-        config.fragmentShaderPath = material.shaderFamily == MaterialShaderFamily::StandardSurface
-                                        ? GraphicsConstants::PBR_F_SHADER_PATH
-                                        : GraphicsConstants::F_SHADER_PATH;
-        config.pushConstantSize   = sizeof(VulkanSceneMaterialPushConstants);
-        config.cullMode           = material.renderState.doubleSided ? VK_CULL_MODE_NONE : VK_CULL_MODE_BACK_BIT;
-        config                    = makeVulkanSkinnedPipelineConfig(
-            config,
-            descriptors.getDescriptorSetLayouts(),
-            palette,
-            (std::filesystem::path(GraphicsConstants::V_SHADER_PATH).parent_path() / "skinned_vert.spv").string());
-        result = std::make_unique<VulkanPipeline>(context, descriptors, config);
-    }
-    return *result;
-}
-
 void VulkanSkinnedSceneRenderer::record(VkCommandBuffer command, uint32_t frame)
 {
     if (frames.at(frame).empty())
         return;
-    auto* cameraResource = resources.getCameraView(cameras.at(frame));
+    const auto* cameraResource = resources.getCameraView(cameras.at(frame));
     if (!cameraResource)
         throw std::runtime_error("Skinned camera resource is unavailable");
-    auto* environment = resources.getEnvironmentTextureDescriptorSets(cameraResource->environment);
+    const auto* environment = resources.getEnvironmentTextureDescriptorSets(cameraResource->environment);
     if (!environment)
         throw std::runtime_error("Skinned environment descriptors unavailable");
     for (const auto& draw : frames.at(frame))
@@ -142,9 +162,44 @@ void VulkanSkinnedSceneRenderer::record(VkCommandBuffer command, uint32_t frame)
         const auto& palette  = *draw.palette->buffer;
         const auto& material = draw.material;
         const auto& range    = mesh.primitives().at(draw.primitive);
-        auto&       selected = pipeline(material, palette.layout());
+        // This first character uses opaque scalar materials. Other queues need joint
+        // static/skinned sorting; reject them explicitly until that policy is added.
+        if (material.renderState.alphaMode != MaterialAlphaMode::Opaque || !material.renderState.depthWrite)
+            throw std::runtime_error("Skinned scene submission currently requires opaque depth-writing materials");
+        const auto key    = std::make_pair(material.shaderFamily, material.renderState.doubleSided);
+        auto&      result = pipelines[key];
+        if (!result)
+        {
+            VulkanPipelineConfig config;
+            config.vkRenderPass       = renderPass;
+            config.fragmentShaderPath = material.shaderFamily == MaterialShaderFamily::StandardSurface
+                                            ? GraphicsConstants::PBR_F_SHADER_PATH
+                                            : GraphicsConstants::F_SHADER_PATH;
+            config.pushConstantSize   = sizeof(VulkanSceneMaterialPushConstants);
+            config.cullMode           = material.renderState.doubleSided ? VK_CULL_MODE_NONE : VK_CULL_MODE_BACK_BIT;
+            // Retains the caller's scene fragment/material/raster/depth configuration.
+            const auto&                 sceneLayouts  = descriptors.getDescriptorSetLayouts();
+            const VkDescriptorSetLayout paletteLayout = palette.layout();
+            if (!paletteLayout)
+                throw std::invalid_argument("Skinned pipeline requires a palette layout");
+            for (const auto layout : sceneLayouts)
+                if (!layout)
+                    throw std::invalid_argument("Skinned pipeline requires all four scene descriptor layouts");
+            config.vertexShaderPath =
+                (std::filesystem::path(GraphicsConstants::V_SHADER_PATH).parent_path() / "skinned_vert.spv").string();
+            config.vertexBindings = {VulkanSkinnedVertexDescription::getBindingDescription(),
+                                     {1, sizeof(uint32_t), VK_VERTEX_INPUT_RATE_INSTANCE}};
+            const auto attributes = VulkanSkinnedVertexDescription::getAttributeDescriptions();
+            config.vertexAttributes.assign(attributes.begin(), attributes.end());
+            config.vertexAttributes.push_back({7, 1, VK_FORMAT_R32_UINT, 0});
+            config.descriptorSetLayouts.assign(sceneLayouts.begin(), sceneLayouts.end());
+            config.descriptorSetLayouts.push_back(paletteLayout);
+            result = std::make_unique<VulkanPipeline>(context, descriptors, config);
+        }
+
+        const auto& selected = *result;
         vkCmdBindPipeline(command, VK_PIPELINE_BIND_POINT_GRAPHICS, selected.getPipeline());
-        auto* textureSets = resources.getMaterialTextureDescriptorSets(material.textures);
+        const auto* textureSets = resources.getMaterialTextureDescriptorSets(material.textures);
         if (!textureSets)
             throw std::runtime_error("Skinned material descriptors unavailable");
         const VkDescriptorSet sets[] = {cameraResource->descriptorSets[frame],

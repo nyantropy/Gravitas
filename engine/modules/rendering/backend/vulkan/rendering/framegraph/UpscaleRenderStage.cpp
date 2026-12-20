@@ -7,14 +7,14 @@
 #include <stdexcept>
 #include <vector>
 #include <vulkan/vulkan.h>
-#include "FramebufferManager.hpp"
+#include "FramebufferManager.h"
 #include "FramebufferManagerConfig.h"
 #include "GraphicsConstants.h"
 #include "GtsFrameGraph.h"
 #include "GtsRenderStage.h"
-#include "VulkanPipeline.hpp"
+#include "VulkanPipeline.h"
 #include "VulkanPipelineConfig.h"
-#include "VulkanRenderPass.hpp"
+#include "VulkanRenderPass.h"
 #include "VulkanRenderPassConfig.h"
 #include "RenderViewport.h"
 #include "DescriptorSetManager.h"

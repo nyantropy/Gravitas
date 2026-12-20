@@ -4,59 +4,35 @@
 #include <map>
 #include <memory>
 #include "GtsModelFrameData.h"
-#include "VulkanSkinnedMeshResource.h"
-#include "VulkanSkinPaletteBuffer.h"
-#include "VulkanSkinningBuffer.h"
-#include "VulkanPipeline.hpp"
-#include "RenderResourceManager.h"
 #include "GraphicsConstants.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <utility>
+#include <vector>
+#include <vulkan/vulkan.h>
+class VulkanBackendContext;
+class DescriptorSetManager;
+class RenderResourceManager;
+class VulkanPipeline;
 // Per-frame references survive until the corresponding fence is waited/reset.
 class VulkanSkinnedSceneRenderer
 {
     public:
     VulkanSkinnedSceneRenderer(VulkanBackendContext&, DescriptorSetManager&, RenderResourceManager&, VkRenderPass);
-    void   prepare(const GtsModelFrameData&, uint32_t frame);
-    void   record(VkCommandBuffer, uint32_t frame);
-    size_t residentGeometryCount() const
-    {
-        return geometries.size();
-    }
-    size_t residentPaletteCount() const
-    {
-        return palettes.size();
-    }
-    uint32_t drawCalls = 0;
-    uint32_t triangles = 0;
-    bool     hasDraws(uint32_t frame) const
-    {
-        return !frames.at(frame).empty();
-    }
+    ~VulkanSkinnedSceneRenderer();
+    void     prepare(const GtsModelFrameData&, uint32_t frame);
+    void     record(VkCommandBuffer, uint32_t frame);
+    uint32_t getDrawCalls() const;
+    uint32_t getTriangleCount() const;
+    bool     hasDraws(uint32_t frame) const;
 
     private:
-    struct Geometry
-    {
-        std::shared_ptr<const GtsRealizedGeometry> source;
-        std::unique_ptr<VulkanSkinnedMeshResource> mesh;
-    };
-    struct Placement
-    {
-        std::weak_ptr<const void>             owner;
-        std::unique_ptr<VulkanSkinningBuffer> objectIndex;
-        RenderResourceManager*                resources  = nullptr;
-        ssbo_id_type                          objectSlot = 0;
-        bool                                  ownsSlot   = false;
-        ~Placement()
-        {
-            if (ownsSlot)
-                resources->releaseObjectSlot(objectSlot);
-        }
-    };
-    struct Palette
-    {
-        std::weak_ptr<const void>                owner;
-        std::unique_ptr<VulkanSkinPaletteBuffer> buffer;
-    };
+    struct Geometry;
+    struct Placement;
+    struct Palette;
+    uint32_t drawCalls = 0;
+    uint32_t triangles = 0;
     struct Draw
     {
         std::shared_ptr<Geometry>  geometry;
@@ -66,11 +42,10 @@ class VulkanSkinnedSceneRenderer
         uint32_t                   primitive = 0;
     };
     using Key = std::pair<const void*, uint32_t>;
-    VulkanPipeline&        pipeline(const MaterialFrameState&, VkDescriptorSetLayout);
-    VulkanBackendContext&  context;
-    DescriptorSetManager&  descriptors;
-    RenderResourceManager& resources;
-    VkRenderPass           renderPass;
+    VulkanBackendContext&                                                            context;
+    DescriptorSetManager&                                                            descriptors;
+    RenderResourceManager&                                                           resources;
+    VkRenderPass                                                                     renderPass;
     std::array<view_id_type, GraphicsConstants::MAX_FRAMES_IN_FLIGHT>                cameras{};
     std::map<const GtsRealizedGeometry*, std::shared_ptr<Geometry>>                  geometries;
     std::map<Key, std::shared_ptr<Placement>>                                        placements;

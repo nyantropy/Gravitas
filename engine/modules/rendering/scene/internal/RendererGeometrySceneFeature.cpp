@@ -35,11 +35,24 @@
 
 namespace gts::rendering
 {
-    void scheduleRenderTransformSyncFromWorldTransform(ECSWorld& world, Entity entity)
+    namespace
     {
-        if (world.hasComponent<RenderGpuComponent>(entity) || hasRenderableDescriptor(world, entity))
-            queueRenderTransformSync(world, entity);
-    }
+        void scheduleRenderTransformSyncFromWorldTransform(ECSWorld& world, Entity entity)
+        {
+            if (world.hasComponent<RenderGpuComponent>(entity) || hasRenderableDescriptor(world, entity))
+                queueRenderTransformSync(world, entity);
+        }
+
+        void resetTextureAnimationUv(ECSWorld& world, Entity entity)
+        {
+            if (!world.hasComponent<RenderGpuComponent>(entity) || !world.hasComponent<RenderDirtyComponent>(entity))
+                return;
+
+            auto& renderGpu       = world.getComponent<RenderGpuComponent>(entity);
+            renderGpu.uvTransform = {1.0f, 1.0f, 0.0f, 0.0f};
+            markObjectDataDirty(world, entity);
+        }
+    } // namespace
 
     void resetRendererGeometrySceneFeature(ECSWorld& world)
     {
@@ -128,15 +141,7 @@ namespace gts::rendering
                     world.commands().addComponent<TextureAnimationRuntimeComponent>(entity,
                                                                                     TextureAnimationRuntimeComponent{});
 
-                if (!world.hasComponent<RenderGpuComponent>(entity) ||
-                    !world.hasComponent<RenderDirtyComponent>(entity))
-                {
-                    return;
-                }
-
-                auto& renderGpu       = world.getComponent<RenderGpuComponent>(entity);
-                renderGpu.uvTransform = {1.0f, 1.0f, 0.0f, 0.0f};
-                markObjectDataDirty(world, entity);
+                resetTextureAnimationUv(world, entity);
             });
         world.registerRemoveCallback<TextureAnimationComponent>(
             [](ECSWorld& world, Entity entity, TextureAnimationComponent&)
@@ -144,15 +149,7 @@ namespace gts::rendering
                 if (world.hasComponent<TextureAnimationRuntimeComponent>(entity))
                     world.commands().removeComponent<TextureAnimationRuntimeComponent>(entity);
 
-                if (!world.hasComponent<RenderGpuComponent>(entity) ||
-                    !world.hasComponent<RenderDirtyComponent>(entity))
-                {
-                    return;
-                }
-
-                auto& renderGpu       = world.getComponent<RenderGpuComponent>(entity);
-                renderGpu.uvTransform = {1.0f, 1.0f, 0.0f, 0.0f};
-                markObjectDataDirty(world, entity);
+                resetTextureAnimationUv(world, entity);
             });
         world.registerAddCallback<WorldTextComponent>(
             [](ECSWorld& world, Entity entity, WorldTextComponent&)

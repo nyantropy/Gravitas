@@ -13,7 +13,8 @@ layout(location = 3) out vec2 fragLocalCoord;
 layout(location = 4) out float fragSpriteShape;
 layout(location = 5) out float fragEdgeSoftness;
 
-layout(set = 0, binding = 0) uniform CameraUBO {
+layout(set = 0, binding = 0) uniform CameraUBO
+{
     mat4 view;
     mat4 proj;
     vec4 cameraPosition;
@@ -27,38 +28,33 @@ layout(set = 0, binding = 0) uniform CameraUBO {
     vec4 spotDirectionIntensity[16];
     vec4 spotColorInnerCone[16];
     vec4 spotOuterCone[16];
-} cam;
+}
+cam;
 
-vec2 cornerForVertex(int index) {
-    vec2 corners[6] = vec2[](
-        vec2(-0.5, -0.5),
-        vec2( 0.5, -0.5),
-        vec2( 0.5,  0.5),
-        vec2(-0.5, -0.5),
-        vec2( 0.5,  0.5),
-        vec2(-0.5,  0.5)
-    );
+vec2 cornerForVertex(int index)
+{
+    vec2 corners[6] =
+        vec2[](vec2(-0.5, -0.5), vec2(0.5, -0.5), vec2(0.5, 0.5), vec2(-0.5, -0.5), vec2(0.5, 0.5), vec2(-0.5, 0.5));
     return corners[index];
 }
 
-void main() {
-    vec2 corner = cornerForVertex(gl_VertexIndex);
+void main()
+{
+    vec2 corner       = cornerForVertex(gl_VertexIndex);
     vec2 normalizedUv = corner + vec2(0.5);
-    fragTexCoord = mix(inUvRect.xy, inUvRect.zw, normalizedUv);
-    fragLocalCoord = normalizedUv;
-    fragColor = inColor;
-    fragSoftness = inRotationDepth.z;
-    fragSpriteShape = inRotationDepth.w;
-    fragEdgeSoftness = inShapeData.x;
+    fragTexCoord      = mix(inUvRect.xy, inUvRect.zw, normalizedUv);
+    fragLocalCoord    = normalizedUv;
+    fragColor         = inColor;
+    fragSoftness      = inRotationDepth.z;
+    fragSpriteShape   = inRotationDepth.w;
+    fragEdgeSoftness  = inShapeData.x;
 
     float s = sin(inRotationDepth.x);
     float c = cos(inRotationDepth.x);
-    vec2 rotated = vec2(
-        corner.x * c - corner.y * s,
-        corner.x * s + corner.y * c
-    ) * vec2(inPositionSize.w, inRotationDepth.y);
+    vec2  rotated =
+        vec2(corner.x * c - corner.y * s, corner.x * s + corner.y * c) * vec2(inPositionSize.w, inRotationDepth.y);
 
-    vec4 viewCenter = cam.view * vec4(inPositionSize.xyz, 1.0);
+    vec4 viewCenter   = cam.view * vec4(inPositionSize.xyz, 1.0);
     vec4 viewPosition = viewCenter + vec4(rotated, 0.0, 0.0);
-    gl_Position = cam.proj * viewPosition;
+    gl_Position       = cam.proj * viewPosition;
 }

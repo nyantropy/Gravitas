@@ -18,9 +18,10 @@ namespace gts::rendering
         if (!scene.markSceneFeatureInstalled("renderer"))
             return;
 
-        ECSWorld& world = scene.getWorld();
-        installRendererGeometrySceneFeature(world, gts::rendering::controllerContext(ctx).resources, execution);
-        installRendererCameraSceneFeature(world, gts::rendering::controllerContext(ctx).resources, execution);
+        ECSWorld&                world     = scene.getWorld();
+        IResourceProvider* const resources = controllerContext(ctx).resources;
+        installRendererGeometrySceneFeature(world, resources, execution);
+        installRendererCameraSceneFeature(world, resources, execution);
         installRendererParticleSceneFeature(world, execution);
     }
 

@@ -14,7 +14,7 @@
 #include <vulkan/vulkan.h>
 #include "RendererConfig.h"
 #include "VulkanBackendContext.h"
-#include "Attachment.hpp"
+#include "Attachment.h"
 #include "AttachmentConfig.h"
 #include "RenderResourceManager.h"
 #include "RenderCommandExtractor.h"

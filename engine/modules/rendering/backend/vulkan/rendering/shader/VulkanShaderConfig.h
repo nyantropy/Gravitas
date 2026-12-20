@@ -5,6 +5,6 @@
 
 struct VulkanShaderConfig
 {
-    VkDevice vkDevice;
+    VkDevice    vkDevice = VK_NULL_HANDLE;
     std::string shaderFile;
 };

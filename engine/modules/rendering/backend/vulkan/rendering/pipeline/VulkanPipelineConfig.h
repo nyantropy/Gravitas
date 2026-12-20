@@ -4,10 +4,9 @@
 #include <vector>
 #include <string>
 
-#include "VulkanStaticVertexDescription.h"
-
 struct VulkanPipelineConfig
 {
+    VulkanPipelineConfig();
     // ── existing fields (unchanged) ──────────────────────────────────────
     std::string  vertexShaderPath;
     std::string  fragmentShaderPath;
@@ -17,12 +16,8 @@ struct VulkanPipelineConfig
     // defaults to the standard GtsStaticVertex layout used by the main pipeline
     // override for custom vertex types (e.g. TextGlyphVertex)
     // scene pipeline adds a second per-instance binding for objectSSBOSlot
-    std::vector<VkVertexInputBindingDescription>   vertexBindings   = { VulkanStaticVertexDescription::getBindingDescription() };
-    std::vector<VkVertexInputAttributeDescription> vertexAttributes = []
-    {
-        auto a = VulkanStaticVertexDescription::getAttributeDescriptions();
-        return std::vector<VkVertexInputAttributeDescription>(a.begin(), a.end());
-    }();
+    std::vector<VkVertexInputBindingDescription>   vertexBindings;
+    std::vector<VkVertexInputAttributeDescription> vertexAttributes;
 
     // ── rasterizer ───────────────────────────────────────────────────────
     // default is back-face culling for closed meshes
@@ -35,13 +30,13 @@ struct VulkanPipelineConfig
 
     // ── blending ─────────────────────────────────────────────────────────
     // default matches the main pipeline (alpha blending enabled)
-    bool          blendEnable           = true;
-    VkBlendFactor srcColorBlendFactor   = VK_BLEND_FACTOR_SRC_ALPHA;
-    VkBlendFactor dstColorBlendFactor   = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
-    VkBlendOp     colorBlendOp          = VK_BLEND_OP_ADD;
-    VkBlendFactor srcAlphaBlendFactor   = VK_BLEND_FACTOR_ONE;
-    VkBlendFactor dstAlphaBlendFactor   = VK_BLEND_FACTOR_ZERO;
-    VkBlendOp     alphaBlendOp          = VK_BLEND_OP_ADD;
+    bool          blendEnable         = true;
+    VkBlendFactor srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA;
+    VkBlendFactor dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+    VkBlendOp     colorBlendOp        = VK_BLEND_OP_ADD;
+    VkBlendFactor srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
+    VkBlendFactor dstAlphaBlendFactor = VK_BLEND_FACTOR_ZERO;
+    VkBlendOp     alphaBlendOp        = VK_BLEND_OP_ADD;
 
     // ── push constants ────────────────────────────────────────────────────
     // defaults match the current scene pipeline: one 4-byte fragment-stage flag

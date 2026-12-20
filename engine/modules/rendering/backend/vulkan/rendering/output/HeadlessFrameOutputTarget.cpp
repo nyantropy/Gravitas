@@ -3,7 +3,7 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include "Attachment.hpp"
+#include "Attachment.h"
 #include "AttachmentConfig.h"
 #include "GraphicsConstants.h"
 #include "IFrameOutputTarget.h"

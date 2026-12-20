@@ -589,6 +589,30 @@ abstract renderer is removed. Scene/UI stages require borrowed resource services
 and frame statistics; graph stage references expire when that graph is cleared.
 Applications continue to use the public rendering descriptors and commands.
 
+Attachment, framebuffer, render-pass, pipeline and shader owners also use paired
+headers/sources. Native handles are read-only values; their owning objects cannot
+be copied. Attachment/framebuffer construction releases completed allocations on
+failure, and failed graphics-pipeline creation releases its layout and any returned
+pipeline. Shader modules are temporary pipeline-construction values. SPIR-V reads
+use aligned word storage and reject empty, truncated or non-word-sized files;
+read/close and native creation failures are reported explicitly.
+
+Particle setup and recording have separate compiled sources. Resource services
+are required borrows; billboard/mesh variants share alpha configuration and
+additive-blend setup. Depth sampler/descriptor setup cleans up on failure. Skinned
+geometry, palette and placement records stay in the implementation; caches and
+in-flight frame records share their ownership until the corresponding fence permits
+reuse. Draw counters are read-only observations. Existing opaque, depth-writing
+skinned-material restrictions, vertex layouts, shader bindings and draw order remain.
+
+Rendering runtime lifecycle/input, command dispatch and frame submission have
+separate implementation sources. Its header directory is engine-private through
+`gravitas_rendering_backend_access`; applications install `RendererSceneFeature.h`
+and consume the published controller/command contracts. Recognized commands with
+an incompatible payload remain handled without applying a change. Graphics receipt
+supersession/completion, cached-world selection and scene installation order retain
+their existing behavior.
+
 Frame execution retains fence/acquire/upload/record/submit/present order, the
 64-command parallel-recording threshold, batch/cache identity and draw ordering.
 World and preview uploads share their repeated operations. Frame-graph access
