@@ -15,7 +15,9 @@ else()
     target_compile_options(gravitas_tools PRIVATE -Wall -Wextra -Wno-unused-parameter)
 endif()
 
-target_include_directories(gravitas_tools PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/runtime")
+# Tool control is engine-private; consumers use the separate contracts target.
+add_library(gravitas_tools_runtime_access INTERFACE)
+target_include_directories(gravitas_tools_runtime_access INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/runtime")
 target_include_directories(gravitas_tools PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/input"
     "${CMAKE_CURRENT_SOURCE_DIR}/core"
@@ -45,3 +47,5 @@ target_link_libraries(gravitas_tools PRIVATE gravitas_material_runtime_access)
 target_link_libraries(gravitas_tools PRIVATE gravitas_rendering_backend_access)
 
 target_link_libraries(gravitas_tools PRIVATE gravitas_debugdraw_access)
+
+target_link_libraries(gravitas_tools PRIVATE gravitas_tool_asset_manifest_access)

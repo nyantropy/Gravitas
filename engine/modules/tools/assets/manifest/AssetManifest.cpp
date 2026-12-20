@@ -1,420 +1,259 @@
 #include "AssetManifest.h"
+#include "AssetManifestPaths.h"
 #include "GtsJsonParser.h"
-
 #include <algorithm>
 #include <cctype>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
 #include <stdexcept>
-#include <string_view>
 #include <utility>
-#include <variant>
-#include <vector>
-
-
 namespace gts::tools
 {
-namespace
-{
-    bool fail(std::string* error, const std::string& message)
+    namespace
     {
-        if (error != nullptr)
-            *error = message;
-        return false;
-    }
-
-
-    std::string lowerCopy(std::string value)
-    {
-        std::transform(value.begin(),
-                       value.end(),
-                       value.begin(),
-                       [](unsigned char ch)
-                       {
-                           return static_cast<char>(std::tolower(ch));
-                       });
-        return value;
-    }
-
-    std::string cookedMeshPath(std::string path)
-    {
-        const std::string::size_type dot = path.find_last_of('.');
-        if (dot == std::string::npos)
-            return path;
-
-        const std::string extension = lowerCopy(path.substr(dot));
-        if (extension == ".obj" || extension == ".gltf" || extension == ".glb")
-            path.replace(dot, std::string::npos, ".gmesh");
-        return path;
-    }
-
-    const GtsJsonValue* requireMember(const GtsJsonValue& object,
-                                     const std::string& key,
-                                     std::string* error)
-    {
-        const GtsJsonValue* value = object.find(key);
-        if (value == nullptr)
-            fail(error, "missing required manifest field '$." + key + "'");
-        return value;
-    }
-
-    bool readFile(const std::string& path, std::string& contents, std::string* error)
-    {
-        std::ifstream file(path);
-        if (!file)
-            return fail(error, "could not open asset manifest '" + path + "'");
-
-        std::ostringstream buffer;
-        buffer << file.rdbuf();
-        contents = buffer.str();
-        return true;
-    }
-
-    bool readRequiredString(const GtsJsonValue& object,
-                            const std::string& key,
-                            std::string& value,
-                            std::string* error)
-    {
-        const GtsJsonValue* json = requireMember(object, key, error);
-        if (json == nullptr)
-            return false;
-        if (!json->isString())
-            return fail(error, "manifest field '$." + key + "' must be a string");
-
-        value = json->asString();
-        if (value.empty())
-            return fail(error, "manifest field '$." + key + "' must not be empty");
-        return true;
-    }
-
-    bool readOptionalString(const GtsJsonValue& object,
-                            const std::string& key,
-                            std::string& value,
-                            std::string* error)
-    {
-        const GtsJsonValue* json = object.find(key);
-        if (json == nullptr || json->isNull())
-            return true;
-        if (!json->isString())
-            return fail(error, "manifest field '$." + key + "' must be a string");
-
-        value = json->asString();
-        return true;
-    }
-
-    bool readRequiredInt(const GtsJsonValue& object,
-                         const std::string& key,
-                         int& value,
-                         std::string* error)
-    {
-        const GtsJsonValue* json = requireMember(object, key, error);
-        if (json == nullptr)
-            return false;
-        if (!json->isNumber())
-            return fail(error, "manifest field '$." + key + "' must be a number");
-
-        if (!json->tryNumber())
-            return fail(error, "manifest field '$." + key + "' must be finite");
-
-        const auto integer = json->tryInt32();
-        if (!integer)
-            return fail(error, "manifest field '$." + key + "' must be an in-range integer");
-        value = *integer;
-        return true;
-    }
-
-    bool readRequiredBool(const GtsJsonValue& object,
-                          const std::string& key,
-                          bool& value,
-                          std::string* error)
-    {
-        const GtsJsonValue* json = requireMember(object, key, error);
-        if (json == nullptr)
-            return false;
-        if (!json->isBool())
-            return fail(error, "manifest field '$." + key + "' must be a boolean");
-
-        value = json->asBool();
-        return true;
-    }
-
-    bool readOptionalFloat(const GtsJsonValue& object,
-                           const std::string& key,
-                           float& value,
-                           std::string* error)
-    {
-        const GtsJsonValue* json = object.find(key);
-        if (json == nullptr || json->isNull())
-            return true;
-        if (!json->isNumber())
-            return fail(error, "manifest field '$." + key + "' must be a number");
-
-        if (!json->tryNumber())
-            return fail(error, "manifest field '$." + key + "' must be finite");
-
-        const auto converted = json->tryFloat();
-        if (!converted)
-            return fail(error, "manifest field '$." + key + "' must fit in a float");
-        value = *converted;
-        return true;
-    }
-
-    bool readVec3Value(const GtsJsonValue& json,
-                       const std::string& path,
-                       glm::vec3& value,
-                       std::string* error)
-    {
-        if (!json.isArray())
-            return fail(error, "manifest field '" + path + "' must be a 3-number array");
-
-        const auto& array = json.asArray();
-        if (array.size() != 3u)
-            return fail(error, "manifest field '" + path + "' must contain exactly 3 numbers");
-
-        glm::vec3 parsed;
-        for (size_t i = 0; i < array.size(); ++i)
+        bool fail(std::string* error, const std::string& message)
         {
-            if (!array[i].isNumber())
-                return fail(error, "manifest field '" + path + "' must contain only numbers");
-            if (!array[i].tryNumber())
-                return fail(error, "manifest field '" + path + "' must contain finite numbers");
-            const auto converted = array[i].tryFloat();
-            if (!converted)
-                return fail(error, "manifest field '" + path + "' must contain values that fit in a float");
-            parsed[static_cast<glm::length_t>(i)] = *converted;
+            if (error != nullptr)
+                *error = message;
+            return false;
         }
 
-        value = parsed;
-        return true;
-    }
-
-    bool readRequiredVec3(const GtsJsonValue& object,
-                          const std::string& key,
-                          glm::vec3& value,
-                          std::string* error)
-    {
-        const GtsJsonValue* json = requireMember(object, key, error);
-        if (json == nullptr)
-            return false;
-        return readVec3Value(*json, "$." + key, value, error);
-    }
-
-    bool readBounds(const GtsJsonValue& object, AssetManifestBounds& bounds, std::string* error)
-    {
-        const GtsJsonValue* json = requireMember(object, "bounds", error);
-        if (json == nullptr)
-            return false;
-        if (!json->isObject())
-            return fail(error, "manifest field '$.bounds' must be an object");
-
-        const GtsJsonValue* minValue = requireMember(*json, "min", error);
-        if (minValue == nullptr)
-            return false;
-        if (!readVec3Value(*minValue, "$.bounds.min", bounds.min, error))
-            return false;
-
-        const GtsJsonValue* maxValue = requireMember(*json, "max", error);
-        if (maxValue == nullptr)
-            return false;
-        if (!readVec3Value(*maxValue, "$.bounds.max", bounds.max, error))
-            return false;
-
-        if (bounds.min.x > bounds.max.x || bounds.min.y > bounds.max.y || bounds.min.z > bounds.max.z)
-            return fail(error, "manifest bounds min must not exceed max");
-        return true;
-    }
-
-    bool readMaterialMode(const GtsJsonValue& object,
-                          AssetMaterialMode& materialMode,
-                          std::string* error)
-    {
-        std::string value;
-        if (!readRequiredString(object, "materialMode", value, error))
-            return false;
-
-        if (value == "unlit_texture_override")
+        const GtsJsonValue* requireMember(const GtsJsonValue& object, const std::string& key, std::string* error)
         {
-            materialMode = AssetMaterialMode::UnlitTextureOverride;
-            return true;
+            const GtsJsonValue* value = object.find(key);
+            if (value == nullptr)
+                fail(error, "missing required manifest field '$." + key + "'");
+            return value;
         }
-        if (value == "cooked_mesh_materials")
+
+        bool
+        readRequiredString(const GtsJsonValue& object, const std::string& key, std::string& value, std::string* error)
         {
-            materialMode = AssetMaterialMode::CookedMeshMaterials;
+            const GtsJsonValue* json = requireMember(object, key, error);
+            if (json == nullptr)
+                return false;
+            if (!json->isString())
+                return fail(error, "manifest field '$." + key + "' must be a string");
+
+            value = json->asString();
+            if (value.empty())
+                return fail(error, "manifest field '$." + key + "' must not be empty");
             return true;
         }
 
-        return fail(error, "unknown asset material mode '" + value + "'");
-    }
-
-    std::vector<std::filesystem::path> pathParts(const std::filesystem::path& path)
-    {
-        std::vector<std::filesystem::path> parts;
-        for (const std::filesystem::path& part : path.lexically_normal())
+        bool
+        readOptionalString(const GtsJsonValue& object, const std::string& key, std::string& value, std::string* error)
         {
-            if (part == ".")
-                continue;
-            parts.push_back(part);
+            const GtsJsonValue* json = object.find(key);
+            if (json == nullptr || json->isNull())
+                return true;
+            if (!json->isString())
+                return fail(error, "manifest field '$." + key + "' must be a string");
+
+            value = json->asString();
+            return true;
         }
-        return parts;
-    }
 
-    std::filesystem::path assetsRelativeDirectoryForManifest(const std::filesystem::path& manifestPath)
-    {
-        const std::vector<std::filesystem::path> parts =
-            pathParts(manifestPath.parent_path());
-        for (size_t i = 0; i + 1u < parts.size(); ++i)
+        bool readVec3Value(const GtsJsonValue& json, const std::string& path, glm::vec3& value, std::string* error)
         {
-            if (parts[i] == "resources" && parts[i + 1u] == "assets")
+            if (!json.isArray())
+                return fail(error, "manifest field '" + path + "' must be a 3-number array");
+
+            const auto& array = json.asArray();
+            if (array.size() != 3u)
+                return fail(error, "manifest field '" + path + "' must contain exactly 3 numbers");
+
+            glm::vec3 parsed;
+            for (size_t i = 0; i < array.size(); ++i)
             {
-                std::filesystem::path relative;
-                for (size_t j = i + 2u; j < parts.size(); ++j)
-                    relative /= parts[j];
-                return relative;
+                if (!array[i].isNumber())
+                    return fail(error, "manifest field '" + path + "' must contain only numbers");
+                if (!array[i].tryNumber())
+                    return fail(error, "manifest field '" + path + "' must contain finite numbers");
+                const auto converted = array[i].tryFloat();
+                if (!converted)
+                    return fail(error, "manifest field '" + path + "' must contain values that fit in a float");
+                parsed[static_cast<glm::length_t>(i)] = *converted;
             }
-        }
 
-        return manifestPath.parent_path().filename();
-    }
-
-    bool startsWithParentTraversal(const std::filesystem::path& path)
-    {
-        for (const std::filesystem::path& part : path.lexically_normal())
-        {
-            if (part == ".")
-                continue;
-            return part == "..";
-        }
-        return false;
-    }
-
-    bool resolveManifestRelativeAssetPath(const std::filesystem::path& manifestPath,
-                                          const std::string& sourceValue,
-                                          bool cookMesh,
-                                          std::string& resolved,
-                                          std::string* error)
-    {
-        if (sourceValue.empty())
-        {
-            resolved.clear();
+            value = parsed;
             return true;
         }
+        bool failManifest(const std::string& path, const std::string& message, std::string* error)
+        {
+            return fail(error, "invalid asset manifest '" + path + "': " + message);
+        }
+        bool resolveManifestRelativeAssetPath(const std::filesystem::path& manifestPath,
+                                              const std::string&           sourceValue,
+                                              bool                         cookMesh,
+                                              std::string&                 resolved,
+                                              std::string*                 error)
+        {
+            if (sourceValue.empty())
+            {
+                resolved.clear();
+                return true;
+            }
 
-        std::filesystem::path pathValue(sourceValue);
-        if (pathValue.is_absolute())
-            return fail(error, "manifest asset paths must be relative: '" + sourceValue + "'");
+            std::filesystem::path pathValue(sourceValue);
+            if (pathValue.is_absolute())
+                return fail(error, "manifest asset paths must be relative: '" + sourceValue + "'");
 
-        std::filesystem::path relative =
-            (assetsRelativeDirectoryForManifest(manifestPath) / pathValue).lexically_normal();
-        if (startsWithParentTraversal(relative))
-            return fail(error, "manifest asset path escapes resources/assets: '" + sourceValue + "'");
+            std::filesystem::path relative = (pathRelativeToResourceAssets(manifestPath.parent_path())
+                                                  .value_or(manifestPath.parent_path().filename()) /
+                                              pathValue)
+                                                 .lexically_normal();
+            if (!relative.empty() && *relative.begin() == "..")
+                return fail(error, "manifest asset path escapes resources/assets: '" + sourceValue + "'");
 
-        resolved = relative.generic_string();
-        if (cookMesh)
-            resolved = cookedMeshPath(resolved);
-        return true;
-    }
-
-    bool readPreview(const GtsJsonValue& object,
-                     AssetPreviewSettings& preview,
-                     std::string* error)
-    {
-        const GtsJsonValue* json = object.find("preview");
-        if (json == nullptr || json->isNull())
+            resolved = relative.generic_string();
+            if (cookMesh)
+            {
+                const auto dot = resolved.find_last_of('.');
+                if (dot != std::string::npos)
+                {
+                    std::string extension = resolved.substr(dot);
+                    std::transform(extension.begin(),
+                                   extension.end(),
+                                   extension.begin(),
+                                   [](unsigned char ch)
+                                   {
+                                       return static_cast<char>(std::tolower(ch));
+                                   });
+                    if (extension == ".obj" || extension == ".gltf" || extension == ".glb")
+                        resolved.replace(dot, std::string::npos, ".gmesh");
+                }
+            }
             return true;
-        if (!json->isObject())
-            return fail(error, "manifest field '$.preview' must be an object");
-
-        if (!readOptionalFloat(*json, "cameraDistance", preview.cameraDistance, error))
-            return false;
-        if (preview.cameraDistance <= 0.0f)
-            return fail(error, "manifest field '$.preview.cameraDistance' must be positive");
-        return true;
-    }
-
-    bool parseManifest(const std::filesystem::path& path,
-                       const GtsJsonValue& root,
-                       AssetManifest& manifest,
-                       std::string* error)
-    {
-        if (!root.isObject())
-            return fail(error, "asset manifest root must be an object");
-
-        AssetManifest parsed;
-        std::string modelValue;
-        std::string fallbackTextureValue;
-        std::string sourceModelValue;
-        if (!readRequiredInt(root, "version", parsed.version, error)
-            || !readRequiredString(root, "id", parsed.id, error)
-            || !readRequiredString(root, "displayName", parsed.displayName, error)
-            || !readRequiredString(root, "model", modelValue, error)
-            || !readOptionalString(root, "fallbackTexture", fallbackTextureValue, error)
-            || !readOptionalString(root, "sourceModel", sourceModelValue, error)
-            || !readMaterialMode(root, parsed.materialMode, error)
-            || !readRequiredVec3(root, "scale", parsed.scale, error)
-            || !readBounds(root, parsed.bounds, error)
-            || !readRequiredBool(root, "baseAtGround", parsed.baseAtGround, error)
-            || !readPreview(root, parsed.preview, error))
-        {
-            return false;
         }
-
-        if (parsed.version != 1)
-            return fail(error, "unsupported asset manifest version " + std::to_string(parsed.version));
-        if (!resolveManifestRelativeAssetPath(path, modelValue, true, parsed.modelPath, error)
-            || !resolveManifestRelativeAssetPath(
-                path, fallbackTextureValue, false, parsed.fallbackTexturePath, error)
-            || !resolveManifestRelativeAssetPath(
-                path, sourceModelValue, false, parsed.sourceModelPath, error))
-        {
-            return false;
-        }
-        if (parsed.modelPath.empty())
-            return fail(error, "manifest field '$.model' must not be empty");
-
-        manifest = std::move(parsed);
-        return true;
-    }
-}
-
-const char* assetMaterialModeName(AssetMaterialMode mode)
-{
-    switch (mode)
+    } // namespace
+    const char* assetMaterialModeName(AssetMaterialMode mode)
     {
+        switch (mode)
+        {
         case AssetMaterialMode::CookedMeshMaterials:
             return "cooked_mesh_materials";
         case AssetMaterialMode::UnlitTextureOverride:
         default:
             return "unlit_texture_override";
+        }
     }
-}
 
-bool loadAssetManifest(const std::string& path,
-                       AssetManifest& manifest,
-                       std::string* error)
-{
-    std::string contents;
-    if (!readFile(path, contents, error))
-        return false;
+    bool loadAssetManifest(const std::string& path, AssetManifest& manifest, std::string* error)
+    {
+        std::ifstream file(path);
+        if (!file)
+            return fail(error, "could not open asset manifest '" + path + "'");
+        std::ostringstream buffer;
+        buffer << file.rdbuf();
+        if (file.bad() || buffer.bad())
+            return fail(error, "could not read asset manifest '" + path + "'");
+        file.close();
+        if (file.fail())
+            return fail(error, "could not close asset manifest '" + path + "'");
 
-    GtsJsonValue root;
-    std::string parseError;
-    if (!GtsJsonParser::parse(contents, root, &parseError))
-        return fail(error, "invalid JSON in asset manifest '" + path + "': " + parseError);
+        GtsJsonValue root;
+        std::string  parseError;
+        if (!GtsJsonParser::parse(buffer.str(), root, &parseError))
+            return fail(error, "invalid JSON in asset manifest '" + path + "': " + parseError);
+        if (!root.isObject())
+            return failManifest(path, "asset manifest root must be an object", error);
 
-    std::string manifestError;
-    if (!parseManifest(path, root, manifest, &manifestError))
-        return fail(error, "invalid asset manifest '" + path + "': " + manifestError);
+        AssetManifest parsed;
+        std::string   manifestError;
+        const auto*   version = requireMember(root, "version", &manifestError);
+        if (!version)
+            return failManifest(path, manifestError, error);
+        if (!version->isNumber())
+            return failManifest(path, "manifest field '$.version' must be a number", error);
+        if (!version->tryNumber())
+            return failManifest(path, "manifest field '$.version' must be finite", error);
+        const auto versionNumber = version->tryInt32();
+        if (!versionNumber)
+            return failManifest(path, "manifest field '$.version' must be an in-range integer", error);
+        parsed.version = *versionNumber;
 
-    return true;
-}
+        std::string modelValue;
+        std::string fallbackTextureValue;
+        std::string sourceModelValue;
+        std::string materialMode;
+        if (!readRequiredString(root, "id", parsed.id, &manifestError) ||
+            !readRequiredString(root, "displayName", parsed.displayName, &manifestError) ||
+            !readRequiredString(root, "model", modelValue, &manifestError) ||
+            !readOptionalString(root, "fallbackTexture", fallbackTextureValue, &manifestError) ||
+            !readOptionalString(root, "sourceModel", sourceModelValue, &manifestError) ||
+            !readRequiredString(root, "materialMode", materialMode, &manifestError))
+            return failManifest(path, manifestError, error);
+        if (materialMode == "unlit_texture_override")
+            parsed.materialMode = AssetMaterialMode::UnlitTextureOverride;
+        else if (materialMode == "cooked_mesh_materials")
+            parsed.materialMode = AssetMaterialMode::CookedMeshMaterials;
+        else
+            return failManifest(path, "unknown asset material mode '" + materialMode + "'", error);
 
-AssetManifest loadAssetManifestOrThrow(const std::string& path)
-{
-    AssetManifest manifest;
-    std::string error;
-    if (!loadAssetManifest(path, manifest, &error))
-        throw std::runtime_error(error);
-    return manifest;
-}
-}
+        const auto* scale = requireMember(root, "scale", &manifestError);
+        if (!scale || !readVec3Value(*scale, "$.scale", parsed.scale, &manifestError))
+            return failManifest(path, manifestError, error);
+        const auto* bounds = requireMember(root, "bounds", &manifestError);
+        if (!bounds)
+            return failManifest(path, manifestError, error);
+        if (!bounds->isObject())
+            return failManifest(path, "manifest field '$.bounds' must be an object", error);
+        const auto* min = requireMember(*bounds, "min", &manifestError);
+        if (!min || !readVec3Value(*min, "$.bounds.min", parsed.bounds.min, &manifestError))
+            return failManifest(path, manifestError, error);
+        const auto* max = requireMember(*bounds, "max", &manifestError);
+        if (!max || !readVec3Value(*max, "$.bounds.max", parsed.bounds.max, &manifestError))
+            return failManifest(path, manifestError, error);
+        if (parsed.bounds.min.x > parsed.bounds.max.x || parsed.bounds.min.y > parsed.bounds.max.y ||
+            parsed.bounds.min.z > parsed.bounds.max.z)
+            return failManifest(path, "manifest bounds min must not exceed max", error);
+
+        const auto* baseAtGround = requireMember(root, "baseAtGround", &manifestError);
+        if (!baseAtGround)
+            return failManifest(path, manifestError, error);
+        if (!baseAtGround->isBool())
+            return failManifest(path, "manifest field '$.baseAtGround' must be a boolean", error);
+        parsed.baseAtGround = baseAtGround->asBool();
+        if (const auto* preview = root.find("preview"); preview && !preview->isNull())
+        {
+            if (!preview->isObject())
+                return failManifest(path, "manifest field '$.preview' must be an object", error);
+            if (const auto* distance = preview->find("cameraDistance"); distance && !distance->isNull())
+            {
+                if (!distance->isNumber())
+                    return failManifest(path, "manifest field '$.cameraDistance' must be a number", error);
+                if (!distance->tryNumber())
+                    return failManifest(path, "manifest field '$.cameraDistance' must be finite", error);
+                const auto converted = distance->tryFloat();
+                if (!converted)
+                    return failManifest(path, "manifest field '$.cameraDistance' must fit in a float", error);
+                parsed.preview.cameraDistance = *converted;
+            }
+            if (parsed.preview.cameraDistance <= 0.0f)
+                return failManifest(path, "manifest field '$.preview.cameraDistance' must be positive", error);
+        }
+        if (parsed.version != 1)
+            return failManifest(path, "unsupported asset manifest version " + std::to_string(parsed.version), error);
+        const std::filesystem::path manifestPath(path);
+        if (!resolveManifestRelativeAssetPath(manifestPath, modelValue, true, parsed.modelPath, &manifestError) ||
+            !resolveManifestRelativeAssetPath(
+                manifestPath, fallbackTextureValue, false, parsed.fallbackTexturePath, &manifestError) ||
+            !resolveManifestRelativeAssetPath(
+                manifestPath, sourceModelValue, false, parsed.sourceModelPath, &manifestError))
+            return failManifest(path, manifestError, error);
+        if (parsed.modelPath.empty())
+            return failManifest(path, "manifest field '$.model' must not be empty", error);
+        manifest = std::move(parsed);
+        return true;
+    }
+    AssetManifest loadAssetManifestOrThrow(const std::string& path)
+    {
+        AssetManifest manifest;
+        std::string   error;
+        if (!loadAssetManifest(path, manifest, &error))
+            throw std::runtime_error(error);
+        return manifest;
+    }
+} // namespace gts::tools

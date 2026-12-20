@@ -11,4 +11,4 @@ namespace gts::tools
             return std::nullopt;
         return world.getSingleton<EngineToolStateComponent>().visible;
     }
-}
+} // namespace gts::tools

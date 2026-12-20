@@ -20,6 +20,7 @@
 #include "EditorPreviewRenderData.h"
 #include "EngineToolInputCaptureSystem.h"
 #include "EngineToolPreviewCoordinator.h"
+#include "IResourceProvider.h"
 #include "EngineToolShellComposition.h"
 #include "EngineToolStateComponent.h"
 #include "EngineToolWorkspaceComponent.h"
@@ -52,7 +53,7 @@ namespace gts::tools
                 return;
 
             EngineToolStateComponent& state = ensureState(ctx.world);
-            state.selectionChangedThisFrame = false;
+
             processVisibilityToggle(ctx, state);
 
             if (!state.visible)
@@ -62,7 +63,7 @@ namespace gts::tools
             }
 
             setToolsInputContext(ctx, true);
-            state.editorMode = EditorMode::Runtime;
+
             EngineToolWorkspaceComponent workspace = publishWorkspace(ctx, true);
 
             if (!ensureFont(ctx))
@@ -109,7 +110,7 @@ namespace gts::tools
         void prepareVisibility(const EcsControllerContext& ctx)
         {
             EngineToolStateComponent& state = ensureState(ctx.world);
-            state.selectionChangedThisFrame = false;
+
             processVisibilityToggle(ctx, state);
         }
 
@@ -237,7 +238,7 @@ namespace gts::tools
 
         void deactivate(const EcsControllerContext& ctx, EngineToolStateComponent& state)
         {
-            state.editorMode = EditorMode::Runtime;
+
             setToolsInputContext(ctx, false);
             inputCapture.clear(ctx.world);
             previewCoordinator.clear(ctx.world);

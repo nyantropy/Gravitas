@@ -25,23 +25,21 @@ namespace gts::tools
 
     struct AssetManifest
     {
-        int version = 1;
-        std::string id;
-        std::string displayName;
-        std::string sourceModelPath;
-        std::string modelPath;
-        std::string fallbackTexturePath;
-        AssetMaterialMode materialMode = AssetMaterialMode::UnlitTextureOverride;
-        glm::vec3 scale = {1.0f, 1.0f, 1.0f};
-        AssetManifestBounds bounds;
-        bool baseAtGround = true;
+        int                  version = 1;
+        std::string          id;
+        std::string          displayName;
+        std::string          sourceModelPath;
+        std::string          modelPath;
+        std::string          fallbackTexturePath;
+        AssetMaterialMode    materialMode = AssetMaterialMode::UnlitTextureOverride;
+        glm::vec3            scale        = {1.0f, 1.0f, 1.0f};
+        AssetManifestBounds  bounds;
+        bool                 baseAtGround = true;
         AssetPreviewSettings preview;
     };
 
     const char* assetMaterialModeName(AssetMaterialMode mode);
 
-    bool loadAssetManifest(const std::string& path,
-                           AssetManifest& manifest,
-                           std::string* error = nullptr);
+    bool          loadAssetManifest(const std::string& path, AssetManifest& manifest, std::string* error = nullptr);
     AssetManifest loadAssetManifestOrThrow(const std::string& path);
-}
+} // namespace gts::tools

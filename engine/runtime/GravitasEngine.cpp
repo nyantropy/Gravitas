@@ -37,7 +37,7 @@
 #include "GraphicsBackendRegistry.h"
 #include "ProfileAccumulator.h"
 #include "RenderingRuntime.h"
-#include "EngineToolRuntime.hpp"
+#include "EngineToolRuntime.h"
 #include "ToolLaunchPreset.h"
 
 #include "EcsSimulationContext.h"

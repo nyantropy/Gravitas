@@ -99,7 +99,7 @@ namespace gts::tools
             {
                 state.selectedEntity = pick.entity;
                 state.selectionSource = EngineToolSelectionSource::WorldPick;
-                state.selectionChangedThisFrame = true;
+
                 state.status = "SELECTED " + entityDisplayName(ctx.world, pick.entity);
             }
         }

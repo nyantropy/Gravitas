@@ -8,6 +8,6 @@ namespace gts::tools
     {
         std::string name;
         std::string category;
-        bool selectable = true;
+        bool        selectable = true;
     };
-}
+} // namespace gts::tools

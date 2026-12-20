@@ -1243,6 +1243,15 @@ the requested path. It does not initialize tools/rendering or guarantee referenc
 runtime assets will realize. Manifest bounds/preview settings are authoring values,
 not gameplay collision/placement rules. Load at an explicit setup boundary.
 
+Manifest reads report open/read/close failures before publishing output. Version,
+material-mode, vector/bounds, preview-distance and relative-path validation retain
+their existing order and diagnostics. Logical model paths with OBJ/glTF/GLB
+extensions map to `.gmesh`; absolute paths and normalized paths escaping the asset
+root are rejected. Browser deduplication and manifest-relative resolution share a
+private `resources/assets` path calculation. Browsing retains root order, sorted
+manifest paths, source/copy deduplication and suffix-based selection matching;
+missing/unreadable scan roots retain the existing skip/partial-scan policy.
+
 Models follow **source → canonical import → optional static cooking → model
 resource → world realization → per-entity instance → extraction**. Right-handed,
 Y-up, -Z-forward coordinates and authoritative entity placement are the common
@@ -1385,6 +1394,31 @@ objects. Tools fields include visible, workspace (world/particles/assets), scene
 visualEvaluation, debugDraw, gizmos, particleEffect, assetManifest and selected
 emitter/module. Screenshot fields are enabled, afterSeconds, intervalSeconds,
 count, directory and exitAfterCapture. Existing workspace aliases/defaults remain.
+
+Preset loading checks inspection/read/close failures and preserves the previous
+output on failure. Paths resolve from the working directory first, then the project
+root for missing relative paths. Workspace aliases remain case-insensitive; their
+lookup table is compiled inside the loader rather than exposed in the enum header.
+Scene selection remains host-owned startup metadata and is not included in
+`ToolStartupOptions::hasAnyToolState`.
+
+`EngineToolRuntime.h`, execution inputs, browser sessions, workspace state and preview
+coordination remain engine-private. `gravitas_tools_runtime_access` supplies the
+runtime include directory only to engine composition; applications use tool
+contracts and `GravitasEngine::applyToolLaunchPreset`. Ordinary string, browser,
+workspace and preview operations use paired headers/sources. Tool preparation keeps
+scene-change reset, pending startup options, state seeding, visibility preparation,
+state capture and viewport publication in order. Update retains shell, camera,
+gizmo, debug-draw authoring, picker, selection highlight and debug-draw realization
+order, with command flush/timing after each controller.
+
+Asset and particle previews share publication, viewport sizing and the prior
+renderer-provided texture identity. Their worlds remain independently owned;
+services are borrowed and must outlive installed preview worlds. Shutdown clears
+preview worlds before rendering teardown. Asset framing and placement share the
+same scaled bounds while preserving grounding, orbit defaults, grid/material rules
+and signature-based refresh behavior. Resource, entity and UI identities remain
+local to their owning world/session.
 
 In a DungeonCrawler checkout, from its `build/src/`:
 

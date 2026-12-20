@@ -14,19 +14,12 @@ namespace gts::tools
         WorldPick
     };
 
-    enum class EditorMode
-    {
-        Runtime
-    };
-
     struct EngineToolStateComponent
     {
-        bool visible = false;
-        EditorMode editorMode = EditorMode::Runtime;
-        Entity selectedEntity{std::numeric_limits<EntityId>::max()};
-        Entity hoveredEntity{std::numeric_limits<EntityId>::max()};
+        bool                      visible = false;
+        Entity                    selectedEntity{std::numeric_limits<EntityId>::max()};
+        Entity                    hoveredEntity{std::numeric_limits<EntityId>::max()};
         EngineToolSelectionSource selectionSource = EngineToolSelectionSource::None;
-        bool selectionChangedThisFrame = false;
-        std::string status = "F6 TO HIDE";
+        std::string               status          = "F6 TO HIDE";
     };
-}
+} // namespace gts::tools
