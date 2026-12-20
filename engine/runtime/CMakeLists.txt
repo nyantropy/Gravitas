@@ -1,4 +1,5 @@
 # Policy values remain usable by integration tests in reduced capability builds.
+# Execution recipes are also available to reduced capability consumers.
 add_subdirectory(execution)
 
 # GravitasEngine is the complete composition, not an arbitrary module subset.
@@ -15,9 +16,22 @@ if(missing_runtime_requirements)
     return()
 endif()
 
-add_library(gravitas_runtime STATIC GravitasEngine.cpp rendering/GraphicsBackendInstaller.cpp)
+add_library(gravitas_runtime STATIC
+    GravitasEngine.cpp
+    internal/GravitasEngineImpl.cpp
+    internal/GravitasEngineLoop.cpp
+    platform/GtsPlatform.cpp
+    loop/GtsGameLoop.cpp
+    input/EngineControlBindings.cpp
+)
 target_compile_features(gravitas_runtime PUBLIC cxx_std_20)
 target_include_directories(gravitas_runtime PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_include_directories(gravitas_runtime PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/internal"
+    "${CMAKE_CURRENT_SOURCE_DIR}/platform"
+    "${CMAKE_CURRENT_SOURCE_DIR}/loop"
+    "${CMAKE_CURRENT_SOURCE_DIR}/input"
+)
 target_link_libraries(gravitas_runtime PUBLIC
     gravitas_core
     gravitas_tool_contracts

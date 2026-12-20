@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string>
+
 #include "BuiltinExecutionGroups.h"
 #include "FrameBuildMode.h"
 
@@ -26,34 +28,11 @@ struct SceneExecutionProfile
     FrameBuildMode frameBuildMode = FrameBuildMode::FullWorld;
     TimePolicy     timePolicy     = TimePolicy::AllRunning;
 
-    operator EcsExecutionSelection() const
-    {
-        return {id, enabledSystems, SceneExecutionPolicy{frameBuildMode, timePolicy}};
-    }
+    operator EcsExecutionSelection() const;
 
-    bool contains(EcsSystemGroup group) const
-    {
-        return containsSystemGroup(enabledSystems, group);
-    }
+    bool contains(EcsSystemGroup group) const;
 
-    static SceneExecutionProfile gameplay()
-    {
-        return {"gameplay",
-                gts::execution::groups::Always | gts::execution::groups::Gameplay | gts::execution::groups::Physics |
-                    gts::execution::groups::Camera | gts::execution::groups::RenderPrep |
-                    gts::execution::groups::Particles | gts::execution::groups::Animation |
-                    gts::execution::groups::Audio | gts::execution::groups::Ui | gts::execution::groups::Dialogue |
-                    gts::execution::groups::VN | gts::execution::groups::Tools,
-                FrameBuildMode::FullWorld,
-                TimePolicy::AllRunning};
-    }
+    static SceneExecutionProfile gameplay();
 
-    static SceneExecutionProfile pauseMenu()
-    {
-        return {"pause_menu",
-                gts::execution::groups::Always | gts::execution::groups::Ui | gts::execution::groups::Audio |
-                    gts::execution::groups::Tools,
-                FrameBuildMode::CachedWorldFrame,
-                TimePolicy::GameplayPausedUiRunning};
-    }
+    static SceneExecutionProfile pauseMenu();
 };

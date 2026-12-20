@@ -132,6 +132,14 @@ requires rendering, Vulkan, tools, debug draw and physics targets. Disabling one
 omits the full facade; use available leaf capabilities for a reduced/CPU-only
 program. Hiding tools at runtime does not remove their build dependency.
 
+Platform ownership, raw-input event wiring and the fixed-step accumulator are
+private paired implementations under `engine/runtime/platform/` and `loop/`.
+The facade's private owner separates scene/module lifecycle from frame execution;
+applications do not include those implementation headers. Platform input objects
+and the scene manager have value ownership, graphics retain exclusive ownership,
+and the frame timer lives for the duration of `start()`. Simulation tick rates
+must be positive; invalid rates throw `std::invalid_argument` during construction.
+
 For an external CMake host, adjust the engine source path:
 
 ```cmake
@@ -277,6 +285,10 @@ with `addSimulationSystem<T>(group, args...)` or `addControllerSystem<T>(group, 
 Registration order matters. Explicit groups/selections determine participation;
 use `SceneExecutionProfile`/`BuiltinExecutionGroups` when composing Gravitas.
 Modules accept supplied selections/groups and do not import those runtime recipes.
+Execution-profile operations and VN/rendering recipes are compiled by
+`gravitas_runtime_execution`; group masks remain compile-time header values. Link
+that target when using the recipes on their own. Its public declarations remain
+available in reduced capability builds.
 
 Authoritative mechanics use fixed simulation `dt`; UI, animation presentation,
 debug cameras and tools use their established controller timing. Pause can stop
@@ -284,6 +296,15 @@ simulation while controllers continue. VN overlay/fullscreen policies select
 groups explicitly. Preserve writer/resolver/consumer order and existing command
 flush boundaries; fixed timestep alone does not promise cross-engine/platform
 determinism. Queued ECS structural commands flush after the current system.
+
+The runtime polls raw input and derives actions before advancing fixed ticks.
+UI input dispatch precedes simulation; each completed simulation tick consumes its
+latched edges. Tool preparation then precedes scene controllers and tool updates.
+After world events flush, rendering extensions and scheduled screenshot requests
+run before rendering. Pause/scene/quit commands run afterward; capture exit is
+honored after that render. Coordinated shutdown synchronizes graphics, unloads
+scene/UI borrowers, unregisters modules in reverse order and then shuts down
+graphics. Repeated shutdown is harmless.
 
 ## ECS state, events and input
 

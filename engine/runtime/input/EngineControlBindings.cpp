@@ -1,11 +1,10 @@
-#pragma once
-
+#include "EngineControlBindings.h"
 #include "InputBindingRegistry.h"
 #include "GtsKey.h"
 
 namespace gts::input::defaults::engine
 {
-    inline void install(InputBindingRegistry& registry)
+    void install(InputBindingRegistry& registry)
     {
         const InputBinding bindings[]{
             InputBinding{"engine.pause",
@@ -36,4 +35,4 @@ namespace gts::input::defaults::engine
         };
         registry.bindDefaults(bindings);
     }
-}
+} // namespace gts::input::defaults::engine
