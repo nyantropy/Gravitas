@@ -14,6 +14,7 @@
 #include "DialogueContextHelpers.h"
 #include "DialogueRuntimeComponent.h"
 #include "DialogueRuntime.h"
+#include "DialogueSystem.h"
 #include "InputBindingRegistry.h"
 #include "InputBindingDisplay.h"
 #include "RenderPassVisibilityComponent.h"
@@ -74,6 +75,10 @@ namespace gts::vn
                 dialogueRuntime.selectChoice(static_cast<std::size_t>(clickedChoiceIndex), dialogueContext);
             else if (continueInput && dialogueRuntime.getVisibleChoices().empty())
                 dialogueRuntime.advance(dialogueContext);
+
+            // A terminal choice can request its successor after DialogueSystem has run.
+            if (!dialogueRuntime.isActive())
+                gts::dialogue::DialogueSystem::startRequestedDialogue(ctx);
 
             VNRuntimeInput input;
             input.dt                 = ctx.time == nullptr ? 0.0f : ctx.time->unscaledDeltaTime;

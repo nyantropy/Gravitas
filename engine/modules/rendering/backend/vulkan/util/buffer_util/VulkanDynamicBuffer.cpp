@@ -1,70 +1,62 @@
 #include "VulkanDynamicBuffer.h"
 
+#include <algorithm>
+#include <cstring>
 #include <limits>
 
 #include "BufferUtil.h"
 #include "VulkanBackendContext.h"
-#include "VulkanResult.h"
 
 VulkanDynamicBuffer::VulkanDynamicBuffer(VulkanBackendContext& backendContext,
                                          VkBufferUsageFlags    usage,
                                          VkDeviceSize          initialBytes)
-    : backendContext(backendContext), usage(usage)
+    : backendContext(backendContext), usage(usage), initialBytes(initialBytes)
 {
-    allocate(initialBytes);
 }
 
 VulkanDynamicBuffer::~VulkanDynamicBuffer()
 {
-    releaseAllocation();
+    for (auto& frame : frames)
+        releaseAllocation(frame);
 }
 
 // Ensure the buffer can hold at least neededBytes. Reallocates (doubling) if needed.
-void VulkanDynamicBuffer::ensureCapacity(VkDeviceSize neededBytes)
+VkBuffer VulkanDynamicBuffer::upload(uint32_t currentFrame, std::span<const std::byte> data)
 {
-    if (neededBytes <= capacityBytes)
-        return;
+    if (data.empty())
+        return VK_NULL_HANDLE;
 
-    // Resizes are rare, but the old buffer may still be referenced by an
-    // in-flight command buffer from another frame slot.
-    requireVulkanSuccess(vkDeviceWaitIdle(backendContext.device()), "failed to wait before growing a mapped buffer");
-    const VkDeviceSize bytes =
-        neededBytes > std::numeric_limits<VkDeviceSize>::max() / 2 ? neededBytes : neededBytes * 2;
-    allocate(bytes);
+    auto&              frame       = frames.at(currentFrame);
+    const VkDeviceSize neededBytes = data.size_bytes();
+    if (neededBytes > frame.capacityBytes)
+    {
+        // Resizes are rare, but the old buffer may still be referenced by an
+        // in-flight command buffer from another frame slot.
+        // Each slot now owns its allocation. The renderer waited for this slot's fence.
+        Allocation next;
+        next.capacityBytes = neededBytes > std::numeric_limits<VkDeviceSize>::max() / 2
+                                 ? neededBytes
+                                 : std::max(initialBytes, neededBytes * 2);
+        BufferUtil::createMappedBuffer(backendContext.device(),
+                                       backendContext.physicalDevice(),
+                                       next.capacityBytes,
+                                       usage,
+                                       next.buffer,
+                                       next.memory,
+                                       next.mapped);
+        releaseAllocation(frame);
+        frame = next;
+    }
+
+    std::memcpy(frame.mapped, data.data(), data.size_bytes());
+    return frame.buffer;
 }
 
-void* VulkanDynamicBuffer::getMapped() const
+void VulkanDynamicBuffer::releaseAllocation(Allocation& allocation)
 {
-    return mapped;
-}
-
-VkBuffer VulkanDynamicBuffer::getBuffer() const
-{
-    return buffer;
-}
-
-void VulkanDynamicBuffer::allocate(VkDeviceSize bytes)
-{
-    VkBuffer       nextBuffer = VK_NULL_HANDLE;
-    VkDeviceMemory nextMemory = VK_NULL_HANDLE;
-    void*          nextMapped = nullptr;
-    BufferUtil::createMappedBuffer(
-        backendContext.device(), backendContext.physicalDevice(), bytes, usage, nextBuffer, nextMemory, nextMapped);
-    releaseAllocation();
-    buffer        = nextBuffer;
-    memory        = nextMemory;
-    mapped        = nextMapped;
-    capacityBytes = bytes;
-}
-
-void VulkanDynamicBuffer::releaseAllocation()
-{
-    if (mapped != nullptr)
-        vkUnmapMemory(backendContext.device(), memory);
-    vkDestroyBuffer(backendContext.device(), buffer, nullptr);
-    vkFreeMemory(backendContext.device(), memory, nullptr);
-    buffer        = VK_NULL_HANDLE;
-    memory        = VK_NULL_HANDLE;
-    mapped        = nullptr;
-    capacityBytes = 0;
+    if (allocation.mapped != nullptr)
+        vkUnmapMemory(backendContext.device(), allocation.memory);
+    vkDestroyBuffer(backendContext.device(), allocation.buffer, nullptr);
+    vkFreeMemory(backendContext.device(), allocation.memory, nullptr);
+    allocation = {};
 }

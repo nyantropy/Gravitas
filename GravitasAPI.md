@@ -652,6 +652,11 @@ their existing behavior.
 
 Frame execution retains fence/acquire/upload/record/submit/present order, the
 64-command parallel-recording threshold, batch/cache identity and draw ordering.
+UI-only frames submit no world commands, models, particles or world camera/object
+uploads. Their world visibility and extraction counts are zero. The renderer keeps
+the last world snapshot available for profiles that explicitly request a cached frame.
+UI geometry and particle instances use mapped buffers owned by each in-flight
+frame slot. Passes that load color attachments synchronize both reads and writes.
 World and preview uploads share their repeated operations. Frame-graph access
 declarations require a stage reference; the former informational data-request
 no-op is removed. Typed frame data is borrowed by reference until execution ends
@@ -1040,6 +1045,13 @@ current world only for their call. Headless dialogue links core without renderin
 and pending-request fields are private. The system consumes a pending request once,
 including an unknown graph ID; an unresolved ID leaves the current runtime alone.
 
+`DialogueSystem::startRequestedDialogue(ctx)` lets a controller process one pending
+start against the world's existing `DialogueRuntimeComponent` after the regular
+dialogue update. It leaves the request pending if the runtime is absent. The
+system takes the request before running entry actions, so a request made by an
+entry action remains available for the next call. State events still publish
+during `DialogueSystem::update`.
+
 `start` copies or moves the supplied graph and replaces the previous graph without
 running its exit actions. Choice filtering preserves authored order, short-circuits
 on the first false/unknown condition and accepts choices with no conditions.
@@ -1084,8 +1096,11 @@ while `stop` clears it. These existing playback rules remain unchanged.
 
 The full system prioritizes active dialogue, then an accepted interaction session,
 then standalone script playback. Dialogue input is gated on an already-active
-external presentation. Synchronous dialogue callbacks can hand off to an
-interaction session in the same update. Presentation revisions control stage
+external presentation. When a choice or advance ends a graph, `VNSystem` processes
+one requested successor before deciding whether to restore gameplay. A successful
+handoff presents the successor in the same frame without applying the triggering
+input twice. Synchronous dialogue callbacks can also hand off to an interaction
+session in the same update. Presentation revisions control stage
 rebuilding; pending animation requests also rebuild it and are consumed once.
 Execution-profile restoration retains stack ownership: a failed pop leaves the
 system's profile marked as pushed so it can retry.

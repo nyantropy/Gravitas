@@ -11,6 +11,7 @@ namespace gts::dialogue
     {
         public:
         void update(const EcsControllerContext& ctx) override;
+        static void startRequestedDialogue(const EcsControllerContext& ctx);
 
         private:
         bool        previouslyActive      = false;

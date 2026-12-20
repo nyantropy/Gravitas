@@ -228,7 +228,7 @@ void ParticleRenderStage::declareResources(GtsFrameGraph& graph)
     graph.declareWrite(*this,
                        outputHandle,
                        VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
-                       VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
+                       VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
                        colorFinalLayout);
 
     graph.declareRead(*this,

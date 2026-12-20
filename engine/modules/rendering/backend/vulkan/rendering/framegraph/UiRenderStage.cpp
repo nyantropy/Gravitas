@@ -1,7 +1,7 @@
 #include "UiRenderStage.h"
 #include <memory>
 #include <vector>
-#include <cstring>
+#include <span>
 #include <stdexcept>
 #include <vulkan/vulkan.h>
 #include "GlmConfig.h"
@@ -109,10 +109,11 @@ void UiRenderStage::declareResources(GtsFrameGraph& graph)
 
     // Write-after-write serialization orders UiRenderStage after
     // SceneRenderStage — no explicit read declaration needed here.
+    // Include the attachment load in the ordered writer's access mask.
     graph.declareWrite(*this,
                        outputHandle,
                        VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
-                       VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
+                       VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
                        colorFinalLayout);
 }
 
@@ -148,11 +149,10 @@ void UiRenderStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint32_t i
         return;
 
     // Upload vertices and indices.
-    vertexBuffer.ensureCapacity(uiBuffer->vertices.size() * sizeof(UiVertex));
-    indexBuffer.ensureCapacity(uiBuffer->indices.size() * sizeof(uint32_t));
-
-    std::memcpy(vertexBuffer.getMapped(), uiBuffer->vertices.data(), uiBuffer->vertices.size() * sizeof(UiVertex));
-    std::memcpy(indexBuffer.getMapped(), uiBuffer->indices.data(), uiBuffer->indices.size() * sizeof(uint32_t));
+    const VkBuffer vb = vertexBuffer.upload(currentFrame, std::as_bytes(std::span(uiBuffer->vertices)));
+    const VkBuffer ib = indexBuffer.upload(currentFrame, std::as_bytes(std::span(uiBuffer->indices)));
+    if (vb == VK_NULL_HANDLE || ib == VK_NULL_HANDLE)
+        throw std::runtime_error("UI draw commands require vertex and index data");
 
     // Begin render pass.
     VkRenderPassBeginInfo rpInfo{};
@@ -186,9 +186,7 @@ void UiRenderStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint32_t i
     pushConstants.proj = glm::ortho(0.0f, 1.0f, 0.0f, 1.0f, -1.0f, 1.0f);
 
     const VkDeviceSize offsets[] = {0};
-    VkBuffer           vb        = vertexBuffer.getBuffer();
     vkCmdBindVertexBuffers(cmd, 0, 1, &vb, offsets);
-    VkBuffer ib = indexBuffer.getBuffer();
     vkCmdBindIndexBuffer(cmd, ib, 0, VK_INDEX_TYPE_UINT32);
 
     texture_id_type boundTextureID  = 0;

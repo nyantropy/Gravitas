@@ -1,5 +1,7 @@
 #include "DialogueSystem.h"
 
+#include <utility>
+
 #include "DialogueContextHelpers.h"
 #include "DialogueEvents.h"
 #include "DialogueRegistry.h"
@@ -10,35 +12,39 @@
 
 namespace gts::dialogue
 {
+    void DialogueSystem::startRequestedDialogue(const EcsControllerContext& ctx)
+    {
+        if (!ctx.world.hasAny<DialogueStartRequestComponent>())
+            return;
+
+        auto& pending = ctx.world.getSingleton<DialogueStartRequestComponent>();
+        if (!pending.requested || !ctx.world.hasAny<DialogueRuntimeComponent>())
+            return;
+
+        // Entry actions can enqueue another request. Consume only the current one.
+        auto  request = std::exchange(pending, DialogueStartRequestComponent{});
+        auto& runtime = ctx.world.getSingleton<DialogueRuntimeComponent>().runtime;
+        if (request.useInlineGraph)
+        {
+            runtime.start(std::move(request.graph), makeDialogueContext(ctx, runtime));
+            return;
+        }
+
+        if (!ctx.world.hasAny<DialogueGraphRegistryComponent>())
+            return;
+
+        const auto& registry = ctx.world.getSingleton<DialogueGraphRegistryComponent>();
+        if (const DialogueGraph* graph = registry.findGraph(request.graphId))
+            runtime.start(*graph, makeDialogueContext(ctx, runtime));
+    }
+
     void DialogueSystem::update(const EcsControllerContext& ctx)
     {
         if (!ctx.world.hasAny<DialogueRuntimeComponent>())
             ctx.world.createSingleton<DialogueRuntimeComponent>();
-        DialogueRuntime& runtime = ctx.world.getSingleton<DialogueRuntimeComponent>().runtime;
+        startRequestedDialogue(ctx);
 
-        if (ctx.world.hasAny<DialogueStartRequestComponent>())
-        {
-            DialogueStartRequestComponent& request = ctx.world.getSingleton<DialogueStartRequestComponent>();
-            if (request.requested)
-            {
-                DialogueContext context = makeDialogueContext(ctx, runtime);
-                if (request.useInlineGraph)
-                    runtime.start(request.graph, context);
-                else if (ctx.world.hasAny<DialogueGraphRegistryComponent>())
-                {
-                    const DialogueGraphRegistryComponent& registry =
-                        ctx.world.getSingleton<DialogueGraphRegistryComponent>();
-                    if (const DialogueGraph* graph = registry.findGraph(request.graphId))
-                        runtime.start(*graph, context);
-                }
-
-                request.requested = false;
-                request.graphId.clear();
-                request.graph          = DialogueGraph{};
-                request.useInlineGraph = false;
-            }
-        }
-
+        const auto&    runtime  = ctx.world.getSingleton<DialogueRuntimeComponent>().runtime;
         const bool     active   = runtime.isActive();
         const uint64_t revision = runtime.getRevision();
         if (active && !previouslyActive)

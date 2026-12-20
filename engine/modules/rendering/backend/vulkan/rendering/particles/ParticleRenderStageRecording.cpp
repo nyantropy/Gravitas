@@ -9,7 +9,7 @@
 #include "RenderViewport.h"
 #include "MeshResource.h"
 #include "TextureResource.h"
-#include <cstring>
+#include <span>
 
 void ParticleRenderStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint32_t imageIndex, uint32_t currentFrame)
 {
@@ -43,11 +43,6 @@ void ParticleRenderStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint
              {instance.spriteEdgeSoftness, 0.0f, 0.0f, 0.0f}});
     }
 
-    const VkDeviceSize bytes = static_cast<VkDeviceSize>(uploadScratch.size()) * sizeof(ParticleGpuInstance);
-    instanceBuffer.ensureCapacity(bytes);
-    if (bytes > 0)
-        std::memcpy(instanceBuffer.getMapped(), uploadScratch.data(), static_cast<size_t>(bytes));
-
     meshUploadScratch.clear();
     meshUploadScratch.reserve(frameData.meshInstances.size());
     for (const ParticleMeshInstance& instance : frameData.meshInstances)
@@ -55,11 +50,9 @@ void ParticleRenderStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint
         meshUploadScratch.push_back({instance.modelMatrix, instance.color, instance.uvTransform});
     }
 
-    const VkDeviceSize meshBytes =
-        static_cast<VkDeviceSize>(meshUploadScratch.size()) * sizeof(ParticleMeshGpuInstance);
-    meshInstanceBuffer.ensureCapacity(meshBytes);
-    if (meshBytes > 0)
-        std::memcpy(meshInstanceBuffer.getMapped(), meshUploadScratch.data(), static_cast<size_t>(meshBytes));
+    const VkBuffer instanceVkBuffer = instanceBuffer.upload(currentFrame, std::as_bytes(std::span(uploadScratch)));
+    const VkBuffer meshInstanceVkBuffer =
+        meshInstanceBuffer.upload(currentFrame, std::as_bytes(std::span(meshUploadScratch)));
 
     VkRenderPassBeginInfo rpInfo{};
     rpInfo.sType             = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
@@ -85,10 +78,9 @@ void ParticleRenderStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint
     scissor.extent = {static_cast<uint32_t>(viewportRect.width), static_cast<uint32_t>(viewportRect.height)};
     vkCmdSetScissor(cmd, 0, 1, &scissor);
 
-    if (!frameData.drawCommands.empty())
+    if (instanceVkBuffer != VK_NULL_HANDLE && !frameData.drawCommands.empty())
     {
-        const VkDeviceSize offset           = 0;
-        const VkBuffer     instanceVkBuffer = instanceBuffer.getBuffer();
+        const VkDeviceSize offset = 0;
         vkCmdBindVertexBuffers(cmd, 0, 1, &instanceVkBuffer, &offset);
 
         const VulkanPipeline* boundPipeline = nullptr;
@@ -144,13 +136,12 @@ void ParticleRenderStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint
         }
     }
 
-    if (!frameData.meshDrawCommands.empty())
+    if (meshInstanceVkBuffer != VK_NULL_HANDLE && !frameData.meshDrawCommands.empty())
     {
-        VulkanPipeline*    boundPipeline        = nullptr;
-        mesh_id_type       boundMesh            = 0;
-        texture_id_type    boundTexture         = 0;
-        const VkDeviceSize zeroOffset           = 0;
-        const VkBuffer     meshInstanceVkBuffer = meshInstanceBuffer.getBuffer();
+        VulkanPipeline*    boundPipeline = nullptr;
+        mesh_id_type       boundMesh     = 0;
+        texture_id_type    boundTexture  = 0;
+        const VkDeviceSize zeroOffset    = 0;
 
         for (const ParticleMeshDrawCommand& draw : frameData.meshDrawCommands)
         {

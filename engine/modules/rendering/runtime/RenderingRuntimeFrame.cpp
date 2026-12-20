@@ -10,6 +10,7 @@
 #include "EcsControllerContext.h"
 #include "EditorPreviewRenderData.h"
 #include "GtsFrameStats.h"
+#include "GtsModelFrameData.h"
 #include "GtsScene.h"
 #include "ISceneFrameStats.h"
 #include "IGtsGraphicsModule.h"
@@ -18,6 +19,9 @@
 #include "ProfileAccumulator.h"
 #include "DynamicMeshBindingSystem.h"
 #include "GraphicsSettingsRequestCompletion.h"
+#include "RenderCommandExtractor.h"
+#include "RenderExtractionSnapshot.h"
+#include "RenderExtractionSnapshotBuilder.h"
 #include "RenderGpuSystem.h"
 #include "RenderPassVisibilityComponent.h"
 #include "RenderPipeline.h"
@@ -71,14 +75,20 @@ namespace gts::rendering
                                        int                 windowPixelHeight,
                                        ProfileAccumulator& profiler)
     {
-        ECSWorld&                world         = activeScene.getWorld();
-        const RenderViewportRect sceneViewport = resolveSceneViewport(world, windowPixelWidth, windowPixelHeight);
+        ECSWorld&                world          = activeScene.getWorld();
+        const RenderViewportRect sceneViewport  = resolveSceneViewport(world, windowPixelWidth, windowPixelHeight);
+        const FrameBuildMode     frameBuildMode = frameBuildModeSelector(world.getCurrentExecutionSelection());
+        const bool               buildWorld     = frameBuildMode == FrameBuildMode::FullWorld;
+        const bool               hasWorldFrame  = buildWorld || frameBuildMode == FrameBuildMode::CachedWorldFrame;
 
         GtsFrameStats stats;
-        stats.fps            = (dt > 0.0f) ? 1.0f / dt : 0.0f;
-        stats.frameTimeMs    = dt * 1000.0f;
-        stats.visibleObjects = static_cast<uint32_t>(renderPipeline->getExtractor().getLastVisibleRenderables());
-        stats.totalObjects   = static_cast<uint32_t>(renderPipeline->getExtractor().getLastTotalRenderables());
+        stats.fps         = (dt > 0.0f) ? 1.0f / dt : 0.0f;
+        stats.frameTimeMs = dt * 1000.0f;
+        if (hasWorldFrame)
+        {
+            stats.visibleObjects = static_cast<uint32_t>(renderPipeline->getExtractor().getLastVisibleRenderables());
+            stats.totalObjects   = static_cast<uint32_t>(renderPipeline->getExtractor().getLastTotalRenderables());
+        }
         stats.controllerSystemCount =
             static_cast<uint32_t>(world.getControllerSystemCount()) + extraControllerSystemCount;
         stats.simulationSystemCount                  = static_cast<uint32_t>(world.getSimulationSystemCount());
@@ -184,23 +194,14 @@ namespace gts::rendering
         if (sceneFrameStats != nullptr)
             sceneFrameStats->populateFrameStats(stats);
 
-        const FrameBuildMode frameBuildMode = frameBuildModeSelector(world.getCurrentExecutionSelection());
-
+        static const RenderExtractionSnapshot   emptySnapshot;
+        static const GtsModelFrameData          emptyModelFrame;
         static const std::vector<RenderCommand> emptyRenderList;
-        static const MaterialFrameData          emptyMaterialFrameData;
-        const std::vector<RenderCommand>*       renderList        = &emptyRenderList;
-        const MaterialFrameData*                materialFrameData = &emptyMaterialFrameData;
-        if (frameBuildMode == FrameBuildMode::FullWorld)
+        if (buildWorld)
         {
-            renderList           = &renderPipeline->build(world);
+            renderPipeline->build(world);
             const auto& snapshot = renderPipeline->getLatestSnapshot();
-            modelFrame        = extractModelFrame(world, snapshot.cameraViewID, resources(), snapshot.cameraViewMatrix);
-            materialFrameData = &snapshot.materialFrameData;
-        }
-        else if (frameBuildMode == FrameBuildMode::CachedWorldFrame)
-        {
-            renderList        = &renderPipeline->getExtractor().getLastCommands();
-            materialFrameData = &renderPipeline->getLatestSnapshot().materialFrameData;
+            modelFrame = extractModelFrame(world, snapshot.cameraViewID, resources(), snapshot.cameraViewMatrix);
         }
 
         static const UiCommandBuffer         emptyUiBuffer;
@@ -250,18 +251,20 @@ namespace gts::rendering
                                                                  ? world.getSingleton<RenderPassVisibilityComponent>()
                                                                  : RenderPassVisibilityComponent::allVisible();
 
-        const std::vector<RenderCommand>& submittedRenderList =
-            passVisibility.renderScene ? *renderList : emptyRenderList;
-        const MaterialFrameData& submittedMaterialFrameData =
-            passVisibility.renderScene ? *materialFrameData : emptyMaterialFrameData;
+        const bool  submitScene = hasWorldFrame && passVisibility.renderScene;
+        const auto& snapshot    = hasWorldFrame ? renderPipeline->getLatestSnapshot() : emptySnapshot;
+        const auto& submittedRenderList =
+            submitScene ? renderPipeline->getExtractor().getLastCommands() : emptyRenderList;
         const ParticleFrameData& submittedParticleData =
-            passVisibility.renderParticles && frameBuildMode == FrameBuildMode::FullWorld ? particleData
-                                                                                          : emptyParticleData;
+            passVisibility.renderParticles && buildWorld ? particleData : emptyParticleData;
 
-        const auto& pipelineMetrics  = renderPipeline->getLastPipelineMetrics();
-        const auto  extractorMetrics = renderPipeline->getExtractor().getLastMetrics();
-        const auto& snapMetrics      = renderPipeline->getSnapshotBuilder().getLastMetrics();
-        const auto  uiMetrics        = uiSystem->getLastMetrics();
+        const auto pipelineMetrics =
+            buildWorld ? renderPipeline->getLastPipelineMetrics() : RenderPipeline::PipelineMetrics{};
+        const auto extractorMetrics =
+            submitScene ? renderPipeline->getExtractor().getLastMetrics() : RenderCommandExtractor::Metrics{};
+        const auto snapMetrics = buildWorld ? renderPipeline->getSnapshotBuilder().getLastMetrics()
+                                            : RenderExtractionSnapshotBuilder::Metrics{};
+        const auto uiMetrics   = uiSystem->getLastMetrics();
 
         stats.snapshotBuildCpuMs     = pipelineMetrics.snapshotBuildCpuMs;
         stats.visibilityCpuMs        = pipelineMetrics.visibilityCpuMs;
@@ -313,18 +316,15 @@ namespace gts::rendering
         const auto submitStart = std::chrono::steady_clock::now();
         graphics.renderFrame(dt,
                              submittedRenderList,
-                             submittedMaterialFrameData,
-                             renderPipeline->getLatestSnapshot().objectUploads,
-                             renderPipeline->getLatestSnapshot().cameraUploads,
+                             submitScene ? snapshot.materialFrameData : emptySnapshot.materialFrameData,
+                             snapshot.objectUploads,
+                             snapshot.cameraUploads,
                              submittedParticleData,
                              sceneViewport,
                              *uiBuffer,
                              editorPreview != nullptr && editorPreview->enabled ? *editorPreview : emptyEditorPreview,
                              stats,
-                             passVisibility.renderScene && (frameBuildMode == FrameBuildMode::FullWorld ||
-                                                            frameBuildMode == FrameBuildMode::CachedWorldFrame)
-                                 ? modelFrame
-                                 : GtsModelFrameData{});
+                             submitScene ? modelFrame : emptyModelFrame);
         if (pendingGraphicsRequest)
         {
             const auto observed = graphics.getGraphicsRuntimeState();
