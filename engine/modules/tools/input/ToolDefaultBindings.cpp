@@ -1,11 +1,10 @@
-#pragma once
-
+#include "ToolDefaultBindings.h"
 #include "InputBindingRegistry.h"
 #include "GtsKey.h"
 
 namespace gts::input::defaults::tools
 {
-    inline void install(InputBindingRegistry& registry)
+    void install(InputBindingRegistry& registry)
     {
         const InputBinding bindings[]{
             InputBinding{"engine.tools_toggle",
@@ -94,4 +93,4 @@ namespace gts::input::defaults::tools
         };
         registry.bindDefaults(bindings);
     }
-}
+} // namespace gts::input::defaults::tools

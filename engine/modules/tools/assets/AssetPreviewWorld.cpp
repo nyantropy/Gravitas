@@ -1,3 +1,4 @@
+#include "ToolPreviewSceneSetup.h"
 #include "AssetPreviewWorld.h"
 
 #include "RenderingControllerContext.h"
@@ -62,30 +63,7 @@ namespace gts::tools
         resourceProvider = resources;
         gts::transform::installTransformFeature(world, execution.defaultSelection, execution.preparation);
         gts::rendering::installRendererGeometrySceneFeature(world, resources, execution);
-        world.registerRemoveCallback<CameraGpuComponent>(
-            [resources](ECSWorld&, Entity, CameraGpuComponent& cameraGpu)
-            {
-                if (cameraGpu.viewID == 0 || resources == nullptr)
-                    return;
-
-                resources->releaseCameraBuffer(cameraGpu.viewID);
-                cameraGpu.viewID = 0;
-            });
-        world.registerAddCallback<CameraDescriptionComponent>(
-            [](ECSWorld& world, Entity entity, CameraDescriptionComponent&)
-            {
-                gts::rendering::queueCameraRefresh(world, entity);
-            });
-        world.registerRemoveCallback<CameraDescriptionComponent>(
-            [](ECSWorld& world, Entity entity, CameraDescriptionComponent&)
-            {
-                gts::rendering::queueCameraCleanup(world, entity);
-            });
-
-        world.addControllerSystem<CameraLifecycleSystem>(execution.camera);
-        world.addControllerSystem<CameraGpuSystem>(execution.camera);
-        world.addControllerSystem<CameraBindingSystem>(execution.camera);
-        world.addControllerSystem<ActiveCameraViewSystem>(execution.camera);
+        installPreviewCameraSystems(world, *resources, execution);
         installed = true;
 
         createCamera();
@@ -115,8 +93,10 @@ namespace gts::tools
             {
                 const float     p     = static_cast<float>(i);
                 const glm::vec3 color = i == 0 ? glm::vec3(0.210f, 0.310f, 0.370f) : glm::vec3(0.070f, 0.088f, 0.108f);
-                addLineRect(mesh.vertices, mesh.indices, {-extent, 0.0f, p}, {extent, 0.0f, p}, thickness, color);
-                addLineRect(mesh.vertices, mesh.indices, {p, 0.0f, -extent}, {p, 0.0f, extent}, thickness, color);
+                appendPreviewGridLine(
+                    mesh.vertices, mesh.indices, {-extent, 0.0f, p}, {extent, 0.0f, p}, thickness, color);
+                appendPreviewGridLine(
+                    mesh.vertices, mesh.indices, {p, 0.0f, -extent}, {p, 0.0f, extent}, thickness, color);
             }
 
             gts::rendering::UnlitMaterialDescriptor material;
@@ -325,29 +305,6 @@ namespace gts::tools
 
         world.addComponent(cameraEntity, transform);
         world.addComponent(cameraEntity, camera);
-    }
-
-    void AssetPreviewWorld::addLineRect(std::vector<GtsStaticVertex>& vertices,
-                                        std::vector<uint32_t>&        indices,
-                                        glm::vec3                     a,
-                                        glm::vec3                     b,
-                                        float                         thickness,
-                                        glm::vec3                     color)
-    {
-        glm::vec3 direction = b - a;
-        if (glm::dot(direction, direction) <= 0.000001f)
-            return;
-
-        direction        = glm::normalize(direction);
-        glm::vec3 normal = glm::normalize(glm::cross(direction, glm::vec3(0.0f, 1.0f, 0.0f)));
-        normal *= thickness * 0.5f;
-
-        const uint32_t base = static_cast<uint32_t>(vertices.size());
-        vertices.push_back({.pos = a - normal, .color = glm::vec4(color, 1.0f), .texCoord = {0.0f, 0.0f}});
-        vertices.push_back({.pos = a + normal, .color = glm::vec4(color, 1.0f), .texCoord = {1.0f, 0.0f}});
-        vertices.push_back({.pos = b - normal, .color = glm::vec4(color, 1.0f), .texCoord = {0.0f, 1.0f}});
-        vertices.push_back({.pos = b + normal, .color = glm::vec4(color, 1.0f), .texCoord = {1.0f, 1.0f}});
-        indices.insert(indices.end(), {base, base + 2, base + 1, base + 1, base + 2, base + 3});
     }
 
     TransformComponent AssetPreviewWorld::assetTransform(const AssetManifest& manifest)

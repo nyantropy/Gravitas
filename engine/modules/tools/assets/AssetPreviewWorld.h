@@ -52,13 +52,6 @@ namespace gts::tools
 
         void createCamera();
 
-        static void addLineRect(std::vector<GtsStaticVertex>& vertices,
-                                std::vector<uint32_t>&        indices,
-                                glm::vec3                     a,
-                                glm::vec3                     b,
-                                float                         thickness,
-                                glm::vec3                     color);
-
         static TransformComponent assetTransform(const AssetManifest& manifest);
 
         static FramedBounds framedBounds(const AssetManifest& manifest);

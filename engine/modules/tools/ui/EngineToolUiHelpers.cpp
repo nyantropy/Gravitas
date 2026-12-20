@@ -1,0 +1,153 @@
+#include "EngineToolUiHelpers.h"
+#include <variant>
+#include "UiNode.h"
+#include "UiSystem.h"
+#include "UiWidget.h"
+#include "ToolTheme.h"
+
+namespace gts::tools::toolui
+{
+    UiLayoutSpec rect(float x, float y, float w, float h)
+    {
+        UiLayoutSpec layout = gts::ui::fillLayout();
+        layout.anchorMin    = {x, y};
+        layout.anchorMax    = {x + w, y + h};
+        return layout;
+    }
+
+    UiStateFlags visibleState(bool visible, bool enabled, bool interactable)
+    {
+        UiStateFlags state;
+        state.visible      = visible;
+        state.enabled      = enabled;
+        state.interactable = interactable;
+        return state;
+    }
+
+    void setRectPayload(UiSystem& ui, UiSurfaceId surface, UiHandle handle, UiColor color)
+    {
+        if (handle != UI_INVALID_HANDLE)
+            ui.setPayload(surface, handle, UiRectData{color});
+    }
+
+    void setPanelPayload(UiSystem&   ui,
+                         UiSurfaceId surface,
+                         UiHandle    handle,
+                         UiColor     fill,
+                         UiColor     border,
+                         float       borderThickness,
+                         UiColor     shadow,
+                         UiVec2      shadowOffset,
+                         float       cornerRadius,
+                         float       shadowBlur)
+    {
+        if (handle == UI_INVALID_HANDLE)
+            return;
+
+        UiRectData data;
+        data.color           = fill;
+        data.borderColor     = border;
+        data.borderThickness = borderThickness;
+        data.shadowColor     = shadow;
+        data.shadowOffset    = shadowOffset;
+        data.cornerRadius    = cornerRadius;
+        data.shadowBlur      = shadowBlur;
+        ui.setPayload(surface, handle, data);
+    }
+
+    void setSurfacePayload(UiSystem& ui, UiSurfaceId surface, UiHandle handle, SurfaceRole role)
+    {
+
+        SurfaceStyle style;
+        switch (role)
+        {
+        case SurfaceRole::Pane:
+            style.fill         = ToolTheme::paneBackground;
+            style.border       = ToolTheme::border;
+            style.shadow       = ToolTheme::shadow;
+            style.shadowOffset = {0.0f, ToolTheme::panelShadowOffset};
+            style.shadowBlur   = DefaultEditorTheme.shadow.blur;
+            style.cornerRadius = ToolTheme::panelRadius;
+            break;
+        case SurfaceRole::Raised:
+            style.fill         = DefaultEditorTheme.colors.panelSurfaceRaised;
+            style.border       = ToolTheme::border;
+            style.shadow       = ToolTheme::shadow;
+            style.shadowOffset = {0.0f, ToolTheme::panelShadowOffset};
+            style.shadowBlur   = DefaultEditorTheme.shadow.blur * 0.70f;
+            style.cornerRadius = ToolTheme::panelRadius;
+            break;
+        case SurfaceRole::Inset:
+            style.fill         = ToolTheme::panelInset;
+            style.border       = ToolTheme::borderSubtle;
+            style.cornerRadius = ToolTheme::radiusMedium;
+            break;
+        case SurfaceRole::ToolbarGroup:
+            style.fill         = ToolTheme::toolbarGroupBackground;
+            style.border       = ToolTheme::borderSubtle;
+            style.shadow       = {0.0f, 0.0f, 0.0f, 0.220f};
+            style.shadowOffset = {0.0f, ToolTheme::panelShadowOffset * 0.45f};
+            style.shadowBlur   = DefaultEditorTheme.shadow.blur * 0.35f;
+            style.cornerRadius = ToolTheme::radiusMedium;
+            break;
+        case SurfaceRole::Overlay:
+            style.fill         = ToolTheme::viewportOverlay;
+            style.border       = ToolTheme::border;
+            style.shadow       = {0.0f, 0.0f, 0.0f, 0.320f};
+            style.shadowOffset = {0.0f, ToolTheme::panelShadowOffset * 0.55f};
+            style.shadowBlur   = DefaultEditorTheme.shadow.blur * 0.45f;
+            style.cornerRadius = ToolTheme::overlayRadius;
+            break;
+        case SurfaceRole::Control:
+            style.fill         = ToolTheme::button;
+            style.border       = ToolTheme::borderSubtle;
+            style.cornerRadius = ToolTheme::controlRadius;
+            break;
+        case SurfaceRole::ActiveControl:
+            style.fill         = ToolTheme::buttonActive;
+            style.border       = ToolTheme::accent;
+            style.cornerRadius = ToolTheme::controlRadius;
+            break;
+        case SurfaceRole::SelectedRow:
+            style.fill         = ToolTheme::rowSelected;
+            style.border       = ToolTheme::accent;
+            style.cornerRadius = ToolTheme::rowRadius;
+            break;
+        case SurfaceRole::SectionHeader:
+            style.fill         = ToolTheme::sectionHeader;
+            style.border       = ToolTheme::borderSubtle;
+            style.cornerRadius = ToolTheme::radiusSmall;
+            break;
+        case SurfaceRole::Chrome:
+            style.fill         = ToolTheme::barBackground;
+            style.border       = ToolTheme::borderSubtle;
+            style.cornerRadius = 0.0f;
+            break;
+        }
+
+        setPanelPayload(ui,
+                        surface,
+                        handle,
+                        style.fill,
+                        style.border,
+                        style.borderThickness,
+                        style.shadow,
+                        style.shadowOffset,
+                        style.cornerRadius,
+                        style.shadowBlur);
+    }
+
+    void setTextColor(UiSystem& ui, UiSurfaceId surface, UiHandle handle, UiColor color)
+    {
+        if (handle == UI_INVALID_HANDLE)
+            return;
+
+        const UiNode* node = ui.findNode(surface, handle);
+        if (node == nullptr || node->type != UiNodeType::Text)
+            return;
+
+        UiTextData text = std::get<UiTextData>(node->payload);
+        text.color      = color;
+        ui.setPayload(surface, handle, text);
+    }
+} // namespace gts::tools::toolui

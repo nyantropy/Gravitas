@@ -101,30 +101,30 @@ namespace gts::tools
 
     struct EditorColors
     {
-        UiColor windowBackground    = {0.007f, 0.009f, 0.012f, 1.000f};
-        UiColor workspaceBackground = {0.014f, 0.018f, 0.024f, 1.000f};
-        UiColor viewportBackground  = {0.010f, 0.014f, 0.020f, 1.000f};
-        UiColor menuBarBackground   = {0.011f, 0.014f, 0.018f, 0.998f};
-        UiColor toolbarBackground   = {0.023f, 0.029f, 0.037f, 0.996f};
-        UiColor statusBarBackground = {0.011f, 0.014f, 0.018f, 0.998f};
-        UiColor sidebarBackground   = {0.024f, 0.031f, 0.041f, 1.000f};
-        UiColor panelBackground     = {0.033f, 0.041f, 0.052f, 0.988f};
-        UiColor panelSurface        = {0.045f, 0.055f, 0.068f, 0.992f};
-        UiColor panelSurfaceRaised  = {0.062f, 0.074f, 0.090f, 0.998f};
-        UiColor panelInset          = {0.014f, 0.019f, 0.027f, 0.998f};
-        UiColor cardBackground      = {0.047f, 0.057f, 0.071f, 0.992f};
-        UiColor groupBackground     = {0.030f, 0.038f, 0.049f, 0.970f};
-        UiColor overlay             = {0.010f, 0.013f, 0.019f, 0.900f};
-        UiColor toolbarGroupBackground = {0.036f, 0.045f, 0.057f, 0.960f};
+        UiColor windowBackground          = {0.007f, 0.009f, 0.012f, 1.000f};
+        UiColor workspaceBackground       = {0.014f, 0.018f, 0.024f, 1.000f};
+        UiColor viewportBackground        = {0.010f, 0.014f, 0.020f, 1.000f};
+        UiColor menuBarBackground         = {0.011f, 0.014f, 0.018f, 0.998f};
+        UiColor toolbarBackground         = {0.023f, 0.029f, 0.037f, 0.996f};
+        UiColor statusBarBackground       = {0.011f, 0.014f, 0.018f, 0.998f};
+        UiColor sidebarBackground         = {0.024f, 0.031f, 0.041f, 1.000f};
+        UiColor panelBackground           = {0.033f, 0.041f, 0.052f, 0.988f};
+        UiColor panelSurface              = {0.045f, 0.055f, 0.068f, 0.992f};
+        UiColor panelSurfaceRaised        = {0.062f, 0.074f, 0.090f, 0.998f};
+        UiColor panelInset                = {0.014f, 0.019f, 0.027f, 0.998f};
+        UiColor cardBackground            = {0.047f, 0.057f, 0.071f, 0.992f};
+        UiColor groupBackground           = {0.030f, 0.038f, 0.049f, 0.970f};
+        UiColor overlay                   = {0.010f, 0.013f, 0.019f, 0.900f};
+        UiColor toolbarGroupBackground    = {0.036f, 0.045f, 0.057f, 0.960f};
         UiColor viewportOverlayBackground = {0.018f, 0.023f, 0.031f, 0.860f};
 
-        UiColor headerBackground      = {0.038f, 0.047f, 0.058f, 0.998f};
-        UiColor headerActive          = {0.056f, 0.069f, 0.085f, 1.000f};
-        UiColor footerBackground      = statusBarBackground;
-        UiColor separator             = {0.130f, 0.158f, 0.190f, 0.650f};
-        UiColor border                = {0.230f, 0.270f, 0.320f, 0.820f};
-        UiColor borderSubtle          = {0.130f, 0.158f, 0.190f, 0.680f};
-        UiColor highlight             = {0.640f, 0.760f, 0.880f, 0.145f};
+        UiColor headerBackground = {0.038f, 0.047f, 0.058f, 0.998f};
+        UiColor headerActive     = {0.056f, 0.069f, 0.085f, 1.000f};
+        UiColor footerBackground = statusBarBackground;
+        UiColor separator        = {0.130f, 0.158f, 0.190f, 0.650f};
+        UiColor border           = {0.230f, 0.270f, 0.320f, 0.820f};
+        UiColor borderSubtle     = {0.130f, 0.158f, 0.190f, 0.680f};
+        UiColor highlight        = {0.640f, 0.760f, 0.880f, 0.145f};
 
         UiColor button          = {0.040f, 0.050f, 0.063f, 0.985f};
         UiColor buttonSecondary = {0.030f, 0.038f, 0.048f, 0.930f};
@@ -145,23 +145,23 @@ namespace gts::tools
         UiColor sectionHeader      = {0.030f, 0.038f, 0.049f, 1.000f};
         UiColor sectionHeaderHover = {0.050f, 0.062f, 0.077f, 1.000f};
 
-        UiColor focus         = {0.260f, 0.610f, 0.880f, 1.000f};
-        UiColor selection     = {0.040f, 0.180f, 0.285f, 1.000f};
-        UiColor selectionSoft = {0.035f, 0.120f, 0.185f, 0.860f};
-        UiColor rowBackground = {0.028f, 0.035f, 0.045f, 0.985f};
-        UiColor rowHover      = {0.055f, 0.068f, 0.084f, 1.000f};
-        UiColor rowSelected   = {0.052f, 0.195f, 0.310f, 1.000f};
-        UiColor rowAccent     = {0.230f, 0.590f, 0.880f, 1.000f};
+        UiColor focus                  = {0.260f, 0.610f, 0.880f, 1.000f};
+        UiColor selection              = {0.040f, 0.180f, 0.285f, 1.000f};
+        UiColor selectionSoft          = {0.035f, 0.120f, 0.185f, 0.860f};
+        UiColor rowBackground          = {0.028f, 0.035f, 0.045f, 0.985f};
+        UiColor rowHover               = {0.055f, 0.068f, 0.084f, 1.000f};
+        UiColor rowSelected            = {0.052f, 0.195f, 0.310f, 1.000f};
+        UiColor rowAccent              = {0.230f, 0.590f, 0.880f, 1.000f};
         UiColor inspectorRowBackground = {0.027f, 0.034f, 0.044f, 0.980f};
-        UiColor hover         = {0.068f, 0.082f, 0.100f, 1.000f};
-        UiColor pressed       = {0.095f, 0.116f, 0.140f, 1.000f};
-        UiColor accent        = {0.230f, 0.590f, 0.880f, 1.000f};
-        UiColor accentSoft    = {0.095f, 0.230f, 0.335f, 1.000f};
-        UiColor accentMuted   = {0.125f, 0.220f, 0.290f, 1.000f};
-        UiColor primaryAccent = accent;
+        UiColor hover                  = {0.068f, 0.082f, 0.100f, 1.000f};
+        UiColor pressed                = {0.095f, 0.116f, 0.140f, 1.000f};
+        UiColor accent                 = {0.230f, 0.590f, 0.880f, 1.000f};
+        UiColor accentSoft             = {0.095f, 0.230f, 0.335f, 1.000f};
+        UiColor accentMuted            = {0.125f, 0.220f, 0.290f, 1.000f};
+        UiColor primaryAccent          = accent;
 
-        UiColor text         = {0.910f, 0.930f, 0.955f, 1.000f};
-        UiColor textPrimary  = text;
+        UiColor text          = {0.910f, 0.930f, 0.955f, 1.000f};
+        UiColor textPrimary   = text;
         UiColor textSecondary = {0.620f, 0.675f, 0.735f, 1.000f};
         UiColor mutedText     = textSecondary;
         UiColor textDisabled  = {0.350f, 0.395f, 0.450f, 1.000f};
@@ -174,16 +174,16 @@ namespace gts::tools
         UiColor warning = {0.890f, 0.645f, 0.210f, 1.000f};
         UiColor error   = {0.900f, 0.245f, 0.265f, 1.000f};
 
-        UiColor graphBackground   = {0.034f, 0.041f, 0.050f, 1.000f};
-        UiColor graphGridMajor    = {0.190f, 0.230f, 0.270f, 0.240f};
-        UiColor graphGridMinor    = {0.165f, 0.195f, 0.230f, 0.120f};
-        UiColor timelineTrack     = {0.044f, 0.052f, 0.061f, 1.000f};
-        UiColor timelineRuler     = {0.060f, 0.072f, 0.084f, 1.000f};
-        UiColor curveBlue         = {0.235f, 0.565f, 0.880f, 1.000f};
-        UiColor curveRed          = {0.900f, 0.235f, 0.240f, 1.000f};
-        UiColor curveGreen        = {0.260f, 0.720f, 0.380f, 1.000f};
-        UiColor curveYellow       = {0.910f, 0.690f, 0.150f, 1.000f};
-        UiColor curveViolet       = {0.650f, 0.500f, 0.840f, 1.000f};
+        UiColor graphBackground = {0.034f, 0.041f, 0.050f, 1.000f};
+        UiColor graphGridMajor  = {0.190f, 0.230f, 0.270f, 0.240f};
+        UiColor graphGridMinor  = {0.165f, 0.195f, 0.230f, 0.120f};
+        UiColor timelineTrack   = {0.044f, 0.052f, 0.061f, 1.000f};
+        UiColor timelineRuler   = {0.060f, 0.072f, 0.084f, 1.000f};
+        UiColor curveBlue       = {0.235f, 0.565f, 0.880f, 1.000f};
+        UiColor curveRed        = {0.900f, 0.235f, 0.240f, 1.000f};
+        UiColor curveGreen      = {0.260f, 0.720f, 0.380f, 1.000f};
+        UiColor curveYellow     = {0.910f, 0.690f, 0.150f, 1.000f};
+        UiColor curveViolet     = {0.650f, 0.500f, 0.840f, 1.000f};
 
         UiColor axisX           = curveRed;
         UiColor axisY           = curveGreen;

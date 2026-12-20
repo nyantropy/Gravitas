@@ -1,0 +1,161 @@
+#include "EngineToolShellSystem.h"
+#include "ParticleEffectRegistry.h"
+#include "RenderingControllerContext.h"
+#include "UiControllerContext.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <filesystem>
+#include <limits>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+#include "AssetBrowserSession.h"
+#include "ECSControllerSystem.h"
+#include "ECSWorld.h"
+#include "EditorPreviewRenderData.h"
+#include "EngineToolInputCaptureSystem.h"
+#include "EngineToolPreviewCoordinator.h"
+#include "IResourceProvider.h"
+#include "EngineToolShellComposition.h"
+#include "EngineToolStateComponent.h"
+#include "EngineToolWorkspaceComponent.h"
+#include "GraphicsConstants.h"
+#include "GtsPaths.h"
+#include "InputBindingRegistry.h"
+#include "ParticleEditorSession.h"
+#include "ParticleEffectAsset.h"
+#include "ParticleEmitterComponent.h"
+#include "ParticleModuleAuthoring.h"
+#include "RegisteredSceneInfo.h"
+#include "TimeContext.h"
+#include "ToolLaunchPreset.h"
+#include "ToolStringUtils.h"
+#include "UiSystem.h"
+
+namespace gts::tools
+{
+    void EngineToolShellSystem::processCommands(const EcsControllerContext& ctx,
+                                                EngineToolStateComponent&   state,
+                                                EngineToolShellComposition& shell)
+    {
+        for (const ToolCommand& command : shell.consumeCommands())
+        {
+            switch (command.type)
+            {
+            case ToolCommandType::SetWorkspace:
+                activeWorkspace = command.workspace;
+                state.status    = workspaceStatus(activeWorkspace);
+                break;
+
+            case ToolCommandType::LoadScene:
+            {
+                const std::string activeScene = ctx.activeSceneName == nullptr ? "" : *ctx.activeSceneName;
+                if (command.value.empty() || command.value == activeScene)
+                    state.status = "SCENE ACTIVE";
+                else if (ctx.engineCommands == nullptr)
+                    state.status = "NO SCENE COMMANDS";
+                else
+                {
+                    ctx.engineCommands->requestChangeScene(command.value);
+                    state.status = "LOADING " + command.value;
+                }
+            }
+            break;
+
+            case ToolCommandType::ScenePagePrevious:
+                sceneOffset = sceneOffset < ScenePageSize ? 0 : sceneOffset - ScenePageSize;
+                break;
+
+            case ToolCommandType::ScenePageNext:
+                sceneOffset += ScenePageSize;
+                break;
+
+            case ToolCommandType::OpenParticleEffect:
+                if (particleSession.open(command.value, state.status, true, false))
+                {
+                    activeWorkspace = ToolWorkspace::Particles;
+                    previewCoordinator.resetParticlePreview();
+                }
+                break;
+
+            case ToolCommandType::EffectPagePrevious:
+                effectOffset = effectOffset < EffectPageSize ? 0 : effectOffset - EffectPageSize;
+                break;
+
+            case ToolCommandType::EffectPageNext:
+                effectOffset += EffectPageSize;
+                break;
+
+            case ToolCommandType::SelectAsset:
+                assetSession.select(command.value);
+                activeWorkspace = ToolWorkspace::Assets;
+                previewCoordinator.resetAssetPreviewTexture();
+                if (const AssetBrowserEntry* asset = assetSession.selected())
+                {
+                    state.status = asset->valid ? "SELECTED " + assetDisplayName(*asset) : "ASSET MANIFEST INVALID";
+                }
+                break;
+
+            case ToolCommandType::AssetPagePrevious:
+                assetOffset = assetOffset < AssetPageSize ? 0 : assetOffset - AssetPageSize;
+                break;
+
+            case ToolCommandType::AssetPageNext:
+                assetOffset += AssetPageSize;
+                break;
+
+            case ToolCommandType::SaveParticleEffect:
+                particleSession.save(state.status);
+                break;
+
+            case ToolCommandType::ReloadParticleEffect:
+                if (particleSession.reload(state.status))
+                    previewCoordinator.resetParticlePreview();
+                break;
+
+            case ToolCommandType::ToggleParticlePlayback:
+                particleSession.togglePlayback(state.status);
+                break;
+
+            case ToolCommandType::RestartParticlePreview:
+                previewCoordinator.resetParticlePreview();
+                state.status = "PARTICLE PREVIEW RESTARTED";
+                break;
+
+            case ToolCommandType::SelectEmitter:
+                particleSession.selectEmitter(command.index);
+                break;
+
+            case ToolCommandType::SelectModule:
+                particleSession.selectModule(command.index);
+                break;
+
+            case ToolCommandType::EditProperty:
+                if (applyPropertyEdit(command, state.status))
+                    previewCoordinator.resetParticlePreview();
+                break;
+            }
+        }
+    }
+
+    bool EngineToolShellSystem::applyPropertyEdit(const ToolCommand& command, std::string& status)
+    {
+        if (command.value == PropertyEmitterEnabled)
+            return particleSession.setSelectedEmitterEnabled(command.boolValue, status);
+        if (command.value == PropertyEmitterMaxParticles)
+            return particleSession.setSelectedEmitterMaxParticles(command.uintValue, status);
+        if (command.value == PropertyEmitterEmissionRate)
+            return particleSession.setSelectedEmitterEmissionRate(command.floatValue, status);
+        if (command.value == PropertyEmitterLifetimeMin)
+            return particleSession.setSelectedEmitterLifetimeMin(command.floatValue, status);
+        if (command.value == PropertyEmitterLifetimeMax)
+            return particleSession.setSelectedEmitterLifetimeMax(command.floatValue, status);
+        if (command.value == PropertyModuleEnabled)
+            return particleSession.setSelectedModuleEnabled(command.boolValue, status);
+
+        status = "UNKNOWN PROPERTY";
+        return false;
+    }
+} // namespace gts::tools

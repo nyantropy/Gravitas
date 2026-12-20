@@ -2,7 +2,7 @@
 #include "AssetBrowserSession.h"
 #include "AssetPreviewWorld.h"
 #include "ParticleEditorSession.h"
-#include "ParticlePreviewWorld.hpp"
+#include "ParticlePreviewWorld.h"
 #include "ECSWorld.h"
 #include "EcsControllerContext.h"
 #include "EditorPreviewRenderData.h"

@@ -1412,13 +1412,29 @@ state capture and viewport publication in order. Update retains shell, camera,
 gizmo, debug-draw authoring, picker, selection highlight and debug-draw realization
 order, with command flush/timing after each controller.
 
-Asset and particle previews share publication, viewport sizing and the prior
-renderer-provided texture identity. Their worlds remain independently owned;
+Camera control, input capture, picking, gizmos, debug drawing, particle editing and
+retained tool panes use private paired headers/sources. The shell's lifecycle,
+commands, view construction and property rules have separate implementation files.
+Only template widget implementations and compile-time theme values remain in
+headers. Workspace pane roles are direct value transformations; applications do
+not import layouts or pane implementations. Selection observations borrow a const
+world. Retained property rows own their accepted descriptors for subsequent events;
+the shell composition borrows its owner's font until it is destroyed.
+
+Asset and particle previews share camera-system installation, grid-line geometry,
+publication, viewport sizing and the prior renderer-provided texture identity.
+Their worlds remain independently owned;
 services are borrowed and must outlive installed preview worlds. Shutdown clears
 preview worlds before rendering teardown. Asset framing and placement share the
 same scaled bounds while preserving grounding, orbit defaults, grid/material rules
 and signature-based refresh behavior. Resource, entity and UI identities remain
 local to their owning world/session.
+
+Tool visibility edges remain latched per frame; camera takeover/restoration and
+viewport input gating retain their ordering. Particle changes pass through named
+session operations. Saving recompiles an owned copy, clears external effect
+references and publishes the saved copy only after a successful write. Existing
+dirty-file protection, reload and playback policies remain unchanged.
 
 In a DungeonCrawler checkout, from its `build/src/`:
 
