@@ -33,8 +33,4 @@ target_include_directories(gravitas_ui PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}"
     PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/internal")
 target_link_libraries(gravitas_ui PUBLIC gravitas_core gravitas_rendering_contracts)
 
-if(MSVC)
-    target_compile_options(gravitas_ui PRIVATE /W4 /WX- /utf-8)
-else()
-    target_compile_options(gravitas_ui PRIVATE -Wall -Wextra -Wno-unused-parameter)
-endif()
+gravitas_enable_warnings(gravitas_ui)

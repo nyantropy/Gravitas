@@ -15,11 +15,7 @@ target_link_libraries(gravitas_command_consumer PUBLIC gravitas_core)
 
 target_compile_features(gravitas_core PUBLIC cxx_std_20)
 
-if(MSVC)
-    target_compile_options(gravitas_core PRIVATE /W4 /WX- /utf-8)
-else()
-    target_compile_options(gravitas_core PRIVATE -Wall -Wextra -Wno-unused-parameter)
-endif()
+gravitas_enable_warnings(gravitas_core)
 
 # GRAVITAS_ENGINE_ROOT / RESOURCES macros (used by EnginePaths.h)
 target_compile_definitions(gravitas_core PUBLIC

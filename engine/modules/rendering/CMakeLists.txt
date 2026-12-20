@@ -60,11 +60,7 @@ add_library(gravitas_rendering STATIC ${RENDERING_SOURCES})
 
 target_compile_features(gravitas_rendering PUBLIC cxx_std_20)
 
-if(MSVC)
-    target_compile_options(gravitas_rendering PRIVATE /W4 /WX- /utf-8)
-else()
-    target_compile_options(gravitas_rendering PRIVATE -Wall -Wextra -Wno-unused-parameter)
-endif()
+gravitas_enable_warnings(gravitas_rendering)
 
 target_include_directories(gravitas_rendering PUBLIC
 

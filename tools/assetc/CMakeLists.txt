@@ -1,5 +1,6 @@
 add_executable(assetc
     assetc.cpp
+    AssetCompilerUsage.cpp
 )
 
 target_compile_features(assetc PRIVATE cxx_std_20)

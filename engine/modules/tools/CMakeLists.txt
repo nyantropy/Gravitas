@@ -9,11 +9,7 @@ add_library(gravitas_tools STATIC ${TOOLS_SOURCES})
 
 target_compile_features(gravitas_tools PUBLIC cxx_std_20)
 
-if(MSVC)
-    target_compile_options(gravitas_tools PRIVATE /W4 /WX- /utf-8)
-else()
-    target_compile_options(gravitas_tools PRIVATE -Wall -Wextra -Wno-unused-parameter)
-endif()
+gravitas_enable_warnings(gravitas_tools)
 
 # Tool control is engine-private; consumers use the separate contracts target.
 add_library(gravitas_tools_runtime_access INTERFACE)

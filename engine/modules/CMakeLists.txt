@@ -36,6 +36,7 @@ endif()
 
 # ── gravitas_modules — INTERFACE aggregator for ECS feature modules ────────────
 # Lightweight ECS modules are header-only; compiled feature modules are linked below.
+# Ordinary implementations now compile in their owning targets; this target only aggregates usage requirements.
 add_library(gravitas_modules INTERFACE)
 
 target_compile_features(gravitas_modules INTERFACE cxx_std_20)

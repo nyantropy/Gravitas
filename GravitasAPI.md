@@ -132,6 +132,20 @@ requires rendering, Vulkan, tools, debug draw and physics targets. Disabling one
 omits the full facade; use available leaf capabilities for a reduced/CPU-only
 program. Hiding tools at runtime does not remove their build dependency.
 
+The engine preserves a host's generator and multi-config configuration list.
+`./build_linux.sh [--clean] [assetc]` configures Release only for a new
+`build_release/` tree; otherwise it builds that tree's existing configuration.
+`--clean` cleans build products before rebuilding without deleting the cache.
+The script builds engine targets in place; retired sample executables are not
+copied to the source root. The legacy GPU benchmark runner reports retirement
+and exits unsuccessfully without creating output or running workloads.
+
+`compile_shaders` and `shaders/compile.sh [output-directory]` share the twelve
+shader commands in `cmake/CompileShaders.cmake`. The shell entry point works from
+any working directory. Both use `glslc`, default to output under `shaders/`, and
+stop on the first compiler failure. Supply a disposable directory to the shell
+entry point when checking compilation without replacing shipped binaries.
+
 Platform ownership, raw-input event wiring and the fixed-step accumulator are
 private paired implementations under `engine/runtime/platform/` and `loop/`.
 The facade's private owner separates scene/module lifecycle from frame execution;
@@ -1338,6 +1352,13 @@ and data. Color space follows role; font/data/normal channels are linear, ordina
 color/UI/particle textures are sRGB. Cooked/requested color-space mismatches reject
 rather than reinterpret pixels. Full mip generation is the default; exact UI/font
 images can request a single mip.
+
+`GTS_BUILD_ASSETC` controls whether the executable is built when model-cooking
+capabilities are available. The CLI keeps option parsing and model/image dispatch
+at its entry point. Invalid commands/options print usage and return 1; cooking
+diagnostics go to standard error, output records to standard output, and success
+returns 0. Existing option ordering and importer/extension selection remain
+unchanged. The tool does not depend on the complete runtime or a graphics backend.
 
 Development loading permits source fallback where supported and reports its path.
 `GTS_RUNTIME_ASSET_POLICY=strict`, shipping policy or disabled source fallback

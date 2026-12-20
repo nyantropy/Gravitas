@@ -23,11 +23,7 @@ add_library(gravitas_vulkan_backend STATIC ${VULKAN_BACKEND_SOURCES})
 
 target_compile_features(gravitas_vulkan_backend PUBLIC cxx_std_20)
 
-if(MSVC)
-    target_compile_options(gravitas_vulkan_backend PRIVATE /W4 /WX- /utf-8)
-else()
-    target_compile_options(gravitas_vulkan_backend PRIVATE -Wall -Wextra -Wno-unused-parameter)
-endif()
+gravitas_enable_warnings(gravitas_vulkan_backend)
 
 target_include_directories(gravitas_vulkan_backend PRIVATE
     # Backend context shared by Vulkan implementation objects

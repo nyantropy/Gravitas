@@ -24,6 +24,8 @@ if(NOT DEFINED GTS_ENGINE_ROOT)
     get_filename_component(GTS_ENGINE_ROOT "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 endif()
 
+include("${GTS_ENGINE_ROOT}/cmake/GravitasCompilerWarnings.cmake")
+
 # Core must be processed first — modules and rendering depend on gravitas_core.
 add_subdirectory(core)
 add_subdirectory(modules)

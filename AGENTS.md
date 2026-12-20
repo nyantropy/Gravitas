@@ -147,6 +147,11 @@ cmake --build build_release --parallel
 
 Do not replace an existing build tree's generator/configuration. Validate engine
 code/build changes through the standalone build and a real consuming application.
+`./build_linux.sh` builds the existing `build_release/` tree, configuring Release
+only when no cache exists. Its optional `assetc` argument selects that target;
+`--clean` uses CMake's clean-first build while preserving the cache. It does not
+copy retired scene applications. `run_gpu_rendering_benchmarks.sh` is a retirement
+stub and must not recreate or run benchmark workloads.
 Exercise affected lifecycle, input, rendering and asset paths with repeatable inputs;
 inspect screenshots for visible changes. Keep genuine capability dependency
 conditions (for example tools requiring physics/rendering) in CMake. Reduced builds
@@ -172,3 +177,9 @@ reports, logs, experiments, captures and disposable checks under ignored `build*
 directories or `screenshots/`. Bytecode caches remain ignored for vendor/local
 use; never blanket-ignore `.py` or `.json` source extensions. Do not recreate
 retired audit scripts, test/benchmark harnesses or process-history documents.
+
+Shader commands live in `cmake/CompileShaders.cmake`, shared by `compile_shaders`
+and `shaders/compile.sh [output-directory]`. The default output is `shaders/`;
+use a disposable output directory when verifying compilation. Both routes stop
+on compiler failure. Shared warning options live in `GravitasCompilerWarnings.cmake`;
+keep feature requirements and PUBLIC/PRIVATE target dependencies at their owners.

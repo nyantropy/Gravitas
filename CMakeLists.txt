@@ -5,12 +5,11 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE RelWithDebInfo CACHE STRING "Build type" FORCE)
 endif()
 
-set(CMAKE_CONFIGURATION_TYPES "Debug;Release")
 set(GTS_ENGINE_ROOT "${CMAKE_CURRENT_LIST_DIR}")
 option(GTS_BUILD_ASSETC "Build the Gravitas command-line asset cooker" ON)
 
 add_subdirectory(engine)
-if(GTS_BUILD_ASSETC AND TARGET gravitas_asset_cooking AND EXISTS "${CMAKE_CURRENT_LIST_DIR}/tools/assetc/CMakeLists.txt")
+if(GTS_BUILD_ASSETC AND TARGET gravitas_model_cooking)
     add_subdirectory(tools/assetc)
 endif()
 
@@ -23,20 +22,10 @@ find_program(GLSLC glslc
 )
 
 if(GLSLC)
-    set(SHADER_DIR "${GTS_ENGINE_ROOT}/shaders")
     add_custom_target(compile_shaders
-        COMMAND ${GLSLC} "${SHADER_DIR}/fragmentshader.frag" -o "${SHADER_DIR}/frag.spv"
-        COMMAND ${GLSLC} "${SHADER_DIR}/fragmentshader_pbr.frag" -o "${SHADER_DIR}/frag_pbr.spv"
-        COMMAND ${GLSLC} "${SHADER_DIR}/vertexshader.vert"  -o "${SHADER_DIR}/vert.spv"
-        COMMAND ${GLSLC} "${SHADER_DIR}/skinned_vertexshader.vert" -o "${SHADER_DIR}/skinned_vert.spv"
-        COMMAND ${GLSLC} "${SHADER_DIR}/particle_frag.frag" -o "${SHADER_DIR}/particle_frag.spv"
-        COMMAND ${GLSLC} "${SHADER_DIR}/particle_vert.vert" -o "${SHADER_DIR}/particle_vert.spv"
-        COMMAND ${GLSLC} "${SHADER_DIR}/particle_mesh_frag.frag" -o "${SHADER_DIR}/particle_mesh_frag.spv"
-        COMMAND ${GLSLC} "${SHADER_DIR}/particle_mesh_vert.vert" -o "${SHADER_DIR}/particle_mesh_vert.spv"
-        COMMAND ${GLSLC} "${SHADER_DIR}/ui_frag.frag"       -o "${SHADER_DIR}/ui_frag.spv"
-        COMMAND ${GLSLC} "${SHADER_DIR}/ui_vert.vert"       -o "${SHADER_DIR}/ui_vert.spv"
-        COMMAND ${GLSLC} "${SHADER_DIR}/upscale_frag.frag"  -o "${SHADER_DIR}/upscale_frag.spv"
-        COMMAND ${GLSLC} "${SHADER_DIR}/upscale_vert.vert"  -o "${SHADER_DIR}/upscale_vert.spv"
+        COMMAND "${CMAKE_COMMAND}"
+            "-DGLSLC=${GLSLC}"
+            -P "${GTS_ENGINE_ROOT}/cmake/CompileShaders.cmake"
         COMMENT "Compiling GLSL shaders to SPIR-V"
         VERBATIM
     )

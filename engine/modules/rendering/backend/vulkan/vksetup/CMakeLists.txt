@@ -13,11 +13,7 @@ add_library(gravitas_vulkan_setup STATIC ${VULKAN_SETUP_SOURCES})
 
 target_compile_features(gravitas_vulkan_setup PUBLIC cxx_std_20)
 
-if(MSVC)
-    target_compile_options(gravitas_vulkan_setup PRIVATE /W4 /WX- /utf-8)
-else()
-    target_compile_options(gravitas_vulkan_setup PRIVATE -Wall -Wextra -Wno-unused-parameter)
-endif()
+gravitas_enable_warnings(gravitas_vulkan_setup)
 
 # Platform definitions
 if(WIN32)
