@@ -9,14 +9,15 @@ class GtsFrameGraph;
 // Override declareResources() to register read/write resource accesses and
 // data type dependencies.
 // Override record() to emit Vulkan commands.
+// Resource declarations now record image accesses; record() retrieves required frame data.
 //
 // Stages must not cache resource handles across frames — always query via
 // the graph in record() in case layouts or handles change.
 class GtsRenderStage
 {
-public:
-    explicit GtsRenderStage(std::string name) : stageName(std::move(name)) {}
-    virtual ~GtsRenderStage() = default;
+    public:
+    explicit GtsRenderStage(std::string name);
+    virtual ~GtsRenderStage();
 
     // Called once during GtsFrameGraph::compile().
     // Register resource reads/writes and data type requests here.
@@ -25,11 +26,10 @@ public:
     // Called every frame during GtsFrameGraph::execute().
     // Emit Vulkan draw/dispatch commands here.
     // Do NOT call vkBeginCommandBuffer / vkEndCommandBuffer — the graph owns those.
-    virtual void record(VkCommandBuffer cmd, GtsFrameGraph& graph,
-                        uint32_t imageIndex, uint32_t currentFrame) = 0;
+    virtual void record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint32_t imageIndex, uint32_t currentFrame) = 0;
 
-    const std::string& getName() const { return stageName; }
+    const std::string& getName() const;
 
-protected:
+    private:
     std::string stageName;
 };

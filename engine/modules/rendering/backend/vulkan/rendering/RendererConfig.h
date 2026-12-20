@@ -1,17 +1,15 @@
 #pragma once
 
-#include <vector>
-#include <string>
-#include <vulkan/vulkan.h>
+#include <cstdint>
 
 // config for a concrete Vulkan Renderer
-struct RendererConfig 
+struct RendererConfig
 {
-    bool headless = false;
-    bool internalScalingEnabled = false;
-    bool enableGpuTimestamps = false;
-    uint32_t renderWidth = 1;
-    uint32_t renderHeight = 1;
-    uint32_t maxScreenshotsPerRun = 64;
-    float minSecondsBetweenScreenshots = 0.25f;
+    bool     headless                     = false;
+    bool     internalScalingEnabled       = false;
+    bool     enableGpuTimestamps          = false;
+    uint32_t renderWidth                  = 1;
+    uint32_t renderHeight                 = 1;
+    uint32_t maxScreenshotsPerRun         = 64;
+    float    minSecondsBetweenScreenshots = 0.25f;
 };

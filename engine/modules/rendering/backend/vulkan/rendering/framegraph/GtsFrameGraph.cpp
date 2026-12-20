@@ -1,6 +1,11 @@
 #include "GtsFrameGraph.h"
+#include "VulkanTimestampManager.h"
+#include "VulkanBackendContext.h"
+#include "GtsRenderStage.h"
 
 #include <chrono>
+#include <algorithm>
+#include <cassert>
 #include <queue>
 #include <set>
 #include <unordered_map>
@@ -17,38 +22,18 @@ namespace
         return std::chrono::duration<float, std::milli>(end - start).count();
     }
 
-    void accumulateStageRecordCpu(GtsFrameGraphCpuMetrics& metrics,
-                                  const std::string&       stageName,
-                                  float                    durationMs)
-    {
-        if (stageName == "SceneRenderStage")
-            metrics.sceneRecordCpuMs += durationMs;
-        else if (stageName == "ParticleRenderStage")
-            metrics.particleRecordCpuMs += durationMs;
-        else if (stageName == "UiRenderStage")
-            metrics.uiRecordCpuMs += durationMs;
-        else if (stageName == "EditorPreviewSceneRenderStage")
-            metrics.editorPreviewSceneRecordCpuMs += durationMs;
-        else if (stageName == "EditorPreviewParticleRenderStage")
-            metrics.editorPreviewParticleRecordCpuMs += durationMs;
-        else if (stageName == "UpscaleRenderStage")
-            metrics.upscaleRecordCpuMs += durationMs;
-        else
-            metrics.otherRecordCpuMs += durationMs;
-    }
-}
+} // namespace
 
 // ── Resource registration ─────────────────────────────────────────────────
 
-GtsResourceHandle GtsFrameGraph::importResource(
-    const std::string& name,
-    VkImage            image,
-    VkImageView        imageView,
-    VkFormat           format,
-    VkExtent2D         extent,
-    VkImageUsageFlags  usage,
-    VkImageAspectFlags aspectMask,
-    VkImageLayout      initialLayout)
+GtsResourceHandle GtsFrameGraph::importResource(const std::string& name,
+                                                VkImage            image,
+                                                VkImageView        imageView,
+                                                VkFormat           format,
+                                                VkExtent2D         extent,
+                                                VkImageUsageFlags  usage,
+                                                VkImageAspectFlags aspectMask,
+                                                VkImageLayout      initialLayout)
 {
     GtsFrameGraphResource res{};
     res.name          = name;
@@ -68,11 +53,7 @@ GtsResourceHandle GtsFrameGraph::importResource(
 }
 
 GtsResourceHandle GtsFrameGraph::createTransientResource(
-    const std::string& name,
-    VkFormat           format,
-    VkExtent2D         extent,
-    VkImageUsageFlags  usage,
-    VkImageAspectFlags aspectMask)
+    const std::string& name, VkFormat format, VkExtent2D extent, VkImageUsageFlags usage, VkImageAspectFlags aspectMask)
 {
     GtsFrameGraphResource res{};
     res.name          = name;
@@ -107,18 +88,11 @@ GtsResourceHandle GtsFrameGraph::getSwapchainHandle(uint32_t imageIndex) const
     return swapchainHandles[imageIndex];
 }
 
-bool GtsFrameGraph::isSwapchainHandle(GtsResourceHandle handle) const
-{
-    for (auto h : swapchainHandles)
-        if (h == handle) return true;
-    return false;
-}
-
 GtsResourceHandle GtsFrameGraph::resolveHandle(GtsResourceHandle handle, uint32_t imageIndex) const
 {
-    if (isSwapchainHandle(handle))
-        return swapchainHandles[imageIndex];
-    return handle;
+    return std::find(swapchainHandles.begin(), swapchainHandles.end(), handle) != swapchainHandles.end()
+               ? getSwapchainHandle(imageIndex)
+               : handle;
 }
 
 // ── Stage registration ────────────────────────────────────────────────────
@@ -143,30 +117,30 @@ void GtsFrameGraph::clear()
 
 // ── Access declaration ────────────────────────────────────────────────────
 
-void GtsFrameGraph::declareRead(GtsRenderStage*      stage,
-                                 GtsResourceHandle    handle,
-                                 VkPipelineStageFlags stageMask,
-                                 VkAccessFlags        accessMask,
-                                 VkImageLayout        expectedLayout)
+void GtsFrameGraph::declareRead(GtsRenderStage&      stage,
+                                GtsResourceHandle    handle,
+                                VkPipelineStageFlags stageMask,
+                                VkAccessFlags        accessMask,
+                                VkImageLayout        expectedLayout)
 {
     StageAccess acc{};
-    acc.stage    = stage;
+    acc.stage    = &stage;
     acc.resource = handle;
-    acc.access   = { stageMask, accessMask, expectedLayout };
+    acc.access   = {stageMask, accessMask, expectedLayout};
     acc.isWrite  = false;
     accesses.push_back(acc);
 }
 
-void GtsFrameGraph::declareWrite(GtsRenderStage*      stage,
-                                  GtsResourceHandle    handle,
-                                  VkPipelineStageFlags stageMask,
-                                  VkAccessFlags        accessMask,
-                                  VkImageLayout        requiredLayout)
+void GtsFrameGraph::declareWrite(GtsRenderStage&      stage,
+                                 GtsResourceHandle    handle,
+                                 VkPipelineStageFlags stageMask,
+                                 VkAccessFlags        accessMask,
+                                 VkImageLayout        requiredLayout)
 {
     StageAccess acc{};
-    acc.stage    = stage;
+    acc.stage    = &stage;
     acc.resource = handle;
-    acc.access   = { stageMask, accessMask, requiredLayout };
+    acc.access   = {stageMask, accessMask, requiredLayout};
     acc.isWrite  = true;
     accesses.push_back(acc);
 }
@@ -175,18 +149,18 @@ void GtsFrameGraph::declareWrite(GtsRenderStage*      stage,
 
 const GtsFrameGraphResource& GtsFrameGraph::getResource(GtsResourceHandle handle) const
 {
-    return resources[handle];
-}
-
-GtsFrameGraphResource& GtsFrameGraph::getResource(GtsResourceHandle handle)
-{
-    return resources[handle];
+    return resources.at(handle);
 }
 
 // ── Compile ───────────────────────────────────────────────────────────────
 
 void GtsFrameGraph::compile()
 {
+    if (compiled)
+        throw std::logic_error("GtsFrameGraph: clear before compiling again");
+    accesses.clear();
+    compiledOrder.clear();
+    barriers.clear();
     // 1. Call declareResources on all stages.
     for (auto& stage : stages)
         stage->declareResources(*this);
@@ -212,8 +186,8 @@ void GtsFrameGraph::compile()
     }
 
     // Build adjacency: writer → reader dependency.
-    std::vector<std::vector<uint32_t>> adj(n);
-    std::vector<uint32_t> inDegree(n, 0);
+    std::vector<std::vector<uint32_t>>      adj(n);
+    std::vector<uint32_t>                   inDegree(n, 0);
     std::set<std::pair<uint32_t, uint32_t>> edgeSet;
 
     for (auto& [res, writers] : writersByResource)
@@ -225,7 +199,10 @@ void GtsFrameGraph::compile()
             for (uint32_t w : writers)
                 for (uint32_t r : rIt->second)
                     if (w != r && edgeSet.insert({w, r}).second)
-                    { adj[w].push_back(r); inDegree[r]++; }
+                    {
+                        adj[w].push_back(r);
+                        inDegree[r]++;
+                    }
         }
 
         // Serialize multiple writers to the same resource in registration order.
@@ -233,22 +210,28 @@ void GtsFrameGraph::compile()
         {
             uint32_t a = writers[i], b = writers[i + 1];
             if (edgeSet.insert({a, b}).second)
-            { adj[a].push_back(b); inDegree[b]++; }
+            {
+                adj[a].push_back(b);
+                inDegree[b]++;
+            }
         }
     }
 
     // BFS topological sort.
     std::queue<uint32_t> q;
     for (uint32_t i = 0; i < n; ++i)
-        if (inDegree[i] == 0) q.push(i);
+        if (inDegree[i] == 0)
+            q.push(i);
 
     compiledOrder.clear();
     while (!q.empty())
     {
-        uint32_t cur = q.front(); q.pop();
+        uint32_t cur = q.front();
+        q.pop();
         compiledOrder.push_back(cur);
         for (uint32_t next : adj[cur])
-            if (--inDegree[next] == 0) q.push(next);
+            if (--inDegree[next] == 0)
+                q.push(next);
     }
 
     if (compiledOrder.size() != n)
@@ -262,19 +245,19 @@ void GtsFrameGraph::compile()
 
     for (uint32_t orderIdx = 0; orderIdx < static_cast<uint32_t>(compiledOrder.size()); ++orderIdx)
     {
-        uint32_t si = compiledOrder[orderIdx];
+        uint32_t        si    = compiledOrder[orderIdx];
         GtsRenderStage* stage = stages[si].get();
 
         for (const auto& acc : accesses)
         {
-            if (acc.stage != stage) continue;
+            if (acc.stage != stage)
+                continue;
 
             VkImageLayout currentLayout = trackedLayouts[acc.resource];
 
             // Insert a barrier only if there is an explicit layout change needed
             // (not from UNDEFINED — render passes handle their own initial transitions).
-            if (acc.access.layout != currentLayout &&
-                currentLayout != VK_IMAGE_LAYOUT_UNDEFINED)
+            if (acc.access.layout != currentLayout && currentLayout != VK_IMAGE_LAYOUT_UNDEFINED)
             {
                 // Determine source sync from aspect type.
                 VkPipelineStageFlags srcStage  = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
@@ -303,10 +286,32 @@ void GtsFrameGraph::compile()
     }
 
     // 4. Allocate transient resources.
-    for (auto& res : resources)
-        if (res.type == GtsResourceType::Transient)
-            allocateTransientResource(res);
+    try
+    {
+        for (auto& res : resources)
+            if (res.type == GtsResourceType::Transient)
+            {
+                VkDevice dev = backendContext.device();
 
+                ImageUtil::createImage(dev,
+                                       res.extent.width,
+                                       res.extent.height,
+                                       res.format,
+                                       VK_IMAGE_TILING_OPTIMAL,
+                                       res.usage,
+                                       res.image);
+
+                MemoryUtil::allocateImageMemory(
+                    dev, backendContext.physicalDevice(), res.image, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, res.memory);
+
+                res.imageView = ImageUtil::createImageView(dev, res.image, res.format, res.aspectMask);
+            }
+    }
+    catch (...)
+    {
+        freeTransientResources();
+        throw;
+    }
     compiled = true;
 }
 
@@ -314,120 +319,110 @@ void GtsFrameGraph::compile()
 
 void GtsFrameGraph::execute(VkCommandBuffer cmd, uint32_t imageIndex, uint32_t currentFrame)
 {
-    lastCpuMetrics.reset();
+    if (!compiled)
+        throw std::logic_error("GtsFrameGraph: compile before execution");
+    lastCpuMetrics                     = {};
     const Clock::time_point graphStart = Clock::now();
 
-    // Reset swapchain resource layouts — they start UNDEFINED each frame from
-    // the frame graph's perspective (the render pass initialLayout handles the
-    // actual transition from whatever the GPU left the image in).
-    for (auto h : swapchainHandles)
-        resources[h].currentLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-
-    for (uint32_t orderIdx = 0; orderIdx < static_cast<uint32_t>(compiledOrder.size()); ++orderIdx)
+    try
     {
-        uint32_t si = compiledOrder[orderIdx];
+        // Reset swapchain resource layouts — they start UNDEFINED each frame from
+        // the frame graph's perspective (the render pass initialLayout handles the
+        // actual transition from whatever the GPU left the image in).
+        for (auto h : swapchainHandles)
+            resources[h].currentLayout = VK_IMAGE_LAYOUT_UNDEFINED;
 
-        // Insert pre-computed barriers for this stage.
-        const Clock::time_point barrierStart = Clock::now();
-        for (const auto& bp : barriers)
+        for (uint32_t orderIdx = 0; orderIdx < static_cast<uint32_t>(compiledOrder.size()); ++orderIdx)
         {
-            if (bp.stageIndex != orderIdx) continue;
+            uint32_t si = compiledOrder[orderIdx];
 
-            GtsResourceHandle resolvedHandle = resolveHandle(bp.handle, imageIndex);
-            GtsFrameGraphResource& res = resources[resolvedHandle];
-
-            if (res.currentLayout != bp.newLayout)
+            // Insert pre-computed barriers for this stage.
+            const Clock::time_point barrierStart = Clock::now();
+            for (const auto& bp : barriers)
             {
-                insertBarrierIfNeeded(cmd, res,
-                    bp.srcStageMask, bp.srcAccessMask,
-                    bp.dstStageMask, bp.dstAccessMask,
-                    bp.newLayout);
+                if (bp.stageIndex != orderIdx)
+                    continue;
+
+                GtsResourceHandle      resolvedHandle = resolveHandle(bp.handle, imageIndex);
+                GtsFrameGraphResource& res            = resources[resolvedHandle];
+
+                if (res.currentLayout != bp.newLayout)
+                {
+
+                    VkImageMemoryBarrier barrier{};
+                    barrier.sType                           = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+                    barrier.oldLayout                       = res.currentLayout;
+                    barrier.newLayout                       = bp.newLayout;
+                    barrier.srcQueueFamilyIndex             = VK_QUEUE_FAMILY_IGNORED;
+                    barrier.dstQueueFamilyIndex             = VK_QUEUE_FAMILY_IGNORED;
+                    barrier.image                           = res.image;
+                    barrier.subresourceRange.aspectMask     = res.aspectMask;
+                    barrier.subresourceRange.baseMipLevel   = 0;
+                    barrier.subresourceRange.levelCount     = 1;
+                    barrier.subresourceRange.baseArrayLayer = 0;
+                    barrier.subresourceRange.layerCount     = 1;
+                    barrier.srcAccessMask                   = bp.srcAccessMask;
+                    barrier.dstAccessMask                   = bp.dstAccessMask;
+
+                    vkCmdPipelineBarrier(cmd, bp.srcStageMask, bp.dstStageMask, 0, 0, nullptr, 0, nullptr, 1, &barrier);
+
+                    res.currentLayout = bp.newLayout;
+                }
+            }
+            const Clock::time_point barrierEnd = Clock::now();
+            lastCpuMetrics.barrierCpuMs += elapsedMs(barrierStart, barrierEnd);
+
+            if (timestampManager)
+                timestampManager->beginStage(cmd, currentFrame, stages[si]->getName());
+
+            const Clock::time_point stageStart = Clock::now();
+            stages[si]->record(cmd, *this, imageIndex, currentFrame);
+            const Clock::time_point stageEnd = Clock::now();
+            {
+                const auto& stageName  = stages[si]->getName();
+                const float durationMs = elapsedMs(stageStart, stageEnd);
+                if (stageName == "SceneRenderStage")
+                    lastCpuMetrics.sceneRecordCpuMs += durationMs;
+                else if (stageName == "ParticleRenderStage")
+                    lastCpuMetrics.particleRecordCpuMs += durationMs;
+                else if (stageName == "UiRenderStage")
+                    lastCpuMetrics.uiRecordCpuMs += durationMs;
+                else if (stageName == "EditorPreviewSceneRenderStage")
+                    lastCpuMetrics.editorPreviewSceneRecordCpuMs += durationMs;
+                else if (stageName == "EditorPreviewParticleRenderStage")
+                    lastCpuMetrics.editorPreviewParticleRecordCpuMs += durationMs;
+                else if (stageName == "UpscaleRenderStage")
+                    lastCpuMetrics.upscaleRecordCpuMs += durationMs;
+                else
+                    lastCpuMetrics.otherRecordCpuMs += durationMs;
+            }
+
+            if (timestampManager)
+                timestampManager->endStage(cmd, currentFrame, stages[si]->getName());
+
+            // Update layout tracking for all write accesses of this stage.
+            for (const auto& acc : accesses)
+            {
+                if (acc.stage != stages[si].get() || !acc.isWrite)
+                    continue;
+                GtsResourceHandle resolvedHandle        = resolveHandle(acc.resource, imageIndex);
+                resources[resolvedHandle].currentLayout = acc.access.layout;
             }
         }
-        const Clock::time_point barrierEnd = Clock::now();
-        lastCpuMetrics.barrierCpuMs += elapsedMs(barrierStart, barrierEnd);
-
-        if (timestampManager)
-            timestampManager->beginStage(cmd, currentFrame, stages[si]->getName());
-
-        const Clock::time_point stageStart = Clock::now();
-        stages[si]->record(cmd, *this, imageIndex, currentFrame);
-        const Clock::time_point stageEnd = Clock::now();
-        accumulateStageRecordCpu(lastCpuMetrics,
-                                 stages[si]->getName(),
-                                 elapsedMs(stageStart, stageEnd));
-
-        if (timestampManager)
-            timestampManager->endStage(cmd, currentFrame, stages[si]->getName());
-
-        // Update layout tracking for all write accesses of this stage.
-        for (const auto& acc : accesses)
-        {
-            if (acc.stage != stages[si].get() || !acc.isWrite) continue;
-            GtsResourceHandle resolvedHandle = resolveHandle(acc.resource, imageIndex);
-            resources[resolvedHandle].currentLayout = acc.access.layout;
-        }
     }
-
+    catch (...)
+    {
+        dataBlackboard.clear();
+        throw;
+    }
     dataBlackboard.clear();
     const Clock::time_point graphEnd = Clock::now();
-    lastCpuMetrics.totalCpuMs = elapsedMs(graphStart, graphEnd);
+    lastCpuMetrics.totalCpuMs        = elapsedMs(graphStart, graphEnd);
 }
 
 // ── Barrier insertion ─────────────────────────────────────────────────────
 
-void GtsFrameGraph::insertBarrierIfNeeded(VkCommandBuffer        cmd,
-                                           GtsFrameGraphResource& resource,
-                                           VkPipelineStageFlags   srcStageMask,
-                                           VkAccessFlags          srcAccessMask,
-                                           VkPipelineStageFlags   dstStageMask,
-                                           VkAccessFlags          dstAccessMask,
-                                           VkImageLayout          newLayout)
-{
-    if (resource.currentLayout == newLayout && srcAccessMask == 0)
-        return;
-
-    VkImageMemoryBarrier barrier{};
-    barrier.sType                           = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-    barrier.oldLayout                       = resource.currentLayout;
-    barrier.newLayout                       = newLayout;
-    barrier.srcQueueFamilyIndex             = VK_QUEUE_FAMILY_IGNORED;
-    barrier.dstQueueFamilyIndex             = VK_QUEUE_FAMILY_IGNORED;
-    barrier.image                           = resource.image;
-    barrier.subresourceRange.aspectMask     = resource.aspectMask;
-    barrier.subresourceRange.baseMipLevel   = 0;
-    barrier.subresourceRange.levelCount     = 1;
-    barrier.subresourceRange.baseArrayLayer = 0;
-    barrier.subresourceRange.layerCount     = 1;
-    barrier.srcAccessMask                   = srcAccessMask;
-    barrier.dstAccessMask                   = dstAccessMask;
-
-    vkCmdPipelineBarrier(cmd,
-        srcStageMask, dstStageMask,
-        0,
-        0, nullptr,
-        0, nullptr,
-        1, &barrier);
-
-    resource.currentLayout = newLayout;
-}
-
 // ── Transient resource allocation ─────────────────────────────────────────
-
-void GtsFrameGraph::allocateTransientResource(GtsFrameGraphResource& res)
-{
-    VkDevice dev = backendContext.device();
-
-    ImageUtil::createImage(dev,
-        res.extent.width, res.extent.height,
-        res.format, VK_IMAGE_TILING_OPTIMAL,
-        res.usage, res.image);
-
-    MemoryUtil::allocateImageMemory(dev, backendContext.physicalDevice(),
-        res.image, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, res.memory);
-
-    res.imageView = ImageUtil::createImageView(dev, res.image, res.format, res.aspectMask);
-}
 
 // ── Cleanup ───────────────────────────────────────────────────────────────
 
@@ -436,12 +431,40 @@ void GtsFrameGraph::freeTransientResources()
     VkDevice dev = backendContext.device();
     for (auto& res : resources)
     {
-        if (res.type != GtsResourceType::Transient) continue;
+        if (res.type != GtsResourceType::Transient)
+            continue;
         if (res.imageView != VK_NULL_HANDLE)
-        { vkDestroyImageView(dev, res.imageView, nullptr); res.imageView = VK_NULL_HANDLE; }
+        {
+            vkDestroyImageView(dev, res.imageView, nullptr);
+            res.imageView = VK_NULL_HANDLE;
+        }
         if (res.image != VK_NULL_HANDLE)
-        { vkDestroyImage(dev, res.image, nullptr);         res.image     = VK_NULL_HANDLE; }
+        {
+            vkDestroyImage(dev, res.image, nullptr);
+            res.image = VK_NULL_HANDLE;
+        }
         if (res.memory != VK_NULL_HANDLE)
-        { vkFreeMemory(dev, res.memory, nullptr);          res.memory    = VK_NULL_HANDLE; }
+        {
+            vkFreeMemory(dev, res.memory, nullptr);
+            res.memory = VK_NULL_HANDLE;
+        }
     }
 }
+
+GtsFrameGraph::~GtsFrameGraph()
+{
+    freeTransientResources();
+    stages.clear();
+}
+
+void GtsFrameGraph::setTimestampManager(VulkanTimestampManager* manager)
+{
+    timestampManager = manager;
+}
+
+const GtsFrameGraphCpuMetrics& GtsFrameGraph::getLastCpuMetrics() const
+{
+    return lastCpuMetrics;
+}
+
+GtsFrameGraph::GtsFrameGraph(VulkanBackendContext& backendContext) : backendContext(backendContext) {}

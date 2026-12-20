@@ -1,16 +1,108 @@
-#include "FrameManager.hpp"
+#include "FrameManager.h"
+#include "VulkanResult.h"
+#include "GraphicsConstants.h"
+#include "VulkanBackendContext.h"
 
-FrameManager::FrameManager(VulkanBackendContext& backendContext, size_t frameOutputImageCount, bool allocateRenderFinishedSemaphores)
+FrameManager::FrameManager(VulkanBackendContext& backendContext,
+                           size_t                frameOutputImageCount,
+                           bool                  allocateRenderFinishedSemaphores)
     : backendContext(backendContext)
-    , frameOutputImageCount(frameOutputImageCount)
-    , allocateRenderFinishedSemaphores(allocateRenderFinishedSemaphores)
 {
-    createFrameResources();
+    try
+    {
+        // per-frame resources
+        frames.resize(GraphicsConstants::MAX_FRAMES_IN_FLIGHT);
+        for (auto& frame : frames)
+        {
+            // allocate a framebuffer
+            // This allocation is a command buffer; the original comment is retained.
+            VkCommandBufferAllocateInfo allocation{};
+            allocation.sType              = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+            allocation.commandPool        = backendContext.commandPool();
+            allocation.level              = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+            allocation.commandBufferCount = 1;
+            requireVulkanSuccess(vkAllocateCommandBuffers(backendContext.device(), &allocation, &frame.commandBuffer),
+                                 "failed to allocate frame command buffer");
+            // create a fence
+            VkFenceCreateInfo fence{};
+            fence.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+            fence.flags = VK_FENCE_CREATE_SIGNALED_BIT;
+            requireVulkanSuccess(vkCreateFence(backendContext.device(), &fence, nullptr, &frame.inFlightFence),
+                                 "failed to create frame fence");
+            frame.imageAvailableSemaphore = createSemaphore();
+        }
+        // per-frame-output-image renderFinished semaphores (not needed for headless)
+        if (allocateRenderFinishedSemaphores)
+        {
+            renderFinishedSemaphores.resize(frameOutputImageCount, VK_NULL_HANDLE);
+            for (auto& semaphore : renderFinishedSemaphores)
+                semaphore = createSemaphore();
+        }
+        // images in flight can be all null handles
+        imagesInFlight.assign(frameOutputImageCount, VK_NULL_HANDLE);
+    }
+    catch (...)
+    {
+        releaseResources();
+        throw;
+    }
 }
 
-FrameManager::~FrameManager() 
+FrameManager::~FrameManager()
 {
-    for (auto& frame : frames) 
+    releaseResources();
+}
+
+// create a semaphore
+VkSemaphore FrameManager::createSemaphore()
+{
+    VkSemaphoreCreateInfo semaphoreInfo{};
+    semaphoreInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+
+    VkSemaphore semaphore;
+    requireVulkanSuccess(vkCreateSemaphore(backendContext.device(), &semaphoreInfo, nullptr, &semaphore),
+                         "Failed to create semaphore!");
+
+    return semaphore;
+}
+
+// create a fence
+
+// allocate a framebuffer
+
+const FrameResources& FrameManager::getFrame(size_t frameIndex) const
+{
+    return frames.at(frameIndex);
+}
+
+VkSemaphore FrameManager::getRenderFinishedSemaphore(size_t imageIndex) const
+{
+    return renderFinishedSemaphores[imageIndex];
+}
+
+VkFence FrameManager::getImageFence(size_t imageIndex) const
+{
+    return imagesInFlight[imageIndex];
+}
+
+size_t FrameManager::getImagesInFlightCount() const
+{
+    return imagesInFlight.size();
+}
+
+void FrameManager::setImageFence(size_t imageIndex, VkFence fence)
+{
+    if (imageIndex >= imagesInFlight.size())
+    {
+        return;
+    }
+
+    imagesInFlight[imageIndex] = fence;
+}
+
+void FrameManager::releaseResources()
+{
+    for (auto& frame : frames)
     {
         if (frame.commandBuffer != VK_NULL_HANDLE)
             vkFreeCommandBuffers(backendContext.device(), backendContext.commandPool(), 1, &frame.commandBuffer);
@@ -20,80 +112,9 @@ FrameManager::~FrameManager()
             vkDestroySemaphore(backendContext.device(), frame.imageAvailableSemaphore, nullptr);
     }
 
-    for (VkSemaphore sem : renderFinishedSemaphores) 
+    for (VkSemaphore sem : renderFinishedSemaphores)
     {
         if (sem != VK_NULL_HANDLE)
             vkDestroySemaphore(backendContext.device(), sem, nullptr);
     }
-}
-
-void FrameManager::createFrameResources() 
-{
-    // per-frame resources
-    frames.resize(GraphicsConstants::MAX_FRAMES_IN_FLIGHT);
-    for (size_t i = 0; i < frames.size(); i++) 
-    {
-        frames[i].commandBuffer = allocateCommandBuffer();
-        frames[i].inFlightFence = createFence();
-        frames[i].imageAvailableSemaphore = createSemaphore();
-    }
-
-    // per-frame-output-image renderFinished semaphores (not needed for headless)
-    if (allocateRenderFinishedSemaphores)
-    {
-        renderFinishedSemaphores.resize(frameOutputImageCount);
-        for (size_t i = 0; i < frameOutputImageCount; i++)
-            renderFinishedSemaphores[i] = createSemaphore();
-    }
-
-    // images in flight can be all null handles
-    imagesInFlight.assign(frameOutputImageCount, VK_NULL_HANDLE);
-}
-
-// create a semaphore
-VkSemaphore FrameManager::createSemaphore() 
-{
-    VkSemaphoreCreateInfo semaphoreInfo{};
-    semaphoreInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
-
-    VkSemaphore semaphore;
-    if (vkCreateSemaphore(backendContext.device(), &semaphoreInfo, nullptr, &semaphore) != VK_SUCCESS) 
-    {
-        throw std::runtime_error("Failed to create semaphore!");
-    }
-
-    return semaphore;
-}
-
-// create a fence
-VkFence FrameManager::createFence() 
-{
-    VkFenceCreateInfo fenceInfo{};
-    fenceInfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
-    fenceInfo.flags = VK_FENCE_CREATE_SIGNALED_BIT;
-
-    VkFence fence;
-    if (vkCreateFence(backendContext.device(), &fenceInfo, nullptr, &fence) != VK_SUCCESS) {
-        throw std::runtime_error("Failed to create fence!");
-    }
-
-    return fence;
-}
-
-// allocate a framebuffer
-VkCommandBuffer FrameManager::allocateCommandBuffer() 
-{
-    VkCommandBufferAllocateInfo allocInfo{};
-    allocInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-    allocInfo.commandPool = backendContext.commandPool();
-    allocInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-    allocInfo.commandBufferCount = 1;
-
-    VkCommandBuffer cmdBuffer;
-    if (vkAllocateCommandBuffers(backendContext.device(), &allocInfo, &cmdBuffer) != VK_SUCCESS) 
-    {
-        throw std::runtime_error("Failed to allocate command buffer!");
-    }
-
-    return cmdBuffer;
 }

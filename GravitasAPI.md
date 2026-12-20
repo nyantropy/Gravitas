@@ -582,6 +582,38 @@ failed source cache keys retain the existing no-retry policy. Font atlases keep
 their path-resolution, pixel-filtering and linear color-space rules; their texture manager is a
 required borrow.
 
+Renderer orchestration, scene batching/recording, frame-graph stages, output targets,
+profiling and screenshot operations use paired `.h`/`.cpp` implementations behind
+the private Vulkan backend. Integration owns `ForwardRenderer` directly; the unused
+abstract renderer is removed. Scene/UI stages require borrowed resource services
+and frame statistics; graph stage references expire when that graph is cleared.
+Applications continue to use the public rendering descriptors and commands.
+
+Frame execution retains fence/acquire/upload/record/submit/present order, the
+64-command parallel-recording threshold, batch/cache identity and draw ordering.
+World and preview uploads share their repeated operations. Frame-graph access
+declarations require a stage reference; the former informational data-request
+no-op is removed. Typed frame data is borrowed by reference until execution ends
+or throws. Compile requires a clear graph after a prior successful compile, and
+execution requires compilation. Resource layout queries are read-only; transient
+allocation failures release the graph's completed transient allocations.
+
+Frame synchronization, secondary command pools and mapped instance buffers clean
+up partial construction; wait/reset/begin/end results are checked. Teardown drains
+screenshots before releasing frame fences and reports device-wait failures without
+throwing from the renderer destructor. Whole-frame recovery after native recording
+or submission failure is not promised. Windowed acquire/present and headless image
+selection retain their existing policies; preview/upscale filtering is unchanged.
+
+Screenshot staging remains bounded to three slots. Capacity replacement allocates
+before releasing the old buffer. GPU readback waits for the capture fence; PNG jobs
+own copied pixels and paths rather than borrowing GPU state. Capture dimensions
+must fit PNG dimensions/row stride, and filename reservation checks close failures.
+Filename numbering, RGB/BGR conversion to opaque RGBA, capture limits and asynchronous
+write diagnostics retain their existing policies. Readback completion does not
+promise a successful file write. Overlay rolling statistics and page presentation
+are compiled, with font acquisition retaining its original initialization order.
+
 GLFW owns its native window through an exclusive pointer with a destroy/terminate
 deleter; successful window creation is also cleaned up if later constructor work
 throws. Its event bus is borrowed and must outlive the window. Key mapping is built

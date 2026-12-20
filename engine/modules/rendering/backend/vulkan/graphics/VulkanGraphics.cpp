@@ -18,9 +18,9 @@
 #include "GLFWOutputWindow.h"
 
 // renderer includes
-#include "Renderer.hpp"
 #include "RendererConfig.h"
-#include "ForwardRenderer.hpp"
+#include "ForwardRenderer.h"
+#include "RenderResourceManager.h"
 
 #include "VulkanBackendContext.h"
 
