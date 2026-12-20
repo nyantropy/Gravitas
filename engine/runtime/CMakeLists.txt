@@ -29,3 +29,5 @@ target_link_libraries(gravitas_runtime PUBLIC
 target_link_libraries(gravitas_runtime PRIVATE gravitas_material_runtime_access)
 
 target_link_libraries(gravitas_runtime PRIVATE gravitas_rendering_backend_access)
+
+target_link_libraries(gravitas_runtime PRIVATE gravitas_profiling_access)

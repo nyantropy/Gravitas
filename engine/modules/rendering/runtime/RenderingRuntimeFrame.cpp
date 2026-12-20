@@ -345,7 +345,7 @@ namespace gts::rendering
         profiler.add(finalStats, dt);
         if (profiler.shouldPrint())
         {
-            printProfile(profiler);
+            profiler.printProfile();
             world.printSimulationProfiles();
             world.printControllerProfiles();
             world.resetSimulationProfiles();

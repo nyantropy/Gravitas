@@ -15,6 +15,7 @@ endif()
 
 target_include_directories(gravitas_diagnostics_physics PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}"
+    PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/internal"
 )
 
 target_link_libraries(gravitas_diagnostics_physics PUBLIC
@@ -23,3 +24,5 @@ target_link_libraries(gravitas_diagnostics_physics PUBLIC
     gravitas_physics
     gravitas_debugdraw
 )
+
+target_link_libraries(gravitas_diagnostics_physics PRIVATE gravitas_debugdraw_access)

@@ -8,6 +8,8 @@
 #include "BoundsComponent.h"
 #include "CameraDescriptionComponent.h"
 #include "DebugDrawPrimitives.h"
+#include "DebugDrawBatchPrimitives.h"
+#include <span>
 #include "DebugDrawSettingsComponent.h"
 #include "ECSControllerSystem.h"
 #include "ECSWorld.h"
@@ -311,21 +313,20 @@ namespace gts::tools
                 || cached.thickness != thickness)
             {
                 cached.worldMatrix = worldMatrix;
-                cached.bounds = bounds;
-                cached.color = color;
-                cached.thickness = thickness;
-                cached.lineCount = gts::debugdraw::buildBoundsLines(worldMatrix,
-                                                                    bounds,
-                                                                    color,
-                                                                    thickness,
-                                                                    cached.lines);
-                cached.signature = gts::debugdraw::debugDrawHashLines(cached.lines.data(),
-                                                                      cached.lineCount);
+                cached.bounds      = bounds;
+                cached.color       = color;
+                cached.thickness   = thickness;
+                cached.lineCount =
+                    gts::debugdraw::buildBoundsLines(worldMatrix, bounds, color, thickness, cached.lines);
+                cached.signature = gts::debugdraw::debugDrawHashLines(
+                    std::span<const gts::debugdraw::DebugDrawLine>(cached.lines.data(), cached.lineCount));
                 cached.valid = true;
             }
 
             cached.lastSeenFrame = boundsCacheFrame;
-            queue.appendLines(color, cached.lines.data(), cached.lineCount, cached.signature);
+            queue.appendLines(color,
+                              std::span<const gts::debugdraw::DebugDrawLine>(cached.lines.data(), cached.lineCount),
+                              cached.signature);
         }
 
         void pruneBoundsCache()

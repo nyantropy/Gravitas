@@ -6,11 +6,11 @@ struct GtsFrameStats;
 class ISceneFrameStats
 {
     public:
-    virtual ~ISceneFrameStats() = default;
+    virtual ~ISceneFrameStats();
 
     // Called after initial statistics are constructed, before frame extraction.
-    virtual void populateFrameStats(GtsFrameStats& /*stats*/) const {}
+    virtual void populateFrameStats(GtsFrameStats& stats) const;
 
     // Called after submission/final statistics, before profile accumulation.
-    virtual void onFrameStats(const GtsFrameStats& /*stats*/) {}
+    virtual void onFrameStats(const GtsFrameStats& stats);
 };

@@ -109,6 +109,8 @@ GPU state, resource caches or engine command consumers.
 | Tool metadata/startup observations | `gravitas_tool_contracts` | `ToolEntityLabelComponent.h`, `EngineToolQueries.h`, `ToolCameraHandoff.h`, `ToolLaunchPreset.h` |
 | CPU authoring-manifest IO | `gravitas_tool_asset_manifest` | `AssetManifest.h` |
 | Read-only frame telemetry | `gravitas_profiling` | `GtsFrameStats.h`, `ISceneFrameStats.h` |
+| Diagnostic drawing | `gravitas_debugdraw` | `DebugDrawPrimitives.h`, `DebugDrawSceneFeature.h` |
+| Sphere-collider visualization | `gravitas_diagnostics_physics` | `PhysicsDebugSceneFeature.h` |
 | Shared asset values / offline cooking | `gravitas_asset_contracts`, `gravitas_cooked_assets`, `gravitas_asset_cooking`, executable `assetc` | `GtsStaticVertex.h`, `AssetTypes.h`, `AssetSerializers.h`, `TextureCooker.h`; cooker CLI below |
 
 `gravitas_model_frontend` composes lower model targets, including world creation,
@@ -1329,6 +1331,35 @@ material associations publish their cache entries only after conversion, allocat
 and required texture/fallback synchronization succeed.
 
 ## Tooling, diagnostics and captures
+
+`gravitas_profiling` is a compiled, rendering-independent target available in
+reduced builds. `GtsFrameStats` remains a plain observation value. A scene can
+implement `ISceneFrameStats`: `populateFrameStats` runs before frame extraction,
+and `onFrameStats` receives final submission statistics before profile accumulation.
+The optional hooks have compiled no-op defaults. Borrowed statistics last only for
+the call; copy values needed later. Accumulation state and console printing remain
+engine-private behind `gravitas_profiling_access`. Console reporting retains its
+five-second window, timing peaks, latest ordinary counters and existing GPU/
+screenshot row conditions; a field in the private `max` record is not universally
+a maximum.
+
+`DebugDrawPrimitives.h` exposes `gts::debugdraw::DebugDrawColor` and world-level
+`line`, `bounds`, `basis`, `ray`, `frustumFromViewProj`, `frustum` and `clear`
+operations. They enqueue scene-local visualization rather than changing mechanics.
+Install `DebugDrawSceneFeature.h` with the scene's default selection and drawing
+group; repeated installation is ignored. The drawing system consumes queued lines
+in color order, reuses unchanged batches and removes empty batches. Queue storage,
+cache signatures, generated render entities and the concrete system are private;
+engine tool/physics integrations use `gravitas_debugdraw_access`. Ordinary drawing,
+batch construction and feature installation use paired headers/sources.
+
+`PhysicsDebugSceneFeature.h` installs the debug-draw feature before its private
+physics drawing controller, preserving registration order. Each eligible sphere
+collider contributes three twelve-segment cyan rings at its resolved world position
+using the authored radius; transform scale does not resize these rings. Radii at
+or below the existing minimum are skipped. Physics debug counts/timing are recorded
+only when a physics service is available. Visualization does not change collision
+rules or enable physics profiling by itself.
 
 `gravitas_tool_contracts` is core-only and available in reduced builds:
 

@@ -43,3 +43,5 @@ target_link_libraries(gravitas_tools PUBLIC
 target_link_libraries(gravitas_tools PRIVATE gravitas_material_runtime_access)
 
 target_link_libraries(gravitas_tools PRIVATE gravitas_rendering_backend_access)
+
+target_link_libraries(gravitas_tools PRIVATE gravitas_debugdraw_access)
