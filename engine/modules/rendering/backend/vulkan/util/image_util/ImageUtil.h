@@ -4,6 +4,11 @@
 
 #include <vulkan/vulkan.h>
 
+// The old transition wrapper is removed; owning upload/render paths author synchronization.
+// Access from memory
+// Access from transfer
+// Access from transfer
+// Access from memory
 class ImageUtil
 {
     public:
@@ -18,12 +23,4 @@ class ImageUtil
 
     // create an imageview on the vulkan device
     static VkImageView createImageView(VkDevice device, VkImage image, VkFormat format, VkImageAspectFlags aspectFlags);
-
-    static void transitionImageLayout(VkDevice      device,
-                                      VkCommandPool commandPool,
-                                      VkQueue       graphicsQueue,
-                                      VkImage       image,
-                                      VkFormat      format,
-                                      VkImageLayout oldLayout,
-                                      VkImageLayout newLayout);
 };

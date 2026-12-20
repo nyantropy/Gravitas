@@ -18,7 +18,6 @@ class VulkanSkinnedMeshResource
     VulkanSkinnedMeshResource& operator=(const VulkanSkinnedMeshResource&) = delete;
 
     const std::vector<GtsPreparedSkinnedPrimitive>& primitives() const;
-    uint32_t                                        requiredPaletteSize() const;
 
     // Caller binds the skinned pipeline, scene sets 0..3, material constants and dynamic viewport/scissor.
     // instanceObjects uses the existing uint32 object-SSBO-slot stream at binding 1.

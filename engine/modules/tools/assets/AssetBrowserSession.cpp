@@ -79,11 +79,6 @@ namespace gts::tools
         return selectedEntry;
     }
 
-    const std::string& AssetBrowserSession::selectedManifestPath() const
-    {
-        return selectedPath;
-    }
-
     void AssetBrowserSession::select(const std::string& manifestPath)
     {
         selectedPath = normalizedPathString(manifestPath);

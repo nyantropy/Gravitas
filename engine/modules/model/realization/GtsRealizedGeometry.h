@@ -45,7 +45,6 @@ class GtsRealizedGeometry
 
     GtsGeometryProfile                    profile() const;
     std::span<const GtsStaticVertex>      staticVertices() const;
-    std::span<const GtsSkinnedVertex>     skinnedVertices() const;
     std::span<const uint32_t>             indices() const;
     MeshGeometryMetadata                  metadata() const;
     const gts::rendering::AssetBounds&    bounds() const;

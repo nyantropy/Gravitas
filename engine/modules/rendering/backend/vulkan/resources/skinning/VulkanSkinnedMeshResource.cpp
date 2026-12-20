@@ -104,8 +104,3 @@ const std::vector<GtsPreparedSkinnedPrimitive>& VulkanSkinnedMeshResource::primi
 {
     return ranges;
 }
-
-uint32_t VulkanSkinnedMeshResource::requiredPaletteSize() const
-{
-    return paletteSize;
-}

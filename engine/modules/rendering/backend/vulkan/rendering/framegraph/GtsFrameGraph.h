@@ -12,7 +12,6 @@
 #include "GtsFrameGraphResource.h"
 
 class GtsRenderStage;
-class VulkanBackendContext;
 class VulkanTimestampManager;
 
 struct GtsFrameGraphCpuMetrics
@@ -31,27 +30,16 @@ struct GtsFrameGraphCpuMetrics
 class GtsFrameGraph
 {
     public:
-    explicit GtsFrameGraph(VulkanBackendContext& backendContext);
+    GtsFrameGraph();
 
     // ── Resource registration (call before compile) ───────────────────────
 
     // Import a persistent external resource.
-    GtsResourceHandle importResource(const std::string& name,
-                                     VkImage            image,
-                                     VkImageView        imageView,
-                                     VkFormat           format,
-                                     VkExtent2D         extent,
-                                     VkImageUsageFlags  usage,
-                                     VkImageAspectFlags aspectMask,
-                                     VkImageLayout      initialLayout);
+    GtsResourceHandle importResource(VkImage image, VkImageAspectFlags aspectMask, VkImageLayout initialLayout);
 
     // Declare a transient resource (temporary render target).
     // The graph allocates and frees its Vulkan memory.
-    GtsResourceHandle createTransientResource(const std::string& name,
-                                              VkFormat           format,
-                                              VkExtent2D         extent,
-                                              VkImageUsageFlags  usage,
-                                              VkImageAspectFlags aspectMask);
+    // Transient allocation is removed; the graph now borrows existing images only.
 
     // ── Swapchain handle management ───────────────────────────────────────
 
@@ -100,17 +88,17 @@ class GtsFrameGraph
 
     // ── Resource accessors (call from GtsRenderStage::record) ────────────
 
-    const GtsFrameGraphResource& getResource(GtsResourceHandle handle) const;
-
     // ── Compile ───────────────────────────────────────────────────────────
 
     // Frees transient resources and destroys all stages.
+    // Only stage ownership remains; imported images stay with their resource owners.
     ~GtsFrameGraph();
 
     // Must be called once after all stages and resources are registered.
     // Calls declareResources() on every stage, topologically sorts by
     // resource dependency, determines barrier insertion points, and
     // allocates transient resource memory.
+    // Compilation now plans accesses/barriers for imported images only.
     void compile();
 
     // ── Execute ───────────────────────────────────────────────────────────
@@ -126,7 +114,6 @@ class GtsFrameGraph
     void clear();
 
     private:
-    void freeTransientResources();
     // ── Internal types ────────────────────────────────────────────────────
 
     struct StageAccess
@@ -140,7 +127,6 @@ class GtsFrameGraph
     struct BarrierPoint
     {
         GtsResourceHandle    handle;
-        VkImageLayout        oldLayout;
         VkImageLayout        newLayout;
         VkPipelineStageFlags srcStageMask;
         VkAccessFlags        srcAccessMask;
@@ -158,11 +144,9 @@ class GtsFrameGraph
     std::vector<uint32_t>                            compiledOrder;
     std::vector<BarrierPoint>                        barriers;
     std::unordered_map<std::type_index, const void*> dataBlackboard;
-
-    VulkanBackendContext&   backendContext;
-    VulkanTimestampManager* timestampManager = nullptr;
-    GtsFrameGraphCpuMetrics lastCpuMetrics;
-    bool                    compiled = false;
+    VulkanTimestampManager*                          timestampManager = nullptr;
+    GtsFrameGraphCpuMetrics                          lastCpuMetrics;
+    bool                                             compiled = false;
 
     // ── Internal helpers ──────────────────────────────────────────────────
 

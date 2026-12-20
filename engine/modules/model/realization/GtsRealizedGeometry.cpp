@@ -83,13 +83,6 @@ std::span<const GtsStaticVertex> GtsRealizedGeometry::staticVertices() const
     return {};
 }
 
-std::span<const GtsSkinnedVertex> GtsRealizedGeometry::skinnedVertices() const
-{
-    if (const auto* mesh = skinnedMesh())
-        return mesh->vertices;
-    return {};
-}
-
 std::span<const uint32_t> GtsRealizedGeometry::indices() const
 {
     return std::visit(

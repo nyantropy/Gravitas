@@ -27,11 +27,6 @@ RenderPipeline::PipelineMetrics RenderPipeline::getLastPipelineMetrics() const
     return lastPipelineMetrics;
 }
 
-RenderCommandExtractor& RenderPipeline::getExtractor()
-{
-    return extractor;
-}
-
 const RenderCommandExtractor& RenderPipeline::getExtractor() const
 {
     return extractor;
@@ -53,11 +48,6 @@ void RenderPipeline::setVisibilityEnabled(bool enabled)
         visibilityStrategy->setEnabled(enabled);
 }
 
-bool RenderPipeline::isVisibilityEnabled() const
-{
-    return visibilityStrategy ? visibilityStrategy->isEnabled() : true;
-}
-
 void RenderPipeline::setVisibilityFrozen(bool frozen)
 {
     if (!visibilityStrategy)
@@ -65,11 +55,6 @@ void RenderPipeline::setVisibilityFrozen(bool frozen)
 
     if (visibilityStrategy->isFrozen() != frozen)
         visibilityStrategy->toggleFreeze();
-}
-
-bool RenderPipeline::isVisibilityFrozen() const
-{
-    return visibilityStrategy ? visibilityStrategy->isFrozen() : false;
 }
 
 void RenderPipeline::resetSceneState()

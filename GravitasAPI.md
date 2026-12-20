@@ -656,8 +656,15 @@ World and preview uploads share their repeated operations. Frame-graph access
 declarations require a stage reference; the former informational data-request
 no-op is removed. Typed frame data is borrowed by reference until execution ends
 or throws. Compile requires a clear graph after a prior successful compile, and
-execution requires compilation. Resource layout queries are read-only; transient
-allocation failures release the graph's completed transient allocations.
+execution requires compilation. The graph tracks borrowed image identities,
+aspects and layouts; image allocation stays with the output/attachment owners.
+The unused transient-allocation path and resource inspection accessor are removed.
+
+Object uploads use fenced per-frame writes and flushes. Camera, geometry and
+material caches retire through their owning world's teardown callbacks, without
+manual consumer resets. Extractor observations are read-only; public application
+APIs remain available even when this prototype has no caller for a supported
+operation.
 
 Frame synchronization, secondary command pools and mapped instance buffers clean
 up partial construction; wait/reset/begin/end results are checked. Teardown drains

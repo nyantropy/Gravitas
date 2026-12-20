@@ -20,23 +20,15 @@
 ForwardFrameGraphStageRefs ForwardFrameGraphBuilder::build(GtsFrameGraph&                      graph,
                                                            const ForwardFrameGraphBuildConfig& config)
 {
-    const auto& images       = config.frameOutputTarget.getImages();
-    const auto& imageViews   = config.frameOutputTarget.getImageViews();
-    const auto  format       = config.frameOutputTarget.getFormat();
-    const auto  outputExtent = config.frameOutputTarget.getExtent();
+    const auto& images     = config.frameOutputTarget.getImages();
+    const auto& imageViews = config.frameOutputTarget.getImageViews();
+    const auto  format     = config.frameOutputTarget.getFormat();
 
     GtsResourceHandle outputHandle0 = GTS_INVALID_RESOURCE;
     for (uint32_t i = 0; i < static_cast<uint32_t>(images.size()); ++i)
     {
         GtsResourceHandle handle =
-            graph.importResource("frame_output_" + std::to_string(i),
-                                 images[i],
-                                 imageViews[i],
-                                 format,
-                                 outputExtent,
-                                 VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT,
-                                 VK_IMAGE_ASPECT_COLOR_BIT,
-                                 VK_IMAGE_LAYOUT_UNDEFINED);
+            graph.importResource(images[i], VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_UNDEFINED);
         graph.registerSwapchainHandle(i, handle);
         if (i == 0)
             outputHandle0 = handle;
@@ -51,28 +43,15 @@ ForwardFrameGraphStageRefs ForwardFrameGraphBuilder::build(GtsFrameGraph&       
     if (config.useInternalScaling)
     {
         assert(config.sceneColorAttachment != nullptr && "Internal scaling requires a scene color attachment");
-        sceneColorHandle        = graph.importResource("scene_color",
-                                                       config.sceneColorAttachment->getImage(),
-                                                       config.sceneColorAttachment->getImageView(),
-                                                       format,
-                                                       config.sceneRenderExtent,
-                                                       VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
-                                                       VK_IMAGE_ASPECT_COLOR_BIT,
-                                                       VK_IMAGE_LAYOUT_UNDEFINED);
+        sceneColorHandle = graph.importResource(
+            config.sceneColorAttachment->getImage(), VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_UNDEFINED);
         sceneColorViews         = {config.sceneColorAttachment->getImageView()};
         sceneColorInitialLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
         sceneColorFinalLayout   = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
     }
 
     GtsResourceHandle depthHandle =
-        graph.importResource("depth",
-                             config.depthAttachment.getImage(),
-                             config.depthAttachment.getImageView(),
-                             config.depthFormat,
-                             config.sceneRenderExtent,
-                             VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
-                             VK_IMAGE_ASPECT_DEPTH_BIT,
-                             VK_IMAGE_LAYOUT_UNDEFINED);
+        graph.importResource(config.depthAttachment.getImage(), VK_IMAGE_ASPECT_DEPTH_BIT, VK_IMAGE_LAYOUT_UNDEFINED);
 
     ForwardFrameGraphStageRefs refs;
 
@@ -111,24 +90,10 @@ ForwardFrameGraphStageRefs ForwardFrameGraphBuilder::build(GtsFrameGraph&       
     GtsResourceHandle editorPreviewColorHandle = GTS_INVALID_RESOURCE;
     if (config.editorPreviewColorAttachment != nullptr && config.editorPreviewDepthAttachment != nullptr)
     {
-        editorPreviewColorHandle =
-            graph.importResource("editor_preview_color",
-                                 config.editorPreviewColorAttachment->getImage(),
-                                 config.editorPreviewColorAttachment->getImageView(),
-                                 format,
-                                 config.editorPreviewColorAttachment->extent(),
-                                 VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
-                                 VK_IMAGE_ASPECT_COLOR_BIT,
-                                 VK_IMAGE_LAYOUT_UNDEFINED);
-        GtsResourceHandle editorPreviewDepthHandle =
-            graph.importResource("editor_preview_depth",
-                                 config.editorPreviewDepthAttachment->getImage(),
-                                 config.editorPreviewDepthAttachment->getImageView(),
-                                 config.depthFormat,
-                                 config.editorPreviewDepthAttachment->extent(),
-                                 VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
-                                 VK_IMAGE_ASPECT_DEPTH_BIT,
-                                 VK_IMAGE_LAYOUT_UNDEFINED);
+        editorPreviewColorHandle = graph.importResource(
+            config.editorPreviewColorAttachment->getImage(), VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_UNDEFINED);
+        GtsResourceHandle editorPreviewDepthHandle = graph.importResource(
+            config.editorPreviewDepthAttachment->getImage(), VK_IMAGE_ASPECT_DEPTH_BIT, VK_IMAGE_LAYOUT_UNDEFINED);
 
         std::vector<VkImageView> previewColorViews(images.size(), config.editorPreviewColorAttachment->getImageView());
         auto ownedPreviewScene = std::make_unique<SceneRenderStage>(config.resources,

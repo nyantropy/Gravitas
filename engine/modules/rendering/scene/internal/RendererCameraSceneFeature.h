@@ -6,7 +6,6 @@ class IResourceProvider;
 
 namespace gts::rendering
 {
-    void resetRendererCameraSceneFeature(ECSWorld& world);
 
     void installRendererCameraSceneFeature(ECSWorld&                      world,
                                            IResourceProvider*             resources,

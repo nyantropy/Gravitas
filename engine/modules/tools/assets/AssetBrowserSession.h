@@ -20,8 +20,8 @@ namespace gts::tools
         const std::vector<AssetBrowserEntry>& assets() const;
         const AssetBrowserEntry*              selected() const;
         size_t                                selectedIndex() const;
-        const std::string&                    selectedManifestPath() const;
-        void                                  select(const std::string& manifestPath);
+
+        void select(const std::string& manifestPath);
 
         private:
         void                           clampSelection();

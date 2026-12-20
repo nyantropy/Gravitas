@@ -35,8 +35,6 @@ class ObjectSSBOManager
     // Writes one object's data into the given frame's SSBO at the given slot.
     bool writeSlot(uint32_t frameIndex, ssbo_id_type slot, const ObjectUBO& data);
 
-    uint32_t writeSlotAllFrames(ssbo_id_type slot, const ObjectUBO& data);
-
     uint32_t writeSlotForFrameAndMarkStale(uint32_t frameIndex, ssbo_id_type slot, const ObjectUBO& data);
 
     uint32_t writeSlotObjectDataForFrameAndMarkStale(uint32_t         frameIndex,
@@ -44,13 +42,9 @@ class ObjectSSBOManager
                                                      const glm::mat4& model,
                                                      const glm::vec4& uvTransform);
 
-    uint32_t writeSlotObjectDataAllFrames(ssbo_id_type slot, const glm::mat4& model, const glm::vec4& uvTransform);
-
     uint32_t writePendingSlotsForFrame(uint32_t frameIndex);
 
     void flushFrame(uint32_t frameIndex);
-
-    void flushAllFrames();
 
     // Returns the descriptor set for the given frame index (bound to set 1).
     VkDescriptorSet getDescriptorSet(uint32_t frameIndex) const;

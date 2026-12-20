@@ -135,16 +135,6 @@ namespace gts::tools
         }
     }
 
-    void ToolPaneBase::syncButton(gts::ui::UiWidgetContext& context,
-                                  gts::ui::UiButtonWidget&  widget,
-                                  bool                      visible,
-                                  const std::string&        text,
-                                  bool                      enabled,
-                                  bool                      active)
-    {
-        syncToolButton(context, widget, visible, text, enabled, active);
-    }
-
     std::string ToolPaneBase::pageText(size_t offset, size_t visible, size_t total)
     {
         return toolPageText(offset, visible, total);

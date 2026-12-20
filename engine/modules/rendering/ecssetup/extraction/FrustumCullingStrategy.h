@@ -14,8 +14,6 @@ class FrustumCullingStrategy : public IVisibilityStrategy
 
     void setEnabled(bool newEnabled) override;
 
-    bool isEnabled() const override;
-
     void toggleFreeze() override;
 
     bool isFrozen() const override;

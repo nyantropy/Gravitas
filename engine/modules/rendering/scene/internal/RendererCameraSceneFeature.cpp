@@ -15,10 +15,6 @@
 
 namespace gts::rendering
 {
-    void resetRendererCameraSceneFeature(ECSWorld& world)
-    {
-        resetCameraBindingLifecycleState(world);
-    }
 
     void installRendererCameraSceneFeature(ECSWorld&                      world,
                                            IResourceProvider*             resources,

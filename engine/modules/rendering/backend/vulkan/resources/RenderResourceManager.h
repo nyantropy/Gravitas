@@ -20,7 +20,6 @@ class ObjectSSBOManager;
 struct MeshResource;
 struct TextureResource;
 struct CameraBufferResource;
-struct ObjectUBO;
 namespace gts::vulkan
 {
     class EnvironmentResourceManager;
@@ -132,12 +131,6 @@ class RenderResourceManager : public IResourceProvider
 
     void releaseObjectSlot(ssbo_id_type slot) override;
 
-    bool writeObjectSlot(uint32_t frameIndex, ssbo_id_type slot, const ObjectUBO& data);
-
-    uint32_t writeObjectSlotAllFrames(ssbo_id_type slot, const ObjectUBO& data);
-
-    uint32_t writeObjectDataAllFrames(ssbo_id_type slot, const glm::mat4& model, const glm::vec4& uvTransform);
-
     uint32_t writeObjectDataForFrameAndMarkStale(uint32_t         frameIndex,
                                                  ssbo_id_type     slot,
                                                  const glm::mat4& model,
@@ -146,8 +139,6 @@ class RenderResourceManager : public IResourceProvider
     uint32_t writePendingObjectDataForFrame(uint32_t frameIndex);
 
     void flushObjectSSBO(uint32_t frameIndex);
-
-    void flushAllObjectSSBO();
 
     VkDescriptorSet getObjectSSBODescriptorSet(uint32_t frameIndex);
 };

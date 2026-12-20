@@ -38,11 +38,6 @@ void FrustumCullingStrategy::setEnabled(bool newEnabled)
     enabled = newEnabled;
 }
 
-bool FrustumCullingStrategy::isEnabled() const
-{
-    return enabled;
-}
-
 void FrustumCullingStrategy::toggleFreeze()
 {
     frozen     = !frozen;

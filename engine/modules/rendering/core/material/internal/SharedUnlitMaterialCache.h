@@ -18,5 +18,4 @@ namespace gts::rendering
         std::unordered_map<UnlitMaterialDescriptor, MaterialInstanceHandle, UnlitMaterialDescriptorHash>;
 
     SharedUnlitMaterialCache& sharedUnlitMaterialCache(ECSWorld& world);
-    void                      resetSharedUnlitMaterialCache(ECSWorld& world);
 } // namespace gts::rendering

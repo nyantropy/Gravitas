@@ -57,20 +57,6 @@ class BufferUtil
                                                  VkQueue         graphicsQueue,
                                                  VkCommandPool   commandPool,
                                                  VkCommandBuffer commandBuffer);
-    static void            copyBufferToImage(VkDevice      device,
-                                             VkCommandPool commandPool,
-                                             VkQueue       graphicsQueue,
-                                             VkBuffer      buffer,
-                                             VkImage       image,
-                                             uint32_t      width,
-                                             uint32_t      height);
-    static void            copyImageToBuffer(VkDevice      device,
-                                             VkCommandPool commandPool,
-                                             VkQueue       graphicsQueue,
-                                             VkImage       image,
-                                             VkBuffer      buffer,
-                                             uint32_t      width,
-                                             uint32_t      height);
 
     private:
     static void createDataBuffer(VkDevice                   device,

@@ -241,9 +241,4 @@ namespace gts::tools
     };
 
     inline constexpr EditorTheme DefaultEditorTheme{};
-
-    inline constexpr const EditorTheme& defaultEditorTheme()
-    {
-        return DefaultEditorTheme;
-    }
 } // namespace gts::tools

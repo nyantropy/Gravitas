@@ -5,11 +5,6 @@ void IVisibilityStrategy::setEnabled(bool enabled)
     (void)enabled;
 }
 
-bool IVisibilityStrategy::isEnabled() const
-{
-    return true;
-}
-
 void IVisibilityStrategy::toggleFreeze() {}
 
 bool IVisibilityStrategy::isFrozen() const

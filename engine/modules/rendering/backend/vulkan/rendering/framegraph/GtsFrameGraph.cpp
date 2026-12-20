@@ -1,6 +1,5 @@
 #include "GtsFrameGraph.h"
 #include "VulkanTimestampManager.h"
-#include "VulkanBackendContext.h"
 #include "GtsRenderStage.h"
 
 #include <chrono>
@@ -10,9 +9,6 @@
 #include <set>
 #include <unordered_map>
 
-#include "ImageUtil.h"
-#include "MemoryUtil.h"
-
 namespace
 {
     using Clock = std::chrono::steady_clock;
@@ -21,54 +17,19 @@ namespace
     {
         return std::chrono::duration<float, std::milli>(end - start).count();
     }
-
 } // namespace
 
 // ── Resource registration ─────────────────────────────────────────────────
 
-GtsResourceHandle GtsFrameGraph::importResource(const std::string& name,
-                                                VkImage            image,
-                                                VkImageView        imageView,
-                                                VkFormat           format,
-                                                VkExtent2D         extent,
-                                                VkImageUsageFlags  usage,
-                                                VkImageAspectFlags aspectMask,
-                                                VkImageLayout      initialLayout)
+GtsResourceHandle
+GtsFrameGraph::importResource(VkImage image, VkImageAspectFlags aspectMask, VkImageLayout initialLayout)
 {
-    GtsFrameGraphResource res{};
-    res.name          = name;
-    res.type          = GtsResourceType::Imported;
-    res.format        = format;
-    res.extent        = extent;
-    res.usage         = usage;
-    res.aspectMask    = aspectMask;
-    res.currentLayout = initialLayout;
-    res.image         = image;
-    res.imageView     = imageView;
-    res.memory        = VK_NULL_HANDLE;
-
-    GtsResourceHandle handle = static_cast<GtsResourceHandle>(resources.size());
-    resources.push_back(res);
-    return handle;
-}
-
-GtsResourceHandle GtsFrameGraph::createTransientResource(
-    const std::string& name, VkFormat format, VkExtent2D extent, VkImageUsageFlags usage, VkImageAspectFlags aspectMask)
-{
-    GtsFrameGraphResource res{};
-    res.name          = name;
-    res.type          = GtsResourceType::Transient;
-    res.format        = format;
-    res.extent        = extent;
-    res.usage         = usage;
-    res.aspectMask    = aspectMask;
-    res.currentLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-    res.image         = VK_NULL_HANDLE;
-    res.imageView     = VK_NULL_HANDLE;
-    res.memory        = VK_NULL_HANDLE;
-
-    GtsResourceHandle handle = static_cast<GtsResourceHandle>(resources.size());
-    resources.push_back(res);
+    GtsFrameGraphResource resource;
+    resource.image         = image;
+    resource.aspectMask    = aspectMask;
+    resource.currentLayout = initialLayout;
+    const auto handle      = static_cast<GtsResourceHandle>(resources.size());
+    resources.push_back(resource);
     return handle;
 }
 
@@ -104,7 +65,6 @@ void GtsFrameGraph::addStage(std::unique_ptr<GtsRenderStage> stage)
 
 void GtsFrameGraph::clear()
 {
-    freeTransientResources();
     stages.clear();
     resources.clear();
     swapchainHandles.clear();
@@ -146,11 +106,6 @@ void GtsFrameGraph::declareWrite(GtsRenderStage&      stage,
 }
 
 // ── Resource accessors ────────────────────────────────────────────────────
-
-const GtsFrameGraphResource& GtsFrameGraph::getResource(GtsResourceHandle handle) const
-{
-    return resources.at(handle);
-}
 
 // ── Compile ───────────────────────────────────────────────────────────────
 
@@ -270,7 +225,6 @@ void GtsFrameGraph::compile()
 
                 BarrierPoint bp{};
                 bp.handle        = acc.resource;
-                bp.oldLayout     = currentLayout;
                 bp.newLayout     = acc.access.layout;
                 bp.srcStageMask  = srcStage;
                 bp.srcAccessMask = srcAccess;
@@ -286,32 +240,7 @@ void GtsFrameGraph::compile()
     }
 
     // 4. Allocate transient resources.
-    try
-    {
-        for (auto& res : resources)
-            if (res.type == GtsResourceType::Transient)
-            {
-                VkDevice dev = backendContext.device();
-
-                ImageUtil::createImage(dev,
-                                       res.extent.width,
-                                       res.extent.height,
-                                       res.format,
-                                       VK_IMAGE_TILING_OPTIMAL,
-                                       res.usage,
-                                       res.image);
-
-                MemoryUtil::allocateImageMemory(
-                    dev, backendContext.physicalDevice(), res.image, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, res.memory);
-
-                res.imageView = ImageUtil::createImageView(dev, res.image, res.format, res.aspectMask);
-            }
-    }
-    catch (...)
-    {
-        freeTransientResources();
-        throw;
-    }
+    // The graph now tracks imported images only; allocation stays with their owners.
     compiled = true;
 }
 
@@ -426,34 +355,8 @@ void GtsFrameGraph::execute(VkCommandBuffer cmd, uint32_t imageIndex, uint32_t c
 
 // ── Cleanup ───────────────────────────────────────────────────────────────
 
-void GtsFrameGraph::freeTransientResources()
-{
-    VkDevice dev = backendContext.device();
-    for (auto& res : resources)
-    {
-        if (res.type != GtsResourceType::Transient)
-            continue;
-        if (res.imageView != VK_NULL_HANDLE)
-        {
-            vkDestroyImageView(dev, res.imageView, nullptr);
-            res.imageView = VK_NULL_HANDLE;
-        }
-        if (res.image != VK_NULL_HANDLE)
-        {
-            vkDestroyImage(dev, res.image, nullptr);
-            res.image = VK_NULL_HANDLE;
-        }
-        if (res.memory != VK_NULL_HANDLE)
-        {
-            vkFreeMemory(dev, res.memory, nullptr);
-            res.memory = VK_NULL_HANDLE;
-        }
-    }
-}
-
 GtsFrameGraph::~GtsFrameGraph()
 {
-    freeTransientResources();
     stages.clear();
 }
 
@@ -467,4 +370,4 @@ const GtsFrameGraphCpuMetrics& GtsFrameGraph::getLastCpuMetrics() const
     return lastCpuMetrics;
 }
 
-GtsFrameGraph::GtsFrameGraph(VulkanBackendContext& backendContext) : backendContext(backendContext) {}
+GtsFrameGraph::GtsFrameGraph() = default;

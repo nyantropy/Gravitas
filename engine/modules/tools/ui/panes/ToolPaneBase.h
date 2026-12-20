@@ -56,13 +56,6 @@ namespace gts::tools
                                bool                      shadow       = false,
                                float                     cornerRadius = ToolTheme::radiusMedium);
 
-        void syncButton(gts::ui::UiWidgetContext& context,
-                        gts::ui::UiButtonWidget&  widget,
-                        bool                      visible,
-                        const std::string&        text,
-                        bool                      enabled,
-                        bool                      active);
-
         static std::string pageText(size_t offset, size_t visible, size_t total);
 
         static UiColor transparent();
@@ -71,5 +64,4 @@ namespace gts::tools
         BitmapFont*            font = nullptr;
         gts::ui::UiPanelWidget rootPanel;
     };
-
 } // namespace gts::tools

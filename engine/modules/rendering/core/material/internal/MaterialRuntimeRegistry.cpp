@@ -50,14 +50,6 @@ namespace gts::rendering
         return *state.runtime;
     }
 
-    void resetMaterialRuntime(ECSWorld& world)
-    {
-        auto&      states = materialWorldStates();
-        const auto it     = states.find(&world);
-        if (it != states.end())
-            it->second.runtime.reset();
-    }
-
     const MaterialRuntime* findMaterialRuntime(const ECSWorld& world)
     {
         const auto& states = materialWorldStates();
@@ -65,18 +57,10 @@ namespace gts::rendering
         return it == states.end() ? nullptr : it->second.runtime.get();
     }
 
+    // Static worlds may outlive this storage during process shutdown.
+    // Both material stores now use the single teardown callback above.
     SharedUnlitMaterialCache& sharedUnlitMaterialCache(ECSWorld& world)
     {
         return materialWorldStates(&world)[&world].sharedUnlitMaterials;
-    }
-
-    void resetSharedUnlitMaterialCache(ECSWorld& world)
-    {
-        // Static worlds may outlive this storage during process shutdown.
-        // Both material stores now use the single teardown callback above.
-        auto&      states = materialWorldStates();
-        const auto it     = states.find(&world);
-        if (it != states.end())
-            it->second.sharedUnlitMaterials.clear();
     }
 } // namespace gts::rendering

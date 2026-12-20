@@ -11,8 +11,6 @@ class IVisibilityStrategy
 
     virtual void setEnabled(bool enabled);
 
-    virtual bool isEnabled() const;
-
     virtual void toggleFreeze();
 
     virtual bool isFrozen() const;

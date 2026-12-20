@@ -21,4 +21,4 @@ struct GtsModelDiagnostic
 };
 
 bool hasGtsModelDiagnosticSeverity(std::span<const GtsModelDiagnostic> diagnostics,
-                                   GtsModelDiagnosticSeverity severity);
+                                   GtsModelDiagnosticSeverity          severity);

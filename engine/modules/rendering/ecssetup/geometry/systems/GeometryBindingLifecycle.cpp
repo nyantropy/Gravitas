@@ -20,12 +20,6 @@ namespace gts::rendering
         }
     } // namespace
 
-    void resetGeometryBindingLifecycleState(ECSWorld& world)
-    {
-        geometryBindingLifecycleState(world) = {};
-        resetRenderInvalidationState(world);
-    }
-
     std::unordered_set<EntityId> takeStaticMeshRefreshes(ECSWorld& world)
     {
         auto&                        state = geometryBindingLifecycleState(world);

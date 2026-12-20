@@ -221,22 +221,6 @@ void RenderResourceManager::releaseObjectSlot(ssbo_id_type slot)
     objectSSBOManager->releaseSlot(slot);
 }
 
-bool RenderResourceManager::writeObjectSlot(uint32_t frameIndex, ssbo_id_type slot, const ObjectUBO& data)
-{
-    return objectSSBOManager->writeSlot(frameIndex, slot, data);
-}
-
-uint32_t RenderResourceManager::writeObjectSlotAllFrames(ssbo_id_type slot, const ObjectUBO& data)
-{
-    return objectSSBOManager->writeSlotAllFrames(slot, data);
-}
-
-uint32_t
-RenderResourceManager::writeObjectDataAllFrames(ssbo_id_type slot, const glm::mat4& model, const glm::vec4& uvTransform)
-{
-    return objectSSBOManager->writeSlotObjectDataAllFrames(slot, model, uvTransform);
-}
-
 uint32_t RenderResourceManager::writeObjectDataForFrameAndMarkStale(uint32_t         frameIndex,
                                                                     ssbo_id_type     slot,
                                                                     const glm::mat4& model,
@@ -253,11 +237,6 @@ uint32_t RenderResourceManager::writePendingObjectDataForFrame(uint32_t frameInd
 void RenderResourceManager::flushObjectSSBO(uint32_t frameIndex)
 {
     objectSSBOManager->flushFrame(frameIndex);
-}
-
-void RenderResourceManager::flushAllObjectSSBO()
-{
-    objectSSBOManager->flushAllFrames();
 }
 
 VkDescriptorSet RenderResourceManager::getObjectSSBODescriptorSet(uint32_t frameIndex)

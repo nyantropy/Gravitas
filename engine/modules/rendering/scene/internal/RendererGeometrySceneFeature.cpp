@@ -1,5 +1,4 @@
 #include "RendererGeometrySceneFeature.h"
-#include "SharedUnlitMaterialCache.h"
 #include "MaterialRuntimeRegistry.h"
 
 #include "RendererExecutionInputs.h"
@@ -53,13 +52,6 @@ namespace gts::rendering
             markObjectDataDirty(world, entity);
         }
     } // namespace
-
-    void resetRendererGeometrySceneFeature(ECSWorld& world)
-    {
-        resetGeometryBindingLifecycleState(world);
-        resetSharedUnlitMaterialCache(world);
-        resetMaterialRuntime(world);
-    }
 
     void installRendererGeometrySceneFeature(ECSWorld&                      world,
                                              IResourceProvider*             resources,

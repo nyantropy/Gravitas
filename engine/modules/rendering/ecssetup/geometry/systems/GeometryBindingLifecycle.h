@@ -30,8 +30,6 @@ namespace gts::rendering
         uint32_t queueDeduplications = 0;
     };
 
-    void resetGeometryBindingLifecycleState(ECSWorld& world);
-
     std::unordered_set<EntityId> takeStaticMeshRefreshes(ECSWorld& world);
 
     std::unordered_set<EntityId> takeQuadMeshRefreshes(ECSWorld& world);
@@ -94,5 +92,4 @@ namespace gts::rendering
     void scheduleMeshGpuCleanup(ECSWorld& world, ECSWorld::EntityCommandBuffer& commands, Entity entity);
 
     void scheduleRenderObjectCleanup(ECSWorld& world, ECSWorld::EntityCommandBuffer& commands, Entity entity);
-
 } // namespace gts::rendering

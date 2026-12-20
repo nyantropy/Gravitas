@@ -27,7 +27,6 @@ class RenderPipeline
 
     PipelineMetrics getLastPipelineMetrics() const;
 
-    RenderCommandExtractor&       getExtractor();
     const RenderCommandExtractor& getExtractor() const;
 
     RenderExtractionSnapshotBuilder& getSnapshotBuilder();
@@ -35,11 +34,7 @@ class RenderPipeline
 
     void setVisibilityEnabled(bool enabled);
 
-    bool isVisibilityEnabled() const;
-
     void setVisibilityFrozen(bool frozen);
-
-    bool isVisibilityFrozen() const;
 
     void resetSceneState();
 

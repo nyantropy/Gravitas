@@ -12,8 +12,6 @@
 namespace gts::rendering
 {
 
-    void resetRenderInvalidationState(ECSWorld& world);
-
     bool validInvalidationEntity(Entity entity);
 
     void ensureRenderQueueFlagCapacity(std::vector<uint8_t>& flags, EntityId id);

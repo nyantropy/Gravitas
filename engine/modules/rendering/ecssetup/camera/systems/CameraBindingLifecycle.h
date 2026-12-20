@@ -10,8 +10,6 @@
 namespace gts::rendering
 {
 
-    void resetCameraBindingLifecycleState(ECSWorld& world);
-
     std::unordered_set<EntityId> takeCameraRefreshes(ECSWorld& world);
 
     std::unordered_set<EntityId> takeCameraCleanupEntities(ECSWorld& world);

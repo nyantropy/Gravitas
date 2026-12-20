@@ -151,8 +151,7 @@ void ForwardRenderer::destroyFrameResources()
 ForwardRenderer::ForwardRenderer(RendererConfig        config,
                                  VulkanBackendContext& backendContext,
                                  GtsPlatformEventBus&  eventBus)
-    : config(config), backendContext(backendContext), frameGraph(backendContext), screenshotManager(backendContext),
-      eventBus(eventBus)
+    : config(config), backendContext(backendContext), screenshotManager(backendContext), eventBus(eventBus)
 {
     resourceSystem = std::make_unique<RenderResourceManager>(backendContext);
     createFrameResources();

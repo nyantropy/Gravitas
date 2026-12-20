@@ -110,20 +110,6 @@ bool ObjectSSBOManager::writeSlot(uint32_t frameIndex, ssbo_id_type slot, const 
     return true;
 }
 
-uint32_t ObjectSSBOManager::writeSlotAllFrames(ssbo_id_type slot, const ObjectUBO& data)
-{
-    uint32_t writes        = 0;
-    latestObjectData[slot] = data;
-    for (uint32_t frameIndex = 0; frameIndex < static_cast<uint32_t>(ssboMapped.size()); ++frameIndex)
-    {
-        pendingSlotQueued[frameIndex][slot] = 0u;
-        if (writeSlot(frameIndex, slot, data))
-            writes += 1;
-    }
-
-    return writes;
-}
-
 uint32_t ObjectSSBOManager::writeSlotForFrameAndMarkStale(uint32_t frameIndex, ssbo_id_type slot, const ObjectUBO& data)
 {
     const bool latestChanged = !sameObjectData(latestObjectData[slot], data);
@@ -159,15 +145,6 @@ uint32_t ObjectSSBOManager::writeSlotObjectDataForFrameAndMarkStale(uint32_t    
     return writeSlotForFrameAndMarkStale(frameIndex, slot, data);
 }
 
-uint32_t
-ObjectSSBOManager::writeSlotObjectDataAllFrames(ssbo_id_type slot, const glm::mat4& model, const glm::vec4& uvTransform)
-{
-    ObjectUBO data   = latestObjectData[slot];
-    data.model       = model;
-    data.uvTransform = uvTransform;
-    return writeSlotAllFrames(slot, data);
-}
-
 uint32_t ObjectSSBOManager::writePendingSlotsForFrame(uint32_t frameIndex)
 {
     uint32_t                   writes = 0;
@@ -197,12 +174,6 @@ void ObjectSSBOManager::flushFrame(uint32_t frameIndex)
 
     dirtyMin[frameIndex] = std::numeric_limits<uint32_t>::max();
     dirtyMax[frameIndex] = 0;
-}
-
-void ObjectSSBOManager::flushAllFrames()
-{
-    for (uint32_t frameIndex = 0; frameIndex < static_cast<uint32_t>(ssboMemory.size()); ++frameIndex)
-        flushFrame(frameIndex);
 }
 
 VkDescriptorSet ObjectSSBOManager::getDescriptorSet(uint32_t frameIndex) const

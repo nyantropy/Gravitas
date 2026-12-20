@@ -2,10 +2,6 @@
 
 namespace gts::rendering
 {
-    void resetRenderInvalidationState(ECSWorld& world)
-    {
-        renderInvalidationState(world) = {};
-    }
 
     bool validInvalidationEntity(Entity entity)
     {

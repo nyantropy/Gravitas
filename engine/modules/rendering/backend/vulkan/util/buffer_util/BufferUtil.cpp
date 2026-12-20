@@ -252,37 +252,3 @@ void BufferUtil::copyBuffer(VkDevice      device,
     vkCmdCopyBuffer(commandBuffer, srcBuffer, dstBuffer, 1, &region);
     endSingleTimeCommands(device, graphicsQueue, commandPool, commandBuffer);
 }
-
-void BufferUtil::copyBufferToImage(VkDevice      device,
-                                   VkCommandPool commandPool,
-                                   VkQueue       graphicsQueue,
-                                   VkBuffer      buffer,
-                                   VkImage       image,
-                                   uint32_t      width,
-                                   uint32_t      height)
-{
-    const VkCommandBuffer commandBuffer = beginSingleTimeCommands(device, commandPool);
-    VkBufferImageCopy     region{};
-    region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-    region.imageSubresource.layerCount = 1;
-    region.imageExtent                 = {width, height, 1};
-    vkCmdCopyBufferToImage(commandBuffer, buffer, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
-    endSingleTimeCommands(device, graphicsQueue, commandPool, commandBuffer);
-}
-
-void BufferUtil::copyImageToBuffer(VkDevice      device,
-                                   VkCommandPool commandPool,
-                                   VkQueue       graphicsQueue,
-                                   VkImage       image,
-                                   VkBuffer      buffer,
-                                   uint32_t      width,
-                                   uint32_t      height)
-{
-    const VkCommandBuffer commandBuffer = beginSingleTimeCommands(device, commandPool);
-    VkBufferImageCopy     region{};
-    region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-    region.imageSubresource.layerCount = 1;
-    region.imageExtent                 = {width, height, 1};
-    vkCmdCopyImageToBuffer(commandBuffer, image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, buffer, 1, &region);
-    endSingleTimeCommands(device, graphicsQueue, commandPool, commandBuffer);
-}
