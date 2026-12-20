@@ -291,7 +291,8 @@ void UiDocument::rebuildVisualRecursive(UiHandle       handle,
                              data.textureID,
                              skin.type == UiPanelSkinType::Image ? skin.tint : data.tint,
                              data.imageAspect,
-                             data.rotation});
+                             data.rotation,
+                             data.fitInside});
         break;
     }
 

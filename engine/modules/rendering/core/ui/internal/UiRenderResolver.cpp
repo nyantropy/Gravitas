@@ -540,13 +540,26 @@ void gts::ui::detail::buildUiCommandBuffer(UiCommandBuffer&                     
                     if (textureId == 0)
                         return;
 
-                    const UiRect clipped = intersectRect(value.bounds, value.clipRect);
-                    if (isEmptyRect(clipped))
-                        return;
+                    UiRect      bounds = value.bounds;
+                    const float aspect = static_cast<float>(std::max(1, viewportWidth)) / std::max(1, viewportHeight);
+                    if (value.fitInside && value.imageAspect > 0.0f)
+                    {
+                        const float c      = std::abs(std::cos(value.rotation));
+                        const float s      = std::abs(std::sin(value.rotation));
+                        const float height = std::min(bounds.width * aspect / (value.imageAspect * c + s),
+                                                      bounds.height / (value.imageAspect * s + c));
+                        const float width  = height * value.imageAspect / aspect;
+                        bounds.x += (bounds.width - width) * 0.5f;
+                        bounds.y += (bounds.height - height) * 0.5f;
+                        bounds.width  = width;
+                        bounds.height = height;
+                    }
 
                     if (std::abs(value.rotation) > 0.000001f)
                     {
-                        const UiRect snapped = snapRectToPixels(value.bounds, viewportWidth, viewportHeight);
+                        if (isEmptyRect(intersectRect(value.bounds, value.clipRect)))
+                            return;
+                        const UiRect snapped = snapRectToPixels(bounds, viewportWidth, viewportHeight);
                         buffer.addTexturedQuadUvRotated(snapped.x,
                                                         snapped.y,
                                                         snapped.width,
@@ -555,12 +568,13 @@ void gts::ui::detail::buildUiCommandBuffer(UiCommandBuffer&                     
                                                         {0.0f, 0.0f},
                                                         {1.0f, 1.0f},
                                                         value.rotation,
-                                                        toGlm(value.tint));
+                                                        toGlm(value.tint),
+                                                        value.fitInside ? aspect : 1.0f);
                         return;
                     }
 
                     emitTexturedQuadClipped(buffer,
-                                            value.bounds,
+                                            bounds,
                                             value.clipRect,
                                             textureId,
                                             {0.0f, 0.0f},

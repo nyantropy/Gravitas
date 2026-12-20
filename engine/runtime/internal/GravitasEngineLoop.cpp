@@ -22,6 +22,7 @@
 #include "ScenePhysics.h"
 #include "Timer.h"
 #include "UiControllerContext.h"
+#include "UiSystem.h"
 
 void GravitasEngine::Impl::refreshWindowMetrics()
 {
@@ -82,8 +83,7 @@ void GravitasEngine::Impl::start()
 
         // engine-level actions (pause, quit) — run before tick advance.
         auto& input = platform.inputBindings();
-        if (input.isPressed("engine.close"))
-            break;
+        const bool closeRequested = input.isPressed("engine.close");
         if (input.isPressed("engine.pause"))
             gameLoop.paused = !gameLoop.paused;
         if (input.isPressed("engine.debug_overlay"))
@@ -110,6 +110,9 @@ void GravitasEngine::Impl::start()
 
         ECSWorld& world = sceneManager.getActiveScene()->getWorld();
         renderingRuntime->dispatchUiInput(&input, windowPixelWidth, windowPixelHeight, timeContext.frame);
+        // Escape is shared with UI cancel. Only an unconsumed close ends the loop.
+        if (closeRequested && !renderingRuntime->ui()->dispatchResult().cancelConsumed)
+            break;
 
         {
             const auto simStart = std::chrono::steady_clock::now();

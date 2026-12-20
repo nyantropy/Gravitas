@@ -214,6 +214,7 @@ namespace gts::ui
         UiColor         tint        = {1.0f, 1.0f, 1.0f, 1.0f};
         float           imageAspect = 1.0f;
         float           rotation    = 0.0f;
+        bool            fitInside   = false;
         bool            visible     = true;
         bool            decorative  = true;
         std::string     accessibilityName;

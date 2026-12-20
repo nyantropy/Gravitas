@@ -59,7 +59,8 @@ void UiCommandBuffer::addTexturedQuadUvRotated(float           x,
                                                glm::vec2       uvMin,
                                                glm::vec2       uvMax,
                                                float           rotation,
-                                               glm::vec4       tint)
+                                               glm::vec4       tint,
+                                               float           viewportAspect)
 {
     const float centerX = x + w * 0.5f;
     const float centerY = y + h * 0.5f;
@@ -70,7 +71,7 @@ void UiCommandBuffer::addTexturedQuadUvRotated(float           x,
     {
         const float localX = px - centerX;
         const float localY = py - centerY;
-        return {centerX + localX * c - localY * s, centerY + localX * s + localY * c};
+        return {centerX + localX * c - localY * s / viewportAspect, centerY + localX * s * viewportAspect + localY * c};
     };
 
     const uint32_t base = static_cast<uint32_t>(vertices.size());

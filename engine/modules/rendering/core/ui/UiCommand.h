@@ -58,7 +58,8 @@ struct UiCommandBuffer
                                   glm::vec2       uvMin,
                                   glm::vec2       uvMax,
                                   float           rotation,
-                                  glm::vec4       tint = {1.0f, 1.0f, 1.0f, 1.0f});
+                                  glm::vec4       tint           = {1.0f, 1.0f, 1.0f, 1.0f},
+                                  float           viewportAspect = 1.0f);
 
     void addTexturedQuad(
         float x, float y, float w, float h, texture_id_type texID, glm::vec4 tint = {1.0f, 1.0f, 1.0f, 1.0f});

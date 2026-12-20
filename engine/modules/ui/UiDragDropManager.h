@@ -50,6 +50,7 @@ class UiDragDropManager
 
     bool                 active() const;
     bool                 dragging() const;
+    bool                 canDrop(const UiNode& target) const;
     const UiDragContext& dragContext() const;
 
     UiDragFrameResult update(UiDocument&           document,

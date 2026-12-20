@@ -59,6 +59,7 @@ class UiSystem
 
     UiHandle  getRoot() const;
     UiHandle  getRoot(UiSurfaceId surfaceId) const;
+    UiHandle  dragPreviewRoot(UiSurfaceId surfaceId);
     UiLayerId createLayer(const std::string& name, int order);
     UiLayerId createLayer(UiSurfaceId surfaceId, const std::string& name, int order);
     bool      removeLayer(UiLayerId layerId);
@@ -279,6 +280,7 @@ class UiSystem
     struct SurfaceRecord
     {
         UiSurface                                 surface;
+        UiLayerId                                 dragPreviewLayer = UI_INVALID_LAYER;
         std::unordered_map<UiHandle, BitmapFont*> textBindings;
         uint64_t                                  textBindingRevision = 1;
         UiCommandBuffer                           commandCache;

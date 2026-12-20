@@ -13,6 +13,7 @@ add_library(gravitas_ui STATIC
     UiDragTypes.cpp
     UiEvent.cpp
     UiFocusManager.cpp
+    UiGridGeometry.cpp
     UiInputDispatcher.cpp
     UiInteraction.cpp
     UiModalManager.cpp

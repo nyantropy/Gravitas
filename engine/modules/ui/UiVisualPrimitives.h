@@ -27,6 +27,7 @@ struct UiImagePrimitive
     UiColor         tint;
     float           imageAspect = 1.0f;
     float           rotation    = 0.0f;
+    bool            fitInside   = false;
 };
 
 struct UiNineSlicePrimitive

@@ -963,6 +963,29 @@ capture, focus, navigation, modal routing and drag/drop mechanics. Raw nodes and
 coordinate layouts are lower-level bridges for specialized visuals/projection,
 not the default screen-authoring model.
 
+[UiGridGeometry](engine/modules/ui/UiGridGeometry.h) takes a snapshot of a
+resolved grid node. `cellAt(x, y)` takes surface-local pointer coordinates and
+returns a zero-based column and row, excluding gaps and clipped areas.
+`slot(column, row, columnSpan, rowSpan)` gives the same unclipped rectangle
+used by layout for a valid span. Recreate the snapshot after layout changes.
+
+`UiDropTargetDesc::canDrop` optionally validates the target node, typed payload
+and surface-local pointer coordinates. Keep it side-effect free. Its captures
+must remain valid until target removal. Type-compatible targets still receive
+hover events. Query `UiDragDropManager::canDrop(targetNode)` again after changing
+the payload. Release revalidates before emitting a drop. Rejection leaves the
+source responsible for clearing its preview. Use `UiSystem::dragPreviewRoot(surface)`
+as the parent for floating visuals. The surface owns this input-disabled layer
+above ordinary UI. The widget owns its children and removes them on destruction.
+Set `fitInside` on `UiImageDesc` or `UiImageData` with the original width-to-height
+`imageAspect` and clockwise `rotation` in radians to fit the rotated image to
+its bounds in pixels. The default keeps the original stretch behavior.
+
+Cancel first releases an armed or active drag without clicking or dismissing
+the modal. Otherwise the top modal receives cancel. Both consume the action.
+When `engine.close` and `engine.ui_cancel` coincide, the runtime honors
+`UiDispatchResult::cancelConsumed` before closing the application.
+
 Renderer-side compositions, widgets, panel-skin bridges, draw buffers and glyph
 layout use paired `.h`/`.cpp` implementations in `gravitas_rendering`. Include
 `UiSystem.h` directly when calling system operations; `UiWidget.h` forward-declares

@@ -35,6 +35,7 @@ struct UiImageData
     UiColor         tint        = {1.0f, 1.0f, 1.0f, 1.0f};
     float           imageAspect = 1.0f;
     float           rotation    = 0.0f;
+    bool            fitInside   = false;
 
     bool operator==(const UiImageData&) const = default;
 };

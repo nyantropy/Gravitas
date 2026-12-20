@@ -67,7 +67,8 @@ const UiDispatchResult& UiInputDispatcher::dispatch(UiDocument&         document
     bool      dismissedByCancel = false;
     UiModalId cancelTarget      = UI_INVALID_MODAL;
     UiHandle  cancelTargetOwner = UI_INVALID_HANDLE;
-    if (input.cancelPressed)
+    const bool cancelDrag        = input.cancelPressed && dragDropManager.active();
+    if (input.cancelPressed && !cancelDrag)
     {
         cancelTargetOwner = modalManager.topOwner();
         cancelTarget      = modalManager.routeCancel(document, focusManager, dismissedByCancel);
@@ -115,7 +116,9 @@ const UiDispatchResult& UiInputDispatcher::dispatch(UiDocument&         document
 
     UiHandle released = UI_INVALID_HANDLE;
     UiHandle clicked  = UI_INVALID_HANDLE;
-    if (input.primaryReleased)
+    if (cancelDrag)
+        focusManager.clearActivePointer(document, UI_PRIMARY_POINTER);
+    else if (input.primaryReleased)
     {
         released = focusManager.activePointerNode(UI_PRIMARY_POINTER);
         if (!suppressClick && released != UI_INVALID_HANDLE && released == pointerTarget)
@@ -222,7 +225,7 @@ const UiDispatchResult& UiInputDispatcher::dispatch(UiDocument&         document
                              result.dragRejected || result.dragCancelled || result.pointerBlocked;
     if ((result.scrollX != 0.0f || result.scrollY != 0.0f) && result.hovered != UI_INVALID_HANDLE)
         result.pointerConsumed = true;
-    result.cancelConsumed = result.cancelTargetModal != UI_INVALID_MODAL;
+    result.cancelConsumed = cancelDrag || result.cancelTargetModal != UI_INVALID_MODAL;
     result.keyboardConsumed =
         focusManager.focusedNode() != UI_INVALID_HANDLE || result.keyboardBlocked || result.cancelConsumed;
     result.navigationConsumed = focusManager.navigationFocusedNode(UI_PRIMARY_INPUT_DEVICE) != UI_INVALID_HANDLE ||
@@ -314,7 +317,7 @@ const UiDispatchResult& UiInputDispatcher::dispatch(UiDocument&         document
                 makeEvent(document, UiEventType::NavigationSubmit, result.navigationSubmitTarget, result));
         }
 
-        if (result.cancelPressed)
+        if (result.cancelPressed && !cancelDrag)
         {
             UiHandle target = cancelTargetOwner;
             if (target == UI_INVALID_HANDLE)

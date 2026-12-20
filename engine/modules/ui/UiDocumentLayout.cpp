@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "UiNodeQueries.h"
+#include "UiGridGeometry.h"
 
 namespace
 {
@@ -506,13 +507,9 @@ void UiDocument::arrangeLayoutRecursive(UiHandle      handle,
 
     case UiLayoutMode::Grid:
     {
-        const UiRect content        = node.computedLayout.contentRect;
         const int    columns        = std::max(1, node.layout.gridColumns);
         const int    rows           = std::max(1, node.layout.gridRows);
-        const float  columnGapTotal = node.layout.gridColumnGap * static_cast<float>(std::max(0, columns - 1));
-        const float  rowGapTotal    = node.layout.gridRowGap * static_cast<float>(std::max(0, rows - 1));
-        const float  cellWidth      = std::max(0.0f, (content.width - columnGapTotal) / static_cast<float>(columns));
-        const float  cellHeight     = std::max(0.0f, (content.height - rowGapTotal) / static_cast<float>(rows));
+        const UiGridGeometry grid(node);
 
         for (UiHandle child : node.children)
         {
@@ -522,14 +519,8 @@ void UiDocument::arrangeLayoutRecursive(UiHandle      handle,
             const int columnSpan = std::clamp(childNode.layout.gridColumnSpan, 1, columns - column);
             const int rowSpan    = std::clamp(childNode.layout.gridRowSpan, 1, rows - row);
 
-            UiRect slot;
-            slot.x     = content.x + static_cast<float>(column) * (cellWidth + node.layout.gridColumnGap);
-            slot.y     = content.y + static_cast<float>(row) * (cellHeight + node.layout.gridRowGap);
-            slot.width = cellWidth * static_cast<float>(columnSpan) +
-                         node.layout.gridColumnGap * static_cast<float>(columnSpan - 1);
-            slot.height =
-                cellHeight * static_cast<float>(rowSpan) + node.layout.gridRowGap * static_cast<float>(rowSpan - 1);
-            arrangeLayoutRecursive(child, slot, node.computedLayout.clipRect, surfaceSize);
+            arrangeLayoutRecursive(
+                child, grid.slot(column, row, columnSpan, rowSpan), node.computedLayout.clipRect, surfaceSize);
         }
 
         break;

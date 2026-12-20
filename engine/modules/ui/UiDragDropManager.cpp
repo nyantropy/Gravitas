@@ -226,7 +226,8 @@ UiDragFrameResult UiDragDropManager::update(UiDocument&           document,
     if (input.primaryReleased || (!input.primaryDown && !input.primaryPressed))
     {
         result.ended = true;
-        if (context.target != UI_INVALID_HANDLE)
+        const UiNode* target = document.findNode(context.target);
+        if (target != nullptr && canDrop(*target))
         {
             result.dropped  = true;
             result.accepted = true;
@@ -333,4 +334,14 @@ bool UiDragDropManager::dragging() const
 const UiDragContext& UiDragDropManager::dragContext() const
 {
     return context;
+}
+
+bool UiDragDropManager::canDrop(const UiNode& target) const
+{
+    if (!dragging() || target.handle != context.target)
+        return false;
+
+    const UiDropTarget* drop = findTarget(context.target);
+    return drop != nullptr && drop->desc.enabled &&
+           (!drop->desc.canDrop || drop->desc.canDrop(target, context.payload, context.pointerX, context.pointerY));
 }

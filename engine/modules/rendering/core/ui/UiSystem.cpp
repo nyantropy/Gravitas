@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <utility>
 #include <variant>
 
@@ -134,6 +135,21 @@ UiHandle UiSystem::getRoot(UiSurfaceId surfaceId) const
 {
     const SurfaceRecord* record = findSurfaceRecord(surfaceId);
     return record == nullptr ? UI_INVALID_HANDLE : record->surface.document().getRoot();
+}
+
+UiHandle UiSystem::dragPreviewRoot(UiSurfaceId surfaceId)
+{
+    auto* record = findSurfaceRecord(surfaceId);
+    if (record == nullptr)
+        return UI_INVALID_HANDLE;
+
+    auto& document = record->surface.document();
+    if (document.getLayerRoot(record->dragPreviewLayer) == UI_INVALID_HANDLE)
+    {
+        record->dragPreviewLayer = createLayer(surfaceId, "drag-preview", std::numeric_limits<int>::max());
+        document.setLayerState(record->dragPreviewLayer, {true, false});
+    }
+    return document.getLayerRoot(record->dragPreviewLayer);
 }
 
 UiLayerId UiSystem::createLayer(const std::string& name, int order)

@@ -477,6 +477,7 @@ namespace gts::ui
         image.tint        = desc.tint;
         image.imageAspect = desc.imageAspect;
         image.rotation    = desc.rotation;
+        image.fitInside   = desc.fitInside;
         context.ui.setPayload(context.surface, rootHandle, image);
         if (!desc.decorative || !desc.accessibilityName.empty())
         {

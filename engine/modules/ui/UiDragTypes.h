@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -39,11 +40,14 @@ struct UiDragSourceDesc
     bool          capturePointer = true;
 };
 
+struct UiNode;
+
 struct UiDropTargetDesc
 {
     bool                     enabled           = true;
     bool                     acceptsAnyPayload = false;
     std::vector<std::string> acceptedPayloadTypes;
+    std::function<bool(const UiNode&, const UiDragPayload&, float, float)> canDrop;
 };
 
 struct UiDragFrameResult
