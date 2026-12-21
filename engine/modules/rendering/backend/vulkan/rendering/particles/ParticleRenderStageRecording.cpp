@@ -141,7 +141,6 @@ void ParticleRenderStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint
         VulkanPipeline*    boundPipeline = nullptr;
         mesh_id_type       boundMesh     = 0;
         texture_id_type    boundTexture  = 0;
-        const VkDeviceSize zeroOffset    = 0;
 
         for (const ParticleMeshDrawCommand& draw : frameData.meshDrawCommands)
         {
@@ -171,11 +170,12 @@ void ParticleRenderStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint
 
             if (draw.meshID != boundMesh)
             {
-                VkBuffer     vertexBuffers[2] = {mesh->vertexBuffer, meshInstanceVkBuffer};
-                VkDeviceSize offsets[2]       = {
-                    0, static_cast<VkDeviceSize>(draw.instanceOffset) * sizeof(ParticleMeshGpuInstance)};
+                VkBuffer     vertexBuffers[2] = {mesh->vertexRange.buffer, meshInstanceVkBuffer};
+                VkDeviceSize offsets[2]       = {mesh->vertexRange.offset,
+                                                 static_cast<VkDeviceSize>(draw.instanceOffset) *
+                                                     sizeof(ParticleMeshGpuInstance)};
                 vkCmdBindVertexBuffers(cmd, 0, 2, vertexBuffers, offsets);
-                vkCmdBindIndexBuffer(cmd, mesh->indexBuffer, zeroOffset, VK_INDEX_TYPE_UINT32);
+                vkCmdBindIndexBuffer(cmd, mesh->indexRange.buffer, mesh->indexRange.offset, VK_INDEX_TYPE_UINT32);
                 boundMesh = draw.meshID;
             }
             else

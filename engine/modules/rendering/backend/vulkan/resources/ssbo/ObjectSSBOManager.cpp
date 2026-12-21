@@ -76,22 +76,21 @@ ssbo_id_type ObjectSSBOManager::requestSlot()
     return nextSlot++;
 }
 
+void ObjectSSBOManager::queueSlotWrite(uint32_t frame, ssbo_id_type slot)
+{
+    if (pendingSlotQueued[frame][slot])
+        return;
+    pendingSlots[frame].push_back(slot);
+    pendingSlotQueued[frame][slot] = 1u;
+}
+
 void ObjectSSBOManager::releaseSlot(ssbo_id_type slot)
 {
-    ObjectUBO empty = emptyObjectData();
-    for (uint32_t f = 0; f < static_cast<uint32_t>(ssboMapped.size()); ++f)
-    {
-        ObjectUBO* base = reinterpret_cast<ObjectUBO*>(ssboMapped[f]);
-        base[slot]      = empty;
-        flushSlotRange(f, slot, slot);
-    }
-
+    // Leave submitted frames untouched. Each slot is cleared or overwritten after its own fence.
+    latestObjectData[slot] = emptyObjectData();
+    for (uint32_t frame = 0; frame < pendingSlots.size(); ++frame)
+        queueSlotWrite(frame, slot);
     freeList.push_back(slot);
-    for (auto& frameCache : lastWrittenObject)
-        frameCache[slot] = emptyObjectData();
-    latestObjectData[slot] = empty;
-    for (auto& frameFlags : pendingSlotQueued)
-        frameFlags[slot] = 0u;
 }
 
 bool ObjectSSBOManager::writeSlot(uint32_t frameIndex, ssbo_id_type slot, const ObjectUBO& data)
@@ -116,17 +115,9 @@ uint32_t ObjectSSBOManager::writeSlotForFrameAndMarkStale(uint32_t frameIndex, s
     if (latestChanged)
     {
         latestObjectData[slot] = data;
-        for (uint32_t otherFrame = 0; otherFrame < static_cast<uint32_t>(ssboMapped.size()); ++otherFrame)
-        {
+        for (uint32_t otherFrame = 0; otherFrame < pendingSlots.size(); ++otherFrame)
             if (otherFrame != frameIndex)
-            {
-                if (pendingSlotQueued[otherFrame][slot] == 0u)
-                {
-                    pendingSlotQueued[otherFrame][slot] = 1u;
-                    pendingSlots[otherFrame].push_back(slot);
-                }
-            }
-        }
+                queueSlotWrite(otherFrame, slot);
     }
 
     const bool wrote                    = writeSlot(frameIndex, slot, data);

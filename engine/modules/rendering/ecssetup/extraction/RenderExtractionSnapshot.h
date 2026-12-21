@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "Entity.h"
@@ -53,6 +54,7 @@ struct RenderExtractionSnapshot
     std::vector<CameraUploadCommand>  cameraUploads;
     MaterialFrameData                 materialFrameData;
     FrustumPlanes                     frustum{};
+    std::optional<FrustumPlanes>       cullingFrustum;
     glm::mat4                         cameraViewMatrix    = glm::mat4(1.0f);
     glm::vec3                         cameraWorldPosition = {0.0f, 0.0f, 0.0f};
     view_id_type                      cameraViewID        = 0;

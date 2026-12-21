@@ -5,6 +5,7 @@
 #include <vulkan/vulkan.h>
 
 #include "AssetTypes.h"
+#include "ProceduralMeshPool.h"
 #include "MeshGeometryProcessor.h"
 #include "GtsStaticVertex.h"
 #include "GtsGeometryMetadata.h"
@@ -17,14 +18,11 @@ struct MeshResource
     MeshGeometryMetadata                          metadata;
     std::shared_ptr<const GtsRealizedGeometry>    realizedGeometry;
 
-    VkBuffer       vertexBuffer = VK_NULL_HANDLE;
+    MeshBufferRange vertexRange;
+    MeshBufferRange indexRange;
+    // Dedicated buffers own memory. Procedural ranges borrow their pool page.
     VkDeviceMemory vertexMemory = VK_NULL_HANDLE;
-
-    VkBuffer       indexBuffer = VK_NULL_HANDLE;
-    VkDeviceMemory indexMemory = VK_NULL_HANDLE;
-
-    VkDeviceSize vertexCapacityBytes = 0;
-    VkDeviceSize indexCapacityBytes  = 0;
+    VkDeviceMemory indexMemory  = VK_NULL_HANDLE;
 
     void bindVertexAndIndexBuffers(VkCommandBuffer cmd) const;
 };

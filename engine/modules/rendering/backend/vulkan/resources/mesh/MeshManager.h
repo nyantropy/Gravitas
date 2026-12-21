@@ -10,6 +10,7 @@
 #include <vulkan/vulkan.h>
 #include "IResourceProvider.h"
 #include "ResourceTypes.h"
+#include "ProceduralMeshPool.h"
 
 class VulkanBackendContext;
 struct MeshResource;
@@ -28,6 +29,7 @@ class MeshManager
     std::unordered_map<uint64_t, mesh_id_type>                   quadMeshCache;
     std::unordered_map<const GtsRealizedGeometry*, mesh_id_type> realizedMeshes;
     mesh_id_type                                                 nextID = 1; // start from 1, 0 = invalid
+    ProceduralMeshPool                                           proceduralPool;
     ProceduralMeshUploadMetrics                                  proceduralMetrics;
     uint32_t                                                     proceduralUpdateBatchDepth          = 0;
     bool                                                         proceduralUpdateSafetyWaitPerformed = false;
@@ -36,12 +38,7 @@ class MeshManager
 
     void
     uploadMeshBuffers(MeshResource& mesh, std::span<const GtsStaticVertex> vertices, std::span<const uint32_t> indices);
-    VkDeviceSize ensureProceduralBufferCapacity(VkBuffer&          buffer,
-                                                VkDeviceMemory&    memory,
-                                                VkDeviceSize&      capacity,
-                                                VkDeviceSize       requiredBytes,
-                                                VkBufferUsageFlags usage);
-    void         writeHostVisibleBuffer(VkDeviceMemory memory, const void* source, VkDeviceSize bytes);
+    VkDeviceSize ensureProceduralBufferCapacity(MeshBufferRange& range, VkDeviceSize requiredBytes);
 
     public:
     explicit MeshManager(VulkanBackendContext& backendContext);
@@ -57,6 +54,7 @@ class MeshManager
     // resolve ID to MeshResource
     const MeshResource* getMesh(mesh_id_type id) const;
 
+    void beginFrame(uint32_t frame);
     void beginProceduralMeshUpdateBatch(uint32_t);
 
     void endProceduralMeshUpdateBatch();

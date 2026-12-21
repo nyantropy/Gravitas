@@ -717,16 +717,18 @@ SSBO sets remain pool-owned. Descriptor layouts retain sets 0–3, their binding
 counts, shader stages and fixed pool capacities. Layout/pool setup and buffer/image
 descriptor allocation share private implementations.
 
-Source and cooked textures share staging/upload code, preserving sampler/color-space
-cache identities and grayscale pixel-font alpha conversion. Direct texture uploads
+Source and cooked textures share staging/upload code. Equivalent relative and
+absolute paths resolve to one file identity after cooked asset selection. Sampler
+and color-space rules and grayscale pixel-font alpha conversion still apply. Direct texture uploads
 reject invalid dimensions, mip counts and tightly packed RGBA8 payloads. Staging,
 camera/object buffer setup and sampled-image construction clean up completed
 allocations when later creation or mapping fails. Map, flush and synchronization
 results are checked; descriptor-set release failures are reported during teardown.
-Procedural vertex/index growth shares checked capacity doubling and creates the
-replacement allocation before releasing the old one; whole-upload rollback is not
-promised. Object slot reuse, pending-frame queues and dirty-range flushes retain
-their existing frame-fence requirements.
+Procedural meshes share persistently mapped buffers. Vertex and index ranges
+grow independently to power-of-two capacities. Replacement ranges are allocated
+before the old ranges retire. Whole-upload rollback is not promised.
+Retired ranges become reusable after the corresponding frame fence signals.
+Released object slots are cleared or overwritten when each frame becomes writable.
 
 Environment CPU preprocessing is separate from image ownership and cache policy.
 Radiance, irradiance and specular preprocessing share cubemap traversal while
@@ -1103,6 +1105,10 @@ instance/material lifetimes and publish an entire instance or diagnostics, witho
 evaluating animation. A rigid occurrence uses the evaluated model-space transform
 for its mapped node, including parent motion. Static geometry retains its authored
 transform. Skinned meshes consume the palette without a second node transform.
+Main-view frustum culling tests each model occurrence using its current placement.
+Skinned bounds enclose the transformed bounds of all contributing joints. Disabling
+or freezing frustum culling applies to models too. Culling only affects submission.
+Continue advancing off-screen instances that need to progress through their clips.
 Frame values retain immutable geometry, material observations
 and skin-palette snapshots; they do not retain frame services. Applications author
 instances through the model API rather than invoking extraction themselves.

@@ -43,11 +43,12 @@ class GtsRealizedGeometry
     explicit GtsRealizedGeometry(std::shared_ptr<const gts::rendering::MeshAssetData> mesh,
                                  const std::filesystem::path&                         referenceDirectory);
 
-    GtsGeometryProfile                    profile() const;
-    std::span<const GtsStaticVertex>      staticVertices() const;
-    std::span<const uint32_t>             indices() const;
-    MeshGeometryMetadata                  metadata() const;
-    const gts::rendering::AssetBounds&    bounds() const;
+    GtsGeometryProfile                 profile() const;
+    std::span<const GtsStaticVertex>   staticVertices() const;
+    std::span<const uint32_t>          indices() const;
+    MeshGeometryMetadata               metadata() const;
+    const gts::rendering::AssetBounds& bounds() const;
+    gts::rendering::AssetBounds worldBounds(const glm::mat4& placement, std::span<const glm::mat4> palette) const;
     std::span<const GtsRealizedPrimitive> primitives() const;
     // Typed prepared profile access for renderer resource realization.
     const GtsPreparedSkinnedMesh* skinnedMesh() const;
@@ -57,7 +58,8 @@ class GtsRealizedGeometry
     std::variant<std::shared_ptr<const GtsPreparedStaticMesh>,
                  std::shared_ptr<const GtsPreparedSkinnedMesh>,
                  std::shared_ptr<const gts::rendering::MeshAssetData>>
-                                      storage;
-    std::vector<GtsRealizedPrimitive> ranges;
-    gts::rendering::AssetBounds       meshBounds;
+                                             storage;
+    std::vector<GtsRealizedPrimitive>        ranges;
+    gts::rendering::AssetBounds              meshBounds;
+    std::vector<gts::rendering::AssetBounds> jointBounds;
 };

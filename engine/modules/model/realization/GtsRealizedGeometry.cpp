@@ -1,9 +1,17 @@
 #include "GtsRealizedGeometry.h"
 
 #include "MeshAssetGeometry.h"
+#include <stdexcept>
 
 namespace
 {
+    void includePoint(gts::rendering::AssetBounds& bounds, const glm::vec3& point)
+    {
+        bounds.min   = bounds.valid ? glm::min(bounds.min, point) : point;
+        bounds.max   = bounds.valid ? glm::max(bounds.max, point) : point;
+        bounds.valid = true;
+    }
+
     template <class Mesh> std::vector<GtsRealizedPrimitive> canonicalRanges(const Mesh& mesh)
     {
         std::vector<GtsRealizedPrimitive> result;
@@ -27,19 +35,51 @@ GtsRealizedGeometry::GtsRealizedGeometry(std::shared_ptr<const GtsPreparedSkinne
     : storage(mesh), ranges(canonicalRanges(*mesh))
 {
     // Stored/bind-space bounds only; animated/conservative bounds are not evaluated here.
+    // Store bounds for the vertices influenced by each joint. Each frame only transforms the boxes.
     for (const auto& vertex : mesh->vertices)
     {
-        if (!meshBounds.valid)
+        includePoint(meshBounds, vertex.pos);
+        for (int i = 0; i < 4; ++i)
         {
-            meshBounds.min = meshBounds.max = vertex.pos;
-            meshBounds.valid                = true;
-        }
-        else
-        {
-            meshBounds.min = glm::min(meshBounds.min, vertex.pos);
-            meshBounds.max = glm::max(meshBounds.max, vertex.pos);
+            if (vertex.weights[i] <= 0)
+                continue;
+            const size_t slot = vertex.joints[i];
+            if (slot >= jointBounds.size())
+                jointBounds.resize(slot + 1);
+            includePoint(jointBounds[slot], vertex.pos);
         }
     }
+}
+
+gts::rendering::AssetBounds GtsRealizedGeometry::worldBounds(const glm::mat4&           placement,
+                                                             std::span<const glm::mat4> palette) const
+{
+    gts::rendering::AssetBounds result;
+    const auto                  includeBox = [&](const gts::rendering::AssetBounds& box, const glm::mat4& transform)
+    {
+        const glm::vec3 center = transform * glm::vec4((box.min + box.max) * 0.5f, 1);
+        const glm::mat3 linear(transform);
+        const glm::mat3 absolute{glm::abs(linear[0]), glm::abs(linear[1]), glm::abs(linear[2])};
+        const glm::vec3 extent = absolute * ((box.max - box.min) * 0.5f);
+        includePoint(result, center - extent);
+        includePoint(result, center + extent);
+    };
+
+    if (!skinnedMesh())
+    {
+        if (meshBounds.valid)
+            includeBox(meshBounds, placement);
+        return result;
+    }
+
+    if (palette.size() < jointBounds.size())
+        throw std::runtime_error("Skin palette does not cover the mesh joint slots");
+
+    // Normalized, nonnegative weights keep each blended vertex inside the union's enclosing box.
+    for (size_t slot = 0; slot < jointBounds.size(); ++slot)
+        if (jointBounds[slot].valid)
+            includeBox(jointBounds[slot], placement * palette[slot]);
+    return result;
 }
 
 GtsRealizedGeometry::GtsRealizedGeometry(std::shared_ptr<const gts::rendering::MeshAssetData> mesh,

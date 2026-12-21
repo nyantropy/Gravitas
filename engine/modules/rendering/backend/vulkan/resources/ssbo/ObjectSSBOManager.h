@@ -52,6 +52,7 @@ class ObjectSSBOManager
     private:
     VulkanBackendContext& backendContext;
 
+    void queueSlotWrite(uint32_t frame, ssbo_id_type slot);
     void releaseBuffers();
     void flushSlotRange(uint32_t frameIndex, ssbo_id_type firstSlot, ssbo_id_type lastSlot);
 

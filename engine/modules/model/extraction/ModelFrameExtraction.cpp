@@ -9,6 +9,17 @@
 #include "WorldTransformComponent.h"
 #include "GtsModelRenderExtraction.h"
 #include "GtsRealizedGeometry.h"
+#include "GtsSkinPalette.h"
+
+gts::rendering::AssetBounds modelWorldBounds(const GtsModelDraw& draw)
+{
+    return draw.geometry->worldBounds(draw.worldFromGeometry, {});
+}
+
+gts::rendering::AssetBounds modelWorldBounds(const GtsSkinnedDraw& draw)
+{
+    return draw.geometry->worldBounds(draw.worldFromGeometry, draw.palette->matrices);
+}
 
 GtsModelFrameData
 extractModelFrame(ECSWorld& world, view_id_type camera, IResourceProvider* resources, const glm::mat4& view)

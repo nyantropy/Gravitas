@@ -3,7 +3,6 @@
 #include <chrono>
 #include <cstring>
 #include <iostream>
-#include <limits>
 #include <stdexcept>
 #include <utility>
 #include "BufferUtil.h"
@@ -28,67 +27,41 @@ void MeshManager::destroyBuffer(VkBuffer& buffer, VkDeviceMemory& memory)
     }
 }
 
-void MeshManager::writeHostVisibleBuffer(VkDeviceMemory memory, const void* source, VkDeviceSize bytes)
+VkDeviceSize MeshManager::ensureProceduralBufferCapacity(MeshBufferRange& range, VkDeviceSize requiredBytes)
 {
-    if (bytes == 0 || source == nullptr || memory == VK_NULL_HANDLE)
-        return;
-
-    void* data = nullptr;
-    requireVulkanSuccess(vkMapMemory(backendContext.device(), memory, 0, bytes, 0, &data),
-                         "failed to map procedural mesh buffer");
-    std::memcpy(data, source, static_cast<size_t>(bytes));
-    vkUnmapMemory(backendContext.device(), memory);
-}
-
-VkDeviceSize MeshManager::ensureProceduralBufferCapacity(VkBuffer&          buffer,
-                                                         VkDeviceMemory&    memory,
-                                                         VkDeviceSize&      capacity,
-                                                         VkDeviceSize       requiredBytes,
-                                                         VkBufferUsageFlags usage)
-{
-    if (requiredBytes <= capacity && buffer != VK_NULL_HANDLE)
-        return 0;
-    if (requiredBytes == 0)
+    if (!requiredBytes)
         throw std::invalid_argument("cannot create an empty procedural mesh buffer");
-    const auto   start        = std::chrono::steady_clock::now();
-    VkDeviceSize nextCapacity = capacity == 0 ? 256 : capacity;
-    while (nextCapacity < requiredBytes)
-    {
-        if (nextCapacity > std::numeric_limits<VkDeviceSize>::max() / 2)
-        {
-            nextCapacity = requiredBytes;
-            break;
-        }
-        nextCapacity *= 2;
-    }
-    VkBuffer       nextBuffer = VK_NULL_HANDLE;
-    VkDeviceMemory nextMemory = VK_NULL_HANDLE;
-    BufferUtil::createBuffer(backendContext.device(),
-                             backendContext.physicalDevice(),
-                             nextCapacity,
-                             usage,
-                             VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
-                             nextBuffer,
-                             nextMemory);
-    destroyBuffer(buffer, memory);
-    buffer   = nextBuffer;
-    memory   = nextMemory;
-    capacity = nextCapacity;
+    if (requiredBytes <= range.capacity)
+        return 0;
+    const auto start       = std::chrono::steady_clock::now();
+    const auto replacement = proceduralPool.allocate(requiredBytes);
+    proceduralPool.retire(range);
+    range = replacement;
     proceduralMetrics.resourceAllocationCpuMs +=
         std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count();
-    return nextCapacity;
+    return range.capacity;
 }
 
-MeshManager::MeshManager(VulkanBackendContext& backendContext) : backendContext(backendContext) {}
+MeshManager::MeshManager(VulkanBackendContext& backendContext)
+    : backendContext(backendContext), proceduralPool(backendContext)
+{
+}
+
+void MeshManager::beginFrame(uint32_t frame)
+{
+    proceduralPool.beginFrame(frame);
+}
 
 MeshManager::~MeshManager()
 {
     for (auto& pair : idToMesh)
     {
+        if (proceduralMeshIDs.contains(pair.first))
+            continue;
         MeshResource* mesh = pair.second.get();
 
-        destroyBuffer(mesh->vertexBuffer, mesh->vertexMemory);
-        destroyBuffer(mesh->indexBuffer, mesh->indexMemory);
+        destroyBuffer(mesh->vertexRange.buffer, mesh->vertexMemory);
+        destroyBuffer(mesh->indexRange.buffer, mesh->indexMemory);
     }
 
     idToMesh.clear();
@@ -249,6 +222,8 @@ mesh_id_type MeshManager::uploadProceduralMesh(mesh_id_type                     
         auto it = idToMesh.find(existingId);
         if (it == idToMesh.end())
             createNew = true;
+        else if (!proceduralMeshIDs.contains(existingId))
+            throw std::invalid_argument("Cannot update a static mesh through a procedural upload");
         else
             mesh = it->second.get();
     }
@@ -293,25 +268,18 @@ mesh_id_type MeshManager::uploadProceduralMesh(mesh_id_type                     
 
     const VkDeviceSize vertexBytes = static_cast<VkDeviceSize>(mesh->vertices.size() * sizeof(GtsStaticVertex));
     const VkDeviceSize indexBytes  = static_cast<VkDeviceSize>(mesh->indices.size() * sizeof(uint32_t));
-    const bool         vertexFits  = mesh->vertexBuffer != VK_NULL_HANDLE && vertexBytes <= mesh->vertexCapacityBytes;
-    const bool         indexFits   = mesh->indexBuffer != VK_NULL_HANDLE && indexBytes <= mesh->indexCapacityBytes;
-    const bool         reallocated = !createNew && (!vertexFits || !indexFits);
-
-    proceduralMetrics.vertexBytesAllocated += ensureProceduralBufferCapacity(mesh->vertexBuffer,
-                                                                             mesh->vertexMemory,
-                                                                             mesh->vertexCapacityBytes,
-                                                                             vertexBytes,
-                                                                             VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
-    proceduralMetrics.indexBytesAllocated += ensureProceduralBufferCapacity(
-        mesh->indexBuffer, mesh->indexMemory, mesh->indexCapacityBytes, indexBytes, VK_BUFFER_USAGE_INDEX_BUFFER_BIT);
+    const bool         reallocated =
+        !createNew && (vertexBytes > mesh->vertexRange.capacity || indexBytes > mesh->indexRange.capacity);
+    proceduralMetrics.vertexBytesAllocated += ensureProceduralBufferCapacity(mesh->vertexRange, vertexBytes);
+    proceduralMetrics.indexBytesAllocated += ensureProceduralBufferCapacity(mesh->indexRange, indexBytes);
 
     const auto vertexUploadStart = std::chrono::steady_clock::now();
-    writeHostVisibleBuffer(mesh->vertexMemory, mesh->vertices.data(), vertexBytes);
+    std::memcpy(mesh->vertexRange.mapped, mesh->vertices.data(), vertexBytes);
     proceduralMetrics.vertexUploadCpuMs +=
         std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - vertexUploadStart).count();
 
     const auto indexUploadStart = std::chrono::steady_clock::now();
-    writeHostVisibleBuffer(mesh->indexMemory, mesh->indices.data(), indexBytes);
+    std::memcpy(mesh->indexRange.mapped, mesh->indices.data(), indexBytes);
     proceduralMetrics.indexUploadCpuMs +=
         std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - indexUploadStart).count();
 
@@ -342,12 +310,9 @@ void MeshManager::destroyProceduralMesh(mesh_id_type id)
     // while the previous frame is still submitted. Match the update
     // path's lifetime guarantee before freeing buffers referenced by
     // recorded draw commands.
-    requireVulkanSuccess(vkQueueWaitIdle(backendContext.graphicsQueue()),
-                         "failed to wait before releasing procedural mesh");
-
-    destroyBuffer(mesh->vertexBuffer, mesh->vertexMemory);
-    destroyBuffer(mesh->indexBuffer, mesh->indexMemory);
-
+    // Retire both ranges against the frame fence instead of draining the graphics queue.
+    proceduralPool.retire(mesh->vertexRange);
+    proceduralPool.retire(mesh->indexRange);
     idToMesh.erase(it);
     proceduralMeshIDs.erase(id);
 }
@@ -363,20 +328,20 @@ void MeshManager::uploadMeshBuffers(MeshResource&                    mesh,
                                        backendContext.commandPool(),
                                        backendContext.graphicsQueue(),
                                        vertices,
-                                       mesh.vertexBuffer,
+                                       mesh.vertexRange.buffer,
                                        mesh.vertexMemory);
         BufferUtil::createIndexBuffer(backendContext.device(),
                                       backendContext.commandPool(),
                                       backendContext.graphicsQueue(),
                                       backendContext.physicalDevice(),
                                       indices,
-                                      mesh.indexBuffer,
+                                      mesh.indexRange.buffer,
                                       mesh.indexMemory);
     }
     catch (...)
     {
-        destroyBuffer(mesh.vertexBuffer, mesh.vertexMemory);
-        destroyBuffer(mesh.indexBuffer, mesh.indexMemory);
+        destroyBuffer(mesh.vertexRange.buffer, mesh.vertexMemory);
+        destroyBuffer(mesh.indexRange.buffer, mesh.indexMemory);
         throw;
     }
 }

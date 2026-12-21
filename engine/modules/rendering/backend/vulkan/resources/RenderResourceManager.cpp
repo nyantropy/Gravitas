@@ -91,6 +91,11 @@ void RenderResourceManager::releaseProceduralMesh(mesh_id_type id)
     meshManager->destroyProceduralMesh(id);
 }
 
+void RenderResourceManager::beginMeshFrame(uint32_t frame)
+{
+    meshManager->beginFrame(frame);
+}
+
 void RenderResourceManager::beginProceduralMeshUpdateBatch(uint32_t meshCount)
 {
     meshManager->beginProceduralMeshUpdateBatch(meshCount);

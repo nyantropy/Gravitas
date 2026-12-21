@@ -188,6 +188,8 @@ void ForwardRenderer::renderFrame(float                                   dt,
             std::chrono::duration<float, std::milli>(imageWaitEnd - imageWaitStart).count();
     }
 
+    resourceSystem->beginMeshFrame(currentFrame);
+
     // Object data is buffered per frame. Upload commands write the
     // active frame immediately and mark other frame slots stale; stale
     // slots are patched here when their frame becomes active.

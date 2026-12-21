@@ -64,7 +64,8 @@ TextureManager::loadTexture(const std::string& path, bool nearestFilter, bool cl
     }
     const bool        cookedTexture        = gts::assets::isCookedTextureAssetPath(loadPath);
     const bool        effectiveClampToEdge = nearestFilter || clampToEdge;
-    const std::string key = loadPath.generic_string() +
+    const auto        identity             = std::filesystem::weakly_canonical(std::filesystem::absolute(loadPath));
+    const std::string key = identity.generic_string() +
                             (cookedTexture ? ":gtex"
                                            : std::string(nearestFilter ? ":nearest" : ":linear") +
                                                  (effectiveClampToEdge ? ":clamp" : ":repeat") +

@@ -1,10 +1,24 @@
 #include "ECSWorld.h"
 
 #include <algorithm>
+#include <bit>
 #include <chrono>
 #include <exception>
 #include <iomanip>
 #include <iostream>
+
+namespace
+{
+    void forEachComponentBit(const ComponentSignature& signature, const auto& visit)
+    {
+        // Visit only populated bits, preserving the original ascending callback order.
+        for (uint32_t word = 0; word < ComponentSignature::WordCount; ++word)
+        {
+            for (auto bits = signature.words[word]; bits != 0; bits &= bits - 1)
+                visit(word * ComponentSignature::BitsPerWord + std::countr_zero(bits));
+        }
+    }
+} // namespace
 
 ECSWorld::EntityCommandBuffer::EntityCommandBuffer(ECSWorld& world) : world(world) {}
 
@@ -201,14 +215,12 @@ void ECSWorld::moveEntityToArchetype(Entity             entity,
         archetypeIndex = static_cast<uint32_t>(archetypes.size());
         Archetype createdArchetype;
         createdArchetype.signature = signature;
-        for (uint32_t bit = 0; bit < MAX_SIGNATURE_BITS; ++bit)
-        {
-            if (!signature.test(bit))
-                continue;
-
-            const auto& operations = componentOpsForBit(bit);
-            createdArchetype.columns.emplace(operations.type, operations.createColumn());
-        }
+        forEachComponentBit(signature,
+                            [&](uint32_t bit)
+                            {
+                                const auto& operations = componentOpsForBit(bit);
+                                createdArchetype.columns.emplace(operations.type, operations.createColumn());
+                            });
         archetypes.push_back(std::move(createdArchetype));
         archetypeIndexBySignature.emplace(signature, archetypeIndex);
     }
@@ -216,24 +228,23 @@ void ECSWorld::moveEntityToArchetype(Entity             entity,
     const uint32_t rowIndex  = static_cast<uint32_t>(archetype.entities.size());
     archetype.entities.push_back(entity);
 
-    for (uint32_t bit = 0; bit < MAX_SIGNATURE_BITS; ++bit)
-    {
-        if (!signature.test(bit))
-            continue;
+    forEachComponentBit(signature,
+                        [&](uint32_t bit)
+                        {
+                            const auto& ops = componentOpsForBit(bit);
+                            if (ops.type == modifiedType && addedComponentData != nullptr)
+                            {
+                                ops.appendValue(archetype, addedComponentData);
+                                return;
+                            }
 
-        const auto& ops = componentOpsForBit(bit);
-        if (ops.type == modifiedType && addedComponentData != nullptr)
-        {
-            ops.appendValue(archetype, addedComponentData);
-            continue;
-        }
-
-        assert(sourceArchetypeIndex != EntityLocation::InvalidIndex &&
-               "Source archetype index invalid for migrated component");
-        Archetype& sourceArchetype = archetypes[sourceArchetypeIndex];
-        assert(sourceArchetype.signature.test(bit) && "Source archetype missing migrated component");
-        ops.copyValue(sourceArchetype, sourceRow, archetype);
-    }
+                            assert(sourceArchetypeIndex != EntityLocation::InvalidIndex &&
+                                   "Source archetype index invalid for migrated component");
+                            Archetype& sourceArchetype = archetypes[sourceArchetypeIndex];
+                            assert(sourceArchetype.signature.test(bit) &&
+                                   "Source archetype missing migrated component");
+                            ops.copyValue(sourceArchetype, sourceRow, archetype);
+                        });
 
     if (previousLocation.isAssigned())
         detachEntityFromArchetype(entity, previousLocation);
@@ -288,14 +299,12 @@ void ECSWorld::destroyEntity(Entity e)
     Archetype&               archetype = archetypes[location.archetypeIndex];
     const ComponentSignature signature = location.signature;
 
-    for (uint32_t bit = 0; bit < MAX_SIGNATURE_BITS; ++bit)
-    {
-        if (!signature.test(bit))
-            continue;
-
-        const auto& ops = componentOpsForBit(bit);
-        invokeRemoveCallback(ops.type, e, ops.getPtr(archetype, location.rowIndex));
-    }
+    forEachComponentBit(signature,
+                        [&](uint32_t bit)
+                        {
+                            const auto& ops = componentOpsForBit(bit);
+                            invokeRemoveCallback(ops.type, e, ops.getPtr(archetype, location.rowIndex));
+                        });
 
     if (e.id < entityLocations.size())
     {

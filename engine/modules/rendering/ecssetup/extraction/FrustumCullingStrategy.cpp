@@ -10,6 +10,7 @@ void FrustumCullingStrategy::filter(RenderExtractionSnapshot& snapshot)
         frozenFrustumValid = true;
     }
     const FrustumPlanes& frustum = frozen ? frozenFrustum : snapshot.frustum;
+    snapshot.cullingFrustum      = enabled ? std::optional{frustum} : std::nullopt;
     if (cacheValid && cachedEnabled == enabled && cachedContentVersion == snapshot.contentVersion &&
         cachedFrustum == frustum)
         return;
