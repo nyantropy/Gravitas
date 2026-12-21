@@ -6,19 +6,66 @@ This repository owns the reusable C++20 Gravitas engine. Read
 [GravitasAPI.md](GravitasAPI.md) for supported consumer APIs, ownership, execution
 order, errors and examples. It is the single maintained human-facing technical
 reference; this file holds agent operating instructions. Update the relevant API
-section whenever a public surface changes. Do not create architecture documents,
-per-feature documentation trees, proposal/task records or extra instruction files.
+section whenever a public surface or behavioral contract changes. Do not create
+architecture documents, per-feature documentation trees, proposal/task records
+or extra instruction files.
 
 Preserved READMEs can contain historical links. Use this file and `GravitasAPI.md`
 for current technical contracts; do not rewrite a human README automatically.
 
-Keep human-owned README files, asset/fixture notes and vendor documentation intact.
-Do not edit READMEs. Preserve resources unless the user requests the exact removal.
+Do not edit human-owned READMEs, design documents, asset/fixture notes or vendor
+documentation. Preserve resources unless the user requests the exact removal.
 Do not delete a human document to reach a file-count target. In a DungeonCrawler
 checkout this repository is `engine/`, and its production tree is `engine/engine/`
 relative to the game root. Commands/paths below are relative to this repository.
 
+## Engineering principles
+
+Readability and maintainability are acceptance criteria. Keep business rules
+and important decisions visible at a glance, close to the data they govern.
+
+- Fix the root cause in the narrowest responsible code path. Identify the owner
+  before editing and touch as few files as necessary. Changes spanning modules
+  need a clear architectural reason. Leave unrelated code and formatting alone.
+- Follow local conventions. Prefer explicit control flow and shallow call chains.
+  Avoid boilerplate, clever expressions and defensive branches without a concrete
+  failure mode.
+- Reuse existing functionality and the standard library. Add a dependency only
+  when neither can reasonably solve the problem. Avoid speculative features,
+  configuration options, extension points and infrastructure.
+
+### Cleanup and compatibility
+
+- Preserve public APIs, supported behavior, file formats, resources and integration
+  contracts unless the task explicitly replaces them.
+- Remove obsolete code within the changed path, including unused functions, dead
+  branches, redundant fallbacks, temporary debug output and superseded
+  implementations. Preserve existing comments, human documents and assets.
+- When compatibility is explicitly out of scope, remove compatibility-only aliases,
+  forwarding headers, legacy entry points, migration paths and redundant wrappers.
+  Do not maintain parallel implementations for hypothetical consumers.
+- Correct or revert the cause of a regression promptly. Never hide failures with
+  silent fallbacks or layers of workarounds.
+
+### Responsibility and data flow
+
+- Give each class, module and subsystem one clear responsibility. Shared code
+  depends only on lower-level primitives and its own domain concepts. Keep
+  higher-level policy with the caller that owns it.
+- Pass only what the receiver needs. Keep identity mapping, persistence,
+  presentation, diagnostics and lifecycle bookkeeping with their owners. Avoid
+  passing entire contexts, service collections, unrelated IDs or callbacks
+  through intermediate layers.
+- If a change requires knowledge of another module's internals, reconsider the
+  boundary. Use an existing public operation, caller-side translation, a semantic
+  event or a small explicit interface. Avoid circular dependencies, catch-all
+  managers and moving code into shared locations just to make a dependency work.
+
 ## Source layers and public API
+
+Gravitas owns reusable engine functionality. Applications own their rules,
+content, identifiers, configuration defaults, persistence schemas and file
+policies. Keep application-specific decisions out of engine capabilities.
 
 - `engine/core/`: feature-neutral ECS, scenes/resources, events/commands, input,
   math, paths, JSON, time, execution-selection mechanisms and generic module hooks.
@@ -36,16 +83,30 @@ relative to the game root. Commands/paths below are relative to this repository.
 Dependencies point runtime → modules/core and modules → core or another explicit
 capability contract. Core never depends on modules/runtime; modules never depend
 on runtime or an application. Keep concrete feature names/execution recipes out
-of core. Leaf targets own exported include directories. Do not export parent
-source roots, private/test-subject paths or aggregate links to hide an upward edge.
-Use ordinary CMake PUBLIC/PRIVATE declarations and review API changes. Do not
-restore source-scanning layer checks, permission manifests or generated target graphs.
+of core. Keep feature bookkeeping out of unrelated core systems and descriptors.
 
-The public API exposes authored values, capabilities and owned results. Keep GPU
-companions, backend handles, queues/cache registries, command draining, result
-completion and tool control private. Applications author descriptors/transforms;
-rendering owns matrix generation, extraction, upload and fenced GPU lifetime.
-Use established authoritative versions/dirty queues. World clear/destruction owns
+### Module encapsulation
+
+Other modules and applications must use each module exclusively through its
+supported public interface. If an operation is missing, extend the owning
+module's public contract and paired implementation. Update `GravitasAPI.md` in
+the same change. Never bypass the interface with relative includes, private
+headers, direct inclusion of implementation sources or internal registry access.
+
+Enforce visibility through header placement, public declarations and CMake
+`PUBLIC`/`PRIVATE` dependencies. Link the narrowest capability the caller needs.
+Leaf targets own exported include directories. Do not export parent source
+roots, private paths or implementation dependencies, or use aggregate links to
+hide an upward edge. Review API changes directly. Do not restore source-scanning
+layer checks, permission manifests or generated target graphs.
+
+The public API exposes operations, authored values, observations and owned
+results. Keep GPU companions, backend handles, queues, cache registries, command
+draining, result completion and tool control private. Applications author
+descriptors and transforms. Rendering owns matrix generation, extraction, upload
+and fenced GPU lifetime.
+Use authoritative versions and dirty queues to avoid repeated work, unnecessary
+resource reconstruction and redundant synchronization. World clear/destruction owns
 cache teardown, including preview/CPU-only worlds; do not require consumer cleanup
 of internal registries. Frame services are borrowed only for the current call.
 Keep Vulkan creation, binding, uploads and destruction local to backend/resource
@@ -53,12 +114,13 @@ owners. Declare frame-graph reads, writes and layout changes accurately. Avoid
 per-frame allocations unless bounded and justified. Do not move those details
 into application-facing descriptors to simplify a renderer change.
 
-Keep game-specific rules/content/schemas outside the engine. Do not add a universal
-facade or duplicate an API for a hypothetical alternate engine. Full
+Do not add universal facades, general service containers or duplicate APIs for
+hypothetical consumers. Preserve headless and reduced configurations so each
+capability remains usable wherever its dependencies permit. Full
 `GravitasEngine` composition currently requires rendering, Vulkan, physics, debug
 draw and tools; reduced configurations expose available leaf APIs instead.
 
-Preserve these cross-feature contracts:
+### Cross-feature contracts
 
 - Scenes own their worlds and scene resources; host sessions outlive scenes.
   Validate scene IDs before destructive teardown. Transition payloads own values;
@@ -72,16 +134,18 @@ Preserve these cross-feature contracts:
   boundaries. Simulation input edges remain latched until a fixed tick consumes
   them; controller edges are frame-local. Fixed timestep alone is not universal
   deterministic physics.
-- Transform writers precede resolution and consumers. Physics resolves before
-  collision queries. Authoritative versions drive renderer synchronization.
+- Transform writers precede resolution and consumers. Physics owns body simulation
+  and collision processing and resolves before collision queries. Authoritative
+  versions drive renderer synchronization.
+- Asset modules own loading, validation, conversion and cooking.
 - Model handles retain immutable content; instances own independent playback and
   world-scoped materials. Clip references require their originating resource.
   Keep rigid and skinned animation on the same hierarchy, clip and pose path.
   Preserve animated bundles in cooked-v2 .gmodel files. Static cooked-v1 rejects
   skeletal/animated data rather than silently degrading it.
 - Headless dialogue remains independent of VN/UI. UI owns retained state and
-  acquires fonts/textures through `IUiResourceProvider`; broad backend allocation
-  is not a UI capability. Destroy retained borrowers before scene-owned data.
+  widget behavior. Acquire fonts and textures through `IUiResourceProvider`.
+  Keep backend allocation private. Destroy retained borrowers before scene-owned data.
 - Commands are enqueue-only to consumers. Rendering requests drain before render;
   lifecycle/pause/quit afterward. Graphics receipts own const observations across
   scenes without retaining services; only private completion code changes them.
@@ -108,32 +172,53 @@ VN API; do not add game action names, assets or settings-file policy to the engi
 
 ## C++ standards
 
-- Use C++20, four spaces, Allman braces and `.clang-format`. Prefer clear early
-  returns and readable lines. Do not reformat unrelated code.
-- Use `PascalCase` types and `camelCase` functions/methods/variables; use precise
-  names describing the operation. Components end in `Component`, systems in `System`.
-  Use uppercase constants only where appropriate to existing conventions.
-- Introduce methods/functions only for logic used more than once. Do not extract
-  single-use helpers or speculative layers. Interfaces express actual substitution
-  boundaries; prefer ordinary values/concrete types when sufficient.
-- Pair declarations and implementations in neighboring `.h`/`.cpp` files under
-  the owning feature. Do not expand legacy header-only `.hpp` implementations.
-  Keep implementation dependencies out of public headers and include direct uses.
-  Use `#pragma once`, one primary type or closely related group per file, and no
-  separate include/source trees merely to split a declaration from implementation.
-- Use `std::unique_ptr` for exclusive ownership, `std::shared_ptr` only for real
-  shared ownership and references for required borrows. Raw pointers are explicit
-  optional/non-owning borrows. Never adopt borrowed module/frame services.
-- Use `const` wherever mutation is unnecessary. Keep public APIs minimal, internals
-  private and each class/module responsible for one thing. Prefer standard-library
-  facilities. Use private implementation only when it solves concrete publication
-  or lifetime needs, with out-of-line destruction.
-- Preserve every existing comment, especially user-written comments. Add a
-  clarification when needed rather than removing the original. New comments
-  explain non-obvious intent/lifetime/order; ordinary API explanation belongs in
-  `GravitasAPI.md`.
-- Check runtime failure explicitly; do not swallow IO/resource/Vulkan failures.
+- Use C++20, four-space indentation, Allman braces and clear early returns.
+  Use `const` wherever mutation is unnecessary.
+- Pair declarations and implementations in neighboring `.h` and `.cpp` files
+  under the owning feature. Do not introduce header-only implementations,
+  expand legacy `.hpp` implementations or create separate include/source trees.
+- Use `#pragma once` and one primary type or closely related group per file.
+  Include direct dependencies explicitly. Keep implementation dependencies out
+  of public headers.
+
+### Names and functions
+
+- Use `PascalCase` for types and `camelCase` for functions, methods, parameters
+  and variables. Reserve `SCREAMING_SNAKE_CASE` for constants and macros where
+  appropriate. ECS components end in `Component` and systems in `System`.
+- Name operations so callers can tell what they do without reading the body.
+  Prefer precise domain terms over vague names such as `process`, `handle`,
+  `manage`, `helper` or `data`. Avoid obscure abbreviations and redundant names.
+- Keep single-use logic inline. Do not extract a helper called only once. This
+  rule allows required constructors, overrides, public operations and framework
+  entry points. When logic is needed twice, reuse or implement it once in the
+  owning module.
+- Keep signatures narrow. Avoid trivial forwarding chains, redundant wrappers
+  and unnecessary templates, inheritance or callbacks. Introduce abstractions
+  only to remove actual duplication or enforce a required boundary. Use
+  interfaces where callers genuinely need substitution or isolation.
+
+### Ownership and public interfaces
+
+- Prefer values and RAII. Use `std::unique_ptr` for exclusive ownership and
+  `std::shared_ptr` only for genuine shared ownership.
+- Use references for required borrows. Reserve raw pointers for optional,
+  non-owning access with a clear lifetime. Never adopt borrowed services or
+  retain them beyond their documented lifetime.
+- Give every module a minimal public interface. Make ownership, lifetime and
+  behavior clear from the contract. Keep implementation types and state private.
+  Avoid getters, setters and pass-through methods that merely expose internals.
+- Preserve every existing comment, especially user-written comments. If a
+  comment becomes inaccurate, add a clarification and keep the original.
+  New comments should explain non-obvious intent, constraints, lifetime or
+  execution order. Avoid restating the code.
+- Follow `.clang-format`. Use a private implementation object only for concrete
+  visibility or lifetime needs, with out-of-line destruction.
+- Check runtime failures explicitly, including IO, resource and Vulkan failures.
   Use assertions for programmer errors and early returns for optional absence.
+
+### Repository changes
+
 - Do not introduce `.editorconfig` unless requested. Never fetch, sync a parent
   submodule, stage, commit or publish as an incidental cleanup action. Keep engine
   changes and application changes separately attributable.
