@@ -213,10 +213,9 @@ void VulkanGraphics::waitIdle()
         requireVulkanSuccess(vkDeviceWaitIdle(backendContext->device()), "failed to wait for the Vulkan device");
 }
 
-void VulkanGraphics::pollWindowEvents()
+glm::dvec2 VulkanGraphics::pollWindowEvents(bool relativeMouse)
 {
-    if (windowManager)
-        windowManager->getOutputWindow()->pollEvents();
+    return windowManager ? windowManager->getOutputWindow()->pollEvents(relativeMouse) : glm::dvec2{};
 }
 
 void VulkanGraphics::shutdown()

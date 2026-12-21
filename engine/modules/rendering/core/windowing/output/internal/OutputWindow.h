@@ -1,5 +1,7 @@
 #pragma once
 
+#include "GlmConfig.h"
+
 #include <string>
 #include <vector>
 
@@ -22,7 +24,7 @@ class OutputWindow
 
     // misc methods
     virtual bool                             shouldClose() const                    = 0;
-    virtual void                             pollEvents()                           = 0;
+    virtual glm::dvec2                       pollEvents(bool relativeMouse)         = 0;
     virtual void                             getSize(int& width, int& height) const = 0;
     virtual WindowSettings                   getRuntimeSettings() const             = 0;
     virtual void*                            getWindow() const                      = 0;

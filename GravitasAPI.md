@@ -406,10 +406,23 @@ an explicitly unbound action as a separate default override.
 | `bind`, `bindDefaults`, `unbind`, `unbindAll`, `rebind` | Startup/settings integration; do not erase another owner's actions |
 | `pushContext`, `popContext`, `clearContextStack` | Explicit modal/context owner; balance entry and exit |
 | `isHeld`, `axisValue` | Action state consumers |
+| `requestRelativeMouse()` | Frame controllers request captured motion for the next poll and read this frame's relative mouse displacement |
+| `relativeMouseRequested()` | Platform integration checks the request before polling |
+| `modifierFlagForKey(key)` | Map either side of a modifier key to its shared flag, or return `ModifierFlags::None` |
 | `isPressed`, `isReleased` | Frame controllers; current frame edges |
 | `isSimulationPressed`, `isSimulationReleased` | Fixed simulation; edges latched across frames without ticks and consumed once |
-| `update(InputSnapshot)`, simulation-edge completion | Runtime/input integration, not mechanics |
+| `update(InputSnapshot, relativeMotion = {})`, simulation-edge completion | Runtime/input integration, not mechanics |
 | `getRoutingConflicts`, trigger/binding queries | Read-only diagnostics/settings |
+
+Call `requestRelativeMouse()` each frame while the controller owns the pointer.
+The returned `glm::dvec2` is the change in virtual window coordinates since the
+start of polling (right and down positive). It is zero on initial acquisition.
+Apply sensitivity directly without multiplying by frame time. Multiple reads
+in a frame return the same displacement. The platform consumes the request via
+`IGtsGraphicsModule::pollWindowEvents(bool relativeMouse)` and passes the result
+to the registry update, which clears the request. The GLFW window disables the
+cursor during capture and keeps virtual motion out of absolute UI coordinates.
+Focus loss or a poll without a request restores normal cursor mode.
 
 Contexts route newest-first, then global. Passthrough bindings observe without
 reserving input. Exclusive bindings reserve against lower contexts; distinct

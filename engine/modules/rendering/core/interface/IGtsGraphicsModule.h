@@ -1,5 +1,7 @@
 #pragma once
 
+#include "GlmConfig.h"
+
 #include <string>
 #include <vector>
 
@@ -42,7 +44,7 @@ class IGtsGraphicsModule
     virtual void                             requestScreenshot(const std::string& outputDirectory = {})          = 0;
     virtual GtsFrameStats                    getLastFrameStats() const                                           = 0;
     virtual void                             waitIdle()                                                          = 0;
-    virtual void                             pollWindowEvents()                                                  = 0;
+    virtual glm::dvec2                       pollWindowEvents(bool relativeMouse)                                = 0;
     virtual void                             shutdown()                                                          = 0;
     virtual bool                             isWindowOpen() const                                                = 0;
     virtual float                            getAspectRatio() const                                              = 0;

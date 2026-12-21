@@ -271,9 +271,31 @@ bool GLFWOutputWindow::shouldClose() const
     return glfwWindowShouldClose(window.get());
 }
 
-void GLFWOutputWindow::pollEvents()
+glm::dvec2 GLFWOutputWindow::pollEvents(bool relativeMouse)
 {
+    auto* const native  = window.get();
+    const bool  capture = relativeMouse && glfwGetWindowAttrib(native, GLFW_FOCUSED);
+    const int   mode    = capture ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL;
+    if (glfwGetInputMode(native, GLFW_CURSOR) != mode)
+        glfwSetInputMode(native, GLFW_CURSOR, mode);
+
+    // In disabled mode GLFW supplies unbounded virtual coordinates and restores
+    // the original pointer on release. Sample after switching to avoid a warp delta.
+    glm::dvec2 start{};
+    if (capture)
+        glfwGetCursorPos(native, &start.x, &start.y);
     glfwPollEvents();
+    if (!capture)
+        return {};
+    if (!glfwGetWindowAttrib(native, GLFW_FOCUSED))
+    {
+        glfwSetInputMode(native, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+        return {};
+    }
+
+    glm::dvec2 end{};
+    glfwGetCursorPos(native, &end.x, &end.y);
+    return end - start;
 }
 
 void GLFWOutputWindow::getSize(int& width, int& height) const
@@ -324,6 +346,9 @@ void GLFWOutputWindow::onCursorPositionCallbackStatic(GLFWwindow* window, double
 {
     auto* const app = static_cast<GLFWOutputWindow*>(glfwGetWindowUserPointer(window));
     if (!app)
+        return;
+
+    if (glfwGetInputMode(window, GLFW_CURSOR) == GLFW_CURSOR_DISABLED)
         return;
 
     int windowWidth       = 1;

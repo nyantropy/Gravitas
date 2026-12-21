@@ -8,6 +8,8 @@
 #include <unordered_map>
 #include <vector>
 
+#include "GlmConfig.h"
+#include "GtsKey.h"
 #include "InputBinding.h"
 #include "InputSnapshot.h"
 
@@ -50,7 +52,11 @@ class InputBindingRegistry
     void setPaused(bool paused);
     bool isPaused() const;
 
-    void update(const InputSnapshot& rawInput);
+    static ModifierFlags modifierFlagForKey(GtsKey key);
+
+    glm::dvec2 requestRelativeMouse();
+    bool       relativeMouseRequested() const;
+    void       update(const InputSnapshot& rawInput, glm::dvec2 relativeMotion = {});
     void finishSimulationTick();
     void clearSimulationEdges();
 
@@ -137,6 +143,8 @@ class InputBindingRegistry
     std::unordered_map<std::string, SimulationEdgeState> simulationEdges;
     std::unordered_map<std::string, std::vector<size_t>> bindingsByAction;
     bool                                                 paused         = false;
+    bool                                                 captureMouse   = false;
+    glm::dvec2                                           mouseMotion{};
     double                                               currentMouseX  = 0.0;
     double                                               currentMouseY  = 0.0;
     double                                               currentScrollX = 0.0;

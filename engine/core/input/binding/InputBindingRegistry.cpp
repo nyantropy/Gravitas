@@ -16,27 +16,28 @@ namespace
         seed ^= std::hash<T>{}(value) + 0x9e3779b9u + (seed << 6u) + (seed >> 2u);
     }
 
-    ModifierFlags modifierFlagForKey(GtsKey key)
-    {
-        switch (key)
-        {
-        case GtsKey::LeftShift:
-        case GtsKey::RightShift:
-            return ModifierFlags::Shift;
-        case GtsKey::LeftCtrl:
-        case GtsKey::RightCtrl:
-            return ModifierFlags::Ctrl;
-        case GtsKey::LeftAlt:
-        case GtsKey::RightAlt:
-            return ModifierFlags::Alt;
-        case GtsKey::LeftSuper:
-        case GtsKey::RightSuper:
-            return ModifierFlags::Super;
-        default:
-            return ModifierFlags::None;
-        }
-    }
 } // namespace
+
+ModifierFlags InputBindingRegistry::modifierFlagForKey(GtsKey key)
+{
+    switch (key)
+    {
+    case GtsKey::LeftShift:
+    case GtsKey::RightShift:
+        return ModifierFlags::Shift;
+    case GtsKey::LeftCtrl:
+    case GtsKey::RightCtrl:
+        return ModifierFlags::Ctrl;
+    case GtsKey::LeftAlt:
+    case GtsKey::RightAlt:
+        return ModifierFlags::Alt;
+    case GtsKey::LeftSuper:
+    case GtsKey::RightSuper:
+        return ModifierFlags::Super;
+    default:
+        return ModifierFlags::None;
+    }
+}
 
 bool InputBindingRegistry::ConsumedInput::operator==(const ConsumedInput& other) const
 {
@@ -244,8 +245,21 @@ bool InputBindingRegistry::isPaused() const
     return paused;
 }
 
-void InputBindingRegistry::update(const InputSnapshot& rawInput)
+glm::dvec2 InputBindingRegistry::requestRelativeMouse()
 {
+    captureMouse = true;
+    return mouseMotion;
+}
+
+bool InputBindingRegistry::relativeMouseRequested() const
+{
+    return captureMouse;
+}
+
+void InputBindingRegistry::update(const InputSnapshot& rawInput, glm::dvec2 relativeMotion)
+{
+    mouseMotion                     = relativeMouseRequested() ? relativeMotion : glm::dvec2{};
+    captureMouse                    = false;
     const bool hadPendingContextOps = !pendingContextOps.empty();
     for (const auto& op : pendingContextOps)
     {

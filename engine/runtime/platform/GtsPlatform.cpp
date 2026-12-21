@@ -43,9 +43,9 @@ GtsPlatform::~GtsPlatform() = default;
 void GtsPlatform::beginFrame()
 {
     inputWriter.beginFrame();
-    graphicsModule->pollWindowEvents();
+    const auto motion = graphicsModule->pollWindowEvents(bindingRegistry.relativeMouseRequested());
     graphicsModule->getEventBus().dispatch();
-    bindingRegistry.update(InputSnapshot{&inputManager});
+    bindingRegistry.update(InputSnapshot{&inputManager}, motion);
 }
 
 IGtsGraphicsModule& GtsPlatform::graphics()

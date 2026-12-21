@@ -15,7 +15,7 @@ class GLFWOutputWindow : public OutputWindow
     ~GLFWOutputWindow() override;
 
     bool           shouldClose() const override;
-    void           pollEvents() override;
+    glm::dvec2     pollEvents(bool relativeMouse) override;
     void           getSize(int& width, int& height) const override;
     WindowSettings getRuntimeSettings() const override;
     void*          getWindow() const override;
