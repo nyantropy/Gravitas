@@ -15,6 +15,11 @@ namespace gts::rendering
         return runtime.getGpuState(handle);
     }
 
+    uint64_t MaterialRuntimeAccess::gpuRevision(const MaterialRuntime& runtime)
+    {
+        return runtime.gpuRevision;
+    }
+
     void MaterialRuntimeAccess::queueMaterialSync(MaterialRuntime& runtime, MaterialInstanceHandle handle)
     {
         runtime.queueMaterialSync(handle);

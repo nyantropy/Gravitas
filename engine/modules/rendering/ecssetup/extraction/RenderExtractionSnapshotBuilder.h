@@ -124,6 +124,7 @@ class RenderExtractionSnapshotBuilder
     //     which swap-removes the dense entry and marks m_snapshotDirty.
     //   - m_snapshotDirty is raised on add/remove/update so downstream stages can
     //     skip command regeneration when the extraction snapshot is unchanged.
+    //     UV-only uploads leave draw commands and per-object visibility intact.
     std::vector<SnapshotEntryMetadata>         entryMetadata;
     std::vector<SnapshotUpdateItem>            snapshotUpdateItems;
     std::vector<SnapshotBatchRange>            snapshotBatchRanges;
@@ -131,8 +132,9 @@ class RenderExtractionSnapshotBuilder
     std::unordered_map<RenderableID, uint32_t> entityToIndex;
     // Optional registered-world borrow, detached before that world is cleared/destroyed.
     ECSWorld*     registeredWorld = nullptr;
-    uint64_t      contentVersion  = 0;
-    uint64_t      cameraVersion   = 0;
+    uint64_t      contentVersion       = 0;
+    uint64_t      cameraVersion        = 0;
+    uint64_t      lastMaterialRevision = 0;
     FrustumPlanes lastFrustum{};
     view_id_type  lastCameraViewID       = 0;
     glm::vec3     lastCameraPosition     = {0.0f, 0.0f, 0.0f};
@@ -169,7 +171,7 @@ class RenderExtractionSnapshotBuilder
 
     void updateCameraDepth(RenderableSnapshot& renderable) const;
 
-    void populateMaterialFrameData(ECSWorld& world);
+    void populateMaterialFrameData(ECSWorld& world, const gts::rendering::MaterialRuntime& materials);
 
     static void updateBounds(ECSWorld& world, Entity e, RenderableSnapshot& renderable);
 };

@@ -124,7 +124,8 @@ namespace gts::rendering
 
         slot->alive = false;
         slot->generation += 1;
-        gpuCache->states.erase(handle);
+        if (gpuCache->states.erase(handle))
+            ++gpuRevision;
         queueMaterialSync(handle);
         return true;
     }
@@ -217,6 +218,7 @@ namespace gts::rendering
         {
             state.gpuHandle = {gpuCache->nextHandle++, handle.generation};
             state.instance  = handle;
+            ++gpuRevision;
         }
 
         const MaterialTextureCacheState desiredCache =
@@ -248,7 +250,11 @@ namespace gts::rendering
         const bool changed          = inserted || versionChanged || topologyChanged || parameterChanged;
 
         if (changed)
+        {
             state = next;
+            if (!inserted)
+                ++gpuRevision;
+        }
 
         return {&state, changed, parameterChanged, topologyChanged};
     }

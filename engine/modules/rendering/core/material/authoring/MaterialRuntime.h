@@ -96,6 +96,7 @@ namespace gts::rendering
         std::vector<InstanceSlot>   instances;
         struct GpuCache;
         std::unique_ptr<GpuCache>                  gpuCache;
+        uint64_t                                   gpuRevision = 0;
         std::vector<MaterialInstanceHandle>        queuedMaterials;
         std::unordered_set<MaterialInstanceHandle> queuedMaterialSet;
         MaterialDefinitionHandle                   defaultDefinitionHandle;

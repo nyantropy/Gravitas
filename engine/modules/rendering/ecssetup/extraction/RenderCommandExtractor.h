@@ -65,5 +65,4 @@ class RenderCommandExtractor
     uint64_t                   lastSnapshotCameraVersion     = 0;
     view_id_type               lastCameraViewID              = 0;
     bool                       cacheInitialised              = false;
-    bool                       sortOrderDirty                = true;
 };

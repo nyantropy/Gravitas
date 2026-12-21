@@ -567,6 +567,13 @@ detached on clear/destruction; the builder cannot be copied. Camera, geometry an
 snapshot-invalidation queues share private world-scoped storage that is released
 on world teardown. Feature resets clear their own queue state.
 
+UV scrolling and flipbook animation update object uploads while preserving
+visibility and draw order for unchanged geometry and cameras. The snapshot
+reuses its material table and spotlight casters until renderable state,
+synchronized materials or the spotlight volume changes. Camera turns preserve
+opaque and masked batch order while updating visibility and transparent depth
+sorting independently of the light's view.
+
 ### Ambient light, falloff, fog and scene exposure
 
 Include `SceneLightingComponent.h` to set the world's lighting defaults. Lit

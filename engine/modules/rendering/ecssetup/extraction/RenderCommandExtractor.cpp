@@ -28,11 +28,9 @@ const std::vector<RenderCommand>& RenderCommandExtractor::extract(const RenderEx
     int        totalRenderables        = 0;
     int        visibleRenderables      = 0;
     int        updatedCommands         = 0;
-    bool       visibilityStatesChanged = false;
-    const bool cameraChanged           = cacheInitialised && (lastSnapshotCameraVersion != snapshot.cameraVersion ||
-                                                              lastCameraViewID != snapshot.cameraViewID);
-    if (cameraChanged)
-        sortOrderDirty = true;
+    bool       stateOrderDirty         = !cacheInitialised;
+    bool       transparentDepthChanged = false;
+    bool       visibleCommandsDirty    = false;
 
     nextOpaqueSlotOrder.clear();
     nextTransparentSlotOrder.clear();
@@ -66,13 +64,12 @@ const std::vector<RenderCommand>& RenderCommandExtractor::extract(const RenderEx
             cached.command.submeshMaterials != renderable.submeshMaterials ||
             cached.command.sortKey != renderable.sortKey || cached.command.cameraViewID != snapshot.cameraViewID;
 
-        if (!cached.initialised || cached.visible != visible || opacityBucketChanged)
-            visibilityStatesChanged = true;
-
-        if (opacityBucketChanged)
-            sortOrderDirty = true;
+        if (cached.visible != visible || needsUpdate || (visible && depthChanged))
+            visibleCommandsDirty = true;
+        if (opacityBucketChanged || sortKeyChanged)
+            stateOrderDirty = true;
         if (transparent && depthChanged)
-            sortOrderDirty = true;
+            transparentDepthChanged = true;
 
         cached.visible             = visible;
         cached.opaque              = opaque;
@@ -81,9 +78,6 @@ const std::vector<RenderCommand>& RenderCommandExtractor::extract(const RenderEx
 
         if (needsUpdate)
         {
-            if (sortKeyChanged)
-                sortOrderDirty = true;
-
             cached.command.meshID           = renderable.meshID;
             cached.command.firstIndex       = 0;
             cached.command.indexCount       = 0;
@@ -108,47 +102,41 @@ const std::vector<RenderCommand>& RenderCommandExtractor::extract(const RenderEx
             nextTransparentSlotOrder.push_back(slot);
     }
 
-    bool staleEntriesPruned = false;
+    size_t write = 0;
+    for (const ssbo_id_type slot : occupiedSlots)
     {
-
-        size_t write = 0;
-        for (size_t read = 0; read < occupiedSlots.size(); ++read)
+        if (commandCache[slot].lastSeenFrame == frameStamp)
         {
-            const ssbo_id_type slot = occupiedSlots[read];
-            if (commandCache[slot].lastSeenFrame == frameStamp)
-            {
-                occupiedSlots[write++] = slot;
-                continue;
-            }
-
-            commandCache[slot] = CachedCommandState{};
-            staleEntriesPruned = true;
+            occupiedSlots[write++] = slot;
+            continue;
         }
-        occupiedSlots.resize(write);
 
-        if (staleEntriesPruned)
-            sortOrderDirty = true;
+        commandCache[slot] = CachedCommandState{};
+        stateOrderDirty    = true;
     }
-    const bool visibilityChanged =
-        !cacheInitialised || updatedCommands > 0 || sortOrderDirty || staleEntriesPruned || visibilityStatesChanged;
+    occupiedSlots.resize(write);
     lastMetrics.sortCpuMs       = 0.0f;
     lastMetrics.sortedThisFrame = false;
 
-    if (sortOrderDirty || !cacheInitialised)
+    if (stateOrderDirty || transparentDepthChanged)
     {
         const auto sortStart = std::chrono::steady_clock::now();
-        opaqueSlotOrder      = nextOpaqueSlotOrder;
-        transparentSlotOrder = nextTransparentSlotOrder;
-
         // Opaque/masked commands group by queue, variant, material, then mesh.
+        // Camera motion alone preserves these groups, including currently hidden slots.
+        if (stateOrderDirty)
+        {
+            opaqueSlotOrder.swap(nextOpaqueSlotOrder);
+            std::sort(opaqueSlotOrder.begin(),
+                      opaqueSlotOrder.end(),
+                      [&](ssbo_id_type lhs, ssbo_id_type rhs)
+                      {
+                          return commandCache[lhs].sortKey < commandCache[rhs].sortKey;
+                      });
+        }
+
         // Transparent commands keep conventional back-to-front order with
         // the same state key as a stable secondary ordering.
-        std::sort(opaqueSlotOrder.begin(),
-                  opaqueSlotOrder.end(),
-                  [&](ssbo_id_type lhs, ssbo_id_type rhs)
-                  {
-                      return commandCache[lhs].sortKey < commandCache[rhs].sortKey;
-                  });
+        transparentSlotOrder.swap(nextTransparentSlotOrder);
         std::sort(transparentSlotOrder.begin(),
                   transparentSlotOrder.end(),
                   [&](ssbo_id_type lhs, ssbo_id_type rhs)
@@ -159,14 +147,14 @@ const std::vector<RenderCommand>& RenderCommandExtractor::extract(const RenderEx
                           return lhsState.cameraDepth > rhsState.cameraDepth;
                       return lhsState.sortKey < rhsState.sortKey;
                   });
-        sortOrderDirty = false;
+        visibleCommandsDirty = true;
 
         const auto sortEnd          = std::chrono::steady_clock::now();
         lastMetrics.sortCpuMs       = std::chrono::duration<float, std::milli>(sortEnd - sortStart).count();
-        lastMetrics.sortedThisFrame = !opaqueSlotOrder.empty() || !transparentSlotOrder.empty();
+        lastMetrics.sortedThisFrame = (stateOrderDirty && !opaqueSlotOrder.empty()) || !transparentSlotOrder.empty();
     }
 
-    if (visibilityChanged || !cacheInitialised)
+    if (visibleCommandsDirty)
     {
         cachedVisibleCommands.clear();
         cachedVisibleCommands.reserve(opaqueSlotOrder.size() + transparentSlotOrder.size());
@@ -235,5 +223,4 @@ void RenderCommandExtractor::reset()
     lastVisibleRenderables        = 0;
     lastMetrics                   = {};
     cacheInitialised              = false;
-    sortOrderDirty                = true;
 }
