@@ -331,8 +331,39 @@ Core also provides these foundational utilities through `gravitas_core`:
 | [Timer.h](engine/core/time/Timer.h) | `tick()` advances elapsed seconds/frame count and returns frame delta seconds; `getElapsedTime()` and `getFrameCount()` observe that timer. Replaces `Timer.hpp`. |
 | [ThreadPool.h](engine/core/threading/ThreadPool.h) | `parallelFor(count, task)` invokes a borrowed callable once per index and returns after completion. Accepts temporary, named and const callables. The calling thread participates; zero workers runs serially. Dispatches must not overlap or nest on the same pool; tasks must not throw. |
 | [Tween.h](engine/core/tween/Tween.h) | `gts::tween::Tween<T>` owns interpolation state; `lerp` and `applyEase` provide shared interpolation/easing. Template definitions remain in the header; easing links through core. |
+| [MotionPath.h](engine/core/tween/MotionPath.h) | `gts::tween::MotionPath` owns a 3D path. `length()` gives its approximate length in world units. `sample(progress)` returns a position and a unit direction in point order. |
 | [EngineServiceRegistry.h](engine/core/module/EngineServiceRegistry.h) | Registration borrows a service by type; lookup returns an optional non-owning pointer. Unregister/clear remove borrows without deleting services. |
 | [IEngineModule.h](engine/core/module/IEngineModule.h) | Engine composition supplies lifecycle, input-registration and service-registration hooks. Default hooks do nothing; implementations link through core. |
+
+Construct a path from a span of `MotionPath::Point` values. Each point selects
+the interpolation to the next point. Linear segments are straight. Smooth
+segments use cubic Hermite interpolation with automatic tangents. The path
+precomputes distances at construction and borrows no point storage. Sampling
+is stateless, performs no allocation on success and clamps finite progress to
+the range [0, 1]. Progress measures a fraction of total distance, approximated
+with 64 subdivisions per smooth segment. At a corner the outgoing direction
+wins. At a zero derivative the segment chord supplies the direction.
+
+```cpp
+using Path = gts::tween::MotionPath;
+const Path::Point points[] = {
+    {{0, 0, 0}, Path::Interpolation::Linear},
+    {{1, 0, 0}},
+    {{3, 1, 0}},
+    {{4, 1, 0}, Path::Interpolation::Linear},
+    {{5, 1, 0}}
+};
+const Path path(points);
+const float distanceFraction = gts::tween::applyEase(gts::tween::TweenEase::SmoothStep, progress);
+const auto pose = path.sample(reverse ? 1.0 - distanceFraction : distanceFraction);
+const auto forward = reverse ? -pose.direction : pose.direction;
+```
+
+The caller supplies `progress` and `reverse` and owns playback timing. Include
+`Tween.h` for easing. Construction requires at least two finite points, distinct
+consecutive positions, valid segment modes and resolvable distance increments.
+Invalid inputs, including nonfinite progress, throw `std::invalid_argument`.
+Sampling a position outside the float range throws `std::overflow_error`.
 
 [ECSWorld](engine/core/ecs/world/ECSWorld.h) creates/destroys entities, stores
 components/singletons, registers systems and dispatches typed events. Add/check

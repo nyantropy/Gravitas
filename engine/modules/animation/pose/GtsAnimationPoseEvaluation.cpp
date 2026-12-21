@@ -10,6 +10,7 @@
 #include "GtsModelValidationMath.h"
 
 #include <gtc/matrix_transform.hpp>
+#include <gtx/spline.hpp>
 
 #include "GtsAnimationTrack.h"
 #include "GtsAnimationClipAsset.h"
@@ -67,10 +68,7 @@ namespace gts::animation::detail
         Vector interpolateHermite(
             const Vector& p0, const Vector& outTangent, const Vector& p1, const Vector& inTangent, double u, double dt)
         {
-            const double u2 = u * u;
-            const double u3 = u2 * u;
-            return (2 * u3 - 3 * u2 + 1) * p0 + (u3 - 2 * u2 + u) * dt * outTangent + (-2 * u3 + 3 * u2) * p1 +
-                   (u3 - u2) * dt * inTangent;
+            return glm::hermite(p0, dt * outTangent, p1, dt * inTangent, u);
         }
     } // namespace
 
