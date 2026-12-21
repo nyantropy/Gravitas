@@ -2,6 +2,7 @@
 
 #include <cstdint>
 
+#include "FrustumCuller.h"
 #include "LightingMath.h"
 
 CameraUBO makeCameraUbo(const glm::mat4&                         view,
@@ -10,16 +11,12 @@ CameraUBO makeCameraUbo(const glm::mat4&                         view,
                         const gts::rendering::LightingFrameData& lighting)
 {
     CameraUBO ubo{};
-    ubo.view                  = view;
-    ubo.proj                  = proj;
-    ubo.cameraPosition        = {cameraWorldPosition, 1.0f};
-    ubo.lightingCountsAmbient = {static_cast<float>(lighting.directionalCount),
-                                 static_cast<float>(lighting.pointCount),
-                                 static_cast<float>(lighting.spotCount),
-                                 lighting.ambientIntensity};
-    ubo.skyColor              = {lighting.skyColor, 0.0f};
-    ubo.groundColor           = {lighting.groundColor, 0.0f};
-    ubo.fogColorDensity       = {lighting.fogColor, lighting.fogDensity};
+    ubo.view            = view;
+    ubo.proj            = proj;
+    ubo.cameraPosition  = {cameraWorldPosition, 1.0f};
+    ubo.skyColor        = {lighting.skyColor, 0.0f};
+    ubo.groundColor     = {lighting.groundColor, 0.0f};
+    ubo.fogColorDensity = {lighting.fogColor, lighting.fogDensity};
     ubo.environmentParameters =
         glm::vec4{gts::rendering::sanitizeEnvironmentIntensity(lighting.environment.intensity),
                   gts::rendering::sanitizeEnvironmentRotation(lighting.environment.rotationRadians),
@@ -33,12 +30,21 @@ CameraUBO makeCameraUbo(const glm::mat4&                         view,
         ubo.directionalColor[i]              = {light.color, 0.0f};
     }
 
-    for (uint32_t i = 0; i < lighting.pointCount && i < gts::rendering::MaxPointLights; ++i)
+    uint32_t pointCount = 0;
+    if (lighting.pointCount > 0)
     {
-        const auto& light          = lighting.point[i];
-        ubo.pointPositionRange[i]  = {light.position, light.range};
-        ubo.pointColorIntensity[i] = {light.color, light.intensity};
-        ubo.pointFalloff[i / 4][i % 4] = light.falloff;
+        const auto frustum = FrustumCuller::extractPlanesFromMatrix(proj * view);
+        for (uint32_t i = 0; i < lighting.pointCount && i < gts::rendering::MaxPointLights; ++i)
+        {
+            const auto& light = lighting.point[i];
+            if (!FrustumCuller::isSphereVisible(frustum, light.position, light.range))
+                continue;
+
+            ubo.pointPositionRange[pointCount]               = {light.position, light.range};
+            ubo.pointColorIntensity[pointCount]              = {light.color, light.intensity};
+            ubo.pointFalloff[pointCount / 4][pointCount % 4] = light.falloff;
+            ++pointCount;
+        }
     }
 
     for (uint32_t i = 0; i < lighting.spotCount && i < gts::rendering::MaxSpotLights; ++i)
@@ -49,7 +55,11 @@ CameraUBO makeCameraUbo(const glm::mat4&                         view,
         ubo.spotColorInnerCone[i]     = {light.color, light.innerConeCos};
         ubo.spotOuterCone[i]          = {light.outerConeCos, light.falloff, 0.0f, 0.0f};
     }
-    ubo.shadowSpot.x         = lighting.shadowSpot;
-    ubo.shadowViewProjection = lighting.shadowViewProjection;
+    ubo.lightingCountsAmbient = {static_cast<float>(lighting.directionalCount),
+                                 static_cast<float>(pointCount),
+                                 static_cast<float>(lighting.spotCount),
+                                 lighting.ambientIntensity};
+    ubo.shadowSpot.x          = lighting.shadowSpot;
+    ubo.shadowViewProjection  = lighting.shadowViewProjection;
     return ubo;
 }

@@ -561,6 +561,14 @@ Each extracted view owns its selected lights. The forward graph prepares the
 view and lighting uniforms together in the fenced frame slot before GPU command
 recording. This host stage runs for supplied world and preview views, including
 cached views. It requires no additional draw or compute dispatch.
+
+When packing each view's uniforms, the renderer skips a selected point light
+only if its entire range lies outside a camera frustum plane. A light behind
+the camera can still illuminate visible surfaces. The remaining lights keep
+their selection order. The shader receives the reduced point count, while
+selection and overflow diagnostics retain their original counts. Filtering
+does not refill the selection, change spot indices or affect shadow casters.
+
 Snapshot extraction keeps dense slot ordering, authoritative removal callbacks,
 versioned caches and transparent depth sorting. Its registered world borrow is
 detached on clear/destruction; the builder cannot be copied. Camera, geometry and

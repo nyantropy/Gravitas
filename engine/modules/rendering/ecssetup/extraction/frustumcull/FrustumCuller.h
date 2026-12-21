@@ -15,6 +15,8 @@ class FrustumCuller
     // form which does not require unit normals for a correct inside/outside test.
     static FrustumPlanes extractPlanesFromMatrix(const glm::mat4& viewProjection);
 
+    static bool isSphereVisible(const FrustumPlanes& frustum, const glm::vec3& center, float radius);
+
     // Test a world-space AABB against the frustum.
     // Returns true if the AABB is fully or partially inside the frustum.
     // Returns false only if the AABB is fully outside at least one plane.

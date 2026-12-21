@@ -29,6 +29,20 @@ FrustumPlanes FrustumCuller::extractPlanesFromMatrix(const glm::mat4& viewProjec
     return extracted;
 }
 
+bool FrustumCuller::isSphereVisible(const FrustumPlanes& frustum, const glm::vec3& center, const float radius)
+{
+    const float radiusSquared = radius * radius;
+    for (const glm::vec4& plane : frustum)
+    {
+        const glm::vec3 normal(plane);
+        const float     distance = glm::dot(normal, center) + plane.w;
+        // Scale the radius for unnormalised planes and keep spheres touching the boundary.
+        if (distance < 0.0f && distance * distance > radiusSquared * glm::dot(normal, normal))
+            return false;
+    }
+    return true;
+}
+
 bool FrustumCuller::isVisible(const FrustumPlanes& frustum, const glm::vec3& worldMin, const glm::vec3& worldMax)
 {
     for (const glm::vec4& plane : frustum)
