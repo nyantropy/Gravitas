@@ -804,6 +804,9 @@ their existing behavior.
 
 Frame execution retains fence/acquire/upload/record/submit/present order, the
 64-command parallel-recording threshold, batch/cache identity and draw ordering.
+Once a frame fence signals, the renderer clears its output image association
+before reusing the fence. An acquired image still waits for any outstanding
+submission that uses it.
 UI-only frames submit no world commands, models, particles or world camera/object
 uploads. Their world visibility and extraction counts are zero. The renderer keeps
 the last world snapshot available for profiles that explicitly request a cached frame.
@@ -897,7 +900,9 @@ materials.modifyInstance(material, [](MaterialInstance& instance)
 ```
 
 The same directional, point and spot lights, attenuation and shadow map feed
-both shading models. Toon shading compresses overlapping direct highlights
+both shading models. PBR skips direct lighting when the surface faces away
+from the light or viewer. Toon materials still sample the dark end of the ramp
+under backlighting. Toon shading compresses overlapping direct highlights
 before adding the ordinary ambient, environment and emissive terms. A positive
 `bandOffset` moves the lookup toward the lit end of the ramp (range −1 to 1).
 `highlightThreshold` (0 to 1) controls the highlight's angular width around

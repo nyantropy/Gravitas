@@ -138,13 +138,10 @@ void ForwardRenderer::renderFrame(float                                   dt,
 
     lastFrameTime += dt;
 
-    const FrameResources& frame = frameManager->getFrame(currentFrame);
-
     // Wait for this frame's fence
-    const auto fenceWaitStart = std::chrono::steady_clock::now();
-    requireVulkanSuccess(vkWaitForFences(backendContext.device(), 1, &frame.inFlightFence, VK_TRUE, UINT64_MAX),
-                         "failed to wait for frame fence");
-    const auto fenceWaitEnd          = std::chrono::steady_clock::now();
+    const auto            fenceWaitStart = std::chrono::steady_clock::now();
+    const FrameResources& frame          = frameManager->waitForFrame(currentFrame);
+    const auto            fenceWaitEnd   = std::chrono::steady_clock::now();
     frameStats.backendFenceWaitCpuMs = std::chrono::duration<float, std::milli>(fenceWaitEnd - fenceWaitStart).count();
 
     screenshotManager.pollCompletedCaptures(frameStats);
@@ -177,8 +174,8 @@ void ForwardRenderer::renderFrame(float                                   dt,
 
     const uint32_t imageIndex = beginResult.imageIndex;
 
-    VkFence imageFence = frameManager->getImageFence(imageIndex);
-    if (frameManager->getImagesInFlightCount() > imageIndex && imageFence != VK_NULL_HANDLE)
+    const VkFence imageFence = frameManager->getImageFence(imageIndex);
+    if (imageFence != VK_NULL_HANDLE)
     {
         const auto imageWaitStart = std::chrono::steady_clock::now();
         requireVulkanSuccess(vkWaitForFences(backendContext.device(), 1, &imageFence, VK_TRUE, UINT64_MAX),
@@ -393,10 +390,7 @@ void ForwardRenderer::renderFrame(float                                   dt,
     const auto submitEnd               = std::chrono::steady_clock::now();
     frameStats.backendQueueSubmitCpuMs = std::chrono::duration<float, std::milli>(submitEnd - submitStart).count();
 
-    if (frameManager->getImagesInFlightCount() > imageIndex)
-    {
-        frameManager->setImageFence(imageIndex, frame.inFlightFence);
-    }
+    frameManager->setImageFence(imageIndex, frame.inFlightFence);
 
     // fire the on frame ended event, currently non functional
     if (lastFrameTime >= frameInterval)

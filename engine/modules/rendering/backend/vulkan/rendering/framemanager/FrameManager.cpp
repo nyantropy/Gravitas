@@ -2,6 +2,7 @@
 #include "VulkanResult.h"
 #include "GraphicsConstants.h"
 #include "VulkanBackendContext.h"
+#include <algorithm>
 
 FrameManager::FrameManager(VulkanBackendContext& backendContext,
                            size_t                frameOutputImageCount,
@@ -70,9 +71,15 @@ VkSemaphore FrameManager::createSemaphore()
 
 // allocate a framebuffer
 
-const FrameResources& FrameManager::getFrame(size_t frameIndex) const
+const FrameResources& FrameManager::waitForFrame(size_t frameIndex)
 {
-    return frames.at(frameIndex);
+    const FrameResources& frame = frames.at(frameIndex);
+    requireVulkanSuccess(vkWaitForFences(backendContext.device(), 1, &frame.inFlightFence, VK_TRUE, UINT64_MAX),
+                         "failed to wait for frame fence");
+
+    // The next submission can reuse this fence for a different output image.
+    std::replace(imagesInFlight.begin(), imagesInFlight.end(), frame.inFlightFence, VkFence{});
+    return frame;
 }
 
 VkSemaphore FrameManager::getRenderFinishedSemaphore(size_t imageIndex) const
@@ -82,22 +89,12 @@ VkSemaphore FrameManager::getRenderFinishedSemaphore(size_t imageIndex) const
 
 VkFence FrameManager::getImageFence(size_t imageIndex) const
 {
-    return imagesInFlight[imageIndex];
-}
-
-size_t FrameManager::getImagesInFlightCount() const
-{
-    return imagesInFlight.size();
+    return imagesInFlight.at(imageIndex);
 }
 
 void FrameManager::setImageFence(size_t imageIndex, VkFence fence)
 {
-    if (imageIndex >= imagesInFlight.size())
-    {
-        return;
-    }
-
-    imagesInFlight[imageIndex] = fence;
+    imagesInFlight.at(imageIndex) = fence;
 }
 
 void FrameManager::releaseResources()

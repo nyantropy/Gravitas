@@ -102,12 +102,16 @@ vec3 evaluateDirectLight(vec3  baseRgb,
                          float roughness)
 {
     vec3 lightDirection = safeNormalize(directionToLight, vec3(0.0, 0.0, 1.0));
-    vec3 halfDirection  = safeNormalize(lightDirection + viewDirection, lightDirection);
-
     float nDotL = saturate(dot(normal, lightDirection));
     float nDotV = saturate(dot(normal, viewDirection));
+    bool toon = hasFeature(FEATURE_TOON_SHADING);
+    // The dark end of a toon ramp can still contribute under backlighting.
+    if (!toon && !(nDotL > 0.0 && nDotV > 0.0))
+        return vec3(0.0);
+
+    vec3 halfDirection = safeNormalize(lightDirection + viewDirection, lightDirection);
     float nDotH = saturate(dot(normal, halfDirection));
-    if (hasFeature(FEATURE_TOON_SHADING))
+    if (toon)
     {
         // Sample texel centers so a repeating material sampler never wraps the ends of the ramp.
         float width = float(textureSize(toonRampSampler, 0).x);
@@ -132,7 +136,7 @@ vec3 evaluateDirectLight(vec3  baseRgb,
 
     vec3 kd      = (vec3(1.0) - fresnel) * (1.0 - metallic);
     vec3 diffuse = kd * baseRgb / PI;
-    return (nDotL > 0.0 && nDotV > 0.0) ? (diffuse + specular) * max(radiance, vec3(0.0)) * nDotL : vec3(0.0);
+    return (diffuse + specular) * max(radiance, vec3(0.0)) * nDotL;
 }
 
 #include "lighting.glsl"

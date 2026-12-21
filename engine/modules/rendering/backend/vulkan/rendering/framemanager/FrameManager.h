@@ -17,11 +17,10 @@ class FrameManager
     FrameManager(const FrameManager&)            = delete;
     FrameManager& operator=(const FrameManager&) = delete;
 
-    const FrameResources& getFrame(size_t frameIndex) const;
+    const FrameResources& waitForFrame(size_t frameIndex);
 
     VkSemaphore getRenderFinishedSemaphore(size_t imageIndex) const;
     VkFence     getImageFence(size_t imageIndex) const;
-    size_t      getImagesInFlightCount() const;
     void        setImageFence(size_t imageIndex, VkFence fence);
 
     private:
