@@ -2,7 +2,6 @@
 
 #include <cstdint>
 
-#include "FrustumCuller.h"
 #include "LightingMath.h"
 
 CameraUBO makeCameraUbo(const glm::mat4&                         view,
@@ -30,20 +29,14 @@ CameraUBO makeCameraUbo(const glm::mat4&                         view,
         ubo.directionalColor[i]              = {light.color, 0.0f};
     }
 
-    uint32_t pointCount = 0;
-    if (lighting.pointCount > 0)
+    if (lighting.pointCount <= CameraUBO::PointCapacity)
     {
-        const auto frustum = FrustumCuller::extractPlanesFromMatrix(proj * view);
-        for (uint32_t i = 0; i < lighting.pointCount && i < gts::rendering::MaxPointLights; ++i)
+        for (uint32_t i = 0; i < lighting.pointCount; ++i)
         {
-            const auto& light = lighting.point[i];
-            if (!FrustumCuller::isSphereVisible(frustum, light.position, light.range))
-                continue;
-
-            ubo.pointPositionRange[pointCount]               = {light.position, light.range};
-            ubo.pointColorIntensity[pointCount]              = {light.color, light.intensity};
-            ubo.pointFalloff[pointCount / 4][pointCount % 4] = light.falloff;
-            ++pointCount;
+            const auto& light              = lighting.point[i];
+            ubo.pointPositionRange[i]      = {light.position, light.range};
+            ubo.pointColorIntensity[i]     = {light.color, light.intensity};
+            ubo.pointFalloff[i / 4][i % 4] = light.falloff;
         }
     }
 
@@ -56,7 +49,7 @@ CameraUBO makeCameraUbo(const glm::mat4&                         view,
         ubo.spotOuterCone[i]          = {light.outerConeCos, light.falloff, 0.0f, 0.0f};
     }
     ubo.lightingCountsAmbient = {static_cast<float>(lighting.directionalCount),
-                                 static_cast<float>(pointCount),
+                                 static_cast<float>(lighting.pointCount),
                                  static_cast<float>(lighting.spotCount),
                                  lighting.ambientIntensity};
     ubo.shadowSpot.x          = lighting.shadowSpot;

@@ -2,6 +2,8 @@
 #include <bit>
 #include "VulkanResult.h"
 #include "CameraBufferResource.h"
+#include "CameraUBO.h"
+#include "PointLightGrid.h"
 #include "MeshResource.h"
 #include "QueueFamilyIndices.h"
 #include <algorithm>
@@ -10,6 +12,7 @@
 #include <cstring>
 #include <iostream>
 #include <memory>
+#include <span>
 #include <stdexcept>
 #include <vector>
 #include <vulkan/vulkan.h>
@@ -288,6 +291,27 @@ void SceneRenderStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint32_
             skinnedRenderer->prepare(skins, currentFrame);
     }
     prepareBatches(renderList, materialFrameData, currentFrame);
+
+    const auto& views = dataSource == DataSource::EditorPreview ? graph.getData<EditorPreviewRenderData>().cameraUploads
+                                                                : graph.getData<std::vector<CameraUploadCommand>>();
+    for (const auto& view : views)
+    {
+        if (view.lighting.pointCount <= CameraUBO::PointCapacity)
+            continue;
+        const auto* camera = resources.getCameraView(view.cameraViewID);
+        if (!camera)
+            continue;
+        if (!pointLightGrid)
+            pointLightGrid =
+                std::make_unique<PointLightGrid>(backendContext, descriptorSetManager.getDescriptorSetLayouts()[0]);
+        const auto lights = std::span(view.lighting.point).first(view.lighting.pointCount);
+        pointLightGrid->record(cmd,
+                               camera->descriptorSets[currentFrame],
+                               camera->pointBuffers[currentFrame],
+                               lights,
+                               view.cameraWorldPosition,
+                               viewport);
+    }
 
     if (renderList.empty() || renderList[0].cameraViewID == 0)
     {

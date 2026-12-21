@@ -7,6 +7,7 @@
 #include "DescriptorSetManager.h"
 #include "GraphicsConstants.h"
 #include "LightingFrameData.h"
+#include "PointLightGrid.h"
 #include "VulkanBackendContext.h"
 
 CameraBufferManager::CameraBufferManager(VulkanBackendContext& backendContext,
@@ -35,7 +36,20 @@ view_id_type CameraBufferManager::createView()
 
     try
     {
-        res->descriptorSets = descriptorSetManager.allocateForUniformBuffer(res->uniformBuffers, sizeof(CameraUBO));
+        res->pointBuffers.resize(res->uniformBuffers.size());
+        res->pointBufferMemory.resize(res->uniformBuffers.size());
+        for (size_t i = 0; i < res->uniformBuffers.size(); ++i)
+        {
+            BufferUtil::createBuffer(backendContext.device(),
+                                     backendContext.physicalDevice(),
+                                     PointLightGrid::bufferSize(),
+                                     VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+                                     VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+                                     res->pointBuffers[i],
+                                     res->pointBufferMemory[i]);
+        }
+        res->descriptorSets =
+            descriptorSetManager.allocateForCamera(res->uniformBuffers, sizeof(CameraUBO), res->pointBuffers);
     }
     catch (...)
     {
@@ -92,6 +106,10 @@ void CameraBufferManager::releaseViewResources(CameraBufferResource& resource)
     // Return descriptor sets to the UBO pool before freeing the buffers.
     // The pool is created with FREE_DESCRIPTOR_SET_BIT specifically for this.
     descriptorSetManager.freeUniformBufferSets(resource.descriptorSets);
+    for (auto buffer : resource.pointBuffers)
+        vkDestroyBuffer(backendContext.device(), buffer, nullptr);
+    for (auto memory : resource.pointBufferMemory)
+        vkFreeMemory(backendContext.device(), memory, nullptr);
     for (size_t i = 0; i < resource.uniformBuffers.size(); ++i)
     {
         if (resource.uniformBuffersMapped[i] != nullptr)

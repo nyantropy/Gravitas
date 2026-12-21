@@ -4,6 +4,7 @@
 #include <vector>
 #include "DirectionalLightComponent.h"
 #include "ECSWorld.h"
+#include "FrustumCuller.h"
 #include "EnvironmentLightComponent.h"
 #include "LightingFrameData.h"
 #include "LightingMath.h"
@@ -73,7 +74,8 @@ namespace gts::rendering
         }
 
     } // namespace
-    LightingFrameData extractLightingFrameData(ECSWorld& world, const glm::vec3& activeCameraPosition)
+    LightingFrameData
+    extractLightingFrameData(ECSWorld& world, const glm::vec3& activeCameraPosition, const FrustumPlanes& frustum)
     {
         struct RankedDirectional
         {
@@ -133,6 +135,11 @@ namespace gts::rendering
                 continue;
 
             const glm::vec3 position = positionFromWorldMatrix(resolvedLightWorldMatrix(world, entity));
+            if (!FrustumCuller::isSphereVisible(frustum, position, sanitizeLightRange(light.range)))
+            {
+                ++frame.diagnostics.culledPointLights;
+                continue;
+            }
             pointCandidates.push_back(
                 {entity, light.priority, glm::dot(position - activeCameraPosition, position - activeCameraPosition)});
         }

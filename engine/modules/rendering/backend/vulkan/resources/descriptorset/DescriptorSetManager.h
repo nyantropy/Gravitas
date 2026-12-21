@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <initializer_list>
 #include <span>
 #include <vector>
 #include <cstdint>
@@ -10,6 +11,7 @@ class VulkanBackendContext;
 
 // Creates 4 descriptor set layouts:
 //   set 0 = camera/frame UBO (camera, light)  - VERTEX+FRAGMENT, UNIFORM_BUFFER
+//   Binding 1 holds the wider point list and masks. Compute reads the camera and builds masks.
 //   set 1 = object SSBO (array of ObjectData) - VERTEX, STORAGE_BUFFER
 //   set 2 = material texture samplers         - FRAGMENT, COMBINED_IMAGE_SAMPLER
 //   set 3 = environment IBL samplers          - FRAGMENT, COMBINED_IMAGE_SAMPLER
@@ -36,8 +38,8 @@ class DescriptorSetManager
     void freeSampledImageSets(const std::vector<VkDescriptorSet>& sets);
 
     // Allocates framesInFlight descriptor sets for a camera UBO (set 0).
-    std::vector<VkDescriptorSet> allocateForUniformBuffer(const std::vector<VkBuffer>& uniformBuffers,
-                                                          VkDeviceSize                 range);
+    std::vector<VkDescriptorSet>
+    allocateForCamera(std::span<const VkBuffer> uniforms, VkDeviceSize range, std::span<const VkBuffer> points);
 
     // Allocates framesInFlight descriptor sets for the single object SSBO (set 1).
     // Called once at startup; the same sets are reused for every draw every frame.
@@ -54,16 +56,20 @@ class DescriptorSetManager
 
     private:
     VkDescriptorSetLayout createLayout(VkDescriptorType type, VkShaderStageFlags stages, uint32_t bindingCount);
+    VkDescriptorSetLayout createLayout(std::span<const VkDescriptorSetLayoutBinding> bindings);
     VkDescriptorPool
-    createPool(VkDescriptorType type, uint32_t descriptorCount, uint32_t maxSets, VkDescriptorPoolCreateFlags flags);
+    createPool(std::initializer_list<VkDescriptorPoolSize> sizes, uint32_t maxSets, VkDescriptorPoolCreateFlags flags);
     void                         releaseResources();
     void                         freeSets(VkDescriptorPool pool, const std::vector<VkDescriptorSet>& sets);
     std::vector<VkDescriptorSet> allocateSets(uint32_t layoutIndex, VkDescriptorPool pool);
-    std::vector<VkDescriptorSet> allocateBufferSets(uint32_t                     layoutIndex,
-                                                    VkDescriptorPool             pool,
-                                                    VkDescriptorType             type,
-                                                    const std::vector<VkBuffer>& buffers,
-                                                    VkDeviceSize                 range);
+    struct BufferBinding
+    {
+        VkDescriptorType          type;
+        std::span<const VkBuffer> buffers;
+        VkDeviceSize              range;
+    };
+    std::vector<VkDescriptorSet>
+    allocateBufferSets(uint32_t layoutIndex, VkDescriptorPool pool, std::initializer_list<BufferBinding> bindings);
     std::vector<VkDescriptorSet> allocateImageSets(uint32_t layoutIndex, std::span<const VkDescriptorImageInfo> images);
     VulkanBackendContext&        backendContext;
     uint32_t                     framesInFlight;

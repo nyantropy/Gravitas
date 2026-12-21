@@ -33,7 +33,10 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(VulkanPhysicalDeviceConfig config) : 
         for (uint32_t i = 0; i < familyCount; ++i)
         {
             if (families[i].queueFlags & VK_QUEUE_GRAPHICS_BIT)
-                indices.graphicsFamily = i;
+            {
+                indices.graphicsFamily          = i;
+                indices.graphicsSupportsCompute = (families[i].queueFlags & VK_QUEUE_COMPUTE_BIT) != 0;
+            }
             if (this->config.requirePresentSupport)
             {
                 VkBool32 supported = VK_FALSE;

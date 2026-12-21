@@ -14,5 +14,7 @@ struct CameraBufferResource
     std::vector<VkDeviceMemory>          uniformBuffersMemory;
     std::vector<void*>                   uniformBuffersMapped;
     std::vector<VkDescriptorSet>         descriptorSets;
+    std::vector<VkBuffer>                pointBuffers;
+    std::vector<VkDeviceMemory>          pointBufferMemory;
     gts::rendering::EnvironmentFrameData environment;
 };

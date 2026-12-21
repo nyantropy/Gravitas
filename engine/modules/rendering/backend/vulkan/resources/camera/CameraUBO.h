@@ -5,6 +5,8 @@
 
 struct CameraUBO
 {
+    static constexpr uint32_t PointCapacity = 32;
+
     alignas(16) glm::mat4 view;
     alignas(16) glm::mat4 proj;
     alignas(16) glm::vec4 cameraPosition;
@@ -15,8 +17,8 @@ struct CameraUBO
     // Each CameraUBO shader block stores a separate vec4 array for each light property.
     alignas(16) glm::vec4 directionalDirectionIntensity[gts::rendering::MaxDirectionalLights];
     alignas(16) glm::vec4 directionalColor[gts::rendering::MaxDirectionalLights];
-    alignas(16) glm::vec4 pointPositionRange[gts::rendering::MaxPointLights];
-    alignas(16) glm::vec4 pointColorIntensity[gts::rendering::MaxPointLights];
+    alignas(16) glm::vec4 pointPositionRange[PointCapacity];
+    alignas(16) glm::vec4 pointColorIntensity[PointCapacity];
     alignas(16) glm::vec4 spotPositionRange[gts::rendering::MaxSpotLights];
     alignas(16) glm::vec4 spotDirectionIntensity[gts::rendering::MaxSpotLights];
     alignas(16) glm::vec4 spotColorInnerCone[gts::rendering::MaxSpotLights];
@@ -25,7 +27,7 @@ struct CameraUBO
     alignas(16) glm::vec4 skyColor;
     alignas(16) glm::vec4 groundColor;
     alignas(16) glm::vec4 fogColorDensity;
-    alignas(16) glm::vec4 pointFalloff[(gts::rendering::MaxPointLights + 3) / 4];
+    alignas(16) glm::vec4 pointFalloff[(PointCapacity + 3) / 4];
     alignas(16) glm::mat4 shadowViewProjection{1.0f};
     alignas(16) glm::ivec4 shadowSpot{-1, 0, 0, 0};
 };

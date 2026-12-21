@@ -140,7 +140,7 @@ The script builds engine targets in place; retired sample executables are not
 copied to the source root. The legacy GPU benchmark runner reports retirement
 and exits unsuccessfully without creating output or running workloads.
 
-`compile_shaders` and `shaders/compile.sh [output-directory]` share the twelve
+`compile_shaders` and `shaders/compile.sh [output-directory]` share the
 shader commands in `cmake/CompileShaders.cmake`. The shell entry point works from
 any working directory. Both use `glslc`, default to output under `shaders/`, and
 stop on the first compiler failure. Supply a disposable directory to the shell
@@ -555,19 +555,30 @@ bindings are compiled and retain their existing actions and pause policy.
 geometry version (wrapping the maximum to 1) and queues geometry synchronization.
 Unchanged versions and already failed versions retain their existing skip policy.
 Dynamic meshes and world text share local bounds calculation; culling retains
-conservative world bounds and frozen-frustum behavior. Light selection retains
-priority, distance and entity-ID ordering, capacities and sanitization diagnostics.
-Each extracted view owns its selected lights. The forward graph prepares the
-view and lighting uniforms together in the fenced frame slot before GPU command
-recording. This host stage runs for supplied world and preview views, including
-cached views. It requires no additional draw or compute dispatch.
+conservative world bounds and frozen-frustum behavior.
 
-When packing each view's uniforms, the renderer skips a selected point light
-only if its entire range lies outside a camera frustum plane. A light behind
-the camera can still illuminate visible surfaces. The remaining lights keep
-their selection order. The shader receives the reduced point count, while
-selection and overflow diagnostics retain their original counts. Filtering
-does not refill the selection, change spot indices or affect shadow casters.
+Each extracted view selects up to **128 point lights**. An enabled light is
+culled before selection only when its entire sanitized range lies outside a
+plane of the actual camera frustum. A source behind the camera can still
+illuminate visible surfaces. Survivors rank by descending priority, then
+increasing squared distance to the camera, then entity ID. For crowded
+views, assign higher priority to lights that must take precedence. Walls
+do not block point lights. Directional and spot selection, sanitization and
+shadow casters retain their existing rules.
+
+The internal diagnostics count all point components in `totalPointLights`,
+enabled ranges rejected by the frustum in `culledPointLights` and survivors
+above the budget in `droppedPointLights`. The view's `pointCount` is the
+number selected for shading.
+
+World and preview cameras each own their light list. The forward graph
+prepares uniforms in the fenced frame slot, including for cached views.
+Up to 32 points use the camera uniforms. Larger lists use GPU storage.
+Before drawing, the renderer can build screen-tile and depth-slice masks
+on the graphics queue. The fragment shader intersects the masks and visits
+the candidates in selection order. Heavy overlap, grids beyond the storage
+budget and graphics queues without compute use the same list directly.
+Both paths use the same attenuation, toon ramps and PBR material response.
 
 Snapshot extraction keeps dense slot ordering, authoritative removal callbacks,
 versioned caches and transparent depth sorting. Its registered world borrow is
@@ -749,9 +760,11 @@ private backend. Resource queries expose const mesh, texture and
 camera views; native texture image/memory ownership is not exposed. The backend,
 descriptor pools and submitted GPU uses must outlive their resources. Camera and
 sampled-image descriptor sets are released before their buffers/images; object
-SSBO sets remain pool-owned. Descriptor layouts retain sets 0–3, their binding
-counts, shader stages and fixed pool capacities. Layout/pool setup and buffer/image
-descriptor allocation share private implementations.
+SSBO sets remain pool-owned. Set 0 binds the camera uniform buffer at binding
+0 and point-light storage at binding 1. Compute can read the camera and
+write masks before fragment shading. Sets 1–3 retain the object, material
+and environment bindings. Layout/pool setup and buffer/image descriptor
+allocation share private implementations.
 
 Source, cooked and in-memory textures share a graphics-queue upload path.
 Each upload records both image transitions and all mip copies in one submission.

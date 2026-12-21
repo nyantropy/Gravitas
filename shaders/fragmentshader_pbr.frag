@@ -8,6 +8,7 @@ layout(location = 4) in vec4 fragWorldTangent;
 layout(location = 0) out vec4 outColor;
 
 #include "camera.glsl"
+#include "point_lights.glsl"
 #include "fog.glsl"
 
 layout(set = 2, binding = 0) uniform sampler2D baseColorSampler;
@@ -220,6 +221,22 @@ vec3 evaluateAmbientFallback(
     return max(kd * baseRgb * sampleAmbientLight(normal) * ambientOcclusion, vec3(0.0));
 }
 
+void accumulatePointLight(inout vec3 direct, uint i, bool useStorage, vec3 baseRgb, vec3 normal,
+                          vec3 viewDirection, float metallic, float roughness)
+{
+    vec4 positionRange = useStorage ? points.lights[i].positionRange : cam.pointPositionRange[i];
+    float falloff = useStorage ? points.lights[i].falloff.x : cam.pointFalloff[i / 4u][i % 4u];
+    vec3 directionToLight;
+    float attenuation = sampleLocalLight(fragWorldPosition, positionRange, falloff, directionToLight);
+    if (attenuation <= 0.0)
+        return;
+
+    // Fetch color only for lights whose range reaches the fragment.
+    vec4 color = useStorage ? points.lights[i].colorIntensity : cam.pointColorIntensity[i];
+    vec3 radiance = max(color.rgb, vec3(0.0)) * max(color.w, 0.0) * attenuation;
+    direct += evaluateDirectLight(baseRgb, normal, viewDirection, directionToLight, radiance, metallic, roughness);
+}
+
 void main()
 {
     if (pc.materialFlags.x != 0)
@@ -252,7 +269,7 @@ void main()
     if (hasFeature(FEATURE_TOON_SHADING) && dot(normal, viewDirection) < 0.0)
         normal = -normal;
     int  directionalCount = min(int(cam.lightingCountsAmbient.x + 0.5), MAX_DIRECTIONAL_LIGHTS);
-    int  pointCount       = min(int(cam.lightingCountsAmbient.y + 0.5), MAX_POINT_LIGHTS);
+    int  pointCount       = int(cam.lightingCountsAmbient.y + 0.5);
     int  spotCount        = min(int(cam.lightingCountsAmbient.z + 0.5), MAX_SPOT_LIGHTS);
 
     vec3 direct = vec3(0.0);
@@ -263,17 +280,35 @@ void main()
         direct += evaluateDirectLight(base.rgb, normal, viewDirection, directionToLight, radiance, metallic, roughness);
     }
 
-    for (int i = 0; i < pointCount; ++i)
+    if (pointCount <= MAX_POINT_LIGHTS)
     {
-        vec3 directionToLight;
-        float attenuation = sampleLocalLight(fragWorldPosition, cam.pointPositionRange[i],
-                                             cam.pointFalloff[i / 4][i % 4], directionToLight);
-        if (attenuation <= 0.0)
-            continue;
-
-        vec3 radiance =
-            max(cam.pointColorIntensity[i].rgb, vec3(0.0)) * max(cam.pointColorIntensity[i].w, 0.0) * attenuation;
-        direct += evaluateDirectLight(base.rgb, normal, viewDirection, directionToLight, radiance, metallic, roughness);
+        for (int i = 0; i < pointCount; ++i)
+            accumulatePointLight(direct, uint(i), false, base.rgb, normal, viewDirection, metallic, roughness);
+    }
+    else if (points.words == 0u)
+    {
+        for (int i = 0; i < pointCount; ++i)
+            accumulatePointLight(direct, uint(i), true, base.rgb, normal, viewDirection, metallic, roughness);
+    }
+    else
+    {
+        uvec2 tile = (uvec2(gl_FragCoord.xy) - points.viewport.xy) / TILE_SIZE;
+        tile = min(tile, uvec2(points.columns, points.rows) - 1u);
+        uint screen = (DEPTH_SLICES + tile.y * points.columns + tile.x) * points.words;
+        float z = -(cam.view * vec4(fragWorldPosition, 1.0)).z;
+        float slice = (log2(max(z, 0.5)) + 1.0) * SLICES_PER_OCTAVE;
+        uint depth = uint(min(slice, float(DEPTH_SLICES - 1u))) * points.words;
+        for (uint word = 0u; word < points.words; ++word)
+        {
+            uint mask = points.masks[screen + word] & points.masks[depth + word];
+            // Visit surviving lights in selection order to preserve accumulation.
+            while (mask != 0u)
+            {
+                uint i = word * 32u + uint(findLSB(mask));
+                mask &= mask - 1u;
+                accumulatePointLight(direct, i, true, base.rgb, normal, viewDirection, metallic, roughness);
+            }
+        }
     }
 
     for (int i = 0; i < spotCount; ++i)

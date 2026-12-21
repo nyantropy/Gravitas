@@ -13,6 +13,7 @@
 #include "RenderViewport.h"
 #include "VulkanSceneMaterialPushConstants.h"
 
+class PointLightGrid;
 class VulkanRenderPass;
 class VulkanPipeline;
 class FramebufferManager;
@@ -131,6 +132,7 @@ class SceneRenderStage : public GtsRenderStage
 
     static constexpr uint32_t PARALLEL_RECORDING_THRESHOLD = 64;
 
+    std::unique_ptr<PointLightGrid>             pointLightGrid;
     std::unique_ptr<VulkanRenderPass>           renderPass;
     std::unique_ptr<VulkanSkinnedSceneRenderer> skinnedRenderer;
     std::unique_ptr<VulkanModelStaticDraws>     staticModelDraws;

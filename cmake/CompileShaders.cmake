@@ -25,6 +25,7 @@ endfunction()
 
 gravitas_compile_shader(fragmentshader.frag frag.spv)
 gravitas_compile_shader(fragmentshader_pbr.frag frag_pbr.spv)
+gravitas_compile_shader(point_light_grid.comp point_light_grid.spv)
 gravitas_compile_shader(vertexshader.vert vert.spv)
 gravitas_compile_shader(shadow.vert shadow.vert.spv)
 gravitas_compile_shader(skinned_vertexshader.vert skinned_vert.spv)

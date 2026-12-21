@@ -1,0 +1,57 @@
+#version 450
+#include "camera.glsl"
+#define BUILD_POINT_LIGHT_GRID
+#include "point_lights.glsl"
+
+layout(local_size_x = 64) in;
+
+void main()
+{
+    // One writer per word. Store depth and screen coverage separately to avoid a full 3D grid.
+    uint index = gl_GlobalInvocationID.x / points.words;
+    if (index >= DEPTH_SLICES + points.columns * points.rows)
+        return;
+
+    uint first = (gl_GlobalInvocationID.x % points.words) * 32u;
+    uint end = min(first + 32u, points.count);
+    uint mask = 0u;
+    const float padding = 0.001;
+    if (index < DEPTH_SLICES)
+    {
+        float nearZ = exp2(float(index) / SLICES_PER_OCTAVE - 1.0);
+        float farZ = exp2(float(index + 1u) / SLICES_PER_OCTAVE - 1.0);
+        vec4 viewZ = -transpose(cam.view)[2];
+        float scale = length(viewZ.xyz);
+        for (uint i = first; i < end; ++i)
+        {
+            vec4 light = points.lights[i].positionRange;
+            float z = dot(viewZ, vec4(light.xyz, 1.0));
+            float radius = (light.w + padding) * scale;
+            // The first and last slices extend to the camera limits.
+            if ((index == 0u || z + radius >= nearZ) && (index == DEPTH_SLICES - 1u || z - radius <= farZ))
+                mask |= 1u << (i - first);
+        }
+    }
+    else
+    {
+        uint tile = index - DEPTH_SLICES;
+        uvec2 pixel = uvec2(tile % points.columns, tile / points.columns) * TILE_SIZE;
+        vec2 lo = vec2(pixel) * 2.0 / vec2(points.viewport.zw) - 1.0;
+        vec2 hi = vec2(pixel + TILE_SIZE) * 2.0 / vec2(points.viewport.zw) - 1.0;
+        mat4 m = transpose(cam.proj * cam.view);
+        vec4 left = m[0] - lo.x * m[3];
+        vec4 right = hi.x * m[3] - m[0];
+        vec4 top = m[1] - lo.y * m[3];
+        vec4 bottom = hi.y * m[3] - m[1];
+        vec4 scale = vec4(length(left.xyz), length(right.xyz), length(top.xyz), length(bottom.xyz));
+        for (uint i = first; i < end; ++i)
+        {
+            vec4 light = points.lights[i].positionRange;
+            vec4 center = vec4(light.xyz, 1.0);
+            vec4 distances = vec4(dot(left, center), dot(right, center), dot(top, center), dot(bottom, center));
+            if (all(greaterThanEqual(distances, -(light.w + padding) * scale)))
+                mask |= 1u << (i - first);
+        }
+    }
+    points.masks[gl_GlobalInvocationID.x] = mask;
+}

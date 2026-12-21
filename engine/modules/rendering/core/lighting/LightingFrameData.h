@@ -9,7 +9,7 @@
 namespace gts::rendering
 {
     inline constexpr uint32_t MaxDirectionalLights         = 2;
-    inline constexpr uint32_t MaxPointLights               = 32;
+    inline constexpr uint32_t MaxPointLights               = 128;
     inline constexpr uint32_t MaxSpotLights                = 16;
     inline constexpr float    MaxEnvironmentPrefilterMip   = 5.0f;
     inline constexpr uint32_t EnvironmentCubemapFaceCount  = 6;
@@ -72,6 +72,7 @@ namespace gts::rendering
         uint32_t totalEnvironmentLights     = 0;
         uint32_t droppedDirectionalLights   = 0;
         uint32_t droppedPointLights         = 0;
+        uint32_t culledPointLights          = 0;
         uint32_t droppedSpotLights          = 0;
         uint32_t droppedEnvironmentLights   = 0;
         uint32_t sanitizedLights            = 0;

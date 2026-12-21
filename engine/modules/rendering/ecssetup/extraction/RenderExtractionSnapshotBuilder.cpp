@@ -68,8 +68,9 @@ RenderExtractionSnapshot& RenderExtractionSnapshotBuilder::build(ECSWorld& world
     if (snapshot.cameraViewID != 0)
     {
         snapshot.cameraUploads.resize(1);
-        auto&      camera   = snapshot.cameraUploads.front();
-        const auto lighting = gts::rendering::extractLightingFrameData(world, snapshot.cameraWorldPosition);
+        auto&      camera = snapshot.cameraUploads.front();
+        const auto lighting =
+            gts::rendering::extractLightingFrameData(world, snapshot.cameraWorldPosition, snapshot.frustum);
         shadowVolumeChanged =
             (camera.lighting.shadowSpot >= 0) != (lighting.shadowSpot >= 0) ||
             (lighting.shadowSpot >= 0 && camera.lighting.shadowViewProjection != lighting.shadowViewProjection);
