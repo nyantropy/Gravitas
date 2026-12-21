@@ -25,15 +25,15 @@ GtsModelInstanceRuntime& modelInstances(ECSWorld& world, const EcsControllerCont
         throw std::logic_error("Model instances require the engine realization service");
     return modelInstances(world, *realizations, gts::rendering::controllerContext(context).resources);
 }
-std::size_t gtsModelSkeletonUseCount(const GtsModelHandle& model)
+std::size_t gtsModelHierarchyUseCount(const GtsModelHandle& model)
 {
-    return model ? model->skeletonUses().size() : 0;
+    return model ? model->hierarchyUses().size() : 0;
 }
 GtsModelClipLookupResult
-findGtsModelClip(const GtsModelHandle& model, std::string_view name, std::optional<uint32_t> skeletonUse)
+findGtsModelClip(const GtsModelHandle& model, std::string_view name, std::optional<uint32_t> hierarchyUse)
 {
     if (!model)
         return {{},
                 {{GtsModelDiagnosticSeverity::Error, "model.clip.resource", "Clip lookup requires a model", "model"}}};
-    return model->findClip(name, skeletonUse);
+    return model->findClip(name, hierarchyUse);
 }

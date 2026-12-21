@@ -2,14 +2,15 @@
 
 #include <vector>
 
-#include "GtsSkeletonCompatibility.h"
+#include "GtsHierarchyCompatibility.h"
 
 // evaluated occurrence data, indexed exactly like the supplied skeleton's nodes
-struct GtsSkeletonPose
+// Rigid props share this indexing contract. Their reference space is model space.
+struct GtsAnimationPose
 {
     // Exact indexing contract, independent of skeleton object lifetime or display names.
-    GtsSkeletonCompatibility               skeletonCompatibility;
-    std::vector<GtsSkeletonLocalTransform> localTransforms;
+    GtsHierarchyCompatibility          hierarchyCompatibility;
+    std::vector<GtsNodeLocalTransform> localTransforms;
     // node-local coordinates -> skeleton reference space; no world placement or inverse binds
     std::vector<glm::mat4> modelTransforms;
 };

@@ -86,15 +86,15 @@ GPU state, resource caches or engine command consumers.
 | Gravitas execution recipes | `gravitas_runtime_execution` | `SceneExecutionProfile.h`, `BuiltinExecutionGroups.h`, `SceneExecutionPolicy.h`, `VNExecutionProfiles.h` |
 | Transform/hierarchy | `gravitas_transform` | `TransformComponent.h`, `TransformDirtyHelpers.h`, `TransformHierarchyHelpers.h`, `WorldTransformComponent.h`, `TransformSceneFeature.h` |
 | Transform animation authoring/installation | `gravitas_transform_animation` | `TransformAnimationComponent.h`, `TransformAnimationMode.h`, `AnimationSceneFeature.h` |
-| CPU skeletal pose/playback and skin palettes | `gravitas_skeletal_animation`, `gravitas_skin_palette` | `GtsSkeletonPoseEvaluation.h`, `GtsSkeletonPoseValidation.h`, `GtsAnimationPlayback.h`, `GtsSkinPaletteEvaluation.h` |
+| CPU model pose/playback and skin palettes | `gravitas_model_animation`, `gravitas_skin_palette` | `GtsAnimationPoseEvaluation.h`, `GtsAnimationPoseValidation.h`, `GtsAnimationPlayback.h`, `GtsSkinPaletteEvaluation.h` |
 | Collision observations | `gravitas_physics_contracts` | `IGtsPhysicsModule.h`, `CollisionEvent.h`, `ScenePhysics.h` |
 | Collision feature installation | `gravitas_physics` | `PhysicsSceneFeature.h`, `PhysicsBodyComponent.h`, `SphereColliderComponent.h` |
 | Physics debug profiling | `gravitas_physics` | `PhysicsDiagnostics.h` |
 | Model requests, world occurrences and animation | `gravitas_model_frontend` | `GtsModels.h`, `ModelInstanceComponent.h`, `GtsModelHandle.h`, `GtsModelClipReference.h` |
 | Model request/result values | `gravitas_model_contracts` | `GtsModelRequest.h`, `GtsModelRequestResult.h`, `GtsModelHandle.h`, `GtsModelClipReference.h` |
-| Canonical CPU model data and validation | `gravitas_model_domain`, `gravitas_skeleton_assets`, `gravitas_skin_assets`, `gravitas_animation_assets` | `GtsModelAsset.h`, `GtsModelValidation.h`, skeleton/skin/animation asset and validation headers |
+| Canonical CPU model data and validation | `gravitas_model_domain`, `gravitas_hierarchy_assets`, `gravitas_skin_assets`, `gravitas_animation_assets` | `GtsModelAsset.h`, `GtsModelValidation.h`, hierarchy/skin/animation asset and validation headers |
 | CPU model import and geometry preparation | `gravitas_model_import`, `gravitas_obj_importer`, `gravitas_gltf_importer`, `gravitas_static_geometry`, `gravitas_skinned_geometry` | `IGtsModelImporter.h`, `GtsModelImportResult.h`, `GtsObjModelImporter.h`, `GtsGltfModelImporter.h`, static/skinned preparation headers |
-| Static model storage and cooking | `gravitas_model_serialization`, `gravitas_model_cooking` | `ModelAssetTypes.h`, `ModelAssetSerializer.h`, `GtsModelCooker.h` |
+| Static model serialization and model cooking | `gravitas_model_serialization`, `gravitas_model_cooking` | `ModelAssetTypes.h`, `ModelAssetSerializer.h`, `GtsModelCooker.h` |
 | CPU material authoring | `gravitas_material_frontend` | `MaterialRuntime.h`, `MaterialReferenceHelpers.h`, `MaterialReferenceComponent.h` |
 | Rendering scene authoring | `gravitas_rendering` | `RendererSceneFeature.h`, camera/mesh/light/particle descriptors, `UiSystem.h`, `UiComposition.h`, `UiWidget.h` |
 | Rendering frame observations | `gravitas_rendering_controller_contracts` | `RenderingControllerContext.h` |
@@ -778,8 +778,8 @@ world.addComponent(entity, ModelInstanceComponent{
 
 Replace the path with existing content and report the supplied diagnostic list
 in the host's error UI/log. `GtsModelRequest::requiredCapabilities` can require
-geometry, hierarchy, skeletons, skin bindings and animations; do not assume a
-static cooked definition satisfies an animated request. `GtsModelRequestResult`
+`geometry`, `hierarchy`, `animationHierarchies`, `skinBindings` and `animations`. A static
+definition cannot satisfy an animated request. `GtsModelRequestResult`
 exposes `succeeded()`, immutable `handle()` and `diagnostics()`.
 
 `gravitas_model_contracts` owns the compiled request/result and clip-reference
@@ -800,17 +800,25 @@ shared ownership to keep the mutable occurrence stable across ECS component copi
 create a different instance for each actor requiring independent animation.
 Sharing a model handle shares content/geometry, not independent playback state.
 
-`findGtsModelClip(handle, name, optionalSkeletonUse)` returns a checked optional
-resource-scoped clip reference plus diagnostics. The application chooses semantic
-names; the engine owns clip data, playback and poses. Inspect
-`gtsModelSkeletonUseCount` rather than assuming one skeleton use. Instance methods
-include `play(use, clip)`, `stop(use)`, `setPlaybackPolicy(use, speed, looping)` and
-`updateAnimations(deltaSeconds)`, returning status/diagnostics. A clip from another
-resource is invalid. Do not persist clip indices without their content identity.
+`findGtsModelClip(handle, name, optionalHierarchyUse)` resolves a unique name and
+checks compatibility with the specified use. References belong to one model
+resource. Applications choose semantic names and query `gtsModelHierarchyUseCount(handle)`.
+An ordinary animated prop has one hierarchy use at index zero.
+
+`play(use, clip, options = {})`, `stop(use)` and `updateAnimations(deltaSeconds)`
+return status and diagnostics. `GtsPlaybackOptions` defaults to speed 1, looping,
+forward playback and no restart. Select a one-shot with
+`instance.play(use, clip, {.looping = false})`. Advance the instance once per
+frame with elapsed seconds. Check `instance.animationOccurrences()[use].playback().completed`
+for a valid use. One-shots hold the endpoint until stopped or replaced. Reverse
+playback starts at the end and finishes at zero. Selecting the same clip and
+policy preserves progress, including a held endpoint. Changing the clip or policy
+or passing `.restart = true` starts a fresh traversal. Speed must be finite and
+nonnegative. Zero speed holds the initial sample.
 
 Entity `TransformComponent` remains authoritative placement; an instance has no
 second world transform. Generic extraction combines it with model hierarchy,
-materials and static/skinned occurrence state. The application neither builds
+materials and static, rigid animated or skinned occurrence state. The application neither builds
 skin palettes nor uploads bone matrices. Material overrides are per slot or
 model-wide and must belong to the same live material runtime; teardown invalidates
 associations even if a shared instance object survives. Rebinding is explicit.
@@ -825,15 +833,15 @@ world's association, reports diagnostics and applies it explicitly; a change of
 material scope clears previous overrides. Geometry/material/palette access used by
 render extraction is private to the engine.
 
-Skeleton occurrence observations have compiled getters. `skeletonOccurrence(use)`
+`animationOccurrences()` borrows the instance’s occurrences. `animationOccurrence(use)`
 returns a weak reference whose `get()` becomes null after instance destruction;
 its borrowed view and pose remain main-thread observations. Updates preserve
 occurrence addresses and publish staged time/pose/palette changes only after every
-evaluation succeeds. Clip selection remains idempotent for the active clip;
+evaluation succeeds.
 `stop(use)` restores the default pose. The parent instance retains the immutable
 definitions referenced by these views.
 
-For CPU animation consumers, `gravitas_skeletal_animation` supplies owned pose
+For CPU animation consumers, `gravitas_model_animation` supplies owned pose
 evaluation results and explicit playback state. `evaluateGtsAnimationPose` accepts
 finite time in inclusive `[0, duration]`; it neither wraps nor clamps. Stored key
 values are retained at exact key times. Between keys, step holds the left value,
@@ -844,13 +852,12 @@ uses double intermediates and reports nonfinite/invalid results without a partia
 pose. Sampling types and helpers are private to the capability.
 
 `advanceGtsAnimationPlayback` requires a selected clip and finite, nonnegative
-time, speed and delta. Zero-duration clips evaluate at zero; looping wraps time,
-and non-looping playback clamps to the duration. Pose and time publish after
-successful evaluation; invalid inputs/evaluation throw. `selectClip` resets time
-and pose only when the index changes. Model consumers use the instance methods
-above to enforce resource-scoped clip identity.
+time, speed and delta. Zero-duration clips evaluate at zero. Loops wrap and
+one-shots clamp to the endpoint for the selected direction. Pose, time and
+completion publish together after evaluation. Invalid inputs or evaluation
+errors throw. Use the instance methods above for resource-scoped playback.
 
-`gravitas_skin_palette` evaluates skin-local matrices as the skeleton-reference
+`gravitas_skin_palette` evaluates skin-local matrices as the model-space
 pose matrix multiplied by each slot's authored inverse bind. It validates binding
 and pose contracts first, omits world placement and returns no partial palette.
 Pose/palette results own their values; getters borrow the result. Result operations
@@ -869,19 +876,23 @@ transforms are marked dirty. Elapsed time, captured values and the system itself
 are private implementation details; `TransformAnimationSystem.hpp` is removed.
 
 Canonical authoring/import values live in `GtsModelAsset.h`, `GtsVertexAttribute.h`,
-`GtsSkeletonAsset.h`, `GtsSkinBinding.h` and `GtsAnimationClipAsset.h`. Validators
+`GtsAnimationHierarchy.h`, `GtsSkinBinding.h` and `GtsAnimationClipAsset.h`. Validators
 never repair or mutate those values. `GtsModelValidation.h` provides primitive,
 material, complete-asset and bound-primitive skin checks; the former
 `GtsModelSkinValidation.h` declarations are consolidated there. Diagnostics retain
 deterministic traversal order, field locations and existing tolerances. Validation
 results report validity through an empty diagnostic list.
 
-Skeleton compatibility owns a structural snapshot of ordered node IDs, parents
+`GtsModelAsset::hierarchyUses` lists `GtsModelHierarchyUse` occurrences. Each retains
+a shared immutable `GtsAnimationHierarchy`. A populated `modelNodeIndices` maps each
+pose index to its model node. Each `GtsAnimationTrack::nodeIndex` selects a pose
+node. Only TRS nodes can receive channels. Fixed matrices retain their exact form.
+
+Hierarchy compatibility owns a structural snapshot of ordered node IDs, parents
 and exact stored transforms. Names are ignored; quaternion signs and TRS/matrix
 alternatives remain significant. `nodes()` and a compatibility result's accessors
 return borrowed const views. Invalid compatibility descriptors never match.
-Model skin associations select a skeleton occurrence explicitly; animation tracks use
-evaluation-node indices in their target compatibility contract. Finite-value,
+Model skin associations select a hierarchy use explicitly. Finite-value,
 affine-matrix and unit-quaternion checks are shared private implementation details.
 
 `hasGtsModelDiagnosticSeverity` checks a borrowed diagnostic span for the requested
@@ -900,7 +911,10 @@ TinyOBJ adapters and primitive preparation helpers are private to the engine.
 
 Rendering owns model frame extraction. Its compiled extraction operations validate
 instance/material lifetimes and publish an entire instance or diagnostics, without
-evaluating animation. Frame values retain immutable geometry, material observations
+evaluating animation. A rigid occurrence uses the evaluated model-space transform
+for its mapped node, including parent motion. Static geometry retains its authored
+transform. Skinned meshes consume the palette without a second node transform.
+Frame values retain immutable geometry, material observations
 and skin-palette snapshots; they do not retain frame services. Applications author
 instances through the model API rather than invoking extraction themselves.
 
@@ -1318,12 +1332,13 @@ atomic filesystem replacement or save-format policy is implied by this API.
 ## JSON, assets and cooking
 
 Models can come directly from Blender's native glTF 2.0/GLB exporter. Select the
-intended meshes and armature, include the animation actions you need, and export
-an ordinary `.glb`. Request that file through `requestGtsModel`; the engine's C++
-importer handles hierarchy, materials, skeletons, bindings and clips. No Yune-specific
-Python script or intermediate application exporter is needed. `.blend` remains the
-editable authoring file; use stable clip names matching the application's semantic
-requests. Animated GLB uses the development source-loading route described below.
+intended meshes, pivots, optional armature and named clips. Animate local
+translation, rotation and scale on nodes, including meshless parents. Export
+related channels as one named clip. Request the GLB with `requestGtsModel`. The
+importer keeps parent order and maps animation nodes to the selected model scene.
+Ordinary props require no skin. Independent rigs remain separate. Targets outside
+the selected scene, ambiguous shared targets, tracks spanning independent rigs
+and morph weights are unsupported. Keep the editable `.blend` and stable clip names.
 
 [GtsJsonParser](engine/core/json/GtsJsonParser.h) parses into owned `GtsJsonValue`
 trees with checked access and serializes them. `parse(source, output, error)`
@@ -1347,14 +1362,16 @@ private `resources/assets` path calculation. Browsing retains root order, sorted
 manifest paths, source/copy deduplication and suffix-based selection matching;
 missing/unreadable scan roots retain the existing skip/partial-scan policy.
 
-Models follow **source → canonical import → optional static cooking → model
+Models follow **source → canonical import → optional cooking → model
 resource → world realization → per-entity instance → extraction**. Right-handed,
 Y-up, -Z-forward coordinates and authoritative entity placement are the common
 convention. Static cooked-v1 products are `.gmesh`, `.gmodel`, `.gmat` and `.gtex`.
-Cooked-v1 rejects skeletal/animated content instead of losing animation; animated
-source GLB uses the supported development model route until a compatible cooked
-format exists. Complete models preserve hierarchy/material ranges; do not assume
-every source becomes one flattened mesh.
+Animated and skin-bound bundles use a self-contained v2 `.gmodel`. It stores
+typed mesh streams, material and image data, nodes, hierarchy mappings, joint
+bindings and clip tracks. External images are embedded when cooking. Runtime
+loading rebuilds compatibility contracts and validates the canonical bundle
+before publication. The static vertex-color and texture override options do
+not apply to animated packages.
 
 The OBJ/glTF importer implementations expose only their strategy headers; parser
 types and format-specific helpers remain private. OBJ validates source indices and
@@ -1362,9 +1379,9 @@ color presence before TinyOBJ triangulation. glTF keeps scene pruning, skin
 associations and animation membership at the source boundary. Neither importer
 exposes a partial bundle after failure.
 
-`GtsModelCooker` validates canonical content and cooked-v1 capability separately,
-then prepares and encodes the complete package before publication. A single mesh
-with one identity root may omit `.gmodel`; transformed or hierarchical models keep
+`GtsModelCooker` selects an encoding from the validated bundle,
+then prepares and encodes the complete package before publication. A static mesh
+with one identity root may omit `.gmodel`. Transformed or hierarchical models keep
 their node transforms and references in that file. `ModelAssetSerializer` preserves
 the existing cooked-v1 encoding and replaces its destination value only on a
 successful read. Cooking failure clears the result's output entries while
@@ -1434,11 +1451,9 @@ Model requests evaluate policy before consulting cached source representations.
 Successful immutable loads and derived geometry remain cached until their engine
 services shut down; failures are not cached. Source OBJ requests try compatible
 `.gmodel` then `.gmesh` artifacts before development fallback. Source glTF/GLB
-requests keep their complete canonical definition rather than substituting static
-cooked-v1 geometry. Explicit cooked requests and compatible selected artifacts
-report loading failures instead of silently falling back to source. Model loading
-uses `ModelAssetSerializer` directly; `ModelAssetLoader.h` is removed. World
-material associations publish their cache entries only after conversion, allocation
+requests prefer a compatible v2 `.gmodel` and skip partial static v1 artifacts.
+Explicit cooked requests and selected corrupt artifacts report loading failures.
+World material associations publish their cache entries only after conversion, allocation
 and required texture/fallback synchronization succeed.
 
 ## Tooling, diagnostics and captures

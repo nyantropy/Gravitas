@@ -10,7 +10,7 @@
 #include "GlmConfig.h"
 #include "GtsModelHandle.h"
 #include "GtsModelDiagnostic.h"
-#include "GtsSkeletonOccurrence.h"
+#include "GtsAnimationOccurrence.h"
 #include "GtsModelMaterialSlot.h"
 #include "MaterialInstanceHandle.h"
 
@@ -41,8 +41,8 @@ class GtsModelInstance
     GtsModelInstance& operator=(const GtsModelInstance&) = delete;
 
     const GtsModelHandle&                  model() const;
-    std::span<const GtsSkeletonOccurrence> skeletonOccurrences() const;
-    GtsSkeletonOccurrenceReference         skeletonOccurrence(uint32_t use) const;
+    std::span<const GtsAnimationOccurrence> animationOccurrences() const;
+    GtsAnimationOccurrenceReference         animationOccurrence(uint32_t use) const;
     std::optional<GtsModelMaterialSlot>    materialSlot(uint32_t occurrenceIndex, uint32_t primitiveIndex) const;
     [[nodiscard]] GtsModelInstanceStatus   setMaterialOverride(MaterialInstanceHandle   material,
                                                                std::weak_ptr<const int> runtimeScope);
@@ -53,9 +53,9 @@ class GtsModelInstance
     void                                   clearMaterialOverride(GtsModelMaterialSlot slot);
     void                                   clearMaterialOverrides();
 
-    [[nodiscard]] GtsModelInstanceStatus play(uint32_t use, GtsModelClipReference clip);
+    [[nodiscard]] GtsModelInstanceStatus
+    play(uint32_t use, GtsModelClipReference reference, GtsPlaybackOptions options = {});
     [[nodiscard]] GtsModelInstanceStatus stop(uint32_t use);
-    [[nodiscard]] GtsModelInstanceStatus setPlaybackPolicy(uint32_t use, float speed, bool looping);
     [[nodiscard]] GtsModelInstanceStatus updateAnimations(double deltaSeconds);
 
     private:
@@ -90,7 +90,7 @@ class GtsModelInstance
                                                         uint32_t                    primitiveIndex) const;
     bool                   validOverride(const MaterialOverride& replacement) const;
     GtsModelInstanceStatus initialize();
-    GtsModelInstanceStatus evaluatePalettes(GtsSkeletonOccurrence& occurrence) const;
+    GtsModelInstanceStatus evaluatePalettes(GtsAnimationOccurrence& occurrence) const;
     GtsModelInstanceStatus
     failure(const std::string& code, const std::string& message, std::optional<uint32_t> use = {}) const;
 
@@ -99,6 +99,6 @@ class GtsModelInstance
     std::shared_ptr<const GtsRealizedModelMaterials> materialSet;
     std::optional<MaterialOverride>                  materialOverride;
     std::vector<SlotOverride>                        slotOverrides;
-    std::vector<GtsSkeletonOccurrence>               occurrences; // Sized once; updates preserve occurrence addresses.
+    std::vector<GtsAnimationOccurrence>              occurrences; // Sized once; updates preserve occurrence addresses.
     std::shared_ptr<const int>                       lifetime;
 };

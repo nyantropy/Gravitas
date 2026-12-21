@@ -1,4 +1,4 @@
-#include "GtsSkeletonPoseEvaluation.h"
+#include "GtsAnimationPoseEvaluation.h"
 
 #include <algorithm>
 #include <cmath>
@@ -14,8 +14,8 @@
 #include "GtsAnimationTrack.h"
 #include "GtsAnimationClipAsset.h"
 #include "GtsAnimationClipValidation.h"
-#include "GtsSkeletonAsset.h"
-#include "GtsSkeletonValidation.h"
+#include "GtsAnimationHierarchy.h"
+#include "GtsHierarchyValidation.h"
 
 using gts::model::validation_detail::hasFiniteElements;
 
@@ -78,66 +78,66 @@ namespace gts::animation::detail
 
 namespace
 {
-    GtsSkeletonPose createDefaultLocalPose(const GtsSkeletonAsset& skeleton)
+    GtsAnimationPose createDefaultLocalPose(const GtsAnimationHierarchy& hierarchy)
     {
-        GtsSkeletonPose pose;
+        GtsAnimationPose pose;
         // Both entry points validate the skeleton before constructing its pose.
-        pose.skeletonCompatibility = *makeGtsSkeletonCompatibility(skeleton).compatibility();
-        pose.localTransforms.reserve(skeleton.nodes.size());
-        for (const auto& node : skeleton.nodes)
+        pose.hierarchyCompatibility = *makeGtsHierarchyCompatibility(hierarchy).compatibility();
+        pose.localTransforms.reserve(hierarchy.nodes.size());
+        for (const auto& node : hierarchy.nodes)
             pose.localTransforms.push_back(node.defaultLocalTransform);
         return pose;
     }
 
-    std::optional<GtsSkeletonPoseEvaluationError> composePoseHierarchy(const GtsSkeletonAsset& skeleton,
-                                                                       GtsSkeletonPose&        pose)
+    std::optional<GtsAnimationPoseEvaluationError> composePoseHierarchy(const GtsAnimationHierarchy& hierarchy,
+                                                                        GtsAnimationPose&            pose)
     {
-        pose.modelTransforms.reserve(skeleton.nodes.size());
-        for (size_t i = 0; i < skeleton.nodes.size(); ++i)
+        pose.modelTransforms.reserve(hierarchy.nodes.size());
+        for (size_t i = 0; i < hierarchy.nodes.size(); ++i)
         {
             glm::mat4 local;
-            if (const auto* trs = std::get_if<GtsSkeletonTrs>(&pose.localTransforms[i]))
+            if (const auto* trs = std::get_if<GtsNodeTrs>(&pose.localTransforms[i]))
                 local = glm::translate(glm::mat4(1), trs->translation) * glm::mat4_cast(trs->rotation) *
                         glm::scale(glm::mat4(1), trs->scale);
             else
                 local = std::get<glm::mat4>(pose.localTransforms[i]);
-            const auto parent = skeleton.nodes[i].parentIndex;
+            const auto parent = hierarchy.nodes[i].parentIndex;
             const auto model  = parent ? pose.modelTransforms[*parent] * local : local;
             if (!hasFiniteElements(local) || !hasFiniteElements(model))
-                return GtsSkeletonPoseEvaluationError{"POSE_TRANSFORM_NONFINITE",
-                                                      "Transform composition exceeded finite pose storage.",
-                                                      "nodes[" + std::to_string(i) + "]"};
+                return GtsAnimationPoseEvaluationError{"POSE_TRANSFORM_NONFINITE",
+                                                       "Transform composition exceeded finite pose storage.",
+                                                       "nodes[" + std::to_string(i) + "]"};
             pose.modelTransforms.push_back(model);
         }
         return std::nullopt;
     }
 } // namespace
 
-GtsSkeletonPoseEvaluationResult evaluateGtsDefaultPose(const GtsSkeletonAsset& skeleton)
+GtsAnimationPoseEvaluationResult evaluateGtsDefaultPose(const GtsAnimationHierarchy& hierarchy)
 {
-    std::vector<GtsSkeletonPoseEvaluationError> errors;
-    for (const auto& error : validateGtsSkeletonAsset(skeleton).diagnostics)
-        errors.push_back({error.code, error.message, "skeleton." + error.location});
+    std::vector<GtsAnimationPoseEvaluationError> errors;
+    for (const auto& error : validateGtsAnimationHierarchy(hierarchy).diagnostics)
+        errors.push_back({error.code, error.message, "hierarchy." + error.location});
     if (!errors.empty())
         return {std::nullopt, std::move(errors)};
-    auto pose = createDefaultLocalPose(skeleton);
-    if (const auto error = composePoseHierarchy(skeleton, pose))
+    auto pose = createDefaultLocalPose(hierarchy);
+    if (const auto error = composePoseHierarchy(hierarchy, pose))
         return {std::nullopt, {*error}};
     return {std::move(pose), {}};
 }
 
-GtsSkeletonPoseEvaluationResult
-evaluateGtsAnimationPose(const GtsSkeletonAsset& skeleton, const GtsAnimationClipAsset& clip, float timeSeconds)
+GtsAnimationPoseEvaluationResult
+evaluateGtsAnimationPose(const GtsAnimationHierarchy& hierarchy, const GtsAnimationClipAsset& clip, float timeSeconds)
 {
-    std::vector<GtsSkeletonPoseEvaluationError> errors;
-    for (const auto& error : validateGtsAnimationClip(clip, skeleton).diagnostics)
+    std::vector<GtsAnimationPoseEvaluationError> errors;
+    for (const auto& error : validateGtsAnimationClip(clip, hierarchy).diagnostics)
         errors.push_back({error.code, error.message, error.location});
     if (!std::isfinite(timeSeconds) || timeSeconds < 0.0f || timeSeconds > clip.durationSeconds)
         errors.push_back({"POSE_TIME_INVALID", "Time must be finite and within [0, clip duration].", "timeSeconds"});
     if (!errors.empty())
         return {std::nullopt, std::move(errors)};
 
-    auto pose = createDefaultLocalPose(skeleton);
+    auto pose = createDefaultLocalPose(hierarchy);
     for (size_t i = 0; i < clip.tracks.size(); ++i)
     {
         using namespace gts::animation::detail;
@@ -213,7 +213,7 @@ evaluateGtsAnimationPose(const GtsSkeletonAsset& skeleton, const GtsAnimationCli
                     {{"POSE_SAMPLE_INVALID",
                       "Interpolation produced a nonfinite value or zero-length rotation.",
                       "tracks[" + std::to_string(i) + "]"}}};
-        auto& local = std::get<GtsSkeletonTrs>(pose.localTransforms[track.skeletonNodeIndex]);
+        auto& local = std::get<GtsNodeTrs>(pose.localTransforms[track.nodeIndex]);
         switch (track.target)
         {
         case GtsAnimationTarget::Translation:
@@ -227,28 +227,28 @@ evaluateGtsAnimationPose(const GtsSkeletonAsset& skeleton, const GtsAnimationCli
             break;
         }
     }
-    if (const auto error = composePoseHierarchy(skeleton, pose))
+    if (const auto error = composePoseHierarchy(hierarchy, pose))
         return {std::nullopt, {*error}};
     return {std::move(pose), {}};
 }
 
-bool GtsSkeletonPoseEvaluationResult::succeeded() const
+bool GtsAnimationPoseEvaluationResult::succeeded() const
 {
     return evaluatedPose.has_value();
 }
 
-const GtsSkeletonPose* GtsSkeletonPoseEvaluationResult::pose() const
+const GtsAnimationPose* GtsAnimationPoseEvaluationResult::pose() const
 {
     return evaluatedPose ? &*evaluatedPose : nullptr;
 }
 
-const std::vector<GtsSkeletonPoseEvaluationError>& GtsSkeletonPoseEvaluationResult::diagnostics() const
+const std::vector<GtsAnimationPoseEvaluationError>& GtsAnimationPoseEvaluationResult::diagnostics() const
 {
     return errors;
 }
 
-GtsSkeletonPoseEvaluationResult::GtsSkeletonPoseEvaluationResult(
-    std::optional<GtsSkeletonPose> pose, std::vector<GtsSkeletonPoseEvaluationError> diagnostics)
+GtsAnimationPoseEvaluationResult::GtsAnimationPoseEvaluationResult(
+    std::optional<GtsAnimationPose> pose, std::vector<GtsAnimationPoseEvaluationError> diagnostics)
     : evaluatedPose(std::move(pose)), errors(std::move(diagnostics))
 {
 }

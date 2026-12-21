@@ -6,7 +6,7 @@ struct GtsModelCapabilities
 {
     bool geometry     = false;
     bool hierarchy    = false;
-    bool skeletons    = false;
+    bool animationHierarchies = false;
     bool skinBindings = false;
     bool animations   = false;
 

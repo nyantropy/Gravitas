@@ -76,7 +76,9 @@ Preserve these cross-feature contracts:
   collision queries. Authoritative versions drive renderer synchronization.
 - Model handles retain immutable content; instances own independent playback and
   world-scoped materials. Clip references require their originating resource.
-  Static cooked-v1 rejects skeletal/animated data rather than silently degrading it.
+  Keep rigid and skinned animation on the same hierarchy, clip and pose path.
+  Preserve animated bundles in cooked-v2 .gmodel files. Static cooked-v1 rejects
+  skeletal/animated data rather than silently degrading it.
 - Headless dialogue remains independent of VN/UI. UI owns retained state and
   acquires fonts/textures through `IUiResourceProvider`; broad backend allocation
   is not a UI capability. Destroy retained borrowers before scene-owned data.

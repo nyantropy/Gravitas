@@ -1,4 +1,4 @@
-#include "GtsSkeletonValidation.h"
+#include "GtsHierarchyValidation.h"
 
 #include <cmath>
 #include <cstddef>
@@ -8,8 +8,8 @@
 #include <string_view>
 #include <variant>
 
-#include "GtsSkeletonAsset.h"
-#include "GtsSkeletonCompatibility.h"
+#include "GtsAnimationHierarchy.h"
+#include "GtsHierarchyCompatibility.h"
 
 #include "GtsModelValidationMath.h"
 
@@ -17,12 +17,12 @@ using namespace gts::model::validation_detail;
 
 namespace
 {
-    template <class Node> GtsSkeletonValidationResult validateNodes(const std::vector<Node>& nodes)
+    template <class Node> GtsHierarchyValidationResult validateNodes(const std::vector<Node>& nodes)
     {
-        GtsSkeletonValidationResult result;
+        GtsHierarchyValidationResult result;
         if (nodes.empty())
             result.diagnostics.push_back(
-                {"SKELETON_EMPTY", "A skeleton requires at least one evaluation node.", "nodes"});
+                {"SKELETON_EMPTY", "A hierarchy requires at least one evaluation node.", "nodes"});
         if (nodes.size() > std::numeric_limits<uint32_t>::max())
             result.diagnostics.push_back(
                 {"SKELETON_NODE_COUNT", "Node count exceeds the 32-bit index contract.", "nodes"});
@@ -44,14 +44,14 @@ namespace
             if (node.parentIndex)
             {
                 if (*node.parentIndex >= nodes.size())
-                    error("SKELETON_PARENT_OUT_OF_RANGE", "Parent does not reference a skeleton node.", "parentIndex");
+                    error("SKELETON_PARENT_OUT_OF_RANGE", "Parent does not reference a hierarchy node.", "parentIndex");
                 else if (*node.parentIndex >= i)
                     error("SKELETON_PARENT_ORDER",
                           "A parent must precede its child; self references and cycles are invalid.",
                           "parentIndex");
             }
 
-            if (const auto* trs = std::get_if<GtsSkeletonTrs>(&node.defaultLocalTransform))
+            if (const auto* trs = std::get_if<GtsNodeTrs>(&node.defaultLocalTransform))
             {
                 if (!hasFiniteComponents(trs->translation))
                     error("SKELETON_TRANSLATION_NONFINITE",
@@ -90,17 +90,17 @@ namespace
 
 } // namespace
 
-GtsSkeletonValidationResult validateGtsSkeletonAsset(const GtsSkeletonAsset& skeleton)
+GtsHierarchyValidationResult validateGtsAnimationHierarchy(const GtsAnimationHierarchy& hierarchy)
 {
-    return validateNodes(skeleton.nodes);
+    return validateNodes(hierarchy.nodes);
 }
 
-GtsSkeletonValidationResult validateGtsSkeletonCompatibility(const GtsSkeletonCompatibility& compatibility)
+GtsHierarchyValidationResult validateGtsHierarchyCompatibility(const GtsHierarchyCompatibility& compatibility)
 {
     return validateNodes(compatibility.nodes());
 }
 
-bool GtsSkeletonValidationResult::isValid() const
+bool GtsHierarchyValidationResult::isValid() const
 {
     return diagnostics.empty();
 }

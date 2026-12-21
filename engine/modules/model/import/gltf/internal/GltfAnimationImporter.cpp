@@ -8,10 +8,10 @@
 #include <string>
 #include <utility>
 
-#include "GltfSkinImporter.h"
+#include "GltfHierarchyImporter.h"
 #include "GltfSourceReader.h"
 #include "GtsAnimationClipValidation.h"
-#include "GtsSkeletonAsset.h"
+#include "GtsAnimationHierarchy.h"
 
 namespace gts::gltf
 {
@@ -34,17 +34,19 @@ namespace gts::gltf
         };
     } // namespace
 
-    std::vector<GtsAnimationClipAsset> importAnimations(const SourceDocument& data, const GltfSkinImportResult& skins)
+    std::vector<GtsAnimationClipAsset> importAnimations(const SourceDocument&            data,
+                                                        const GltfHierarchyImportResult& extracted)
     {
         const auto& sources = readArray(data.root.find("animations"), "animations");
         if (sources.empty())
             return {};
         // membership comes only from skin extraction, never names or compatibility
+        // Hierarchy extraction now also covers unskinned nodes in the selected scene.
         const auto                              nodeCount = readArray(data.root.find("nodes"), "nodes").size();
         std::vector<std::map<size_t, uint32_t>> memberships(nodeCount);
-        for (size_t definition = 0; definition < skins.skeletons.size(); ++definition)
-            for (uint32_t node = 0; node < skins.sourceNodes[definition].size(); ++node)
-                memberships[skins.sourceNodes[definition][node]].emplace(definition, node);
+        for (size_t definition = 0; definition < extracted.hierarchies.size(); ++definition)
+            for (uint32_t node = 0; node < extracted.sourceNodes[definition].size(); ++node)
+                memberships[extracted.sourceNodes[definition][node]].emplace(definition, node);
 
         std::vector<GtsAnimationClipAsset> clips;
         for (size_t i = 0; i < sources.size(); ++i)
@@ -56,7 +58,7 @@ namespace gts::gltf
             clip.name            = readStringField(source, "name", location, "animation_" + std::to_string(i));
             const auto& channels = readArray(source.find("channels"), location + ".channels");
             if (channels.empty())
-                throwDecodeError("GLTF_ANIMATION_EMPTY", "Animation contains no supported skeletal tracks", location);
+                throwDecodeError("GLTF_ANIMATION_EMPTY", "Animation contains no supported transform tracks", location);
             std::vector<AnimationChannel>                     decodedChannels;
             std::set<size_t>                                  candidates;
             std::set<std::pair<uint32_t, GtsAnimationTarget>> targets;
@@ -79,7 +81,7 @@ namespace gts::gltf
                     property = GtsAnimationTarget::Scale;
                 else
                     throwDecodeError("GLTF_ANIMATION_TARGET_UNSUPPORTED",
-                                     "Unsupported animation path: " + path + "; only skeletal TRS is represented",
+                                     "Unsupported animation path: " + path + "; only node TRS is represented",
                                      channelLocation);
                 if (!target->find("node"))
                     throwDecodeError(
@@ -92,16 +94,16 @@ namespace gts::gltf
                                      "Invalid animation target node " + std::to_string(node),
                                      channelLocation);
                 if (memberships[node].empty())
-                    throwDecodeError("GLTF_ANIMATION_NOT_SKELETAL",
+                    throwDecodeError("GLTF_ANIMATION_INACTIVE_NODE",
                                      "Target node " + std::to_string(node) +
-                                         " belongs to no extracted skeleton; ordinary-node animation is unsupported",
+                                         " belongs to no extracted hierarchy; target is outside the selected scene",
                                      channelLocation);
                 if (!targets.emplace(node, property).second)
                     throwDecodeError("GLTF_ANIMATION_DUPLICATE",
                                      "Duplicate node " + std::to_string(node) + " / " + path + " channel",
                                      channelLocation);
                 if (c == 0)
-                    for (const auto& [definition, skeletonNode] : memberships[node])
+                    for (const auto& [definition, evaluationNode] : memberships[node])
                         candidates.insert(definition);
                 else
                     std::erase_if(candidates,
@@ -116,7 +118,7 @@ namespace gts::gltf
                 throwDecodeError(
                     "GLTF_ANIMATION_MULTIPLE_RIGS",
                     "Animation '" + clip.name +
-                        "' channels span distinct source skeleton definitions; no common rig owns every target "
+                        "' channels span distinct source hierarchy definitions; no common rig owns every target "
                         "(automatic splitting is unsupported)",
                     location);
             if (candidates.size() != 1)
@@ -127,11 +129,12 @@ namespace gts::gltf
                         "select one",
                     location);
             const auto  definition = *candidates.begin();
-            const auto& skeleton   = *skins.skeletons[definition];
-            const auto  contract   = makeGtsSkeletonCompatibility(skeleton);
+            const auto& hierarchy  = *extracted.hierarchies[definition];
+            const auto  contract   = makeGtsHierarchyCompatibility(hierarchy);
             if (!contract.succeeded())
-                throwDecodeError("GLTF_ANIMATION_SKELETON", "Extracted animation target skeleton is invalid", location);
-            clip.targetSkeletonCompatibility = *contract.compatibility();
+                throwDecodeError(
+                    "GLTF_ANIMATION_HIERARCHY", "Extracted animation target hierarchy is invalid", location);
+            clip.targetHierarchyCompatibility = *contract.compatibility();
 
             std::vector<AnimationSampler> samplers;
             const auto&                   sourceSamplers = readArray(source.find("samplers"), location + ".samplers");
@@ -204,9 +207,8 @@ namespace gts::gltf
                                      channel.location);
                 const auto&       sampler = samplers[channel.sampler];
                 GtsAnimationTrack track;
-                track.skeletonNodeIndex = memberships[channel.node].at(definition);
-                if (!std::holds_alternative<GtsSkeletonTrs>(
-                        skeleton.nodes[track.skeletonNodeIndex].defaultLocalTransform))
+                track.nodeIndex = memberships[channel.node].at(definition);
+                if (!std::holds_alternative<GtsNodeTrs>(hierarchy.nodes[track.nodeIndex].defaultLocalTransform))
                     throwDecodeError("GLTF_ANIMATION_MATRIX_NODE",
                                      "Source node " + std::to_string(channel.node) +
                                          " has an exact matrix default; TRS animation cannot decompose it",

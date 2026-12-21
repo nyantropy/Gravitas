@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -52,6 +53,18 @@ struct GtsModelNode
     std::optional<uint32_t> skinBindingIndex;
 };
 
+struct GtsAnimationHierarchy;
+
+// each entry is a distinct occurrence, even when definitions are shared
+// persistent asset identity and mutable pose state are not part of this value
+struct GtsModelHierarchyUse
+{
+    std::shared_ptr<const GtsAnimationHierarchy> hierarchy;
+    // Optional correspondence: evaluation node i denotes model node at [i].
+    // Empty means unspecified; populated mappings cover the entire hierarchy.
+    std::vector<uint32_t> modelNodeIndices;
+};
+
 // core struct, everything is accessed with indices
 struct GtsModelAsset
 {
@@ -60,6 +73,6 @@ struct GtsModelAsset
     std::vector<GtsModelMesh>        meshes;
     std::vector<GtsModelMaterial>    materials;
     std::vector<GtsModelImage>       images;
-    std::vector<GtsModelSkeletonUse> skeletonUses;
+    std::vector<GtsModelHierarchyUse> hierarchyUses;
     std::vector<GtsModelSkinBinding> skinBindings;
 };

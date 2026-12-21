@@ -1,6 +1,6 @@
 add_library(gravitas_model_loading STATIC GtsModelResource.cpp GtsModelRegistry.cpp GtsModelCookedLoading.cpp)
 target_link_libraries(gravitas_model_loading PUBLIC gravitas_model_contracts
-    PRIVATE gravitas_model_import gravitas_model_serialization gravitas_model_validation_math gravitas_gltf_importer gravitas_obj_importer)
+    PRIVATE gravitas_animated_model_encoding gravitas_asset_encoding gravitas_model_import gravitas_model_serialization gravitas_model_validation_math gravitas_gltf_importer gravitas_obj_importer)
 target_compile_features(gravitas_model_loading PUBLIC cxx_std_20)
 target_include_directories(gravitas_model_loading PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 

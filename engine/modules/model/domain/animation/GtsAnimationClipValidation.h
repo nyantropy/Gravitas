@@ -4,7 +4,7 @@
 #include <vector>
 
 struct GtsAnimationClipAsset;
-struct GtsSkeletonAsset;
+struct GtsAnimationHierarchy;
 
 struct GtsAnimationClipValidationError
 {
@@ -25,4 +25,4 @@ struct GtsAnimationClipValidationResult
 
 // also validates a supplied definition and requires exact structural compatibility
 [[nodiscard]] GtsAnimationClipValidationResult validateGtsAnimationClip(const GtsAnimationClipAsset& clip,
-                                                                        const GtsSkeletonAsset&      skeleton);
+                                                                        const GtsAnimationHierarchy& hierarchy);

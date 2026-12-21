@@ -1,4 +1,4 @@
 add_library(gravitas_animation_assets STATIC GtsAnimationClipValidation.cpp)
-target_link_libraries(gravitas_animation_assets PUBLIC gravitas_skeleton_assets PRIVATE gravitas_model_validation_math)
+target_link_libraries(gravitas_animation_assets PUBLIC gravitas_hierarchy_assets PRIVATE gravitas_model_validation_math)
 target_include_directories(gravitas_animation_assets PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_features(gravitas_animation_assets PUBLIC cxx_std_20)

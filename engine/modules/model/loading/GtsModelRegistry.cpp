@@ -4,6 +4,7 @@
 #include <cctype>
 #include <string>
 #include <utility>
+#include <variant>
 
 #include "GtsModelResource.h"
 #include "GtsObjModelImporter.h"
@@ -98,12 +99,22 @@ GtsModelRequestResult GtsModelRegistry::requestModel(const GtsModelRequest& requ
             continue;
         }
         const auto& required = request.requiredCapabilities;
+        if (cached != entries.end())
+        {
+            if (cached->second.resource->capabilities().satisfies(required))
+                return reuse(cached->second);
+            if (explicitCooked)
+                return failure("model.request.capabilities", "Cached cooked model lacks required capabilities");
+            continue;
+        }
         // V1 cooked data is static. It has no manifest proving fidelity to a
         // glTF source, so it cannot replace that source's full definition.
-        const bool staticCompatible = !required.skeletons && !required.skinBindings && !required.animations &&
-                                      (!required.hierarchy || extensionOf(candidate) == ".gmodel") &&
-                                      (explicitCooked || extension == ".obj");
-        if (!staticCompatible)
+        const bool staticCompatible =
+            !required.animationHierarchies && !required.skinBindings && !required.animations &&
+            (!required.hierarchy || extensionOf(candidate) == ".gmodel") && (explicitCooked || extension == ".obj");
+        std::vector<GtsModelDiagnostic> loadDiagnostics;
+        auto                            cooked = loadGtsCookedModel(representation, staticCompatible, loadDiagnostics);
+        if (!cooked && loadDiagnostics.empty())
         {
             if (explicitCooked)
                 return failure("model.request.capabilities",
@@ -116,22 +127,17 @@ GtsModelRequestResult GtsModelRegistry::requestModel(const GtsModelRequest& requ
                  identity.string()});
             continue;
         }
-        if (cached != entries.end())
-        {
-            if (cached->second.resource->capabilities().satisfies(required))
-                return reuse(cached->second);
-            if (explicitCooked)
-                return failure("model.request.capabilities", "Cached cooked model lacks required capabilities");
-            continue;
-        }
-        std::vector<GtsModelDiagnostic> loadDiagnostics;
-        auto                            prepared = loadGtsCookedModel(representation, loadDiagnostics);
-        if (!prepared)
+        if (!cooked)
         {
             diagnostics.insert(diagnostics.end(), loadDiagnostics.begin(), loadDiagnostics.end());
             return {{}, std::move(diagnostics)};
         }
-        GtsModelHandle resource(new GtsModelResource(identity, std::move(*prepared)));
+        auto resource = std::visit(
+            [&](auto& model)
+            {
+                return GtsModelHandle(new GtsModelResource(identity, std::move(model)));
+            },
+            *cooked);
         if (resource->capabilities().satisfies(required))
             return publish(representation, std::move(resource), std::move(loadDiagnostics), true);
         if (explicitCooked)
@@ -145,8 +151,7 @@ GtsModelRequestResult GtsModelRegistry::requestModel(const GtsModelRequest& requ
     {
         return failure("model.request.cooked_required",
                        "Runtime asset policy requires compatible cooked model data for '" + identity.string() +
-                           "'; no compatible artifact is available. Source fallback is forbidden (current cooked v1 "
-                           "cannot store skeletons/animation).");
+                           "'; no compatible artifact is available. Source fallback is forbidden.");
     }
     if (const auto cached = entries.find({identity, identity, false}); cached != entries.end())
     {
@@ -172,9 +177,9 @@ GtsModelRequestResult GtsModelRegistry::requestModel(const GtsModelRequest& requ
     if (!resource->capabilities().satisfies(request.requiredCapabilities))
     {
         diagnostics.insert(diagnostics.end(), loadDiagnostics.begin(), loadDiagnostics.end());
-        return failure(
-            "model.request.capabilities",
-            "Model does not satisfy required capabilities (geometry/hierarchy/skeletons/skin bindings/animations)");
+        return failure("model.request.capabilities",
+                       "Model does not satisfy required capabilities (geometry/hierarchy/animation hierarchies/skin "
+                       "bindings/animations)");
     }
     return publish(identity, std::move(resource), std::move(loadDiagnostics), false);
 }

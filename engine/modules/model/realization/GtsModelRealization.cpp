@@ -26,6 +26,25 @@ GtsModelRealizationResult realizeGtsModel(GtsModelHandle model)
     std::map<Key, uint32_t> definitions;
     const auto*             canonical = model->canonicalModel();
     const auto*             cooked    = model->preparedModel();
+    // Resolve the model-to-pose correspondence once, shared by every instance.
+    std::map<uint32_t, std::pair<uint32_t, uint32_t>> poseNodes;
+    const auto                                        uses = model->hierarchyUses();
+    for (uint32_t use = 0; use < uses.size(); ++use)
+    {
+        const auto& mapping = uses[use].modelNodeIndices;
+        for (uint32_t index = 0; index < mapping.size(); ++index)
+        {
+            const auto node = mapping[index];
+            if (!model->nodes()[node].meshIndex || model->nodes()[node].skinBindingIndex)
+                continue;
+            if (!poseNodes.emplace(node, std::pair{use, index}).second)
+                return {nullptr,
+                        {{GtsModelDiagnosticSeverity::Error,
+                          "model.realization.ambiguous_pose",
+                          "Rigid mesh belongs to multiple animation hierarchies",
+                          model->identityPath().string()}}};
+        }
+    }
     for (uint32_t nodeIndex = 0; nodeIndex < model->nodes().size(); ++nodeIndex)
     {
         const auto& node = model->nodes()[nodeIndex];
@@ -77,10 +96,15 @@ GtsModelRealizationResult realizeGtsModel(GtsModelHandle model)
             }
             found = definitions.emplace(key, static_cast<uint32_t>(result->geometry.size() - 1)).first;
         }
-        std::optional<uint32_t> skeletonUse;
+        GtsRealizedModelOccurrence occurrence{nodeIndex, found->second, node.skinBindingIndex, {}, {}};
         if (node.skinBindingIndex)
-            skeletonUse = canonical->skinBindings[*node.skinBindingIndex].skeletonUseIndex;
-        result->occurrences.push_back({nodeIndex, found->second, node.skinBindingIndex, skeletonUse});
+            occurrence.hierarchyUseIndex = canonical->skinBindings[*node.skinBindingIndex].hierarchyUseIndex;
+        else if (const auto pose = poseNodes.find(nodeIndex); pose != poseNodes.end())
+        {
+            occurrence.hierarchyUseIndex = pose->second.first;
+            occurrence.poseNodeIndex     = pose->second.second;
+        }
+        result->occurrences.push_back(occurrence);
     }
     if (result->occurrences.empty())
         return {nullptr,

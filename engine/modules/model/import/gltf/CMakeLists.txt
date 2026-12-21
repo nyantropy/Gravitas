@@ -1,7 +1,7 @@
 add_library(gravitas_gltf_importer STATIC
     GtsGltfModelImporter.cpp
     internal/GltfSourceReader.cpp
-    internal/GltfSkinImporter.cpp
+    internal/GltfHierarchyImporter.cpp
     internal/GltfAnimationImporter.cpp
 )
 target_link_libraries(gravitas_gltf_importer PUBLIC gravitas_model_import)

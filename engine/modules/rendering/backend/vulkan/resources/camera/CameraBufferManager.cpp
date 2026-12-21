@@ -113,24 +113,24 @@ CameraUBO CameraBufferManager::makeCameraUbo(const glm::mat4&                   
     for (uint32_t i = 0; i < lighting.directionalCount && i < gts::rendering::MaxDirectionalLights; ++i)
     {
         const auto& light                     = lighting.directional[i];
-        ubo.directional[i].directionIntensity = {light.directionToLight, light.intensity};
-        ubo.directional[i].color              = {light.color, 0.0f};
+        ubo.directionalDirectionIntensity[i]  = {light.directionToLight, light.intensity};
+        ubo.directionalColor[i]               = {light.color, 0.0f};
     }
 
     for (uint32_t i = 0; i < lighting.pointCount && i < gts::rendering::MaxPointLights; ++i)
     {
         const auto& light           = lighting.point[i];
-        ubo.point[i].positionRange  = {light.position, light.range};
-        ubo.point[i].colorIntensity = {light.color, light.intensity};
+        ubo.pointPositionRange[i]   = {light.position, light.range};
+        ubo.pointColorIntensity[i]  = {light.color, light.intensity};
     }
 
     for (uint32_t i = 0; i < lighting.spotCount && i < gts::rendering::MaxSpotLights; ++i)
     {
         const auto& light              = lighting.spot[i];
-        ubo.spot[i].positionRange      = {light.position, light.range};
-        ubo.spot[i].directionIntensity = {light.directionFromLight, light.intensity};
-        ubo.spot[i].colorInnerCone     = {light.color, light.innerConeCos};
-        ubo.spot[i].outerCone          = {light.outerConeCos, 0.0f, 0.0f, 0.0f};
+        ubo.spotPositionRange[i]       = {light.position, light.range};
+        ubo.spotDirectionIntensity[i]  = {light.directionFromLight, light.intensity};
+        ubo.spotColorInnerCone[i]      = {light.color, light.innerConeCos};
+        ubo.spotOuterCone[i]           = {light.outerConeCos, 0.0f, 0.0f, 0.0f};
     }
     return ubo;
 }

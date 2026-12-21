@@ -7,7 +7,8 @@
 namespace gts::gltf
 {
     struct SourceDocument;
-    struct GltfSkinImportResult;
+    struct GltfHierarchyImportResult;
 
-    std::vector<GtsAnimationClipAsset> importAnimations(const SourceDocument& data, const GltfSkinImportResult& skins);
+    std::vector<GtsAnimationClipAsset> importAnimations(const SourceDocument&            data,
+                                                        const GltfHierarchyImportResult& extracted);
 } // namespace gts::gltf

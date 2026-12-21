@@ -7,8 +7,8 @@
 #include <utility>
 
 #include "GtsAnimationClipAsset.h"
-#include "GtsSkeletonAsset.h"
-#include "GtsSkeletonValidation.h"
+#include "GtsAnimationHierarchy.h"
+#include "GtsHierarchyValidation.h"
 
 #include "GtsModelValidationMath.h"
 
@@ -55,10 +55,10 @@ namespace
 GtsAnimationClipValidationResult validateGtsAnimationClip(const GtsAnimationClipAsset& clip)
 {
     GtsAnimationClipValidationResult result;
-    for (const auto& error : validateGtsSkeletonCompatibility(clip.targetSkeletonCompatibility).diagnostics)
+    for (const auto& error : validateGtsHierarchyCompatibility(clip.targetHierarchyCompatibility).diagnostics)
         result.diagnostics.push_back({"ANIMATION_TARGET_INVALID",
                                       error.code + ": " + error.message,
-                                      "targetSkeletonCompatibility." + error.location});
+                                      "targetHierarchyCompatibility." + error.location});
 
     if (!std::isfinite(clip.durationSeconds) || clip.durationSeconds < 0.0f)
         result.diagnostics.push_back(
@@ -66,7 +66,7 @@ GtsAnimationClipValidationResult validateGtsAnimationClip(const GtsAnimationClip
     if (clip.tracks.empty())
         result.diagnostics.push_back({"ANIMATION_TRACKS_EMPTY", "A clip requires at least one track.", "tracks"});
 
-    const auto&                                       nodes = clip.targetSkeletonCompatibility.nodes();
+    const auto&                                       nodes = clip.targetHierarchyCompatibility.nodes();
     std::set<std::pair<uint32_t, GtsAnimationTarget>> targets;
     for (size_t i = 0; i < clip.tracks.size(); ++i)
     {
@@ -76,17 +76,14 @@ GtsAnimationClipValidationResult validateGtsAnimationClip(const GtsAnimationClip
         {
             result.diagnostics.push_back({code, message, location + "." + field});
         };
-        if (track.skeletonNodeIndex == GtsAnimationTrack::InvalidSkeletonNodeIndex)
-            error(
-                "ANIMATION_NODE_UNASSIGNED", "A track requires an explicit skeleton node target.", "skeletonNodeIndex");
-        else if (track.skeletonNodeIndex >= nodes.size())
-            error("ANIMATION_NODE_OUT_OF_RANGE",
-                  "Track target is outside the compatibility contract.",
-                  "skeletonNodeIndex");
-        else if (!std::holds_alternative<GtsSkeletonTrs>(nodes[track.skeletonNodeIndex].defaultLocalTransform))
+        if (track.nodeIndex == GtsAnimationTrack::InvalidNodeIndex)
+            error("ANIMATION_NODE_UNASSIGNED", "A track requires an explicit hierarchy node target.", "nodeIndex");
+        else if (track.nodeIndex >= nodes.size())
+            error("ANIMATION_NODE_OUT_OF_RANGE", "Track target is outside the compatibility contract.", "nodeIndex");
+        else if (!std::holds_alternative<GtsNodeTrs>(nodes[track.nodeIndex].defaultLocalTransform))
             error("ANIMATION_NODE_NOT_TRS",
                   "TRS tracks require a TRS default transform; matrices are not decomposed.",
-                  "skeletonNodeIndex");
+                  "nodeIndex");
 
         bool validTarget = true;
         switch (track.target)
@@ -94,7 +91,7 @@ GtsAnimationClipValidationResult validateGtsAnimationClip(const GtsAnimationClip
         case GtsAnimationTarget::Translation:
         case GtsAnimationTarget::Rotation:
         case GtsAnimationTarget::Scale:
-            if (!targets.emplace(track.skeletonNodeIndex, track.target).second)
+            if (!targets.emplace(track.nodeIndex, track.target).second)
                 error("ANIMATION_TRACK_DUPLICATE", "A node/property pair may have only one track.", "target");
             break;
         default:
@@ -161,29 +158,29 @@ GtsAnimationClipValidationResult validateGtsAnimationClip(const GtsAnimationClip
 }
 
 GtsAnimationClipValidationResult validateGtsAnimationClip(const GtsAnimationClipAsset& clip,
-                                                          const GtsSkeletonAsset&      skeleton)
+                                                          const GtsAnimationHierarchy& hierarchy)
 {
     auto       result  = validateGtsAnimationClip(clip);
-    const auto derived = makeGtsSkeletonCompatibility(skeleton);
+    const auto derived = makeGtsHierarchyCompatibility(hierarchy);
     for (const auto& error : derived.diagnostics())
         result.diagnostics.push_back(
-            {"ANIMATION_SKELETON_INVALID", error.code + ": " + error.message, "skeleton." + error.location});
-    if (derived.succeeded() && validateGtsSkeletonCompatibility(clip.targetSkeletonCompatibility).isValid() &&
-        !areGtsSkeletonCompatibilitiesEqual(clip.targetSkeletonCompatibility, *derived.compatibility()))
+            {"ANIMATION_SKELETON_INVALID", error.code + ": " + error.message, "hierarchy." + error.location});
+    if (derived.succeeded() && validateGtsHierarchyCompatibility(clip.targetHierarchyCompatibility).isValid() &&
+        !areGtsHierarchyCompatibilitiesEqual(clip.targetHierarchyCompatibility, *derived.compatibility()))
         result.diagnostics.push_back({"ANIMATION_SKELETON_INCOMPATIBLE",
-                                      "Supplied skeleton does not match the exact target contract.",
-                                      "skeleton"});
+                                      "Supplied hierarchy does not match the exact target contract.",
+                                      "hierarchy"});
 
     for (size_t i = 0; i < clip.tracks.size(); ++i)
     {
-        const auto index = clip.tracks[i].skeletonNodeIndex;
-        if (index == GtsAnimationTrack::InvalidSkeletonNodeIndex)
+        const auto index = clip.tracks[i].nodeIndex;
+        if (index == GtsAnimationTrack::InvalidNodeIndex)
             continue;
-        const auto location = "tracks[" + std::to_string(i) + "].skeletonNodeIndex";
-        if (index >= skeleton.nodes.size())
+        const auto location = "tracks[" + std::to_string(i) + "].nodeIndex";
+        if (index >= hierarchy.nodes.size())
             result.diagnostics.push_back(
-                {"ANIMATION_CONTEXT_NODE_OUT_OF_RANGE", "Track does not target a supplied skeleton node.", location});
-        else if (!std::holds_alternative<GtsSkeletonTrs>(skeleton.nodes[index].defaultLocalTransform))
+                {"ANIMATION_CONTEXT_NODE_OUT_OF_RANGE", "Track does not target a supplied hierarchy node.", location});
+        else if (!std::holds_alternative<GtsNodeTrs>(hierarchy.nodes[index].defaultLocalTransform))
             result.diagnostics.push_back({"ANIMATION_CONTEXT_NODE_NOT_TRS",
                                           "Supplied target node must have a TRS default transform.",
                                           location});

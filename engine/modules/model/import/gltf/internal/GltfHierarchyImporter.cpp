@@ -1,4 +1,4 @@
-#include "GltfSkinImporter.h"
+#include "GltfHierarchyImporter.h"
 
 #include <algorithm>
 #include <cmath>
@@ -12,7 +12,7 @@
 
 #include "GltfSourceReader.h"
 #include "GtsModelAsset.h"
-#include "GtsSkeletonAsset.h"
+#include "GtsAnimationHierarchy.h"
 
 namespace gts::gltf
 {
@@ -37,15 +37,16 @@ namespace gts::gltf
         }
     } // namespace
 
-    GltfSkinImportResult importSkins(const SourceDocument&                         data,
-                                     GtsModelAsset&                                model,
-                                     const std::vector<GtsSkeletonLocalTransform>& localTransforms,
-                                     const std::vector<uint32_t>&                  nodeSkins,
-                                     const std::vector<bool>&                      active,
-                                     std::vector<GtsModelDiagnostic>&              diagnostics)
+    GltfHierarchyImportResult importHierarchiesAndSkins(const SourceDocument&                     data,
+                                                        GtsModelAsset&                            model,
+                                                        const std::vector<GtsNodeLocalTransform>& localTransforms,
+                                                        const std::vector<uint32_t>&              nodeSkins,
+                                                        const std::vector<bool>&                  active,
+                                                        std::vector<GtsModelDiagnostic>&          diagnostics)
     {
-        const auto& sources = readArray(data.root.find("skins"), "skins");
-        if (sources.empty())
+        const auto& sources  = readArray(data.root.find("skins"), "skins");
+        const bool  animated = !readArray(data.root.find("animations"), "animations").empty();
+        if (sources.empty() && !animated)
             return {};
         // the caller has already checked all parent references and cycles
         std::vector<uint32_t> parents(model.nodes.size(), UINT32_MAX);
@@ -216,43 +217,71 @@ namespace gts::gltf
                 pending.push_back(children[i - 1]);
             }
         }
-        GltfSkinImportResult                           result;
+        // Keep ordinary children with their animated parents, including pivots without meshes.
+        // Independent rigs can share fixed ancestors. A shared node cannot drive a rigid mesh twice.
+        const size_t sceneGroup = skins.size();
+        if (animated)
+        {
+            std::vector<std::optional<size_t>> owners(model.nodes.size());
+            std::vector<bool>                  shared(model.nodes.size());
+            for (const auto& [rig, required] : requiredByGroup)
+                for (const auto node : required)
+                {
+                    shared[node] = owners[node].has_value();
+                    owners[node] = rig;
+                }
+            const auto fallback = requiredByGroup.size() == 1 ? requiredByGroup.begin()->first : sceneGroup;
+            for (const auto node : order)
+            {
+                if (!active[node] || owners[node])
+                    continue;
+                const auto   parent = parents[node];
+                const size_t owner  = parent == UINT32_MAX || shared[parent] ? fallback : *owners[parent];
+                owners[node]        = owner;
+                auto& required      = requiredByGroup[owner];
+                auto  current       = node;
+                while (current != UINT32_MAX && required.insert(current).second)
+                    current = parents[current];
+            }
+        }
+
+        GltfHierarchyImportResult                      result;
         std::map<size_t, uint32_t>                     groupUses;
         std::map<size_t, std::map<uint32_t, uint32_t>> nodeMappings;
         for (const auto& [rig, required] : requiredByGroup)
         {
-            GtsSkeletonAsset skeleton;
-            skeleton.name               = skins[rig].name;
-            auto&               mapping = nodeMappings[rig];
-            GtsModelSkeletonUse use;
+            GtsAnimationHierarchy hierarchy;
+            hierarchy.name               = rig == sceneGroup ? "Scene" : skins[rig].name;
+            auto&                mapping = nodeMappings[rig];
+            GtsModelHierarchyUse use;
             for (auto sourceNode : order)
             {
                 if (!required.contains(sourceNode))
                     continue;
-                GtsSkeletonNode node;
+                GtsAnimationNode node;
                 node.id                    = {paths[sourceNode]};
                 node.name                  = model.nodes[sourceNode].name;
                 node.defaultLocalTransform = localTransforms[sourceNode];
                 if (parents[sourceNode] != UINT32_MAX)
                     node.parentIndex = mapping.at(parents[sourceNode]);
-                mapping.emplace(sourceNode, static_cast<uint32_t>(skeleton.nodes.size()));
-                skeleton.nodes.push_back(std::move(node));
+                mapping.emplace(sourceNode, static_cast<uint32_t>(hierarchy.nodes.size()));
+                hierarchy.nodes.push_back(std::move(node));
                 use.modelNodeIndices.push_back(sourceNode);
             }
             // Derivation validates quaternion/matrix forms before publishing.
-            const auto compatibility = makeGtsSkeletonCompatibility(skeleton);
+            const auto compatibility = makeGtsHierarchyCompatibility(hierarchy);
             if (!compatibility.succeeded())
             {
                 const auto& error = compatibility.diagnostics().front();
-                throwDecodeError("GLTF_SKIN_SKELETON_INVALID",
+                throwDecodeError("GLTF_HIERARCHY_INVALID",
                                  error.code + ": " + error.message,
-                                 "skins[" + std::to_string(rig) + "]." + error.location);
+                                 "hierarchies[" + std::to_string(result.hierarchies.size()) + "]." + error.location);
             }
-            use.skeleton = std::make_shared<const GtsSkeletonAsset>(std::move(skeleton));
-            result.skeletons.push_back(use.skeleton);
+            use.hierarchy = std::make_shared<const GtsAnimationHierarchy>(std::move(hierarchy));
+            result.hierarchies.push_back(use.hierarchy);
             result.sourceNodes.push_back(use.modelNodeIndices);
-            groupUses[rig] = static_cast<uint32_t>(model.skeletonUses.size());
-            model.skeletonUses.push_back(std::move(use));
+            groupUses[rig] = static_cast<uint32_t>(model.hierarchyUses.size());
+            model.hierarchyUses.push_back(std::move(use));
         }
         std::vector<uint32_t> bindings(skins.size(), UINT32_MAX);
         for (size_t i = 0; i < skins.size(); ++i)
@@ -261,11 +290,11 @@ namespace gts::gltf
                 continue;
             const auto          rig = group(i);
             GtsModelSkinBinding association;
-            association.skeletonUseIndex = groupUses.at(rig);
-            association.binding.name     = skins[i].name;
+            association.hierarchyUseIndex = groupUses.at(rig);
+            association.binding.name      = skins[i].name;
             const auto compatibility =
-                makeGtsSkeletonCompatibility(*model.skeletonUses[association.skeletonUseIndex].skeleton);
-            association.binding.targetSkeletonCompatibility = *compatibility.compatibility();
+                makeGtsHierarchyCompatibility(*model.hierarchyUses[association.hierarchyUseIndex].hierarchy);
+            association.binding.targetHierarchyCompatibility = *compatibility.compatibility();
             for (size_t slot = 0; slot < skins[i].joints.size(); ++slot)
                 association.binding.joints.push_back(
                     {nodeMappings.at(rig).at(skins[i].joints[slot]), skins[i].inverseBinds[slot]});

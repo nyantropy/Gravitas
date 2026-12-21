@@ -14,8 +14,8 @@
 
 #include "GtsModelAsset.h"
 #include "GtsSkinBindingValidation.h"
-#include "GtsSkeletonValidation.h"
-#include "GtsSkeletonAsset.h"
+#include "GtsHierarchyValidation.h"
+#include "GtsAnimationHierarchy.h"
 #include "GtsModelValidationMath.h"
 
 using namespace gts::model::validation_detail;
@@ -451,24 +451,24 @@ GtsModelValidationResult validateGtsModelAsset(const GtsModelAsset& asset)
     }
 
     // internal phase of validateGtsModelAsset; generic primitive validation runs first
-    std::vector<bool> validUses(asset.skeletonUses.size(), false);
-    for (size_t i = 0; i < asset.skeletonUses.size(); ++i)
+    std::vector<bool> validUses(asset.hierarchyUses.size(), false);
+    for (size_t i = 0; i < asset.hierarchyUses.size(); ++i)
     {
-        const auto& use      = asset.skeletonUses[i];
-        const auto  location = "skeletonUses[" + std::to_string(i) + "].skeleton";
-        if (!use.skeleton)
+        const auto& use      = asset.hierarchyUses[i];
+        const auto  location = "hierarchyUses[" + std::to_string(i) + "].hierarchy";
+        if (!use.hierarchy)
         {
-            addError(result, "MODEL_SKELETON_REQUIRED", "Skeleton use requires a definition.", location);
+            addError(result, "MODEL_SKELETON_REQUIRED", "Hierarchy use requires a definition.", location);
             continue;
         }
-        const auto validation = validateGtsSkeletonAsset(*use.skeleton);
+        const auto validation = validateGtsAnimationHierarchy(*use.hierarchy);
         validUses[i]          = validation.isValid();
         appendErrors(validation, location, result);
         if (use.modelNodeIndices.empty())
             continue;
 
-        const auto mappingLocation = "skeletonUses[" + std::to_string(i) + "].modelNodeIndices";
-        if (use.modelNodeIndices.size() != use.skeleton->nodes.size())
+        const auto mappingLocation = "hierarchyUses[" + std::to_string(i) + "].modelNodeIndices";
+        if (use.modelNodeIndices.size() != use.hierarchy->nodes.size())
             addError(result,
                      "MODEL_SKELETON_NODE_COUNT",
                      "Correspondence must cover every evaluation node.",
@@ -485,9 +485,9 @@ GtsModelValidationResult validateGtsModelAsset(const GtsModelAsset& asset)
                          "MODEL_SKELETON_NODE_DUPLICATE",
                          "Evaluation nodes must map to distinct model nodes within a use.",
                          entry);
-            if (j >= use.skeleton->nodes.size() || !use.skeleton->nodes[j].parentIndex)
+            if (j >= use.hierarchy->nodes.size() || !use.hierarchy->nodes[j].parentIndex)
                 continue;
-            const auto parent = *use.skeleton->nodes[j].parentIndex;
+            const auto parent = *use.hierarchy->nodes[j].parentIndex;
             if (parent >= use.modelNodeIndices.size() || use.modelNodeIndices[parent] >= asset.nodes.size())
                 continue;
             const auto& children = asset.nodes[use.modelNodeIndices[parent]].children;
@@ -502,17 +502,18 @@ GtsModelValidationResult validateGtsModelAsset(const GtsModelAsset& asset)
     {
         const auto& association = asset.skinBindings[i];
         const auto  location    = "skinBindings[" + std::to_string(i) + "]";
-        const auto  useIndex    = association.skeletonUseIndex;
-        if (useIndex == GtsModelSkinBinding::InvalidSkeletonUseIndex || useIndex >= asset.skeletonUses.size())
+        const auto  useIndex    = association.hierarchyUseIndex;
+        if (useIndex == GtsModelSkinBinding::InvalidHierarchyUseIndex || useIndex >= asset.hierarchyUses.size())
             addError(result,
                      "MODEL_SKELETON_USE_OUT_OF_RANGE",
-                     "Binding must select a model skeleton use.",
-                     location + ".skeletonUseIndex");
+                     "Binding must select a model hierarchy use.",
+                     location + ".hierarchyUseIndex");
 
         if (useIndex < validUses.size() && validUses[useIndex])
         {
-            const auto validation = validateGtsSkinBinding(association.binding, *asset.skeletonUses[useIndex].skeleton);
-            appendErrors(validation, location + ".skeletonUses[" + std::to_string(useIndex) + "].binding", result);
+            const auto validation =
+                validateGtsSkinBinding(association.binding, *asset.hierarchyUses[useIndex].hierarchy);
+            appendErrors(validation, location + ".hierarchyUses[" + std::to_string(useIndex) + "].binding", result);
         }
         else
             appendErrors(validateGtsSkinBinding(association.binding), location + ".binding", result);

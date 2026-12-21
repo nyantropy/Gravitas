@@ -1,13 +1,15 @@
-#include "ModelAssetSerializer.h"
 #include "GtsModelCooker.h"
 
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <exception>
 #include <optional>
 #include <set>
 #include <utility>
 
+#include "AnimatedModelSerializer.h"
+#include "ModelAssetSerializer.h"
 #include "AssetSerializers.h"
 #include "GtsScalarImagePacking.h"
 #include "GtsObjModelImporter.h"
@@ -39,12 +41,12 @@ namespace gts::rendering
                               sourcePath);
 
         // Storage capability policy is separate from canonical-domain validity.
-        if (!model.skinBindings.empty() || !model.skeletonUses.empty())
+        if (!model.skinBindings.empty() || !model.hierarchyUses.empty())
             addCookDiagnostic(result,
                               AssetDiagnosticSeverity::Error,
                               "ASSET_COOK_V1_CAPABILITY",
-                              "Cooked-v1 stores static models only; skin bindings/skeleton uses require an animated "
-                              "cooked format. Use canonical source loading.",
+                              "Cooked-v1 stores static models only; skin bindings/hierarchy uses require an animated "
+                              "bundle. Use cookModelBundle with the hierarchy definitions.",
                               sourcePath);
         for (const auto& mesh : model.meshes)
             for (const auto& primitive : mesh.primitives)
@@ -468,16 +470,37 @@ namespace gts::rendering
                               "ASSET_COOK_MODEL_REQUIRED",
                               "This cooking target requires a model",
                               sourcePath);
-        if (!bundle.skeletons.empty() || !bundle.animationClips.empty())
-            addCookDiagnostic(result,
-                              AssetDiagnosticSeverity::Error,
-                              "ASSET_COOK_V1_CAPABILITY",
-                              "Cooked-v1 cannot preserve skeleton definitions or animation clips; use canonical source "
-                              "loading until an animated cooked format exists",
-                              sourcePath);
         if (result.hasErrors())
             return result;
-        return cookModelAsset(*bundle.model, sourcePath, options);
+        if (bundle.hierarchies.empty() && bundle.animationClips.empty())
+            return cookModelAsset(*bundle.model, sourcePath, options);
+
+        if (options.vertexColorOnly || !options.baseColorTextureOverride.empty())
+        {
+            addCookDiagnostic(result,
+                              AssetDiagnosticSeverity::Error,
+                              "ASSET_COOK_MATERIAL_OVERRIDE",
+                              "Animated models preserve authored materials and cannot use static overrides",
+                              sourcePath);
+            return result;
+        }
+
+        const auto path =
+            outputDirectoryFor(sourcePath, options) / (sanitizedName(sourcePath.stem().string(), "asset") + ".gmodel");
+        const auto reference = referenceForCookedOutput(path);
+        try
+        {
+            const auto bytes = serializeAnimatedModel(bundle, reference.id);
+            result.outputs.push_back({CookedAssetOutputType::Model, path, reference});
+            publishCookedFiles(result, sourcePath, {bytes});
+        }
+        catch (const std::exception& error)
+        {
+            addCookDiagnostic(
+                result, AssetDiagnosticSeverity::Error, "ASSET_COOK_SERIALIZATION", error.what(), sourcePath);
+            result.outputs.clear();
+        }
+        return result;
     }
 
     GtsModelCookResult GtsModelCooker::cookSourceAsset(const std::filesystem::path& sourcePath,

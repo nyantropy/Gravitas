@@ -6,8 +6,8 @@
 #include <limits>
 
 #include "GtsSkinBinding.h"
-#include "GtsSkeletonAsset.h"
-#include "GtsSkeletonValidation.h"
+#include "GtsAnimationHierarchy.h"
+#include "GtsHierarchyValidation.h"
 
 #include "GtsModelValidationMath.h"
 
@@ -16,10 +16,10 @@ using namespace gts::model::validation_detail;
 GtsSkinBindingValidationResult validateGtsSkinBinding(const GtsSkinBinding& binding)
 {
     GtsSkinBindingValidationResult result;
-    for (const auto& error : validateGtsSkeletonCompatibility(binding.targetSkeletonCompatibility).diagnostics)
+    for (const auto& error : validateGtsHierarchyCompatibility(binding.targetHierarchyCompatibility).diagnostics)
         result.diagnostics.push_back({"SKIN_TARGET_INVALID",
                                       error.code + ": " + error.message,
-                                      "targetSkeletonCompatibility." + error.location});
+                                      "targetHierarchyCompatibility." + error.location});
 
     if (binding.joints.empty())
         result.diagnostics.push_back(
@@ -32,10 +32,10 @@ GtsSkinBindingValidationResult validateGtsSkinBinding(const GtsSkinBinding& bind
     {
         const auto& joint    = binding.joints[i];
         const auto  location = "joints[" + std::to_string(i) + "]";
-        if (joint.skeletonNodeIndex == GtsSkinJointBinding::InvalidSkeletonNodeIndex)
+        if (joint.nodeIndex == GtsSkinJointBinding::InvalidNodeIndex)
             result.diagnostics.push_back({"SKIN_NODE_UNASSIGNED",
-                                          "A local slot requires an explicit skeleton node mapping.",
-                                          location + ".skeletonNodeIndex"});
+                                          "A local slot requires an explicit hierarchy node mapping.",
+                                          location + ".nodeIndex"});
 
         const auto& matrix = joint.inverseBindMatrix;
         if (!hasFiniteElements(matrix))
@@ -50,27 +50,29 @@ GtsSkinBindingValidationResult validateGtsSkinBinding(const GtsSkinBinding& bind
     return result;
 }
 
-GtsSkinBindingValidationResult validateGtsSkinBinding(const GtsSkinBinding& binding, const GtsSkeletonAsset& skeleton)
+GtsSkinBindingValidationResult validateGtsSkinBinding(const GtsSkinBinding&        binding,
+                                                      const GtsAnimationHierarchy& hierarchy)
 {
     auto       result  = validateGtsSkinBinding(binding);
-    const auto derived = makeGtsSkeletonCompatibility(skeleton);
+    const auto derived = makeGtsHierarchyCompatibility(hierarchy);
     for (const auto& error : derived.diagnostics())
         result.diagnostics.push_back(
-            {"SKIN_SKELETON_INVALID", error.code + ": " + error.message, "skeleton." + error.location});
+            {"SKIN_SKELETON_INVALID", error.code + ": " + error.message, "hierarchy." + error.location});
     // Structural errors are already reported with their locations. Compare only
     // valid contracts so malformed expectations are not called mismatches.
-    if (derived.succeeded() && validateGtsSkeletonCompatibility(binding.targetSkeletonCompatibility).isValid() &&
-        !areGtsSkeletonCompatibilitiesEqual(binding.targetSkeletonCompatibility, *derived.compatibility()))
-        result.diagnostics.push_back(
-            {"SKIN_SKELETON_INCOMPATIBLE", "Supplied skeleton does not match the exact target contract.", "skeleton"});
+    if (derived.succeeded() && validateGtsHierarchyCompatibility(binding.targetHierarchyCompatibility).isValid() &&
+        !areGtsHierarchyCompatibilitiesEqual(binding.targetHierarchyCompatibility, *derived.compatibility()))
+        result.diagnostics.push_back({"SKIN_SKELETON_INCOMPATIBLE",
+                                      "Supplied hierarchy does not match the exact target contract.",
+                                      "hierarchy"});
 
     for (size_t i = 0; i < binding.joints.size(); ++i)
     {
-        const auto index = binding.joints[i].skeletonNodeIndex;
-        if (index != GtsSkinJointBinding::InvalidSkeletonNodeIndex && index >= skeleton.nodes.size())
+        const auto index = binding.joints[i].nodeIndex;
+        if (index != GtsSkinJointBinding::InvalidNodeIndex && index >= hierarchy.nodes.size())
             result.diagnostics.push_back({"SKIN_NODE_OUT_OF_RANGE",
-                                          "Local slot mapping does not reference a supplied skeleton node.",
-                                          "joints[" + std::to_string(i) + "].skeletonNodeIndex"});
+                                          "Local slot mapping does not reference a supplied hierarchy node.",
+                                          "joints[" + std::to_string(i) + "].nodeIndex"});
     }
     return result;
 }

@@ -6,9 +6,9 @@
 
 #include "GtsSkinPalette.h"
 
-struct GtsSkeletonPose;
+struct GtsAnimationPose;
 struct GtsSkinBinding;
-struct GtsSkeletonAsset;
+struct GtsAnimationHierarchy;
 
 struct GtsSkinPaletteEvaluationError
 {
@@ -26,12 +26,13 @@ class GtsSkinPaletteEvaluationResult
 
     private:
     friend GtsSkinPaletteEvaluationResult
-    evaluateGtsSkinPalette(const GtsSkeletonPose&, const GtsSkinBinding&, const GtsSkeletonAsset&);
+    evaluateGtsSkinPalette(const GtsAnimationPose&, const GtsSkinBinding&, const GtsAnimationHierarchy&);
     GtsSkinPaletteEvaluationResult(std::optional<GtsSkinPalette>              palette,
                                    std::vector<GtsSkinPaletteEvaluationError> diagnostics);
     std::optional<GtsSkinPalette>              evaluatedPalette;
     std::vector<GtsSkinPaletteEvaluationError> errors;
 };
 
-[[nodiscard]] GtsSkinPaletteEvaluationResult
-evaluateGtsSkinPalette(const GtsSkeletonPose& pose, const GtsSkinBinding& binding, const GtsSkeletonAsset& skeleton);
+[[nodiscard]] GtsSkinPaletteEvaluationResult evaluateGtsSkinPalette(const GtsAnimationPose&      pose,
+                                                                    const GtsSkinBinding&        binding,
+                                                                    const GtsAnimationHierarchy& hierarchy);

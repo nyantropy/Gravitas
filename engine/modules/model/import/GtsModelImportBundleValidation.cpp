@@ -8,7 +8,7 @@
 #include "GtsModelImportBundle.h"
 #include "GtsAnimationClipValidation.h"
 #include "GtsModelValidation.h"
-#include "GtsSkeletonValidation.h"
+#include "GtsHierarchyValidation.h"
 
 namespace
 {
@@ -23,32 +23,32 @@ namespace
 GtsModelImportBundleValidationResult validateGtsModelImportBundle(const GtsModelImportBundle& bundle)
 {
     GtsModelImportBundleValidationResult result;
-    if (!bundle.model && bundle.skeletons.empty() && bundle.animationClips.empty())
+    if (!bundle.model && bundle.hierarchies.empty() && bundle.animationClips.empty())
         addError(result, "MODEL_IMPORT_BUNDLE_EMPTY", "An import must produce at least one canonical asset.", "bundle");
 
     // object addresses locate explicitly enumerated in-memory products only
     // structural compatibility remains entirely in the skeleton/skin domains
-    std::map<const GtsSkeletonAsset*, size_t> definitions;
-    for (size_t i = 0; i < bundle.skeletons.size(); ++i)
+    std::map<const GtsAnimationHierarchy*, size_t> definitions;
+    for (size_t i = 0; i < bundle.hierarchies.size(); ++i)
     {
-        const auto& skeleton = bundle.skeletons[i];
-        const auto  location = "skeletons[" + std::to_string(i) + "]";
-        if (!skeleton)
+        const auto& hierarchy = bundle.hierarchies[i];
+        const auto  location  = "hierarchies[" + std::to_string(i) + "]";
+        if (!hierarchy)
         {
-            addError(result, "MODEL_IMPORT_SKELETON_NULL", "A listed skeleton definition must not be null.", location);
+            addError(result, "MODEL_IMPORT_SKELETON_NULL", "A listed hierarchy definition must not be null.", location);
             continue;
         }
-        if (skeleton.use_count() == 0)
+        if (hierarchy.use_count() == 0)
             addError(result,
                      "MODEL_IMPORT_SKELETON_NOT_OWNED",
                      "A listed definition requires shared lifetime ownership.",
                      location);
-        if (!definitions.emplace(skeleton.get(), i).second)
+        if (!definitions.emplace(hierarchy.get(), i).second)
             addError(result,
                      "MODEL_IMPORT_SKELETON_DUPLICATE",
                      "List each produced definition object once; occurrences belong to the model.",
                      location);
-        const auto validation = validateGtsSkeletonAsset(*skeleton);
+        const auto validation = validateGtsAnimationHierarchy(*hierarchy);
         for (const auto& error : validation.diagnostics)
             result.diagnostics.push_back(
                 {GtsModelDiagnosticSeverity::Error, error.code, error.message, location + "." + error.location});
@@ -61,8 +61,8 @@ GtsModelImportBundleValidationResult validateGtsModelImportBundle(const GtsModel
         for (const auto& error : validateGtsAnimationClip(clip).diagnostics)
             addError(result, error.code.c_str(), error.message, location + "." + error.location);
         bool matched = false;
-        for (const auto& skeleton : bundle.skeletons)
-            if (skeleton && isGtsSkeletonCompatible(*skeleton, clip.targetSkeletonCompatibility))
+        for (const auto& hierarchy : bundle.hierarchies)
+            if (hierarchy && isGtsHierarchyCompatible(*hierarchy, clip.targetHierarchyCompatibility))
             {
                 matched = true;
                 break;
@@ -70,9 +70,9 @@ GtsModelImportBundleValidationResult validateGtsModelImportBundle(const GtsModel
         if (!matched)
             addError(result,
                      "MODEL_IMPORT_ANIMATION_SKELETON_MISSING",
-                     "Clip compatibility has no matching skeleton definition in this bundle; external targets are not "
+                     "Clip compatibility has no matching hierarchy definition in this bundle; external targets are not "
                      "supported.",
-                     location + ".targetSkeletonCompatibility");
+                     location + ".targetHierarchyCompatibility");
     }
 
     if (!bundle.model)
@@ -83,23 +83,23 @@ GtsModelImportBundleValidationResult validateGtsModelImportBundle(const GtsModel
         error.location = "model." + error.location;
         result.diagnostics.push_back(std::move(error));
     }
-    for (size_t i = 0; i < bundle.model->skeletonUses.size(); ++i)
+    for (size_t i = 0; i < bundle.model->hierarchyUses.size(); ++i)
     {
-        const auto& skeleton = bundle.model->skeletonUses[i].skeleton;
-        if (!skeleton)
+        const auto& hierarchy = bundle.model->hierarchyUses[i].hierarchy;
+        if (!hierarchy)
             continue; // Model validation owns null/invalid occurrence references.
-        const auto location   = "model.skeletonUses[" + std::to_string(i) + "].skeleton";
-        const auto definition = definitions.find(skeleton.get());
+        const auto location   = "model.hierarchyUses[" + std::to_string(i) + "].hierarchy";
+        const auto definition = definitions.find(hierarchy.get());
         if (definition == definitions.end())
         {
             addError(result,
                      "MODEL_IMPORT_SKELETON_NOT_ENUMERATED",
-                     "Model use must share a listed definition; external skeleton linking is not implemented.",
+                     "Model use must share a listed definition; external hierarchy linking is not implemented.",
                      location);
             continue;
         }
-        const auto& listed = bundle.skeletons[definition->second];
-        if (skeleton.owner_before(listed) || listed.owner_before(skeleton))
+        const auto& listed = bundle.hierarchies[definition->second];
+        if (hierarchy.owner_before(listed) || listed.owner_before(hierarchy))
             addError(result,
                      "MODEL_IMPORT_SKELETON_OWNERSHIP",
                      "Model use and listed definition must share ownership, not merely an object address.",

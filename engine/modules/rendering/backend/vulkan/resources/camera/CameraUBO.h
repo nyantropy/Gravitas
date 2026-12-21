@@ -3,26 +3,6 @@
 #include "GlmConfig.h"
 #include "LightingFrameData.h"
 
-struct GpuDirectionalLightData
-{
-    alignas(16) glm::vec4 directionIntensity;
-    alignas(16) glm::vec4 color;
-};
-
-struct GpuPointLightData
-{
-    alignas(16) glm::vec4 positionRange;
-    alignas(16) glm::vec4 colorIntensity;
-};
-
-struct GpuSpotLightData
-{
-    alignas(16) glm::vec4 positionRange;
-    alignas(16) glm::vec4 directionIntensity;
-    alignas(16) glm::vec4 colorInnerCone;
-    alignas(16) glm::vec4 outerCone;
-};
-
 struct CameraUBO
 {
     alignas(16) glm::mat4 view;
@@ -32,7 +12,13 @@ struct CameraUBO
     alignas(16) glm::vec4 lightingCountsAmbient;
     // x = environment intensity, y = world-up rotation radians, z = enabled.
     alignas(16) glm::vec4 environmentParameters;
-    alignas(16) GpuDirectionalLightData directional[gts::rendering::MaxDirectionalLights];
-    alignas(16) GpuPointLightData point[gts::rendering::MaxPointLights];
-    alignas(16) GpuSpotLightData spot[gts::rendering::MaxSpotLights];
+    // Each CameraUBO shader block stores a separate vec4 array for each light property.
+    alignas(16) glm::vec4 directionalDirectionIntensity[gts::rendering::MaxDirectionalLights];
+    alignas(16) glm::vec4 directionalColor[gts::rendering::MaxDirectionalLights];
+    alignas(16) glm::vec4 pointPositionRange[gts::rendering::MaxPointLights];
+    alignas(16) glm::vec4 pointColorIntensity[gts::rendering::MaxPointLights];
+    alignas(16) glm::vec4 spotPositionRange[gts::rendering::MaxSpotLights];
+    alignas(16) glm::vec4 spotDirectionIntensity[gts::rendering::MaxSpotLights];
+    alignas(16) glm::vec4 spotColorInnerCone[gts::rendering::MaxSpotLights];
+    alignas(16) glm::vec4 spotOuterCone[gts::rendering::MaxSpotLights];
 };

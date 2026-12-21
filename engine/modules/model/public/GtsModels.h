@@ -16,6 +16,6 @@ struct EcsControllerContext;
 GtsModelRequestResult    requestGtsModel(const EcsControllerContext& context, const GtsModelRequest& request);
 GtsModelRequestResult    requestGtsModel(const EcsControllerContext& context, const std::filesystem::path& path);
 GtsModelInstanceRuntime& modelInstances(ECSWorld& world, const EcsControllerContext& context);
-std::size_t              gtsModelSkeletonUseCount(const GtsModelHandle& model);
+std::size_t              gtsModelHierarchyUseCount(const GtsModelHandle& model);
 GtsModelClipLookupResult
-findGtsModelClip(const GtsModelHandle& model, std::string_view name, std::optional<uint32_t> skeletonUse = {});
+findGtsModelClip(const GtsModelHandle& model, std::string_view name, std::optional<uint32_t> hierarchyUse = {});

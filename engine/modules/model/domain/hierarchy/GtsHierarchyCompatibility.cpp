@@ -1,13 +1,13 @@
-#include "GtsSkeletonCompatibility.h"
+#include "GtsHierarchyCompatibility.h"
 
 #include <cstddef>
 #include <utility>
 #include <variant>
 #include <vector>
 
-#include "GtsSkeletonAsset.h"
+#include "GtsAnimationHierarchy.h"
 
-#include "GtsSkeletonValidation.h"
+#include "GtsHierarchyValidation.h"
 
 namespace
 {
@@ -24,9 +24,9 @@ namespace
     }
 } // namespace
 
-bool areGtsSkeletonCompatibilitiesEqual(const GtsSkeletonCompatibility& left, const GtsSkeletonCompatibility& right)
+bool areGtsHierarchyCompatibilitiesEqual(const GtsHierarchyCompatibility& left, const GtsHierarchyCompatibility& right)
 {
-    if (!validateGtsSkeletonCompatibility(left).isValid() || !validateGtsSkeletonCompatibility(right).isValid())
+    if (!validateGtsHierarchyCompatibility(left).isValid() || !validateGtsHierarchyCompatibility(right).isValid())
         return false;
     if (left.nodes().size() != right.nodes().size())
         return false;
@@ -38,9 +38,9 @@ bool areGtsSkeletonCompatibilitiesEqual(const GtsSkeletonCompatibility& left, co
         if (a.id != b.id || a.parentIndex != b.parentIndex ||
             a.defaultLocalTransform.index() != b.defaultLocalTransform.index())
             return false;
-        if (const auto* trs = std::get_if<GtsSkeletonTrs>(&a.defaultLocalTransform))
+        if (const auto* trs = std::get_if<GtsNodeTrs>(&a.defaultLocalTransform))
         {
-            const auto& other = std::get<GtsSkeletonTrs>(b.defaultLocalTransform);
+            const auto& other = std::get<GtsNodeTrs>(b.defaultLocalTransform);
             if (!equalComponents(trs->translation, other.translation) ||
                 !equalComponents(trs->rotation, other.rotation) || !equalComponents(trs->scale, other.scale))
                 return false;
@@ -59,47 +59,47 @@ bool areGtsSkeletonCompatibilitiesEqual(const GtsSkeletonCompatibility& left, co
     return true;
 }
 
-GtsSkeletonCompatibilityResult makeGtsSkeletonCompatibility(const GtsSkeletonAsset& skeleton)
+GtsHierarchyCompatibilityResult makeGtsHierarchyCompatibility(const GtsAnimationHierarchy& hierarchy)
 {
-    GtsSkeletonCompatibilityResult result;
-    result.validation = validateGtsSkeletonAsset(skeleton);
+    GtsHierarchyCompatibilityResult result;
+    result.validation = validateGtsAnimationHierarchy(hierarchy);
     if (!result.validation.isValid())
         return result;
-    std::vector<GtsSkeletonCompatibilityNode> nodes;
-    nodes.reserve(skeleton.nodes.size());
-    for (const auto& node : skeleton.nodes)
+    std::vector<GtsHierarchyCompatibilityNode> nodes;
+    nodes.reserve(hierarchy.nodes.size());
+    for (const auto& node : hierarchy.nodes)
         nodes.push_back({node.id, node.parentIndex, node.defaultLocalTransform});
     result.value.emplace(std::move(nodes));
     return result;
 }
 
-bool isGtsSkeletonCompatible(const GtsSkeletonAsset& skeleton, const GtsSkeletonCompatibility& expected)
+bool isGtsHierarchyCompatible(const GtsAnimationHierarchy& hierarchy, const GtsHierarchyCompatibility& expected)
 {
-    const auto derived = makeGtsSkeletonCompatibility(skeleton);
-    return derived.succeeded() && areGtsSkeletonCompatibilitiesEqual(*derived.compatibility(), expected);
+    const auto derived = makeGtsHierarchyCompatibility(hierarchy);
+    return derived.succeeded() && areGtsHierarchyCompatibilitiesEqual(*derived.compatibility(), expected);
 }
 
-const std::vector<GtsSkeletonCompatibilityNode>& GtsSkeletonCompatibility::nodes() const
+const std::vector<GtsHierarchyCompatibilityNode>& GtsHierarchyCompatibility::nodes() const
 {
     return nodeContracts;
 }
 
-bool GtsSkeletonCompatibilityResult::succeeded() const
+bool GtsHierarchyCompatibilityResult::succeeded() const
 {
     return value.has_value();
 }
 
-const GtsSkeletonCompatibility* GtsSkeletonCompatibilityResult::compatibility() const
+const GtsHierarchyCompatibility* GtsHierarchyCompatibilityResult::compatibility() const
 {
     return value ? &*value : nullptr;
 }
 
-const std::vector<GtsSkeletonValidationError>& GtsSkeletonCompatibilityResult::diagnostics() const
+const std::vector<GtsHierarchyValidationError>& GtsHierarchyCompatibilityResult::diagnostics() const
 {
     return validation.diagnostics;
 }
 
-GtsSkeletonCompatibility::GtsSkeletonCompatibility(std::vector<GtsSkeletonCompatibilityNode> nodes)
+GtsHierarchyCompatibility::GtsHierarchyCompatibility(std::vector<GtsHierarchyCompatibilityNode> nodes)
     : nodeContracts(std::move(nodes))
 {
 }

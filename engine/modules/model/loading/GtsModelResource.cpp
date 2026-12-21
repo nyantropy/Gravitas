@@ -51,7 +51,7 @@ std::span<const GtsAnimationClipAsset> GtsModelResource::clips() const
 }
 
 GtsModelClipLookupResult GtsModelResource::findClip(std::string_view        name,
-                                                    std::optional<uint32_t> skeletonUseIndex) const
+                                                    std::optional<uint32_t> hierarchyUseIndex) const
 {
     const auto failure = [&](const char* code, const std::string& message)
     {
@@ -61,9 +61,9 @@ GtsModelClipLookupResult GtsModelResource::findClip(std::string_view        name
                                           message,
                                           identity.string() + ": clips[" + std::string(name) + "]"}}};
     };
-    if (skeletonUseIndex && (!definitions || *skeletonUseIndex >= definitions->model->skeletonUses.size()))
+    if (hierarchyUseIndex && (!definitions || *hierarchyUseIndex >= definitions->model->hierarchyUses.size()))
     {
-        return failure("model.clip.skeleton_use", "Invalid skeleton-use index " + std::to_string(*skeletonUseIndex));
+        return failure("model.clip.hierarchy_use", "Invalid hierarchy-use index " + std::to_string(*hierarchyUseIndex));
     }
     std::optional<uint32_t> found;
     for (uint32_t index = 0; index < clips().size(); ++index)
@@ -82,14 +82,14 @@ GtsModelClipLookupResult GtsModelResource::findClip(std::string_view        name
     {
         return failure("model.clip.missing", "No clip with the requested name");
     }
-    if (skeletonUseIndex)
+    if (hierarchyUseIndex)
     {
         const auto validation =
-            validateGtsAnimationClip(clips()[*found], *definitions->model->skeletonUses[*skeletonUseIndex].skeleton);
+            validateGtsAnimationClip(clips()[*found], *definitions->model->hierarchyUses[*hierarchyUseIndex].hierarchy);
         if (!validation.isValid())
         {
             auto result = failure("model.clip.incompatible",
-                                  "Clip is incompatible with skeleton use " + std::to_string(*skeletonUseIndex));
+                                  "Clip is incompatible with hierarchy use " + std::to_string(*hierarchyUseIndex));
             for (const auto& diagnostic : validation.diagnostics)
             {
                 result.diagnostics.push_back(
@@ -115,15 +115,15 @@ GtsModelCapabilities GtsModelResource::capabilities() const
     }
     return {meshCount() != 0,
             hierarchy,
-            definitions && !definitions->skeletons.empty(),
+            definitions && !definitions->hierarchies.empty(),
             definitions && !definitions->model->skinBindings.empty(),
             !clips().empty()};
 }
 
-std::span<const GtsModelSkeletonUse> GtsModelResource::skeletonUses() const
+std::span<const GtsModelHierarchyUse> GtsModelResource::hierarchyUses() const
 {
-    return definitions ? std::span<const GtsModelSkeletonUse>(definitions->model->skeletonUses)
-                       : std::span<const GtsModelSkeletonUse>{};
+    return definitions ? std::span<const GtsModelHierarchyUse>(definitions->model->hierarchyUses)
+                       : std::span<const GtsModelHierarchyUse>{};
 }
 
 std::span<const GtsModelSkinBinding> GtsModelResource::skinBindings() const

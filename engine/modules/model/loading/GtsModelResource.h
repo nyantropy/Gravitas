@@ -15,10 +15,10 @@
 
 struct GtsModelAsset;
 struct GtsModelNode;
-struct GtsModelSkeletonUse;
+struct GtsModelHierarchyUse;
 struct GtsModelSkinBinding;
 struct GtsPreparedModelDefinition;
-struct GtsSkeletonAsset;
+struct GtsAnimationHierarchy;
 struct GtsAnimationClipAsset;
 struct GtsModelImportBundle;
 class GtsModelResource;
@@ -36,13 +36,13 @@ class GtsModelResource
     std::span<const GtsModelNode>        nodes() const;
     std::span<const uint32_t>            rootNodes() const;
     std::size_t                          meshCount() const;
-    std::span<const GtsModelSkeletonUse> skeletonUses() const;
+    std::span<const GtsModelHierarchyUse> hierarchyUses() const;
     std::span<const GtsModelSkinBinding> skinBindings() const;
     // Representation views for downstream CPU preparation/realization.
     const GtsModelAsset*                   canonicalModel() const;
     const GtsPreparedModelDefinition*      preparedModel() const;
     std::span<const GtsAnimationClipAsset> clips() const;
-    GtsModelClipLookupResult findClip(std::string_view name, std::optional<uint32_t> skeletonUseIndex = {}) const;
+    GtsModelClipLookupResult findClip(std::string_view name, std::optional<uint32_t> hierarchyUseIndex = {}) const;
     // foreign-resource references are rejected, even if their numeric index exists here
     const GtsAnimationClipAsset* clip(GtsModelClipReference reference) const;
 

@@ -44,9 +44,9 @@ using GtsAnimationKeyValues = std::variant<std::vector<glm::vec3>,
 
 struct GtsAnimationTrack
 {
-    static constexpr uint32_t InvalidSkeletonNodeIndex = std::numeric_limits<uint32_t>::max();
+    static constexpr uint32_t InvalidNodeIndex = std::numeric_limits<uint32_t>::max();
 
-    uint32_t                  skeletonNodeIndex = InvalidSkeletonNodeIndex;
+    uint32_t                  nodeIndex         = InvalidNodeIndex;
     GtsAnimationTarget        target            = GtsAnimationTarget::Translation;
     GtsAnimationInterpolation interpolation     = GtsAnimationInterpolation::Linear;
     std::vector<float>        timesSeconds;

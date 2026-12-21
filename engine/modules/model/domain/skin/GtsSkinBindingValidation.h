@@ -4,7 +4,7 @@
 #include <vector>
 
 struct GtsSkinBinding;
-struct GtsSkeletonAsset;
+struct GtsAnimationHierarchy;
 
 struct GtsSkinBindingValidationError
 {
@@ -25,5 +25,5 @@ struct GtsSkinBindingValidationResult
 
 // Also validates the supplied skeleton, exact compatibility, and remap bounds.
 // Neither overload mutates its inputs or computes skin matrices.
-[[nodiscard]] GtsSkinBindingValidationResult validateGtsSkinBinding(const GtsSkinBinding&   binding,
-                                                                    const GtsSkeletonAsset& skeleton);
+[[nodiscard]] GtsSkinBindingValidationResult validateGtsSkinBinding(const GtsSkinBinding&        binding,
+                                                                    const GtsAnimationHierarchy& hierarchy);

@@ -1,10 +1,15 @@
-#include "ModelAssetSerializer.h"
 #include "GtsModelCookedLoading.h"
 
 #include <algorithm>
 #include <cmath>
+#include <exception>
 #include <string>
+#include <utility>
+#include <variant>
 
+#include "AnimatedModelSerializer.h"
+#include "CookedAssetEncoding.h"
+#include "ModelAssetSerializer.h"
 #include "AssetSerializers.h"
 #include "RuntimeAssetPolicy.h"
 #include "GtsModelValidationMath.h"
@@ -51,11 +56,11 @@ namespace
     }
 } // namespace
 
-std::optional<GtsPreparedModelDefinition> loadGtsCookedModel(const std::filesystem::path&     path,
-                                                             std::vector<GtsModelDiagnostic>& diagnostics)
+std::optional<GtsCookedModel>
+loadGtsCookedModel(const std::filesystem::path& path, bool allowStatic, std::vector<GtsModelDiagnostic>& diagnostics)
 {
     using namespace gts::rendering;
-    auto fail = [&](const std::string& message) -> std::optional<GtsPreparedModelDefinition>
+    auto fail = [&](const std::string& message) -> std::optional<GtsCookedModel>
     {
         diagnostics.push_back({GtsModelDiagnosticSeverity::Error, "model.cooked.invalid", message, path.string()});
         return {};
@@ -63,7 +68,25 @@ std::optional<GtsPreparedModelDefinition> loadGtsCookedModel(const std::filesyst
     GtsPreparedModelDefinition result;
     result.referenceDirectory = path.parent_path();
     std::string error;
-    if (gts::assets::isCookedMeshAssetPath(path))
+    const bool           meshOnly = gts::assets::isCookedMeshAssetPath(path);
+    std::vector<uint8_t> packageBytes;
+    if (!meshOnly)
+    {
+        if (!detail::readFileBytes(path, packageBytes, &error))
+            return fail(error);
+        try
+        {
+            if (auto bundle = deserializeAnimatedModel(packageBytes))
+                return std::move(*bundle);
+        }
+        catch (const std::exception& exception)
+        {
+            return fail(exception.what());
+        }
+    }
+    if (!allowStatic)
+        return std::nullopt;
+    if (meshOnly)
     {
         MeshAssetData mesh;
         if (!MeshAssetSerializer::readFile(path, mesh, &error) || !validPreparedMesh(mesh, error))
@@ -86,7 +109,7 @@ std::optional<GtsPreparedModelDefinition> loadGtsCookedModel(const std::filesyst
     }
 
     ModelAssetData package;
-    if (!ModelAssetSerializer::readFile(path, package, &error))
+    if (!ModelAssetSerializer::deserialize(packageBytes, package, &error))
         return fail(error);
     if (package.nodes.empty())
         return fail("Cooked model contains no nodes");

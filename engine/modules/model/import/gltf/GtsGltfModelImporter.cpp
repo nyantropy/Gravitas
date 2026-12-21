@@ -15,7 +15,7 @@
 #include <gtc/quaternion.hpp>
 
 #include "GltfSourceReader.h"
-#include "GltfSkinImporter.h"
+#include "GltfHierarchyImporter.h"
 #include "GltfAnimationImporter.h"
 #include "GtsModelImportResult.h"
 
@@ -492,7 +492,7 @@ GtsModelImportResult GtsGltfModelImporter::importAsset(const GtsModelImportReque
         const auto&                            sourceNodes = readArray(data.root.find("nodes"), "nodes");
         std::vector<uint32_t>                  parents(sourceNodes.size(), 0);
         std::vector<uint32_t>                  nodeSkins(sourceNodes.size(), UINT32_MAX);
-        std::vector<GtsSkeletonLocalTransform> localTransforms(sourceNodes.size());
+        std::vector<GtsNodeLocalTransform>     localTransforms(sourceNodes.size());
         for (size_t i = 0; i < sourceNodes.size(); ++i)
         {
             const auto  loc   = "nodes[" + std::to_string(i) + "]";
@@ -557,7 +557,7 @@ GtsModelImportResult GtsGltfModelImporter::importAsset(const GtsModelImportReque
                         throwDecodeError("GLTF_NODE_TRANSFORM", "Rotation quaternion must have unit length", loc);
                 }
                 localTransforms[i] =
-                    GtsSkeletonTrs{translation, glm::quat(rotation.w, rotation.x, rotation.y, rotation.z), scale};
+                    GtsNodeTrs{translation, glm::quat(rotation.w, rotation.x, rotation.y, rotation.z), scale};
                 node.localTransform = glm::translate(glm::mat4(1), translation) *
                                       glm::mat4_cast(glm::quat(rotation.w, rotation.x, rotation.y, rotation.z)) *
                                       glm::scale(glm::mat4(1), scale);
@@ -633,7 +633,7 @@ GtsModelImportResult GtsGltfModelImporter::importAsset(const GtsModelImportReque
                                    "No scenes; preserving all node trees as a model library",
                                    "nodes"});
         const auto                active = reachable(roots);
-        auto                      skins  = importSkins(data, model, localTransforms, nodeSkins, active, diagnostics);
+        auto extracted = importHierarchiesAndSkins(data, model, localTransforms, nodeSkins, active, diagnostics);
         std::vector<uint32_t>     mapping(model.nodes.size(), UINT32_MAX);
         std::vector<GtsModelNode> selected;
         for (uint32_t i = 0; i < model.nodes.size(); ++i)
@@ -653,14 +653,14 @@ GtsModelImportResult GtsGltfModelImporter::importAsset(const GtsModelImportReque
                 child = mapping[child];
         for (const auto root : roots)
             model.rootNodes.push_back(mapping[root]);
-        for (auto& use : model.skeletonUses)
+        for (auto& use : model.hierarchyUses)
             for (auto& nodeIndex : use.modelNodeIndices)
                 nodeIndex = mapping[nodeIndex];
         model.nodes = std::move(selected);
 
-        auto clips = gts::gltf::importAnimations(data, skins);
+        auto clips = gts::gltf::importAnimations(data, extracted);
         return GtsModelImportResult::success(
-            GtsModelImportBundle{std::move(model), std::move(skins.skeletons), std::move(clips)},
+            GtsModelImportBundle{std::move(model), std::move(extracted.hierarchies), std::move(clips)},
             std::move(diagnostics));
     }
     catch (const gts::gltf::DecodeError& error)

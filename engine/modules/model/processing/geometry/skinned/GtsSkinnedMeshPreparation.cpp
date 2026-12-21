@@ -53,9 +53,9 @@ GtsSkinnedMeshPreparationResult prepareGtsSkinnedMesh(const GtsModelMesh& mesh, 
     for (const auto& diagnostic : validateGtsSkinBinding(binding).diagnostics)
         error(diagnostic.code.c_str(), diagnostic.message, "binding." + diagnostic.location);
     for (size_t slot = 0; slot < binding.joints.size(); ++slot)
-        if (binding.joints[slot].skeletonNodeIndex >= binding.targetSkeletonCompatibility.nodes().size())
+        if (binding.joints[slot].nodeIndex >= binding.targetHierarchyCompatibility.nodes().size())
             error("SKINNED_BINDING_NODE_OUT_OF_RANGE",
-                  "Binding mapping exceeds its required skeleton contract.",
+                  "Binding mapping exceeds its required hierarchy contract.",
                   "binding.joints[" + std::to_string(slot) + "]");
 
     size_t       totalVertices = 0;

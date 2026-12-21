@@ -1,5 +1,5 @@
-add_library(gravitas_model_instances STATIC GtsModelInstance.cpp GtsSkeletonOccurrence.cpp)
-target_link_libraries(gravitas_model_instances PUBLIC gravitas_model_contracts gravitas_skeletal_animation gravitas_asset_contracts
+add_library(gravitas_model_instances STATIC GtsModelInstance.cpp GtsAnimationOccurrence.cpp)
+target_link_libraries(gravitas_model_instances PUBLIC gravitas_model_contracts gravitas_model_animation gravitas_asset_contracts
     PRIVATE gravitas_model_realization_access gravitas_model_loading_access gravitas_skin_palette)
 target_compile_features(gravitas_model_instances PUBLIC cxx_std_20)
 target_include_directories(gravitas_model_instances PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}" PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/internal")

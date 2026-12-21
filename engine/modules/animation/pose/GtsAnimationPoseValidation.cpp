@@ -1,4 +1,4 @@
-#include "GtsSkeletonPoseValidation.h"
+#include "GtsAnimationPoseValidation.h"
 
 #include <cstddef>
 
@@ -6,9 +6,9 @@
 
 #include <variant>
 
-#include "GtsSkeletonPose.h"
-#include "GtsSkeletonAsset.h"
-#include "GtsSkeletonValidation.h"
+#include "GtsAnimationPose.h"
+#include "GtsAnimationHierarchy.h"
+#include "GtsHierarchyValidation.h"
 
 using gts::model::validation_detail::hasAffineBottomRow;
 using gts::model::validation_detail::hasFiniteComponents;
@@ -18,7 +18,7 @@ using gts::model::validation_detail::hasUnitQuaternionMagnitude;
 namespace
 {
     void
-    validatePoseMatrix(const glm::mat4& matrix, const std::string& location, GtsSkeletonPoseValidationResult& result)
+    validatePoseMatrix(const glm::mat4& matrix, const std::string& location, GtsAnimationPoseValidationResult& result)
     {
         if (!hasFiniteElements(matrix))
         {
@@ -31,35 +31,36 @@ namespace
     }
 } // namespace
 
-GtsSkeletonPoseValidationResult validateGtsSkeletonPose(const GtsSkeletonPose& pose, const GtsSkeletonAsset& skeleton)
+GtsAnimationPoseValidationResult validateGtsAnimationPose(const GtsAnimationPose&      pose,
+                                                          const GtsAnimationHierarchy& hierarchy)
 {
-    GtsSkeletonPoseValidationResult result;
-    const auto                      expected = makeGtsSkeletonCompatibility(skeleton);
+    GtsAnimationPoseValidationResult result;
+    const auto                       expected = makeGtsHierarchyCompatibility(hierarchy);
     for (const auto& error : expected.diagnostics())
-        result.diagnostics.push_back({error.code, error.message, "skeleton." + error.location});
-    const auto contractValidation = validateGtsSkeletonCompatibility(pose.skeletonCompatibility);
+        result.diagnostics.push_back({error.code, error.message, "hierarchy." + error.location});
+    const auto contractValidation = validateGtsHierarchyCompatibility(pose.hierarchyCompatibility);
     for (const auto& error : contractValidation.diagnostics)
-        result.diagnostics.push_back({error.code, error.message, "pose.skeletonCompatibility." + error.location});
+        result.diagnostics.push_back({error.code, error.message, "pose.hierarchyCompatibility." + error.location});
     if (expected.succeeded() && contractValidation.isValid() &&
-        !areGtsSkeletonCompatibilitiesEqual(pose.skeletonCompatibility, *expected.compatibility()))
+        !areGtsHierarchyCompatibilitiesEqual(pose.hierarchyCompatibility, *expected.compatibility()))
         result.diagnostics.push_back({"POSE_SKELETON_INCOMPATIBLE",
-                                      "Pose does not use the supplied skeleton's exact index contract.",
-                                      "pose.skeletonCompatibility"});
-    if (pose.localTransforms.size() != skeleton.nodes.size())
+                                      "Pose does not use the supplied hierarchy's exact index contract.",
+                                      "pose.hierarchyCompatibility"});
+    if (pose.localTransforms.size() != hierarchy.nodes.size())
         result.diagnostics.push_back(
-            {"POSE_LOCAL_COUNT", "Local transform count must equal skeleton node count.", "pose.localTransforms"});
-    if (pose.modelTransforms.size() != skeleton.nodes.size())
+            {"POSE_LOCAL_COUNT", "Local transform count must equal hierarchy node count.", "pose.localTransforms"});
+    if (pose.modelTransforms.size() != hierarchy.nodes.size())
         result.diagnostics.push_back(
-            {"POSE_MODEL_COUNT", "Model transform count must equal skeleton node count.", "pose.modelTransforms"});
+            {"POSE_MODEL_COUNT", "Model transform count must equal hierarchy node count.", "pose.modelTransforms"});
 
     for (size_t i = 0; i < pose.localTransforms.size(); ++i)
     {
         const auto& local    = pose.localTransforms[i];
         const auto  location = "pose.localTransforms[" + std::to_string(i) + "]";
-        if (i < skeleton.nodes.size() && local.index() != skeleton.nodes[i].defaultLocalTransform.index())
+        if (i < hierarchy.nodes.size() && local.index() != hierarchy.nodes[i].defaultLocalTransform.index())
             result.diagnostics.push_back(
-                {"POSE_TRANSFORM_FORM", "Pose local transform must retain the skeleton's TRS/matrix form.", location});
-        if (const auto* trs = std::get_if<GtsSkeletonTrs>(&local))
+                {"POSE_TRANSFORM_FORM", "Pose local transform must retain the hierarchy's TRS/matrix form.", location});
+        if (const auto* trs = std::get_if<GtsNodeTrs>(&local))
         {
             if (!hasFiniteComponents(trs->translation) || !hasFiniteComponents(trs->rotation) ||
                 !hasFiniteComponents(trs->scale))
@@ -81,7 +82,7 @@ GtsSkeletonPoseValidationResult validateGtsSkeletonPose(const GtsSkeletonPose& p
     return result;
 }
 
-bool GtsSkeletonPoseValidationResult::isValid() const
+bool GtsAnimationPoseValidationResult::isValid() const
 {
     return diagnostics.empty();
 }

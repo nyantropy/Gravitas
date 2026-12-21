@@ -1,4 +1,5 @@
 #include "GtsModelResource.h"
+#include "GtsAnimationClipAsset.h"
 #include "GtsModelInstance.h"
 #include "GtsRealizedModel.h"
 #include "GtsRealizedModelMaterials.h"
@@ -8,9 +9,10 @@
 #include <algorithm>
 #include <cmath>
 #include <exception>
+#include "GtsModelAsset.h"
 #include "GtsModelSkin.h"
 #include "GtsAnimationClipValidation.h"
-#include "GtsSkeletonPoseEvaluation.h"
+#include "GtsAnimationPoseEvaluation.h"
 #include "GtsSkinPaletteEvaluation.h"
 
 GtsModelInstance::GtsModelInstance(GtsModelHandle                                   model,
@@ -26,7 +28,7 @@ GtsModelInstance::failure(const std::string& code, const std::string& message, s
 {
     auto context = resource ? resource->identityPath().string() : "model";
     if (use)
-        context += ": skeletonUse[" + std::to_string(*use) + "]";
+        context += ": hierarchyUse[" + std::to_string(*use) + "]";
     return {{{GtsModelDiagnosticSeverity::Error, code, message, context}}};
 }
 
@@ -34,14 +36,14 @@ GtsModelInstanceStatus GtsModelInstance::initialize()
 {
     if (!resource || !realized || realized->model != resource || !materialSet || !materialSet->belongsTo(*realized))
         return failure("model.instance.identity", "Model, geometry and live material scope must match");
-    const auto uses = resource->skeletonUses();
+    const auto uses = resource->hierarchyUses();
     occurrences.resize(uses.size());
     for (uint32_t use = 0; use < uses.size(); ++use)
     {
         auto& occurrence      = occurrences[use];
         occurrence.useIndex   = use;
-        occurrence.definition = uses[use].skeleton.get();
-        auto pose             = evaluateGtsDefaultPose(occurrence.skeleton());
+        occurrence.definition = uses[use].hierarchy.get();
+        auto pose             = evaluateGtsDefaultPose(occurrence.hierarchy());
         if (!pose.succeeded())
         {
             auto result = failure("model.instance.default_pose", "Default pose initialization failed", use);
@@ -54,9 +56,9 @@ GtsModelInstanceStatus GtsModelInstance::initialize()
     }
     for (uint32_t binding = 0; binding < resource->skinBindings().size(); ++binding)
     {
-        const auto use = resource->skinBindings()[binding].skeletonUseIndex;
+        const auto use = resource->skinBindings()[binding].hierarchyUseIndex;
         if (use >= occurrences.size())
-            return failure("model.instance.binding", "Invalid skeleton use for binding " + std::to_string(binding));
+            return failure("model.instance.binding", "Invalid hierarchy use for binding " + std::to_string(binding));
         occurrences[use].bindingPalettes.push_back({binding, {}});
     }
     for (const auto& node : realized->occurrences)
@@ -64,9 +66,9 @@ GtsModelInstanceStatus GtsModelInstance::initialize()
         if (node.geometryIndex >= realized->geometry.size())
             return failure("model.instance.geometry", "Invalid geometry association");
         if (realized->geometry[node.geometryIndex].profile() == GtsGeometryProfile::Skinned &&
-            (!node.skinBindingIndex || !node.skeletonUseIndex ||
+            (!node.skinBindingIndex || !node.hierarchyUseIndex ||
              *node.skinBindingIndex >= resource->skinBindings().size() ||
-             resource->skinBindings()[*node.skinBindingIndex].skeletonUseIndex != *node.skeletonUseIndex))
+             resource->skinBindings()[*node.skinBindingIndex].hierarchyUseIndex != *node.hierarchyUseIndex))
             return failure("model.instance.binding", "Skinned occurrence has incompatible binding/use associations");
     }
     for (auto& occurrence : occurrences)
@@ -75,12 +77,12 @@ GtsModelInstanceStatus GtsModelInstance::initialize()
     return {};
 }
 
-GtsModelInstanceStatus GtsModelInstance::evaluatePalettes(GtsSkeletonOccurrence& occurrence) const
+GtsModelInstanceStatus GtsModelInstance::evaluatePalettes(GtsAnimationOccurrence& occurrence) const
 {
     for (auto& entry : occurrence.bindingPalettes)
     {
         const auto& binding = resource->skinBindings()[entry.skinBindingIndex].binding;
-        auto        palette = evaluateGtsSkinPalette(occurrence.pose(), binding, occurrence.skeleton());
+        auto        palette = evaluateGtsSkinPalette(occurrence.pose(), binding, occurrence.hierarchy());
         if (!palette.succeeded())
         {
             auto result = failure("model.instance.palette",
@@ -96,9 +98,9 @@ GtsModelInstanceStatus GtsModelInstance::evaluatePalettes(GtsSkeletonOccurrence&
     return {};
 }
 
-GtsSkeletonOccurrenceReference GtsModelInstance::skeletonOccurrence(uint32_t use) const
+GtsAnimationOccurrenceReference GtsModelInstance::animationOccurrence(uint32_t use) const
 {
-    GtsSkeletonOccurrenceReference result;
+    GtsAnimationOccurrenceReference result;
     if (use < occurrences.size())
     {
         result.lifetime   = lifetime;
@@ -111,7 +113,7 @@ const GtsSkinPalette* GtsModelInstance::palette(uint32_t binding) const
 {
     if (binding >= resource->skinBindings().size())
         return nullptr;
-    const auto use = resource->skinBindings()[binding].skeletonUseIndex;
+    const auto use = resource->skinBindings()[binding].hierarchyUseIndex;
     for (const auto& entry : occurrences[use].bindingPalettes)
         if (entry.skinBindingIndex == binding)
             return &entry.palette;
@@ -247,19 +249,21 @@ void GtsModelInstance::clearMaterialOverrides()
     slotOverrides.clear();
 }
 
-GtsModelInstanceStatus GtsModelInstance::play(uint32_t use, GtsModelClipReference reference)
+GtsModelInstanceStatus GtsModelInstance::play(uint32_t use, GtsModelClipReference reference, GtsPlaybackOptions options)
 {
     if (use >= occurrences.size())
-        return failure("model.instance.skeleton_use", "Invalid skeleton use", use);
+        return failure("model.instance.hierarchy_use", "Invalid hierarchy use", use);
     const auto* clip = resource->clip(reference);
     if (!clip)
         return failure("model.instance.clip", "Clip reference belongs to another model", use);
-    if (occurrences[use].clip == reference)
+    const auto& current = occurrences[use].state;
+    if (occurrences[use].clip == reference && !options.restart && current.looping == options.looping &&
+        current.speed == options.speed && current.reverse == options.reverse)
         return {}; // Idempotent gameplay selection.
-    const auto validation = validateGtsAnimationClip(*clip, occurrences[use].skeleton());
+    const auto validation = validateGtsAnimationClip(*clip, occurrences[use].hierarchy());
     if (!validation.isValid())
     {
-        auto result = failure("model.instance.clip", "Clip is incompatible with skeleton occurrence", use);
+        auto result = failure("model.instance.clip", "Clip is incompatible with hierarchy occurrence", use);
         for (const auto& error : validation.diagnostics)
             result.diagnostics.push_back(
                 {GtsModelDiagnosticSeverity::Error, error.code, error.message, error.location});
@@ -267,10 +271,14 @@ GtsModelInstanceStatus GtsModelInstance::play(uint32_t use, GtsModelClipReferenc
     }
     auto next = occurrences[use];
     next.clip = reference;
-    next.state.selectClip(reference.index());
+    next.state.activeClip  = reference.index();
+    next.state.timeSeconds = options.reverse ? clip->durationSeconds : 0;
+    next.state.speed       = options.speed;
+    next.state.looping     = options.looping;
+    next.state.reverse     = options.reverse;
     try
     {
-        advanceGtsAnimationPlayback(next.state, next.skeleton(), *clip, 0);
+        advanceGtsAnimationPlayback(next.state, next.hierarchy(), *clip, 0);
     }
     catch (const std::exception& error)
     {
@@ -285,14 +293,13 @@ GtsModelInstanceStatus GtsModelInstance::play(uint32_t use, GtsModelClipReferenc
 GtsModelInstanceStatus GtsModelInstance::stop(uint32_t use)
 {
     if (use >= occurrences.size())
-        return failure("model.instance.skeleton_use", "Invalid skeleton use", use);
+        return failure("model.instance.hierarchy_use", "Invalid hierarchy use", use);
     auto next = occurrences[use];
-    auto pose = evaluateGtsDefaultPose(next.skeleton());
+    auto pose = evaluateGtsDefaultPose(next.hierarchy());
     if (!pose.succeeded())
         return failure("model.instance.default_pose", pose.diagnostics().front().message, use);
     next.clip.reset();
-    next.state.activeClip.reset();
-    next.state.timeSeconds = 0;
+    next.state             = {};
     next.state.pose        = *pose.pose();
     if (auto result = evaluatePalettes(next); !result.succeeded())
         return result;
@@ -300,29 +307,26 @@ GtsModelInstanceStatus GtsModelInstance::stop(uint32_t use)
     return {};
 }
 
-GtsModelInstanceStatus GtsModelInstance::setPlaybackPolicy(uint32_t use, float speed, bool looping)
-{
-    if (use >= occurrences.size() || !std::isfinite(speed) || speed < 0)
-        return failure("model.instance.playback_policy", "Expected valid occurrence and finite nonnegative speed", use);
-    occurrences[use].state.speed   = speed;
-    occurrences[use].state.looping = looping;
-    return {};
-}
-
 GtsModelInstanceStatus GtsModelInstance::updateAnimations(double deltaSeconds)
 {
     if (!std::isfinite(deltaSeconds) || deltaSeconds < 0)
         return failure("model.instance.delta", "Animation delta must be finite and nonnegative");
+    const auto playing = [](const GtsAnimationOccurrence& occurrence)
+    {
+        return occurrence.clip && !occurrence.state.completed && occurrence.state.speed > 0;
+    };
+    if (deltaSeconds == 0 || std::ranges::none_of(occurrences, playing))
+        return {};
     // Stage all occurrences; no new time/pose/palette becomes visible if any evaluation fails.
     auto next = occurrences;
     for (auto& occurrence : next)
     {
-        if (!occurrence.clip)
+        if (!playing(occurrence))
             continue; // Default pose and palettes are already initialized.
         try
         {
             advanceGtsAnimationPlayback(
-                occurrence.state, occurrence.skeleton(), *resource->clip(*occurrence.clip), deltaSeconds);
+                occurrence.state, occurrence.hierarchy(), *resource->clip(*occurrence.clip), deltaSeconds);
         }
         catch (const std::exception& error)
         {
@@ -367,7 +371,7 @@ const std::shared_ptr<const GtsRealizedModelMaterials>& GtsModelInstance::materi
     return materialSet;
 }
 
-std::span<const GtsSkeletonOccurrence> GtsModelInstance::skeletonOccurrences() const
+std::span<const GtsAnimationOccurrence> GtsModelInstance::animationOccurrences() const
 {
     return occurrences;
 }
