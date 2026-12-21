@@ -24,6 +24,9 @@ class GtsAnimationPoseEvaluationResult
     const std::vector<GtsAnimationPoseEvaluationError>& diagnostics() const;
 
     private:
+    friend class GtsAnimationClipBinding;
+    static GtsAnimationPoseEvaluationResult
+    sample(const GtsAnimationHierarchy& hierarchy, const GtsAnimationClipAsset& clip, float timeSeconds);
     friend GtsAnimationPoseEvaluationResult evaluateGtsDefaultPose(const GtsAnimationHierarchy&);
     friend GtsAnimationPoseEvaluationResult
     evaluateGtsAnimationPose(const GtsAnimationHierarchy&, const GtsAnimationClipAsset&, float);

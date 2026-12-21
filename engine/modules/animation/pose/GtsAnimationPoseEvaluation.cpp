@@ -16,7 +16,7 @@
 #include "GtsAnimationClipAsset.h"
 #include "GtsAnimationClipValidation.h"
 #include "GtsAnimationHierarchy.h"
-#include "GtsHierarchyValidation.h"
+#include "GtsHierarchyCompatibility.h"
 
 using gts::model::validation_detail::hasFiniteElements;
 
@@ -76,11 +76,12 @@ namespace gts::animation::detail
 
 namespace
 {
-    GtsAnimationPose createDefaultLocalPose(const GtsAnimationHierarchy& hierarchy)
+    GtsAnimationPose createDefaultLocalPose(const GtsAnimationHierarchy&     hierarchy,
+                                            const GtsHierarchyCompatibility& compatibility)
     {
         GtsAnimationPose pose;
         // Both entry points validate the skeleton before constructing its pose.
-        pose.hierarchyCompatibility = *makeGtsHierarchyCompatibility(hierarchy).compatibility();
+        pose.hierarchyCompatibility = compatibility;
         pose.localTransforms.reserve(hierarchy.nodes.size());
         for (const auto& node : hierarchy.nodes)
             pose.localTransforms.push_back(node.defaultLocalTransform);
@@ -114,11 +115,12 @@ namespace
 GtsAnimationPoseEvaluationResult evaluateGtsDefaultPose(const GtsAnimationHierarchy& hierarchy)
 {
     std::vector<GtsAnimationPoseEvaluationError> errors;
-    for (const auto& error : validateGtsAnimationHierarchy(hierarchy).diagnostics)
+    const auto                                   compatibility = makeGtsHierarchyCompatibility(hierarchy);
+    for (const auto& error : compatibility.diagnostics())
         errors.push_back({error.code, error.message, "hierarchy." + error.location});
     if (!errors.empty())
         return {std::nullopt, std::move(errors)};
-    auto pose = createDefaultLocalPose(hierarchy);
+    auto pose = createDefaultLocalPose(hierarchy, *compatibility.compatibility());
     if (const auto error = composePoseHierarchy(hierarchy, pose))
         return {std::nullopt, {*error}};
     return {std::move(pose), {}};
@@ -134,8 +136,14 @@ evaluateGtsAnimationPose(const GtsAnimationHierarchy& hierarchy, const GtsAnimat
         errors.push_back({"POSE_TIME_INVALID", "Time must be finite and within [0, clip duration].", "timeSeconds"});
     if (!errors.empty())
         return {std::nullopt, std::move(errors)};
+    return GtsAnimationPoseEvaluationResult::sample(hierarchy, clip, timeSeconds);
+}
 
-    auto pose = createDefaultLocalPose(hierarchy);
+GtsAnimationPoseEvaluationResult GtsAnimationPoseEvaluationResult::sample(const GtsAnimationHierarchy& hierarchy,
+                                                                          const GtsAnimationClipAsset& clip,
+                                                                          float                        timeSeconds)
+{
+    auto pose = createDefaultLocalPose(hierarchy, clip.targetHierarchyCompatibility);
     for (size_t i = 0; i < clip.tracks.size(); ++i)
     {
         using namespace gts::animation::detail;

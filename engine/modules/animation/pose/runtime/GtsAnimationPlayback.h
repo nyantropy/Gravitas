@@ -1,10 +1,12 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include "GtsAnimationPose.h"
 
 struct GtsAnimationClipAsset;
+struct GtsAnimationClipValidationResult;
 struct GtsAnimationHierarchy;
 
 struct GtsPlaybackOptions
@@ -32,3 +34,19 @@ void advanceGtsAnimationPlayback(GtsAnimationPlayback&        playback,
                                  const GtsAnimationHierarchy& hierarchy,
                                  const GtsAnimationClipAsset& clip,
                                  double                       deltaSeconds);
+
+// Both definitions must remain alive and unchanged for the lifetime of the binding.
+class GtsAnimationClipBinding
+{
+    public:
+    [[nodiscard]] static std::optional<GtsAnimationClipBinding>
+         bind(std::reference_wrapper<const GtsAnimationHierarchy> hierarchy,
+              std::reference_wrapper<const GtsAnimationClipAsset> clip,
+              GtsAnimationClipValidationResult&                   validation);
+    void advance(GtsAnimationPlayback& playback, double deltaSeconds) const;
+
+    private:
+    GtsAnimationClipBinding(const GtsAnimationHierarchy& hierarchy, const GtsAnimationClipAsset& clip);
+    std::reference_wrapper<const GtsAnimationHierarchy> hierarchy;
+    std::reference_wrapper<const GtsAnimationClipAsset> clip;
+};

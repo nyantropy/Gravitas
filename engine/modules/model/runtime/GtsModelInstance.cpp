@@ -13,6 +13,7 @@
 #include "GtsModelAsset.h"
 #include "GtsModelSkin.h"
 #include "GtsAnimationClipValidation.h"
+#include "GtsAnimationPlayback.h"
 #include "GtsAnimationPoseEvaluation.h"
 #include "GtsSkinPaletteEvaluation.h"
 
@@ -83,7 +84,10 @@ GtsModelInstanceStatus GtsModelInstance::evaluatePalettes(GtsAnimationOccurrence
     for (auto& entry : occurrence.bindingPalettes)
     {
         const auto& binding = resource->skinBindings()[entry.skinBindingIndex].binding;
-        auto        palette = evaluateGtsSkinPalette(occurrence.pose(), binding, occurrence.hierarchy());
+        // Initialization checks each binding against the default pose. Playback samples that same immutable hierarchy.
+        const auto palette = occurrence.clipBinding
+                                 ? evaluateGtsSkinMatrices(occurrence.pose().modelTransforms, binding.joints)
+                                 : evaluateGtsSkinPalette(occurrence.pose(), binding, occurrence.hierarchy());
         if (!palette.succeeded())
         {
             auto result = failure("model.instance.palette",
@@ -219,7 +223,8 @@ bool GtsModelInstance::ownsMaterialSlot(const GtsModelMaterialSlot& slot) const
 
 MaterialInstanceHandle GtsModelInstance::materialFor(uint32_t occurrenceIndex, uint32_t primitiveIndex) const
 {
-    if (!worldMaterialsValid() || occurrenceIndex >= realized->occurrences.size())
+    // Both callers validate the entire material set and its overrides once before walking the primitives.
+    if (occurrenceIndex >= realized->occurrences.size())
         return {};
     const auto geometryIndex = realized->occurrences[occurrenceIndex].geometryIndex;
     if (geometryIndex >= realized->geometry.size())
@@ -294,8 +299,9 @@ GtsModelInstanceStatus GtsModelInstance::play(uint32_t use, GtsModelClipReferenc
     if (occurrences[use].clip == reference && !options.restart && current.looping == options.looping &&
         current.speed == options.speed && current.reverse == options.reverse)
         return {}; // Idempotent gameplay selection.
-    const auto validation = validateGtsAnimationClip(*clip, occurrences[use].hierarchy());
-    if (!validation.isValid())
+    GtsAnimationClipValidationResult validation;
+    const auto binding = GtsAnimationClipBinding::bind(occurrences[use].hierarchy(), *clip, validation);
+    if (!binding)
     {
         auto result = failure("model.instance.clip", "Clip is incompatible with hierarchy occurrence", use);
         for (const auto& error : validation.diagnostics)
@@ -304,7 +310,8 @@ GtsModelInstanceStatus GtsModelInstance::play(uint32_t use, GtsModelClipReferenc
         return result;
     }
     auto next = occurrences[use];
-    next.clip = reference;
+    next.clip              = reference;
+    next.clipBinding       = binding;
     next.state.activeClip  = reference.index();
     next.state.timeSeconds = options.reverse ? clip->durationSeconds : 0;
     next.state.speed       = options.speed;
@@ -312,7 +319,7 @@ GtsModelInstanceStatus GtsModelInstance::play(uint32_t use, GtsModelClipReferenc
     next.state.reverse     = options.reverse;
     try
     {
-        advanceGtsAnimationPlayback(next.state, next.hierarchy(), *clip, 0);
+        next.clipBinding->advance(next.state, 0);
     }
     catch (const std::exception& error)
     {
@@ -333,6 +340,7 @@ GtsModelInstanceStatus GtsModelInstance::stop(uint32_t use)
     if (!pose.succeeded())
         return failure("model.instance.default_pose", pose.diagnostics().front().message, use);
     next.clip.reset();
+    next.clipBinding.reset();
     next.state             = {};
     next.state.pose        = *pose.pose();
     if (auto result = evaluatePalettes(next); !result.succeeded())
@@ -347,7 +355,7 @@ GtsModelInstanceStatus GtsModelInstance::updateAnimations(double deltaSeconds)
         return failure("model.instance.delta", "Animation delta must be finite and nonnegative");
     const auto playing = [](const GtsAnimationOccurrence& occurrence)
     {
-        return occurrence.clip && !occurrence.state.completed && occurrence.state.speed > 0;
+        return occurrence.clipBinding && !occurrence.state.completed && occurrence.state.speed > 0;
     };
     if (deltaSeconds == 0 || std::ranges::none_of(occurrences, playing))
         return {};
@@ -359,8 +367,7 @@ GtsModelInstanceStatus GtsModelInstance::updateAnimations(double deltaSeconds)
             continue; // Default pose and palettes are already initialized.
         try
         {
-            advanceGtsAnimationPlayback(
-                occurrence.state, occurrence.hierarchy(), *resource->clip(*occurrence.clip), deltaSeconds);
+            occurrence.clipBinding->advance(occurrence.state, deltaSeconds);
         }
         catch (const std::exception& error)
         {

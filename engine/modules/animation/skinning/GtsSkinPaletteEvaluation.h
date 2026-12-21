@@ -1,6 +1,7 @@
 #pragma once
 
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -8,6 +9,7 @@
 
 struct GtsAnimationPose;
 struct GtsSkinBinding;
+struct GtsSkinJointBinding;
 struct GtsAnimationHierarchy;
 
 struct GtsSkinPaletteEvaluationError
@@ -27,6 +29,8 @@ class GtsSkinPaletteEvaluationResult
     private:
     friend GtsSkinPaletteEvaluationResult
     evaluateGtsSkinPalette(const GtsAnimationPose&, const GtsSkinBinding&, const GtsAnimationHierarchy&);
+    friend GtsSkinPaletteEvaluationResult evaluateGtsSkinMatrices(std::span<const glm::mat4>,
+                                                                  std::span<const GtsSkinJointBinding>);
     GtsSkinPaletteEvaluationResult(std::optional<GtsSkinPalette>              palette,
                                    std::vector<GtsSkinPaletteEvaluationError> diagnostics);
     std::optional<GtsSkinPalette>              evaluatedPalette;
@@ -36,3 +40,7 @@ class GtsSkinPaletteEvaluationResult
 [[nodiscard]] GtsSkinPaletteEvaluationResult evaluateGtsSkinPalette(const GtsAnimationPose&      pose,
                                                                     const GtsSkinBinding&        binding,
                                                                     const GtsAnimationHierarchy& hierarchy);
+
+// For model-space transforms and joint slots already associated with the same hierarchy.
+[[nodiscard]] GtsSkinPaletteEvaluationResult evaluateGtsSkinMatrices(std::span<const glm::mat4> modelTransforms,
+                                                                     std::span<const GtsSkinJointBinding> joints);

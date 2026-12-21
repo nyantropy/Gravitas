@@ -1006,6 +1006,9 @@ returns a weak reference whose `get()` becomes null after instance destruction;
 its borrowed view and pose remain main-thread observations. Updates preserve
 occurrence addresses and publish staged time/pose/palette changes only after every
 evaluation succeeds.
+`play` validates the selected clip against its hierarchy before binding it.
+Instance creation checks skin bindings against the default pose. Playback reuses
+these associations while sampling fresh poses and computing palettes each update.
 `stop(use)` restores the default pose. The parent instance retains the immutable
 definitions referenced by these views.
 
@@ -1025,12 +1028,30 @@ one-shots clamp to the endpoint for the selected direction. Pose, time and
 completion publish together after evaluation. Invalid inputs or evaluation
 errors throw. Use the instance methods above for resource-scoped playback.
 
+For repeated CPU sampling of immutable definitions, include `GtsAnimationPlayback.h`
+and `GtsAnimationClipValidation.h`. Call
+`GtsAnimationClipBinding::bind(hierarchy, clip, validation)` with lvalues and a
+`GtsAnimationClipValidationResult`. It replaces the validation result and returns
+an empty optional on failure. The binding borrows both definitions. Keep them
+alive at stable addresses and unchanged for the lifetime of every binding copy.
+`binding->advance(playback, deltaSeconds)` uses the same timing, sampling and
+error rules as `advanceGtsAnimationPlayback` and reuses the initial validation.
+The caller still owns playback state and selects the corresponding clip index.
+
 `gravitas_skin_palette` evaluates skin-local matrices as the model-space
 pose matrix multiplied by each slot's authored inverse bind. It validates binding
 and pose contracts first, omits world placement and returns no partial palette.
 Pose/palette results own their values; getters borrow the result. Result operations
 are compiled, and numeric validation shares the existing finite/affine/unit checks
 without changing tolerances or diagnostic order.
+
+`GtsSkinPaletteEvaluation.h` also provides
+`evaluateGtsSkinMatrices(modelTransforms, joints)` for previously matched
+model-space matrices and joint slots. Both spans are borrowed during the call.
+The caller guarantees a common hierarchy and valid affine inputs. Empty joint
+lists, out-of-range indices and nonfinite products return diagnostics without a
+partial palette. Use `evaluateGtsSkinPalette` to validate a pose and binding
+against a hierarchy before using them together.
 
 Transform animation is a separate fixed-step feature. Link its compiled target,
 default-construct `TransformAnimationComponent`, set its public mode/settings values

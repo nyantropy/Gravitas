@@ -30,8 +30,9 @@ class GtsAnimationOccurrence
     uint32_t                     useIndex   = 0;
     const GtsAnimationHierarchy* definition = nullptr; // Borrowed from definitions retained by the parent instance.
     GtsAnimationPlayback         state; // Its pose is initialized even without an active clip; no second pose copy.
-    std::optional<GtsModelClipReference> clip;
-    std::vector<GtsModelBindingPalette>  bindingPalettes;
+    std::optional<GtsModelClipReference>   clip;
+    std::optional<GtsAnimationClipBinding> clipBinding;
+    std::vector<GtsModelBindingPalette>    bindingPalettes;
 };
 
 // Stable identity across updates. Does not keep either the instance or mutable pose alive.

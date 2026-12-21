@@ -23,13 +23,25 @@ GtsSkinPaletteEvaluationResult evaluateGtsSkinPalette(const GtsAnimationPose&   
         errors.push_back({error.code, error.message, error.location});
     if (!errors.empty())
         return {std::nullopt, std::move(errors)};
+    return evaluateGtsSkinMatrices(pose.modelTransforms, binding.joints);
+}
 
+GtsSkinPaletteEvaluationResult evaluateGtsSkinMatrices(std::span<const glm::mat4>           modelTransforms,
+                                                       std::span<const GtsSkinJointBinding> joints)
+{
+    if (joints.empty())
+        return {std::nullopt, {{"SKIN_JOINTS_EMPTY", "A binding requires at least one local joint slot.", "joints"}}};
     GtsSkinPalette palette;
-    palette.matrices.reserve(binding.joints.size());
-    for (size_t slot = 0; slot < binding.joints.size(); ++slot)
+    palette.matrices.reserve(joints.size());
+    for (size_t slot = 0; slot < joints.size(); ++slot)
     {
-        const auto&     joint  = binding.joints[slot];
-        const glm::mat4 matrix = pose.modelTransforms[joint.nodeIndex] * joint.inverseBindMatrix;
+        const auto& joint = joints[slot];
+        if (joint.nodeIndex >= modelTransforms.size())
+            return {std::nullopt,
+                    {{"SKIN_NODE_OUT_OF_RANGE",
+                      "Local slot mapping does not reference a supplied transform.",
+                      "joints[" + std::to_string(slot) + "].nodeIndex"}}};
+        const glm::mat4 matrix = modelTransforms[joint.nodeIndex] * joint.inverseBindMatrix;
         if (!hasFiniteElements(matrix))
             return {std::nullopt,
                     {{"SKIN_PALETTE_NONFINITE",
