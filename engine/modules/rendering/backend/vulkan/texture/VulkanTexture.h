@@ -1,26 +1,30 @@
 #pragma once
 
 #include <cstdint>
-#include <span>
 #include <string>
 #include <vulkan/vulkan.h>
 #include "AssetTypes.h"
 #include "TextureColorSpace.h"
 
+class VulkanTextureUpload;
 class VulkanBackendContext;
 
 // Owns a sampled image. Its borrowed backend and submitted GPU uses must outlive it.
+// The texture manager also keeps the upload service alive through image destruction.
 class VulkanTexture
 {
     public:
     // nearestFilter = true: NEAREST mag/min, no anisotropy, no mip blending.
     // Use for pixel-art / bitmap-font atlases that must not be blurred.
     VulkanTexture(VulkanBackendContext& backendContext,
+                  VulkanTextureUpload&  upload,
                   const std::string&    path,
                   bool                  nearestFilter = false,
                   bool                  clampToEdge   = false,
                   TextureColorSpace     colorSpace    = TextureColorSpace::SRgb);
-    VulkanTexture(VulkanBackendContext& backendContext, const gts::rendering::TextureAssetData& asset);
+    VulkanTexture(VulkanBackendContext&                   backendContext,
+                  VulkanTextureUpload&                    upload,
+                  const gts::rendering::TextureAssetData& asset);
     ~VulkanTexture();
     VulkanTexture(const VulkanTexture&)            = delete;
     VulkanTexture& operator=(const VulkanTexture&) = delete;
@@ -30,8 +34,8 @@ class VulkanTexture
     int            getHeight() const;
 
     private:
-    struct MipUpload;
-    void                  uploadTextureImage(std::span<const MipUpload> mips);
+    VulkanTextureUpload&  upload;
+    void                  createTextureImage();
     void                  createTextureImageView();
     void                  createTextureSampler(const gts::rendering::TextureSamplerDesc& samplerDesc);
     void                  releaseResources();

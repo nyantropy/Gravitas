@@ -84,11 +84,9 @@ class ECSWorld
 
     struct ComponentTypeOps
     {
-        std::type_index                                       type = typeid(void);
-        std::function<std::unique_ptr<IArchetypeColumn>()>    createColumn;
-        std::function<void(Archetype&, const void*)>          appendValue;
-        std::function<void(Archetype&, uint32_t, Archetype&)> copyValue;
-        std::function<void*(Archetype&, uint32_t)>            getPtr;
+        std::type_index                                    type = typeid(void);
+        std::function<std::unique_ptr<IArchetypeColumn>()> createColumn;
+        void (*appendValue)(IArchetypeColumn&, const void*) = nullptr;
     };
 
     struct TeardownCallbacks
@@ -209,8 +207,8 @@ class ECSWorld
     template <typename Component> static Component* nonstructuralColumnData(Archetype& archetype)
     {
         using StoredComponent = std::remove_const_t<Component>;
-        auto& column          = static_cast<ArchetypeColumn<StoredComponent>&>(
-            *archetype.columns.at(std::type_index(typeid(StoredComponent))));
+        auto& column =
+            static_cast<ArchetypeColumn<StoredComponent>&>(*archetype.columns[componentBitIndex<StoredComponent>()]);
         return &column.get(0);
     }
 
@@ -233,11 +231,7 @@ class ECSWorld
             return nullptr;
 
         Archetype& archetype = archetypes[location.archetypeIndex];
-        const auto it        = archetype.columns.find(std::type_index(typeid(Component)));
-        if (it == archetype.columns.end())
-            return nullptr;
-
-        return static_cast<Component*>(it->second->rawPtr(location.rowIndex));
+        return static_cast<Component*>(archetype.columns[componentBitIndex<Component>()]->rawPtr(location.rowIndex));
     }
 
     template <typename Component> const Component* tryGetComponentPtr(Entity entity) const
@@ -253,11 +247,8 @@ class ECSWorld
             return nullptr;
 
         const Archetype& archetype = archetypes[location.archetypeIndex];
-        const auto       it        = archetype.columns.find(std::type_index(typeid(Component)));
-        if (it == archetype.columns.end())
-            return nullptr;
-
-        return static_cast<const Component*>(it->second->rawPtr(location.rowIndex));
+        return static_cast<const Component*>(
+            archetype.columns[componentBitIndex<Component>()]->rawPtr(location.rowIndex));
     }
 
     void invokeAddCallback(const std::type_index& type, Entity entity, void* componentData);
@@ -279,25 +270,9 @@ class ECSWorld
             {
                 return std::make_unique<ArchetypeColumn<Component>>();
             };
-            operations.appendValue = [](Archetype& archetype, const void* componentData)
+            operations.appendValue = [](IArchetypeColumn& destination, const void* value)
             {
-                auto& column =
-                    static_cast<ArchetypeColumn<Component>&>(*archetype.columns.at(std::type_index(typeid(Component))));
-                column.append(*static_cast<const Component*>(componentData));
-            };
-            operations.copyValue = [](Archetype& source, uint32_t sourceRow, Archetype& destination)
-            {
-                const auto& sourceColumn = static_cast<const ArchetypeColumn<Component>&>(
-                    *source.columns.at(std::type_index(typeid(Component))));
-                auto& destinationColumn = static_cast<ArchetypeColumn<Component>&>(
-                    *destination.columns.at(std::type_index(typeid(Component))));
-                destinationColumn.append(sourceColumn.get(sourceRow));
-            };
-            operations.getPtr = [](Archetype& archetype, uint32_t rowIndex) -> void*
-            {
-                auto& column =
-                    static_cast<ArchetypeColumn<Component>&>(*archetype.columns.at(std::type_index(typeid(Component))));
-                return &column.get(rowIndex);
+                static_cast<ArchetypeColumn<Component>&>(destination).append(*static_cast<const Component*>(value));
             };
             registry[index] = std::move(operations);
             return index;
@@ -356,9 +331,19 @@ class ECSWorld
     {
         requireStructuralMutationAllowed();
         ensureEntityLocationCapacity(entity.id);
-        entityLocations[entity.id].signature.set(componentBitIndex<Component>());
-        refreshEntityArchetype(entity, std::type_index(typeid(Component)), &component);
-        invokeAddCallback(std::type_index(typeid(Component)), entity, tryGetComponentPtr<Component>(entity));
+        const auto type = std::type_index(typeid(Component));
+        const auto bit  = componentBitIndex<Component>();
+        if (entityLocations[entity.id].signature.test(bit))
+        {
+            // Replacement keeps the same archetype and row, even when the source aliases this component.
+            getComponent<Component>(entity) = Component(component);
+        }
+        else
+        {
+            entityLocations[entity.id].signature.set(bit);
+            refreshEntityArchetype(entity, type, &component);
+        }
+        invokeAddCallback(type, entity, tryGetComponentPtr<Component>(entity));
     }
 
     template <typename Component> bool hasComponent(Entity entity) const

@@ -3,8 +3,6 @@
 #include <cstdint>
 #include <limits>
 #include <memory>
-#include <typeindex>
-#include <unordered_map>
 #include <vector>
 
 #include "ArchetypeColumn.h"
@@ -13,9 +11,10 @@
 
 struct Archetype
 {
-    ComponentSignature                                                     signature{};
-    std::vector<Entity>                                                    entities;
-    std::unordered_map<std::type_index, std::unique_ptr<IArchetypeColumn>> columns;
+    ComponentSignature  signature{};
+    std::vector<Entity> entities;
+    // The signature bit is also the column index. Only populated bits own storage.
+    std::vector<std::unique_ptr<IArchetypeColumn>> columns;
 };
 
 struct EntityLocation

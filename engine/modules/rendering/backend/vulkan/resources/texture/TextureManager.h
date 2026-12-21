@@ -11,6 +11,7 @@
 #include "MaterialTypes.h"
 #include "ResourceTypes.h"
 #include "TextureColorSpace.h"
+#include "VulkanTextureUpload.h"
 
 class VulkanBackendContext;
 class DescriptorSetManager;
@@ -24,6 +25,7 @@ class TextureManager
     private:
     VulkanBackendContext&                                                 backendContext;
     DescriptorSetManager&                                                 descriptorSetManager;
+    VulkanTextureUpload                                                   upload;
     std::unordered_map<std::string, texture_id_type>                      pathToID;
     std::unordered_map<texture_id_type, std::unique_ptr<TextureResource>> idToTexture;
     std::unordered_map<std::string, std::vector<VkDescriptorSet>>         materialTextureSets;
@@ -35,6 +37,7 @@ class TextureManager
     TextureManager(VulkanBackendContext& backendContext, DescriptorSetManager& descriptorSetManager);
 
     ~TextureManager();
+    void              releaseCompletedUpload();
     TextureDimensions getTextureDimensions(texture_id_type id) const;
 
     // Loads a texture if not already loaded; returns its unique ID.

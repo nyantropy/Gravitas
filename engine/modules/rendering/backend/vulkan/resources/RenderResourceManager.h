@@ -65,7 +65,7 @@ class RenderResourceManager : public IResourceProvider
 
     void releaseProceduralMesh(mesh_id_type id) override;
 
-    void beginMeshFrame(uint32_t frame);
+    void beginFrame(uint32_t frame);
 
     void beginProceduralMeshUpdateBatch(uint32_t meshCount) override;
 

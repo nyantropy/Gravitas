@@ -13,8 +13,13 @@
 #include "VulkanTexture.h"
 
 TextureManager::TextureManager(VulkanBackendContext& backendContext, DescriptorSetManager& descriptorSetManager)
-    : backendContext(backendContext), descriptorSetManager(descriptorSetManager)
+    : backendContext(backendContext), descriptorSetManager(descriptorSetManager), upload(backendContext)
 {
+}
+
+void TextureManager::releaseCompletedUpload()
+{
+    upload.releaseIfComplete();
 }
 
 texture_id_type
@@ -89,14 +94,14 @@ TextureManager::loadTexture(const std::string& path, bool nearestFilter, bool cl
 
         if (textureAsset.colorSpace != colorSpace)
             throw std::runtime_error("Cooked texture color space does not match material role: " + loadPath.string());
-        resource->texture = std::make_unique<VulkanTexture>(backendContext, textureAsset);
+        resource->texture = std::make_unique<VulkanTexture>(backendContext, upload, textureAsset);
 
         resource->colorSpace = textureAsset.colorSpace;
     }
     else
     {
         resource->texture = std::make_unique<VulkanTexture>(
-            backendContext, loadPath.generic_string(), nearestFilter, clampToEdge, colorSpace);
+            backendContext, upload, loadPath.generic_string(), nearestFilter, clampToEdge, colorSpace);
 
         resource->colorSpace = colorSpace;
     }
@@ -116,20 +121,20 @@ texture_id_type TextureManager::loadMemoryTexture(std::shared_ptr<const GtsDecod
     if (auto it = memoryTextures.find(key); it != memoryTextures.end())
         return it->second;
     // Reuse the existing CPU texture upload description, without serialization or temporary files.
-    gts::rendering::TextureAssetData upload;
-    upload.width      = image->width;
-    upload.height     = image->height;
-    upload.mipCount   = 1;
-    upload.colorSpace = colorSpace;
-    upload.format     = colorSpace == TextureColorSpace::SRgb ? gts::rendering::TextureAssetFormat::RGBA8_SRgb
-                                                              : gts::rendering::TextureAssetFormat::RGBA8_UNorm;
-    upload.mips.push_back({image->width,
-                           image->height,
-                           image->width * 4,
-                           static_cast<uint32_t>(image->rgba8Pixels.size()),
-                           image->rgba8Pixels});
+    gts::rendering::TextureAssetData asset;
+    asset.width      = image->width;
+    asset.height     = image->height;
+    asset.mipCount   = 1;
+    asset.colorSpace = colorSpace;
+    asset.format     = colorSpace == TextureColorSpace::SRgb ? gts::rendering::TextureAssetFormat::RGBA8_SRgb
+                                                             : gts::rendering::TextureAssetFormat::RGBA8_UNorm;
+    asset.mips.push_back({image->width,
+                          image->height,
+                          image->width * 4,
+                          static_cast<uint32_t>(image->rgba8Pixels.size()),
+                          image->rgba8Pixels});
     auto resource        = std::make_unique<TextureResource>();
-    resource->texture    = std::make_unique<VulkanTexture>(backendContext, upload);
+    resource->texture    = std::make_unique<VulkanTexture>(backendContext, upload, asset);
     resource->colorSpace = colorSpace;
     const auto id        = registerTexture(std::move(resource));
     memoryTextures.emplace(key, id);

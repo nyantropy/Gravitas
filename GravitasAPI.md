@@ -367,11 +367,12 @@ Sampling a position outside the float range throws `std::overflow_error`.
 
 [ECSWorld](engine/core/ecs/world/ECSWorld.h) creates/destroys entities, stores
 components/singletons, registers systems and dispatches typed events. Add/check
-components with `addComponent`, `hasComponent` and `getComponent`. References can
-be invalidated by structural changes/archetype relocation: reacquire rather than
-holding them across mutations. Use `world.commands()` for deferred structural edits
-when iterating. `forEachNonstructural` explicitly rejects immediate structural
-mutation; its row references must not escape the call.
+components with `addComponent`, `hasComponent` and `getComponent`. Adding a component
+the entity already owns replaces its value in place and invokes the add callback
+once without invoking the removal callback. Structural changes can invalidate
+component references. Reacquire them after mutations. Use `world.commands()`
+for deferred structural edits when iterating. `forEachNonstructural` rejects
+immediate structural mutation. Its row references must not escape the call.
 
 Core ECS, scene, context, system and event headers use `.h` names and link through
 `gravitas_core`; ordinary implementations live in paired `.cpp` files and template
@@ -704,9 +705,9 @@ are published after successful creation/binding/mapping. Dynamic growth waits fo
 the device, allocates before replacing the old buffer and avoids size-doubling
 overflow; both allocations can coexist temporarily. Device teardown reports wait
 failures without throwing from its destructor. No device-loss recovery is promised.
-GPU/queue selection, presentation fallback, transfer waits and image barriers retain
-their existing successful-path policies. Windowed output still depends on a valid
-GLFW surface; headless startup omits surface and presentation requirements.
+GPU/queue selection and presentation fallback retain their existing policies.
+Windowed output still depends on a valid GLFW surface. Headless startup omits
+surface and presentation requirements.
 
 Vulkan resource managers and texture uploads use paired `.h`/`.cpp` files in the
 private backend. Resource queries expose const mesh, texture and
@@ -717,8 +718,13 @@ SSBO sets remain pool-owned. Descriptor layouts retain sets 0–3, their binding
 counts, shader stages and fixed pool capacities. Layout/pool setup and buffer/image
 descriptor allocation share private implementations.
 
-Source and cooked textures share staging/upload code. Equivalent relative and
-absolute paths resolve to one file identity after cooked asset selection. Sampler
+Source, cooked and in-memory textures share a graphics-queue upload path.
+Each upload records both image transitions and all mip copies in one submission.
+Later draws on that queue can sample the image without waiting on the CPU.
+The next upload waits for the transfer fence before reusing staging memory.
+Frame processing releases idle staging memory once the last transfer completes.
+File reads and decoding remain synchronous. Equivalent relative and absolute
+paths resolve to one file identity after cooked asset selection. Sampler
 and color-space rules and grayscale pixel-font alpha conversion still apply. Direct texture uploads
 reject invalid dimensions, mip counts and tightly packed RGBA8 payloads. Staging,
 camera/object buffer setup and sampled-image construction clean up completed

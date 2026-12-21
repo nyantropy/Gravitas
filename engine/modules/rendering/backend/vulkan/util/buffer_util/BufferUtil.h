@@ -53,10 +53,16 @@ class BufferUtil
                                       VkBuffer      dstBuffer,
                                       VkDeviceSize  size);
     static VkCommandBuffer beginSingleTimeCommands(VkDevice device, VkCommandPool commandPool);
-    static void            endSingleTimeCommands(VkDevice        device,
-                                                 VkQueue         graphicsQueue,
-                                                 VkCommandPool   commandPool,
-                                                 VkCommandBuffer commandBuffer);
+    // On success the caller frees the command buffer after the supplied fence signals.
+    static void submitSingleTimeCommands(VkDevice        device,
+                                         VkQueue         graphicsQueue,
+                                         VkCommandPool   commandPool,
+                                         VkCommandBuffer commandBuffer,
+                                         VkFence         fence);
+    static void endSingleTimeCommands(VkDevice        device,
+                                      VkQueue         graphicsQueue,
+                                      VkCommandPool   commandPool,
+                                      VkCommandBuffer commandBuffer);
 
     static void createDataBuffer(VkDevice                   device,
                                  VkPhysicalDevice           physicalDevice,

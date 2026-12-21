@@ -176,8 +176,11 @@ void ECSWorld::detachEntityFromArchetype(Entity entity, const EntityLocation& lo
         entityLocations[movedEntity.id].rowIndex = removedRow;
     }
 
-    for (auto& [_, column] : archetype.columns)
-        column->swapRemove(removedRow);
+    forEachComponentBit(archetype.signature,
+                        [&](uint32_t bit)
+                        {
+                            archetype.columns[bit]->swapRemove(removedRow);
+                        });
     archetype.entities.pop_back();
 }
 
@@ -215,11 +218,12 @@ void ECSWorld::moveEntityToArchetype(Entity             entity,
         archetypeIndex = static_cast<uint32_t>(archetypes.size());
         Archetype createdArchetype;
         createdArchetype.signature = signature;
+        createdArchetype.columns.resize(componentOpsRegistry().size());
         forEachComponentBit(signature,
                             [&](uint32_t bit)
                             {
-                                const auto& operations = componentOpsForBit(bit);
-                                createdArchetype.columns.emplace(operations.type, operations.createColumn());
+                                const auto& operations        = componentOpsForBit(bit);
+                                createdArchetype.columns[bit] = operations.createColumn();
                             });
         archetypes.push_back(std::move(createdArchetype));
         archetypeIndexBySignature.emplace(signature, archetypeIndex);
@@ -234,7 +238,7 @@ void ECSWorld::moveEntityToArchetype(Entity             entity,
                             const auto& ops = componentOpsForBit(bit);
                             if (ops.type == modifiedType && addedComponentData != nullptr)
                             {
-                                ops.appendValue(archetype, addedComponentData);
+                                ops.appendValue(*archetype.columns[bit], addedComponentData);
                                 return;
                             }
 
@@ -243,7 +247,7 @@ void ECSWorld::moveEntityToArchetype(Entity             entity,
                             Archetype& sourceArchetype = archetypes[sourceArchetypeIndex];
                             assert(sourceArchetype.signature.test(bit) &&
                                    "Source archetype missing migrated component");
-                            ops.copyValue(sourceArchetype, sourceRow, archetype);
+                            ops.appendValue(*archetype.columns[bit], sourceArchetype.columns[bit]->rawPtr(sourceRow));
                         });
 
     if (previousLocation.isAssigned())
@@ -296,14 +300,14 @@ void ECSWorld::destroyEntity(Entity e)
     if (!location.isAssigned())
         return;
 
-    Archetype&               archetype = archetypes[location.archetypeIndex];
     const ComponentSignature signature = location.signature;
 
     forEachComponentBit(signature,
                         [&](uint32_t bit)
                         {
-                            const auto& ops = componentOpsForBit(bit);
-                            invokeRemoveCallback(ops.type, e, ops.getPtr(archetype, location.rowIndex));
+                            const auto& ops    = componentOpsForBit(bit);
+                            auto&       column = archetypes[location.archetypeIndex].columns[bit];
+                            invokeRemoveCallback(ops.type, e, column->rawPtr(location.rowIndex));
                         });
 
     if (e.id < entityLocations.size())

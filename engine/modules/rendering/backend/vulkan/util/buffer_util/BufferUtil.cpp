@@ -214,10 +214,8 @@ VkCommandBuffer BufferUtil::beginSingleTimeCommands(VkDevice device, VkCommandPo
     return commandBuffer;
 }
 
-void BufferUtil::endSingleTimeCommands(VkDevice        device,
-                                       VkQueue         graphicsQueue,
-                                       VkCommandPool   commandPool,
-                                       VkCommandBuffer commandBuffer)
+void BufferUtil::submitSingleTimeCommands(
+    VkDevice device, VkQueue graphicsQueue, VkCommandPool commandPool, VkCommandBuffer commandBuffer, VkFence fence)
 {
     VkResult result = vkEndCommandBuffer(commandBuffer);
     if (result != VK_SUCCESS)
@@ -229,12 +227,20 @@ void BufferUtil::endSingleTimeCommands(VkDevice        device,
     submit.sType              = VK_STRUCTURE_TYPE_SUBMIT_INFO;
     submit.commandBufferCount = 1;
     submit.pCommandBuffers    = &commandBuffer;
-    result                    = vkQueueSubmit(graphicsQueue, 1, &submit, VK_NULL_HANDLE);
+    result                    = vkQueueSubmit(graphicsQueue, 1, &submit, fence);
     if (result != VK_SUCCESS)
     {
         vkFreeCommandBuffers(device, commandPool, 1, &commandBuffer);
         requireVulkanSuccess(result, "failed to submit transfer commands");
     }
+}
+
+void BufferUtil::endSingleTimeCommands(VkDevice        device,
+                                       VkQueue         graphicsQueue,
+                                       VkCommandPool   commandPool,
+                                       VkCommandBuffer commandBuffer)
+{
+    submitSingleTimeCommands(device, graphicsQueue, commandPool, commandBuffer, VK_NULL_HANDLE);
     requireVulkanSuccess(vkQueueWaitIdle(graphicsQueue), "failed to wait for transfer commands");
     vkFreeCommandBuffers(device, commandPool, 1, &commandBuffer);
 }
