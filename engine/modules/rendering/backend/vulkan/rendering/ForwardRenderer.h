@@ -39,6 +39,7 @@ class ForwardRenderer
     RendererConfig config;
     // Frame-level resources shared across all stages.
     std::unique_ptr<Attachment>             sceneColorAttachment;
+    std::unique_ptr<Attachment>             bloomAttachment;
     std::unique_ptr<Attachment>             depthAttachment;
     std::unique_ptr<Attachment>             editorPreviewColorAttachment;
     std::unique_ptr<Attachment>             editorPreviewDepthAttachment;

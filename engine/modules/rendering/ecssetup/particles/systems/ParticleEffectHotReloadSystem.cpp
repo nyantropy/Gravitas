@@ -70,6 +70,7 @@ void ParticleEffectHotReloadSystem::applyEffect(ParticleEmitterComponent& target
     const std::string effectPath      = target.effectPath;
     const std::string effectEmitterId = target.effectEmitterId;
     const uint32_t    randomSeed      = target.randomSeed;
+    const float       emissionStrength = target.emissionStrength;
 
     const ParticleEffectEmitter* selected = gts::particles::selectParticleEffectEmitter(asset, effectEmitterId);
     if (selected == nullptr)
@@ -79,5 +80,6 @@ void ParticleEffectHotReloadSystem::applyEffect(ParticleEmitterComponent& target
     target.effectPath       = effectPath;
     target.effectEmitterId  = effectEmitterId.empty() ? selected->stableId : effectEmitterId;
     target.randomSeed       = randomSeed;
+    target.emissionStrength = emissionStrength;
     target.reloadFromEffect = true;
 }

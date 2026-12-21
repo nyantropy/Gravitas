@@ -24,6 +24,7 @@ struct CameraUBO
     alignas(16) glm::vec4 spotOuterCone[gts::rendering::MaxSpotLights];
     alignas(16) glm::vec4 skyColor;
     alignas(16) glm::vec4 groundColor;
+    alignas(16) glm::vec4 fogColorDensity;
     alignas(16) glm::vec4 pointFalloff[(gts::rendering::MaxPointLights + 3) / 4];
 };
 

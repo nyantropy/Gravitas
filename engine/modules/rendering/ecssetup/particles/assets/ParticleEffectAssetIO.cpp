@@ -983,6 +983,7 @@ namespace gts::particles
         loaded.effectPath               = path;
         loaded.effectEmitterId          = selected->stableId;
         loaded.randomSeed               = randomSeed;
+        loaded.emissionStrength         = emitter.emissionStrength;
         loaded.reloadFromEffect         = true;
         emitter                         = loaded;
         return true;

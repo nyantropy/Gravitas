@@ -105,6 +105,9 @@ namespace gts::rendering
             frame.skyColor    = sanitizeLightColor(scene.skyColor);
             frame.groundColor = sanitizeLightColor(scene.groundColor);
             frame.exposureEV  = std::isfinite(scene.exposureEV) ? std::clamp(scene.exposureEV, -10.0f, 10.0f) : 0.0f;
+            frame.fogColor      = sanitizeLightColor(scene.fogColor);
+            frame.fogDensity    = sanitizeLightIntensity(scene.fogDensity);
+            frame.bloomStrength = sanitizeLightIntensity(scene.bloomStrength);
         }
 
         for (Entity entity : world.getAllEntitiesWith<DirectionalLightComponent>())

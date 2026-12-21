@@ -1,4 +1,5 @@
 #include "SceneOutputStage.h"
+#include "Attachment.h"
 #include "RenderCommand.h"
 #include "VulkanResult.h"
 #include <algorithm>
@@ -21,21 +22,19 @@
 #include "DescriptorSetManager.h"
 #include "VulkanBackendContext.h"
 
-SceneOutputStage::SceneOutputStage(VulkanBackendContext& backendContext,
-                                   DescriptorSetManager& descriptorSetManager,
-                                   VkImageView           sourceImageView,
-                                   VkExtent2D            sourceExtent,
-                                   VkFormat              outputFormat,
-                                   GtsResourceHandle     sourceHandle,
-                                   GtsResourceHandle     outputHandle,
-                                   VkImageLayout         outputFinalLayout,
-                                   const bool            toneMap)
-    : GtsRenderStage("SceneOutputStage"), backendContext(backendContext), descriptorSetManager(descriptorSetManager),
-      sourceExtent(sourceExtent), sourceHandle(sourceHandle), outputHandle(outputHandle),
-      outputFinalLayout(outputFinalLayout), toneMap(toneMap)
+SceneOutputStage::SceneOutputStage(VulkanBackendContext&      backendContext,
+                                   DescriptorSetManager&      descriptorSetManager,
+                                   const Image                scene,
+                                   const Target               target,
+                                   const std::optional<Image> bloom)
+    : GtsRenderStage(target.bloomTarget ? "BloomPrefilterStage" : "SceneOutputStage"), backendContext(backendContext),
+      descriptorSetManager(descriptorSetManager), sourceExtent(scene.attachment.extent()), sourceHandle(scene.handle),
+      outputHandle(target.handle), outputFinalLayout(target.finalLayout),
+      outputExtent(target.bloomTarget ? target.bloomTarget->extent() : backendContext.frameOutputExtent()),
+      bloomHandle(bloom ? bloom->handle : GTS_INVALID_RESOURCE), bloomPrefilter(target.bloomTarget != nullptr)
 {
     VulkanRenderPassConfig rpConfig;
-    rpConfig.colorFormat        = outputFormat;
+    rpConfig.colorFormat        = target.format;
     rpConfig.colorLoadOp        = VK_ATTACHMENT_LOAD_OP_CLEAR;
     rpConfig.colorInitialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
     rpConfig.colorFinalLayout   = outputFinalLayout;
@@ -43,8 +42,9 @@ SceneOutputStage::SceneOutputStage(VulkanBackendContext& backendContext,
     renderPass                  = std::make_unique<VulkanRenderPass>(backendContext, rpConfig);
 
     VulkanPipelineConfig pConfig;
-    pConfig.vertexShaderPath     = GraphicsConstants::UPSCALE_V_SHADER_PATH;
-    pConfig.fragmentShaderPath   = GraphicsConstants::UPSCALE_F_SHADER_PATH;
+    pConfig.vertexShaderPath = GraphicsConstants::UPSCALE_V_SHADER_PATH;
+    pConfig.fragmentShaderPath =
+        bloomPrefilter ? GraphicsConstants::BLOOM_F_SHADER_PATH : GraphicsConstants::UPSCALE_F_SHADER_PATH;
     pConfig.vkRenderPass         = renderPass->getRenderPass();
     pConfig.vertexBindings       = {};
     pConfig.vertexAttributes     = {};
@@ -60,12 +60,20 @@ SceneOutputStage::SceneOutputStage(VulkanBackendContext& backendContext,
     FramebufferManagerConfig fbConfig;
     fbConfig.vkRenderpass       = renderPass->getRenderPass();
     fbConfig.hasDepthAttachment = false;
-    framebuffers                = std::make_unique<FramebufferManager>(backendContext, fbConfig);
+    if (target.bloomTarget)
+    {
+        fbConfig.colorImageViews  = {target.bloomTarget->getImageView()};
+        fbConfig.width            = outputExtent.width;
+        fbConfig.height           = outputExtent.height;
+        fbConfig.framebufferCount = 1;
+    }
+    framebuffers = std::make_unique<FramebufferManager>(backendContext, fbConfig);
 
     VkSamplerCreateInfo samplerInfo{};
     samplerInfo.sType                   = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
-    samplerInfo.magFilter               = VK_FILTER_NEAREST;
-    samplerInfo.minFilter               = VK_FILTER_NEAREST;
+    const auto filter                   = bloomPrefilter || bloom ? VK_FILTER_LINEAR : VK_FILTER_NEAREST;
+    samplerInfo.magFilter               = filter;
+    samplerInfo.minFilter               = filter;
     samplerInfo.addressModeU            = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
     samplerInfo.addressModeV            = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
     samplerInfo.addressModeW            = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
@@ -84,8 +92,14 @@ SceneOutputStage::SceneOutputStage(VulkanBackendContext& backendContext,
 
     try
     {
-        sourceDescriptorSets = descriptorSetManager.allocateForSampledImage(
-            sourceImageView, sourceSampler, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+        // The output shader declares both bindings even when the bloom branch is disabled.
+        const auto       sceneView = scene.attachment.getImageView();
+        const std::array images{
+            VkDescriptorImageInfo{sourceSampler, sceneView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
+            VkDescriptorImageInfo{sourceSampler,
+                                  bloom ? bloom->attachment.getImageView() : sceneView,
+                                  VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}};
+        sourceDescriptorSets = descriptorSetManager.allocateForSampledImages(images);
     }
     catch (...)
     {
@@ -101,12 +115,15 @@ SceneOutputStage::~SceneOutputStage()
 
 void SceneOutputStage::declareResources(GtsFrameGraph& graph)
 {
-
-    graph.declareRead(*this,
-                      sourceHandle,
-                      VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
-                      VK_ACCESS_SHADER_READ_BIT,
-                      VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    for (const auto input : {sourceHandle, bloomHandle})
+    {
+        if (input != GTS_INVALID_RESOURCE)
+            graph.declareRead(*this,
+                              input,
+                              VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+                              VK_ACCESS_SHADER_READ_BIT,
+                              VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    }
 
     graph.declareWrite(*this,
                        outputHandle,
@@ -123,17 +140,18 @@ void SceneOutputStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint32_
     VkRenderPassBeginInfo rpInfo{};
     rpInfo.sType             = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
     rpInfo.renderPass        = renderPass->getRenderPass();
-    rpInfo.framebuffer       = framebuffers->getFramebuffers()[imageIndex];
+    rpInfo.framebuffer       = framebuffers->getFramebuffers()[bloomPrefilter ? 0 : imageIndex];
     rpInfo.renderArea.offset = {0, 0};
-    rpInfo.renderArea.extent = backendContext.frameOutputExtent();
+    rpInfo.renderArea.extent = outputExtent;
     rpInfo.clearValueCount   = static_cast<uint32_t>(clearValues.size());
     rpInfo.pClearValues      = clearValues.data();
     vkCmdBeginRenderPass(cmd, &rpInfo, VK_SUBPASS_CONTENTS_INLINE);
 
     const RenderViewportFrame& viewportFrame = graph.getData<RenderViewportFrame>();
-    const VkExtent2D           outputExtent  = backendContext.frameOutputExtent();
     VkRect2D                   targetRect{};
-    if (viewportFrame.constrained)
+    if (bloomPrefilter)
+        targetRect = {{0, 0}, outputExtent};
+    else if (viewportFrame.constrained)
     {
         const auto rect = viewportFrame.outputViewport.clampedTo(static_cast<int>(outputExtent.width),
                                                                  static_cast<int>(outputExtent.height));
@@ -195,11 +213,15 @@ void SceneOutputStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint32_
                                            static_cast<float>(sourceRect.width) / static_cast<float>(sourceWidth),
                                            static_cast<float>(sourceRect.height) / static_cast<float>(sourceHeight)};
 
-    if (toneMap)
+    if (bloomPrefilter || bloomHandle != GTS_INVALID_RESOURCE)
     {
         const auto& views = graph.getData<std::vector<CameraUploadCommand>>();
         if (!views.empty())
-            pushConstants.exposure = std::exp2(views.front().lighting.exposureEV);
+        {
+            const auto& lighting        = views.front().lighting;
+            pushConstants.exposure      = std::exp2(lighting.exposureEV);
+            pushConstants.bloomStrength = lighting.bloomStrength;
+        }
     }
 
     vkCmdPushConstants(cmd,
@@ -208,7 +230,8 @@ void SceneOutputStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint32_
                        0,
                        sizeof(SceneOutputPushConstants),
                        &pushConstants);
-    vkCmdDraw(cmd, 3, 1, 0, 0);
+    if (!bloomPrefilter || pushConstants.bloomStrength > 0.0f)
+        vkCmdDraw(cmd, 3, 1, 0, 0);
 
     vkCmdEndRenderPass(cmd);
 }

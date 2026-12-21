@@ -1,12 +1,13 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 #include <vector>
 #include <vulkan/vulkan.h>
 #include "GtsRenderStage.h"
 #include "GtsFrameGraphResource.h"
-#include "RenderViewport.h"
 
+class Attachment;
 class VulkanRenderPass;
 class VulkanPipeline;
 class FramebufferManager;
@@ -16,15 +17,25 @@ class DescriptorSetManager;
 class SceneOutputStage : public GtsRenderStage
 {
     public:
+    struct Image
+    {
+        const Attachment& attachment;
+        GtsResourceHandle handle;
+    };
+
+    struct Target
+    {
+        VkFormat          format;
+        GtsResourceHandle handle;
+        VkImageLayout     finalLayout;
+        const Attachment* bloomTarget = nullptr;
+    };
+
     SceneOutputStage(VulkanBackendContext& backendContext,
                      DescriptorSetManager& descriptorSetManager,
-                     VkImageView           sourceImageView,
-                     VkExtent2D            sourceExtent,
-                     VkFormat              outputFormat,
-                     GtsResourceHandle     sourceHandle,
-                     GtsResourceHandle     outputHandle,
-                     VkImageLayout         outputFinalLayout,
-                     bool                  toneMap);
+                     Image                 scene,
+                     Target                target,
+                     std::optional<Image>  bloom = std::nullopt);
 
     ~SceneOutputStage() override;
 
@@ -35,11 +46,12 @@ class SceneOutputStage : public GtsRenderStage
     private:
     struct SceneOutputPushConstants
     {
-        float sourceX      = 0.0f;
-        float sourceY      = 0.0f;
-        float sourceWidth  = 1.0f;
-        float sourceHeight = 1.0f;
-        float exposure     = 0.0f;
+        float sourceX       = 0.0f;
+        float sourceY       = 0.0f;
+        float sourceWidth   = 1.0f;
+        float sourceHeight  = 1.0f;
+        float exposure      = 0.0f;
+        float bloomStrength = 0.0f;
     };
 
     std::unique_ptr<VulkanRenderPass>   renderPass;
@@ -54,7 +66,9 @@ class SceneOutputStage : public GtsRenderStage
     GtsResourceHandle                   outputHandle;
     VkImageLayout                       outputFinalLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
 
-    const bool toneMap;
+    VkExtent2D        outputExtent;
+    GtsResourceHandle bloomHandle;
+    bool              bloomPrefilter;
 
     void releaseResources();
 };

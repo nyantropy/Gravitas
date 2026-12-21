@@ -19,6 +19,7 @@ CameraUBO makeCameraUbo(const glm::mat4&                         view,
                                  lighting.ambientIntensity};
     ubo.skyColor              = {lighting.skyColor, 0.0f};
     ubo.groundColor           = {lighting.groundColor, 0.0f};
+    ubo.fogColorDensity       = {lighting.fogColor, lighting.fogDensity};
     ubo.environmentParameters =
         glm::vec4{gts::rendering::sanitizeEnvironmentIntensity(lighting.environment.intensity),
                   gts::rendering::sanitizeEnvironmentRotation(lighting.environment.rotationRadians),

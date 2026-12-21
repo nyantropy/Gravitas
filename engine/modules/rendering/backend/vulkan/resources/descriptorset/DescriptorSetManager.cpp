@@ -84,12 +84,14 @@ std::vector<VkDescriptorSet>
 DescriptorSetManager::allocateForSampledImage(VkImageView view, VkSampler sampler, VkImageLayout layout)
 {
     const VkDescriptorImageInfo image{sampler, view, layout};
-    return allocateImageSets(2, std::span(&image, 1));
+    return allocateForSampledImages(std::span(&image, 1));
 }
 
-std::vector<VkDescriptorSet> DescriptorSetManager::allocateForMaterialTextures(
-    const std::array<VkDescriptorImageInfo, MaterialTextureBindingCount>& images)
+std::vector<VkDescriptorSet>
+DescriptorSetManager::allocateForSampledImages(std::span<const VkDescriptorImageInfo> images)
 {
+    if (images.empty() || images.size() > MaterialTextureBindingCount)
+        throw std::invalid_argument("Invalid number of sampled image bindings");
     return allocateImageSets(2, images);
 }
 

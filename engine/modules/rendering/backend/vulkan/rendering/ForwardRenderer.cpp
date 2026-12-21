@@ -58,7 +58,7 @@ void ForwardRenderer::buildFrameGraph()
                                                    sceneRenderExtent,
                                                    frameStats,
                                                    sceneColorFormat,
-                                                   config.hdrSceneColor,
+                                                   bloomAttachment.get(),
                                                    debugOverlayEnabled};
 
     const ForwardFrameGraphStageRefs stageRefs = ForwardFrameGraphBuilder::build(frameGraph, buildConfig);
@@ -92,12 +92,12 @@ void ForwardRenderer::createFrameResources()
                             : frameOutputTarget->getExtent();
     sceneColorFormat  = frameOutputTarget->getFormat();
     if (config.hdrSceneColor)
-        sceneColorFormat = FormatUtil::findSupportedFormat(backendContext.physicalDevice(),
-                                                           {VK_FORMAT_R16G16B16A16_SFLOAT},
-                                                           VK_IMAGE_TILING_OPTIMAL,
-                                                           VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT |
-                                                               VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT |
-                                                               VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT);
+        sceneColorFormat = FormatUtil::findSupportedFormat(
+            backendContext.physicalDevice(),
+            {VK_FORMAT_R16G16B16A16_SFLOAT},
+            VK_IMAGE_TILING_OPTIMAL,
+            VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT | VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT |
+                VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT);
 
     if (useInternalScaling() || config.hdrSceneColor)
     {
@@ -110,6 +110,12 @@ void ForwardRenderer::createFrameResources()
         colorConfig.memoryPropertyFlags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
         colorConfig.imageAspectFlags    = VK_IMAGE_ASPECT_COLOR_BIT;
         sceneColorAttachment            = std::make_unique<Attachment>(backendContext, colorConfig);
+        if (config.hdrSceneColor)
+        {
+            colorConfig.width  = (sceneRenderExtent.width + 3) / 4;
+            colorConfig.height = (sceneRenderExtent.height + 3) / 4;
+            bloomAttachment    = std::make_unique<Attachment>(backendContext, colorConfig);
+        }
     }
     const std::vector<VkFormat> depthCandidates{
         VK_FORMAT_D32_SFLOAT, VK_FORMAT_D32_SFLOAT_S8_UINT, VK_FORMAT_D24_UNORM_S8_UINT};
@@ -153,6 +159,7 @@ void ForwardRenderer::destroyFrameResources()
     frameManager.reset();
     timestampManager.reset();
     depthAttachment.reset();
+    bloomAttachment.reset();
     sceneColorAttachment.reset();
     frameOutputTarget.reset();
     currentFrame = 0;

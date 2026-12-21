@@ -508,7 +508,7 @@ consumers. Public authoring does not entail explicit renderer cache resets.
 | `StaticMeshComponent`, `QuadMeshComponent`, `DynamicMeshComponent` | Direct/procedural geometry intent; call `gts::rendering::markDynamicMeshChanged(world, entity)` after editing dynamic vertices/indices/attributes |
 | `MaterialReferenceComponent` | World-scoped CPU material identity |
 | `DirectionalLightComponent`, `PointLightComponent`, `SpotLightComponent`, `EnvironmentLightComponent` | Light color, strength and source-specific settings |
-| `SceneLightingComponent` | Optional world singleton for ambient colors and exposure |
+| `SceneLightingComponent` | Optional world singleton for ambient colors, fog, bloom and exposure |
 | `ParticleEmitterComponent`, `TextureAnimationComponent` | Effect/animation authoring values; simulation/extraction remains engine-owned |
 | `RenderableRuntimeStatus`, `ActiveCameraViewStateComponent` | Read-only readiness/projection observations, never authoring state |
 
@@ -546,7 +546,7 @@ detached on clear/destruction; the builder cannot be copied. Camera, geometry an
 snapshot-invalidation queues share private world-scoped storage that is released
 on world teardown. Feature resets clear their own queue state.
 
-### Ambient light, falloff and scene exposure
+### Ambient light, falloff, fog and scene exposure
 
 Include `SceneLightingComponent.h` to set the world's lighting defaults. Lit
 surfaces blend the linear RGB colors by the world-space normal's Y component.
@@ -559,6 +559,9 @@ lighting replaces it. Unlit materials skip these lighting calculations.
 auto& lighting = world.createSingleton<SceneLightingComponent>();
 lighting.skyColor = {0.55f, 0.82f, 1.30f};
 lighting.groundColor = {0.46f, 0.26f, 0.66f};
+lighting.fogColor = {0.016f, 0.070f, 0.125f};
+lighting.fogDensity = 0.068f;
+lighting.bloomStrength = 0.47f;
 lighting.exposureEV = 0.0f;
 ```
 
@@ -577,6 +580,19 @@ highlight roll-off. The scene output stage combines this operation with any
 resolution scaling before UI composition. Exposure affects unlit world effects
 too. UI and separate tool previews retain their own output colors.
 
+Distance fog blends lit and unlit surfaces toward linear RGB `fogColor`.
+Visibility at distance `d` from the camera is `exp(-(fogDensity * d)²)`, with
+density measured in inverse world units. Particles fade by the same visibility
+at their center so additive particles do not add another layer of haze.
+
+HDR scene color also requires linear filtering support for the floating-point
+target. The renderer reserves a bloom image at one quarter of the scene width
+and height. Positive `bloomStrength` enables a bright-pass draw into that image.
+The output shader blurs the highlights and adds them to scene color before
+exposure and tone mapping. The strength scales that contribution. UI and
+separate tool previews bypass bloom. Both `fogDensity` and `bloomStrength`
+default to zero. Negative or non-finite values disable the respective effect.
+
 ### Particle authoring and playback
 
 `ParticleEmitterComponent.h` and `ParticleTypes.h` expose authored emission,
@@ -594,8 +610,12 @@ selection; include graph authoring directly when using graph operations.
 Definition pointers borrow immutable engine tables. Module/graph/emitter pointers
 and references borrow their owning values and must be reacquired after mutation.
 `selectParticleEffectEmitter` falls back to the first emitter when the requested
-ID is absent. `loadParticleEffect` preserves the caller's random seed and selects
-the loaded emitter ID. Loading accepts legacy flat descriptors and current effect
+ID is absent. `loadParticleEffect` selects the loaded emitter ID. Loading and
+hot reload preserve the caller's random seed and per-instance
+`ParticleEmitterComponent::emissionStrength`. This linear RGB multiplier
+defaults to 1 and can exceed 1 for bright HDR effects. It leaves particle
+counts, opacity and timing unchanged and is independent of the saved effect.
+Loading accepts legacy flat descriptors and current effect
 assets, migrates supported versions and retains graph diagnostics. An invalid
 compiled program falls back to the authored descriptor; successful loading does
 not promise a valid compiled graph. File reads, directory creation, writes and

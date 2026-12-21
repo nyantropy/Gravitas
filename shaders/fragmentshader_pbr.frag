@@ -8,6 +8,7 @@ layout(location = 4) in vec4 fragWorldTangent;
 layout(location = 0) out vec4 outColor;
 
 #include "camera.glsl"
+#include "fog.glsl"
 
 layout(set = 2, binding = 0) uniform sampler2D baseColorSampler;
 layout(set = 2, binding = 1) uniform sampler2D metallicRoughnessSampler;
@@ -198,7 +199,7 @@ void main()
 {
     if (pc.materialFlags.x != 0)
     {
-        outColor = pc.baseColor * vec4(fragColor, 1.0);
+        outColor = applyDistanceFog(pc.baseColor * vec4(fragColor, 1.0), fragWorldPosition);
         return;
     }
 
@@ -269,5 +270,6 @@ void main()
 
     vec3 ibl     = evaluateEnvironmentIbl(base.rgb, normal, viewDirection, metallic, roughness, ambientOcclusion);
     vec3 ambient = evaluateAmbientFallback(base.rgb, normal, viewDirection, metallic, roughness, ambientOcclusion);
-    outColor     = vec4(max(direct + ibl + ambient + emissive, vec3(0.0)), base.a);
+    vec4 shaded = vec4(max(direct + ibl + ambient + emissive, vec3(0.0)), base.a);
+    outColor = applyDistanceFog(shaded, fragWorldPosition);
 }

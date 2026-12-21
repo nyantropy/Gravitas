@@ -37,6 +37,7 @@ class GraphicsConstants
     static const std::string PARTICLE_MESH_V_SHADER_PATH;
     static const std::string PARTICLE_MESH_F_SHADER_PATH;
 
+    static constexpr const char* BLOOM_F_SHADER_PATH        = GRAVITAS_ENGINE_ROOT "/shaders/bloom_frag.spv";
     static constexpr const char* UPSCALE_V_SHADER_PATH_CSTR = GRAVITAS_ENGINE_ROOT "/shaders/upscale_vert.spv";
     static constexpr const char* UPSCALE_F_SHADER_PATH_CSTR = GRAVITAS_ENGINE_ROOT "/shaders/upscale_frag.spv";
 

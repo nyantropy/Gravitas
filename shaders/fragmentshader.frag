@@ -8,6 +8,7 @@ layout(location = 4) in vec4 fragWorldTangent;
 layout(location = 0) out vec4 outColor;
 
 #include "camera.glsl"
+#include "fog.glsl"
 
 layout(set = 2, binding = 0) uniform sampler2D texSampler;
 
@@ -22,16 +23,13 @@ pc;
 
 void main()
 {
-    if (pc.materialFlags.x != 0)
+    vec4 color = pc.baseColor * vec4(fragColor, 1.0);
+    if (pc.materialFlags.x == 0)
     {
-        outColor = pc.baseColor * vec4(fragColor, 1.0);
-        return;
+        vec4 sampled = texture(texSampler, fragTexCoord);
+        if (sampled.a < 0.1)
+            discard;
+        color *= sampled;
     }
-
-    vec4 color = texture(texSampler, fragTexCoord);
-    if (color.a < 0.1)
-        discard;
-
-    vec4 base = pc.baseColor * color * vec4(fragColor, 1.0);
-    outColor  = base;
+    outColor = applyDistanceFog(color, fragWorldPosition);
 }

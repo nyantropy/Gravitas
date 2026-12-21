@@ -209,7 +209,7 @@ const std::vector<VkDescriptorSet>* TextureManager::getMaterialTextureDescriptor
         images[i].sampler     = resources[i]->texture->getTextureSampler();
     }
 
-    auto [it, inserted] = materialTextureSets.emplace(key, descriptorSetManager.allocateForMaterialTextures(images));
+    auto [it, inserted] = materialTextureSets.emplace(key, descriptorSetManager.allocateForSampledImages(images));
     return &it->second;
 }
 

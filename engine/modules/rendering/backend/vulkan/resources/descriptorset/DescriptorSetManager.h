@@ -47,8 +47,7 @@ class DescriptorSetManager
     std::vector<VkDescriptorSet>
     allocateForSampledImage(VkImageView imageView, VkSampler sampler, VkImageLayout imageLayout);
 
-    std::vector<VkDescriptorSet>
-    allocateForMaterialTextures(const std::array<VkDescriptorImageInfo, MaterialTextureBindingCount>& images);
+    std::vector<VkDescriptorSet> allocateForSampledImages(std::span<const VkDescriptorImageInfo> images);
 
     std::vector<VkDescriptorSet>
     allocateForEnvironmentTextures(const std::array<VkDescriptorImageInfo, EnvironmentTextureBindingCount>& images);

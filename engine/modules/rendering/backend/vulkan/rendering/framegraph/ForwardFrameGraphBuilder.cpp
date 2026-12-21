@@ -14,6 +14,7 @@
 #include "Attachment.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -132,16 +133,21 @@ ForwardFrameGraphStageRefs ForwardFrameGraphBuilder::build(GtsFrameGraph&       
 
     if (config.sceneColorAttachment)
     {
-        auto ownedOutput = std::make_unique<SceneOutputStage>(config.backendContext,
-                                                              descriptorSetManager,
-                                                              config.sceneColorAttachment->getImageView(),
-                                                              config.sceneRenderExtent,
-                                                              format,
-                                                              sceneColorHandle,
-                                                              outputHandle0,
-                                                              config.frameOutputTarget.getUiInitialLayout(),
-                                                              config.hdrSceneColor);
-        graph.addStage(std::move(ownedOutput));
+        const SceneOutputStage::Image  scene{*config.sceneColorAttachment, sceneColorHandle};
+        const SceneOutputStage::Target output{format, outputHandle0, config.frameOutputTarget.getUiInitialLayout()};
+        std::optional<SceneOutputStage::Image> bloom;
+        if (config.bloomAttachment)
+        {
+            const auto handle = graph.importResource(
+                config.bloomAttachment->getImage(), VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_UNDEFINED);
+            const SceneOutputStage::Target prefilter{
+                config.sceneColorFormat, handle, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, config.bloomAttachment};
+            graph.addStage(
+                std::make_unique<SceneOutputStage>(config.backendContext, descriptorSetManager, scene, prefilter));
+            bloom.emplace(*config.bloomAttachment, handle);
+        }
+        graph.addStage(
+            std::make_unique<SceneOutputStage>(config.backendContext, descriptorSetManager, scene, output, bloom));
     }
 
     auto ownedUi = std::make_unique<UiRenderStage>(config.resources,

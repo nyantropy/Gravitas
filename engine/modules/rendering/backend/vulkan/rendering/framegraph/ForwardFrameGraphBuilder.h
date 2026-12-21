@@ -27,7 +27,7 @@ struct ForwardFrameGraphBuildConfig
     VkExtent2D             sceneRenderExtent;
     GtsFrameStats&         frameStats;
     VkFormat               sceneColorFormat;
-    bool                   hdrSceneColor;
+    Attachment*            bloomAttachment;
     bool                   debugOverlayEnabled;
 };
 

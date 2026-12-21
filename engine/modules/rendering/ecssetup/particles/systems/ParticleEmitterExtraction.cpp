@@ -58,6 +58,8 @@ void ParticleEmitterSystem::extractEmitter(const ParticleEmitterComponent&      
 {
     const glm::mat4 model = emitter.localSpace ? transform.worldMatrix : glm::mat4(1.0f);
 
+    const float strength = std::isfinite(emitter.emissionStrength) ? std::max(0.0f, emitter.emissionStrength) : 1.0f;
+    const glm::vec4 emission{strength, strength, strength, 1.0f};
     for (const ParticleState& particle : runtime.particles)
     {
         const float normalizedAge = glm::clamp(particle.age / std::max(0.01f, particle.lifetime), 0.0f, 1.0f);
@@ -65,7 +67,7 @@ void ParticleEmitterSystem::extractEmitter(const ParticleEmitterComponent&      
             particle.tint * ParticleEmitterMath::evaluateColorCurve(emitter.colorOverLifetime, normalizedAge);
         color.a *= ParticleEmitterMath::evaluateFloatCurve(emitter.alphaOverLifetime, normalizedAge, 1.0f);
         color.a *= emitter.intensity;
-        color = glm::clamp(color, glm::vec4(0.0f), glm::vec4(1.0f));
+        color = glm::clamp(color, glm::vec4(0.0f), glm::vec4(1.0f)) * emission;
         if (color.a <= 0.001f)
             continue;
 

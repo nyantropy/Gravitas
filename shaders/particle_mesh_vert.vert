@@ -14,6 +14,7 @@ layout(location = 1) out vec3 fragColor;
 layout(location = 2) out vec4 fragInstanceColor;
 
 #include "camera.glsl"
+#include "fog.glsl"
 
 void main()
 {
@@ -21,4 +22,5 @@ void main()
     fragTexCoord      = inTexCoord * inUvTransform.xy + inUvTransform.zw;
     fragColor         = inColor.rgb;
     fragInstanceColor = inInstanceColor;
+    fragInstanceColor.a *= fogVisibility(inModel[3].xyz);
 }

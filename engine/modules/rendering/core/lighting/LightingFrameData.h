@@ -101,6 +101,9 @@ namespace gts::rendering
         glm::vec3 skyColor{1.0f};
         glm::vec3 groundColor{1.0f};
         float     exposureEV = 0.0f;
+        glm::vec3 fogColor{0.0f};
+        float     fogDensity    = 0.0f;
+        float     bloomStrength = 0.0f;
 
         EnvironmentFrameData environment{};
         LightingDiagnostics  diagnostics{};

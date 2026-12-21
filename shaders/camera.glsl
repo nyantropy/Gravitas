@@ -20,6 +20,7 @@ layout(set = 0, binding = 0) uniform CameraUBO
     vec4 spotOuterCone[MAX_SPOT_LIGHTS];
     vec4 skyColor;
     vec4 groundColor;
+    vec4 fogColorDensity;
     vec4 pointFalloff[(MAX_POINT_LIGHTS + 3) / 4];
 }
 cam;

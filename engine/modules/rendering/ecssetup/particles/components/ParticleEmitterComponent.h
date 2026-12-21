@@ -104,4 +104,7 @@ struct ParticleEmitterComponent
 
     // 0 means the runtime picks a stable seed from the entity id
     uint32_t randomSeed = 1u;
+
+    // Per-instance linear RGB multiplier, preserved when reloading an effect. Does not change spawn rate or opacity.
+    float emissionStrength = 1.0f;
 };

@@ -14,6 +14,7 @@ layout(location = 4) out float fragSpriteShape;
 layout(location = 5) out float fragEdgeSoftness;
 
 #include "camera.glsl"
+#include "fog.glsl"
 
 vec2 cornerForVertex(int index)
 {
@@ -29,6 +30,7 @@ void main()
     fragTexCoord      = mix(inUvRect.xy, inUvRect.zw, normalizedUv);
     fragLocalCoord    = normalizedUv;
     fragColor         = inColor;
+    fragColor.a      *= fogVisibility(inPositionSize.xyz);
     fragSoftness      = inRotationDepth.z;
     fragSpriteShape   = inRotationDepth.w;
     fragEdgeSoftness  = inShapeData.x;

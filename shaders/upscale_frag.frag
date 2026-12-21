@@ -1,20 +1,26 @@
 #version 450
 
-layout(set = 0, binding = 0) uniform sampler2D sourceImage;
-layout(push_constant) uniform SceneOutputPushConstants
-{
-    vec4 sourceRect;
-    float exposure;
-}
-pc;
+#include "scene_output.glsl"
 
-layout(location = 0) in vec2 fragUV;
-layout(location = 0) out vec4 outColor;
+layout(set = 0, binding = 1) uniform sampler2D bloomImage;
 
 void main()
 {
     vec2 sourceUV = pc.sourceRect.xy + fragUV * pc.sourceRect.zw;
-    outColor = texture(sourceImage, sourceUV);
+    // Retain nearest-neighbor scene scaling even when the bloom sampler uses linear filtering.
+    ivec2 size = textureSize(sourceImage, 0);
+    outColor = texelFetch(sourceImage, clamp(ivec2(sourceUV * size), ivec2(0), size - 1), 0);
+    if (pc.bloomStrength > 0.0)
+    {
+        // Bilinear filtering combines adjacent taps of a 5x5 Gaussian on the reduced image.
+        vec2 stepUV = 1.4 / vec2(textureSize(bloomImage, 0));
+        const float weights[3] = float[](0.30, 0.40, 0.30);
+        vec3 glow = vec3(0.0);
+        for (int y = -1; y <= 1; ++y)
+            for (int x = -1; x <= 1; ++x)
+                glow += texture(bloomImage, fragUV + vec2(x, y) * stepUV).rgb * weights[x + 1] * weights[y + 1];
+        outColor.rgb += glow * pc.bloomStrength;
+    }
     if (pc.exposure > 0.0)
     {
         // Leave the darker tones linear. Roll bright channels smoothly toward display white.
