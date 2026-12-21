@@ -26,6 +26,8 @@ struct CameraUBO
     alignas(16) glm::vec4 groundColor;
     alignas(16) glm::vec4 fogColorDensity;
     alignas(16) glm::vec4 pointFalloff[(gts::rendering::MaxPointLights + 3) / 4];
+    alignas(16) glm::mat4 shadowViewProjection{1.0f};
+    alignas(16) glm::ivec4 shadowSpot{-1, 0, 0, 0};
 };
 
 CameraUBO makeCameraUbo(const glm::mat4&                         view,

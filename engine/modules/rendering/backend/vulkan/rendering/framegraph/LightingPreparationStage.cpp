@@ -20,18 +20,21 @@ void LightingPreparationStage::declareResources(GtsFrameGraph&)
 
 void LightingPreparationStage::record(VkCommandBuffer, GtsFrameGraph& graph, uint32_t, const uint32_t currentFrame)
 {
-    uploadLitViews(graph.getData<std::vector<CameraUploadCommand>>(), currentFrame);
+    uploadLitViews(graph.getData<std::vector<CameraUploadCommand>>(), currentFrame, true);
     const auto& preview = graph.getData<EditorPreviewRenderData>();
     if (preview.enabled)
-        uploadLitViews(preview.cameraUploads, currentFrame);
+        uploadLitViews(preview.cameraUploads, currentFrame, false);
 }
 
 void LightingPreparationStage::uploadLitViews(const std::span<const CameraUploadCommand> views,
-                                              const uint32_t                             frameIndex) const
+                                              const uint32_t                             frameIndex,
+                                              const bool                                 mainView) const
 {
     for (const auto& view : views)
     {
-        const auto uniforms = makeCameraUbo(view.viewMatrix, view.projMatrix, view.cameraWorldPosition, view.lighting);
+        auto uniforms = makeCameraUbo(view.viewMatrix, view.projMatrix, view.cameraWorldPosition, view.lighting);
+        if (!mainView || &view != &views.front())
+            uniforms.shadowSpot.x = -1;
         resources.uploadCameraViewFrame(frameIndex, view.cameraViewID, uniforms, view.lighting.environment);
     }
 }

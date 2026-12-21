@@ -105,6 +105,9 @@ namespace gts::rendering
         float     fogDensity    = 0.0f;
         float     bloomStrength = 0.0f;
 
+        int32_t   shadowSpot = -1;
+        glm::mat4 shadowViewProjection{1.0f};
+
         EnvironmentFrameData environment{};
         LightingDiagnostics  diagnostics{};
     };

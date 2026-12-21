@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <vector>
 
 #include "GlmConfig.h"
@@ -47,6 +48,16 @@ struct ObjectUploadCommand
     glm::vec4    uvTransform    = {1.0f, 1.0f, 0.0f, 0.0f};
 };
 
+struct ShadowCaster
+{
+    mesh_id_type meshID;
+    ssbo_id_type objectSlot;
+    uint64_t     geometryVersion;
+    glm::mat4    modelMatrix;
+
+    bool operator==(const ShadowCaster&) const = default;
+};
+
 struct CameraUploadCommand
 {
     view_id_type                      cameraViewID        = 0;
@@ -54,4 +65,5 @@ struct CameraUploadCommand
     glm::mat4                         projMatrix          = glm::mat4(1.0f);
     glm::vec3                         cameraWorldPosition = {0.0f, 0.0f, 0.0f};
     gts::rendering::LightingFrameData lighting            = gts::rendering::defaultLightingFrameData();
+    std::vector<ShadowCaster>         shadowCasters;
 };

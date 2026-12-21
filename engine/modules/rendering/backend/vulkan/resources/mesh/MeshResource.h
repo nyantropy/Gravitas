@@ -25,4 +25,6 @@ struct MeshResource
 
     VkDeviceSize vertexCapacityBytes = 0;
     VkDeviceSize indexCapacityBytes  = 0;
+
+    void bindVertexAndIndexBuffers(VkCommandBuffer cmd) const;
 };

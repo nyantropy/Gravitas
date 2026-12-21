@@ -19,6 +19,7 @@ layout(set = 2, binding = 4) uniform sampler2D emissiveSampler;
 layout(set = 3, binding = 0) uniform samplerCube environmentIrradianceSampler;
 layout(set = 3, binding = 1) uniform samplerCube environmentSpecularSampler;
 layout(set = 3, binding = 2) uniform sampler2D environmentBrdfSampler;
+layout(set = 3, binding = 3) uniform sampler2DShadow spotDepth;
 
 layout(push_constant) uniform PushConstants
 {
@@ -262,6 +263,22 @@ void main()
         float coneAttenuation = spotConeAttenuation(coneCos, cam.spotColorInnerCone[i].w, cam.spotOuterCone[i].x);
         if (coneAttenuation <= 0.0)
             continue;
+
+        if (i == cam.shadowSpot.x)
+        {
+            vec4 clip = cam.shadowViewProjection * vec4(fragWorldPosition, 1.0);
+            vec3 projected = clip.xyz / clip.w;
+            if (projected.z >= 0.0 && projected.z <= 1.0)
+            {
+                vec2 uv = projected.xy * 0.5 + 0.5;
+                vec2 texel = 1.0 / vec2(textureSize(spotDepth, 0));
+                float visibility = 0.0;
+                for (int y = -1; y <= 1; ++y)
+                    for (int x = -1; x <= 1; ++x)
+                        visibility += textureLod(spotDepth, vec3(uv + vec2(x, y) * texel, projected.z), 0.0);
+                coneAttenuation *= visibility / 9.0;
+            }
+        }
 
         vec3 radiance = max(cam.spotColorInnerCone[i].rgb, vec3(0.0)) * max(cam.spotDirectionIntensity[i].w, 0.0) *
                         distanceAttenuation * coneAttenuation;

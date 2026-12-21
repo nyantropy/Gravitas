@@ -39,9 +39,10 @@ namespace gts::vulkan
         constexpr VkFormat EnvironmentBrdfFormat          = VK_FORMAT_R32G32B32A32_SFLOAT;
     } // namespace
 
-    EnvironmentResourceManager::EnvironmentResourceManager(VulkanBackendContext& backendContext,
-                                                           DescriptorSetManager& descriptorSetManager)
-        : backendContext(backendContext), descriptorSetManager(descriptorSetManager)
+    EnvironmentResourceManager::EnvironmentResourceManager(VulkanBackendContext&       backendContext,
+                                                           DescriptorSetManager&       descriptorSetManager,
+                                                           const VkDescriptorImageInfo shadowMap)
+        : backendContext(backendContext), descriptorSetManager(descriptorSetManager), shadowMap(shadowMap)
     {
     }
 
@@ -166,6 +167,7 @@ namespace gts::vulkan
         images[2].imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
         images[2].imageView   = sharedBrdfLut().getImageView();
         images[2].sampler     = sharedBrdfLut().getSampler();
+        images[3]             = shadowMap;
         return descriptorSetManager.allocateForEnvironmentTextures(images);
     }
 } // namespace gts::vulkan

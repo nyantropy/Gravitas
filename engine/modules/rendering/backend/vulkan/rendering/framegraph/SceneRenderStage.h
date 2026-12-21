@@ -47,6 +47,7 @@ class SceneRenderStage : public GtsRenderStage
                      VkFormat                        depthFormat,
                      GtsResourceHandle               outputHandle,
                      GtsResourceHandle               depthHandle,
+                     GtsResourceHandle               shadowHandle,
                      VkImageLayout                   colorFinalLayout,
                      DataSource                      dataSource = DataSource::RuntimeWorld);
 
@@ -153,6 +154,7 @@ class SceneRenderStage : public GtsRenderStage
     VkExtent2D                                  renderExtent{1, 1};
     GtsResourceHandle                           outputHandle;
     GtsResourceHandle                           depthHandle;
+    GtsResourceHandle                           shadowHandle;
     VkImageLayout                               colorFinalLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
     DataSource                                  dataSource       = DataSource::RuntimeWorld;
 

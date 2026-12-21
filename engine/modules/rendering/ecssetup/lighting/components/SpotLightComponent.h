@@ -19,4 +19,7 @@ struct SpotLightComponent
 
     // 1 preserves inverse-square attenuation. 0 keeps only the smooth range cutoff.
     float falloff = 1.0f;
+
+    // The highest-ranked eligible spot gets the main view's single depth map.
+    bool castsShadows = false;
 };

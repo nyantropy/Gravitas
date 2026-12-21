@@ -8,6 +8,8 @@
 #include "ParticleRenderStage.h"
 #include "SceneRenderStage.h"
 #include "LightingPreparationStage.h"
+#include "SpotShadowStage.h"
+#include "SpotShadowMap.h"
 #include "RenderResourceManager.h"
 #include "GtsFrameStats.h"
 #include "GtsFrameGraph.h"
@@ -56,6 +58,9 @@ ForwardFrameGraphStageRefs ForwardFrameGraphBuilder::build(GtsFrameGraph&       
     ForwardFrameGraphStageRefs refs;
 
     graph.addStage(std::make_unique<LightingPreparationStage>(config.resources));
+    const auto shadow = graph.importResource(
+        config.resources.getSpotShadowMap().depth->getImage(), VK_IMAGE_ASPECT_DEPTH_BIT, VK_IMAGE_LAYOUT_UNDEFINED);
+    graph.addStage(std::make_unique<SpotShadowStage>(config.backendContext, config.resources, shadow));
     auto ownedScene = std::make_unique<SceneRenderStage>(config.resources,
                                                          config.threadPool,
                                                          config.backendContext,
@@ -68,6 +73,7 @@ ForwardFrameGraphStageRefs ForwardFrameGraphBuilder::build(GtsFrameGraph&       
                                                          config.depthFormat,
                                                          sceneColorHandle,
                                                          depthHandle,
+                                                         shadow,
                                                          sceneColorFinalLayout);
     refs.sceneStage = ownedScene.get();
     graph.addStage(std::move(ownedScene));
@@ -109,6 +115,7 @@ ForwardFrameGraphStageRefs ForwardFrameGraphBuilder::build(GtsFrameGraph&       
                                                                     config.depthFormat,
                                                                     editorPreviewColorHandle,
                                                                     editorPreviewDepthHandle,
+                                                                    shadow,
                                                                     VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
                                                                     SceneRenderStage::DataSource::EditorPreview);
         graph.addStage(std::move(ownedPreviewScene));

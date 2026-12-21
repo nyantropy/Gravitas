@@ -27,6 +27,8 @@ struct VulkanPipelineConfig
     // ── depth / stencil ──────────────────────────────────────────────────
     bool depthTestEnable  = true;
     bool depthWriteEnable = true;
+    float depthBiasSlope    = 0.0f;
+    float depthBiasConstant = 0.0f;
 
     // ── blending ─────────────────────────────────────────────────────────
     // default matches the main pipeline (alpha blending enabled)

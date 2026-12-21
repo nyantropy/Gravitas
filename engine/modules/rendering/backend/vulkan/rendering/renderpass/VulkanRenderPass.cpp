@@ -22,7 +22,8 @@ VulkanRenderPass::VulkanRenderPass(VulkanBackendContext& backendContext, const V
 
     VkSubpassDescription subpass{};
     subpass.pipelineBindPoint    = VK_PIPELINE_BIND_POINT_GRAPHICS;
-    subpass.colorAttachmentCount = 1;
+    const bool hasColor          = config.colorFormat != VK_FORMAT_UNDEFINED;
+    subpass.colorAttachmentCount = hasColor ? 1 : 0;
     subpass.pColorAttachments    = &colorAttachmentRef;
 
     VkSubpassDependency dependency{};
@@ -38,7 +39,9 @@ VulkanRenderPass::VulkanRenderPass(VulkanBackendContext& backendContext, const V
     if (config.colorLoadOp == VK_ATTACHMENT_LOAD_OP_LOAD)
         dependency.dstAccessMask |= VK_ACCESS_COLOR_ATTACHMENT_READ_BIT;
 
-    std::vector<VkAttachmentDescription> attachments = {colorAttachment};
+    std::vector<VkAttachmentDescription> attachments;
+    if (hasColor)
+        attachments.push_back(colorAttachment);
 
     VkAttachmentDescription depthAttachment{};
     VkAttachmentReference   depthAttachmentRef{};
@@ -54,7 +57,7 @@ VulkanRenderPass::VulkanRenderPass(VulkanBackendContext& backendContext, const V
         depthAttachment.initialLayout  = config.depthInitialLayout;
         depthAttachment.finalLayout    = config.depthFinalLayout;
 
-        depthAttachmentRef.attachment = 1;
+        depthAttachmentRef.attachment = static_cast<uint32_t>(attachments.size());
         depthAttachmentRef.layout     = config.depthAttachmentLayout;
 
         subpass.pDepthStencilAttachment = &depthAttachmentRef;

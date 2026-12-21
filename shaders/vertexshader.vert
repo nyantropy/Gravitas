@@ -15,16 +15,7 @@ layout(location = 4) out vec4 fragWorldTangent;
 
 #include "camera.glsl"
 
-struct ObjectData
-{
-    mat4 model;
-    vec4 uvTransform;
-};
-
-layout(set = 1, binding = 0) readonly buffer ObjectSSBO
-{
-    ObjectData objects[];
-};
+#include "objects.glsl"
 
 vec3 safeNormalize(vec3 value, vec3 fallback)
 {

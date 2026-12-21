@@ -6,6 +6,7 @@
 #include "VulkanShaderConfig.h"
 #include "VulkanResult.h"
 #include <array>
+#include <optional>
 #include <span>
 
 VulkanPipeline::VulkanPipeline(VulkanBackendContext&       backendContext,
@@ -16,7 +17,9 @@ VulkanPipeline::VulkanPipeline(VulkanBackendContext&       backendContext,
     // create the vertex shader
     const VulkanShader vertexShader({backendContext.device(), config.vertexShaderPath});
     // create the fragment shader
-    const VulkanShader fragmentShader({backendContext.device(), config.fragmentShaderPath});
+    std::optional<VulkanShader> fragmentShader;
+    if (!config.fragmentShaderPath.empty())
+        fragmentShader.emplace(VulkanShaderConfig{backendContext.device(), config.fragmentShaderPath});
 
     // build a graphics pipeline
     VkPipelineShaderStageCreateInfo vertShaderStageInfo{};
@@ -28,7 +31,7 @@ VulkanPipeline::VulkanPipeline(VulkanBackendContext&       backendContext,
     VkPipelineShaderStageCreateInfo fragShaderStageInfo{};
     fragShaderStageInfo.sType  = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
     fragShaderStageInfo.stage  = VK_SHADER_STAGE_FRAGMENT_BIT;
-    fragShaderStageInfo.module = fragmentShader.getShaderModule();
+    fragShaderStageInfo.module = fragmentShader ? fragmentShader->getShaderModule() : VK_NULL_HANDLE;
     fragShaderStageInfo.pName  = "main";
 
     VkPipelineShaderStageCreateInfo shaderStages[] = {vertShaderStageInfo, fragShaderStageInfo};
@@ -59,7 +62,9 @@ VulkanPipeline::VulkanPipeline(VulkanBackendContext&       backendContext,
     rasterizer.lineWidth               = 1.0f;
     rasterizer.cullMode                = config.cullMode;
     rasterizer.frontFace               = VK_FRONT_FACE_COUNTER_CLOCKWISE;
-    rasterizer.depthBiasEnable         = VK_FALSE;
+    rasterizer.depthBiasEnable         = config.depthBiasSlope > 0.0f;
+    rasterizer.depthBiasSlopeFactor    = config.depthBiasSlope;
+    rasterizer.depthBiasConstantFactor = config.depthBiasConstant;
 
     VkPipelineMultisampleStateCreateInfo multisampling{};
     multisampling.sType                = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
@@ -89,7 +94,7 @@ VulkanPipeline::VulkanPipeline(VulkanBackendContext&       backendContext,
     colorBlending.sType             = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
     colorBlending.logicOpEnable     = VK_FALSE;
     colorBlending.logicOp           = VK_LOGIC_OP_COPY;
-    colorBlending.attachmentCount   = 1;
+    colorBlending.attachmentCount   = fragmentShader ? 1 : 0;
     colorBlending.pAttachments      = &colorBlendAttachment;
     colorBlending.blendConstants[0] = 0.0f;
     colorBlending.blendConstants[1] = 0.0f;
@@ -126,7 +131,7 @@ VulkanPipeline::VulkanPipeline(VulkanBackendContext&       backendContext,
 
     VkGraphicsPipelineCreateInfo pipelineInfo{};
     pipelineInfo.sType               = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
-    pipelineInfo.stageCount          = 2;
+    pipelineInfo.stageCount          = fragmentShader ? 2 : 1;
     pipelineInfo.pStages             = shaderStages;
     pipelineInfo.pVertexInputState   = &vertexInputInfo;
     pipelineInfo.pInputAssemblyState = &inputAssembly;

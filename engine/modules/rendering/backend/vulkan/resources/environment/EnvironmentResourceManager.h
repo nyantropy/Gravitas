@@ -27,7 +27,9 @@ namespace gts::vulkan
     class EnvironmentResourceManager
     {
         public:
-        EnvironmentResourceManager(VulkanBackendContext& backendContext, DescriptorSetManager& descriptorSetManager);
+        EnvironmentResourceManager(VulkanBackendContext& backendContext,
+                                   DescriptorSetManager& descriptorSetManager,
+                                   VkDescriptorImageInfo shadowMap);
 
         ~EnvironmentResourceManager();
 
@@ -37,6 +39,7 @@ namespace gts::vulkan
         private:
         VulkanBackendContext& backendContext;
         DescriptorSetManager& descriptorSetManager;
+        const VkDescriptorImageInfo shadowMap;
 
         std::unordered_map<std::string, std::unique_ptr<VulkanEnvironmentResources>> cache;
         std::unordered_set<std::string>                                              failedCacheKeys;

@@ -144,7 +144,6 @@ void SceneRenderStage::bindGlobalDescriptorSets(VkCommandBuffer             cmd,
 void SceneRenderStage::recordBatchRange(
     VkCommandBuffer cmd, uint32_t currentFrame, uint32_t batchStart, uint32_t batchEnd, ChunkStats& stats) const
 {
-    const VkDeviceSize zeroOffset    = 0;
     VulkanPipeline*    boundPipeline = nullptr;
     mesh_id_type       boundMesh     = static_cast<mesh_id_type>(-1);
     MaterialTextureIds boundTextures{};
@@ -171,8 +170,7 @@ void SceneRenderStage::recordBatchRange(
 
         if (batch.meshID != boundMesh)
         {
-            vkCmdBindVertexBuffers(cmd, 0, 1, &mesh->vertexBuffer, &zeroOffset);
-            vkCmdBindIndexBuffer(cmd, mesh->indexBuffer, 0, VK_INDEX_TYPE_UINT32);
+            mesh->bindVertexAndIndexBuffers(cmd);
             boundMesh = batch.meshID;
         }
 

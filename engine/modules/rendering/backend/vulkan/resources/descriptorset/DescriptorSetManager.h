@@ -19,7 +19,7 @@ class DescriptorSetManager
 {
     public:
     static constexpr uint32_t MaterialTextureBindingCount    = 5;
-    static constexpr uint32_t EnvironmentTextureBindingCount = 3;
+    static constexpr uint32_t EnvironmentTextureBindingCount = 4;
 
     explicit DescriptorSetManager(VulkanBackendContext& backendContext, uint32_t framesInFlight);
 

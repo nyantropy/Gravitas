@@ -17,7 +17,7 @@ class LightingPreparationStage final : public GtsRenderStage
     void record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint32_t imageIndex, uint32_t currentFrame) override;
 
     private:
-    void uploadLitViews(std::span<const CameraUploadCommand> views, uint32_t frameIndex) const;
+    void uploadLitViews(std::span<const CameraUploadCommand> views, uint32_t frameIndex, bool mainView) const;
 
     RenderResourceManager& resources;
 };

@@ -570,6 +570,23 @@ inverse-square attenuation. Lower values soften the peak and spread light
 farther within the same range. At 0 only the smooth range cutoff and any spot
 cone apply. Extraction clamps finite values and uses 1 for non-finite inputs.
 
+Set `SpotLightComponent::castsShadows = true` to request shadows in the main
+view. The default is false. The first eligible light in the selected spot
+list gets one 1024 × 1024 depth map. It needs positive intensity, range above
+0.05 world units (the near plane) and an outer half-angle below 90 degrees.
+Other spots and tool previews retain ordinary lighting.
+
+Opaque, depth-writing `StandardSurface` meshes in the light frustum cast from
+both sides, even outside the camera view. The whole mesh must qualify, including
+its submesh materials. Animated model instances can receive shadows but don't
+cast them. A 3 × 3 depth comparison filter affects only the selected spot's
+direct illumination. Ambient light, emission and unlit surfaces are unaffected.
+
+Gravitas updates the map at most once per frame and reuses it while the main
+view identity, light projection and caster geometry and transforms stay the
+same. Camera movement alone doesn't require a redraw. Dynamic meshes must
+publish geometry changes through the usual geometry version.
+
 Set `config.graphics.startup.hdrSceneColor = true` before engine startup to
 preserve bright world and particle colors in a linear RGBA16F target. This
 option defaults to false. Vulkan initialization requires sampling, rendering

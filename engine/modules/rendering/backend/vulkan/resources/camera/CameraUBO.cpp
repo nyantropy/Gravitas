@@ -49,5 +49,7 @@ CameraUBO makeCameraUbo(const glm::mat4&                         view,
         ubo.spotColorInnerCone[i]     = {light.color, light.innerConeCos};
         ubo.spotOuterCone[i]          = {light.outerConeCos, light.falloff, 0.0f, 0.0f};
     }
+    ubo.shadowSpot.x         = lighting.shadowSpot;
+    ubo.shadowViewProjection = lighting.shadowViewProjection;
     return ubo;
 }

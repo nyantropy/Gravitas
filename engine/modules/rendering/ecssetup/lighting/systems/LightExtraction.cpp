@@ -7,6 +7,7 @@
 #include "EnvironmentLightComponent.h"
 #include "LightingFrameData.h"
 #include "LightingMath.h"
+#include "GlmConfig.h"
 #include "PointLightComponent.h"
 #include "SpotLightComponent.h"
 #include "SceneLightingComponent.h"
@@ -257,6 +258,19 @@ namespace gts::rendering
             output.color               = sanitizeLightColor(light.color);
             output.innerConeCos        = std::cos(innerAngle);
             output.outerConeCos        = std::cos(outerAngle);
+
+            constexpr float nearPlane = 0.05f;
+            if (frame.shadowSpot >= 0 || !light.castsShadows || output.intensity <= 0.0f || output.range <= nearPlane ||
+                outerAngle >= glm::half_pi<float>())
+                continue;
+
+            const auto&     direction  = output.directionFromLight;
+            const glm::vec3 up         = std::abs(direction.y) > 0.99f ? glm::vec3{0, 0, 1} : glm::vec3{0, 1, 0};
+            const auto      view       = glm::lookAt(output.position, output.position + direction, up);
+            auto            projection = glm::perspective(2.0f * outerAngle, 1.0f, nearPlane, output.range);
+            projection[1][1] *= -1.0f;
+            frame.shadowSpot           = static_cast<int32_t>(i);
+            frame.shadowViewProjection = projection * view;
         }
 
         if (!environmentCandidates.empty())
