@@ -2,6 +2,8 @@
 
 #include <cmath>
 #include <limits>
+#include <stdexcept>
+#include <type_traits>
 #include <utility>
 
 GtsJsonValue::GtsJsonValue(bool data) : value(data) {}
@@ -274,4 +276,117 @@ const GtsJsonValue::Object* GtsJsonValue::findObject(std::string_view key) const
 {
     const auto* member = find(key);
     return member == nullptr ? nullptr : member->tryObject();
+}
+
+namespace
+{
+    const GtsJsonValue* checkedMember(const GtsJsonValue& object, std::string_view key, bool required)
+    {
+        if (!object.isObject())
+            throw std::invalid_argument("Expected an object when reading '" + std::string(key) + "'");
+        const auto* member = object.find(key);
+        if (!member && required)
+            throw std::invalid_argument("Missing required field '" + std::string(key) + "'");
+        return member;
+    }
+
+    const GtsJsonValue& checkedObject(const GtsJsonValue& object, std::string_view key, bool required)
+    {
+        static const GtsJsonValue empty{GtsJsonValue::Object{}};
+        const auto*               member = checkedMember(object, key, required);
+        if (!member)
+            return empty;
+        if (!member->isObject())
+            throw std::invalid_argument("'" + std::string(key) + "' must be an object");
+        return *member;
+    }
+
+    bool checkedBool(const GtsJsonValue& object, std::string_view key, std::optional<bool> fallback)
+    {
+        const auto* member = checkedMember(object, key, !fallback.has_value());
+        if (!member)
+            return *fallback;
+        if (!member->isBool())
+            throw std::invalid_argument("'" + std::string(key) + "' must be a boolean");
+        return member->asBool();
+    }
+
+    template <typename T> T checkedNumber(std::string_view key, std::optional<T> number, GtsJsonRange<T> range)
+    {
+        if (!number || !std::isfinite(*number))
+            throw std::invalid_argument("'" + std::string(key) + "' must be " +
+                                        (std::is_integral_v<T> ? "an integer" : "a finite number"));
+        if (!(range.minimum <= range.maximum))
+            throw std::invalid_argument("Invalid range for '" + std::string(key) + "'");
+        if (*number < range.minimum || *number > range.maximum)
+            throw std::invalid_argument("'" + std::string(key) + "' must be between " + std::to_string(range.minimum) +
+                                        " and " + std::to_string(range.maximum));
+        return *number;
+    }
+} // namespace
+
+const GtsJsonValue& GtsJsonValue::requireObject(std::string_view key) const
+{
+    return checkedObject(*this, key, true);
+}
+
+const GtsJsonValue::Object& GtsJsonValue::objectOrEmpty(std::string_view key) const
+{
+    return checkedObject(*this, key, false).asObject();
+}
+
+const GtsJsonValue::Array& GtsJsonValue::requireArray(std::string_view key, size_t minimumSize) const
+{
+    const auto* values = checkedMember(*this, key, true)->tryArray();
+    if (!values)
+        throw std::invalid_argument("'" + std::string(key) + "' must be an array");
+    if (minimumSize == 1 && values->empty())
+        throw std::invalid_argument("'" + std::string(key) + "' must be a nonempty array");
+    if (values->size() < minimumSize)
+        throw std::invalid_argument("'" + std::string(key) + "' requires at least " + std::to_string(minimumSize) +
+                                    " entries");
+    return *values;
+}
+
+const std::string& GtsJsonValue::requireString(std::string_view key) const
+{
+    const auto& member = *checkedMember(*this, key, true);
+    if (!member.isString())
+        throw std::invalid_argument("'" + std::string(key) + "' must be a string");
+    return member.asString();
+}
+
+const std::string& GtsJsonValue::requireNonBlankString(std::string_view key) const
+{
+    const auto& text = requireString(key);
+    if (text.find_first_not_of(" \t\r\n") == std::string::npos)
+        throw std::invalid_argument("'" + std::string(key) + "' must not be blank");
+    return text;
+}
+
+int32_t GtsJsonValue::requireInt32(std::string_view key, GtsJsonRange<int32_t> range) const
+{
+    return checkedNumber(key, checkedMember(*this, key, true)->tryInt32(), range);
+}
+
+int32_t GtsJsonValue::int32Or(std::string_view key, int32_t fallback, GtsJsonRange<int32_t> range) const
+{
+    const auto* member = checkedMember(*this, key, false);
+    return checkedNumber(key, member ? member->tryInt32() : std::optional{fallback}, range);
+}
+
+float GtsJsonValue::floatOr(std::string_view key, float fallback, GtsJsonRange<float> range) const
+{
+    const auto* member = checkedMember(*this, key, false);
+    return checkedNumber(key, member ? member->tryFloat() : std::optional{fallback}, range);
+}
+
+bool GtsJsonValue::requireBool(std::string_view key) const
+{
+    return checkedBool(*this, key, std::nullopt);
+}
+
+bool GtsJsonValue::boolOr(std::string_view key, bool fallback) const
+{
+    return checkedBool(*this, key, fallback);
 }

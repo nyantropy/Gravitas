@@ -1,7 +1,5 @@
 #include "FontAssetIO.h"
 
-#include <fstream>
-#include <sstream>
 #include <stdexcept>
 #include <utility>
 
@@ -34,15 +32,20 @@ namespace gts::fonts
 
     bool loadFontAsset(const std::string& path, FontAsset& asset)
     {
-        std::ifstream file(path);
-        if (!file)
-            return false;
-        std::ostringstream buffer;
-        buffer << file.rdbuf();
-        if (file.bad())
-            return false;
         GtsJsonValue root;
-        if (!GtsJsonParser::parse(buffer.str(), root) || !root.isObject())
+        try
+        {
+            root = GtsJsonParser::loadFile(path);
+        }
+        catch (const GtsJsonFileError&)
+        {
+            return false;
+        }
+        catch (const std::invalid_argument&)
+        {
+            return false;
+        }
+        if (!root.isObject())
             return false;
         FontAsset  parsed;
         const auto atlas       = root.findString("atlas");
@@ -105,20 +108,18 @@ namespace gts::fonts
                 overrides.emplace_back(std::string(1, ch), metricsJson(metrics));
             object.emplace_back("glyphOverrides", std::move(overrides));
         }
-        std::string json;
         try
         {
-            json = GtsJsonParser::serialize(std::move(object));
+            GtsJsonParser::saveFile(path, std::move(object));
+            return true;
+        }
+        catch (const GtsJsonFileError&)
+        {
+            return false;
         }
         catch (const std::invalid_argument&)
         {
             return false;
         }
-        std::ofstream file(path);
-        if (!file)
-            return false;
-        file << json << '\n';
-        file.close();
-        return !file.fail();
     }
 } // namespace gts::fonts

@@ -9,8 +9,7 @@
 #include <cctype>
 #include <cstdint>
 #include <filesystem>
-#include <fstream>
-#include <sstream>
+#include <stdexcept>
 #include <string>
 #include <utility>
 
@@ -64,36 +63,27 @@ namespace gts::tools
             if (rootedExists)
                 resolvedPath = rooted;
         }
-        std::ifstream file(resolvedPath);
-        if (!file)
-        {
-            if (outError != nullptr)
-                *outError = "Could not open tooling preset: " + resolvedPath.string();
-            return false;
-        }
-
-        std::ostringstream buffer;
-        buffer << file.rdbuf();
-        if (file.bad() || buffer.bad())
-        {
-            if (outError)
-                *outError = "Could not read tooling preset: " + resolvedPath.string();
-            return false;
-        }
-        file.close();
-        if (file.fail())
-        {
-            if (outError)
-                *outError = "Could not close tooling preset: " + resolvedPath.string();
-            return false;
-        }
-
         GtsJsonValue root;
-        std::string  parseError;
-        if (!GtsJsonParser::parse(buffer.str(), root, &parseError) || !root.isObject())
+        try
         {
-            if (outError != nullptr)
-                *outError = parseError.empty() ? "Invalid tooling preset JSON" : parseError;
+            root = GtsJsonParser::loadFile(resolvedPath);
+        }
+        catch (const GtsJsonFileError& failure)
+        {
+            if (outError)
+                *outError = "Could not " + failure.operation + " tooling preset: " + resolvedPath.string();
+            return false;
+        }
+        catch (const std::invalid_argument& failure)
+        {
+            if (outError)
+                *outError = failure.what();
+            return false;
+        }
+        if (!root.isObject())
+        {
+            if (outError)
+                *outError = "Invalid tooling preset JSON";
             return false;
         }
 

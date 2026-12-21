@@ -4,8 +4,6 @@
 #include <algorithm>
 #include <cctype>
 #include <filesystem>
-#include <fstream>
-#include <sstream>
 #include <stdexcept>
 #include <utility>
 namespace gts::tools
@@ -27,31 +25,22 @@ namespace gts::tools
             return value;
         }
 
-        bool
-        readRequiredString(const GtsJsonValue& object, const std::string& key, std::string& value, std::string* error)
+        bool readManifestString(const GtsJsonValue& object,
+                                const std::string&  key,
+                                std::string&        value,
+                                std::string*        error,
+                                bool                optional = false)
         {
-            const GtsJsonValue* json = requireMember(object, key, error);
-            if (json == nullptr)
-                return false;
-            if (!json->isString())
-                return fail(error, "manifest field '$." + key + "' must be a string");
+            const auto* member = optional ? object.find(key) : requireMember(object, key, error);
+            if (!member || (optional && member->isNull()))
+                return optional;
 
-            value = json->asString();
-            if (value.empty())
+            const auto text = member->tryString();
+            if (!text)
+                return fail(error, "manifest field '$." + key + "' must be a string");
+            if (!optional && text->empty())
                 return fail(error, "manifest field '$." + key + "' must not be empty");
-            return true;
-        }
-
-        bool
-        readOptionalString(const GtsJsonValue& object, const std::string& key, std::string& value, std::string* error)
-        {
-            const GtsJsonValue* json = object.find(key);
-            if (json == nullptr || json->isNull())
-                return true;
-            if (!json->isString())
-                return fail(error, "manifest field '$." + key + "' must be a string");
-
-            value = json->asString();
+            value = *text;
             return true;
         }
 
@@ -142,21 +131,19 @@ namespace gts::tools
 
     bool loadAssetManifest(const std::string& path, AssetManifest& manifest, std::string* error)
     {
-        std::ifstream file(path);
-        if (!file)
-            return fail(error, "could not open asset manifest '" + path + "'");
-        std::ostringstream buffer;
-        buffer << file.rdbuf();
-        if (file.bad() || buffer.bad())
-            return fail(error, "could not read asset manifest '" + path + "'");
-        file.close();
-        if (file.fail())
-            return fail(error, "could not close asset manifest '" + path + "'");
-
         GtsJsonValue root;
-        std::string  parseError;
-        if (!GtsJsonParser::parse(buffer.str(), root, &parseError))
-            return fail(error, "invalid JSON in asset manifest '" + path + "': " + parseError);
+        try
+        {
+            root = GtsJsonParser::loadFile(path);
+        }
+        catch (const GtsJsonFileError& failure)
+        {
+            return fail(error, "could not " + failure.operation + " asset manifest '" + path + "'");
+        }
+        catch (const std::invalid_argument& failure)
+        {
+            return fail(error, "invalid JSON in asset manifest '" + path + "': " + failure.what());
+        }
         if (!root.isObject())
             return failManifest(path, "asset manifest root must be an object", error);
 
@@ -178,12 +165,12 @@ namespace gts::tools
         std::string fallbackTextureValue;
         std::string sourceModelValue;
         std::string materialMode;
-        if (!readRequiredString(root, "id", parsed.id, &manifestError) ||
-            !readRequiredString(root, "displayName", parsed.displayName, &manifestError) ||
-            !readRequiredString(root, "model", modelValue, &manifestError) ||
-            !readOptionalString(root, "fallbackTexture", fallbackTextureValue, &manifestError) ||
-            !readOptionalString(root, "sourceModel", sourceModelValue, &manifestError) ||
-            !readRequiredString(root, "materialMode", materialMode, &manifestError))
+        if (!readManifestString(root, "id", parsed.id, &manifestError) ||
+            !readManifestString(root, "displayName", parsed.displayName, &manifestError) ||
+            !readManifestString(root, "model", modelValue, &manifestError) ||
+            !readManifestString(root, "fallbackTexture", fallbackTextureValue, &manifestError, true) ||
+            !readManifestString(root, "sourceModel", sourceModelValue, &manifestError, true) ||
+            !readManifestString(root, "materialMode", materialMode, &manifestError))
             return failManifest(path, manifestError, error);
         if (materialMode == "unlit_texture_override")
             parsed.materialMode = AssetMaterialMode::UnlitTextureOverride;

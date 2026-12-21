@@ -3,12 +3,19 @@
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
+
+template <typename T> struct GtsJsonRange
+{
+    T minimum = std::numeric_limits<T>::lowest();
+    T maximum = std::numeric_limits<T>::max();
+};
 
 struct GtsJsonValue
 {
@@ -73,4 +80,15 @@ struct GtsJsonValue
     const Array*               findArray(std::string_view key) const;
     const Object*              findObject(std::string_view key) const;
     const GtsJsonValue*        at(size_t index) const;
+
+    const GtsJsonValue& requireObject(std::string_view key) const;
+    const Object&       objectOrEmpty(std::string_view key) const;
+    const Array&        requireArray(std::string_view key, size_t minimumSize = 0) const;
+    const std::string&  requireString(std::string_view key) const;
+    const std::string&  requireNonBlankString(std::string_view key) const;
+    int32_t             requireInt32(std::string_view key, GtsJsonRange<int32_t> range = {}) const;
+    int32_t             int32Or(std::string_view key, int32_t fallback, GtsJsonRange<int32_t> range = {}) const;
+    float               floatOr(std::string_view key, float fallback, GtsJsonRange<float> range = {}) const;
+    bool                requireBool(std::string_view key) const;
+    bool                boolOr(std::string_view key, bool fallback) const;
 };

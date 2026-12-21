@@ -1340,11 +1340,32 @@ Ordinary props require no skin. Independent rigs remain separate. Targets outsid
 the selected scene, ambiguous shared targets, tracks spanning independent rigs
 and morph weights are unsupported. Keep the editable `.blend` and stable clip names.
 
-[GtsJsonParser](engine/core/json/GtsJsonParser.h) parses into owned `GtsJsonValue`
-trees with checked access and serializes them. `parse(source, output, error)`
-returns a boolean; callers own file IO, schema/version validation, defaults and
-diagnostics. Prefer shared parser/value access over new local parsers/escaping.
-Applications own their settings/save migration and non-mutation-on-failure policy.
+[GtsJsonParser](engine/core/json/GtsJsonParser.h) reads and writes owned
+[GtsJsonValue](engine/core/json/GtsJsonValue.h) trees. Use `parse(source, output,
+error)` and `serialize(value, indent)` for text. A failed parse returns false and
+leaves the output unchanged. Use `loadFile(path)` and `saveFile(path, value)`
+for files. Saving serializes before opening the file, then overwrites it with
+compact JSON and a trailing newline. File operations throw `GtsJsonFileError`
+with the path in the message and the failed `operation` (open, read, write or
+close). Invalid JSON on load or an unserializable value throws
+`std::invalid_argument`. Callers own paths, directory creation, atomic replacement
+when needed, schema versions, migrations and domain validation.
+
+Use `try*` and `find*` for tolerant lookups. Strict object reads throw
+`std::invalid_argument` naming the field for a missing required key, wrong type
+(including null) or failed constraint. `requireObject`, `requireArray`,
+`requireString` and `requireNonBlankString` borrow from the document. Arrays allow
+zero elements by default. `requireNonBlankString` rejects empty strings and strings
+containing only spaces, tabs or line breaks. `requireInt32` and `requireBool`
+return values. `int32Or`, `floatOr`, `boolOr` and `objectOrEmpty` use a default
+only when the key is absent. Numeric reads accept inclusive `GtsJsonRange<T>`
+bounds that also apply to a default when used.
+
+```cpp
+const auto document = GtsJsonParser::loadFile(path);
+const auto& entries = document.requireArray("entries", 1);
+const auto count = document.int32Or("count", 1, {.minimum = 1});
+```
 
 `gravitas_tool_asset_manifest` exposes `gts::tools::loadAssetManifest(path, output,
 error)` and `loadAssetManifestOrThrow(path)`. It performs synchronous CPU

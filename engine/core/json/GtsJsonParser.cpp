@@ -1,6 +1,8 @@
 #include "GtsJsonParser.h"
 
+#include <array>
 #include <charconv>
+#include <fstream>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -478,4 +480,47 @@ std::string GtsJsonParser::serialize(const GtsJsonValue& value, int indent)
     std::string output;
     writeValue(output, value, indent, 0);
     return output;
+}
+
+GtsJsonFileError::GtsJsonFileError(const std::filesystem::path& path, const std::string& action)
+    : std::runtime_error("Could not " + action + " JSON file '" + path.string() + "'"), operation(action)
+{
+}
+
+GtsJsonValue GtsJsonParser::loadFile(const std::filesystem::path& path)
+{
+    std::ifstream input(path, std::ios::binary);
+    if (!input)
+        throw GtsJsonFileError(path, "open");
+
+    std::string            source;
+    std::array<char, 8192> buffer;
+    while (input.read(buffer.data(), buffer.size()))
+        source.append(buffer.data(), buffer.size());
+    if (input.bad() || !input.eof())
+        throw GtsJsonFileError(path, "read");
+    source.append(buffer.data(), static_cast<size_t>(input.gcount()));
+    input.clear();
+    input.close();
+    if (input.fail())
+        throw GtsJsonFileError(path, "close");
+
+    GtsJsonValue document;
+    std::string  error;
+    if (!parse(source, document, &error))
+        throw std::invalid_argument(error);
+    return document;
+}
+
+void GtsJsonParser::saveFile(const std::filesystem::path& path, const GtsJsonValue& value)
+{
+    const auto    json = serialize(value);
+    std::ofstream output(path, std::ios::trunc);
+    if (!output)
+        throw GtsJsonFileError(path, "open");
+    if (!(output << json << '\n'))
+        throw GtsJsonFileError(path, "write");
+    output.close();
+    if (output.fail())
+        throw GtsJsonFileError(path, "close");
 }
