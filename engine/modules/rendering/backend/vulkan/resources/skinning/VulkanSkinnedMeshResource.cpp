@@ -2,13 +2,13 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include "VulkanSkinningBuffer.h"
 #include "VulkanSkinPaletteBuffer.h"
 
-VulkanSkinnedMeshResource::VulkanSkinnedMeshResource(VkDevice                      device,
-                                                     VkPhysicalDevice              physicalDevice,
+VulkanSkinnedMeshResource::VulkanSkinnedMeshResource(const VulkanBackendContext&   context,
                                                      const GtsPreparedSkinnedMesh& mesh)
     : ranges(mesh.primitives)
 {
@@ -58,14 +58,10 @@ VulkanSkinnedMeshResource::VulkanSkinnedMeshResource(VkDevice                   
     for (const auto& vertex : mesh.vertices)
         for (int c = 0; c < 4; ++c)
             paletteSize = std::max(paletteSize, vertex.joints[c] + 1);
-    const VkDeviceSize vertexBytes = mesh.vertices.size() * VkDeviceSize(sizeof(GtsSkinnedVertex));
-    const VkDeviceSize indexBytes  = mesh.indices.size() * VkDeviceSize(sizeof(uint32_t));
-    vertices =
-        std::make_unique<VulkanSkinningBuffer>(device, physicalDevice, vertexBytes, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
-    indices =
-        std::make_unique<VulkanSkinningBuffer>(device, physicalDevice, indexBytes, VK_BUFFER_USAGE_INDEX_BUFFER_BIT);
-    vertices->write(mesh.vertices.data(), vertexBytes);
-    indices->write(mesh.indices.data(), indexBytes);
+    vertices = std::make_unique<VulkanSkinningBuffer>(
+        context, std::as_bytes(std::span{mesh.vertices}), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
+    indices = std::make_unique<VulkanSkinningBuffer>(
+        context, std::as_bytes(std::span{mesh.indices}), VK_BUFFER_USAGE_INDEX_BUFFER_BIT);
 }
 
 VulkanSkinnedMeshResource::~VulkanSkinnedMeshResource() = default;

@@ -1,11 +1,19 @@
 #pragma once
 
+#include <cstddef>
+#include <span>
 #include <vulkan/vulkan.h>
 
+class VulkanBackendContext;
+
 // Backend-private mapped allocation shared by skinned geometry and palette resources.
+// Only palettes and placement indices stay mapped. Mesh data is staged once into device-local memory.
 class VulkanSkinningBuffer
 {
     public:
+    VulkanSkinningBuffer(const VulkanBackendContext& context,
+                         std::span<const std::byte>  data,
+                         VkBufferUsageFlags          usage);
     VulkanSkinningBuffer(VkDevice           device,
                          VkPhysicalDevice   physicalDevice,
                          VkDeviceSize       bytes,

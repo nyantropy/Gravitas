@@ -82,8 +82,7 @@ void VulkanSkinnedSceneRenderer::prepare(const GtsModelFrameData& data, uint32_t
         {
             auto created    = std::make_shared<Geometry>();
             created->source = draw.geometry;
-            created->mesh   = std::make_unique<VulkanSkinnedMeshResource>(
-                context.device(), context.physicalDevice(), *draw.geometry->skinnedMesh());
+            created->mesh   = std::make_unique<VulkanSkinnedMeshResource>(context, *draw.geometry->skinnedMesh());
             geometry = std::move(created);
         }
         const Key placementKey{draw.occurrenceOwner.get(), draw.occurrenceIndex};

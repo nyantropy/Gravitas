@@ -5,6 +5,7 @@
 #include <vulkan/vulkan.h>
 #include "GtsPreparedSkinnedMesh.h"
 
+class VulkanBackendContext;
 class VulkanSkinningBuffer;
 class VulkanSkinPaletteBuffer;
 
@@ -12,7 +13,7 @@ class VulkanSkinPaletteBuffer;
 class VulkanSkinnedMeshResource
 {
     public:
-    VulkanSkinnedMeshResource(VkDevice device, VkPhysicalDevice physicalDevice, const GtsPreparedSkinnedMesh& mesh);
+    VulkanSkinnedMeshResource(const VulkanBackendContext& context, const GtsPreparedSkinnedMesh& mesh);
     ~VulkanSkinnedMeshResource();
     VulkanSkinnedMeshResource(const VulkanSkinnedMeshResource&)            = delete;
     VulkanSkinnedMeshResource& operator=(const VulkanSkinnedMeshResource&) = delete;

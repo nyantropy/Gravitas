@@ -3,6 +3,16 @@
 #include <limits>
 #include <stdexcept>
 #include "BufferUtil.h"
+#include "VulkanBackendContext.h"
+
+VulkanSkinningBuffer::VulkanSkinningBuffer(const VulkanBackendContext& context,
+                                           std::span<const std::byte>  data,
+                                           VkBufferUsageFlags          usage)
+    : device(context.device()), bytes(data.size_bytes())
+{
+    BufferUtil::createDataBuffer(
+        device, context.physicalDevice(), context.commandPool(), context.graphicsQueue(), data, usage, buffer, memory);
+}
 
 VulkanSkinningBuffer::VulkanSkinningBuffer(VkDevice           device,
                                            VkPhysicalDevice   physicalDevice,
@@ -27,7 +37,7 @@ VulkanSkinningBuffer::~VulkanSkinningBuffer()
 
 void VulkanSkinningBuffer::write(const void* data, VkDeviceSize size)
 {
-    if (!data || size > bytes)
+    if (!mapped || !data || size > bytes)
         throw std::invalid_argument("Invalid skinned buffer write");
     std::memcpy(mapped, data, static_cast<size_t>(size));
 }

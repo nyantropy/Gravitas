@@ -58,7 +58,6 @@ class BufferUtil
                                                  VkCommandPool   commandPool,
                                                  VkCommandBuffer commandBuffer);
 
-    private:
     static void createDataBuffer(VkDevice                   device,
                                  VkPhysicalDevice           physicalDevice,
                                  VkCommandPool              commandPool,
