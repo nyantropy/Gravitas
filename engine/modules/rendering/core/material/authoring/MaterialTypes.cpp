@@ -57,7 +57,8 @@ MaterialFeatureFlags withoutMaterialFeature(MaterialFeatureFlags flags, Material
 bool operator==(const MaterialTextureIds& lhs, const MaterialTextureIds& rhs)
 {
     return lhs.baseColor == rhs.baseColor && lhs.metallicRoughness == rhs.metallicRoughness &&
-           lhs.normal == rhs.normal && lhs.ambientOcclusion == rhs.ambientOcclusion && lhs.emissive == rhs.emissive;
+           lhs.normal == rhs.normal && lhs.ambientOcclusion == rhs.ambientOcclusion && lhs.emissive == rhs.emissive &&
+           lhs.toonRamp == rhs.toonRamp;
 }
 
 bool operator!=(const MaterialTextureIds& lhs, const MaterialTextureIds& rhs)
@@ -70,6 +71,7 @@ TextureColorSpace textureColorSpaceForRole(MaterialTextureRole role)
     switch (role)
     {
     case MaterialTextureRole::BaseColor:
+    case MaterialTextureRole::ToonRamp:
     case MaterialTextureRole::Emissive:
         return TextureColorSpace::SRgb;
     case MaterialTextureRole::MetallicRoughness:
@@ -85,6 +87,7 @@ const char* fallbackTextureNameForRole(MaterialTextureRole role)
     switch (role)
     {
     case MaterialTextureRole::BaseColor:
+    case MaterialTextureRole::ToonRamp:
         return "engine_pbr_base_white.png";
     case MaterialTextureRole::MetallicRoughness:
         return "engine_pbr_metallic_roughness_neutral.png";

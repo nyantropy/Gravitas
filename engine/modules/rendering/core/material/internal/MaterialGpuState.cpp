@@ -4,7 +4,8 @@ bool operator==(const MaterialTextureCacheState& lhs, const MaterialTextureCache
 {
     return lhs.baseColorPath == rhs.baseColorPath && lhs.metallicRoughnessPath == rhs.metallicRoughnessPath &&
            lhs.normalPath == rhs.normalPath && lhs.ambientOcclusionPath == rhs.ambientOcclusionPath &&
-           lhs.emissivePath == rhs.emissivePath && lhs.baseColorColorSpace == rhs.baseColorColorSpace &&
+           lhs.emissivePath == rhs.emissivePath && lhs.toonRampPath == rhs.toonRampPath &&
+           lhs.baseColorColorSpace == rhs.baseColorColorSpace &&
            lhs.metallicRoughnessColorSpace == rhs.metallicRoughnessColorSpace &&
            lhs.normalColorSpace == rhs.normalColorSpace &&
            lhs.ambientOcclusionColorSpace == rhs.ambientOcclusionColorSpace &&

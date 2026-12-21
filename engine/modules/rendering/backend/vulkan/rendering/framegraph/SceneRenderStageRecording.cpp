@@ -194,18 +194,9 @@ void SceneRenderStage::recordBatchRange(
         ScenePushConstants pushConstants;
         pushConstants.materialFlags = {
             batch.material.vertexColorOnly ? 1 : 0, static_cast<int32_t>(batch.effectiveFeatureFlags), 0, 0};
-        pushConstants.baseColor              = batch.material.parameters.baseColor;
-        pushConstants.surfaceFactors         = batch.material.parameters.surfaceParameters;
-        pushConstants.emissiveFactorStrength = batch.material.parameters.emissiveFactorStrength;
+        pushConstants.parameters = batch.material.parameters;
 
-        if (!hasBoundPushConstants ||
-            !(pushConstants.materialFlags.x == boundPushConstants.materialFlags.x &&
-              pushConstants.materialFlags.y == boundPushConstants.materialFlags.y &&
-              pushConstants.materialFlags.z == boundPushConstants.materialFlags.z &&
-              pushConstants.materialFlags.w == boundPushConstants.materialFlags.w &&
-              pushConstants.baseColor == boundPushConstants.baseColor &&
-              pushConstants.surfaceFactors == boundPushConstants.surfaceFactors &&
-              pushConstants.emissiveFactorStrength == boundPushConstants.emissiveFactorStrength))
+        if (!hasBoundPushConstants || pushConstants != boundPushConstants)
         {
             vkCmdPushConstants(cmd,
                                activePipeline->getPipelineLayout(),

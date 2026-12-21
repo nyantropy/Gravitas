@@ -24,6 +24,13 @@ namespace gts::rendering
     class MaterialRuntime;
 }
 
+struct GtsModelMaterialBinding
+{
+    GtsModelMaterialSlot   slot;
+    MaterialInstanceHandle material;
+    std::string            sourceName;
+};
+
 struct GtsModelInstanceStatus
 {
     std::vector<GtsModelDiagnostic> diagnostics;
@@ -43,6 +50,7 @@ class GtsModelInstance
     const GtsModelHandle&                  model() const;
     std::span<const GtsAnimationOccurrence> animationOccurrences() const;
     GtsAnimationOccurrenceReference         animationOccurrence(uint32_t use) const;
+    std::vector<GtsModelMaterialBinding>    materialBindings() const;
     std::optional<GtsModelMaterialSlot>    materialSlot(uint32_t occurrenceIndex, uint32_t primitiveIndex) const;
     [[nodiscard]] GtsModelInstanceStatus   setMaterialOverride(MaterialInstanceHandle   material,
                                                                std::weak_ptr<const int> runtimeScope);

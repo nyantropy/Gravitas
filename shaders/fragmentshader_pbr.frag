@@ -15,6 +15,7 @@ layout(set = 2, binding = 1) uniform sampler2D metallicRoughnessSampler;
 layout(set = 2, binding = 2) uniform sampler2D normalSampler;
 layout(set = 2, binding = 3) uniform sampler2D ambientOcclusionSampler;
 layout(set = 2, binding = 4) uniform sampler2D emissiveSampler;
+layout(set = 2, binding = 5) uniform sampler2D toonRampSampler;
 
 layout(set = 3, binding = 0) uniform samplerCube environmentIrradianceSampler;
 layout(set = 3, binding = 1) uniform samplerCube environmentSpecularSampler;
@@ -27,6 +28,8 @@ layout(push_constant) uniform PushConstants
     vec4  baseColor;
     vec4  surfaceFactors;
     vec4  emissiveFactorStrength;
+    vec4  toonRim;
+    vec4  toonHighlights;
 }
 pc;
 
@@ -38,7 +41,14 @@ const int   FEATURE_METALLIC_ROUGHNESS_TEXTURE = 1 << 1;
 const int   FEATURE_NORMAL_TEXTURE             = 1 << 2;
 const int   FEATURE_AMBIENT_OCCLUSION_TEXTURE  = 1 << 3;
 const int   FEATURE_EMISSIVE_TEXTURE           = 1 << 4;
-float       saturate(float value)
+const int   FEATURE_TOON_SHADING               = 1 << 5;
+
+bool hasFeature(int feature)
+{
+    return (pc.materialFlags.y & feature) != 0;
+}
+
+float saturate(float value)
 {
     return clamp(value, 0.0, 1.0);
 }
@@ -97,6 +107,21 @@ vec3 evaluateDirectLight(vec3  baseRgb,
     float nDotL = saturate(dot(normal, lightDirection));
     float nDotV = saturate(dot(normal, viewDirection));
     float nDotH = saturate(dot(normal, halfDirection));
+    if (hasFeature(FEATURE_TOON_SHADING))
+    {
+        // Sample texel centers so a repeating material sampler never wraps the ends of the ramp.
+        float width = float(textureSize(toonRampSampler, 0).x);
+        float band = saturate(dot(normal, lightDirection) * 0.5 + 0.5 + pc.toonHighlights.x);
+        float u = (band * (width - 1.0) + 0.5) / width;
+        vec3 ramp = textureLod(toonRampSampler, vec2(u, 0.5), 0.0).rgb;
+
+        float threshold = pc.toonHighlights.y;
+        float softness = pc.toonHighlights.z;
+        float highlight = smoothstep(threshold - softness, threshold + softness, nDotH);
+        vec3 gloss = mix(vec3(1.0), baseRgb, metallic) * (1.0 - roughness) * pc.toonHighlights.w;
+        return (baseRgb * ramp + gloss * highlight * nDotL) * max(radiance, vec3(0.0)) / PI;
+    }
+
     float hDotV = saturate(dot(halfDirection, viewDirection));
 
     vec3  f0           = mix(vec3(0.04), max(baseRgb, vec3(0.0)), metallic);
@@ -111,11 +136,6 @@ vec3 evaluateDirectLight(vec3  baseRgb,
 }
 
 #include "lighting.glsl"
-
-bool hasFeature(int feature)
-{
-    return (pc.materialFlags.y & feature) != 0;
-}
 
 vec3 rotateEnvironmentDirectionY(vec3 direction, float rotationRadians)
 {
@@ -224,6 +244,9 @@ void main()
 
     vec3 normal           = applyNormalMap(safeNormalize(fragWorldNormal, vec3(0.0, 0.0, 1.0)), fragWorldTangent);
     vec3 viewDirection    = safeNormalize(cam.cameraPosition.xyz - fragWorldPosition, vec3(0.0, 0.0, 1.0));
+    // Two-sided hair cards can present either side to the viewer.
+    if (hasFeature(FEATURE_TOON_SHADING) && dot(normal, viewDirection) < 0.0)
+        normal = -normal;
     int  directionalCount = min(int(cam.lightingCountsAmbient.x + 0.5), MAX_DIRECTIONAL_LIGHTS);
     int  pointCount       = min(int(cam.lightingCountsAmbient.y + 0.5), MAX_POINT_LIGHTS);
     int  spotCount        = min(int(cam.lightingCountsAmbient.z + 0.5), MAX_SPOT_LIGHTS);
@@ -287,6 +310,18 @@ void main()
 
     vec3 ibl     = evaluateEnvironmentIbl(base.rgb, normal, viewDirection, metallic, roughness, ambientOcclusion);
     vec3 ambient = evaluateAmbientFallback(base.rgb, normal, viewDirection, metallic, roughness, ambientOcclusion);
-    vec4 shaded = vec4(max(direct + ibl + ambient + emissive, vec3(0.0)), base.a);
+    if (hasFeature(FEATURE_TOON_SHADING))
+    {
+        // Keep the ramp's hue when several bright lights overlap.
+        float peak = max(direct.r, max(direct.g, direct.b));
+        direct /= 1.0 + max(peak - 0.50, 0.0);
+    }
+    vec3 lighting = direct + ibl + ambient;
+    if (hasFeature(FEATURE_TOON_SHADING))
+    {
+        float edge = pow(1.0 - saturate(dot(normal, viewDirection)), pc.toonRim.w);
+        lighting += pc.toonRim.rgb * edge;
+    }
+    vec4 shaded = vec4(max(lighting + emissive, vec3(0.0)), base.a);
     outColor = applyDistanceFog(shaded, fragWorldPosition);
 }

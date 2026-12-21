@@ -183,7 +183,7 @@ const std::vector<VkDescriptorSet>* TextureManager::getMaterialTextureDescriptor
 {
     const std::string key = std::to_string(textures.baseColor) + ":" + std::to_string(textures.metallicRoughness) +
                             ":" + std::to_string(textures.normal) + ":" + std::to_string(textures.ambientOcclusion) +
-                            ":" + std::to_string(textures.emissive);
+                            ":" + std::to_string(textures.emissive) + ":" + std::to_string(textures.toonRamp);
     auto              existing = materialTextureSets.find(key);
     if (existing != materialTextureSets.end())
         return &existing->second;
@@ -193,7 +193,8 @@ const std::vector<VkDescriptorSet>* TextureManager::getMaterialTextureDescriptor
         getTexture(textures.metallicRoughness),
         getTexture(textures.normal),
         getTexture(textures.ambientOcclusion),
-        getTexture(textures.emissive)};
+        getTexture(textures.emissive),
+        getTexture(textures.toonRamp)};
 
     for (const TextureResource* texture : resources)
     {

@@ -10,6 +10,7 @@ struct MaterialTextureCacheState
     std::string normalPath;
     std::string ambientOcclusionPath;
     std::string emissivePath;
+    std::string toonRampPath;
 
     TextureColorSpace baseColorColorSpace         = TextureColorSpace::SRgb;
     TextureColorSpace metallicRoughnessColorSpace = TextureColorSpace::Linear;

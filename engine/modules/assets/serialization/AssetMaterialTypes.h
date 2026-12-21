@@ -25,7 +25,8 @@ enum class MaterialTextureRole
     MetallicRoughness,
     Normal,
     AmbientOcclusion,
-    Emissive
+    Emissive,
+    ToonRamp
 };
 
 struct MaterialRenderState

@@ -5,6 +5,7 @@
 #include "GtsRealizedModelMaterials.h"
 #include "GtsModelBindingPalette.h"
 #include <utility>
+#include <variant>
 
 #include <algorithm>
 #include <cmath>
@@ -136,6 +137,39 @@ bool GtsModelInstance::worldMaterialsValid() const
                        {
                            return validOverride(entry.replacement);
                        });
+}
+
+std::vector<GtsModelMaterialBinding> GtsModelInstance::materialBindings() const
+{
+    std::vector<GtsModelMaterialBinding> bindings;
+    if (!worldMaterialsValid())
+        return bindings;
+
+    const auto*       canonical = resource->canonicalModel();
+    std::vector<bool> visited(realized->geometry.size());
+    for (uint32_t occurrence = 0; occurrence < realized->occurrences.size(); ++occurrence)
+    {
+        const auto index = realized->occurrences[occurrence].geometryIndex;
+        if (visited[index])
+            continue;
+        visited[index]        = true;
+        const auto primitives = realized->geometry[index].primitives();
+        for (uint32_t primitive = 0; primitive < primitives.size(); ++primitive)
+        {
+            const auto slot = materialSlot(occurrence, primitive);
+            if (!slot || std::ranges::any_of(bindings,
+                                             [&](const GtsModelMaterialBinding& binding)
+                                             {
+                                                 return materialSlotMatchesPrimitive(binding.slot, index, primitive);
+                                             }))
+                continue;
+
+            const auto* source = std::get_if<uint32_t>(&primitives[primitive].material);
+            const auto  name   = source && canonical ? canonical->materials.at(*source).name : std::string{};
+            bindings.push_back({*slot, materialFor(occurrence, primitive), name});
+        }
+    }
+    return bindings;
 }
 
 std::optional<GtsModelMaterialSlot> GtsModelInstance::materialSlot(uint32_t occurrenceIndex,

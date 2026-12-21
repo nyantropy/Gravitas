@@ -129,6 +129,7 @@ void VulkanSkinnedSceneRenderer::prepare(const GtsModelFrameData& data, uint32_t
         fallback(material.textures.normal, MaterialTextureRole::Normal);
         fallback(material.textures.ambientOcclusion, MaterialTextureRole::AmbientOcclusion);
         fallback(material.textures.emissive, MaterialTextureRole::Emissive);
+        fallback(material.textures.toonRamp, MaterialTextureRole::ToonRamp);
         if (!resources.getMaterialTextureDescriptorSets(material.textures))
             throw std::runtime_error("Skinned render resource: material descriptors unavailable");
         next.push_back({geometry, placement, palette, material, draw.primitiveIndex});
@@ -210,9 +211,7 @@ void VulkanSkinnedSceneRenderer::record(VkCommandBuffer command, uint32_t frame)
             command, VK_PIPELINE_BIND_POINT_GRAPHICS, selected.getPipelineLayout(), 0, 4, sets, 0, nullptr);
         VulkanSceneMaterialPushConstants push;
         push.materialFlags  = {material.vertexColorOnly ? 1 : 0, static_cast<int32_t>(material.featureFlags), 0, 0};
-        push.baseColor      = material.parameters.baseColor;
-        push.surfaceFactors = material.parameters.surfaceParameters;
-        push.emissiveFactorStrength = material.parameters.emissiveFactorStrength;
+        push.parameters     = material.parameters;
         vkCmdPushConstants(command, selected.getPipelineLayout(), VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(push), &push);
         mesh.drawPrimitive(command,
                            selected.getPipelineLayout(),

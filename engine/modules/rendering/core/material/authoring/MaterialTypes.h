@@ -51,7 +51,8 @@ enum class MaterialFeatureFlags : uint32_t
     HasMetallicRoughnessTexture = 1u << 1u,
     HasNormalTexture            = 1u << 2u,
     HasAmbientOcclusionTexture  = 1u << 3u,
-    HasEmissiveTexture          = 1u << 4u
+    HasEmissiveTexture          = 1u << 4u,
+    ToonShading                 = 1u << 5u
 };
 
 MaterialFeatureFlags operator|(MaterialFeatureFlags lhs, MaterialFeatureFlags rhs);
@@ -97,6 +98,7 @@ struct MaterialTextureIds
     texture_id_type normal            = 0;
     texture_id_type ambientOcclusion  = 0;
     texture_id_type emissive          = 0;
+    texture_id_type toonRamp          = 0;
 };
 
 bool operator==(const MaterialTextureIds& lhs, const MaterialTextureIds& rhs);
@@ -123,6 +125,18 @@ glm::vec3 sanitizeMaterialEmissiveFactor(const glm::vec3& emissive);
 
 float sanitizeMaterialEmissiveStrength(float strength);
 
+struct ToonShading
+{
+    // A horizontal sRGB ramp enables toon shading on StandardSurface materials.
+    MaterialTextureBinding ramp;
+    glm::vec3              rimColor{0.0f};
+    float                  rimPower           = 4.0f;
+    float                  bandOffset         = 0.0f;
+    float                  highlightThreshold = 0.97f;
+    float                  highlightSoftness  = 0.015f;
+    float                  highlightStrength  = 0.0f;
+};
+
 struct MaterialGpuParameters
 {
     // StandardSurface base-color factor. The final base color multiplies this
@@ -133,6 +147,12 @@ struct MaterialGpuParameters
     glm::vec4 surfaceParameters = {0.0f, 1.0f, 1.0f, 1.0f};
     // xyz = emissive factor, w = emissive strength.
     glm::vec4 emissiveFactorStrength = {0.0f, 0.0f, 0.0f, 1.0f};
+
+    glm::vec4 toonRim{};
+    // x = band offset, y = highlight threshold, z = edge softness, w = strength.
+    glm::vec4 toonHighlights{};
+
+    bool operator==(const MaterialGpuParameters&) const = default;
 
     float metallic() const;
 
@@ -165,6 +185,7 @@ struct MaterialInstance
     MaterialRenderState      renderState{};
     bool                     vertexColorOnly = false;
     uint64_t                 version         = 1;
+    ToonShading              toon{};
 };
 
 struct MaterialVariantKey

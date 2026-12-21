@@ -91,6 +91,7 @@ namespace gts::rendering::cooking_detail
         switch (role)
         {
         case MaterialTextureRole::BaseColor:
+        case MaterialTextureRole::ToonRamp:
             return TextureCookRole::BaseColor;
         case MaterialTextureRole::MetallicRoughness:
             return TextureCookRole::MetallicRoughness;
@@ -272,6 +273,8 @@ namespace gts::rendering::cooking_detail
             return "_ao";
         case MaterialTextureRole::Emissive:
             return "_emissive";
+        case MaterialTextureRole::ToonRamp:
+            return "_toon_ramp";
         }
         return "";
     }

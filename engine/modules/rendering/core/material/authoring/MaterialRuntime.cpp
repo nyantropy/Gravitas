@@ -1,6 +1,7 @@
 #include "MaterialRuntime.h"
 
 #include <algorithm>
+#include <cmath>
 #include <memory>
 #include <unordered_map>
 #include <utility>
@@ -225,7 +226,8 @@ namespace gts::rendering
             resolveTexture(MaterialTextureRole::MetallicRoughness, *instance, state, desiredCache, resources),
             resolveTexture(MaterialTextureRole::Normal, *instance, state, desiredCache, resources),
             resolveTexture(MaterialTextureRole::AmbientOcclusion, *instance, state, desiredCache, resources),
-            resolveTexture(MaterialTextureRole::Emissive, *instance, state, desiredCache, resources)};
+            resolveTexture(MaterialTextureRole::Emissive, *instance, state, desiredCache, resources),
+            resolveTexture(MaterialTextureRole::ToonRamp, *instance, state, desiredCache, resources)};
         if (textureIDs.baseColor == 0 && resources == nullptr)
             return {&state, false, false, false};
 
@@ -234,10 +236,7 @@ namespace gts::rendering
 
         const bool textureChanged = inserted || state.textures != next.textures ||
                                     state.textureCache != next.textureCache || state.featureFlags != next.featureFlags;
-        const bool parameterDataChanged =
-            inserted || state.parameters.baseColor != next.parameters.baseColor ||
-            state.parameters.surfaceParameters != next.parameters.surfaceParameters ||
-            state.parameters.emissiveFactorStrength != next.parameters.emissiveFactorStrength;
+        const bool parameterDataChanged = inserted || state.parameters != next.parameters;
         const bool topologyChanged =
             state.shaderFamily != next.shaderFamily || state.renderState.alphaMode != next.renderState.alphaMode ||
             state.renderState.blendMode != next.renderState.blendMode ||
@@ -307,6 +306,8 @@ namespace gts::rendering
             flags |= MaterialFeatureFlags::HasAmbientOcclusionTexture;
         if (materialTextureBindingPresent(instance->emissiveTexture))
             flags |= MaterialFeatureFlags::HasEmissiveTexture;
+        if (shaderFamily == MaterialShaderFamily::StandardSurface && materialTextureBindingPresent(instance->toon.ramp))
+            flags |= MaterialFeatureFlags::ToonShading;
 
         MaterialGpuState next;
         next.instance                     = handle;
@@ -323,6 +324,10 @@ namespace gts::rendering
         next.parameters.emissiveFactorStrength =
             glm::vec4(sanitizeMaterialEmissiveFactor(instance->emissiveFactor),
                       sanitizeMaterialEmissiveStrength(instance->emissiveStrength));
+        const auto& toon               = instance->toon;
+        next.parameters.toonRim        = glm::vec4(toon.rimColor, toon.rimPower);
+        next.parameters.toonHighlights = {
+            toon.bandOffset, toon.highlightThreshold, toon.highlightSoftness, toon.highlightStrength};
         next.renderState     = instance->renderState;
         next.vertexColorOnly = instance->vertexColorOnly;
         next.featureFlags    = flags;
@@ -373,6 +378,19 @@ namespace gts::rendering
         instance.ambientOcclusionStrength = sanitizeMaterialAmbientOcclusionStrength(instance.ambientOcclusionStrength);
         instance.emissiveFactor           = sanitizeMaterialEmissiveFactor(instance.emissiveFactor);
         instance.emissiveStrength         = sanitizeMaterialEmissiveStrength(instance.emissiveStrength);
+
+        const auto clampFinite = [](const float value, const float minimum, const float maximum, const float fallback)
+        {
+            return std::isfinite(value) ? std::clamp(value, minimum, maximum) : fallback;
+        };
+        auto& toon              = instance.toon;
+        toon.rimColor           = sanitizeMaterialEmissiveFactor(toon.rimColor);
+        toon.rimPower           = clampFinite(toon.rimPower, 0.1f, 64.0f, 4.0f);
+        toon.bandOffset         = clampFinite(toon.bandOffset, -1.0f, 1.0f, 0.0f);
+        toon.highlightThreshold = clampFinite(toon.highlightThreshold, 0.0f, 1.0f, 0.97f);
+        toon.highlightSoftness  = clampFinite(toon.highlightSoftness, 0.001f, 1.0f, 0.015f);
+        toon.highlightStrength  = sanitizeMaterialEmissiveStrength(toon.highlightStrength);
+        toon.ramp.colorSpace    = textureColorSpaceForRole(MaterialTextureRole::ToonRamp);
 
         instance.baseColorTexture.colorSpace         = textureColorSpaceForRole(MaterialTextureRole::BaseColor);
         instance.metallicRoughnessTexture.colorSpace = textureColorSpaceForRole(MaterialTextureRole::MetallicRoughness);
@@ -429,6 +447,8 @@ namespace gts::rendering
             return instance.ambientOcclusionTexture;
         case MaterialTextureRole::Emissive:
             return instance.emissiveTexture;
+        case MaterialTextureRole::ToonRamp:
+            return instance.toon.ramp;
         }
         return instance.baseColorTexture;
     }
@@ -447,6 +467,8 @@ namespace gts::rendering
             return textures.ambientOcclusion;
         case MaterialTextureRole::Emissive:
             return textures.emissive;
+        case MaterialTextureRole::ToonRamp:
+            return textures.toonRamp;
         }
         return textures.baseColor;
     }
@@ -465,6 +487,7 @@ namespace gts::rendering
         cache.normalPath                  = assetPathForRole(instance, MaterialTextureRole::Normal);
         cache.ambientOcclusionPath        = assetPathForRole(instance, MaterialTextureRole::AmbientOcclusion);
         cache.emissivePath                = assetPathForRole(instance, MaterialTextureRole::Emissive);
+        cache.toonRampPath                = assetPathForRole(instance, MaterialTextureRole::ToonRamp);
         cache.baseColorColorSpace         = textureColorSpaceForRole(MaterialTextureRole::BaseColor);
         cache.metallicRoughnessColorSpace = textureColorSpaceForRole(MaterialTextureRole::MetallicRoughness);
         cache.normalColorSpace            = textureColorSpaceForRole(MaterialTextureRole::Normal);
@@ -512,6 +535,9 @@ namespace gts::rendering
                 matches =
                     currentState.textureCache.ambientOcclusionPath == desiredCache.ambientOcclusionPath &&
                     currentState.textureCache.ambientOcclusionColorSpace == desiredCache.ambientOcclusionColorSpace;
+                break;
+            case MaterialTextureRole::ToonRamp:
+                matches = currentState.textureCache.toonRampPath == desiredCache.toonRampPath;
                 break;
             case MaterialTextureRole::Emissive:
                 matches = currentState.textureCache.emissivePath == desiredCache.emissivePath &&

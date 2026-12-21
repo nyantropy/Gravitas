@@ -842,6 +842,37 @@ The shader family participates in the shared material key. Cooked materials reta
 their asset-defined shading. The surface descriptor and helpers replace the
 former unlit-only descriptor and helpers.
 
+For toon shading, include `MaterialTypes.h` and `MaterialRuntime.h`. Assign a
+horizontal sRGB texture to `MaterialInstance::toon.ramp`
+on a lit `StandardSurface`. The middle row runs from backlit on the left through
+grazing light at the center to fully lit on the right. Paint the bands and
+transitions into the ramp. Clearing the binding restores the PBR response.
+Unlit and vertex-color-only materials keep their existing behavior.
+
+```cpp
+auto& materials = gts::rendering::materialRuntime(world);
+materials.modifyInstance(material, [](MaterialInstance& instance)
+{
+    auto& toon = instance.toon;
+    toon.ramp = MaterialTextureBinding::assetPath("textures/satin_ramp.png");
+    toon.rimColor = {0.15f, 0.26f, 0.40f};
+    toon.highlightStrength = 0.6f;
+    return true;
+});
+```
+
+The same directional, point and spot lights, attenuation and shadow map feed
+both shading models. Toon shading compresses overlapping direct highlights
+before adding the ordinary ambient, environment and emissive terms. A positive
+`bandOffset` moves the lookup toward the lit end of the ramp (range −1 to 1).
+`highlightThreshold` (0 to 1) controls the highlight's angular width around
+the half vector. Higher values narrow it. `highlightSoftness` (0.001 to 1)
+softens its edge. Roughness reduces `highlightStrength` and metallic tints it.
+`rimColor` adds a linear view-dependent edge color. Higher `rimPower` (0.1
+to 64) narrows the edge. Both accents default to zero strength. These are
+runtime material properties. Existing cooked material and model formats
+remain unchanged.
+
 For example, inside application presentation setup with an existing `world`,
 `entity` and `SurfaceMaterialDescriptor descriptor`, include `ECSWorld.h`,
 `MaterialReferenceHelpers.h` and `MaterialReferenceComponent.h` explicitly:
@@ -871,7 +902,7 @@ destroys it out of line. One private world registry owns the lazily created
 material runtime and shared surface cache, and clears both on world teardown,
 including CPU-only worlds. Applications do not access or reset that registry.
 
-Texture synchronization preserves base-color/emissive sRGB interpretation and
+Texture synchronization preserves base-color, emissive and toon ramp sRGB interpretation and
 linear data maps, cached texture reuse and role-specific fallback requests.
 A nonzero resolved texture ID is used directly; without a resource provider,
 synchronization retains previously resolved IDs. `modifyInstance` edits the live
@@ -949,6 +980,16 @@ materials and static, rigid animated or skinned occurrence state. The applicatio
 skin palettes nor uploads bone matrices. Material overrides are per slot or
 model-wide and must belong to the same live material runtime; teardown invalidates
 associations even if a shared instance object survives. Rebinding is explicit.
+
+`instance.materialBindings()` returns an owned list of `GtsModelMaterialBinding`
+values (declared in `GtsModelInstance.h`), one entry per assigned
+logical slot, or an empty list when the material scope is invalid. Each entry
+contains the opaque `slot`, its current world-local `material` handle including
+overrides, and the original `sourceName` for embedded materials. External
+references and unnamed materials have an empty name. To restyle one instance,
+copy the material through the owning runtime and pass the new handle, slot and
+runtime lifetime token to `setMaterialOverride`. Editing the original handle
+affects all instances sharing it.
 
 `instance.materialSlot(occurrenceIndex, primitiveIndex)` returns an optional opaque
 slot token after checking this instance's realized geometry. Invalid indices and

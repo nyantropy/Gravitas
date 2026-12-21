@@ -115,11 +115,14 @@ void SceneRenderStage::prepareBatches(const std::vector<RenderCommand>& renderLi
         hashCombine(nextKey.materialHash, material.textures.normal);
         hashCombine(nextKey.materialHash, material.textures.ambientOcclusion);
         hashCombine(nextKey.materialHash, material.textures.emissive);
+        hashCombine(nextKey.materialHash, material.textures.toonRamp);
         hashCombine(nextKey.materialHash, material.baseColorTextureID);
         hashCombine(nextKey.materialHash, static_cast<uint64_t>(material.featureFlags));
         hashVec4(nextKey.materialHash, material.parameters.baseColor);
         hashVec4(nextKey.materialHash, material.parameters.surfaceParameters);
         hashVec4(nextKey.materialHash, material.parameters.emissiveFactorStrength);
+        hashVec4(nextKey.materialHash, material.parameters.toonRim);
+        hashVec4(nextKey.materialHash, material.parameters.toonHighlights);
         hashCombine(nextKey.materialHash, static_cast<uint64_t>(material.renderState.alphaMode));
         hashCombine(nextKey.materialHash, std::bit_cast<uint32_t>(material.renderState.alphaCutoff));
         hashCombine(nextKey.materialHash, material.renderState.doubleSided ? 1u : 0u);
