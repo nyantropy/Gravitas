@@ -9,6 +9,7 @@
 #include <type_traits>
 #include <cassert>
 #include <functional>
+#include <initializer_list>
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
@@ -50,6 +51,17 @@ class ECSWorld
                 [entity, component](ECSWorld& world)
                 {
                     world.addComponent<Component>(entity, component);
+                });
+        }
+
+        template <typename... Components> void insertComponents(Entity entity, const Components&... components)
+        {
+            world.enqueueStructuralCommand(
+                [entity, components...](ECSWorld& world)
+                {
+                    if (entity.id >= world.entityLocations.size() || !world.entityLocations[entity.id].isAssigned())
+                        throw std::invalid_argument("Cannot insert components into a missing entity");
+                    world.insertComponents(entity, world.getEntitySignature(entity), components...);
                 });
         }
 
@@ -302,14 +314,23 @@ class ECSWorld
 
     void detachEntityFromArchetype(Entity entity, const EntityLocation& location);
 
-    void moveEntityToArchetype(Entity             entity,
-                               ComponentSignature signature,
-                               std::type_index    modifiedType       = std::type_index(typeid(void)),
-                               const void*        addedComponentData = nullptr);
+    struct ComponentValue
+    {
+        uint32_t    bit;
+        const void* value;
+    };
 
-    void refreshEntityArchetype(Entity          entity,
-                                std::type_index modifiedType       = std::type_index(typeid(void)),
-                                const void*     addedComponentData = nullptr);
+    void moveEntityToArchetype(Entity                                entity,
+                               ComponentSignature                    retained,
+                               std::initializer_list<ComponentValue> additions = {});
+
+    template <typename... Components>
+    void insertComponents(Entity entity, ComponentSignature retained, const Components&... components)
+    {
+        moveEntityToArchetype(entity, retained, {{componentBitIndex<Components>(), std::addressof(components)}...});
+        // A callback can relocate the row. Resolve each component again before dispatch.
+        (invokeAddCallback(typeid(Components), entity, tryGetComponentPtr<Components>(entity)), ...);
+    }
 
     public:
     ECSWorld();
@@ -325,25 +346,29 @@ class ECSWorld
 
     Entity createEntity();
 
+    template <typename... Components> Entity createEntityWith(const Components&... components)
+    {
+        requireStructuralMutationAllowed();
+        const Entity entity{nextEntityId++};
+        insertComponents(entity, {}, components...);
+        return entity;
+    }
+
     void destroyEntity(Entity e);
 
     template <typename Component> void addComponent(Entity entity, const Component& component)
     {
         requireStructuralMutationAllowed();
-        ensureEntityLocationCapacity(entity.id);
-        const auto type = std::type_index(typeid(Component));
-        const auto bit  = componentBitIndex<Component>();
-        if (entityLocations[entity.id].signature.test(bit))
+        const auto signature = getEntitySignature(entity);
+        if (!signature.test(componentBitIndex<Component>()))
         {
-            // Replacement keeps the same archetype and row, even when the source aliases this component.
-            getComponent<Component>(entity) = Component(component);
+            insertComponents(entity, signature, component);
+            return;
         }
-        else
-        {
-            entityLocations[entity.id].signature.set(bit);
-            refreshEntityArchetype(entity, type, &component);
-        }
-        invokeAddCallback(type, entity, tryGetComponentPtr<Component>(entity));
+        // Replacement keeps the same archetype and row, even when the source aliases this component.
+        auto& existing = getComponent<Component>(entity);
+        existing       = Component(component);
+        invokeAddCallback(typeid(Component), entity, std::addressof(existing));
     }
 
     template <typename Component> bool hasComponent(Entity entity) const
@@ -374,9 +399,9 @@ class ECSWorld
             return;
 
         invokeRemoveCallback(std::type_index(typeid(Component)), entity, tryGetComponentPtr<Component>(entity));
-        if (entity.id < entityLocations.size())
-            entityLocations[entity.id].signature.clear(componentBitIndex<Component>());
-        refreshEntityArchetype(entity, std::type_index(typeid(Component)), nullptr);
+        auto retained = getEntitySignature(entity);
+        retained.clear(componentBitIndex<Component>());
+        moveEntityToArchetype(entity, retained);
     }
 
     template <typename SystemType, typename... Args>

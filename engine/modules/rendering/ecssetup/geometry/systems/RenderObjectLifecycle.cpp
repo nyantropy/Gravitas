@@ -34,13 +34,17 @@ namespace gts::rendering
             changed                  = true;
         }
 
-        if (!hasRenderGpu)
-            commands.addComponent<RenderGpuComponent>(entity, renderGpu);
-        else if (changed)
-            world.getComponent<RenderGpuComponent>(entity) = renderGpu;
-
-        if (!hasDirty)
-            commands.addComponent<RenderDirtyComponent>(entity, RenderDirtyComponent{});
+        if (!hasRenderGpu && !hasDirty)
+            commands.insertComponents(entity, renderGpu, RenderDirtyComponent{});
+        else
+        {
+            if (!hasRenderGpu)
+                commands.addComponent<RenderGpuComponent>(entity, renderGpu);
+            else if (changed)
+                world.getComponent<RenderGpuComponent>(entity) = renderGpu;
+            if (!hasDirty)
+                commands.addComponent<RenderDirtyComponent>(entity, RenderDirtyComponent{});
+        }
 
         if (!hasRenderGpu || changed)
             queueRenderTransformSync(world, entity);

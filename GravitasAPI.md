@@ -374,6 +374,18 @@ component references. Reacquire them after mutations. Use `world.commands()`
 for deferred structural edits when iterating. `forEachNonstructural` rejects
 immediate structural mutation. Its row references must not escape the call.
 
+Use `world.createEntityWith(transform, mesh, material, bounds)` to copy initial
+components directly into one row. Each type must be distinct. Duplicate types
+throw `std::invalid_argument`. Add callbacks run in argument order after the
+complete row is available. If a callback removes a later component, its add
+callback is skipped. Use individual `addComponent` calls when callbacks need
+to observe intermediate states.
+
+`world.commands().insertComponents(entity, a, b)` copies its arguments into
+one deferred command. At flush, the entity must exist and each supplied type
+must be distinct and absent. Violations throw `std::invalid_argument` before
+changing the row. The same callback order applies after insertion.
+
 Core ECS, scene, context, system and event headers use `.h` names and link through
 `gravitas_core`; ordinary implementations live in paired `.cpp` files and template
 definitions remain in headers. `Entity::id` uses the 32-bit `EntityId` alias.
@@ -512,6 +524,14 @@ consumers. Public authoring does not entail explicit renderer cache resets.
 | `SceneLightingComponent` | Optional world singleton for ambient colors, fog, bloom and exposure |
 | `ParticleEmitterComponent`, `TextureAnimationComponent` | Effect/animation authoring values; simulation/extraction remains engine-owned |
 | `RenderableRuntimeStatus`, `ActiveCameraViewStateComponent` | Read-only readiness/projection observations, never authoring state |
+
+Include `StaticMeshComponent.h` and call `gts::rendering::preloadStaticMesh(ctx, mesh)`
+from a controller to warm the static geometry cache without creating an entity
+or allocating an object slot. With `useMeshMaterials`, this also resolves cooked
+submesh materials for the current world. Entity-level material overrides remain
+separate. The call uses the ordinary binding path and can block on first use.
+Spread requests across frames when preparing future views. Without a resource
+provider the call does nothing. Ordinary binding works without preloading.
 
 Rendering computes view/projection matrices and Y inversion, owns GPU camera
 companions/buffers and uploads after the appropriate frame fence. Do not allocate

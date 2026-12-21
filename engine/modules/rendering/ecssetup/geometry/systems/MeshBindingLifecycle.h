@@ -54,10 +54,10 @@ namespace gts::rendering
 
     std::string resolveSubmeshMaterialPath(const std::string& meshPath, const AssetReference& material);
 
-    void resolveStaticMeshSubmeshMaterials(ECSWorld&          world,
-                                           IResourceProvider* resources,
-                                           const std::string& meshPath,
-                                           MeshGpuComponent&  meshGpu);
+    void loadStaticMeshBinding(ECSWorld&                  world,
+                               IResourceProvider&         resources,
+                               const StaticMeshComponent& mesh,
+                               MeshGpuComponent&          meshGpu);
 
     void releaseOwnedProceduralMesh(IResourceProvider* resources, MeshGpuComponent& meshGpu);
 

@@ -91,23 +91,24 @@ namespace gts::rendering
         return (meshParent / materialPath).lexically_normal().string();
     }
 
-    void resolveStaticMeshSubmeshMaterials(ECSWorld&          world,
-                                           IResourceProvider* resources,
-                                           const std::string& meshPath,
-                                           MeshGpuComponent&  meshGpu)
+    void loadStaticMeshBinding(ECSWorld&                  world,
+                               IResourceProvider&         resources,
+                               const StaticMeshComponent& mesh,
+                               MeshGpuComponent&          meshGpu)
     {
+        meshGpu.meshID = resources.requestMesh(mesh.meshPath);
         meshGpu.submeshMaterials.clear();
-        if (resources == nullptr || meshGpu.meshID == 0)
+        if (!mesh.useMeshMaterials || meshGpu.meshID == 0)
             return;
 
-        const std::vector<SubmeshAssetData>* submeshes = resources->getMeshSubmeshes(meshGpu.meshID);
+        const std::vector<SubmeshAssetData>* submeshes = resources.getMeshSubmeshes(meshGpu.meshID);
         if (submeshes == nullptr || submeshes->empty())
             return;
 
         meshGpu.submeshMaterials.reserve(submeshes->size());
         for (const SubmeshAssetData& submesh : *submeshes)
         {
-            const std::string materialPath = resolveSubmeshMaterialPath(meshPath, submesh.material);
+            const std::string materialPath = resolveSubmeshMaterialPath(mesh.meshPath, submesh.material);
             if (materialPath.empty())
             {
                 meshGpu.submeshMaterials.push_back({});
@@ -117,14 +118,14 @@ namespace gts::rendering
             try
             {
                 MaterialInstanceHandle handle = getOrCreateSharedCookedMaterial(world, materialPath);
-                gts::rendering::MaterialRuntimeAccess::synchronizeGpuState(materialRuntime(world), handle, resources);
+                gts::rendering::MaterialRuntimeAccess::synchronizeGpuState(materialRuntime(world), handle, &resources);
                 meshGpu.submeshMaterials.push_back(handle);
             }
             catch (const std::exception& error)
             {
                 std::cerr << "[assets] Could not resolve cooked submesh material; "
                           << "falling back to the entity material.\n"
-                          << "  Mesh asset: " << meshPath << "\n"
+                          << "  Mesh asset: " << mesh.meshPath << "\n"
                           << "  Material asset: " << materialPath << "\n"
                           << "  Error: " << error.what() << "\n";
                 meshGpu.submeshMaterials.push_back({});
@@ -173,11 +174,7 @@ namespace gts::rendering
         }
 
         releaseOwnedProceduralMesh(resources, meshGpu);
-        meshGpu.meshID = resources->requestMesh(mesh.meshPath);
-        if (mesh.useMeshMaterials)
-            resolveStaticMeshSubmeshMaterials(world, resources, mesh.meshPath, meshGpu);
-        else
-            meshGpu.submeshMaterials.clear();
+        loadStaticMeshBinding(world, *resources, mesh, meshGpu);
         meshGpu.ownsProceduralMeshResource      = false;
         meshGpu.boundMeshPath                   = mesh.meshPath;
         meshGpu.boundUseMeshMaterials           = mesh.useMeshMaterials;

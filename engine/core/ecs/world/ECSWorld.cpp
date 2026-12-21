@@ -107,12 +107,20 @@ void ECSWorld::flushDeferredStructuralCommands()
 
     requireStructuralMutationAllowed();
     flushingDeferredStructuralCommands = true;
-    while (!deferredStructuralCommands.empty())
+    try
     {
-        auto commands = std::move(deferredStructuralCommands);
-        deferredStructuralCommands.clear();
-        for (auto& command : commands)
-            command(*this);
+        while (!deferredStructuralCommands.empty())
+        {
+            auto commands = std::move(deferredStructuralCommands);
+            deferredStructuralCommands.clear();
+            for (auto& command : commands)
+                command(*this);
+        }
+    }
+    catch (...)
+    {
+        flushingDeferredStructuralCommands = false;
+        throw;
     }
     flushingDeferredStructuralCommands = false;
 }
@@ -184,30 +192,22 @@ void ECSWorld::detachEntityFromArchetype(Entity entity, const EntityLocation& lo
     archetype.entities.pop_back();
 }
 
-void ECSWorld::moveEntityToArchetype(Entity             entity,
-                                     ComponentSignature signature,
-                                     std::type_index    modifiedType,
-                                     const void*        addedComponentData)
+void ECSWorld::moveEntityToArchetype(Entity                                entity,
+                                     ComponentSignature                    retained,
+                                     std::initializer_list<ComponentValue> additions)
 {
-    ensureEntityLocationCapacity(entity.id);
-    EntityLocation previousLocation{};
-    uint32_t       sourceArchetypeIndex = EntityLocation::InvalidIndex;
-    uint32_t       sourceRow            = EntityLocation::InvalidIndex;
-    if (entity.id < entityLocations.size())
+    ComponentSignature signature = retained;
+    for (const auto& addition : additions)
     {
-        previousLocation = entityLocations[entity.id];
-        if (previousLocation.isAssigned())
-        {
-            sourceArchetypeIndex = previousLocation.archetypeIndex;
-            sourceRow            = previousLocation.rowIndex;
-        }
+        if (signature.test(addition.bit))
+            throw std::invalid_argument("Cannot insert a duplicate component type");
+        signature.set(addition.bit);
     }
 
-    if (previousLocation.isAssigned() && previousLocation.signature == signature &&
-        modifiedType == std::type_index(typeid(void)))
-    {
+    ensureEntityLocationCapacity(entity.id);
+    const EntityLocation previousLocation = entityLocations[entity.id];
+    if (previousLocation.isAssigned() && previousLocation.signature == signature)
         return;
-    }
 
     uint32_t   archetypeIndex;
     const auto existing = archetypeIndexBySignature.find(signature);
@@ -232,23 +232,37 @@ void ECSWorld::moveEntityToArchetype(Entity             entity,
     const uint32_t rowIndex  = static_cast<uint32_t>(archetype.entities.size());
     archetype.entities.push_back(entity);
 
-    forEachComponentBit(signature,
-                        [&](uint32_t bit)
-                        {
-                            const auto& ops = componentOpsForBit(bit);
-                            if (ops.type == modifiedType && addedComponentData != nullptr)
+    ComponentSignature appended{};
+    try
+    {
+        for (const auto& addition : additions)
+        {
+            componentOpsForBit(addition.bit).appendValue(*archetype.columns[addition.bit], addition.value);
+            appended.set(addition.bit);
+        }
+        if (previousLocation.isAssigned())
+        {
+            const auto& source = archetypes[previousLocation.archetypeIndex];
+            assert(source.signature.containsAll(retained) && "Source archetype missing migrated component");
+            forEachComponentBit(retained,
+                                [&](uint32_t bit)
+                                {
+                                    const auto* value = source.columns[bit]->rawPtr(previousLocation.rowIndex);
+                                    componentOpsForBit(bit).appendValue(*archetype.columns[bit], value);
+                                    appended.set(bit);
+                                });
+        }
+    }
+    catch (...)
+    {
+        forEachComponentBit(appended,
+                            [&](uint32_t bit)
                             {
-                                ops.appendValue(*archetype.columns[bit], addedComponentData);
-                                return;
-                            }
-
-                            assert(sourceArchetypeIndex != EntityLocation::InvalidIndex &&
-                                   "Source archetype index invalid for migrated component");
-                            Archetype& sourceArchetype = archetypes[sourceArchetypeIndex];
-                            assert(sourceArchetype.signature.test(bit) &&
-                                   "Source archetype missing migrated component");
-                            ops.appendValue(*archetype.columns[bit], sourceArchetype.columns[bit]->rawPtr(sourceRow));
-                        });
+                                archetype.columns[bit]->swapRemove(rowIndex);
+                            });
+        archetype.entities.pop_back();
+        throw;
+    }
 
     if (previousLocation.isAssigned())
         detachEntityFromArchetype(entity, previousLocation);
@@ -257,11 +271,6 @@ void ECSWorld::moveEntityToArchetype(Entity             entity,
     location.signature      = signature;
     location.archetypeIndex = archetypeIndex;
     location.rowIndex       = rowIndex;
-}
-
-void ECSWorld::refreshEntityArchetype(Entity entity, std::type_index modifiedType, const void* addedComponentData)
-{
-    moveEntityToArchetype(entity, getEntitySignature(entity), modifiedType, addedComponentData);
 }
 
 ECSWorld::ECSWorld() : commandBuffer(*this) {}
@@ -282,12 +291,7 @@ void ECSWorld::registerTeardownCallback(TeardownCallback callback)
 
 Entity ECSWorld::createEntity()
 {
-    requireStructuralMutationAllowed();
-    Entity entity{nextEntityId++};
-    ensureEntityLocationCapacity(entity.id);
-    entityLocations[entity.id] = EntityLocation{};
-    moveEntityToArchetype(entity, {});
-    return entity;
+    return createEntityWith();
 }
 
 void ECSWorld::destroyEntity(Entity e)

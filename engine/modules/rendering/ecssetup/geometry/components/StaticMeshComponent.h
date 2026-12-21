@@ -2,6 +2,8 @@
 
 #include <string>
 
+struct EcsControllerContext;
+
 // gameplay-facing description of a static mesh entity
 // contains only the asset path — no GPU handles, no pre-computed data
 // StaticMeshBindingSystem reads this and drives MeshGpuComponent
@@ -13,3 +15,8 @@ struct StaticMeshComponent
     // The default preserves legacy entity-level material overrides for direct mesh usage.
     bool useMeshMaterials = false;
 };
+
+namespace gts::rendering
+{
+    void preloadStaticMesh(const EcsControllerContext& ctx, const StaticMeshComponent& mesh);
+}
