@@ -20,4 +20,7 @@ struct GraphicsStartupOptions
     // when enabled, the engine will allocate timestamp query pools and collect frame/pass timings
     // used for benchmark and performance tests in its current capacity
     bool enableGpuTimestamps = false;
+
+    // Use floating-point scene color and tone map before UI composition.
+    bool hdrSceneColor = false;
 };

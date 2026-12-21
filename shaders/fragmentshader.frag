@@ -7,23 +7,7 @@ layout(location = 3) in vec3 fragWorldNormal;
 layout(location = 4) in vec4 fragWorldTangent;
 layout(location = 0) out vec4 outColor;
 
-layout(set = 0, binding = 0) uniform CameraUBO
-{
-    mat4 view;
-    mat4 proj;
-    vec4 cameraPosition;
-    vec4 lightingCountsAmbient;
-    vec4 environmentParameters;
-    vec4 directionalDirectionIntensity[2];
-    vec4 directionalColor[2];
-    vec4 pointPositionRange[32];
-    vec4 pointColorIntensity[32];
-    vec4 spotPositionRange[16];
-    vec4 spotDirectionIntensity[16];
-    vec4 spotColorInnerCone[16];
-    vec4 spotOuterCone[16];
-}
-cam;
+#include "camera.glsl"
 
 layout(set = 2, binding = 0) uniform sampler2D texSampler;
 

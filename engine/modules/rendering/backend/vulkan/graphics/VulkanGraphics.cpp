@@ -113,6 +113,7 @@ VulkanGraphics::VulkanGraphics(const GraphicsConfig& inConfig) : config(inConfig
 
         RendererConfig rConfig;
         rConfig.headless = config.startup.headless;
+        rConfig.hdrSceneColor = config.startup.hdrSceneColor;
         rConfig.internalScalingEnabled =
             !config.startup.headless && requested.rendering.resolution.mode != RenderResolutionMode::MatchOutput;
         rConfig.renderWidth                  = renderExtent.width;

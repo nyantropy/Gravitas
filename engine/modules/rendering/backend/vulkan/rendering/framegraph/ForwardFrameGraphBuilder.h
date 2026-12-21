@@ -26,7 +26,8 @@ struct ForwardFrameGraphBuildConfig
     VkFormat               depthFormat;
     VkExtent2D             sceneRenderExtent;
     GtsFrameStats&         frameStats;
-    bool                   useInternalScaling;
+    VkFormat               sceneColorFormat;
+    bool                   hdrSceneColor;
     bool                   debugOverlayEnabled;
 };
 

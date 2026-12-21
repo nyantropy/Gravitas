@@ -507,7 +507,8 @@ consumers. Public authoring does not entail explicit renderer cache resets.
 | `CameraControlOverrideComponent` | Application-owned camera input, retaining the normal matrix pipeline |
 | `StaticMeshComponent`, `QuadMeshComponent`, `DynamicMeshComponent` | Direct/procedural geometry intent; call `gts::rendering::markDynamicMeshChanged(world, entity)` after editing dynamic vertices/indices/attributes |
 | `MaterialReferenceComponent` | World-scoped CPU material identity |
-| `DirectionalLightComponent`, `PointLightComponent` | Lighting intent |
+| `DirectionalLightComponent`, `PointLightComponent`, `SpotLightComponent`, `EnvironmentLightComponent` | Light color, strength and source-specific settings |
+| `SceneLightingComponent` | Optional world singleton for ambient colors and exposure |
 | `ParticleEmitterComponent`, `TextureAnimationComponent` | Effect/animation authoring values; simulation/extraction remains engine-owned |
 | `RenderableRuntimeStatus`, `ActiveCameraViewStateComponent` | Read-only readiness/projection observations, never authoring state |
 
@@ -544,6 +545,37 @@ versioned caches and transparent depth sorting. Its registered world borrow is
 detached on clear/destruction; the builder cannot be copied. Camera, geometry and
 snapshot-invalidation queues share private world-scoped storage that is released
 on world teardown. Feature resets clear their own queue state.
+
+### Ambient light, falloff and scene exposure
+
+Include `SceneLightingComponent.h` to set the world's lighting defaults. Lit
+surfaces blend the linear RGB colors by the world-space normal's Y component.
+Upward faces receive `skyColor`, downward faces receive `groundColor` and vertical
+walls receive an equal mix. Both default to white. The primary directional
+light's `ambientIntensity` scales this term (default 0.12). Active image-based
+lighting replaces it. Unlit materials skip these lighting calculations.
+
+```cpp
+auto& lighting = world.createSingleton<SceneLightingComponent>();
+lighting.skyColor = {0.55f, 0.82f, 1.30f};
+lighting.groundColor = {0.46f, 0.26f, 0.66f};
+lighting.exposureEV = 0.0f;
+```
+
+Point and spot lights accept `falloff` in [0, 1]. The default of 1 retains
+inverse-square attenuation. Lower values soften the peak and spread light
+farther within the same range. At 0 only the smooth range cutoff and any spot
+cone apply. Extraction clamps finite values and uses 1 for non-finite inputs.
+
+Set `config.graphics.startup.hdrSceneColor = true` before engine startup to
+preserve bright world and particle colors in a linear RGBA16F target. This
+option defaults to false. Vulkan initialization requires sampling, rendering
+and blending support for that format when enabled. The main view's
+`exposureEV` defaults to 0 stops and is clamped to [-10, 10], with non-finite
+values reset to 0. Each additional stop doubles the scene color before the
+highlight roll-off. The scene output stage combines this operation with any
+resolution scaling before UI composition. Exposure affects unlit world effects
+too. UI and separate tool previews retain their own output colors.
 
 ### Particle authoring and playback
 

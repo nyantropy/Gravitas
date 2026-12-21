@@ -212,7 +212,7 @@ mesh_id_type MeshManager::getOrCreateQuadMesh(float width, float height)
     const float                  hw      = width * 0.5f;
     const float                  hh      = height * 0.5f;
     const glm::vec3              normal  = {0.0f, 0.0f, 1.0f};
-    const glm::vec4              tangent = {1.0f, 0.0f, 0.0f, 1.0f};
+    const glm::vec4              tangent = {1.0f, 0.0f, 0.0f, -1.0f};
     const glm::vec4              color   = {1.0f, 1.0f, 1.0f, 1.0f};
     std::vector<GtsStaticVertex> verts   = {
         {{-hw, hh, 0.0f}, normal, tangent, color, {0.0f, 0.0f}},

@@ -4,7 +4,7 @@
 #include "VulkanBackendContext.h"
 #include "DescriptorSetManager.h"
 #include "UiRenderStage.h"
-#include "UpscaleRenderStage.h"
+#include "SceneOutputStage.h"
 #include "ParticleRenderStage.h"
 #include "SceneRenderStage.h"
 #include "LightingPreparationStage.h"
@@ -13,7 +13,6 @@
 #include "GtsFrameGraph.h"
 #include "Attachment.h"
 
-#include <cassert>
 #include <memory>
 #include <string>
 #include <vector>
@@ -41,9 +40,8 @@ ForwardFrameGraphStageRefs ForwardFrameGraphBuilder::build(GtsFrameGraph&       
     VkImageLayout            sceneColorFinalLayout   = config.frameOutputTarget.getUiInitialLayout();
     DescriptorSetManager&    descriptorSetManager    = config.resources.getDescriptorSetManager();
 
-    if (config.useInternalScaling)
+    if (config.sceneColorAttachment)
     {
-        assert(config.sceneColorAttachment != nullptr && "Internal scaling requires a scene color attachment");
         sceneColorHandle = graph.importResource(
             config.sceneColorAttachment->getImage(), VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_UNDEFINED);
         sceneColorViews         = {config.sceneColorAttachment->getImageView()};
@@ -63,7 +61,7 @@ ForwardFrameGraphStageRefs ForwardFrameGraphBuilder::build(GtsFrameGraph&       
                                                          descriptorSetManager,
                                                          sceneColorViews,
                                                          static_cast<uint32_t>(images.size()),
-                                                         format,
+                                                         config.sceneColorFormat,
                                                          config.sceneRenderExtent,
                                                          config.depthAttachment.getImageView(),
                                                          config.depthFormat,
@@ -78,7 +76,7 @@ ForwardFrameGraphStageRefs ForwardFrameGraphBuilder::build(GtsFrameGraph&       
                                                                 descriptorSetManager,
                                                                 sceneColorViews,
                                                                 static_cast<uint32_t>(images.size()),
-                                                                format,
+                                                                config.sceneColorFormat,
                                                                 config.sceneRenderExtent,
                                                                 config.depthAttachment.getImageView(),
                                                                 config.depthFormat,
@@ -132,17 +130,18 @@ ForwardFrameGraphStageRefs ForwardFrameGraphBuilder::build(GtsFrameGraph&       
         graph.addStage(std::move(ownedPreviewParticles));
     }
 
-    if (config.useInternalScaling)
+    if (config.sceneColorAttachment)
     {
-        auto ownedUpscale = std::make_unique<UpscaleRenderStage>(config.backendContext,
-                                                                 descriptorSetManager,
-                                                                 config.sceneColorAttachment->getImageView(),
-                                                                 config.sceneRenderExtent,
-                                                                 format,
-                                                                 sceneColorHandle,
-                                                                 outputHandle0,
-                                                                 config.frameOutputTarget.getUiInitialLayout());
-        graph.addStage(std::move(ownedUpscale));
+        auto ownedOutput = std::make_unique<SceneOutputStage>(config.backendContext,
+                                                              descriptorSetManager,
+                                                              config.sceneColorAttachment->getImageView(),
+                                                              config.sceneRenderExtent,
+                                                              format,
+                                                              sceneColorHandle,
+                                                              outputHandle0,
+                                                              config.frameOutputTarget.getUiInitialLayout(),
+                                                              config.hdrSceneColor);
+        graph.addStage(std::move(ownedOutput));
     }
 
     auto ownedUi = std::make_unique<UiRenderStage>(config.resources,

@@ -5,6 +5,7 @@
 // config for a concrete Vulkan Renderer
 struct RendererConfig
 {
+    bool     hdrSceneColor                = false;
     bool     headless                     = false;
     bool     internalScalingEnabled       = false;
     bool     enableGpuTimestamps          = false;

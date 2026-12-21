@@ -1,0 +1,12 @@
+#pragma once
+
+#include "GlmConfig.h"
+
+// Optional world singleton. Linear tints multiply the existing fallback ambient intensity.
+// Exposure is in stops and applies only to HDR scene color, before UI composition.
+struct SceneLightingComponent
+{
+    glm::vec3 skyColor{1.0f};
+    glm::vec3 groundColor{1.0f};
+    float     exposureEV = 0.0f;
+};

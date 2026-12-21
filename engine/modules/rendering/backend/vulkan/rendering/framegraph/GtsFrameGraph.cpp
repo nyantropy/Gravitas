@@ -331,7 +331,7 @@ void GtsFrameGraph::execute(VkCommandBuffer cmd, uint32_t imageIndex, uint32_t c
                     lastCpuMetrics.editorPreviewSceneRecordCpuMs += durationMs;
                 else if (stageName == "EditorPreviewParticleRenderStage")
                     lastCpuMetrics.editorPreviewParticleRecordCpuMs += durationMs;
-                else if (stageName == "UpscaleRenderStage")
+                else if (stageName == "SceneOutputStage")
                     lastCpuMetrics.upscaleRecordCpuMs += durationMs;
                 else
                     lastCpuMetrics.otherRecordCpuMs += durationMs;

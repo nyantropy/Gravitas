@@ -60,6 +60,7 @@ class ForwardRenderer
     // Depth format — resolved once in createDepthAttachment(), reused by
     // buildFrameGraph() and SceneRenderStage.
     // Depth creation is now part of createFrameResources().
+    VkFormat   sceneColorFormat = VK_FORMAT_UNDEFINED;
     VkFormat   depthFormat = VK_FORMAT_UNDEFINED;
     VkExtent2D sceneRenderExtent{1, 1};
 

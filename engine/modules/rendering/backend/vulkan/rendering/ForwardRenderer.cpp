@@ -57,7 +57,8 @@ void ForwardRenderer::buildFrameGraph()
                                                    depthFormat,
                                                    sceneRenderExtent,
                                                    frameStats,
-                                                   useInternalScaling(),
+                                                   sceneColorFormat,
+                                                   config.hdrSceneColor,
                                                    debugOverlayEnabled};
 
     const ForwardFrameGraphStageRefs stageRefs = ForwardFrameGraphBuilder::build(frameGraph, buildConfig);
@@ -89,12 +90,21 @@ void ForwardRenderer::createFrameResources()
     sceneRenderExtent = useInternalScaling()
                             ? VkExtent2D{std::max(1u, config.renderWidth), std::max(1u, config.renderHeight)}
                             : frameOutputTarget->getExtent();
-    if (useInternalScaling())
+    sceneColorFormat  = frameOutputTarget->getFormat();
+    if (config.hdrSceneColor)
+        sceneColorFormat = FormatUtil::findSupportedFormat(backendContext.physicalDevice(),
+                                                           {VK_FORMAT_R16G16B16A16_SFLOAT},
+                                                           VK_IMAGE_TILING_OPTIMAL,
+                                                           VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT |
+                                                               VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT |
+                                                               VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT);
+
+    if (useInternalScaling() || config.hdrSceneColor)
     {
         AttachmentConfig colorConfig;
         colorConfig.width               = sceneRenderExtent.width;
         colorConfig.height              = sceneRenderExtent.height;
-        colorConfig.format              = frameOutputTarget->getFormat();
+        colorConfig.format              = sceneColorFormat;
         colorConfig.tiling              = VK_IMAGE_TILING_OPTIMAL;
         colorConfig.imageUsageFlags     = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
         colorConfig.memoryPropertyFlags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;

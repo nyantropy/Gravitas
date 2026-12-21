@@ -44,6 +44,7 @@ namespace gts::rendering
 
         glm::vec3 color     = {1.0f, 1.0f, 1.0f};
         float     intensity = 0.0f;
+        float     falloff   = 1.0f;
     };
 
     struct SpotLightFrameData
@@ -60,6 +61,7 @@ namespace gts::rendering
 
         float     outerConeCos = 0.8191520f;
         glm::vec3 padding      = {0.0f, 0.0f, 0.0f};
+        float     falloff      = 1.0f;
     };
 
     struct LightingDiagnostics
@@ -95,6 +97,10 @@ namespace gts::rendering
         uint32_t pointCount       = 0;
         uint32_t spotCount        = 0;
         float    ambientIntensity = 0.12f;
+
+        glm::vec3 skyColor{1.0f};
+        glm::vec3 groundColor{1.0f};
+        float     exposureEV = 0.0f;
 
         EnvironmentFrameData environment{};
         LightingDiagnostics  diagnostics{};

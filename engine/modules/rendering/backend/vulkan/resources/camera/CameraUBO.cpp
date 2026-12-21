@@ -17,6 +17,8 @@ CameraUBO makeCameraUbo(const glm::mat4&                         view,
                                  static_cast<float>(lighting.pointCount),
                                  static_cast<float>(lighting.spotCount),
                                  lighting.ambientIntensity};
+    ubo.skyColor              = {lighting.skyColor, 0.0f};
+    ubo.groundColor           = {lighting.groundColor, 0.0f};
     ubo.environmentParameters =
         glm::vec4{gts::rendering::sanitizeEnvironmentIntensity(lighting.environment.intensity),
                   gts::rendering::sanitizeEnvironmentRotation(lighting.environment.rotationRadians),
@@ -35,6 +37,7 @@ CameraUBO makeCameraUbo(const glm::mat4&                         view,
         const auto& light          = lighting.point[i];
         ubo.pointPositionRange[i]  = {light.position, light.range};
         ubo.pointColorIntensity[i] = {light.color, light.intensity};
+        ubo.pointFalloff[i / 4][i % 4] = light.falloff;
     }
 
     for (uint32_t i = 0; i < lighting.spotCount && i < gts::rendering::MaxSpotLights; ++i)
@@ -43,7 +46,7 @@ CameraUBO makeCameraUbo(const glm::mat4&                         view,
         ubo.spotPositionRange[i]      = {light.position, light.range};
         ubo.spotDirectionIntensity[i] = {light.directionFromLight, light.intensity};
         ubo.spotColorInnerCone[i]     = {light.color, light.innerConeCos};
-        ubo.spotOuterCone[i]          = {light.outerConeCos, 0.0f, 0.0f, 0.0f};
+        ubo.spotOuterCone[i]          = {light.outerConeCos, light.falloff, 0.0f, 0.0f};
     }
     return ubo;
 }

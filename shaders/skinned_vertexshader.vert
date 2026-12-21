@@ -21,23 +21,7 @@ layout(location = 2) out vec3 fragWorldPosition;
 layout(location = 3) out vec3 fragWorldNormal;
 layout(location = 4) out vec4 fragWorldTangent;
 
-layout(set = 0, binding = 0) uniform CameraUBO
-{
-    mat4 view;
-    mat4 proj;
-    vec4 cameraPosition;
-    vec4 lightingCountsAmbient;
-    vec4 environmentParameters;
-    vec4 directionalDirectionIntensity[2];
-    vec4 directionalColor[2];
-    vec4 pointPositionRange[32];
-    vec4 pointColorIntensity[32];
-    vec4 spotPositionRange[16];
-    vec4 spotDirectionIntensity[16];
-    vec4 spotColorInnerCone[16];
-    vec4 spotOuterCone[16];
-}
-cam;
+#include "camera.glsl"
 
 struct ObjectData
 {

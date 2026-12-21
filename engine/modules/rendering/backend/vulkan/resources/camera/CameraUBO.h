@@ -20,7 +20,11 @@ struct CameraUBO
     alignas(16) glm::vec4 spotPositionRange[gts::rendering::MaxSpotLights];
     alignas(16) glm::vec4 spotDirectionIntensity[gts::rendering::MaxSpotLights];
     alignas(16) glm::vec4 spotColorInnerCone[gts::rendering::MaxSpotLights];
+    // x = outer cone cosine, y = distance falloff.
     alignas(16) glm::vec4 spotOuterCone[gts::rendering::MaxSpotLights];
+    alignas(16) glm::vec4 skyColor;
+    alignas(16) glm::vec4 groundColor;
+    alignas(16) glm::vec4 pointFalloff[(gts::rendering::MaxPointLights + 3) / 4];
 };
 
 CameraUBO makeCameraUbo(const glm::mat4&                         view,

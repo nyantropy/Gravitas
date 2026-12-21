@@ -60,6 +60,7 @@ SceneRenderStage::SceneRenderStage(RenderResourceManager&          resources,
         VulkanRenderPassConfig rpConfig;
         rpConfig.colorFormat      = colorFormat;
         rpConfig.depthFormat      = depthFormat;
+        rpConfig.depthStoreOp     = VK_ATTACHMENT_STORE_OP_STORE;
         rpConfig.colorFinalLayout = colorFinalLayout;
         renderPass                = std::make_unique<VulkanRenderPass>(backendContext, rpConfig);
 

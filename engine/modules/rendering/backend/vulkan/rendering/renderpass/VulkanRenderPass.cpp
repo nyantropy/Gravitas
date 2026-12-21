@@ -45,7 +45,7 @@ VulkanRenderPass::VulkanRenderPass(VulkanBackendContext& backendContext, const V
         depthAttachment.format         = config.depthFormat;
         depthAttachment.samples        = VK_SAMPLE_COUNT_1_BIT;
         depthAttachment.loadOp         = config.depthLoadOp;
-        depthAttachment.storeOp        = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+        depthAttachment.storeOp        = config.depthStoreOp;
         depthAttachment.stencilLoadOp  = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
         depthAttachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
         depthAttachment.initialLayout  = config.depthInitialLayout;
@@ -56,7 +56,9 @@ VulkanRenderPass::VulkanRenderPass(VulkanBackendContext& backendContext, const V
 
         subpass.pDepthStencilAttachment = &depthAttachmentRef;
 
-        dependency.srcStageMask |= VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
+        // The next frame reuses scene attachments after the output and particle shaders sample them.
+        dependency.srcStageMask |= VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT |
+                                   VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
         dependency.srcAccessMask |= VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
         dependency.dstStageMask |= VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;
         dependency.dstAccessMask |=

@@ -1,4 +1,5 @@
-#include "UpscaleRenderStage.h"
+#include "SceneOutputStage.h"
+#include "RenderCommand.h"
 #include "VulkanResult.h"
 #include <algorithm>
 #include <array>
@@ -20,17 +21,18 @@
 #include "DescriptorSetManager.h"
 #include "VulkanBackendContext.h"
 
-UpscaleRenderStage::UpscaleRenderStage(VulkanBackendContext& backendContext,
-                                       DescriptorSetManager& descriptorSetManager,
-                                       VkImageView           sourceImageView,
-                                       VkExtent2D            sourceExtent,
-                                       VkFormat              outputFormat,
-                                       GtsResourceHandle     sourceHandle,
-                                       GtsResourceHandle     outputHandle,
-                                       VkImageLayout         outputFinalLayout)
-    : GtsRenderStage("UpscaleRenderStage"), backendContext(backendContext), descriptorSetManager(descriptorSetManager),
+SceneOutputStage::SceneOutputStage(VulkanBackendContext& backendContext,
+                                   DescriptorSetManager& descriptorSetManager,
+                                   VkImageView           sourceImageView,
+                                   VkExtent2D            sourceExtent,
+                                   VkFormat              outputFormat,
+                                   GtsResourceHandle     sourceHandle,
+                                   GtsResourceHandle     outputHandle,
+                                   VkImageLayout         outputFinalLayout,
+                                   const bool            toneMap)
+    : GtsRenderStage("SceneOutputStage"), backendContext(backendContext), descriptorSetManager(descriptorSetManager),
       sourceExtent(sourceExtent), sourceHandle(sourceHandle), outputHandle(outputHandle),
-      outputFinalLayout(outputFinalLayout)
+      outputFinalLayout(outputFinalLayout), toneMap(toneMap)
 {
     VulkanRenderPassConfig rpConfig;
     rpConfig.colorFormat        = outputFormat;
@@ -50,7 +52,7 @@ UpscaleRenderStage::UpscaleRenderStage(VulkanBackendContext& backendContext,
     pConfig.depthWriteEnable     = false;
     pConfig.cullMode             = VK_CULL_MODE_NONE;
     pConfig.blendEnable          = false;
-    pConfig.pushConstantSize     = sizeof(UpscalePushConstants);
+    pConfig.pushConstantSize     = sizeof(SceneOutputPushConstants);
     pConfig.pushConstantStages   = VK_SHADER_STAGE_FRAGMENT_BIT;
     pConfig.descriptorSetLayouts = {descriptorSetManager.getDescriptorSetLayouts()[2]};
     pipeline                     = std::make_unique<VulkanPipeline>(backendContext, descriptorSetManager, pConfig);
@@ -78,7 +80,7 @@ UpscaleRenderStage::UpscaleRenderStage(VulkanBackendContext& backendContext,
     samplerInfo.maxLod                  = 0.0f;
 
     requireVulkanSuccess(vkCreateSampler(backendContext.device(), &samplerInfo, nullptr, &sourceSampler),
-                         "failed to create upscale sampler");
+                         "failed to create scene output sampler");
 
     try
     {
@@ -92,12 +94,12 @@ UpscaleRenderStage::UpscaleRenderStage(VulkanBackendContext& backendContext,
     }
 }
 
-UpscaleRenderStage::~UpscaleRenderStage()
+SceneOutputStage::~SceneOutputStage()
 {
     releaseResources();
 }
 
-void UpscaleRenderStage::declareResources(GtsFrameGraph& graph)
+void SceneOutputStage::declareResources(GtsFrameGraph& graph)
 {
 
     graph.declareRead(*this,
@@ -113,7 +115,7 @@ void UpscaleRenderStage::declareResources(GtsFrameGraph& graph)
                        outputFinalLayout);
 }
 
-void UpscaleRenderStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint32_t imageIndex, uint32_t currentFrame)
+void SceneOutputStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint32_t imageIndex, uint32_t currentFrame)
 {
     std::array<VkClearValue, 1> clearValues{};
     clearValues[0].color = {{0.0f, 0.0f, 0.0f, 1.0f}};
@@ -188,23 +190,30 @@ void UpscaleRenderStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint3
     const uint32_t           sourceHeight = std::max(1u, sourceExtent.height);
     const RenderViewportRect sourceRect =
         viewportFrame.sceneRenderViewport.clampedTo(static_cast<int>(sourceWidth), static_cast<int>(sourceHeight));
-    const UpscalePushConstants pushConstants{static_cast<float>(sourceRect.x) / static_cast<float>(sourceWidth),
-                                             static_cast<float>(sourceRect.y) / static_cast<float>(sourceHeight),
-                                             static_cast<float>(sourceRect.width) / static_cast<float>(sourceWidth),
-                                             static_cast<float>(sourceRect.height) / static_cast<float>(sourceHeight)};
+    SceneOutputPushConstants pushConstants{static_cast<float>(sourceRect.x) / static_cast<float>(sourceWidth),
+                                           static_cast<float>(sourceRect.y) / static_cast<float>(sourceHeight),
+                                           static_cast<float>(sourceRect.width) / static_cast<float>(sourceWidth),
+                                           static_cast<float>(sourceRect.height) / static_cast<float>(sourceHeight)};
+
+    if (toneMap)
+    {
+        const auto& views = graph.getData<std::vector<CameraUploadCommand>>();
+        if (!views.empty())
+            pushConstants.exposure = std::exp2(views.front().lighting.exposureEV);
+    }
 
     vkCmdPushConstants(cmd,
                        pipeline->getPipelineLayout(),
                        VK_SHADER_STAGE_FRAGMENT_BIT,
                        0,
-                       sizeof(UpscalePushConstants),
+                       sizeof(SceneOutputPushConstants),
                        &pushConstants);
     vkCmdDraw(cmd, 3, 1, 0, 0);
 
     vkCmdEndRenderPass(cmd);
 }
 
-void UpscaleRenderStage::releaseResources()
+void SceneOutputStage::releaseResources()
 {
     descriptorSetManager.freeSampledImageSets(sourceDescriptorSets);
     sourceDescriptorSets.clear();

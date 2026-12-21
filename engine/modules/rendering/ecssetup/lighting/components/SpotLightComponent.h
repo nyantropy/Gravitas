@@ -16,4 +16,7 @@ struct SpotLightComponent
 
     bool enabled  = true;
     int  priority = 0;
+
+    // 1 preserves inverse-square attenuation. 0 keeps only the smooth range cutoff.
+    float falloff = 1.0f;
 };

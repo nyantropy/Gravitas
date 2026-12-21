@@ -9,6 +9,7 @@
 #include "LightingMath.h"
 #include "PointLightComponent.h"
 #include "SpotLightComponent.h"
+#include "SceneLightingComponent.h"
 #include "WorldTransformComponent.h"
 
 namespace gts::rendering
@@ -42,12 +43,16 @@ namespace gts::rendering
                    !std::isfinite(light.color.z);
         }
 
-        bool pointLightRequiresSanitization(const PointLightComponent& light)
+        float sanitizeFalloff(const float falloff)
         {
-            return light.range < MinLightRange || !std::isfinite(light.range) || light.intensity < 0.0f ||
-                   !std::isfinite(light.intensity) || light.color.x < 0.0f || light.color.y < 0.0f ||
-                   light.color.z < 0.0f || !std::isfinite(light.color.x) || !std::isfinite(light.color.y) ||
-                   !std::isfinite(light.color.z);
+            return std::isfinite(falloff) ? std::clamp(falloff, 0.0f, 1.0f) : 1.0f;
+        }
+
+        bool localLightRequiresSanitization(const auto& light)
+        {
+            return light.falloff != sanitizeFalloff(light.falloff) || light.range != sanitizeLightRange(light.range) ||
+                   light.intensity != sanitizeLightIntensity(light.intensity) ||
+                   light.color != sanitizeLightColor(light.color);
         }
 
         bool spotLightRequiresSanitization(const SpotLightComponent& light)
@@ -55,10 +60,8 @@ namespace gts::rendering
             float innerAngle = 0.0f;
             float outerAngle = 0.0f;
             sanitizeSpotConeAngles(light.innerConeAngle, light.outerConeAngle, innerAngle, outerAngle);
-            return pointLightRequiresSanitization(
-                       PointLightComponent{light.color, light.intensity, light.range, light.enabled, light.priority}) ||
-                   !std::isfinite(light.innerConeAngle) || !std::isfinite(light.outerConeAngle) ||
-                   std::abs(innerAngle - light.innerConeAngle) > 1.0e-6f ||
+            return localLightRequiresSanitization(light) || !std::isfinite(light.innerConeAngle) ||
+                   !std::isfinite(light.outerConeAngle) || std::abs(innerAngle - light.innerConeAngle) > 1.0e-6f ||
                    std::abs(outerAngle - light.outerConeAngle) > 1.0e-6f;
         }
 
@@ -96,6 +99,14 @@ namespace gts::rendering
         std::vector<RankedLocal>       spotCandidates;
         std::vector<RankedEnvironment> environmentCandidates;
 
+        if (world.hasAny<SceneLightingComponent>())
+        {
+            const auto& scene = world.getSingleton<SceneLightingComponent>();
+            frame.skyColor    = sanitizeLightColor(scene.skyColor);
+            frame.groundColor = sanitizeLightColor(scene.groundColor);
+            frame.exposureEV  = std::isfinite(scene.exposureEV) ? std::clamp(scene.exposureEV, -10.0f, 10.0f) : 0.0f;
+        }
+
         for (Entity entity : world.getAllEntitiesWith<DirectionalLightComponent>())
         {
             frame.diagnostics.totalDirectionalLights += 1;
@@ -112,7 +123,7 @@ namespace gts::rendering
         {
             frame.diagnostics.totalPointLights += 1;
             const PointLightComponent& light = world.getComponent<PointLightComponent>(entity);
-            if (pointLightRequiresSanitization(light))
+            if (localLightRequiresSanitization(light))
                 frame.diagnostics.sanitizedLights += 1;
             if (!light.enabled)
                 continue;
@@ -218,6 +229,7 @@ namespace gts::rendering
             output                      = {};
             output.position             = positionFromWorldMatrix(worldMatrix);
             output.range                = sanitizeLightRange(light.range);
+            output.falloff              = sanitizeFalloff(light.falloff);
             output.color                = sanitizeLightColor(light.color);
             output.intensity            = sanitizeLightIntensity(light.intensity);
         }
@@ -236,6 +248,7 @@ namespace gts::rendering
             output                     = {};
             output.position            = positionFromWorldMatrix(worldMatrix);
             output.range               = sanitizeLightRange(light.range);
+            output.falloff             = sanitizeFalloff(light.falloff);
             output.directionFromLight  = -directionToLightFromWorldMatrix(worldMatrix);
             output.intensity           = sanitizeLightIntensity(light.intensity);
             output.color               = sanitizeLightColor(light.color);

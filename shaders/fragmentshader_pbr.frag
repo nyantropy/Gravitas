@@ -7,23 +7,7 @@ layout(location = 3) in vec3 fragWorldNormal;
 layout(location = 4) in vec4 fragWorldTangent;
 layout(location = 0) out vec4 outColor;
 
-layout(set = 0, binding = 0) uniform CameraUBO
-{
-    mat4 view;
-    mat4 proj;
-    vec4 cameraPosition;
-    vec4 lightingCountsAmbient;
-    vec4 environmentParameters;
-    vec4 directionalDirectionIntensity[2];
-    vec4 directionalColor[2];
-    vec4 pointPositionRange[32];
-    vec4 pointColorIntensity[32];
-    vec4 spotPositionRange[16];
-    vec4 spotDirectionIntensity[16];
-    vec4 spotColorInnerCone[16];
-    vec4 spotOuterCone[16];
-}
-cam;
+#include "camera.glsl"
 
 layout(set = 2, binding = 0) uniform sampler2D baseColorSampler;
 layout(set = 2, binding = 1) uniform sampler2D metallicRoughnessSampler;
@@ -47,9 +31,6 @@ pc;
 const float PI                                 = 3.14159265358979323846;
 const float EPSILON                            = 0.00001;
 const float MIN_ROUGHNESS                      = 0.04;
-const int   MAX_DIRECTIONAL_LIGHTS             = 2;
-const int   MAX_POINT_LIGHTS                   = 32;
-const int   MAX_SPOT_LIGHTS                    = 16;
 const int   FEATURE_BASE_COLOR_TEXTURE         = 1 << 0;
 const int   FEATURE_METALLIC_ROUGHNESS_TEXTURE = 1 << 1;
 const int   FEATURE_NORMAL_TEXTURE             = 1 << 2;
@@ -127,27 +108,7 @@ vec3 evaluateDirectLight(vec3  baseRgb,
     return (nDotL > 0.0 && nDotV > 0.0) ? (diffuse + specular) * max(radiance, vec3(0.0)) * nDotL : vec3(0.0);
 }
 
-float pointAttenuation(float distanceToLight, float range)
-{
-    float clampedRange = max(range, 0.01);
-    if (distanceToLight >= clampedRange)
-        return 0.0;
-
-    float distanceSquared    = max(distanceToLight * distanceToLight, 0.01);
-    float normalizedDistance = saturate(distanceToLight / clampedRange);
-    float cutoffBase         = 1.0 - pow(normalizedDistance, 4.0);
-    float cutoff             = saturate(cutoffBase) * saturate(cutoffBase);
-    return cutoff / distanceSquared;
-}
-
-float spotConeAttenuation(float coneCos, float innerConeCos, float outerConeCos)
-{
-    if (innerConeCos <= outerConeCos + 0.00001)
-        return coneCos >= innerConeCos ? 1.0 : 0.0;
-
-    float t = saturate((coneCos - outerConeCos) / (innerConeCos - outerConeCos));
-    return t * t * (3.0 - 2.0 * t);
-}
+#include "lighting.glsl"
 
 bool hasFeature(int feature)
 {
@@ -226,15 +187,11 @@ vec3 evaluateAmbientFallback(
     if (environmentIntensity > 0.0)
         return vec3(0.0);
 
-    float ambientIntensity = max(cam.lightingCountsAmbient.w, 0.0);
-    if (ambientIntensity <= 0.0)
-        return vec3(0.0);
-
     float nDotV   = saturate(dot(normal, viewDirection));
     vec3  f0      = mix(vec3(0.04), max(baseRgb, vec3(0.0)), metallic);
     vec3  fresnel = fresnelSchlickRoughness(nDotV, f0, roughness);
     vec3  kd      = (vec3(1.0) - fresnel) * (1.0 - metallic);
-    return max(kd * baseRgb * ambientIntensity * ambientOcclusion, vec3(0.0));
+    return max(kd * baseRgb * sampleAmbientLight(normal) * ambientOcclusion, vec3(0.0));
 }
 
 void main()
@@ -279,13 +236,12 @@ void main()
 
     for (int i = 0; i < pointCount; ++i)
     {
-        vec3  toLight         = cam.pointPositionRange[i].xyz - fragWorldPosition;
-        float distanceToLight = length(toLight);
-        float attenuation     = pointAttenuation(distanceToLight, cam.pointPositionRange[i].w);
+        vec3 directionToLight;
+        float attenuation = sampleLocalLight(fragWorldPosition, cam.pointPositionRange[i],
+                                             cam.pointFalloff[i / 4][i % 4], directionToLight);
         if (attenuation <= 0.0)
             continue;
 
-        vec3 directionToLight = safeNormalize(toLight, vec3(0.0, 0.0, 1.0));
         vec3 radiance =
             max(cam.pointColorIntensity[i].rgb, vec3(0.0)) * max(cam.pointColorIntensity[i].w, 0.0) * attenuation;
         direct += evaluateDirectLight(base.rgb, normal, viewDirection, directionToLight, radiance, metallic, roughness);
@@ -293,13 +249,12 @@ void main()
 
     for (int i = 0; i < spotCount; ++i)
     {
-        vec3  toLight             = cam.spotPositionRange[i].xyz - fragWorldPosition;
-        float distanceToLight     = length(toLight);
-        float distanceAttenuation = pointAttenuation(distanceToLight, cam.spotPositionRange[i].w);
+        vec3 directionToLight;
+        float distanceAttenuation = sampleLocalLight(fragWorldPosition, cam.spotPositionRange[i],
+                                                     cam.spotOuterCone[i].y, directionToLight);
         if (distanceAttenuation <= 0.0)
             continue;
 
-        vec3  directionToLight             = safeNormalize(toLight, vec3(0.0, 0.0, 1.0));
         vec3  directionFromLightToFragment = -directionToLight;
         vec3  spotDirection                = safeNormalize(cam.spotDirectionIntensity[i].xyz, vec3(0.0, 0.0, -1.0));
         float coneCos                      = dot(directionFromLightToFragment, spotDirection);
