@@ -196,14 +196,12 @@ void RenderResourceManager::uploadCameraView(view_id_type id, const glm::mat4& v
     cameraBufferManager->uploadView(id, view, proj);
 }
 
-void RenderResourceManager::uploadCameraViewFrame(uint32_t                                 frameIndex,
-                                                  view_id_type                             id,
-                                                  const glm::mat4&                         view,
-                                                  const glm::mat4&                         proj,
-                                                  const glm::vec3&                         cameraWorldPosition,
-                                                  const gts::rendering::LightingFrameData& lighting)
+void RenderResourceManager::uploadCameraViewFrame(uint32_t                                    frameIndex,
+                                                  view_id_type                                id,
+                                                  const CameraUBO&                            uniforms,
+                                                  const gts::rendering::EnvironmentFrameData& environment)
 {
-    cameraBufferManager->uploadViewFrame(frameIndex, id, view, proj, cameraWorldPosition, lighting);
+    cameraBufferManager->uploadViewFrame(frameIndex, id, uniforms, environment);
 }
 
 const CameraBufferResource* RenderResourceManager::getCameraView(view_id_type id) const

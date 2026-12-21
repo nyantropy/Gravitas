@@ -7,19 +7,22 @@ class ECSWorld;
 
 namespace gts::rendering
 {
-    struct UnlitMaterialDescriptor
+    struct SurfaceMaterialDescriptor
     {
-        std::string       texturePath;
-        glm::vec4         baseColor       = {1.0f, 1.0f, 1.0f, 1.0f};
-        MaterialBlendMode blendMode       = MaterialBlendMode::Alpha;
-        bool              doubleSided     = false;
-        bool              vertexColorOnly = false;
-        bool              depthWrite      = true;
+        std::string          texturePath;
+        glm::vec4            baseColor       = {1.0f, 1.0f, 1.0f, 1.0f};
+        MaterialBlendMode    blendMode       = MaterialBlendMode::Alpha;
+        bool                 doubleSided     = false;
+        bool                 vertexColorOnly = false;
+        bool                 depthWrite      = true;
+        MaterialShaderFamily shaderFamily    = MaterialShaderFamily::Unlit;
     };
 
-    bool                   operator==(const UnlitMaterialDescriptor& lhs, const UnlitMaterialDescriptor& rhs);
-    MaterialInstanceHandle createUnlitMaterial(ECSWorld& world, const UnlitMaterialDescriptor& descriptor);
-    MaterialInstanceHandle getOrCreateSharedUnlitMaterial(ECSWorld& world, const UnlitMaterialDescriptor& descriptor);
-    MaterialInstanceHandle getOrCreateSharedCookedMaterial(ECSWorld& world, const std::string& path);
-    MaterialReferenceComponent sharedUnlitMaterialReference(ECSWorld& world, const UnlitMaterialDescriptor& descriptor);
+    bool                       operator==(const SurfaceMaterialDescriptor& lhs, const SurfaceMaterialDescriptor& rhs);
+    MaterialInstanceHandle     createSurfaceMaterial(ECSWorld& world, const SurfaceMaterialDescriptor& descriptor);
+    MaterialInstanceHandle     getOrCreateSharedSurfaceMaterial(ECSWorld&                        world,
+                                                                const SurfaceMaterialDescriptor& descriptor);
+    MaterialInstanceHandle     getOrCreateSharedCookedMaterial(ECSWorld& world, const std::string& path);
+    MaterialReferenceComponent sharedSurfaceMaterialReference(ECSWorld&                        world,
+                                                              const SurfaceMaterialDescriptor& descriptor);
 } // namespace gts::rendering

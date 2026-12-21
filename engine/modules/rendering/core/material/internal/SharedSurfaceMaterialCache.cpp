@@ -1,10 +1,10 @@
-#include "SharedUnlitMaterialCache.h"
+#include "SharedSurfaceMaterialCache.h"
 
 #include <functional>
 
 namespace gts::rendering
 {
-    std::size_t UnlitMaterialDescriptorHash::operator()(const UnlitMaterialDescriptor& descriptor) const noexcept
+    std::size_t SurfaceMaterialDescriptorHash::operator()(const SurfaceMaterialDescriptor& descriptor) const noexcept
     {
         std::size_t seed = std::hash<std::string>{}(descriptor.texturePath);
         combine(seed, std::hash<float>{}(descriptor.baseColor.r));
@@ -15,9 +15,10 @@ namespace gts::rendering
         combine(seed, std::hash<bool>{}(descriptor.doubleSided));
         combine(seed, std::hash<bool>{}(descriptor.vertexColorOnly));
         combine(seed, std::hash<bool>{}(descriptor.depthWrite));
+        combine(seed, std::hash<MaterialShaderFamily>{}(descriptor.shaderFamily));
         return seed;
     }
-    void UnlitMaterialDescriptorHash::combine(std::size_t& seed, std::size_t value) noexcept
+    void SurfaceMaterialDescriptorHash::combine(std::size_t& seed, std::size_t value) noexcept
     {
         seed ^= value + 0x9e3779b97f4a7c15ull + (seed << 6u) + (seed >> 2u);
     }

@@ -99,7 +99,7 @@ namespace gts::tools
                     mesh.vertices, mesh.indices, {p, 0.0f, -extent}, {p, 0.0f, extent}, thickness, color);
             }
 
-            gts::rendering::UnlitMaterialDescriptor material;
+            gts::rendering::SurfaceMaterialDescriptor material;
             material.baseColor       = {1.0f, 1.0f, 1.0f, 0.72f};
             material.vertexColorOnly = true;
             material.doubleSided     = true;
@@ -107,7 +107,7 @@ namespace gts::tools
 
             world.addComponent(gridEntity, TransformComponent{});
             world.addComponent(gridEntity, mesh);
-            world.addComponent(gridEntity, gts::rendering::sharedUnlitMaterialReference(world, material));
+            world.addComponent(gridEntity, gts::rendering::sharedSurfaceMaterialReference(world, material));
         }
         const Entity       keyLightEntity = world.createEntity();
         TransformComponent keyTransform;
@@ -194,12 +194,12 @@ namespace gts::tools
         }
         else
         {
-            gts::rendering::UnlitMaterialDescriptor material;
+            gts::rendering::SurfaceMaterialDescriptor material;
             material.texturePath = resourceAssetPath(manifest.fallbackTexturePath);
             material.baseColor   = {1.0f, 1.0f, 1.0f, 1.0f};
             material.doubleSided = true;
             material.depthWrite  = true;
-            materialReference    = gts::rendering::sharedUnlitMaterialReference(world, material);
+            materialReference    = gts::rendering::sharedSurfaceMaterialReference(world, material);
         }
         world.addComponent(assetEntity, materialReference);
         world.addComponent(assetEntity, BoundsComponent{manifest.bounds.min, manifest.bounds.max});

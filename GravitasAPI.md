@@ -535,6 +535,10 @@ Unchanged versions and already failed versions retain their existing skip policy
 Dynamic meshes and world text share local bounds calculation; culling retains
 conservative world bounds and frozen-frustum behavior. Light selection retains
 priority, distance and entity-ID ordering, capacities and sanitization diagnostics.
+Each extracted view owns its selected lights. The forward graph prepares the
+view and lighting uniforms together in the fenced frame slot before GPU command
+recording. This host stage runs for supplied world and preview views, including
+cached views. It requires no additional draw or compute dispatch.
 Snapshot extraction keeps dense slot ordering, authoritative removal callbacks,
 versioned caches and transparent depth sorting. Its registered world borrow is
 detached on clear/destruction; the builder cannot be copied. Camera, geometry and
@@ -706,7 +710,10 @@ declarations require a stage reference; the former informational data-request
 no-op is removed. Typed frame data is borrowed by reference until execution ends
 or throws. Compile requires a clear graph after a prior successful compile, and
 execution requires compilation. The graph tracks borrowed image identities,
-aspects and layouts; image allocation stays with the output/attachment owners.
+aspects and layouts. Image allocation stays with the output and attachment owners.
+Reads consume the most recent declared write or a defined import. The next write
+waits for readers of that version. Declared pipeline stages and access masks also
+govern synchronization when consecutive accesses keep the same layout.
 The unused transient-allocation path and resource inspection accessor are removed.
 
 Object uploads use fenced per-frame writes and flushes. Camera, geometry and
@@ -754,17 +761,24 @@ views after mutations/creation that can move storage.
 | `getDefinition`, `getInstance` | Const borrowed views |
 | `setInstance`, `modifyInstance` | Sanitize/update CPU values, advance versions and enqueue synchronization; callback is immediate and must not retain its mutable reference |
 | `destroyInstance`, `destroyDefinition` | Reject stale/built-in identities; live instance references prevent definition destruction |
-| `createUnlitMaterial(world, descriptor)` | Unique mutable unlit material |
-| `sharedUnlitMaterialReference`, `getOrCreateSharedUnlitMaterial` | Share identical authored material within one world; mutations affect all its users |
+| `createSurfaceMaterial(world, descriptor)` | Unique mutable surface with the descriptor’s shader family |
+| `sharedSurfaceMaterialReference`, `getOrCreateSharedSurfaceMaterial` | Share identical authored material within one world; mutations affect all its users |
 | `getOrCreateSharedCookedMaterial` | Share a cooked `.gmat` path within one world |
 | `frameState`, `lifetimeToken` | Owned read-only snapshot / weak lifetime observation, not ownership of the world |
 
+Set `SurfaceMaterialDescriptor::shaderFamily` to `MaterialShaderFamily::StandardSurface`
+for lit textured geometry. Dynamic meshes can supply normals and tangents via
+`sourceAttributes` or let Gravitas derive them from triangle winding and UVs. The default is `MaterialShaderFamily::Unlit`.
+The shader family participates in the shared material key. Cooked materials retain
+their asset-defined shading. The surface descriptor and helpers replace the
+former unlit-only descriptor and helpers.
+
 For example, inside application presentation setup with an existing `world`,
-`entity` and `UnlitMaterialDescriptor descriptor`, include `ECSWorld.h`,
+`entity` and `SurfaceMaterialDescriptor descriptor`, include `ECSWorld.h`,
 `MaterialReferenceHelpers.h` and `MaterialReferenceComponent.h` explicitly:
 
 ```cpp
-const auto material = gts::rendering::createUnlitMaterial(world, descriptor);
+const auto material = gts::rendering::createSurfaceMaterial(world, descriptor);
 world.addComponent(entity, MaterialReferenceComponent{material});
 ```
 
@@ -785,7 +799,7 @@ upload or mutation access to a live renderer.
 Mutable `MaterialGpuState`, texture-cache records and synchronization results are
 private implementation types. The runtime exclusively owns its GPU cache and
 destroys it out of line. One private world registry owns the lazily created
-material runtime and shared-unlit cache, and clears both on world teardown,
+material runtime and shared surface cache, and clears both on world teardown,
 including CPU-only worlds. Applications do not access or reset that registry.
 
 Texture synchronization preserves base-color/emissive sRGB interpretation and

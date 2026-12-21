@@ -20,6 +20,7 @@ class ObjectSSBOManager;
 struct MeshResource;
 struct TextureResource;
 struct CameraBufferResource;
+struct CameraUBO;
 namespace gts::vulkan
 {
     class EnvironmentResourceManager;
@@ -115,12 +116,10 @@ class RenderResourceManager : public IResourceProvider
     // Called by CameraBindingSystem.
     void uploadCameraView(view_id_type id, const glm::mat4& view, const glm::mat4& proj) override;
 
-    void uploadCameraViewFrame(uint32_t                                 frameIndex,
-                               view_id_type                             id,
-                               const glm::mat4&                         view,
-                               const glm::mat4&                         proj,
-                               const glm::vec3&                         cameraWorldPosition,
-                               const gts::rendering::LightingFrameData& lighting);
+    void uploadCameraViewFrame(uint32_t                                    frameIndex,
+                               view_id_type                                id,
+                               const CameraUBO&                            uniforms,
+                               const gts::rendering::EnvironmentFrameData& environment);
 
     // Backend-only: returns raw GPU resource for descriptor-set binding.
     // Called only from ForwardRenderer (backend), which holds RenderResourceManager*.

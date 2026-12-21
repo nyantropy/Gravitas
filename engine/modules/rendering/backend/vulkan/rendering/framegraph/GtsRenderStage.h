@@ -16,7 +16,14 @@ class GtsFrameGraph;
 class GtsRenderStage
 {
     public:
-    explicit GtsRenderStage(std::string name);
+    enum class Execution
+    {
+        HostPreparation,
+        GpuCommands
+    };
+
+    explicit GtsRenderStage(std::string name, Execution execution = Execution::GpuCommands);
+    const Execution execution;
     virtual ~GtsRenderStage();
 
     // Called once during GtsFrameGraph::compile().

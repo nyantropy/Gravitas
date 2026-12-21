@@ -5,7 +5,7 @@
 
 #include "ECSWorld.h"
 #include "MaterialRuntime.h"
-#include "SharedUnlitMaterialCache.h"
+#include "SharedSurfaceMaterialCache.h"
 
 namespace gts::rendering
 {
@@ -14,7 +14,7 @@ namespace gts::rendering
         struct MaterialWorldState
         {
             std::unique_ptr<MaterialRuntime> runtime;
-            SharedUnlitMaterialCache         sharedUnlitMaterials;
+            SharedSurfaceMaterialCache       sharedSurfaceMaterials;
         };
 
         std::unordered_map<const ECSWorld*, MaterialWorldState>& materialWorldStates(ECSWorld* world = nullptr)
@@ -59,8 +59,8 @@ namespace gts::rendering
 
     // Static worlds may outlive this storage during process shutdown.
     // Both material stores now use the single teardown callback above.
-    SharedUnlitMaterialCache& sharedUnlitMaterialCache(ECSWorld& world)
+    SharedSurfaceMaterialCache& sharedSurfaceMaterialCache(ECSWorld& world)
     {
-        return materialWorldStates(&world)[&world].sharedUnlitMaterials;
+        return materialWorldStates(&world)[&world].sharedSurfaceMaterials;
     }
 } // namespace gts::rendering

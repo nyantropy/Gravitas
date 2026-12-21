@@ -120,7 +120,7 @@ void GtsFrameGraph::compile()
     for (auto& stage : stages)
         stage->declareResources(*this);
 
-    uint32_t n = static_cast<uint32_t>(stages.size());
+    const uint32_t n = static_cast<uint32_t>(stages.size());
 
     // 2. Build dependency graph (Kahn's algorithm).
     std::unordered_map<GtsRenderStage*, uint32_t> stageIdx;
@@ -128,48 +128,56 @@ void GtsFrameGraph::compile()
         stageIdx[stages[i].get()] = i;
 
     // Group accesses by resource.
-    std::unordered_map<GtsResourceHandle, std::vector<uint32_t>> writersByResource;
-    std::unordered_map<GtsResourceHandle, std::vector<uint32_t>> readersByResource;
-
-    for (const auto& acc : accesses)
+    // Each write starts a new version. A read consumes the most recent version,
+    // and the next writer must wait for all readers of that version.
+    struct Dependencies
     {
-        uint32_t si = stageIdx[acc.stage];
-        if (acc.isWrite)
-            writersByResource[acc.resource].push_back(si);
-        else
-            readersByResource[acc.resource].push_back(si);
-    }
+        uint32_t              writer = UINT32_MAX;
+        std::vector<uint32_t> readers;
+    };
+    std::vector<Dependencies> dependencies(resources.size());
 
     // Build adjacency: writer → reader dependency.
     std::vector<std::vector<uint32_t>>      adj(n);
     std::vector<uint32_t>                   inDegree(n, 0);
     std::set<std::pair<uint32_t, uint32_t>> edgeSet;
-
-    for (auto& [res, writers] : writersByResource)
+    const auto                              addDependency = [&](const uint32_t before, const uint32_t after)
     {
-        // writer → readers
-        auto rIt = readersByResource.find(res);
-        if (rIt != readersByResource.end())
+        if (before != UINT32_MAX && before != after && edgeSet.emplace(before, after).second)
         {
-            for (uint32_t w : writers)
-                for (uint32_t r : rIt->second)
-                    if (w != r && edgeSet.insert({w, r}).second)
-                    {
-                        adj[w].push_back(r);
-                        inDegree[r]++;
-                    }
+            adj[before].push_back(after);
+            ++inDegree[after];
+        }
+    };
+    for (const auto& acc : accesses)
+    {
+        const auto index   = stageIdx.at(acc.stage);
+        auto&      version = dependencies.at(acc.resource);
+        // writer → readers
+        addDependency(version.writer, index);
+        if (!acc.isWrite)
+        {
+            if (version.writer == UINT32_MAX && resources[acc.resource].currentLayout == VK_IMAGE_LAYOUT_UNDEFINED)
+                throw std::logic_error("GtsFrameGraph: read before first write in " + acc.stage->getName());
+            version.readers.push_back(index);
+            continue;
         }
 
         // Serialize multiple writers to the same resource in registration order.
-        for (size_t i = 0; i + 1 < writers.size(); ++i)
-        {
-            uint32_t a = writers[i], b = writers[i + 1];
-            if (edgeSet.insert({a, b}).second)
-            {
-                adj[a].push_back(b);
-                inDegree[b]++;
-            }
-        }
+        for (const auto reader : version.readers)
+            addDependency(reader, index);
+        version.readers.clear();
+        version.writer = index;
+    }
+
+    // Host uploads must finish before any command recorder resolves its view resources.
+    for (uint32_t host = 0; host < n; ++host)
+    {
+        if (stages[host]->execution != GtsRenderStage::Execution::HostPreparation)
+            continue;
+        for (uint32_t gpu = 0; gpu < n; ++gpu)
+            if (stages[gpu]->execution == GtsRenderStage::Execution::GpuCommands)
+                addDependency(host, gpu);
     }
 
     // BFS topological sort.
@@ -194,48 +202,54 @@ void GtsFrameGraph::compile()
 
     // 3. Pre-compute barrier points between stages.
     //    Track layout per resource using registration-order initial layouts.
-    std::unordered_map<GtsResourceHandle, VkImageLayout> trackedLayouts;
-    for (uint32_t hi = 0; hi < static_cast<uint32_t>(resources.size()); ++hi)
-        trackedLayouts[hi] = resources[hi].currentLayout;
-
-    for (uint32_t orderIdx = 0; orderIdx < static_cast<uint32_t>(compiledOrder.size()); ++orderIdx)
+    struct AccessHistory
     {
-        uint32_t        si    = compiledOrder[orderIdx];
-        GtsRenderStage* stage = stages[si].get();
+        GtsResourceAccess scope{};
+        bool              hasWriter = false;
+    };
+    std::vector<AccessHistory> previous(resources.size());
+    for (size_t i = 0; i < resources.size(); ++i)
+        previous[i].scope.layout = resources[i].currentLayout;
 
+    for (uint32_t orderIdx = 0; orderIdx < compiledOrder.size(); ++orderIdx)
+    {
+        const auto& stage = stages[compiledOrder[orderIdx]];
         for (const auto& acc : accesses)
         {
-            if (acc.stage != stage)
+            if (acc.stage != stage.get())
                 continue;
-
-            VkImageLayout currentLayout = trackedLayouts[acc.resource];
+            auto&       history = previous[acc.resource];
+            auto&       prior   = history.scope;
+            const auto& next    = acc.access;
 
             // Insert a barrier only if there is an explicit layout change needed
             // (not from UNDEFINED — render passes handle their own initial transitions).
-            if (acc.access.layout != currentLayout && currentLayout != VK_IMAGE_LAYOUT_UNDEFINED)
+            // Writes also need synchronization when the image stays in the same layout.
+            // Determine source sync from aspect type.
+            // Use the declared accesses instead, including shader reads before reuse.
+            const bool layoutChange = prior.layout != next.layout;
+            if (prior.layout != VK_IMAGE_LAYOUT_UNDEFINED && (layoutChange || acc.isWrite || history.hasWriter))
             {
-                // Determine source sync from aspect type.
-                VkPipelineStageFlags srcStage  = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-                VkAccessFlags        srcAccess = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
-                if (resources[acc.resource].aspectMask & VK_IMAGE_ASPECT_DEPTH_BIT)
-                {
-                    srcStage  = VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
-                    srcAccess = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
-                }
-
-                BarrierPoint bp{};
-                bp.handle        = acc.resource;
-                bp.newLayout     = acc.access.layout;
-                bp.srcStageMask  = srcStage;
-                bp.srcAccessMask = srcAccess;
-                bp.dstStageMask  = acc.access.stageMask;
-                bp.dstAccessMask = acc.access.accessMask;
-                bp.stageIndex    = orderIdx;
-                barriers.push_back(bp);
+                barriers.push_back(
+                    {acc.resource,
+                     next.layout,
+                     prior.stageMask ? prior.stageMask : VkPipelineStageFlags{VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT},
+                     prior.accessMask,
+                     next.stageMask,
+                     next.accessMask,
+                     orderIdx});
             }
 
+            // Accumulate readers until the next overwrite. Keep the producer
+            // in scope for consumers at different pipeline stages.
             if (acc.isWrite)
-                trackedLayouts[acc.resource] = acc.access.layout;
+                history = {next, true};
+            else
+            {
+                prior.stageMask |= next.stageMask;
+                prior.accessMask |= next.accessMask;
+                prior.layout = next.layout;
+            }
         }
     }
 
@@ -275,33 +289,30 @@ void GtsFrameGraph::execute(VkCommandBuffer cmd, uint32_t imageIndex, uint32_t c
                 GtsResourceHandle      resolvedHandle = resolveHandle(bp.handle, imageIndex);
                 GtsFrameGraphResource& res            = resources[resolvedHandle];
 
-                if (res.currentLayout != bp.newLayout)
-                {
+                VkImageMemoryBarrier barrier{};
+                barrier.sType                           = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+                barrier.oldLayout                       = res.currentLayout;
+                barrier.newLayout                       = bp.newLayout;
+                barrier.srcQueueFamilyIndex             = VK_QUEUE_FAMILY_IGNORED;
+                barrier.dstQueueFamilyIndex             = VK_QUEUE_FAMILY_IGNORED;
+                barrier.image                           = res.image;
+                barrier.subresourceRange.aspectMask     = res.aspectMask;
+                barrier.subresourceRange.baseMipLevel   = 0;
+                barrier.subresourceRange.levelCount     = 1;
+                barrier.subresourceRange.baseArrayLayer = 0;
+                barrier.subresourceRange.layerCount     = 1;
+                barrier.srcAccessMask                   = bp.srcAccessMask;
+                barrier.dstAccessMask                   = bp.dstAccessMask;
 
-                    VkImageMemoryBarrier barrier{};
-                    barrier.sType                           = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-                    barrier.oldLayout                       = res.currentLayout;
-                    barrier.newLayout                       = bp.newLayout;
-                    barrier.srcQueueFamilyIndex             = VK_QUEUE_FAMILY_IGNORED;
-                    barrier.dstQueueFamilyIndex             = VK_QUEUE_FAMILY_IGNORED;
-                    barrier.image                           = res.image;
-                    barrier.subresourceRange.aspectMask     = res.aspectMask;
-                    barrier.subresourceRange.baseMipLevel   = 0;
-                    barrier.subresourceRange.levelCount     = 1;
-                    barrier.subresourceRange.baseArrayLayer = 0;
-                    barrier.subresourceRange.layerCount     = 1;
-                    barrier.srcAccessMask                   = bp.srcAccessMask;
-                    barrier.dstAccessMask                   = bp.dstAccessMask;
+                vkCmdPipelineBarrier(cmd, bp.srcStageMask, bp.dstStageMask, 0, 0, nullptr, 0, nullptr, 1, &barrier);
 
-                    vkCmdPipelineBarrier(cmd, bp.srcStageMask, bp.dstStageMask, 0, 0, nullptr, 0, nullptr, 1, &barrier);
-
-                    res.currentLayout = bp.newLayout;
-                }
+                res.currentLayout = bp.newLayout;
             }
             const Clock::time_point barrierEnd = Clock::now();
             lastCpuMetrics.barrierCpuMs += elapsedMs(barrierStart, barrierEnd);
 
-            if (timestampManager)
+            const bool timeGpu = timestampManager && stages[si]->execution == GtsRenderStage::Execution::GpuCommands;
+            if (timeGpu)
                 timestampManager->beginStage(cmd, currentFrame, stages[si]->getName());
 
             const Clock::time_point stageStart = Clock::now();
@@ -326,7 +337,7 @@ void GtsFrameGraph::execute(VkCommandBuffer cmd, uint32_t imageIndex, uint32_t c
                     lastCpuMetrics.otherRecordCpuMs += durationMs;
             }
 
-            if (timestampManager)
+            if (timeGpu)
                 timestampManager->endStage(cmd, currentFrame, stages[si]->getName());
 
             // Update layout tracking for all write accesses of this stage.

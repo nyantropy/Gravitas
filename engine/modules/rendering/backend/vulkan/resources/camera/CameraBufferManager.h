@@ -11,7 +11,7 @@ struct CameraBufferResource;
 struct CameraUBO;
 namespace gts::rendering
 {
-    struct LightingFrameData;
+    struct EnvironmentFrameData;
 }
 
 // Manages camera (view) UBOs exclusively.
@@ -46,19 +46,13 @@ class CameraBufferManager
 
     // Writes view/proj matrices only to the frame slot whose fence has
     // already been waited by the renderer.
-    void uploadViewFrame(uint32_t                                 frameIndex,
-                         view_id_type                             id,
-                         const glm::mat4&                         view,
-                         const glm::mat4&                         proj,
-                         const glm::vec3&                         cameraWorldPosition,
-                         const gts::rendering::LightingFrameData& lighting);
+    void uploadViewFrame(uint32_t                                    frameIndex,
+                         view_id_type                                id,
+                         const CameraUBO&                            ubo,
+                         const gts::rendering::EnvironmentFrameData& environment);
 
     private:
-    void             releaseViewResources(CameraBufferResource& resource);
-    static CameraUBO makeCameraUbo(const glm::mat4&                         view,
-                                   const glm::mat4&                         proj,
-                                   const glm::vec3&                         cameraWorldPosition,
-                                   const gts::rendering::LightingFrameData& lighting);
+    void releaseViewResources(CameraBufferResource& resource);
 
     VulkanBackendContext&                                                   backendContext;
     DescriptorSetManager&                                                   descriptorSetManager;

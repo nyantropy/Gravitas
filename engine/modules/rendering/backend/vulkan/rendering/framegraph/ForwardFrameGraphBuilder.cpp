@@ -7,6 +7,7 @@
 #include "UpscaleRenderStage.h"
 #include "ParticleRenderStage.h"
 #include "SceneRenderStage.h"
+#include "LightingPreparationStage.h"
 #include "RenderResourceManager.h"
 #include "GtsFrameStats.h"
 #include "GtsFrameGraph.h"
@@ -55,6 +56,7 @@ ForwardFrameGraphStageRefs ForwardFrameGraphBuilder::build(GtsFrameGraph&       
 
     ForwardFrameGraphStageRefs refs;
 
+    graph.addStage(std::make_unique<LightingPreparationStage>(config.resources));
     auto ownedScene = std::make_unique<SceneRenderStage>(config.resources,
                                                          config.threadPool,
                                                          config.backendContext,

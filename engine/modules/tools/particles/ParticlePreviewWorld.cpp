@@ -92,7 +92,7 @@ namespace gts::tools
         appendPreviewGridLine(
             mesh.vertices, mesh.indices, {0.0f, 0.016f, -0.8f}, {0.0f, 0.016f, 0.8f}, 0.030f, {0.200f, 0.470f, 0.370f});
 
-        gts::rendering::UnlitMaterialDescriptor material;
+        gts::rendering::SurfaceMaterialDescriptor material;
         material.baseColor       = {1.0f, 1.0f, 1.0f, 0.72f};
         material.vertexColorOnly = true;
         material.doubleSided     = true;
@@ -101,7 +101,7 @@ namespace gts::tools
         TransformComponent transform;
         world.addComponent(gridEntity, transform);
         world.addComponent(gridEntity, mesh);
-        world.addComponent(gridEntity, gts::rendering::sharedUnlitMaterialReference(world, material));
+        world.addComponent(gridEntity, gts::rendering::sharedSurfaceMaterialReference(world, material));
     }
 
     void ParticlePreviewWorld::destroy()

@@ -11,4 +11,7 @@ const std::string& GtsRenderStage::getName() const
 
 GtsRenderStage::~GtsRenderStage() = default;
 
-GtsRenderStage::GtsRenderStage(std::string name) : stageName(std::move(name)) {}
+GtsRenderStage::GtsRenderStage(std::string name, const Execution execution)
+    : execution(execution), stageName(std::move(name))
+{
+}

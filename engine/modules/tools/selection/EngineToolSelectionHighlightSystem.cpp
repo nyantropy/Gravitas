@@ -51,7 +51,7 @@ namespace gts::tools
             highlight.highlightEntity = entity;
             highlight.targetEntity    = invalidToolEntity();
 
-            gts::rendering::UnlitMaterialDescriptor material;
+            gts::rendering::SurfaceMaterialDescriptor material;
             material.texturePath     = GraphicsConstants::ENGINE_RESOURCES + "/textures/engine_debug_neutral.png";
             material.baseColor       = {1.0f, 1.0f, 1.0f, 0.92f};
             material.doubleSided     = true;
@@ -63,7 +63,7 @@ namespace gts::tools
             label.selectable = false;
 
             ctx.world.addComponent(entity, TransformComponent{});
-            ctx.world.addComponent(entity, gts::rendering::sharedUnlitMaterialReference(ctx.world, material));
+            ctx.world.addComponent(entity, gts::rendering::sharedSurfaceMaterialReference(ctx.world, material));
             ctx.world.addComponent(entity, DynamicMeshComponent{});
             ctx.world.addComponent(entity, BoundsComponent{});
             ctx.world.addComponent(entity, label);

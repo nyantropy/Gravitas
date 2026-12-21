@@ -96,7 +96,6 @@ class ForwardRenderer
     static RenderViewportRect
     scaleViewportRect(const RenderViewportRect& viewport, VkExtent2D sourceExtent, VkExtent2D targetExtent);
 
-    void uploadCameraViews(std::span<const CameraUploadCommand> uploads);
     void uploadObjectData(std::span<const ObjectUploadCommand> uploads);
     void clearFrameGraph();
     void buildFrameGraph();

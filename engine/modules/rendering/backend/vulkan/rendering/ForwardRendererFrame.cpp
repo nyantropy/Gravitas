@@ -163,10 +163,6 @@ void ForwardRenderer::renderFrame(float                                   dt,
         }
     }
 
-    uploadCameraViews(cameraUploads);
-    if (editorPreview.enabled)
-        uploadCameraViews(editorPreview.cameraUploads);
-
     // Acquire frame output image
     const auto             acquireStart = std::chrono::steady_clock::now();
     FrameOutputBeginResult beginResult  = frameOutputTarget->beginFrame(currentFrame, frame.imageAvailableSemaphore);
@@ -270,6 +266,7 @@ void ForwardRenderer::renderFrame(float                                   dt,
                                                                          static_cast<int>(sceneRenderExtent.height));
         }
 
+        frameGraph.provideData(cameraUploads);
         frameGraph.provideData(renderList);
         frameGraph.provideData(materialFrameData);
         frameGraph.provideData(modelData);
@@ -415,17 +412,6 @@ void ForwardRenderer::renderFrame(float                                   dt,
     currentFrame                 = (currentFrame + 1) % GraphicsConstants::MAX_FRAMES_IN_FLIGHT;
     const auto frameEnd          = std::chrono::steady_clock::now();
     frameStats.backendFrameCpuMs = std::chrono::duration<float, std::milli>(frameEnd - frameStart).count();
-}
-
-void ForwardRenderer::uploadCameraViews(std::span<const CameraUploadCommand> uploads)
-{
-    for (const auto& upload : uploads)
-        resourceSystem->uploadCameraViewFrame(currentFrame,
-                                              upload.cameraViewID,
-                                              upload.viewMatrix,
-                                              upload.projMatrix,
-                                              upload.cameraWorldPosition,
-                                              upload.lighting);
 }
 
 void ForwardRenderer::uploadObjectData(std::span<const ObjectUploadCommand> uploads)

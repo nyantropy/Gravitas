@@ -8,7 +8,7 @@ add_library(gravitas_material_frontend STATIC
     authoring/MaterialReferenceHelpers.cpp
     internal/MaterialRuntimeAccess.cpp
     internal/MaterialRuntimeRegistry.cpp
-    internal/SharedUnlitMaterialCache.cpp
+    internal/SharedSurfaceMaterialCache.cpp
 )
 target_compile_features(gravitas_material_frontend PUBLIC cxx_std_20)
 target_link_libraries(gravitas_material_frontend PUBLIC

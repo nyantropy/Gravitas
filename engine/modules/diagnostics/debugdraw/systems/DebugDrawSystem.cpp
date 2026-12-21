@@ -60,7 +60,7 @@ namespace gts::debugdraw
                 entity             = world.createEntity();
                 batchEntities[i]   = entity;
 
-                gts::rendering::UnlitMaterialDescriptor material;
+                gts::rendering::SurfaceMaterialDescriptor material;
                 material.texturePath     = GraphicsConstants::ENGINE_RESOURCES + "/textures/engine_debug_neutral.png";
                 material.baseColor       = {1.0f, 1.0f, 1.0f, (color == DebugDrawColor::Grey ? 0.55f : 0.92f)};
                 material.doubleSided     = true;
@@ -76,7 +76,7 @@ namespace gts::debugdraw
                 bounds.max = {0.01f, 0.01f, 0.01f};
 
                 world.addComponent(entity, TransformComponent{});
-                world.addComponent(entity, gts::rendering::sharedUnlitMaterialReference(world, material));
+                world.addComponent(entity, gts::rendering::sharedSurfaceMaterialReference(world, material));
                 world.addComponent(entity, mesh);
                 world.addComponent(entity, bounds);
                 world.addComponent(entity, renderable);

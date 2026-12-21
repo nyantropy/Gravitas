@@ -22,3 +22,8 @@ struct CameraUBO
     alignas(16) glm::vec4 spotColorInnerCone[gts::rendering::MaxSpotLights];
     alignas(16) glm::vec4 spotOuterCone[gts::rendering::MaxSpotLights];
 };
+
+CameraUBO makeCameraUbo(const glm::mat4&                         view,
+                        const glm::mat4&                         proj,
+                        const glm::vec3&                         cameraWorldPosition,
+                        const gts::rendering::LightingFrameData& lighting);

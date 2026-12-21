@@ -66,14 +66,14 @@ RenderExtractionSnapshot& RenderExtractionSnapshotBuilder::build(ECSWorld& world
 
             useCamera(entity, gpu);
         });
-    snapshot.lighting = gts::rendering::extractLightingFrameData(world, snapshot.cameraWorldPosition);
     if (snapshot.cameraViewID != 0)
     {
-        snapshot.cameraUploads.push_back({snapshot.cameraViewID,
-                                          snapshot.cameraViewMatrix,
-                                          cameraProjectionMatrix,
-                                          snapshot.cameraWorldPosition,
-                                          snapshot.lighting});
+        snapshot.cameraUploads.push_back(
+            {snapshot.cameraViewID,
+             snapshot.cameraViewMatrix,
+             cameraProjectionMatrix,
+             snapshot.cameraWorldPosition,
+             gts::rendering::extractLightingFrameData(world, snapshot.cameraWorldPosition)});
     }
     const bool cameraChanged = updateCameraVersion();
 
@@ -435,7 +435,6 @@ void RenderExtractionSnapshotBuilder::resetPersistentState()
     snapshot.objectUploads.clear();
     snapshot.cameraUploads.clear();
     snapshot.materialFrameData.clear();
-    snapshot.lighting            = gts::rendering::defaultLightingFrameData();
     snapshot.cameraWorldPosition = {0.0f, 0.0f, 0.0f};
     entryMetadata.clear();
     entityToIndex.clear();
