@@ -46,6 +46,7 @@ const UiDispatchResult& UiSystem::dispatchInput(const UiInputFrame& input, uint6
     SurfaceRecord*    record    = findSurfaceRecord(surfaceId);
     if (record == nullptr)
     {
+        tooltipState                  = {};
         lastDispatchResult            = {};
         lastDispatchResult.dispatched = true;
         lastDispatchResult.frameId    = frameId;
@@ -66,10 +67,74 @@ const UiDispatchResult& UiSystem::dispatchInput(const UiInputFrame& input, uint6
                                                                             surface.isEnabled(),
                                                                             surface.id(),
                                                                             frameId);
+    const bool              surfaceChanged = lastDispatchResult.surface != surfaceId;
+    if (surfaceChanged || result.pointerX != lastDispatchResult.pointerX ||
+        result.pointerY != lastDispatchResult.pointerY || result.primaryPressed)
+        tooltipState.fromNavigation = false;
+    if (result.navigationMoved)
+        tooltipState.fromNavigation = true;
+
+    const bool     blocked = result.dragActive || result.primaryDown || result.primaryPressed || result.cancelPressed ||
+                             result.navigationSubmitted;
+    const UiHandle owner =
+        blocked ? UI_INVALID_HANDLE : (tooltipState.fromNavigation ? result.focused : result.hovered);
+    if (surfaceChanged || owner != tooltipState.owner)
+    {
+        tooltipState.owner   = owner;
+        tooltipState.elapsed = 0.0f;
+    }
+
     lastDispatchResult                 = result;
     propagateDispatchEvents(*record, result.dispatchSequence);
     surface.accessibilityManager().update(surface.document());
     return lastDispatchResult;
+}
+
+UiHandle UiSystem::syncTooltip(UiSurfaceId surfaceId, UiHandle tooltip, UiVec2 size, float delaySeconds)
+{
+    auto* record = findSurfaceRecord(surfaceId);
+    if (!record)
+        return UI_INVALID_HANDLE;
+
+    auto&       document = record->surface.document();
+    const auto* panel    = document.findNode(tooltip);
+    if (!panel)
+        return UI_INVALID_HANDLE;
+
+    const auto* owner    = document.findNode(tooltipState.owner);
+    const auto* semantic = record->surface.accessibilityManager().semanticDesc(tooltipState.owner);
+    bool        show     = enabled && surfaceId == lastDispatchResult.surface && owner && semantic &&
+                           semantic->relationships.tooltip == tooltip && tooltipState.elapsed >= delaySeconds;
+    for (const auto* node = owner; show && node; node = document.findNode(node->parent))
+        show = node->state.visible && node->state.enabled && !node->state.suppressVisuals;
+
+    auto state         = panel->state;
+    state.visible      = show;
+    state.enabled      = false;
+    state.interactable = false;
+    if (panel->state != state)
+        setState(surfaceId, tooltip, state);
+    if (!show)
+        return UI_INVALID_HANDLE;
+
+    const UiRect anchor   = tooltipState.fromNavigation
+                                ? owner->computedLayout.bounds
+                                : UiRect{lastDispatchResult.pointerX, lastDispatchResult.pointerY, 0.0f, 0.0f};
+    const auto   position = [](float start, float extent, float length)
+    {
+        constexpr float gap    = 0.016f;
+        const float     after  = start + extent + gap;
+        const float     before = start - length - gap;
+        return std::clamp(after + length <= 1.0f ? after : before, 0.0f, 1.0f - length);
+    };
+    UiLayoutSpec layout;
+    layout.fixedWidth  = std::clamp(size.x, 0.0f, 1.0f);
+    layout.fixedHeight = std::clamp(size.y, 0.0f, 1.0f);
+    layout.offsetMin   = {position(anchor.x, anchor.width, layout.fixedWidth),
+                          position(anchor.y, anchor.height, layout.fixedHeight)};
+    if (panel->layout != layout)
+        setLayout(surfaceId, tooltip, layout);
+    return tooltipState.owner;
 }
 
 const UiDispatchResult& UiSystem::dispatchResult() const

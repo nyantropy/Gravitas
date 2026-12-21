@@ -974,9 +974,24 @@ and surface-local pointer coordinates. Keep it side-effect free. Its captures
 must remain valid until target removal. Type-compatible targets still receive
 hover events. Query `UiDragDropManager::canDrop(targetNode)` again after changing
 the payload. Release revalidates before emitting a drop. Rejection leaves the
-source responsible for clearing its preview. Use `UiSystem::dragPreviewRoot(surface)`
+source responsible for clearing its preview. Use `UiSystem::floatingRoot(surface)`
 as the parent for floating visuals. The surface owns this input-disabled layer
 above ordinary UI. The widget owns its children and removes them on destruction.
+Set `UiStateFlags::suppressVisuals` on a drag source to skip drawing its entire
+subtree while retaining layout, input, focus and drag ownership. Clear the flag
+when dragging ends, including cancellation.
+
+For a passive tooltip, build one panel under the floating root and assign its
+handle to each owner through `UiButtonDesc::tooltip` or the semantic descriptor’s
+`relationships.tooltip`. Call `UiSystem::syncTooltip(surface, panel, size, delaySeconds)`
+each update, including when hiding the owners. It returns the owner to describe
+after pointer hover or navigation focus. The default delay is 0.2 seconds,
+advanced by `UiSystem::updateAnimations(dt)`. With no eligible owner the call
+hides the panel and returns `UI_INVALID_HANDLE`. Pressing or dragging dismisses
+the tooltip. Size is in surface units. Placement flips at the pointer or focus
+bounds and stays inside the surface. The caller supplies content and destroys
+the panel with its widget.
+
 Set `fitInside` on `UiImageDesc` or `UiImageData` with the original width-to-height
 `imageAspect` and clockwise `rotation` in radians to fit the rotated image to
 its bounds in pixels. The default keeps the original stretch behavior.

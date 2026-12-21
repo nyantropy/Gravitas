@@ -41,6 +41,7 @@ struct UiStateFlags
     bool hovered      = false;
     bool focused      = false;
     bool pressed      = false;
+    bool suppressVisuals = false;
 
     bool operator==(const UiStateFlags&) const = default;
 };

@@ -166,6 +166,7 @@ namespace gts::ui
         std::optional<UiDropTargetDesc>      dropTarget;
         std::optional<UiStyleTransitionDesc> stateAnimation;
         std::function<void()>                onPressed;
+        UiHandle                             tooltip = UI_INVALID_HANDLE;
     };
 
     class UiButtonWidget : public UiWidget

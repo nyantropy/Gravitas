@@ -22,6 +22,7 @@ void UiSystem::clear()
     uiAssetRuntime.clearConsumers();
     lastEvents.clear();
     lastDispatchResult = {};
+    tooltipState       = {};
     lastMetrics        = {};
     nextCompositionId  = UI_INVALID_COMPOSITION + 1;
     nextSurfaceId      = UI_DEFAULT_SURFACE + 1;
@@ -40,6 +41,7 @@ void UiSystem::setEnabled(bool inEnabled)
         }
         lastEvents.clear();
         lastDispatchResult = {};
+        tooltipState       = {};
     }
 }
 
@@ -80,7 +82,10 @@ bool UiSystem::destroySurface(UiSurfaceId surfaceId)
     orderedSurfaces.erase(std::remove(orderedSurfaces.begin(), orderedSurfaces.end(), surfaceId),
                           orderedSurfaces.end());
     if (lastDispatchResult.surface == surfaceId)
+    {
         lastDispatchResult = {};
+        tooltipState       = {};
+    }
     lastEvents.clear();
     commandCache.clear();
     return true;
@@ -137,19 +142,19 @@ UiHandle UiSystem::getRoot(UiSurfaceId surfaceId) const
     return record == nullptr ? UI_INVALID_HANDLE : record->surface.document().getRoot();
 }
 
-UiHandle UiSystem::dragPreviewRoot(UiSurfaceId surfaceId)
+UiHandle UiSystem::floatingRoot(UiSurfaceId surfaceId)
 {
     auto* record = findSurfaceRecord(surfaceId);
     if (record == nullptr)
         return UI_INVALID_HANDLE;
 
     auto& document = record->surface.document();
-    if (document.getLayerRoot(record->dragPreviewLayer) == UI_INVALID_HANDLE)
+    if (document.getLayerRoot(record->floatingLayer) == UI_INVALID_HANDLE)
     {
-        record->dragPreviewLayer = createLayer(surfaceId, "drag-preview", std::numeric_limits<int>::max());
-        document.setLayerState(record->dragPreviewLayer, {true, false});
+        record->floatingLayer = createLayer(surfaceId, "floating-ui", std::numeric_limits<int>::max());
+        document.setLayerState(record->floatingLayer, {true, false});
     }
-    return document.getLayerRoot(record->dragPreviewLayer);
+    return document.getLayerRoot(record->floatingLayer);
 }
 
 UiLayerId UiSystem::createLayer(const std::string& name, int order)

@@ -59,7 +59,8 @@ class UiSystem
 
     UiHandle  getRoot() const;
     UiHandle  getRoot(UiSurfaceId surfaceId) const;
-    UiHandle  dragPreviewRoot(UiSurfaceId surfaceId);
+    UiHandle  floatingRoot(UiSurfaceId surfaceId);
+    UiHandle  syncTooltip(UiSurfaceId surfaceId, UiHandle tooltip, UiVec2 size, float delaySeconds = 0.2f);
     UiLayerId createLayer(const std::string& name, int order);
     UiLayerId createLayer(UiSurfaceId surfaceId, const std::string& name, int order);
     bool      removeLayer(UiLayerId layerId);
@@ -280,7 +281,7 @@ class UiSystem
     struct SurfaceRecord
     {
         UiSurface                                 surface;
-        UiLayerId                                 dragPreviewLayer = UI_INVALID_LAYER;
+        UiLayerId                                 floatingLayer = UI_INVALID_LAYER;
         std::unordered_map<UiHandle, BitmapFont*> textBindings;
         uint64_t                                  textBindingRevision = 1;
         UiCommandBuffer                           commandCache;
@@ -335,6 +336,13 @@ class UiSystem
     UiSurfaceId                                             nextSurfaceId     = UI_DEFAULT_SURFACE + 1;
     UiCompositionId                                         nextCompositionId = UI_INVALID_COMPOSITION + 1;
     UiDispatchResult                                        lastDispatchResult;
+    struct TooltipState
+    {
+        UiHandle owner          = UI_INVALID_HANDLE;
+        float    elapsed        = 0.0f;
+        bool     fromNavigation = false;
+    };
+    TooltipState                                            tooltipState;
     UiWidgetAssetRegistry                                   widgetAssetRegistry;
     UiAssetRuntime                                          uiAssetRuntime;
     UiPackageRuntime                                        packageRuntime;

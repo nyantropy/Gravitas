@@ -276,6 +276,7 @@ namespace gts::ui
 
             UiSemanticDesc semantic;
             semantic.role        = buttonDesc.semanticRole;
+            semantic.relationships.tooltip = buttonDesc.tooltip;
             semantic.name        = buttonDesc.accessibilityName;
             semantic.description = buttonDesc.accessibilityDescription;
             semantic.hint        = buttonDesc.accessibilityHint;

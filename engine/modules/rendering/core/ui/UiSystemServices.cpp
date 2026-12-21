@@ -280,6 +280,9 @@ UiAnimationFrameResult UiSystem::updateAnimations(float dt)
     if (!enabled)
         return aggregate;
 
+    if (tooltipState.owner != UI_INVALID_HANDLE)
+        tooltipState.elapsed += std::max(0.0f, dt);
+
     for (auto& [_, record] : surfaces)
     {
         UiDocument& document = record.surface.document();

@@ -139,7 +139,7 @@ void UiDocument::rebuildVisualRecursive(UiHandle       handle,
 {
     const UiNode& node    = nodes[handle];
     const bool    visible = parentVisible && node.isVisible();
-    if (!visible)
+    if (!visible || node.state.suppressVisuals)
         return;
 
     const UiRect effectiveClip = (node.layout.clipMode == UiClipMode::ClipChildren)
