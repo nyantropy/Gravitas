@@ -52,7 +52,8 @@ CameraUBO makeCameraUbo(const glm::mat4&                         view,
                                  static_cast<float>(lighting.pointCount),
                                  static_cast<float>(lighting.spotCount),
                                  lighting.ambientIntensity};
-    ubo.shadowSpot.x          = lighting.shadowSpot;
+    static_assert(gts::rendering::MaxPointShadows == 2, "Match camera.glsl and the point shadow samplers");
+    ubo.shadowIndices         = {lighting.shadowSpot, lighting.shadowPoints[0], lighting.shadowPoints[1], -1};
     ubo.shadowViewProjection  = lighting.shadowViewProjection;
     return ubo;
 }

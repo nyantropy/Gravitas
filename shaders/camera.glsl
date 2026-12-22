@@ -23,6 +23,7 @@ layout(set = 0, binding = 0) uniform CameraUBO
     vec4 fogColorDensity;
     vec4 pointFalloff[(MAX_POINT_LIGHTS + 3) / 4];
     mat4 shadowViewProjection;
-    ivec4 shadowSpot;
+    // x selects the spot, y and z select the two point-light shadow maps.
+    ivec4 shadowIndices;
 }
 cam;

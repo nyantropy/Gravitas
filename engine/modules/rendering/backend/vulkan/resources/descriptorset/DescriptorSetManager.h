@@ -7,6 +7,8 @@
 #include <cstdint>
 #include <vulkan/vulkan.h>
 
+#include "LightingFrameData.h"
+
 class VulkanBackendContext;
 
 // Creates 4 descriptor set layouts:
@@ -21,7 +23,7 @@ class DescriptorSetManager
 {
     public:
     static constexpr uint32_t MaterialTextureBindingCount    = 6;
-    static constexpr uint32_t EnvironmentTextureBindingCount = 4;
+    static constexpr uint32_t EnvironmentTextureBindingCount = 3 + gts::rendering::ShadowMapCount;
 
     explicit DescriptorSetManager(VulkanBackendContext& backendContext, uint32_t framesInFlight);
 

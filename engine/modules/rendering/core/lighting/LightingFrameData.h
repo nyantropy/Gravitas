@@ -10,6 +10,9 @@ namespace gts::rendering
 {
     inline constexpr uint32_t MaxDirectionalLights         = 2;
     inline constexpr uint32_t MaxPointLights               = 128;
+    inline constexpr uint32_t MaxPointShadows              = 2;
+    inline constexpr uint32_t ShadowMapCount               = 1 + MaxPointShadows;
+    inline constexpr float    ShadowNearPlane              = 0.05f;
     inline constexpr uint32_t MaxSpotLights                = 16;
     inline constexpr float    MaxEnvironmentPrefilterMip   = 5.0f;
     inline constexpr uint32_t EnvironmentCubemapFaceCount  = 6;
@@ -105,6 +108,9 @@ namespace gts::rendering
         glm::vec3 fogColor{0.0f};
         float     fogDensity    = 0.0f;
         float     bloomStrength = 0.0f;
+
+        std::array<int32_t, MaxPointShadows> shadowPoints{-1, -1};
+        glm::vec4                            pointShadowVolume(uint32_t slot) const;
 
         int32_t   shadowSpot = -1;
         glm::mat4 shadowViewProjection{1.0f};

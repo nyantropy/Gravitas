@@ -562,9 +562,9 @@ culled before selection only when its entire sanitized range lies outside a
 plane of the actual camera frustum. A source behind the camera can still
 illuminate visible surfaces. Survivors rank by descending priority, then
 increasing squared distance to the camera, then entity ID. For crowded
-views, assign higher priority to lights that must take precedence. Walls
-do not block point lights. Directional and spot selection, sanitization and
-shadow casters retain their existing rules.
+views, assign higher priority to lights that must take precedence. The
+frustum test does not account for walls. Request shadows on lights that
+need geometry to block their direct illumination.
 
 The internal diagnostics count all point components in `totalPointLights`,
 enabled ranges rejected by the frustum in `culledPointLights` and survivors
@@ -588,8 +588,9 @@ on world teardown. Feature resets clear their own queue state.
 
 UV scrolling and flipbook animation update object uploads while preserving
 visibility and draw order for unchanged geometry and cameras. The snapshot
-reuses its material table and spotlight casters until renderable state,
-synchronized materials or the spotlight volume changes. Camera turns preserve
+reuses its material table until renderable state or synchronized materials
+change. A change to one shadow volume refreshes that map's caster lists.
+Camera turns preserve
 opaque and masked batch order while updating visibility and transparent depth
 sorting independently of the light's view.
 
@@ -617,22 +618,34 @@ inverse-square attenuation. Lower values soften the peak and spread light
 farther within the same range. At 0 only the smooth range cutoff and any spot
 cone apply. Extraction clamps finite values and uses 1 for non-finite inputs.
 
-Set `SpotLightComponent::castsShadows = true` to request shadows in the main
-view. The default is false. The first eligible light in the selected spot
-list gets one 1024 × 1024 depth map. It needs positive intensity, range above
-0.05 world units (the near plane) and an outer half-angle below 90 degrees.
-Other spots and tool previews retain ordinary lighting.
+Set `PointLightComponent::castsShadows` or `SpotLightComponent::castsShadows`
+to `true` to request main-view shadows. Both default to false. Eligible
+lights must be selected, have positive intensity and have a range greater
+than the 0.05 world-unit near plane. The two budgets are independent.
+
+| Light | Main-view budget | Depth coverage |
+| --- | --- | --- |
+| Point | First two eligible points in selection order | Six 256 × 256 faces per light, packed into a 768 × 512 image |
+| Spot | First eligible spot with outer half-angle below 90 degrees | One 1024 × 1024 image |
+
+Other selected lights still illuminate surfaces without shadowing. Tool
+previews omit shadows. A change in camera position can change which lights
+qualify. Use `priority` to favor specific sources. Position each source
+outside opaque geometry and leave clearance for its near plane.
 
 Opaque, depth-writing `StandardSurface` meshes in the light frustum cast from
 both sides, even outside the camera view. The whole mesh must qualify, including
 its submesh materials. Animated model instances can receive shadows but don't
-cast them. A 3 × 3 depth comparison filter affects only the selected spot's
-direct illumination. Ambient light, emission and unlit surfaces are unaffected.
+cast them. A single sheet can block light without collision geometry.
+A 3 × 3 depth comparison filter attenuates only the corresponding light's
+direct illumination in both PBR and toon shading. Ambient light, emission
+and unlit surfaces are unaffected.
 
-Gravitas updates the map at most once per frame and reuses it while the main
-view identity, light projection and caster geometry and transforms stay the
-same. Camera movement alone doesn't require a redraw. Dynamic meshes must
-publish geometry changes through the usual geometry version.
+Gravitas caches each light's depth image independently and updates it at
+most once per frame. A point update renders all six faces. With the same
+view, light volume and caster geometry and transforms, camera motion,
+color changes and positive intensity flicker reuse cached depth. Dynamic
+meshes must publish geometry changes through the usual geometry version.
 
 Set `config.graphics.startup.hdrSceneColor = true` before engine startup to
 preserve bright world and particle colors in a linear RGBA16F target. This
@@ -763,7 +776,9 @@ sampled-image descriptor sets are released before their buffers/images; object
 SSBO sets remain pool-owned. Set 0 binds the camera uniform buffer at binding
 0 and point-light storage at binding 1. Compute can read the camera and
 write masks before fragment shading. Sets 1–3 retain the object, material
-and environment bindings. Layout/pool setup and buffer/image descriptor
+and environment roles. Set 3 also binds the spotlight depth image at
+binding 3 and the two point-light images at bindings 4 and 5.
+Layout/pool setup and buffer/image descriptor
 allocation share private implementations.
 
 Source, cooked and in-memory textures share a graphics-queue upload path.
@@ -920,7 +935,7 @@ materials.modifyInstance(material, [](MaterialInstance& instance)
 });
 ```
 
-The same directional, point and spot lights, attenuation and shadow map feed
+The same directional, point and spot lights, attenuation and shadow maps feed
 both shading models. PBR skips direct lighting when the surface faces away
 from the light or viewer. Toon materials still sample the dark end of the ramp
 under backlighting. Toon shading compresses overlapping direct highlights

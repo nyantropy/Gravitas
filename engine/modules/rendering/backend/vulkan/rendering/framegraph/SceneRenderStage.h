@@ -8,6 +8,7 @@
 #include "GtsRenderStage.h"
 #include "GtsFrameGraphResource.h"
 #include "GraphicsConstants.h"
+#include "LightingFrameData.h"
 #include "RenderCommand.h"
 #include "MaterialTypes.h"
 #include "RenderViewport.h"
@@ -48,7 +49,7 @@ class SceneRenderStage : public GtsRenderStage
                      VkFormat                        depthFormat,
                      GtsResourceHandle               outputHandle,
                      GtsResourceHandle               depthHandle,
-                     GtsResourceHandle               shadowHandle,
+                     std::array<GtsResourceHandle, gts::rendering::ShadowMapCount> shadowHandles,
                      VkImageLayout                   colorFinalLayout,
                      DataSource                      dataSource = DataSource::RuntimeWorld);
 
@@ -156,7 +157,7 @@ class SceneRenderStage : public GtsRenderStage
     VkExtent2D                                  renderExtent{1, 1};
     GtsResourceHandle                           outputHandle;
     GtsResourceHandle                           depthHandle;
-    GtsResourceHandle                           shadowHandle;
+    std::array<GtsResourceHandle, gts::rendering::ShadowMapCount> shadowHandles;
     VkImageLayout                               colorFinalLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
     DataSource                                  dataSource       = DataSource::RuntimeWorld;
 

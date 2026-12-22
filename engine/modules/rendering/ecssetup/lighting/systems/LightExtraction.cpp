@@ -230,6 +230,7 @@ namespace gts::rendering
                 std::isfinite(primary.ambientIntensity) ? std::max(0.0f, primary.ambientIntensity) : 0.12f;
         }
 
+        uint32_t pointShadowCount = 0;
         for (uint32_t i = 0; i < frame.pointCount; ++i)
         {
             Entity                     entity      = pointCandidates[i].entity;
@@ -243,7 +244,15 @@ namespace gts::rendering
             output.falloff              = sanitizeFalloff(light.falloff);
             output.color                = sanitizeLightColor(light.color);
             output.intensity            = sanitizeLightIntensity(light.intensity);
+
+            if (pointShadowCount < MaxPointShadows && light.castsShadows && output.intensity > 0.0f &&
+                output.range > ShadowNearPlane)
+                frame.shadowPoints[pointShadowCount++] = static_cast<int32_t>(i);
         }
+        // Keep the same images when camera motion swaps the distance ranking of two selected lights.
+        if (pointShadowCount == 2 &&
+            pointCandidates[frame.shadowPoints[0]].entity.id > pointCandidates[frame.shadowPoints[1]].entity.id)
+            std::swap(frame.shadowPoints[0], frame.shadowPoints[1]);
 
         for (uint32_t i = 0; i < frame.spotCount; ++i)
         {
@@ -266,15 +275,14 @@ namespace gts::rendering
             output.innerConeCos        = std::cos(innerAngle);
             output.outerConeCos        = std::cos(outerAngle);
 
-            constexpr float nearPlane = 0.05f;
-            if (frame.shadowSpot >= 0 || !light.castsShadows || output.intensity <= 0.0f || output.range <= nearPlane ||
-                outerAngle >= glm::half_pi<float>())
+            if (frame.shadowSpot >= 0 || !light.castsShadows || output.intensity <= 0.0f ||
+                output.range <= ShadowNearPlane || outerAngle >= glm::half_pi<float>())
                 continue;
 
             const auto&     direction  = output.directionFromLight;
             const glm::vec3 up         = std::abs(direction.y) > 0.99f ? glm::vec3{0, 0, 1} : glm::vec3{0, 1, 0};
             const auto      view       = glm::lookAt(output.position, output.position + direction, up);
-            auto            projection = glm::perspective(2.0f * outerAngle, 1.0f, nearPlane, output.range);
+            auto            projection = glm::perspective(2.0f * outerAngle, 1.0f, ShadowNearPlane, output.range);
             projection[1][1] *= -1.0f;
             frame.shadowSpot           = static_cast<int32_t>(i);
             frame.shadowViewProjection = projection * view;

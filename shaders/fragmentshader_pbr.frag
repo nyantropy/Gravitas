@@ -22,6 +22,8 @@ layout(set = 3, binding = 0) uniform samplerCube environmentIrradianceSampler;
 layout(set = 3, binding = 1) uniform samplerCube environmentSpecularSampler;
 layout(set = 3, binding = 2) uniform sampler2D environmentBrdfSampler;
 layout(set = 3, binding = 3) uniform sampler2DShadow spotDepth;
+layout(set = 3, binding = 4) uniform sampler2DShadow pointDepth0;
+layout(set = 3, binding = 5) uniform sampler2DShadow pointDepth1;
 
 layout(push_constant) uniform PushConstants
 {
@@ -221,6 +223,50 @@ vec3 evaluateAmbientFallback(
     return max(kd * baseRgb * sampleAmbientLight(normal) * ambientOcclusion, vec3(0.0));
 }
 
+// Each 90-degree face uses the axes in ShadowExtraction.cpp, in +X, -X, +Y, -Y, +Z, -Z order.
+float pointShadowVisibility(sampler2DShadow atlas, vec4 positionRange)
+{
+    vec3 ray = fragWorldPosition - positionRange.xyz;
+    vec3 axis = abs(ray);
+    float distanceOnAxis = max(max(axis.x, axis.y), axis.z);
+    const float nearPlane = 0.05; // ShadowNearPlane
+    if (distanceOnAxis <= nearPlane)
+        return 1.0;
+
+    int face;
+    vec2 plane;
+    if (axis.x == distanceOnAxis)
+    {
+        face = ray.x > 0.0 ? 0 : 1;
+        plane = vec2(ray.x > 0.0 ? -ray.z : ray.z, -ray.y);
+    }
+    else if (axis.y == distanceOnAxis)
+    {
+        face = ray.y > 0.0 ? 2 : 3;
+        plane = vec2(ray.x, ray.y > 0.0 ? ray.z : -ray.z);
+    }
+    else
+    {
+        face = ray.z > 0.0 ? 4 : 5;
+        plane = vec2(ray.z > 0.0 ? ray.x : -ray.x, -ray.y);
+    }
+
+    // Match the projected Vulkan depth and keep filter taps inside this face.
+    float depth = positionRange.w / (positionRange.w - nearPlane) * (1.0 - nearPlane / distanceOnAxis);
+    vec2 extent = vec2(textureSize(atlas, 0));
+    vec2 size = extent / vec2(3.0, 2.0);
+    vec2 origin = vec2(face % 3, face / 3) * size;
+    vec2 pixel = (plane / distanceOnAxis * 0.5 + 0.5) * size;
+    float visibility = 0.0;
+    for (int y = -1; y <= 1; ++y)
+        for (int x = -1; x <= 1; ++x)
+        {
+            vec2 tap = clamp(pixel + vec2(x, y), vec2(0.5), size - 0.5);
+            visibility += textureLod(atlas, vec3((origin + tap) / extent, depth), 0.0);
+        }
+    return visibility / 9.0;
+}
+
 void accumulatePointLight(inout vec3 direct, uint i, bool useStorage, vec3 baseRgb, vec3 normal,
                           vec3 viewDirection, float metallic, float roughness)
 {
@@ -230,6 +276,11 @@ void accumulatePointLight(inout vec3 direct, uint i, bool useStorage, vec3 baseR
     float attenuation = sampleLocalLight(fragWorldPosition, positionRange, falloff, directionToLight);
     if (attenuation <= 0.0)
         return;
+
+    if (int(i) == cam.shadowIndices.y)
+        attenuation *= pointShadowVisibility(pointDepth0, positionRange);
+    else if (int(i) == cam.shadowIndices.z)
+        attenuation *= pointShadowVisibility(pointDepth1, positionRange);
 
     // Fetch color only for lights whose range reaches the fragment.
     vec4 color = useStorage ? points.lights[i].colorIntensity : cam.pointColorIntensity[i];
@@ -326,7 +377,7 @@ void main()
         if (coneAttenuation <= 0.0)
             continue;
 
-        if (i == cam.shadowSpot.x)
+        if (i == cam.shadowIndices.x)
         {
             vec4 clip = cam.shadowViewProjection * vec4(fragWorldPosition, 1.0);
             vec3 projected = clip.xyz / clip.w;

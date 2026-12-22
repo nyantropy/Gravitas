@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -8,12 +9,10 @@
 #include <vector>
 #include <vulkan/vulkan.h>
 
+#include "LightingFrameData.h"
+
 class VulkanBackendContext;
 class DescriptorSetManager;
-namespace gts::rendering
-{
-    struct EnvironmentFrameData;
-}
 namespace gts::vulkan
 {
     enum class EnvironmentImageKind;
@@ -29,7 +28,7 @@ namespace gts::vulkan
         public:
         EnvironmentResourceManager(VulkanBackendContext& backendContext,
                                    DescriptorSetManager& descriptorSetManager,
-                                   VkDescriptorImageInfo shadowMap);
+                                   const std::array<VkDescriptorImageInfo, gts::rendering::ShadowMapCount>& shadowMaps);
 
         ~EnvironmentResourceManager();
 
@@ -37,9 +36,9 @@ namespace gts::vulkan
         getEnvironmentDescriptorSets(const gts::rendering::EnvironmentFrameData& environment);
 
         private:
-        VulkanBackendContext& backendContext;
-        DescriptorSetManager& descriptorSetManager;
-        const VkDescriptorImageInfo shadowMap;
+        VulkanBackendContext&                                                   backendContext;
+        DescriptorSetManager&                                                   descriptorSetManager;
+        const std::array<VkDescriptorImageInfo, gts::rendering::ShadowMapCount> shadowMaps;
 
         std::unordered_map<std::string, std::unique_ptr<VulkanEnvironmentResources>> cache;
         std::unordered_set<std::string>                                              failedCacheKeys;

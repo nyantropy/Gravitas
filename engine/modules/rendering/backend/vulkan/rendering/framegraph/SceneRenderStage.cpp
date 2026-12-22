@@ -50,13 +50,13 @@ SceneRenderStage::SceneRenderStage(RenderResourceManager&          resources,
                                    VkFormat                        depthFormat,
                                    GtsResourceHandle               outputHandle,
                                    GtsResourceHandle               depthHandle,
-                                   GtsResourceHandle               shadowHandle,
+                                   std::array<GtsResourceHandle, gts::rendering::ShadowMapCount> shadowHandles,
                                    VkImageLayout                   colorFinalLayout,
                                    DataSource                      dataSource)
     : GtsRenderStage(dataSource == DataSource::EditorPreview ? "EditorPreviewSceneRenderStage" : "SceneRenderStage"),
       resources(resources), threadPool(threadPool), backendContext(backendContext),
       descriptorSetManager(descriptorSetManager), renderExtent(renderExtent), outputHandle(outputHandle),
-      depthHandle(depthHandle), shadowHandle(shadowHandle), colorFinalLayout(colorFinalLayout), dataSource(dataSource)
+      depthHandle(depthHandle), shadowHandles(shadowHandles), colorFinalLayout(colorFinalLayout), dataSource(dataSource)
 {
     try
     {
@@ -221,11 +221,12 @@ SceneRenderStage::~SceneRenderStage()
 
 void SceneRenderStage::declareResources(GtsFrameGraph& graph)
 {
-    graph.declareRead(*this,
-                      shadowHandle,
-                      VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
-                      VK_ACCESS_SHADER_READ_BIT,
-                      VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL);
+    for (const auto shadowHandle : shadowHandles)
+        graph.declareRead(*this,
+                          shadowHandle,
+                          VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+                          VK_ACCESS_SHADER_READ_BIT,
+                          VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL);
     graph.declareWrite(*this,
                        outputHandle,
                        VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,

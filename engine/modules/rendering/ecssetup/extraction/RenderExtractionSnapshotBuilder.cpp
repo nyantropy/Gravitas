@@ -1,5 +1,9 @@
 #include "RenderExtractionSnapshotBuilder.h"
 
+#include <array>
+#include "LightingFrameData.h"
+#include "ShadowExtraction.h"
+
 RenderExtractionSnapshotBuilder::RenderExtractionSnapshotBuilder()
     : slotToIndex(GraphicsConstants::MAX_RENDERABLE_OBJECTS, InvalidIndex)
 {
@@ -64,16 +68,18 @@ RenderExtractionSnapshot& RenderExtractionSnapshotBuilder::build(ECSWorld& world
 
             useCamera(entity, gpu);
         });
-    bool shadowVolumeChanged = false;
+    std::array<bool, gts::rendering::ShadowMapCount> shadowVolumeChanged{};
     if (snapshot.cameraViewID != 0)
     {
         snapshot.cameraUploads.resize(1);
         auto&      camera = snapshot.cameraUploads.front();
         const auto lighting =
             gts::rendering::extractLightingFrameData(world, snapshot.cameraWorldPosition, snapshot.frustum);
-        shadowVolumeChanged =
+        shadowVolumeChanged[0] =
             (camera.lighting.shadowSpot >= 0) != (lighting.shadowSpot >= 0) ||
             (lighting.shadowSpot >= 0 && camera.lighting.shadowViewProjection != lighting.shadowViewProjection);
+        for (uint32_t slot = 0; slot < gts::rendering::MaxPointShadows; ++slot)
+            shadowVolumeChanged[slot + 1] = camera.lighting.pointShadowVolume(slot) != lighting.pointShadowVolume(slot);
         camera.cameraViewID        = snapshot.cameraViewID;
         camera.viewMatrix          = snapshot.cameraViewMatrix;
         camera.projMatrix          = cameraProjectionMatrix;
@@ -292,12 +298,20 @@ RenderExtractionSnapshot& RenderExtractionSnapshotBuilder::build(ECSWorld& world
         for (RenderableSnapshot& renderable : snapshot.renderables)
             updateCameraDepth(renderable);
     }
-    auto&      materials = gts::rendering::materialRuntime(world);
-    const auto revision  = gts::rendering::MaterialRuntimeAccess::gpuRevision(materials);
-    if (m_snapshotDirty || shadowVolumeChanged || revision != lastMaterialRevision)
+    auto&      materials        = gts::rendering::materialRuntime(world);
+    const auto revision         = gts::rendering::MaterialRuntimeAccess::gpuRevision(materials);
+    const bool materialsChanged = m_snapshotDirty || revision != lastMaterialRevision;
+    if (materialsChanged)
     {
-        populateMaterialFrameData(world, materials);
+        populateMaterialFrameData(materials);
         lastMaterialRevision = revision;
+    }
+    if (!snapshot.cameraUploads.empty())
+    {
+        auto& camera = snapshot.cameraUploads.front();
+        for (uint32_t slot = 0; slot < shadowVolumeChanged.size(); ++slot)
+            if (materialsChanged || shadowVolumeChanged[slot])
+                gts::rendering::extractShadowCasters(world, snapshot.renderables, camera, slot);
     }
     gts::rendering::clearSnapshotDirtyQueue(invalidation);
     if (m_snapshotDirty)
@@ -598,32 +612,24 @@ void RenderExtractionSnapshotBuilder::updateCameraDepth(RenderableSnapshot& rend
     renderable.cameraDepth       = -viewPosition.z;
 }
 
-void RenderExtractionSnapshotBuilder::populateMaterialFrameData(ECSWorld&                              world,
-                                                                const gts::rendering::MaterialRuntime& materials)
+void RenderExtractionSnapshotBuilder::populateMaterialFrameData(const gts::rendering::MaterialRuntime& materials)
 {
     snapshot.materialFrameData.clear();
     snapshot.materialFrameData.reserve(snapshot.renderables.size());
-    auto* camera = snapshot.cameraUploads.empty() ? nullptr : &snapshot.cameraUploads.front();
-    if (camera)
-        camera->shadowCasters.clear();
-    const bool shadowed = camera && camera->lighting.shadowSpot >= 0;
-    const auto lightFrustum =
-        shadowed ? FrustumCuller::extractPlanesFromMatrix(camera->lighting.shadowViewProjection) : FrustumPlanes{};
-
     const auto castsShadow = [](const MaterialGpuState* material)
     {
         return material && material->shaderFamily == MaterialShaderFamily::StandardSurface &&
                material->renderState.alphaMode == MaterialAlphaMode::Opaque && material->renderState.depthWrite;
     };
 
-    for (const RenderableSnapshot& renderable : snapshot.renderables)
+    for (RenderableSnapshot& renderable : snapshot.renderables)
     {
         const MaterialGpuState* materialGpu =
             gts::rendering::MaterialRuntimeAccess::getGpuState(materials, renderable.material);
         if (materialGpu != nullptr)
             snapshot.materialFrameData.upsert(makeMaterialFrameState(*materialGpu));
 
-        bool solid = shadowed && castsShadow(materialGpu);
+        bool solid = castsShadow(materialGpu);
         for (const SubmeshMaterialRuntimeBinding& submeshMaterial : renderable.submeshMaterials)
         {
             if (!submeshMaterial.valid())
@@ -636,15 +642,7 @@ void RenderExtractionSnapshotBuilder::populateMaterialFrameData(ECSWorld&       
             solid = solid && castsShadow(submeshMaterialGpu);
         }
 
-        // The player frustum may exclude an object whose shadow still crosses the view.
-        if (!solid)
-            continue;
-        const auto& bounds = renderable.worldBounds;
-        if (renderable.hasBounds && !FrustumCuller::isVisible(lightFrustum, bounds.min, bounds.max))
-            continue;
-        const auto& mesh = world.getComponent<MeshGpuComponent>(renderable.entity);
-        camera->shadowCasters.push_back(
-            {renderable.meshID, renderable.objectSSBOSlot, mesh.boundDynamicGeometryVersion, renderable.modelMatrix});
+        renderable.castsShadow = solid;
     }
 }
 

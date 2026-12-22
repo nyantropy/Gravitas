@@ -171,7 +171,7 @@ class RenderExtractionSnapshotBuilder
 
     void updateCameraDepth(RenderableSnapshot& renderable) const;
 
-    void populateMaterialFrameData(ECSWorld& world, const gts::rendering::MaterialRuntime& materials);
+    void populateMaterialFrameData(const gts::rendering::MaterialRuntime& materials);
 
     static void updateBounds(ECSWorld& world, Entity e, RenderableSnapshot& renderable);
 };

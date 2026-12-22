@@ -37,6 +37,7 @@ struct RenderableSnapshot
     RenderQueue                                renderQueue = RenderQueue::Opaque;
     std::vector<SubmeshMaterialRuntimeBinding> submeshMaterials;
 
+    bool     castsShadow = false;
     bool     visible     = true;
     uint64_t sortKey     = 0;
     float    cameraDepth = 0.0f;

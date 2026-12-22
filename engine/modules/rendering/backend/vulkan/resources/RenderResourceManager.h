@@ -17,7 +17,7 @@ class CameraBufferManager;
 class TextureManager;
 class FontManager;
 class ObjectSSBOManager;
-struct SpotShadowMap;
+struct ShadowMaps;
 struct MeshResource;
 struct TextureResource;
 struct CameraBufferResource;
@@ -34,7 +34,7 @@ class RenderResourceManager : public IResourceProvider
     std::unique_ptr<MeshManager>                             meshManager;
     std::unique_ptr<CameraBufferManager>                     cameraBufferManager;
     std::unique_ptr<TextureManager>                          textureManager;
-    std::unique_ptr<SpotShadowMap>                           spotShadowMap;
+    std::unique_ptr<ShadowMaps>                              shadowMaps;
     std::unique_ptr<gts::vulkan::EnvironmentResourceManager> environmentResourceManager;
     std::unique_ptr<FontManager>                             fontManager;
     std::unique_ptr<ObjectSSBOManager>                       objectSSBOManager;
@@ -45,7 +45,7 @@ class RenderResourceManager : public IResourceProvider
     ~RenderResourceManager();
 
     DescriptorSetManager& getDescriptorSetManager();
-    const SpotShadowMap&  getSpotShadowMap() const;
+    const ShadowMaps&     getShadowMaps() const;
 
     mesh_id_type realizeStaticGeometry(std::shared_ptr<const GtsRealizedGeometry> geometry);
 

@@ -8,7 +8,7 @@
 #include "GraphicsConstants.h"
 #include "MeshManager.h"
 #include "MeshResource.h"
-#include "SpotShadowMap.h"
+#include "ShadowMaps.h"
 #include "ObjectSSBOManager.h"
 #include "TextureManager.h"
 
@@ -17,12 +17,12 @@ RenderResourceManager::RenderResourceManager(VulkanBackendContext& backendContex
     descriptorSetManager =
         std::make_unique<DescriptorSetManager>(backendContext, GraphicsConstants::MAX_FRAMES_IN_FLIGHT);
 
-    meshManager         = std::make_unique<MeshManager>(backendContext);
-    cameraBufferManager = std::make_unique<CameraBufferManager>(backendContext, *descriptorSetManager);
-    textureManager      = std::make_unique<TextureManager>(backendContext, *descriptorSetManager);
-    spotShadowMap              = std::make_unique<SpotShadowMap>(backendContext);
+    meshManager                = std::make_unique<MeshManager>(backendContext);
+    cameraBufferManager        = std::make_unique<CameraBufferManager>(backendContext, *descriptorSetManager);
+    textureManager             = std::make_unique<TextureManager>(backendContext, *descriptorSetManager);
+    shadowMaps                 = std::make_unique<ShadowMaps>(backendContext);
     environmentResourceManager = std::make_unique<gts::vulkan::EnvironmentResourceManager>(
-        backendContext, *descriptorSetManager, spotShadowMap->sampledDepth);
+        backendContext, *descriptorSetManager, shadowMaps->sampledDepth);
     fontManager = std::make_unique<FontManager>(*textureManager);
 
     objectSSBOManager = std::make_unique<ObjectSSBOManager>(backendContext, *descriptorSetManager);
@@ -35,16 +35,16 @@ RenderResourceManager::~RenderResourceManager()
     objectSSBOManager.reset();
     fontManager.reset();
     environmentResourceManager.reset();
-    spotShadowMap.reset();
+    shadowMaps.reset();
     textureManager.reset();
     cameraBufferManager.reset();
     meshManager.reset();
     descriptorSetManager.reset();
 }
 
-const SpotShadowMap& RenderResourceManager::getSpotShadowMap() const
+const ShadowMaps& RenderResourceManager::getShadowMaps() const
 {
-    return *spotShadowMap;
+    return *shadowMaps;
 }
 
 DescriptorSetManager& RenderResourceManager::getDescriptorSetManager()

@@ -8,7 +8,6 @@
 #include "DescriptorSetManager.h"
 #include "EnvironmentImageData.h"
 #include "GraphicsConstants.h"
-#include "LightingFrameData.h"
 #include "VulkanEnvironmentImage.h"
 
 namespace gts::vulkan
@@ -39,10 +38,11 @@ namespace gts::vulkan
         constexpr VkFormat EnvironmentBrdfFormat          = VK_FORMAT_R32G32B32A32_SFLOAT;
     } // namespace
 
-    EnvironmentResourceManager::EnvironmentResourceManager(VulkanBackendContext&       backendContext,
-                                                           DescriptorSetManager&       descriptorSetManager,
-                                                           const VkDescriptorImageInfo shadowMap)
-        : backendContext(backendContext), descriptorSetManager(descriptorSetManager), shadowMap(shadowMap)
+    EnvironmentResourceManager::EnvironmentResourceManager(
+        VulkanBackendContext&                                                    backendContext,
+        DescriptorSetManager&                                                    descriptorSetManager,
+        const std::array<VkDescriptorImageInfo, gts::rendering::ShadowMapCount>& shadowMaps)
+        : backendContext(backendContext), descriptorSetManager(descriptorSetManager), shadowMaps(shadowMaps)
     {
     }
 
@@ -167,7 +167,7 @@ namespace gts::vulkan
         images[2].imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
         images[2].imageView   = sharedBrdfLut().getImageView();
         images[2].sampler     = sharedBrdfLut().getSampler();
-        images[3]             = shadowMap;
+        std::copy(shadowMaps.begin(), shadowMaps.end(), images.begin() + 3);
         return descriptorSetManager.allocateForEnvironmentTextures(images);
     }
 } // namespace gts::vulkan

@@ -15,4 +15,7 @@ struct PointLightComponent
 
     // 1 preserves inverse-square attenuation. 0 keeps only the smooth range cutoff.
     float falloff = 1.0f;
+
+    // The two highest-ranked eligible points can cast shadows in the main view.
+    bool castsShadows = false;
 };
