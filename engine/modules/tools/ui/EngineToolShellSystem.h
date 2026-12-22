@@ -30,8 +30,9 @@ namespace gts::tools
     class EngineToolShellSystem : public ECSControllerSystem
     {
         public:
-        explicit EngineToolShellSystem(const gts::rendering::RendererExecutionInputs& execution,
-                                       ToolWorkspace                                  workspace = ToolWorkspace::World);
+        explicit EngineToolShellSystem(const gts::rendering::RendererExecutionInputs& execution);
+
+        void resetScene(const gts::rendering::RendererExecutionInputs& execution);
 
         void update(const EcsControllerContext& ctx) override;
 
@@ -59,7 +60,7 @@ namespace gts::tools
         bool            toolsContextRequested     = false;
         uint64_t        lastVisibilityToggleFrame = std::numeric_limits<uint64_t>::max();
         UiCompositionId shellComposition          = UI_INVALID_COMPOSITION;
-        ToolWorkspace   activeWorkspace;
+        ToolWorkspace   activeWorkspace           = ToolWorkspace::World;
 
         std::vector<std::string> effectPaths;
 

@@ -39,10 +39,18 @@
 
 namespace gts::tools
 {
-    EngineToolShellSystem::EngineToolShellSystem(const gts::rendering::RendererExecutionInputs& execution,
-                                                 const ToolWorkspace workspace)
-        : activeWorkspace(workspace), previewCoordinator(execution)
+    EngineToolShellSystem::EngineToolShellSystem(const gts::rendering::RendererExecutionInputs& execution)
+        : previewCoordinator(execution)
     {
+    }
+
+    void EngineToolShellSystem::resetScene(const gts::rendering::RendererExecutionInputs& execution)
+    {
+        // Only owned editor values can cross worlds. Rebuild the preview from the in-memory effect.
+        EngineToolShellSystem next(execution);
+        next.activeWorkspace = activeWorkspace;
+        next.particleSession = std::move(particleSession);
+        *this                = std::move(next);
     }
 
     void EngineToolShellSystem::update(const EcsControllerContext& ctx)

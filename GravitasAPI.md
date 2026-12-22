@@ -2256,6 +2256,11 @@ preview zooms the camera. **Pause** and **Play** control playback.
 **Restart** resets the simulation. The count shows rendered particles
 against the capacity of enabled emitters with valid programs.
 
+Changing scenes keeps the open particle file, unsaved edits, selected
+emitter and module, and playback settings. The new scene starts a fresh
+preview from the in-memory effect when you return to Particles. A scene
+change never saves or reloads the file.
+
 **New effect** creates a project JSON file with one default emitter.
 **Save as** copies the current effect including unsaved edits. Both
 write immediately under the project root's `resources/particles`

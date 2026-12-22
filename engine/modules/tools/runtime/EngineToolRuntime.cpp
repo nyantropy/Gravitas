@@ -170,7 +170,7 @@ namespace gts::tools
             persistentGizmoState.completedEntity    = invalidToolEntity();
             persistentDebugDrawSettings.showCameras = false;
 
-            shellSystem              = EngineToolShellSystem{execution.preview, shellSystem.currentWorkspace()};
+            shellSystem.resetScene(execution.preview);
             cameraSystem             = EngineToolCameraSystem{};
             gizmoSystem              = EngineGizmoSystem{};
             toolDebugDrawSystem      = EngineToolDebugDrawSystem{};
