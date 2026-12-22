@@ -6,14 +6,26 @@
 #include <vector>
 
 #include "UiWidget.h"
+#include "UiNode.h"
 
 namespace gts::ui
 {
+    struct UiTextFieldStyle
+    {
+        UiRectData background;
+        UiColor    hoverFill;
+        UiColor    editingFill;
+        UiColor    focusBorder;
+        UiColor    invalidBorder;
+        float      focusWidth = 0.0f;
+    };
+
     class UiTextFieldWidget : public UiWidget
     {
         public:
         void build(UiWidgetContext& context, UiHandle parent, UiButtonDesc desc);
         void sync(UiWidgetContext& context, std::string_view value);
+        void applyStyle(UiWidgetContext& context, const UiTextFieldStyle& style, bool invalid = false) const;
         void beginEditing(UiWidgetContext& context);
         void onEvent(UiWidgetContext& context, UiEvent& event) override;
         void destroy(UiWidgetContext& context) override;

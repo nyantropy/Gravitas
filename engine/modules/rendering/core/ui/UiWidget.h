@@ -171,10 +171,43 @@ namespace gts::ui
         float                                fontSizePixels = 0.0f;
     };
 
+    struct UiButtonColors
+    {
+        UiColor fill;
+        UiColor text;
+        UiColor border;
+    };
+
+    struct UiButtonStyle
+    {
+        UiButtonColors normal;
+        UiButtonColors active;
+        UiColor        hoverFill;
+        UiColor        pressedFill;
+        UiColor        disabledFill;
+        UiColor        disabledText;
+        UiColor        highlightText;
+        UiColor        focusBorder;
+        UiColor        focusBackdrop;
+        float          borderWidth  = 0.0f;
+        float          focusWidth   = 0.0f;
+        float          cornerRadius = 0.0f;
+    };
+
+    struct UiButtonState
+    {
+        bool visible = true;
+        bool enabled = true;
+        bool active  = false;
+    };
+
     class UiButtonWidget : public UiWidget
     {
         public:
         void build(UiWidgetContext& context, UiHandle parent, const UiButtonDesc& desc);
+
+        void sync(UiWidgetContext& context, const std::string& text, UiButtonState state, const UiButtonStyle& style);
+        void setSelected(UiWidgetContext& context, bool selected);
 
         UiHandle label() const;
 

@@ -142,11 +142,8 @@ namespace gts::ui
                                      0.08f * context.document.findNode(rootHandle)->computedLayout.bounds.width);
                 if (choice.value == selected)
                 {
-                    initial             = item.root();
-                    auto* accessibility = context.ui.accessibilityManager(context.surface);
-                    auto  semantic      = *accessibility->semanticDesc(initial);
-                    semantic.selected   = true;
-                    accessibility->setSemantic(initial, std::move(semantic));
+                    initial = item.root();
+                    item.setSelected(context, true);
                 }
             }
             if (initial == UI_INVALID_HANDLE)

@@ -18,7 +18,6 @@
 #include "EditorPreviewRenderData.h"
 #include "EngineToolInputCaptureSystem.h"
 #include "EngineToolPreviewCoordinator.h"
-#include "IResourceProvider.h"
 #include "EngineToolShellComposition.h"
 #include "EngineToolStateComponent.h"
 #include "EngineToolWorkspaceComponent.h"

@@ -9,6 +9,7 @@
 #include "GtsKey.h"
 #include "InputBinding.h"
 #include "ITextClipboard.h"
+#include "UiAccessibilityManager.h"
 #include "UiFocusManager.h"
 #include "UiSurface.h"
 #include "UiSystem.h"
@@ -18,6 +19,8 @@ namespace gts::ui
     void UiTextFieldWidget::build(UiWidgetContext& context, UiHandle parent, UiButtonDesc desc)
     {
         placeholder          = desc.text;
+        if (desc.accessibilityName.empty())
+            desc.accessibilityName = placeholder;
         font                 = desc.font;
         desc.semanticRole    = UiSemanticRole::Textbox;
         desc.navigationRole  = UiNavigationRole::TextBox;
@@ -40,6 +43,12 @@ namespace gts::ui
         const auto* label   = context.document.findNode(control.label());
         if (std::get<UiTextData>(label->payload).text != caption)
             control.setText(context, caption);
+
+        // The placeholder and a user-entered value can have identical captions.
+        auto*       accessibility = context.ui.accessibilityManager(context.surface);
+        const auto* semantic      = accessibility->semanticDesc(rootHandle);
+        if (semantic && semantic->value != draft)
+            accessibility->applyBindingValue(context.document, rootHandle, UiBindableProperty::Text, draft);
 
         auto layout        = fillLayout();
         layout.anchorMin.x = 0.08f;
@@ -77,6 +86,24 @@ namespace gts::ui
         if (anchor != caret)
             rect.color.a *= 0.28f;
         context.ui.setPayload(context.surface, marker, rect);
+    }
+
+    void UiTextFieldWidget::applyStyle(UiWidgetContext& context, const UiTextFieldStyle& style, bool invalid) const
+    {
+        const auto& state = context.document.findNode(rootHandle)->state;
+        auto        face  = style.background;
+        if (active)
+            face.color = style.editingFill;
+        else if (state.hovered)
+            face.color = style.hoverFill;
+        if (state.focused)
+        {
+            face.borderColor     = style.focusBorder;
+            face.borderThickness = style.focusWidth;
+        }
+        if (invalid)
+            face.borderColor = style.invalidBorder;
+        context.ui.setPayload(context.surface, rootHandle, face);
     }
 
     void UiTextFieldWidget::beginEditing(UiWidgetContext& context)

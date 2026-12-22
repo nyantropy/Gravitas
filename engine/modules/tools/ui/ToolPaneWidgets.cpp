@@ -5,12 +5,9 @@
 #include <cstddef>
 #include <string>
 #include <utility>
-#include <variant>
 #include <vector>
 #include "EngineToolUiHelpers.h"
 #include "ToolTheme.h"
-#include "UiAccessibilityManager.h"
-#include "UiFocusManager.h"
 #include "UiWidget.h"
 
 namespace gts::tools
@@ -64,20 +61,17 @@ namespace gts::tools
 
     void styleToolField(gts::ui::UiWidgetContext& context, const gts::ui::UiTextFieldWidget& field, bool invalid)
     {
-        const auto& state  = context.document.findNode(field.root())->state;
-        const auto  fill   = field.editing() ? ToolTheme::inputActive
-                             : state.hovered ? ToolTheme::inputHover
-                                             : ToolTheme::inputBackground;
-        const auto  border = invalid ? ToolTheme::error : state.focused ? ToolTheme::focus : ToolTheme::borderSubtle;
-        toolui::setPanelPayload(context.ui,
-                                context.surface,
-                                field.root(),
-                                fill,
-                                border,
-                                state.focused ? DefaultEditorTheme.borders.focusWidth : ToolTheme::panelBorderWidth,
-                                {},
-                                {},
-                                ToolTheme::controlRadius);
+        static constexpr gts::ui::UiTextFieldStyle style{.background  = {.color           = ToolTheme::inputBackground,
+                                                                         .borderColor     = ToolTheme::borderSubtle,
+                                                                         .borderThickness = ToolTheme::panelBorderWidth,
+                                                                         .cornerRadius    = ToolTheme::controlRadius,
+                                                                         .usePixelMetrics = true},
+                                                         .hoverFill   = ToolTheme::inputHover,
+                                                         .editingFill = ToolTheme::inputActive,
+                                                         .focusBorder = ToolTheme::focus,
+                                                         .invalidBorder = ToolTheme::error,
+                                                         .focusWidth    = DefaultEditorTheme.borders.focusWidth};
+        field.applyStyle(context, style, invalid);
     }
 
     void syncToolButton(gts::ui::UiWidgetContext& context,
@@ -89,78 +83,44 @@ namespace gts::tools
                         ToolButtonStyle           style,
                         bool                      warning)
     {
-        widget.setVisible(context, visible);
-        if (!visible)
-            return;
-        widget.setEnabled(context, enabled);
+        gts::ui::UiButtonStyle palette{.normal    = {ToolTheme::button, ToolTheme::mutedText, ToolTheme::borderSubtle},
+                                       .active    = {ToolTheme::buttonActive, ToolTheme::text, ToolTheme::accent},
+                                       .hoverFill = ToolTheme::buttonHover,
+                                       .pressedFill   = ToolTheme::buttonPressed,
+                                       .disabledFill  = ToolTheme::disabled,
+                                       .disabledText  = ToolTheme::disabledText,
+                                       .highlightText = ToolTheme::text,
+                                       .focusBorder   = ToolTheme::focus,
+                                       .focusBackdrop = ToolTheme::paneBackground,
+                                       .borderWidth   = ToolTheme::panelBorderWidth,
+                                       .focusWidth    = DefaultEditorTheme.borders.focusWidth,
+                                       .cornerRadius  = ToolTheme::controlRadius};
 
-        const UiNode* label = context.document.findNode(widget.label());
-        if (label && std::get<UiTextData>(label->payload).text != text)
-            widget.setText(context, text);
-
-        const UiNode* node = context.document.findNode(widget.root());
-        if (!node)
-            return;
-
-        if (style == ToolButtonStyle::Row || style == ToolButtonStyle::Tab)
+        if (style == ToolButtonStyle::Row || style == ToolButtonStyle::Section)
         {
-            auto*       accessibility = context.ui.accessibilityManager(context.surface);
-            const auto* semantic      = accessibility->semanticDesc(widget.root());
-            if (semantic && semantic->selected != active)
-            {
-                auto updated     = *semantic;
-                updated.selected = active;
-                accessibility->setSemantic(widget.root(), std::move(updated));
-            }
-        }
-
-        UiColor fill      = active ? ToolTheme::buttonActive : ToolTheme::button;
-        UiColor border    = active ? ToolTheme::accent : ToolTheme::borderSubtle;
-        UiColor textColor = active ? ToolTheme::text : ToolTheme::mutedText;
-        float   radius    = ToolTheme::controlRadius;
-        float   thickness = ToolTheme::panelBorderWidth;
-        const bool row = style == ToolButtonStyle::Row || style == ToolButtonStyle::Section;
-        if (row)
-        {
-            fill      = active ? ToolTheme::rowSelected : ToolTheme::rowBackground;
-            textColor = active || style == ToolButtonStyle::Section ? ToolTheme::focus : ToolTheme::mutedText;
-            radius    = ToolTheme::rowRadius;
-            thickness = 0.0f;
+            palette.normal.fill = ToolTheme::rowBackground;
+            if (style == ToolButtonStyle::Section)
+                palette.normal.text = ToolTheme::focus;
+            palette.active.fill  = ToolTheme::rowSelected;
+            palette.active.text  = ToolTheme::focus;
+            palette.hoverFill    = ToolTheme::rowHover;
+            palette.cornerRadius = ToolTheme::rowRadius;
+            palette.borderWidth  = 0.0f;
         }
         else if (style == ToolButtonStyle::Tab)
         {
-            fill      = active ? ToolTheme::viewportBar : ToolTheme::barBackground;
-            radius    = 0.0f;
-            thickness = 0.0f;
+            palette.normal.fill  = ToolTheme::barBackground;
+            palette.active.fill  = ToolTheme::viewportBar;
+            palette.cornerRadius = 0.0f;
+            palette.borderWidth  = 0.0f;
         }
-
-        if (!enabled && !active)
+        if (warning)
         {
-            fill      = ToolTheme::disabled;
-            textColor = ToolTheme::disabledText;
+            palette.normal.text   = ToolTheme::warning;
+            palette.active.text   = ToolTheme::warning;
+            palette.highlightText = ToolTheme::warning;
         }
-        else if (node->state.pressed)
-            fill = ToolTheme::buttonPressed;
-        else if (node->state.hovered && !active)
-        {
-            fill      = row ? ToolTheme::rowHover : ToolTheme::buttonHover;
-            textColor = ToolTheme::text;
-        }
-
-        if (node->state.focused && context.ui.focusManager().navigationFocusedNode() == widget.root())
-        {
-            border    = ToolTheme::focus;
-            thickness = DefaultEditorTheme.borders.focusWidth;
-            textColor = ToolTheme::text;
-            if (fill.a == 0.0f)
-                fill = ToolTheme::paneBackground;
-        }
-        if (warning && enabled)
-            textColor = ToolTheme::warning;
-
-        toolui::setPanelPayload(
-            context.ui, context.surface, widget.root(), fill, border, thickness, {0, 0, 0, 0}, {}, radius);
-        toolui::setTextColor(context.ui, context.surface, widget.label(), textColor);
+        widget.sync(context, text, {visible, enabled, active}, palette);
     }
 
     UiHandle dockRow(gts::ui::UiWidgetContext& context, UiHandle parent, UiDockEdge edge, float height)

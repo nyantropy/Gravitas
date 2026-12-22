@@ -1348,6 +1348,18 @@ capture, focus, navigation, modal routing and drag/drop mechanics. Raw nodes and
 coordinate layouts are lower-level bridges for specialized visuals/projection,
 not the default screen-authoring model.
 
+For buttons with an explicit pixel-based appearance, build a
+[`gts::ui::UiButtonWidget`](engine/modules/rendering/core/ui/UiWidget.h)
+with empty `styleClass` and `labelStyleClass`. Call
+`sync(context, text, state, style)` each update and forward events through
+`onEvent`. Supply `UiButtonState` for visibility, enabled state and active
+choice, and `UiButtonStyle` for colors, border widths and corner radius.
+The widget resolves hover, press and keyboard focus on its own surface.
+Active choices keep their highlight when disabled. Tabs, list items and
+menu items also publish the active choice as selected for accessibility.
+Use `setSelected(context, selected)` to report selection independently
+of appearance, including on buttons styled through `UiTheme`.
+
 UI rectangles and pointer positions use normalized surface coordinates.
 Use `UiLayoutUnit::Pixels` in preferred, minimum and maximum lengths for
 fixed pixel dimensions. Horizontal and vertical lengths use the respective
@@ -1398,7 +1410,13 @@ Forward events through `onEvent`. When `consumeTextChanged()` returns
 true, copy `text()` into the owning feature's state. The field keeps
 its draft while editing and reads the model again after focus leaves.
 **Enter** ends editing. **Esc** restores the value from the start of
-the edit and reports the change. Use `editing()` for focus styling.
+the edit and reports the change. The accessible value follows the draft.
+The placeholder supplies a fallback name when no accessible name is given.
+For explicit styling, call `applyStyle(context, style, invalid)` after
+syncing a text or number field. `UiTextFieldStyle` supplies the background,
+hover and editing fills, and focus and invalid borders. An invalid border
+retains the focus width. Use `editing()` to observe whether the field is
+accepting input.
 
 The current bitmap layout supports printable ASCII input. A paste
 containing unsupported characters or line breaks leaves the selection

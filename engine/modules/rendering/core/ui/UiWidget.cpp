@@ -4,8 +4,12 @@
 #include <utility>
 #include <variant>
 
+#include "UiAccessibilityManager.h"
+#include "UiFocusManager.h"
 #include "UiNode.h"
+#include "UiSurface.h"
 #include "UiSystem.h"
+#include "UiTheme.h"
 
 namespace gts::ui
 {
@@ -289,6 +293,79 @@ namespace gts::ui
             context.ui.setSemantics(context.surface, rootHandle, semantic);
         }
         applyPanelStateSkin(context);
+    }
+
+    void UiButtonWidget::sync(UiWidgetContext&     context,
+                              const std::string&   text,
+                              UiButtonState        state,
+                              const UiButtonStyle& style)
+    {
+        if (buttonDesc.visible != state.visible)
+            setVisible(context, state.visible);
+        if (!state.visible)
+            return;
+        if (buttonDesc.enabled != state.enabled)
+            setEnabled(context, state.enabled);
+        if (buttonDesc.semanticRole == UiSemanticRole::ListItem || buttonDesc.semanticRole == UiSemanticRole::Tab ||
+            buttonDesc.semanticRole == UiSemanticRole::MenuItem)
+            setSelected(context, state.active);
+
+        const auto* node = context.document.findNode(rootHandle);
+        if (!node)
+            return;
+
+        auto       colors      = state.active ? style.active : style.normal;
+        const auto interaction = uiStyleStateFromFlags(node->state);
+        if (interaction == UiStyleState::Pressed)
+            colors.fill = style.pressedFill;
+        else if (!state.active && interaction == UiStyleState::Disabled)
+        {
+            colors.fill = style.disabledFill;
+            colors.text = style.disabledText;
+        }
+        else if (!state.active && interaction == UiStyleState::Hover)
+        {
+            colors.fill = style.hoverFill;
+            colors.text = style.highlightText;
+        }
+
+        // Keyboard focus can coexist with a hover or press on the same control.
+        const bool focused =
+            node->state.focused &&
+            context.ui.findSurface(context.surface)->focusManager().navigationFocusedNode() == rootHandle;
+        if (focused)
+        {
+            colors.border = style.focusBorder;
+            colors.text   = style.highlightText;
+            if (colors.fill.a == 0.0f)
+                colors.fill = style.focusBackdrop;
+        }
+
+        UiRectData face;
+        face.usePixelMetrics = true;
+        face.color           = colors.fill;
+        face.borderColor     = colors.border;
+        face.borderThickness = focused ? style.focusWidth : style.borderWidth;
+        face.cornerRadius    = style.cornerRadius;
+        context.ui.setPayload(context.surface, rootHandle, face);
+
+        const bool colorChanged = buttonDesc.textColor != colors.text;
+        buttonDesc.textColor    = colors.text;
+        if (buttonDesc.text != text)
+            setText(context, text);
+        else if (colorChanged)
+            applyText(context);
+    }
+
+    void UiButtonWidget::setSelected(UiWidgetContext& context, bool selected)
+    {
+        auto*       accessibility = context.ui.accessibilityManager(context.surface);
+        const auto* semantic      = accessibility->semanticDesc(rootHandle);
+        if (!semantic || semantic->selected == selected)
+            return;
+        auto updated     = *semantic;
+        updated.selected = selected;
+        accessibility->setSemantic(rootHandle, std::move(updated));
     }
 
     UiHandle UiButtonWidget::label() const

@@ -14,11 +14,12 @@
 #include "DebugDrawSettingsComponent.h"
 #include "ECSControllerSystem.h"
 #include "ECSWorld.h"
+#include "EditorTheme.h"
 #include "EditorPreviewRenderData.h"
 #include "EngineToolInputCaptureComponent.h"
 #include "EngineToolInputCaptureSystem.h"
 #include "EngineToolPreviewCoordinator.h"
-#include "IResourceProvider.h"
+#include "IUiResourceProvider.h"
 #include "EngineToolShellComposition.h"
 #include "EngineToolStateComponent.h"
 #include "EngineToolWorkspaceComponent.h"
@@ -63,10 +64,12 @@ namespace gts::tools
             ctx.input->pushContext(gts::input::defaults::tools::Context);
         shellActive = true;
 
-        if (!fontReady && gts::rendering::controllerContext(ctx).resources != nullptr)
+        auto* resources = gts::rendering::controllerContext(ctx).uiResources;
+        if (!fontReady && resources)
         {
-            if (!tryLoadFont(ctx, "resources/fonts/editor_sans.font.json"))
-                tryLoadFont(ctx, GraphicsConstants::ENGINE_RESOURCES + "/" + DefaultEditorTheme.typography.fontAsset);
+            if (!tryLoadFont(*resources, "resources/fonts/editor_sans.font.json"))
+                tryLoadFont(*resources,
+                            GraphicsConstants::ENGINE_RESOURCES + "/" + DefaultEditorTheme.typography.fontAsset);
         }
         if (!fontReady)
         {
@@ -236,13 +239,9 @@ namespace gts::tools
                                    activeWorkspace);
     }
 
-    bool EngineToolShellSystem::tryLoadFont(const EcsControllerContext& ctx, const std::string& path)
+    bool EngineToolShellSystem::tryLoadFont(IUiResourceProvider& resources, const std::string& path)
     {
-        if (gts::rendering::controllerContext(ctx).resources == nullptr || path.empty())
-            return false;
-
-        const font_id_type fontID     = gts::rendering::controllerContext(ctx).resources->requestFont(path);
-        const BitmapFont*  loadedFont = gts::rendering::controllerContext(ctx).resources->getFont(fontID);
+        const auto* loadedFont = resources.getFont(resources.requestFont(path));
         if (loadedFont == nullptr)
             return false;
 

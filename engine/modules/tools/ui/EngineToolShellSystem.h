@@ -18,6 +18,7 @@
 #include "ToolWorkspace.h"
 #include "UiComposition.h"
 class ECSWorld;
+class IUiResourceProvider;
 namespace gts::tools
 {
     class EngineToolShellComposition;
@@ -74,7 +75,7 @@ namespace gts::tools
 
         void publishWorkspace(const EcsControllerContext& ctx, bool active);
 
-        bool tryLoadFont(const EcsControllerContext& ctx, const std::string& path);
+        bool tryLoadFont(IUiResourceProvider& resources, const std::string& path);
 
         void processCommands(const EcsControllerContext& ctx,
                              EngineToolStateComponent&   state,
