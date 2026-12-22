@@ -21,6 +21,7 @@
 #include "ToolPane.h"
 #include "ToolStringUtils.h"
 #include "ToolEntityLabelComponent.h"
+#include "ToolPrefabAnchorComponent.h"
 #include "TransformDirtyHelpers.h"
 #include "TransformHierarchyHelpers.h"
 #include "TransformMatrixHelpers.h"
@@ -48,6 +49,43 @@ namespace gts::tools
             for (const auto& attachment : part.attachments)
                 world.addComponent(transform::findAttachment(world, entity, attachment.name),
                                    ToolEntityLabelComponent{attachment.name, "Prefab"});
+        }
+
+        Entity prefabAnchor(ECSWorld& world, const std::string& name)
+        {
+            Entity      result = INVALID_ENTITY;
+            std::size_t count  = 0;
+            world.forEach<ToolPrefabAnchorComponent, TransformComponent>(
+                [&](Entity entity, const ToolPrefabAnchorComponent& link, const TransformComponent&)
+                {
+                    if (name.empty() || link.name == name)
+                    {
+                        ++count;
+                        result = entity;
+                    }
+                });
+            if (count > 1 && !name.empty())
+                throw std::runtime_error("Multiple scene anchors for " + name);
+            return count == 1 ? result : INVALID_ENTITY;
+        }
+
+        Entity
+        spawnPrefab(const EcsControllerContext& ctx, const rendering::VisualPrefab& prefab, const std::string& name)
+        {
+            auto&        world = ctx.world;
+            const Entity root  = prefab.instantiate(ctx, assetsRoot());
+            world.addComponent(root, ToolEntityLabelComponent{name, "Prefab"});
+            for (const auto& part : prefab.parts)
+                labelPart(world, transform::findAttachment(world, root, part.name), part);
+            return root;
+        }
+
+        void replaceChild(ECSWorld& world, Entity parent, const std::string& name, Entity replacement)
+        {
+            const Entity previous = transform::findAttachment(world, parent, name);
+            if (previous != INVALID_ENTITY)
+                world.destroyEntity(previous);
+            transform::attachOwnedChild(world, replacement, parent, name);
         }
 
         void select(EngineToolStateComponent& state, Entity entity, std::string message)
@@ -110,8 +148,15 @@ namespace gts::tools
         refreshSeconds = 0;
     }
 
-    void WorldEditorSession::finishDrag(ECSWorld& world, EngineToolStateComponent& state)
+    void WorldEditorSession::syncScene(ECSWorld& world, EngineToolStateComponent& state)
     {
+        if (sceneAnchor != INVALID_ENTITY && transform::findAttachment(world, sceneAnchor, openedName) != root)
+        {
+            *this                 = WorldEditorSession{};
+            state.selectedEntity  = INVALID_ENTITY;
+            state.selectionSource = EngineToolSelectionSource::None;
+            state.status          = "Scene placement unloaded";
+        }
         if (!world.hasAny<EngineGizmoStateComponent>())
             return;
         auto&        gizmo  = world.getSingleton<EngineGizmoStateComponent>();
@@ -160,7 +205,21 @@ namespace gts::tools
         else if (edit.operation == Operation::Update)
         {
             const auto& updated = forward ? edit.updated : edit.part;
-            if (edit.attachment.empty())
+            if (edit.part.manifest != edit.updated.manifest)
+            {
+                const auto asset = updated.prepare(ctx, assetsRoot());
+                asset.preload(ctx);
+                const Entity replacement = asset.instantiate(world, updated.local);
+                for (const auto& attachment : updated.attachments)
+                {
+                    const Entity child = transform::findAttachment(world, owner, attachment.name);
+                    transform::attachOwnedChild(world, child, replacement, attachment.name);
+                }
+                replaceChild(world, root, updated.name, replacement);
+                world.addComponent(replacement, ToolEntityLabelComponent{updated.name, "Prefab"});
+                select(state, replacement, "Replaced visual  |  " + updated.name);
+            }
+            else if (edit.attachment.empty())
             {
                 updated.prepare(ctx, assetsRoot()).applyMaterial(world, owner);
                 select(state, owner, "Material  |  " + updated.name);
@@ -291,10 +350,19 @@ namespace gts::tools
             switch (command.type)
             {
             case ToolCommandType::ShowHierarchy:
+                if (!hierarchy && command.index != 0 && root == INVALID_ENTITY && fileName.empty())
+                {
+                    const Entity anchor = prefabAnchor(world, {});
+                    if (anchor != INVALID_ENTITY)
+                    {
+                        fileName     = world.getComponent<ToolPrefabAnchorComponent>(anchor).name;
+                        state.status = "Load " + fileName + " to edit the scene placement";
+                    }
+                }
                 hierarchy = command.index != 0;
                 details   = command.index == 2;
                 if (details)
-                    inspector.refreshEffects((assetsRoot() / ".." / "particles").lexically_normal());
+                    inspector.refreshChoices(assetsRoot());
                 refreshSeconds = 0;
                 revealed       = INVALID_ENTITY;
                 break;
@@ -388,7 +456,7 @@ namespace gts::tools
                         children.push_back(std::move(child));
                     }
                     else
-                        PrefabInspector::editMaterial(edit.updated, command);
+                        inspector.editPart(edit.updated, command);
                 }
                 apply(ctx, edit, true, state);
                 if (command.value == "attach")
@@ -411,6 +479,8 @@ namespace gts::tools
                 const auto path = GtsPaths::getProjectRoot() / "resources/prefabs" / (fileName + ".json");
                 if (command.type == ToolCommandType::SavePrefab)
                 {
+                    if (sceneAnchor != INVALID_ENTITY && openedName != fileName)
+                        throw std::runtime_error("Save the scene placement as " + openedName);
                     if (openedName != fileName && std::filesystem::exists(path))
                         throw std::runtime_error("Name in use. Load it first or choose another name.");
                     if (!world.hasComponent<TransformComponent>(root))
@@ -426,8 +496,37 @@ namespace gts::tools
                 {
                     if (!confirmDiscard(create ? "new" : "load:" + fileName, state.status))
                         break;
+                    const Entity            nextAnchor = create ? INVALID_ENTITY : prefabAnchor(world, fileName);
                     rendering::VisualPrefab loaded;
                     Entity                  replacement = INVALID_ENTITY;
+                    if (!create)
+                    {
+                        loaded      = rendering::VisualPrefab::load(path);
+                        replacement = spawnPrefab(ctx, loaded, fileName);
+                    }
+
+                    // A scene placement outlives this editing session. Restore discarded edits
+                    // before leaving it, keeping the open group intact if either file fails.
+                    if (sceneAnchor != INVALID_ENTITY && sceneAnchor != nextAnchor && revision != savedRevision)
+                    {
+                        try
+                        {
+                            const auto saved =
+                                rendering::VisualPrefab::load(path.parent_path() / (openedName + ".json"));
+                            replaceChild(world, sceneAnchor, openedName, spawnPrefab(ctx, saved, openedName));
+                        }
+                        catch (...)
+                        {
+                            if (replacement != INVALID_ENTITY)
+                                world.destroyEntity(replacement);
+                            throw;
+                        }
+                    }
+                    if (nextAnchor != INVALID_ENTITY)
+                        replaceChild(world, nextAnchor, fileName, replacement);
+                    if (root != INVALID_ENTITY && sceneAnchor == INVALID_ENTITY)
+                        world.destroyEntity(root);
+
                     if (create)
                     {
                         fileName.clear();
@@ -436,16 +535,8 @@ namespace gts::tools
                         state.status          = "Choose an asset in Assets and click Add to World";
                     }
                     else
-                    {
-                        loaded      = rendering::VisualPrefab::load(path);
-                        replacement = loaded.instantiate(ctx, assetsRoot());
-                        world.addComponent(replacement, ToolEntityLabelComponent{"Prefab", "Prefab"});
-                        for (const auto& part : loaded.parts)
-                            labelPart(world, transform::findAttachment(world, replacement, part.name), part);
                         select(state, replacement, "Loaded " + path.filename().string());
-                    }
-                    if (root != INVALID_ENTITY)
-                        world.destroyEntity(root);
+                    sceneAnchor = nextAnchor;
                     attachmentName.clear();
                     root   = replacement;
                     prefab = std::move(loaded);

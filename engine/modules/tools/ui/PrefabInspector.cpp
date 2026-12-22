@@ -25,8 +25,10 @@ namespace gts::tools
         }
     } // namespace
 
-    void PrefabInspector::refreshEffects(const std::filesystem::path& directory)
+    void PrefabInspector::refreshChoices(const std::filesystem::path& assetsRoot)
     {
+        browser.refresh({assetsRoot});
+        const auto directory = (assetsRoot / ".." / "particles").lexically_normal();
         effects.clear();
         ParticleEditorSession::collectFiles(directory, effects);
         for (auto& path : effects)
@@ -47,13 +49,31 @@ namespace gts::tools
         auto&                            fields  = section.properties;
         if (!attachment)
         {
-            section.title = part.name;
+            section.title      = part.name;
+            section.labelWidth = 0.35f;
             ToolPropertyDescriptor selector;
             selector.id          = "attach";
             selector.displayName = "Attach";
             selector.kind        = ToolPropertyKind::Enum;
             selector.enumValues  = choices;
             fields.push_back(std::move(selector));
+            ToolPropertyDescriptor visual;
+            visual.id          = "manifest";
+            visual.displayName = "Visual";
+            visual.kind        = ToolPropertyKind::Enum;
+            const auto& assets = browser.assets();
+            visual.uintValue   = static_cast<uint32_t>(assets.size());
+            for (uint32_t i = 0; i < assets.size(); ++i)
+            {
+                if (!assets[i].valid)
+                    continue;
+                visual.enumValues.push_back({i, assets[i].displayName});
+                if (assets[i].resourcePath == part.manifest)
+                    visual.uintValue = i;
+            }
+            if (visual.uintValue == assets.size())
+                visual.enumValues.push_back({visual.uintValue, "Missing visual"});
+            fields.push_back(std::move(visual));
             fields.push_back(boolProperty("unlit", "Unlit tint", part.unlitTint.has_value()));
             if (part.unlitTint)
                 addColor(sections, *part.unlitTint);
@@ -146,9 +166,11 @@ namespace gts::tools
             throw std::runtime_error("Unknown effect property");
     }
 
-    void PrefabInspector::editMaterial(rendering::VisualPrefabPart& part, const ToolCommand& command)
+    void PrefabInspector::editPart(rendering::VisualPrefabPart& part, const ToolCommand& command) const
     {
-        if (command.value == "unlit")
+        if (command.value == "manifest")
+            part.manifest = browser.assets().at(command.uintValue).resourcePath;
+        else if (command.value == "unlit")
         {
             if (command.boolValue)
                 part.unlitTint = glm::vec3(1);
@@ -158,6 +180,6 @@ namespace gts::tools
         else if (command.value.starts_with("color") && command.index < 3 && part.unlitTint)
             (*part.unlitTint)[command.index] = command.floatValue;
         else
-            throw std::runtime_error("Unknown material property");
+            throw std::runtime_error("Unknown part property");
     }
 } // namespace gts::tools

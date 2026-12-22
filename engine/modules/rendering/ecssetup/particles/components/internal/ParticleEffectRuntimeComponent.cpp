@@ -36,6 +36,8 @@ void ParticleEffectRuntimeComponent::applyOverrides(const ParticleEffectAsset&  
         emitter.enabled          = effect.enabled;
         emitter.intensity        = effect.intensityOverride.value_or(source.intensity) * effect.intensityScale;
         emitter.emissionStrength = source.emissionStrength * effect.emissionStrength;
+        emitter.boxExtents       = source.boxExtents * effect.boxExtentsScale;
+        emitter.emissionRate     = source.emissionRate * effect.emissionRateScale;
         emitter.baseTint         = effect.tintOverride.value_or(source.baseTint);
         emitter.initialVelocity  = effect.velocityOverride.value_or(source.initialVelocity);
     }

@@ -106,7 +106,7 @@ GPU state, resource caches or engine command consumers.
 | VN playback without UI | `gravitas_vn_runtime` | `VNRuntime.h`, `VNTypes.h`, `VNStage.h`, `VNCommandRegistry.h`, `VNPresentationState.h` |
 | VN presentation configuration and UI extension slots | `gravitas_vn_frontend` | `VNDialogueUiConfig.h`, `VNPresentationProfile.h`, `VNFrontendStateComponent.h` |
 | Complete VN integration | `gravitas_visualnovel` | `VNSystem.h`, frontend/playback/external-presentation/session components |
-| Tool metadata/startup observations | `gravitas_tool_contracts` | `ToolEntityLabelComponent.h`, `EngineToolQueries.h`, `ToolCameraHandoff.h`, `ToolLaunchPreset.h` |
+| Tool metadata/startup observations | `gravitas_tool_contracts` | `ToolEntityLabelComponent.h`, `ToolPrefabAnchorComponent.h`, `EngineToolQueries.h`, `ToolCameraHandoff.h`, `ToolLaunchPreset.h` |
 | CPU authoring-manifest IO | `gravitas_tool_asset_manifest` | `AssetManifest.h` |
 | Prepared visual assets and prefabs | `gravitas_visual_assets` | `VisualAsset.h`, `VisualPrefab.h` |
 | Read-only frame telemetry | `gravitas_profiling` | `GtsFrameStats.h`, `ISceneFrameStats.h` |
@@ -743,7 +743,10 @@ the same first-load and reload rules as playback. It creates no emitters.
 
 Set `enabled` to gate emission across the effect. `intensityScale`
 multiplies each layer's intensity and `emissionStrength` scales its RGB
-output. Optional `intensityOverride`, `tintOverride` and `velocityOverride`
+output. To cover a wider area, multiply local box half-extents with
+`boxExtentsScale` and continuous emission rates with `emissionRateScale`.
+Both default to unit scale. These multipliers preserve particle velocity,
+opacity and burst counts. Optional `intensityOverride`, `tintOverride` and `velocityOverride`
 replace authored intensity, base tint and initial velocity across layers
 before scaling. Clear an override to restore authored values. These
 controls are evaluated each update. Set `randomSeed` before binding to
@@ -2127,6 +2130,7 @@ rules or enable physics profiling by itself.
 | Contract | Public operation |
 | --- | --- |
 | `ToolEntityLabelComponent` | Author name/category/selectable metadata on an entity |
+| `ToolPrefabAnchorComponent` | Identify a scene-owned placement for in-place editing in World |
 | `engineToolsVisibility(const ECSWorld&)` | Owned `optional<bool>` observation: absent, hidden or visible; absence does not install tools |
 | `isToolCameraActive(const ECSWorld&)` | Observe camera takeover without internal state access |
 | `replaceToolCameraReturnTarget(world, retiring, replacement)` | Replace matching/unset return target while tool camera is active; missing/inactive state is a no-op |
@@ -2179,8 +2183,11 @@ the root to move the group and **Remove** to detach and destroy a part.
 Edits to other live scene entities stay in that scene. **Save** records
 only the active [visual prefab](#visual-prefabs).
 
-Select an authored part and open **Details** to toggle **Unlit tint** or
-attach a point light or a complete particle effect. Enter an optional
+Select an authored part and open **Details**. Choose **Visual** to replace
+its asset while retaining the part name, local transform, tint override and
+named children. The replacement gets a new entity identity. Undo and redo
+also replace the entity. The original stays in place if preparation fails.
+Toggle **Unlit tint** or attach a point light or a complete particle effect. Enter an optional
 attachment name before choosing from **Attach**. An empty field generates
 a unique name. New attachments start at the top center of the part's
 local bounds. Select a child in **Hierarchy** to move it, remove it or
@@ -2194,6 +2201,26 @@ the replacement before removing the current group. **New** clears the
 group for the next placement. New, Load and scene changes through the
 browser require a second click to discard unsaved prefab edits. Closing
 the tools keeps the editing session in the current scene.
+
+To edit a placement supplied by the scene, give a transformed anchor a
+`gts::tools::ToolPrefabAnchorComponent` and attach the instantiated prefab
+under its file stem. For example, with `Gate.json` in the project prefab
+directory and a scene-authored `TransformComponent origin` use
+
+```cpp
+const Entity anchor = ctx.world.createEntityWith(origin, gts::tools::ToolPrefabAnchorComponent{"Gate"});
+const Entity gate = prefab.instantiate(ctx, "resources/assets");
+gts::transform::attachOwnedChild(ctx.world, gate, anchor, "Gate");
+```
+
+Track the anchor for the scene lifetime. **Hierarchy** suggests its name
+when there is a single anchor. **Load** replaces the named child in place.
+Use a unique anchor name within a world. Ambiguous loads fail. **Save**
+uses the original name and stores the prefab transform relative to the
+anchor. **New** or loading another group leaves the scene placement in
+place, restoring its saved version if edits were discarded. Destroying
+the anchor ends the edit session and removes the assembly. Save before
+unloading or regenerating the scene.
 
 In **Assets**, scroll the list with the wheel or move focus with
 **Up/Down**. Click a row or press **Enter** to select it. A preset's

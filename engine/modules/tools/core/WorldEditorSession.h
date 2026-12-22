@@ -20,7 +20,7 @@ namespace gts::tools
     class WorldEditorSession
     {
         public:
-        void finishDrag(ECSWorld& world, EngineToolStateComponent& state);
+        void syncScene(ECSWorld& world, EngineToolStateComponent& state);
         void execute(const EcsControllerContext& ctx, const ToolCommand& command, EngineToolStateComponent& state);
         void place(const EcsControllerContext& ctx, const AssetBrowserEntry& asset, EngineToolStateComponent& state);
         void fillView(const EcsControllerContext& ctx, const EngineToolStateComponent& state, ToolShellView& view);
@@ -61,6 +61,7 @@ namespace gts::tools
         bool            details = false;
         std::string     attachmentName;
 
+        Entity                  sceneAnchor = INVALID_ENTITY;
         Entity                  root = INVALID_ENTITY;
         rendering::VisualPrefab prefab;
         std::string             fileName;

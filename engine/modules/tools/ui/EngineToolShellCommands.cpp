@@ -41,7 +41,7 @@ namespace gts::tools
                                                 EngineToolStateComponent&   state,
                                                 EngineToolShellComposition& shell)
     {
-        worldEditor.finishDrag(ctx.world, state);
+        worldEditor.syncScene(ctx.world, state);
         for (const ToolCommand& command : shell.consumeCommands())
         {
             switch (command.type)

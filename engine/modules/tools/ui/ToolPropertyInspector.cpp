@@ -28,6 +28,7 @@ namespace gts::tools
         context.ui.setLayout(context.surface, rowPanel.content(), controls);
         toolui::setRectPayload(context.ui, context.surface, rowPanel.root(), {0, 0, 0, 0});
 
+        dropdownStart                        = labelWidth + 0.005f;
         auto layout                          = toolui::rect(0, 0, labelWidth, 1);
         layout.constraints.preferredHeight   = {UiLayoutUnit::Content, 0};
         layout.constraints.verticalAlignment = UiLayoutAlignment::Center;
@@ -61,11 +62,11 @@ namespace gts::tools
             if (!dropdown.valid())
             {
                 gts::ui::UiDropdownDesc desc;
-                desc.button                         = toolButton(font,
-                                                                 "",
-                                                                 toolui::rect(0.465f, 0.08f, 0.515f, 0.84f),
-                                                                 ToolTheme::bodyTextScale,
-                                                                 UiHorizontalAlign::Left);
+                desc.button = toolButton(font,
+                                         "",
+                                         toolui::rect(dropdownStart, 0.08f, 0.98f - dropdownStart, 0.84f),
+                                         ToolTheme::bodyTextScale,
+                                         UiHorizontalAlign::Left);
                 desc.button.accessibilityName       = caption;
                 desc.button.labelLayout.anchorMin.x = 0.07f;
                 desc.background.color               = ToolTheme::inputBackground;

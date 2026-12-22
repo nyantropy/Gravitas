@@ -22,5 +22,9 @@ struct ParticleEffectComponent
     std::optional<glm::vec4> tintOverride{};
     std::optional<glm::vec3> velocityOverride{};
 
+    // Scale the spawn volume and continuous rate without stretching trajectories or changing opacity.
+    glm::vec3 boxExtentsScale{1.0f};
+    float     emissionRateScale = 1.0f;
+
     void preload(ECSWorld& world) const;
 };

@@ -37,6 +37,7 @@ namespace gts::tools
         void commitFloat(ToolCommandQueue& commands, float value) const;
         void commitUnsigned(ToolCommandQueue& commands, uint32_t value) const;
 
+        float                        dropdownStart = 0;
         ToolPropertyDescriptor property;
         gts::ui::UiPanelWidget rowPanel;
         gts::ui::UiLabelWidget name;
