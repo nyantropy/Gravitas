@@ -27,9 +27,9 @@ namespace gts::tools
         }
     } // namespace
 
-    EngineToolPreviewCoordinator::EngineToolPreviewCoordinator(const gts::rendering::RendererExecutionInputs& execution)
-        : particlePreviewWorld(std::make_unique<ParticlePreviewWorld>(execution)),
-          assetPreviewWorld(std::make_unique<AssetPreviewWorld>(execution))
+    EngineToolPreviewCoordinator::EngineToolPreviewCoordinator(const ToolPreviewInputs& preview)
+        : particlePreviewWorld(std::make_unique<ParticlePreviewWorld>(preview)),
+          assetPreviewWorld(std::make_unique<AssetPreviewWorld>(preview))
     {
     }
     EngineToolPreviewCoordinator::~EngineToolPreviewCoordinator()                                       = default;
@@ -71,12 +71,11 @@ namespace gts::tools
         return manifestPath == failedManifest ? previewError : std::string{};
     }
 
-    void EngineToolPreviewCoordinator::syncParticle(const EcsControllerContext&  ctx,
-                                                    const ParticleEditorSession& session)
+    void EngineToolPreviewCoordinator::syncParticle(const ParticleEditorSession& session)
     {
         if (!session.hasAsset() || session.path().empty())
             return;
-        particlePreviewWorld->ensure(gts::rendering::controllerContext(ctx).resources);
+        particlePreviewWorld->ensure();
         particlePreviewWorld->syncAsset(session.path(), session.asset());
     }
 
@@ -100,7 +99,7 @@ namespace gts::tools
             break;
         case ToolWorkspace::Assets:
             asset = assetSession.selected();
-            if (!asset || !asset->valid || !gts::rendering::controllerContext(ctx).resources)
+            if (!asset || !asset->valid)
             {
                 clear(ctx.world);
                 return;
@@ -113,7 +112,7 @@ namespace gts::tools
             }
             if (!failedManifest.empty())
                 resetAssetPreview();
-            assetPreviewWorld->ensure(gts::rendering::controllerContext(ctx).resources);
+            assetPreviewWorld->ensure();
             break;
         case ToolWorkspace::World:
         default:

@@ -1,46 +1,20 @@
 #include "ToolPreviewSceneSetup.h"
-#include "RendererExecutionInputs.h"
-#include "ECSWorld.h"
-#include "IResourceProvider.h"
-#include "CameraGpuComponent.h"
-#include "CameraDescriptionComponent.h"
-#include "CameraBindingLifecycle.h"
-#include "CameraLifecycleSystem.h"
-#include "CameraGpuSystem.h"
-#include "CameraBindingSystem.h"
-#include "ActiveCameraViewSystem.h"
 #include "GtsStaticVertex.h"
+#include "RendererCameraSceneFeature.h"
+#include "RendererGeometrySceneFeature.h"
+#include "ToolExecutionInputs.h"
+#include "TransformSceneFeature.h"
+
 namespace gts::tools
 {
-    void installPreviewCameraSystems(ECSWorld&                                      world,
-                                     IResourceProvider&                             resources,
-                                     const gts::rendering::RendererExecutionInputs& execution)
+    void installPreviewScene(ECSWorld& world, const ToolPreviewInputs& inputs)
     {
-        world.registerRemoveCallback<CameraGpuComponent>(
-            [&resources](ECSWorld&, Entity, CameraGpuComponent& cameraGpu)
-            {
-                if (cameraGpu.viewID == 0)
-                    return;
-
-                resources.releaseCameraBuffer(cameraGpu.viewID);
-                cameraGpu.viewID = 0;
-            });
-        world.registerAddCallback<CameraDescriptionComponent>(
-            [](ECSWorld& world, Entity entity, CameraDescriptionComponent&)
-            {
-                gts::rendering::queueCameraRefresh(world, entity);
-            });
-        world.registerRemoveCallback<CameraDescriptionComponent>(
-            [](ECSWorld& world, Entity entity, CameraDescriptionComponent&)
-            {
-                gts::rendering::queueCameraCleanup(world, entity);
-            });
-
-        world.addControllerSystem<CameraLifecycleSystem>(execution.camera);
-        world.addControllerSystem<CameraGpuSystem>(execution.camera);
-        world.addControllerSystem<CameraBindingSystem>(execution.camera);
-        world.addControllerSystem<ActiveCameraViewSystem>(execution.camera);
+        const auto& execution = inputs.execution;
+        gts::transform::installTransformFeature(world, execution.defaultSelection, execution.preparation);
+        gts::rendering::installRendererGeometrySceneFeature(world, inputs.resources, execution);
+        gts::rendering::installRendererCameraSceneFeature(world, inputs.resources, execution);
     }
+
     void appendPreviewGridLine(std::vector<GtsStaticVertex>& vertices,
                                std::vector<uint32_t>&        indices,
                                glm::vec3                     a,

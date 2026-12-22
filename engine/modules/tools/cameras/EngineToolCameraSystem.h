@@ -3,14 +3,10 @@
 #include "Entity.h"
 #include "GlmConfig.h"
 class ECSWorld;
-struct CameraDescriptionComponent;
-struct CameraGpuComponent;
-struct TransformComponent;
 namespace gts::tools
 {
     struct EngineToolCameraStateComponent;
     struct EngineToolInputCaptureComponent;
-    struct EngineToolPreviewCameraComponent;
 } // namespace gts::tools
 namespace gts::tools
 {
@@ -33,7 +29,6 @@ namespace gts::tools
         void update(const EcsControllerContext& ctx) override;
 
         private:
-        static void publishToolCameraView(ECSWorld& world, Entity entity, const glm::mat4& view, const glm::mat4& proj);
         float       yaw             = 0.0f;
         float       pitch           = 0.0f;
         bool        mouseLookReady  = false;
@@ -44,32 +39,13 @@ namespace gts::tools
 
         static glm::vec3 safeForward(const glm::vec3& value);
 
-        static glm::vec3 worldCameraPosition(ECSWorld& world, Entity entity);
+        void activate(ECSWorld& world, EngineToolCameraStateComponent& state);
 
-        static void setCameraActive(ECSWorld& world, Entity entity, bool active, float aspectRatio);
-
-        static void syncActiveCameraView(ECSWorld& world, Entity entity, const glm::mat4& view, const glm::mat4& proj);
-
-        static void setPreferredRenderCamera(ECSWorld& world, Entity entity);
-
-        static void clearPreferredRenderCamera(ECSWorld& world);
-
-        static void syncActiveCameraViewFromEntity(ECSWorld& world, Entity entity);
-
-        void activate(const EcsControllerContext& ctx, EngineToolCameraStateComponent& state, float aspectRatio);
-
-        void deactivate(const EcsControllerContext& ctx, EngineToolCameraStateComponent& state, float aspectRatio);
+        void deactivate(ECSWorld& world, EngineToolCameraStateComponent& state, float aspectRatio);
 
         void updateActiveToolCamera(const EcsControllerContext&     ctx,
                                     EngineToolCameraStateComponent& state,
                                     float                           aspectRatio);
-
-        static void applyPreviewCamera(ECSWorld&                               world,
-                                       Entity                                  entity,
-                                       TransformComponent&                     transform,
-                                       CameraDescriptionComponent&             camera,
-                                       const EngineToolPreviewCameraComponent& preview,
-                                       float                                   aspectRatio);
 
         void updateViewportDragState(const EngineToolInputCaptureComponent* capture);
 

@@ -9,7 +9,6 @@
 #include <utility>
 
 #include "BoundsComponent.h"
-#include "CameraGpuComponent.h"
 #include "CullFlagsComponent.h"
 #include "ECSWorld.h"
 #include "FrustumCuller.h"
@@ -21,11 +20,8 @@
 #include "RenderDirtyComponent.h"
 #include "RenderExtractionSnapshot.h"
 #include "RenderGpuComponent.h"
-#include "RenderCameraSelectionComponent.h"
 #include "RenderInvalidationLifecycle.h"
 #include "RenderStaticTag.h"
-#include "TransformMatrixHelpers.h"
-#include "WorldTransformComponent.h"
 
 class RenderExtractionSnapshotBuilder
 {
@@ -165,8 +161,6 @@ class RenderExtractionSnapshotBuilder
     static AABB transformBounds(const BoundsComponent& bounds, const glm::mat4& modelMatrix);
 
     bool updateCameraVersion();
-
-    static glm::vec3 cameraWorldPosition(ECSWorld& world, Entity entity, const glm::mat4& viewMatrix);
 
     static uint64_t makeSortKey(const RenderableSnapshot& renderable);
 

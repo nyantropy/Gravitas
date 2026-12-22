@@ -1,29 +1,22 @@
-#include "EngineToolSelectionHelpers.h"
 #include "EngineToolCameraSystem.h"
 #include "RenderingControllerContext.h"
 #include <cmath>
-#include <limits>
 #include "GlmConfig.h"
-#include "ActiveCameraViewStateComponent.h"
 #include "CameraControlOverrideComponent.h"
 #include "CameraDescriptionComponent.h"
-#include "CameraGpuComponent.h"
-#include "CameraOverrideComponent.h"
 #include "ECSControllerSystem.h"
 #include "ECSWorld.h"
 #include "EngineToolCameraStateComponent.h"
 #include "EngineToolInputCaptureComponent.h"
-#include "EngineToolPreviewCameraComponent.h"
 #include "EngineToolStateComponent.h"
 #include "EngineToolViewportCameraControl.h"
-#include "RenderCameraSelectionComponent.h"
+#include "RendererCameraSceneFeature.h"
 #include "RenderViewportComponent.h"
 #include "ToolEntityLabelComponent.h"
 #include "TransformComponent.h"
 #include "TransformDirtyHelpers.h"
 #include "TransformHierarchyHelpers.h"
 #include "TransformMatrixHelpers.h"
-#include "WorldTransformComponent.h"
 
 namespace gts::tools
 {
@@ -48,7 +41,6 @@ namespace gts::tools
         world.addComponent(entity, TransformComponent{});
         world.addComponent(entity, camera);
         world.addComponent(entity, CameraControlOverrideComponent{});
-        world.addComponent(entity, CameraOverrideComponent{});
         world.addComponent(entity, label);
         return entity;
     }
@@ -63,7 +55,7 @@ namespace gts::tools
 
             state.toolCameraEntity     = createToolCameraEntity(world, aspectRatio);
             state.active               = false;
-            state.previousActiveCamera = invalidToolEntity();
+            state.previousActiveCamera = INVALID_ENTITY;
             return;
         }
 
@@ -90,12 +82,11 @@ namespace gts::tools
 
         if (!toolsVisible)
         {
-            clearPreferredRenderCamera(ctx.world);
             if (ctx.world.hasAny<EngineToolCameraStateComponent>())
             {
                 EngineToolCameraStateComponent& cameraState = ctx.world.getSingleton<EngineToolCameraStateComponent>();
                 if (cameraState.active)
-                    deactivate(ctx, cameraState, activeAspect);
+                    deactivate(ctx.world, cameraState, activeAspect);
             }
             return;
         }
@@ -104,14 +95,14 @@ namespace gts::tools
         EngineToolCameraStateComponent& cameraState = ctx.world.getSingleton<EngineToolCameraStateComponent>();
 
         if (!cameraState.active)
-            activate(ctx, cameraState, activeAspect);
+            activate(ctx.world, cameraState);
 
         updateActiveToolCamera(ctx, cameraState, activeAspect);
     }
 
     bool EngineToolCameraSystem::isValidCameraEntity(ECSWorld& world, Entity entity)
     {
-        return entity.id != std::numeric_limits<EntityId>::max() && world.hasComponent<TransformComponent>(entity) &&
+        return entity != INVALID_ENTITY && world.hasComponent<TransformComponent>(entity) &&
                world.hasComponent<CameraDescriptionComponent>(entity);
     }
 
@@ -122,116 +113,15 @@ namespace gts::tools
         return glm::normalize(value);
     }
 
-    glm::vec3 EngineToolCameraSystem::worldCameraPosition(ECSWorld& world, Entity entity)
+    void EngineToolCameraSystem::activate(ECSWorld& world, EngineToolCameraStateComponent& state)
     {
-        if (world.hasComponent<TransformComponent>(entity) || world.hasComponent<WorldTransformComponent>(entity))
-        {
-            return gts::transform::worldPositionFromMatrix(gts::transform::resolvedWorldMatrix(world, entity));
-        }
-
-        return glm::vec3(0.0f);
-    }
-
-    void EngineToolCameraSystem::setCameraActive(ECSWorld& world, Entity entity, bool active, float aspectRatio)
-    {
-        if (entity.id == invalidToolEntity().id || !world.hasComponent<CameraDescriptionComponent>(entity))
-        {
-            return;
-        }
-
-        CameraDescriptionComponent& camera = world.getComponent<CameraDescriptionComponent>(entity);
-        camera.active                      = active;
-        camera.aspectRatio                 = aspectRatio;
-
-        if (world.hasComponent<CameraGpuComponent>(entity))
-        {
-            CameraGpuComponent& gpu = world.getComponent<CameraGpuComponent>(entity);
-            gpu.active              = active;
-            gpu.dirty               = true;
-
-            if (active && !world.hasComponent<CameraOverrideComponent>(entity))
-            {
-
-                const glm::vec3 position = worldCameraPosition(world, entity);
-                gpu.viewMatrix           = glm::lookAt(position, camera.target, camera.up);
-                gpu.projMatrix = glm::perspective(camera.fov, camera.aspectRatio, camera.nearClip, camera.farClip);
-                gpu.projMatrix[1][1] *= -1.0f;
-            }
-        }
-    }
-
-    void EngineToolCameraSystem::syncActiveCameraView(ECSWorld&        world,
-                                                      Entity           entity,
-                                                      const glm::mat4& view,
-                                                      const glm::mat4& proj)
-    {
-        ActiveCameraViewStateComponent* state = nullptr;
-        if (world.hasAny<ActiveCameraViewStateComponent>())
-            state = &world.getSingleton<ActiveCameraViewStateComponent>();
-        else
-            state = &world.createSingleton<ActiveCameraViewStateComponent>();
-
-        state->activeCamera   = entity;
-        state->viewMatrix     = view;
-        state->projMatrix     = proj;
-        state->viewProjMatrix = proj * view;
-        state->valid          = entity.id != invalidToolEntity().id;
-    }
-
-    void EngineToolCameraSystem::setPreferredRenderCamera(ECSWorld& world, Entity entity)
-    {
-        RenderCameraSelectionComponent* selection = nullptr;
-        if (world.hasAny<RenderCameraSelectionComponent>())
-            selection = &world.getSingleton<RenderCameraSelectionComponent>();
-        else
-            selection = &world.createSingleton<RenderCameraSelectionComponent>();
-        selection->preferredCamera = entity;
-    }
-
-    void EngineToolCameraSystem::clearPreferredRenderCamera(ECSWorld& world)
-    {
-        if (!world.hasAny<RenderCameraSelectionComponent>())
-            return;
-
-        world.getSingleton<RenderCameraSelectionComponent>().preferredCamera = invalidToolEntity();
-    }
-
-    void EngineToolCameraSystem::syncActiveCameraViewFromEntity(ECSWorld& world, Entity entity)
-    {
-        if (entity.id == invalidToolEntity().id || !world.hasComponent<CameraDescriptionComponent>(entity))
-        {
-            syncActiveCameraView(world, invalidToolEntity(), glm::mat4(1.0f), glm::mat4(1.0f));
-            return;
-        }
-
-        if (world.hasComponent<CameraGpuComponent>(entity))
-        {
-            const CameraGpuComponent& gpu = world.getComponent<CameraGpuComponent>(entity);
-            syncActiveCameraView(world, entity, gpu.viewMatrix, gpu.projMatrix);
-            return;
-        }
-
-        const CameraDescriptionComponent& camera   = world.getComponent<CameraDescriptionComponent>(entity);
-        const glm::vec3                   position = worldCameraPosition(world, entity);
-        glm::mat4                         view     = glm::lookAt(position, camera.target, camera.up);
-        glm::mat4 proj = glm::perspective(camera.fov, camera.aspectRatio, camera.nearClip, camera.farClip);
-        proj[1][1] *= -1.0f;
-        syncActiveCameraView(world, entity, view, proj);
-    }
-
-    void EngineToolCameraSystem::activate(const EcsControllerContext&     ctx,
-                                          EngineToolCameraStateComponent& state,
-                                          float                           aspectRatio)
-    {
-        ensureToolCameraState(ctx.world, aspectRatio);
-
         const Entity toolCamera = state.toolCameraEntity;
 
-        Entity currentCamera = invalidToolEntity();
-        ctx.world.forEach<CameraDescriptionComponent>(
+        Entity currentCamera = INVALID_ENTITY;
+        world.forEach<CameraDescriptionComponent>(
             [&](Entity entity, CameraDescriptionComponent& camera)
             {
-                if (currentCamera.id != invalidToolEntity().id || entity.id == toolCamera.id || !camera.active)
+                if (currentCamera != INVALID_ENTITY || entity == toolCamera || !camera.active)
                 {
                     return;
                 }
@@ -244,49 +134,43 @@ namespace gts::tools
         mouseLookReady             = false;
         orbitDragActive            = false;
         panDragActive              = false;
-        setPreferredRenderCamera(ctx.world, toolCamera);
 
-        TransformComponent&         toolTransform = ctx.world.getComponent<TransformComponent>(toolCamera);
-        CameraDescriptionComponent& toolDesc      = ctx.world.getComponent<CameraDescriptionComponent>(toolCamera);
+        TransformComponent&         toolTransform = world.getComponent<TransformComponent>(toolCamera);
+        CameraDescriptionComponent& toolDesc      = world.getComponent<CameraDescriptionComponent>(toolCamera);
 
-        if (currentCamera.id != invalidToolEntity().id)
+        if (currentCamera != INVALID_ENTITY)
         {
             const CameraDescriptionComponent& sourceDesc =
-                ctx.world.getComponent<CameraDescriptionComponent>(currentCamera);
-            const glm::vec3 sourcePosition = worldCameraPosition(ctx.world, currentCamera);
+                world.getComponent<CameraDescriptionComponent>(currentCamera);
+            const glm::vec3 sourcePosition =
+                gts::transform::worldPositionFromMatrix(gts::transform::resolvedWorldMatrix(world, currentCamera));
             const glm::vec3 forward        = safeForward(sourceDesc.target - sourcePosition);
 
             toolTransform.position = sourcePosition;
-            gts::transform::markDirty(ctx.world, toolCamera);
+            gts::transform::markDirty(world, toolCamera);
             toolDesc.fov      = sourceDesc.fov;
             toolDesc.nearClip = sourceDesc.nearClip;
             toolDesc.farClip  = sourceDesc.farClip;
-            toolDesc.up       = sourceDesc.up;
-            toolDesc.target   = sourcePosition + forward;
 
             yaw   = std::atan2(-forward.x, -forward.z);
             pitch = glm::clamp(std::asin(glm::clamp(forward.y, -1.0f, 1.0f)), MIN_PITCH, MAX_PITCH);
         }
-
-        toolDesc.active      = true;
-        toolDesc.aspectRatio = aspectRatio;
     }
 
-    void EngineToolCameraSystem::deactivate(const EcsControllerContext&     ctx,
-                                            EngineToolCameraStateComponent& state,
-                                            float                           aspectRatio)
+    void EngineToolCameraSystem::deactivate(ECSWorld& world, EngineToolCameraStateComponent& state, float aspectRatio)
     {
-        if (state.toolCameraEntity.id != invalidToolEntity().id &&
-            ctx.world.hasComponent<CameraDescriptionComponent>(state.toolCameraEntity))
-        {
-            setCameraActive(ctx.world, state.toolCameraEntity, false, aspectRatio);
-        }
+        if (world.hasComponent<CameraDescriptionComponent>(state.toolCameraEntity))
+            world.getComponent<CameraDescriptionComponent>(state.toolCameraEntity).active = false;
 
-        setCameraActive(ctx.world, state.previousActiveCamera, true, aspectRatio);
-        clearPreferredRenderCamera(ctx.world);
-        syncActiveCameraViewFromEntity(ctx.world, state.previousActiveCamera);
+        if (world.hasComponent<CameraDescriptionComponent>(state.previousActiveCamera))
+        {
+            auto& camera       = world.getComponent<CameraDescriptionComponent>(state.previousActiveCamera);
+            camera.active      = true;
+            camera.aspectRatio = aspectRatio;
+        }
+        gts::rendering::finalizeCameraView(world, INVALID_ENTITY);
         state.active               = false;
-        state.previousActiveCamera = invalidToolEntity();
+        state.previousActiveCamera = INVALID_ENTITY;
         mouseLookReady             = false;
         orbitDragActive            = false;
         panDragActive              = false;
@@ -302,23 +186,6 @@ namespace gts::tools
         TransformComponent&         transform = ctx.world.getComponent<TransformComponent>(state.toolCameraEntity);
         CameraDescriptionComponent& camera = ctx.world.getComponent<CameraDescriptionComponent>(state.toolCameraEntity);
         const glm::vec3             previousPosition = transform.position;
-        setPreferredRenderCamera(ctx.world, state.toolCameraEntity);
-
-        if (ctx.world.hasAny<EngineToolPreviewCameraComponent>())
-        {
-            const EngineToolPreviewCameraComponent& preview =
-                ctx.world.getSingleton<EngineToolPreviewCameraComponent>();
-            if (preview.active)
-            {
-                applyPreviewCamera(ctx.world, state.toolCameraEntity, transform, camera, preview, aspectRatio);
-                const glm::vec3 forward = safeForward(preview.target - preview.position);
-                yaw                     = std::atan2(-forward.x, -forward.z);
-                pitch           = glm::clamp(std::asin(glm::clamp(forward.y, -1.0f, 1.0f)), MIN_PITCH, MAX_PITCH);
-                orbitDragActive = false;
-                panDragActive   = false;
-                return;
-            }
-        }
 
         const EngineToolInputCaptureComponent* capture = nullptr;
         if (ctx.world.hasAny<EngineToolInputCaptureComponent>())
@@ -388,35 +255,7 @@ namespace gts::tools
         camera.aspectRatio = aspectRatio;
         camera.target      = transform.position + forward;
 
-        const glm::mat4 view = glm::lookAt(transform.position, camera.target, glm::vec3(0.0f, 1.0f, 0.0f));
-        glm::mat4       proj = glm::perspective(
-            camera.fov, camera.aspectRatio > 0.0f ? camera.aspectRatio : aspectRatio, camera.nearClip, camera.farClip);
-        proj[1][1] *= -1.0f;
-
-        publishToolCameraView(ctx.world, state.toolCameraEntity, view, proj);
-    }
-
-    void EngineToolCameraSystem::applyPreviewCamera(ECSWorld&                               world,
-                                                    Entity                                  entity,
-                                                    TransformComponent&                     transform,
-                                                    CameraDescriptionComponent&             camera,
-                                                    const EngineToolPreviewCameraComponent& preview,
-                                                    float                                   aspectRatio)
-    {
-        transform.position = preview.position;
-        gts::transform::markDirty(world, entity);
-        camera.active      = true;
-        camera.aspectRatio = aspectRatio;
-        camera.fov         = glm::radians(glm::clamp(preview.fov, 20.0f, 110.0f));
-        camera.target      = preview.target;
-        camera.up          = preview.up;
-
-        const glm::mat4 view = glm::lookAt(transform.position, camera.target, camera.up);
-        glm::mat4       proj = glm::perspective(
-            camera.fov, camera.aspectRatio > 0.0f ? camera.aspectRatio : aspectRatio, camera.nearClip, camera.farClip);
-        proj[1][1] *= -1.0f;
-
-        publishToolCameraView(world, entity, view, proj);
+        gts::rendering::finalizeCameraView(ctx.world, state.toolCameraEntity);
     }
 
     void EngineToolCameraSystem::updateViewportDragState(const EngineToolInputCaptureComponent* capture)
@@ -456,20 +295,5 @@ namespace gts::tools
         }
 
         mouseLookReady = true;
-    }
-    void EngineToolCameraSystem::publishToolCameraView(ECSWorld&        world,
-                                                       Entity           entity,
-                                                       const glm::mat4& view,
-                                                       const glm::mat4& proj)
-    {
-        if (world.hasComponent<CameraGpuComponent>(entity))
-        {
-            auto& gpu      = world.getComponent<CameraGpuComponent>(entity);
-            gpu.viewMatrix = view;
-            gpu.projMatrix = proj;
-            gpu.active     = true;
-            gpu.dirty      = true;
-        }
-        syncActiveCameraView(world, entity, view, proj);
     }
 } // namespace gts::tools

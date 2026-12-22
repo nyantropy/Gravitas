@@ -1,18 +1,12 @@
 #include "ToolPreviewSceneSetup.h"
 #include "ParticlePreviewWorld.h"
-#include "RendererExecutionInputs.h"
 #include "RenderingControllerContext.h"
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <string>
 #include <vector>
 #include "CameraDescriptionComponent.h"
-#include "CameraBindingLifecycle.h"
-#include "CameraBindingSystem.h"
-#include "CameraGpuComponent.h"
-#include "CameraGpuSystem.h"
-#include "CameraLifecycleSystem.h"
-#include "ActiveCameraViewSystem.h"
 #include "DynamicMeshComponent.h"
 #include "ECSWorld.h"
 #include "EcsControllerContext.h"
@@ -20,40 +14,34 @@
 #include "EngineToolViewportCameraControl.h"
 #include "FrustumCullingStrategy.h"
 #include "GlmConfig.h"
-#include "IResourceProvider.h"
 #include "MaterialReferenceHelpers.h"
 #include "ParticleEffectAsset.h"
 #include "ParticleEffectComponent.h"
 #include "ParticleEffectRuntimeComponent.h"
 #include "ParticleFrameData.h"
 #include "RenderPipeline.h"
-#include "RendererGeometrySceneFeature.h"
 #include "RendererParticleSceneFeature.h"
 #include "TimeContext.h"
 #include "TransformComponent.h"
 #include "TransformDirtyHelpers.h"
-#include "TransformSceneFeature.h"
 #include "GtsStaticVertex.h"
 
 namespace gts::tools
 {
-    ParticlePreviewWorld::ParticlePreviewWorld(gts::rendering::RendererExecutionInputs inExecution)
-        : execution(std::move(inExecution)), renderPipeline(std::make_unique<FrustumCullingStrategy>(true))
+    ParticlePreviewWorld::ParticlePreviewWorld(const ToolPreviewInputs& preview)
+        : inputs(preview), renderPipeline(std::make_unique<FrustumCullingStrategy>(true))
     {
     }
 
     ParticlePreviewWorld::~ParticlePreviewWorld() = default;
 
-    void ParticlePreviewWorld::ensure(IResourceProvider* resources)
+    void ParticlePreviewWorld::ensure()
     {
-        if (installed || resources == nullptr)
+        if (installed || !inputs.resources)
             return;
 
-        resourceProvider = resources;
-        gts::transform::installTransformFeature(world, execution.defaultSelection, execution.preparation);
-        gts::rendering::installRendererGeometrySceneFeature(world, resources, execution);
-        installPreviewCameraSystems(world, *resources, execution);
-        gts::rendering::installRendererParticleSceneFeature(world, execution);
+        installPreviewScene(world, inputs);
+        gts::rendering::installRendererParticleSceneFeature(world, inputs.execution);
         installed = true;
 
         createCamera();
@@ -125,7 +113,6 @@ namespace gts::tools
         world.clear();
         renderPipeline.resetSceneState();
         installed        = false;
-        resourceProvider = nullptr;
     }
 
     void ParticlePreviewWorld::syncAsset(const std::string& path, const ParticleEffectAsset& asset)
@@ -154,7 +141,7 @@ namespace gts::tools
                                                              const EngineToolInputCaptureComponent* inputCapture)
     {
         EditorPreviewRenderData data;
-        if (!installed || resourceProvider == nullptr)
+        if (!installed)
             return data;
 
         const glm::vec3 defaultTarget   = asset.preview.cameraTarget;
@@ -202,7 +189,7 @@ namespace gts::tools
 
         EcsControllerContext previewCtx{.world = world, .frameData = {}};
         auto&                rendering = gts::rendering::controllerContext(previewCtx);
-        rendering.resources            = resourceProvider;
+        rendering.resources            = inputs.resources;
         previewCtx.time                = &previewTime;
         rendering.windowPixelWidth     = static_cast<float>(std::max(1u, width));
         rendering.windowPixelHeight    = static_cast<float>(std::max(1u, height));

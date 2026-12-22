@@ -15,6 +15,8 @@
 // A camera can hold both, one, or neither of these components independently.
 // Scene-specific camera systems can override input handling and matrix
 // generation separately.
+// The matrix override described above has since been retired. Input override
+// still leaves view and projection under renderer control.
 struct CameraControlOverrideComponent
 {
 };

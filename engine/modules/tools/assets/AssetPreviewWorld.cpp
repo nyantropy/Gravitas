@@ -2,7 +2,6 @@
 #include "AssetPreviewWorld.h"
 
 #include "RenderingControllerContext.h"
-#include <utility>
 #include <algorithm>
 #include <cmath>
 #include <memory>
@@ -21,15 +20,12 @@
 #include "EngineToolViewportCameraControl.h"
 #include "FrustumCullingStrategy.h"
 #include "GlmConfig.h"
-#include "IResourceProvider.h"
 #include "MaterialReferenceHelpers.h"
 #include "PointLightComponent.h"
 #include "RenderPipeline.h"
-#include "RendererGeometrySceneFeature.h"
 #include "TimeContext.h"
 #include "TransformComponent.h"
 #include "TransformDirtyHelpers.h"
-#include "TransformSceneFeature.h"
 #include "GtsStaticVertex.h"
 
 namespace gts::tools
@@ -40,22 +36,19 @@ namespace gts::tools
         glm::vec3 center = {0.0f, 0.5f, 0.0f};
         float     radius = 0.75f;
     };
-    AssetPreviewWorld::AssetPreviewWorld(gts::rendering::RendererExecutionInputs inExecution)
-        : execution(std::move(inExecution)), renderPipeline(std::make_unique<FrustumCullingStrategy>(true))
+    AssetPreviewWorld::AssetPreviewWorld(const ToolPreviewInputs& preview)
+        : inputs(preview), renderPipeline(std::make_unique<FrustumCullingStrategy>(true))
     {
     }
 
     AssetPreviewWorld::~AssetPreviewWorld() = default;
 
-    void AssetPreviewWorld::ensure(IResourceProvider* resources)
+    void AssetPreviewWorld::ensure()
     {
-        if (installed || resources == nullptr)
+        if (installed || !inputs.resources)
             return;
 
-        resourceProvider = resources;
-        gts::transform::installTransformFeature(world, execution.defaultSelection, execution.preparation);
-        gts::rendering::installRendererGeometrySceneFeature(world, resources, execution);
-        installPreviewCameraSystems(world, *resources, execution);
+        installPreviewScene(world, inputs);
         installed = true;
 
         createCamera();
@@ -137,7 +130,6 @@ namespace gts::tools
         world.clear();
         renderPipeline.resetSceneState();
         installed        = false;
-        resourceProvider = nullptr;
     }
 
     void AssetPreviewWorld::syncAsset(const EcsControllerContext& context,
@@ -163,7 +155,7 @@ namespace gts::tools
                                                           const EngineToolInputCaptureComponent* inputCapture)
     {
         EditorPreviewRenderData data;
-        if (!installed || resourceProvider == nullptr || !entityAlive(assetEntity))
+        if (!installed || !entityAlive(assetEntity))
             return data;
 
         if (!entityAlive(cameraEntity))
@@ -213,7 +205,7 @@ namespace gts::tools
 
         EcsControllerContext previewCtx{.world = world, .frameData = {}};
         auto&                rendering = gts::rendering::controllerContext(previewCtx);
-        rendering.resources            = resourceProvider;
+        rendering.resources            = inputs.resources;
         previewCtx.time                = &previewTime;
         rendering.windowPixelWidth     = static_cast<float>(std::max(1u, width));
         rendering.windowPixelHeight    = static_cast<float>(std::max(1u, height));
@@ -235,7 +227,7 @@ namespace gts::tools
         data.materialFrameData = snapshot.materialFrameData;
         data.objectUploads     = snapshot.objectUploads;
         data.cameraUploads     = snapshot.cameraUploads;
-        data.modelFrame        = renderPipeline.extractModels(world, resourceProvider);
+        data.modelFrame        = renderPipeline.extractModels(world, inputs.resources);
         return data;
     }
 

@@ -583,8 +583,10 @@ companions/buffers and uploads after the appropriate frame fence. Do not allocat
 camera/object slots, write GPU components or manually reproduce that pipeline.
 Editing camera active/target/lens values requires no private GPU dirty flag.
 Use the observed active-camera view for UI projection, not as a mutable camera.
-Tool camera finalization may occur after ordinary controllers; validate a completed
-frame when observing takeover. Keep camera aspect synchronized with the actual
+Tools author the camera pose and lens. Rendering finalizes late changes after
+ordinary controllers and publishes the active view before gizmos and picking.
+The renderer takes the eye position and matrices from the same pose. Observe
+takeover on a completed frame. Keep camera aspect synchronized with the actual
 scene viewport/window as the surface changes.
 
 Camera controls, matrix/binding/lifecycle systems, extraction/culling pipelines and
@@ -2357,11 +2359,11 @@ not import layouts or pane implementations. Selection observations borrow a cons
 world. Retained property rows own their accepted descriptors for subsequent events;
 the shell composition borrows its owner's font until it is destroyed.
 
-Asset and particle previews share camera-system installation, grid-line geometry,
-publication, viewport sizing and the prior renderer-provided texture identity.
-Their worlds remain independently owned;
-services are borrowed and must outlive installed preview worlds. Shutdown clears
-preview worlds before rendering teardown. Asset framing and placement share the
+Asset and particle previews use the scene renderer's camera installation.
+Their independent worlds share grid-line geometry, publication, viewport
+sizing and the prior renderer-provided texture identity. The runtime lends
+the graphics resource provider to the previews at startup. Shutdown clears
+both worlds before rendering teardown. Asset framing and placement share the
 same scaled bounds while preserving grounding, orbit defaults, grid/material rules
 and signature-based refresh behavior. Resource, entity and UI identities remain
 local to their owning world/session.

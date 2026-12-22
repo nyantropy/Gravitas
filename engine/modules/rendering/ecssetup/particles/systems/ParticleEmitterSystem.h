@@ -103,8 +103,6 @@ class ParticleEmitterSystem : public ECSControllerSystem
 
     static Metrics& lastMetricsStorage();
 
-    static CameraInfo resolveActiveCamera(ECSWorld& world);
-
     static float emitterBudgetWeight(const ParticleEmitterComponent& emitter);
 
     static uint32_t

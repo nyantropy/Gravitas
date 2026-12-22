@@ -39,15 +39,12 @@
 
 namespace gts::tools
 {
-    EngineToolShellSystem::EngineToolShellSystem(const gts::rendering::RendererExecutionInputs& execution)
-        : previewCoordinator(execution)
-    {
-    }
+    EngineToolShellSystem::EngineToolShellSystem(const ToolPreviewInputs& preview) : previewCoordinator(preview) {}
 
-    void EngineToolShellSystem::resetScene(const gts::rendering::RendererExecutionInputs& execution)
+    void EngineToolShellSystem::resetScene(const ToolPreviewInputs& preview)
     {
         // Only owned editor values can cross worlds. Rebuild the preview from the in-memory effect.
-        EngineToolShellSystem next(execution);
+        EngineToolShellSystem next(preview);
         next.activeWorkspace = activeWorkspace;
         next.particleSession = std::move(particleSession);
         *this                = std::move(next);
@@ -109,7 +106,7 @@ namespace gts::tools
         if (activeWorkspace != workspaceBeforeCommands)
             workspace = publishWorkspace(ctx, true);
         if (activeWorkspace == ToolWorkspace::Particles)
-            previewCoordinator.syncParticle(ctx, particleSession);
+            previewCoordinator.syncParticle(particleSession);
 
         ToolShellView view = buildView(ctx, state, workspace);
         shell->setView(view);

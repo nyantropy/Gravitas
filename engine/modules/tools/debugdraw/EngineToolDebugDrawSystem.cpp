@@ -18,6 +18,7 @@
 #include "EngineToolSelectionHelpers.h"
 #include "EngineToolStateComponent.h"
 #include "GlmConfig.h"
+#include "RendererCameraSceneFeature.h"
 #include "TransformMatrixHelpers.h"
 #include "WorldTransformComponent.h"
 
@@ -129,13 +130,9 @@ namespace gts::tools
                 if (glm::length(viewPosition) <= CameraMarkerLength)
                     return;
 
-                const auto      color = cameraDebugColor(world, state, entity, camera);
-                const glm::mat4 view  = glm::lookAt(position, camera.target, camera.up);
-                glm::mat4       proj  = glm::perspective(
-                    camera.fov, camera.aspectRatio > 0.0f ? camera.aspectRatio : 1.0f, camera.nearClip, camera.farClip);
-                proj[1][1] *= -1.0f;
-
-                gts::debugdraw::frustumFromViewProj(world, proj * view, color, thickness);
+                const auto color = cameraDebugColor(world, state, entity, camera);
+                if (const auto viewProjection = gts::rendering::cameraViewProjection(world, entity))
+                    gts::debugdraw::frustumFromViewProj(world, *viewProjection, color, thickness);
                 drawCameraMarker(world, position, camera, color, thickness * 1.45f);
             });
     }

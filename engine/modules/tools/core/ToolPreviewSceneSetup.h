@@ -3,17 +3,11 @@
 #include <cstdint>
 #include <vector>
 class ECSWorld;
-class IResourceProvider;
 struct GtsStaticVertex;
-namespace gts::rendering
-{
-    struct RendererExecutionInputs;
-}
 namespace gts::tools
 {
-    void installPreviewCameraSystems(ECSWorld&                                      world,
-                                     IResourceProvider&                             resources,
-                                     const gts::rendering::RendererExecutionInputs& execution);
+    struct ToolPreviewInputs;
+    void installPreviewScene(ECSWorld& world, const ToolPreviewInputs& inputs);
     void appendPreviewGridLine(std::vector<GtsStaticVertex>& vertices,
                                std::vector<uint32_t>&        indices,
                                glm::vec3                     start,

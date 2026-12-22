@@ -1,6 +1,8 @@
 #include "RenderExtractionSnapshotBuilder.h"
 
 #include <array>
+#include "ActiveCameraViewSystem.h"
+#include "CameraGpuComponent.h"
 #include "LightingFrameData.h"
 #include "ShadowExtraction.h"
 
@@ -38,36 +40,14 @@ RenderExtractionSnapshot& RenderExtractionSnapshotBuilder::build(ECSWorld& world
     const uint32_t dirtyEntryCount = static_cast<uint32_t>(invalidation.snapshotDirtyEntities.size());
     snapshot.objectUploads.reserve(invalidation.snapshotDirtyEntities.size());
 
-    const auto useCamera = [&](Entity entity, CameraGpuComponent& gpu)
+    if (const auto* camera = ActiveCameraViewSystem::activeCamera(world))
     {
-        if (!gpu.active || gpu.viewID == 0)
-            return false;
-        snapshot.cameraViewID        = gpu.viewID;
-        snapshot.cameraViewMatrix    = gpu.viewMatrix;
-        cameraProjectionMatrix       = gpu.projMatrix;
-        snapshot.cameraWorldPosition = cameraWorldPosition(world, entity, gpu.viewMatrix);
-        snapshot.frustum             = FrustumCuller::extractPlanesFromMatrix(gpu.projMatrix * gpu.viewMatrix);
-        return true;
-    };
-
-    if (world.hasAny<RenderCameraSelectionComponent>())
-    {
-        const Entity preferred = world.getSingleton<RenderCameraSelectionComponent>().preferredCamera;
-        if (preferred.id != std::numeric_limits<EntityId>::max() && world.hasComponent<CameraGpuComponent>(preferred))
-        {
-            CameraGpuComponent& gpu = world.getComponent<CameraGpuComponent>(preferred);
-            useCamera(preferred, gpu);
-        }
+        snapshot.cameraViewID        = camera->viewID;
+        snapshot.cameraViewMatrix    = camera->viewMatrix;
+        cameraProjectionMatrix       = camera->projMatrix;
+        snapshot.cameraWorldPosition = camera->worldPosition;
+        snapshot.frustum             = FrustumCuller::extractPlanesFromMatrix(camera->projMatrix * camera->viewMatrix);
     }
-
-    world.forEach<CameraGpuComponent>(
-        [&](Entity entity, CameraGpuComponent& gpu)
-        {
-            if (snapshot.cameraViewID != 0)
-                return;
-
-            useCamera(entity, gpu);
-        });
     std::array<bool, gts::rendering::ShadowMapCount> shadowVolumeChanged{};
     if (snapshot.cameraViewID != 0)
     {
@@ -580,17 +560,6 @@ bool RenderExtractionSnapshotBuilder::updateCameraVersion()
     cameraCacheValid       = true;
     snapshot.cameraVersion = ++cameraVersion;
     return true;
-}
-
-glm::vec3
-RenderExtractionSnapshotBuilder::cameraWorldPosition(ECSWorld& world, Entity entity, const glm::mat4& viewMatrix)
-{
-    if (world.hasComponent<WorldTransformComponent>(entity))
-    {
-        return gts::transform::worldPositionFromMatrix(world.getComponent<WorldTransformComponent>(entity).matrix);
-    }
-
-    return glm::vec3(glm::inverse(viewMatrix)[3]);
 }
 
 uint64_t RenderExtractionSnapshotBuilder::makeSortKey(const RenderableSnapshot& renderable)

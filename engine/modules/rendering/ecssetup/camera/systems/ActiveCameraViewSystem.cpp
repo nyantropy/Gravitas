@@ -1,6 +1,5 @@
 #include "ActiveCameraViewSystem.h"
 
-#include <limits>
 #include "ActiveCameraViewStateComponent.h"
 #include "CameraGpuComponent.h"
 #include "RenderCameraSelectionComponent.h"
@@ -9,45 +8,41 @@
 
 void ActiveCameraViewSystem::update(const EcsControllerContext& ctx)
 {
-    ActiveCameraViewStateComponent& state = ctx.world.hasAny<ActiveCameraViewStateComponent>()
-                                                ? ctx.world.getSingleton<ActiveCameraViewStateComponent>()
-                                                : ctx.world.createSingleton<ActiveCameraViewStateComponent>();
+    publish(ctx.world);
+}
 
-    state.activeCamera   = Entity{std::numeric_limits<EntityId>::max()};
-    state.viewMatrix     = glm::mat4(1.0f);
-    state.projMatrix     = glm::mat4(1.0f);
-    state.viewProjMatrix = glm::mat4(1.0f);
-    state.valid          = false;
-
-    if (ctx.world.hasAny<RenderCameraSelectionComponent>())
+void ActiveCameraViewSystem::publish(ECSWorld& world)
+{
+    auto& state       = world.hasAny<ActiveCameraViewStateComponent>()
+                            ? world.getSingleton<ActiveCameraViewStateComponent>()
+                            : world.createSingleton<ActiveCameraViewStateComponent>();
+    state             = {};
+    const auto select = [&](Entity entity, const CameraGpuComponent& camera)
     {
-        const Entity preferred = ctx.world.getSingleton<RenderCameraSelectionComponent>().preferredCamera;
-        if (preferred.id != std::numeric_limits<EntityId>::max() &&
-            ctx.world.hasComponent<CameraGpuComponent>(preferred))
-        {
-            const CameraGpuComponent& camera = ctx.world.getComponent<CameraGpuComponent>(preferred);
-            if (camera.active)
-            {
-                state.activeCamera   = preferred;
-                state.viewMatrix     = camera.viewMatrix;
-                state.projMatrix     = camera.projMatrix;
-                state.viewProjMatrix = camera.projMatrix * camera.viewMatrix;
-                state.valid          = true;
-                return;
-            }
-        }
+        if (state.valid || !camera.active || camera.viewID == 0)
+            return;
+        state.activeCamera   = entity;
+        state.viewMatrix     = camera.viewMatrix;
+        state.projMatrix     = camera.projMatrix;
+        state.viewProjMatrix = camera.projMatrix * camera.viewMatrix;
+        state.valid          = true;
+    };
+    if (world.hasAny<RenderCameraSelectionComponent>())
+    {
+        const auto preferred = world.getSingleton<RenderCameraSelectionComponent>().preferredCamera;
+        if (world.hasComponent<CameraGpuComponent>(preferred))
+            select(preferred, world.getComponent<CameraGpuComponent>(preferred));
     }
+    if (!state.valid)
+        world.forEach<CameraGpuComponent>(select);
+}
 
-    ctx.world.forEach<CameraGpuComponent>(
-        [&](Entity entity, CameraGpuComponent& camera)
-        {
-            if (state.valid || !camera.active)
-                return;
-
-            state.activeCamera   = entity;
-            state.viewMatrix     = camera.viewMatrix;
-            state.projMatrix     = camera.projMatrix;
-            state.viewProjMatrix = camera.projMatrix * camera.viewMatrix;
-            state.valid          = true;
-        });
+const CameraGpuComponent* ActiveCameraViewSystem::activeCamera(const ECSWorld& world)
+{
+    if (!world.hasAny<ActiveCameraViewStateComponent>())
+        return nullptr;
+    const auto& view = world.getSingleton<ActiveCameraViewStateComponent>();
+    if (!view.valid || !world.hasComponent<CameraGpuComponent>(view.activeCamera))
+        return nullptr;
+    return &world.getComponent<CameraGpuComponent>(view.activeCamera);
 }

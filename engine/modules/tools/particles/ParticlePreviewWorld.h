@@ -1,11 +1,10 @@
 #pragma once
-#include "RendererExecutionInputs.h"
+#include "ToolExecutionInputs.h"
 #include "ECSWorld.h"
 #include "RenderPipeline.h"
 #include "EngineToolViewportCameraControl.h"
 #include <cstdint>
 #include <string>
-class IResourceProvider;
 struct ParticleEffectAsset;
 struct EditorPreviewRenderData;
 namespace gts::tools
@@ -13,11 +12,11 @@ namespace gts::tools
     class ParticlePreviewWorld
     {
         public:
-        explicit ParticlePreviewWorld(gts::rendering::RendererExecutionInputs inExecution);
+        explicit ParticlePreviewWorld(const ToolPreviewInputs& inputs);
 
         ~ParticlePreviewWorld();
 
-        void ensure(IResourceProvider* resources);
+        void ensure();
 
         void destroy();
 
@@ -34,10 +33,9 @@ namespace gts::tools
                                            const EngineToolInputCaptureComponent* inputCapture = nullptr);
 
         private:
-        gts::rendering::RendererExecutionInputs execution;
+        ToolPreviewInputs                       inputs;
         ECSWorld                                world;
         RenderPipeline                          renderPipeline;
-        IResourceProvider*                      resourceProvider = nullptr;
         Entity                                  cameraEntity     = INVALID_ENTITY;
         Entity                                  effectEntity     = INVALID_ENTITY;
         bool                                    resetPending     = true;

@@ -19,6 +19,9 @@
 //     when a fully custom camera pipeline is required, sets active and dirty = true.
 //     CameraGpuSystem never touches these entities.
 //
+//   The separate override path above has been retired. Rendering uses CameraGpuSystem::sync
+//   for both ordinary and late camera updates, including the matching eye position.
+//
 //   CameraBindingSystem (controller):
 //     Allocates viewID on first encounter. The renderer uploads active camera
 //     matrices per frame after waiting for the matching frame fence, so UBO
@@ -32,6 +35,8 @@ struct CameraGpuComponent
     view_id_type viewID     = 0; // 0 = not yet allocated by CameraBindingSystem
     glm::mat4    viewMatrix = glm::mat4(1.0f);
     glm::mat4    projMatrix = glm::mat4(1.0f);
+
+    glm::vec3 worldPosition{0.0f};
 
     bool dirty  = true;
     bool active = false; // true = RenderCommandExtractor should use this camera

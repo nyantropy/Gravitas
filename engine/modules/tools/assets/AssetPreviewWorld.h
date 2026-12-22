@@ -1,5 +1,5 @@
 #pragma once
-#include "RendererExecutionInputs.h"
+#include "ToolExecutionInputs.h"
 #include "AssetManifest.h"
 #include "ECSWorld.h"
 #include "RenderPipeline.h"
@@ -7,7 +7,6 @@
 #include <cstdint>
 #include <string>
 #include <vector>
-class IResourceProvider;
 struct EditorPreviewRenderData;
 struct TransformComponent;
 struct EcsControllerContext;
@@ -16,14 +15,13 @@ namespace gts::tools
     class AssetPreviewWorld
     {
         public:
-        explicit AssetPreviewWorld(gts::rendering::RendererExecutionInputs inExecution);
+        explicit AssetPreviewWorld(const ToolPreviewInputs& inputs);
 
         ~AssetPreviewWorld();
         AssetPreviewWorld(const AssetPreviewWorld&)            = delete;
         AssetPreviewWorld& operator=(const AssetPreviewWorld&) = delete;
 
-        // The borrowed provider must outlive the installed preview world.
-        void ensure(IResourceProvider* resources);
+        void ensure();
 
         void destroy();
 
@@ -38,10 +36,9 @@ namespace gts::tools
         private:
         struct FramedBounds;
 
-        gts::rendering::RendererExecutionInputs execution;
+        ToolPreviewInputs                       inputs;
         ECSWorld                                world;
         RenderPipeline                          renderPipeline;
-        IResourceProvider*                      resourceProvider = nullptr;
         Entity                                  cameraEntity     = INVALID_ENTITY;
         Entity                                  assetEntity      = INVALID_ENTITY;
         AssetManifest                           currentManifest;

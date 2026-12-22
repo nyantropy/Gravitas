@@ -16,7 +16,7 @@
 #include "ParticleEffectRuntimeComponent.h"
 #include "ParticleEmitterRuntimeComponent.h"
 #include "ParticleFrameData.h"
-#include "RenderCameraSelectionComponent.h"
+#include "ActiveCameraViewSystem.h"
 #include "TransformMatrixHelpers.h"
 #include "WorldTransformComponent.h"
 
@@ -87,7 +87,15 @@ void ParticleEmitterSystem::update(const EcsControllerContext& ctx)
         const float frameDelta = ctx.time->unscaledDeltaTime > 0.0f ? ctx.time->unscaledDeltaTime : ctx.time->deltaTime;
         dt                     = glm::clamp(frameDelta, 0.0f, 0.1f);
     }
-    const CameraInfo camera = resolveActiveCamera(ctx.world);
+    CameraInfo camera;
+    if (const auto* active = ActiveCameraViewSystem::activeCamera(ctx.world))
+    {
+        camera.viewID     = active->viewID;
+        camera.viewMatrix = active->viewMatrix;
+        camera.projMatrix = active->projMatrix;
+        camera.frustum    = FrustumCuller::extractPlanesFromMatrix(active->projMatrix * active->viewMatrix);
+        camera.position   = active->worldPosition;
+    }
 
     BudgetFrame budgetFrame;
     budgetFrame.maxSimulatedParticles = budget.maxSimulatedParticles;
@@ -258,44 +266,6 @@ ParticleEmitterSystem::Metrics& ParticleEmitterSystem::lastMetricsStorage()
 {
     static Metrics metrics;
     return metrics;
-}
-
-ParticleEmitterSystem::CameraInfo ParticleEmitterSystem::resolveActiveCamera(ECSWorld& world)
-{
-    CameraInfo info;
-    const auto useCamera = [&](CameraGpuComponent& camera)
-    {
-        if (!camera.active || camera.viewID == 0)
-            return false;
-
-        info.viewID                 = camera.viewID;
-        info.viewMatrix             = camera.viewMatrix;
-        info.projMatrix             = camera.projMatrix;
-        info.frustum                = FrustumCuller::extractPlanesFromMatrix(camera.projMatrix * camera.viewMatrix);
-        const glm::mat4 inverseView = glm::inverse(camera.viewMatrix);
-        info.position               = glm::vec3(inverseView[3]);
-        return true;
-    };
-
-    if (world.hasAny<RenderCameraSelectionComponent>())
-    {
-        const Entity preferred = world.getSingleton<RenderCameraSelectionComponent>().preferredCamera;
-        if (preferred.id != std::numeric_limits<EntityId>::max() && world.hasComponent<CameraGpuComponent>(preferred))
-        {
-            CameraGpuComponent& camera = world.getComponent<CameraGpuComponent>(preferred);
-            useCamera(camera);
-        }
-    }
-
-    world.forEach<CameraGpuComponent>(
-        [&](Entity, CameraGpuComponent& camera)
-        {
-            if (info.viewID != 0)
-                return;
-
-            useCamera(camera);
-        });
-    return info;
 }
 
 float ParticleEmitterSystem::emitterBudgetWeight(const ParticleEmitterComponent& emitter)

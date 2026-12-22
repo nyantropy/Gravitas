@@ -6,13 +6,10 @@
 #include <string>
 class ECSWorld;
 struct EcsControllerContext;
-namespace gts::rendering
-{
-    struct RendererExecutionInputs;
-}
 namespace gts::tools
 {
     struct EngineToolInputCaptureComponent;
+    struct ToolPreviewInputs;
     class AssetBrowserSession;
     class AssetPreviewWorld;
     class ParticleEditorSession;
@@ -20,7 +17,7 @@ namespace gts::tools
     class EngineToolPreviewCoordinator
     {
         public:
-        explicit EngineToolPreviewCoordinator(const gts::rendering::RendererExecutionInputs& execution);
+        explicit EngineToolPreviewCoordinator(const ToolPreviewInputs& preview);
         ~EngineToolPreviewCoordinator();
         EngineToolPreviewCoordinator(EngineToolPreviewCoordinator&&) noexcept;
         EngineToolPreviewCoordinator& operator=(EngineToolPreviewCoordinator&&) noexcept;
@@ -30,7 +27,7 @@ namespace gts::tools
         void                          resetAssetPreview();
         texture_id_type               texture() const;
         std::string                   assetError(const std::string& manifestPath) const;
-        void syncParticle(const EcsControllerContext& ctx, const ParticleEditorSession& session);
+        void                          syncParticle(const ParticleEditorSession& session);
         void publish(const EcsControllerContext&            ctx,
                      ToolWorkspace                          activeWorkspace,
                      UiHandle                               image,

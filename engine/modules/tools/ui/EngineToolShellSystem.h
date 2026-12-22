@@ -22,6 +22,7 @@ namespace gts::tools
     class EngineToolShellComposition;
     struct EngineToolStateComponent;
     struct EngineToolWorkspaceComponent;
+    struct ToolPreviewInputs;
     struct ToolStartupOptions;
 } // namespace gts::tools
 
@@ -30,9 +31,9 @@ namespace gts::tools
     class EngineToolShellSystem : public ECSControllerSystem
     {
         public:
-        explicit EngineToolShellSystem(const gts::rendering::RendererExecutionInputs& execution);
+        explicit EngineToolShellSystem(const ToolPreviewInputs& preview);
 
-        void resetScene(const gts::rendering::RendererExecutionInputs& execution);
+        void resetScene(const ToolPreviewInputs& preview);
 
         void update(const EcsControllerContext& ctx) override;
 
