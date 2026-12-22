@@ -14,6 +14,7 @@ namespace gts::ui
         public:
         void build(UiWidgetContext& context, UiHandle parent, UiButtonDesc desc);
         void sync(UiWidgetContext& context, std::string_view value);
+        void beginEditing(UiWidgetContext& context);
         void onEvent(UiWidgetContext& context, UiEvent& event) override;
         void destroy(UiWidgetContext& context) override;
 

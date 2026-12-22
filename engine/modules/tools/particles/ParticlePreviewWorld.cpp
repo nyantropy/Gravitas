@@ -5,7 +5,6 @@
 #include <algorithm>
 #include <cmath>
 #include <string>
-#include <unordered_map>
 #include <vector>
 #include "CameraDescriptionComponent.h"
 #include "CameraBindingLifecycle.h"
@@ -24,10 +23,9 @@
 #include "IResourceProvider.h"
 #include "MaterialReferenceHelpers.h"
 #include "ParticleEffectAsset.h"
-#include "ParticleEmitterComponent.h"
-#include "ParticleEmitterRuntimeComponent.h"
+#include "ParticleEffectComponent.h"
+#include "ParticleEffectRuntimeComponent.h"
 #include "ParticleFrameData.h"
-#include "ParticleProgramCompiler.h"
 #include "RenderPipeline.h"
 #include "RendererGeometrySceneFeature.h"
 #include "RendererParticleSceneFeature.h"
@@ -59,6 +57,9 @@ namespace gts::tools
         installed = true;
 
         createCamera();
+        effectEntity = world.createEntity();
+        world.addComponent(effectEntity, TransformComponent{});
+        world.addComponent(effectEntity, ParticleEffectRuntimeComponent{});
         const Entity gridEntity = world.createEntity();
 
         DynamicMeshComponent mesh;
@@ -103,7 +104,7 @@ namespace gts::tools
                               {0.130f, 0.270f, 0.200f});
 
         gts::rendering::SurfaceMaterialDescriptor material;
-        material.baseColor       = {1.0f, 1.0f, 1.0f, 0.72f};
+        material.baseColor       = {1.0f, 1.0f, 1.0f, 1.0f};
         material.vertexColorOnly = true;
         material.doubleSided     = true;
         material.depthWrite      = true;
@@ -116,7 +117,8 @@ namespace gts::tools
 
     void ParticlePreviewWorld::destroy()
     {
-        emitterEntities.clear();
+        effectEntity = INVALID_ENTITY;
+        resetPending = true;
         cameraEntity = INVALID_ENTITY;
         currentPath.clear();
         cameraState = {};
@@ -126,105 +128,21 @@ namespace gts::tools
         resourceProvider = nullptr;
     }
 
-    void ParticlePreviewWorld::syncAsset(const std::string&         path,
-                                         const ParticleEffectAsset& asset,
-                                         float                      playbackTimeScale,
-                                         bool                       playbackPaused)
+    void ParticlePreviewWorld::syncAsset(const std::string& path, const ParticleEffectAsset& asset)
     {
+        if (!installed || (!resetPending && path == currentPath))
+            return;
+
         if (path != currentPath)
             cameraState = {};
         currentPath = path;
-        for (auto it = emitterEntities.begin(); it != emitterEntities.end();)
-        {
-            const bool exists = std::any_of(asset.emitters.begin(),
-                                            asset.emitters.end(),
-                                            [&](const ParticleEffectEmitter& emitter)
-                                            {
-                                                return emitter.stableId == it->first && emitter.descriptor.enabled &&
-                                                       emitter.compiledProgram.valid;
-                                            });
-            if (exists)
-            {
-                ++it;
-                continue;
-            }
-
-            if (entityAlive(it->second))
-                world.destroyEntity(it->second);
-            it = emitterEntities.erase(it);
-        }
-
-        for (const ParticleEffectEmitter& emitter : asset.emitters)
-        {
-            if (!emitter.descriptor.enabled || !emitter.compiledProgram.valid)
-            {
-                const auto found = emitterEntities.find(emitter.stableId);
-                if (found != emitterEntities.end())
-                {
-                    if (entityAlive(found->second))
-                        world.destroyEntity(found->second);
-                    emitterEntities.erase(found);
-                }
-                continue;
-            }
-
-            ParticleEmitterComponent descriptor = gts::particles::compiledParticleRuntimeDescriptor(emitter);
-            descriptor.effectPath               = path;
-            descriptor.effectEmitterId          = emitter.stableId;
-            descriptor.reloadFromEffect         = false;
-            if (descriptor.randomSeed == 0u)
-                descriptor.randomSeed = 1u;
-
-            Entity     entity = INVALID_ENTITY;
-            const auto found  = emitterEntities.find(emitter.stableId);
-            if (found != emitterEntities.end() && entityAlive(found->second))
-                entity = found->second;
-            else
-            {
-                entity = world.createEntity();
-                world.addComponent(entity, TransformComponent{});
-                emitterEntities[emitter.stableId] = entity;
-            }
-            if (!world.hasComponent<ParticleEmitterComponent>(entity))
-                world.addComponent(entity, descriptor);
-            else
-                world.getComponent<ParticleEmitterComponent>(entity) = descriptor;
-
-            TransformComponent& transform = ensureTransform(entity);
-            transform.position            = {0.0f, 0.0f, 0.0f};
-            transform.rotation            = {0.0f, 0.0f, 0.0f};
-            transform.scale               = {1.0f, 1.0f, 1.0f};
-            gts::transform::markDirty(world, entity);
-
-            if (!world.hasComponent<ParticleEmitterRuntimeComponent>(entity))
-            {
-                ParticleEmitterRuntimeComponent runtime;
-                runtime.rngState = descriptor.randomSeed == 0u ? entity.id + 1u : descriptor.randomSeed;
-                runtime.particles.reserve(std::max(1u, descriptor.maxParticles));
-                world.addComponent(entity, runtime);
-            }
-            auto& runtime             = world.getComponent<ParticleEmitterRuntimeComponent>(entity);
-            runtime.playbackTimeScale = playbackTimeScale;
-            runtime.playbackPaused    = playbackPaused;
-            if (runtime.particles.capacity() < descriptor.maxParticles)
-                runtime.particles.reserve(std::max(1u, descriptor.maxParticles));
-        }
+        world.getComponent<ParticleEffectRuntimeComponent>(effectEntity).bind(asset, {}, 1u);
+        resetPending = false;
     }
 
     void ParticlePreviewWorld::resetSimulation()
     {
-        world.forEach<ParticleEmitterRuntimeComponent>(
-            [](Entity, ParticleEmitterRuntimeComponent& runtime)
-            {
-                runtime.particles.clear();
-                runtime.spawnAccumulator = 0.0f;
-                runtime.emitterAge       = 0.0f;
-                runtime.burstRepeatCounts.clear();
-                runtime.textureID = 0;
-                runtime.meshID    = 0;
-                runtime.boundTexturePath.clear();
-                runtime.boundMeshPath.clear();
-            });
+        resetPending = true;
     }
 
     EditorPreviewRenderData ParticlePreviewWorld::buildFrame(const ParticleEffectAsset&             asset,
@@ -238,9 +156,6 @@ namespace gts::tools
         EditorPreviewRenderData data;
         if (!installed || resourceProvider == nullptr)
             return data;
-
-        if (cameraEntity == INVALID_ENTITY || !entityAlive(cameraEntity))
-            createCamera();
 
         const glm::vec3 defaultTarget   = asset.preview.cameraTarget;
         glm::vec3       defaultPosition = asset.preview.cameraPosition;
@@ -263,7 +178,7 @@ namespace gts::tools
         if (inputCapture != nullptr)
             applyOrbitCameraInput(cameraState, *inputCapture, true);
 
-        TransformComponent& transform = ensureTransform(cameraEntity);
+        TransformComponent& transform = world.getComponent<TransformComponent>(cameraEntity);
         transform.position            = orbitCameraPosition(cameraState);
         gts::transform::markDirty(world, cameraEntity);
 
@@ -273,12 +188,11 @@ namespace gts::tools
         camera.aspectRatio        = static_cast<float>(std::max(1u, width)) / static_cast<float>(std::max(1u, height));
         camera.active             = true;
         const bool playbackPaused = !playing;
-        world.forEach<ParticleEmitterRuntimeComponent>(
-            [&](Entity, ParticleEmitterRuntimeComponent& runtime)
-            {
-                runtime.playbackTimeScale = playbackTimeScale;
-                runtime.playbackPaused    = playbackPaused;
-            });
+        for (auto& layer : world.getComponent<ParticleEffectRuntimeComponent>(effectEntity).layers)
+        {
+            layer.runtime.playbackTimeScale = playbackTimeScale;
+            layer.runtime.playbackPaused    = playbackPaused;
+        }
 
         TimeContext previewTime;
         previewTime.unscaledDeltaTime = std::clamp(dt, 0.0f, 0.1f);
@@ -332,17 +246,5 @@ namespace gts::tools
 
         world.addComponent(cameraEntity, transform);
         world.addComponent(cameraEntity, camera);
-    }
-
-    TransformComponent& ParticlePreviewWorld::ensureTransform(Entity entity)
-    {
-        if (!world.hasComponent<TransformComponent>(entity))
-            world.addComponent(entity, TransformComponent{});
-        return world.getComponent<TransformComponent>(entity);
-    }
-
-    bool ParticlePreviewWorld::entityAlive(Entity entity) const
-    {
-        return entity != INVALID_ENTITY && world.hasComponent<TransformComponent>(entity);
     }
 } // namespace gts::tools

@@ -95,6 +95,13 @@ namespace gts::tools
                 previewCoordinator.resetAssetPreview();
                 break;
 
+            case ToolCommandType::NewParticleEffect:
+            case ToolCommandType::SaveParticleEffectAs:
+                if (particleSession.create(
+                        command.value, command.type == ToolCommandType::SaveParticleEffectAs, state.status))
+                    previewCoordinator.resetParticlePreview();
+                break;
+
             case ToolCommandType::SaveParticleEffect:
                 particleSession.save(state.status);
                 break;
@@ -113,12 +120,28 @@ namespace gts::tools
                 state.status = "PARTICLE PREVIEW RESTARTED";
                 break;
 
+            case ToolCommandType::AddEmitter:
+            case ToolCommandType::DuplicateEmitter:
+                if (particleSession.addEmitter(
+                        command.value, command.type == ToolCommandType::DuplicateEmitter, state.status))
+                    previewCoordinator.resetParticlePreview();
+                break;
+
+            case ToolCommandType::RenameEmitter:
+                particleSession.renameEmitter(command.value, state.status);
+                break;
+
+            case ToolCommandType::RemoveEmitter:
+                if (particleSession.removeEmitter(state.status))
+                    previewCoordinator.resetParticlePreview();
+                break;
+
             case ToolCommandType::SelectEmitter:
                 particleSession.selectEmitter(command.index);
                 break;
 
             case ToolCommandType::SelectModule:
-                particleSession.selectModule(command.index);
+                particleSession.selectModule(command.uintValue);
                 break;
 
             case ToolCommandType::EditProperty:

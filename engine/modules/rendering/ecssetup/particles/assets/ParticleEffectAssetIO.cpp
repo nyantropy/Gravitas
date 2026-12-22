@@ -873,7 +873,12 @@ namespace gts::particles
             loaded.schemaVersion = *schema;
         readMetadata(root, loaded.metadata);
         readPreview(root, loaded.preview);
-        if (!readEffectEmitters(root, loaded))
+        if (root.find("emitters") != nullptr)
+        {
+            if (!readEffectEmitters(root, loaded))
+                return false;
+        }
+        else
         {
             ParticleEffectEmitter emitter;
             emitter.stableId = "emitter";

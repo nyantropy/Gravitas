@@ -77,7 +77,7 @@ namespace gts::tools
         if (!session.hasAsset() || session.path().empty())
             return;
         particlePreviewWorld->ensure(gts::rendering::controllerContext(ctx).resources);
-        particlePreviewWorld->syncAsset(session.path(), session.asset(), session.timeScale(), session.isPaused());
+        particlePreviewWorld->syncAsset(session.path(), session.asset());
     }
 
     void EngineToolPreviewCoordinator::publish(const EcsControllerContext&            ctx,

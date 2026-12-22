@@ -5,12 +5,8 @@
 #include "EngineToolViewportCameraControl.h"
 #include <cstdint>
 #include <string>
-#include <unordered_map>
 class IResourceProvider;
 struct ParticleEffectAsset;
-struct ParticleEmitterComponent;
-struct ParticleEmitterRuntimeComponent;
-struct TransformComponent;
 struct EditorPreviewRenderData;
 namespace gts::tools
 {
@@ -25,10 +21,7 @@ namespace gts::tools
 
         void destroy();
 
-        void syncAsset(const std::string&         path,
-                       const ParticleEffectAsset& asset,
-                       float                      playbackTimeScale,
-                       bool                       playbackPaused);
+        void syncAsset(const std::string& path, const ParticleEffectAsset& asset);
 
         void resetSimulation();
 
@@ -46,7 +39,8 @@ namespace gts::tools
         RenderPipeline                          renderPipeline;
         IResourceProvider*                      resourceProvider = nullptr;
         Entity                                  cameraEntity     = INVALID_ENTITY;
-        std::unordered_map<std::string, Entity> emitterEntities;
+        Entity                                  effectEntity     = INVALID_ENTITY;
+        bool                                    resetPending     = true;
         std::string                             currentPath;
         EngineToolOrbitCameraState              cameraState;
         bool                                    installed = false;
@@ -54,8 +48,5 @@ namespace gts::tools
 
         void createCamera();
 
-        TransformComponent& ensureTransform(Entity entity);
-
-        bool entityAlive(Entity entity) const;
     };
 } // namespace gts::tools

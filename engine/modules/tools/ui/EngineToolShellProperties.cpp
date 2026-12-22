@@ -112,12 +112,25 @@ namespace gts::tools
         {
             ToolPropertySection moduleSection;
             moduleSection.collapseKey = "particle.module";
-            moduleSection.title =
-                "Module   /   " + (module->displayName.empty() ? module->typeId : module->displayName);
-            moduleSection.properties.push_back(readOnlyProperty(
-                "particle.module.stage",
-                "Stage",
-                definition ? gts::particles::executionStageLabel(definition->executionStage) : "Unknown"));
+            moduleSection.title       = "Module";
+            if (definition)
+                moduleSection.title +=
+                    std::string("   /   ") + gts::particles::executionStageLabel(definition->executionStage);
+
+            ToolPropertyDescriptor selector;
+            selector.id           = "particle.module.selection";
+            selector.displayName  = "Module";
+            selector.kind         = ToolPropertyKind::Enum;
+            selector.uintValue    = static_cast<uint32_t>(particleSession.selectedModuleIndex());
+            selector.command.type = ToolCommandType::SelectModule;
+            for (const auto& option : emitter->modules)
+            {
+                std::string name = option.displayName.empty() ? option.typeId : option.displayName;
+                if (!option.enabled)
+                    name += " (off)";
+                selector.enumValues.push_back({static_cast<uint32_t>(selector.enumValues.size()), std::move(name)});
+            }
+            moduleSection.properties.push_back(std::move(selector));
             moduleSection.properties.push_back(boolProperty(PropertyModuleEnabled, "Module enabled", module->enabled));
             view.propertySections.push_back(std::move(moduleSection));
         }

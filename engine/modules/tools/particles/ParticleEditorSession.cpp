@@ -7,6 +7,7 @@
 #include <string>
 #include <utility>
 #include <variant>
+#include "GtsPaths.h"
 #include "ParticleEffectAsset.h"
 #include "ParticleEffectAssetIO.h"
 #include "ParticleModuleAuthoring.h"
@@ -28,11 +29,6 @@ namespace gts::tools
     bool ParticleEditorSession::isPlaying() const
     {
         return !playbackPaused;
-    }
-
-    bool ParticleEditorSession::isPaused() const
-    {
-        return playbackPaused;
     }
 
     float ParticleEditorSession::timeScale() const
@@ -81,7 +77,6 @@ namespace gts::tools
             return false;
         }
 
-        gts::particles::compileParticleEffectAsset(loadedAsset);
         currentAsset      = std::move(loadedAsset);
         currentPath       = path;
         loaded            = true;
@@ -94,6 +89,59 @@ namespace gts::tools
         return true;
     }
 
+    std::filesystem::path ParticleEditorSession::projectDirectory()
+    {
+        return GtsPaths::getProjectRoot() / "resources/particles";
+    }
+
+    bool ParticleEditorSession::create(std::string name, bool copyCurrent, std::string& status)
+    {
+        if (!copyCurrent && dirty)
+        {
+            status = "SAVE OR RELOAD PARTICLE EFFECT FIRST";
+            return false;
+        }
+        if (copyCurrent && !loaded)
+        {
+            status = "NO PARTICLE EFFECT SELECTED";
+            return false;
+        }
+        if (name.ends_with(".json"))
+            name.resize(name.size() - 5);
+        if (name.empty() || name.front() == ' ' || name.back() == ' ' ||
+            name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_- ") !=
+                std::string::npos)
+        {
+            status = "USE LETTERS, NUMBERS, SPACES, - OR _ FOR THE EFFECT NAME";
+            return false;
+        }
+
+        const auto      path = projectDirectory() / (name + ".json");
+        std::error_code error;
+        const auto      file = std::filesystem::symlink_status(path, error);
+        if (file.type() != std::filesystem::file_type::not_found)
+        {
+            status = error ? "CANNOT CHECK PARTICLE FILE" : "EFFECT ALREADY EXISTS";
+            return false;
+        }
+
+        ParticleEffectAsset asset;
+        if (copyCurrent)
+            asset = currentAsset;
+        else
+            asset.emitters.emplace_back();
+        asset.metadata.name = name;
+        if (!writeAsset(path.generic_string(), std::move(asset), status))
+            return false;
+
+        if (!copyCurrent)
+        {
+            selectEmitter(0);
+            playbackPaused = false;
+        }
+        return true;
+    }
+
     bool ParticleEditorSession::save(std::string& status)
     {
         if (!loaded || currentPath.empty())
@@ -102,10 +150,14 @@ namespace gts::tools
             return false;
         }
 
-        ParticleEffectAsset saveAsset = currentAsset;
+        return writeAsset(currentPath, currentAsset, status);
+    }
+
+    bool ParticleEditorSession::writeAsset(std::string path, ParticleEffectAsset saveAsset, std::string& status)
+    {
         saveAsset.schemaVersion       = CurrentParticleEffectSchemaVersion;
         if (saveAsset.metadata.name.empty())
-            saveAsset.metadata.name = std::filesystem::path(currentPath).stem().string();
+            saveAsset.metadata.name = std::filesystem::path(path).stem().string();
 
         for (ParticleEffectEmitter& emitter : saveAsset.emitters)
         {
@@ -117,13 +169,15 @@ namespace gts::tools
             emitter.compiledProgram.runtimeDescriptor.effectEmitterId.clear();
         }
 
-        if (!gts::particles::saveParticleEffectAsset(currentPath, saveAsset))
+        if (!gts::particles::saveParticleEffectAsset(path, saveAsset))
         {
             status = "SAVE PARTICLE EFFECT FAILED";
             return false;
         }
 
         currentAsset = std::move(saveAsset);
+        currentPath  = std::move(path);
+        loaded       = true;
         dirty        = false;
         status       = "SAVED " + toolui::fileName(currentPath);
         return true;
@@ -164,6 +218,55 @@ namespace gts::tools
     {
         moduleIndex = index;
         clampSelection();
+    }
+
+    bool ParticleEditorSession::addEmitter(const std::string& name, bool duplicate, std::string& status)
+    {
+        if (!loaded || (duplicate && !selectedEmitter()))
+            return false;
+
+        auto&                 emitters = currentAsset.emitters;
+        ParticleEffectEmitter emitter;
+        if (duplicate)
+            emitter = *selectedEmitter();
+        emitter.name  = name;
+        size_t number = emitters.size() + 1;
+        do
+        {
+            emitter.stableId = "emitter_" + std::to_string(number++);
+        } while (std::ranges::find(emitters, emitter.stableId, &ParticleEffectEmitter::stableId) != emitters.end());
+        recompileEmitter(emitter);
+        emitters.push_back(std::move(emitter));
+        selectEmitter(emitters.size() - 1);
+        dirty  = true;
+        status = duplicate ? "EMITTER DUPLICATED" : "EMITTER ADDED";
+        return true;
+    }
+
+    void ParticleEditorSession::renameEmitter(const std::string& name, std::string& status)
+    {
+        auto* emitter = selectedEmitter();
+        if (!emitter || emitter->name == name)
+            return;
+
+        emitter->name = name;
+        dirty         = true;
+        status        = "EMITTER RENAMED";
+    }
+
+    bool ParticleEditorSession::removeEmitter(std::string& status)
+    {
+        auto& emitters = currentAsset.emitters;
+        if (!selectedEmitter() || emitters.size() <= 1)
+        {
+            status = "KEEP AT LEAST ONE EMITTER";
+            return false;
+        }
+        emitters.erase(emitters.begin() + static_cast<std::ptrdiff_t>(emitterIndex));
+        selectEmitter(emitterIndex);
+        dirty  = true;
+        status = "EMITTER REMOVED";
+        return true;
     }
 
     bool ParticleEditorSession::setSelectedEmitterEnabled(bool enabled, std::string& status)

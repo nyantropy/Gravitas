@@ -148,6 +148,7 @@ namespace gts::tools
         view.previewTimeScale = particleSession.timeScale();
 
         normalizeEffectPath(view.particlePath);
+        const auto projectDirectory = ParticleEditorSession::projectDirectory();
         view.effects.reserve(effectPaths.size());
         for (const auto& path : effectPaths)
         {
@@ -155,6 +156,9 @@ namespace gts::tools
             label.replace_extension();
             if (path.starts_with("resources/particles/"))
                 label = label.lexically_relative("resources/particles");
+            else if (const auto relative = label.lexically_relative(projectDirectory);
+                     !relative.empty() && *relative.begin() != "..")
+                label = "Project" / relative;
             view.effects.push_back({path, label.generic_string(), path == view.particlePath});
         }
 
@@ -178,21 +182,6 @@ namespace gts::tools
             }
             row.warning = !row.secondary.empty();
             view.emitters.push_back(std::move(row));
-        }
-
-        const ParticleEffectEmitter* emitter = particleSession.selectedEmitter();
-        if (!emitter)
-            return;
-        for (const auto& module : emitter->modules)
-        {
-            ToolSelectableRowData row;
-            row.id       = module.typeId;
-            row.primary  = module.displayName;
-            row.selected = view.modules.size() == particleSession.selectedModuleIndex();
-            row.warning  = !module.enabled;
-            if (!module.enabled)
-                row.secondary = "Disabled";
-            view.modules.push_back(std::move(row));
         }
     }
 
@@ -256,7 +245,11 @@ namespace gts::tools
 
         scanParticleEffectDirectory("resources/particles");
         scanParticleEffectDirectory("../resources/particles");
-        scanParticleEffectDirectory("../../resources/particles");
+        const auto projectDirectory = ParticleEditorSession::projectDirectory();
+        scanParticleEffectDirectory(projectDirectory);
+        std::error_code error;
+        if (!std::filesystem::equivalent(projectDirectory, "../../resources/particles", error))
+            scanParticleEffectDirectory("../../resources/particles");
 
         if (!particleSession.path().empty())
             effectPaths.push_back(particleSession.path());

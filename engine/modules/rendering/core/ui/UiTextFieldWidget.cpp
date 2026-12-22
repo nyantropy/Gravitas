@@ -79,6 +79,19 @@ namespace gts::ui
         context.ui.setPayload(context.surface, marker, rect);
     }
 
+    void UiTextFieldWidget::beginEditing(UiWidgetContext& context)
+    {
+        if (!context.ui.findSurface(context.surface)
+                 ->focusManager()
+                 .requestTextInputFocus(context.document, rootHandle))
+            return;
+
+        original = draft;
+        active   = true;
+        anchor   = 0;
+        caret    = draft.size();
+    }
+
     void UiTextFieldWidget::onEvent(UiWidgetContext& context, UiEvent& event)
     {
         if (!valid() || event.phase != UiEventPhase::Target || event.target != rootHandle)
@@ -100,13 +113,8 @@ namespace gts::ui
                 caret  = std::min(caret, draft.size());
                 anchor = caret;
             }
-            else if (focus.requestTextInputFocus(context.document, rootHandle))
-            {
-                original = draft;
-                active   = true;
-                anchor   = 0;
-                caret    = draft.size();
-            }
+            else
+                beginEditing(context);
             return;
         }
         if (!active || focus.textInputFocusedNode() != rootHandle)

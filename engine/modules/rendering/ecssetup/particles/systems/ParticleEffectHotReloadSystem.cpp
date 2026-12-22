@@ -1,12 +1,15 @@
 #include "ParticleEffectHotReloadSystem.h"
 
 #include <filesystem>
+#include <stdexcept>
 #include <string>
 #include <system_error>
 #include <utility>
 
 #include "ECSWorld.h"
 #include "ParticleEffectAssetIO.h"
+#include "ParticleEffectComponent.h"
+#include "ParticleEffectRuntimeComponent.h"
 #include "ParticleEffectRegistry.h"
 #include "ParticleEmitterRuntimeComponent.h"
 #include "ParticleProgramCompiler.h"
@@ -17,30 +20,69 @@ void ParticleEffectHotReloadSystem::update(const EcsControllerContext& ctx)
                                                     ? ctx.world.getSingleton<ParticleEffectRegistryComponent>()
                                                     : ctx.world.createSingleton<ParticleEffectRegistryComponent>();
 
+    for (auto& [path, entry] : registry.effects)
+        entry.checked = false;
+
+    const auto resolve = [&](const std::string& path) -> const ParticleEffectRegistryEntry&
+    {
+        auto& entry = registry.effects[path];
+        if (entry.checked)
+            return entry;
+
+        entry.checked = true;
+        std::error_code error;
+        const auto      lastWrite = std::filesystem::last_write_time(path, error);
+        if (error || (entry.loaded && entry.lastWriteTime == lastWrite))
+            return entry;
+
+        ParticleEffectAsset loaded;
+        if (gts::particles::loadParticleEffectAsset(path, loaded))
+        {
+            entry.asset         = std::move(loaded);
+            entry.lastWriteTime = lastWrite;
+            entry.loaded        = true;
+            ++entry.version;
+        }
+        return entry;
+    };
+
+    auto& commands = ctx.world.commands();
+    ctx.world.forEach<ParticleEffectRuntimeComponent>(
+        [&](Entity entity, const ParticleEffectRuntimeComponent& runtime)
+        {
+            // In-memory editor previews have no file binding.
+            if (!runtime.path.empty() && !ctx.world.hasComponent<ParticleEffectComponent>(entity))
+                commands.removeComponent<ParticleEffectRuntimeComponent>(entity);
+        });
+    ctx.world.forEach<ParticleEffectComponent>(
+        [&](Entity entity, const ParticleEffectComponent& effect)
+        {
+            const auto& entry = resolve(effect.effectPath);
+            if (!entry.loaded)
+                throw std::runtime_error("Cannot load particle effect: " + effect.effectPath);
+
+            const bool                     attached = ctx.world.hasComponent<ParticleEffectRuntimeComponent>(entity);
+            ParticleEffectRuntimeComponent initial;
+            auto& runtime = attached ? ctx.world.getComponent<ParticleEffectRuntimeComponent>(entity) : initial;
+            if (runtime.path != effect.effectPath || runtime.version != entry.version)
+            {
+                runtime.bind(entry.asset, effect, entity.id + 1u);
+                runtime.version = entry.version;
+            }
+            else
+                runtime.applyOverrides(entry.asset, effect);
+            if (!attached)
+                commands.addComponent(entity, initial);
+        });
+
     ctx.world.forEach<ParticleEmitterComponent>(
         [&](Entity entity, ParticleEmitterComponent& emitter)
         {
             if (emitter.effectPath.empty() || !emitter.reloadFromEffect)
                 return;
-
-            std::error_code error;
-            if (!std::filesystem::exists(emitter.effectPath, error) || error)
+            const auto& entry = resolve(emitter.effectPath);
+            if (!entry.loaded)
                 return;
-            const auto lastWrite = std::filesystem::last_write_time(emitter.effectPath, error);
-            if (error)
-                return;
-
-            ParticleEffectRegistryEntry& entry = registry.effects[emitter.effectPath];
-            if (!entry.loaded || entry.lastWriteTime != lastWrite)
-            {
-                ParticleEffectAsset loaded;
-                if (!gts::particles::loadParticleEffectAsset(emitter.effectPath, loaded))
-                    return;
-                entry.asset         = std::move(loaded);
-                entry.lastWriteTime = lastWrite;
-                entry.loaded        = true;
-                entry.version += 1;
-            }
 
             if (ctx.world.hasComponent<ParticleEmitterRuntimeComponent>(entity))
             {
@@ -67,9 +109,9 @@ void ParticleEffectHotReloadSystem::update(const EcsControllerContext& ctx)
 
 void ParticleEffectHotReloadSystem::applyEffect(ParticleEmitterComponent& target, const ParticleEffectAsset& asset)
 {
-    const std::string effectPath      = target.effectPath;
-    const std::string effectEmitterId = target.effectEmitterId;
-    const uint32_t    randomSeed      = target.randomSeed;
+    const std::string effectPath       = target.effectPath;
+    const std::string effectEmitterId  = target.effectEmitterId;
+    const uint32_t    randomSeed       = target.randomSeed;
     const float       emissionStrength = target.emissionStrength;
 
     const ParticleEffectEmitter* selected = gts::particles::selectParticleEffectEmitter(asset, effectEmitterId);

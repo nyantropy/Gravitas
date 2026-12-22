@@ -1,6 +1,10 @@
 #pragma once
 
+#include <array>
+#include <string>
 #include "ToolPaneBase.h"
+#include "UiInteraction.h"
+#include "UiTextFieldWidget.h"
 
 namespace gts::tools
 {
@@ -29,6 +33,16 @@ namespace gts::tools
         private:
         ToolListSection effects;
         ToolListSection emitters;
-        ToolListSection modules;
+        std::array<gts::ui::UiButtonWidget, 6> actions;
+
+        void closeDialog(gts::ui::UiWidgetContext& context);
+
+        UiModalId                  modal   = UI_INVALID_MODAL;
+        UiHandle                   overlay = UI_INVALID_HANDLE;
+        ToolCommand                pending;
+        std::string                confirmText;
+        gts::ui::UiTextFieldWidget name;
+        gts::ui::UiButtonWidget    confirm;
+        gts::ui::UiButtonWidget    cancel;
     };
 } // namespace gts::tools

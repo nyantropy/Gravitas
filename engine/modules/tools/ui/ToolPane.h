@@ -101,7 +101,6 @@ namespace gts::tools
         bool            previewLooping           = false;
 
         std::vector<ToolSelectableRowData> emitters;
-        std::vector<ToolSelectableRowData> modules;
         std::vector<ToolPropertySection> propertySections;
     };
 

@@ -12,6 +12,7 @@ struct ParticleEffectRegistryEntry
     std::filesystem::file_time_type lastWriteTime{};
     uint64_t                        version = 1;
     bool                            loaded  = false;
+    bool                            checked = false;
 };
 
 struct ParticleEffectRegistryComponent

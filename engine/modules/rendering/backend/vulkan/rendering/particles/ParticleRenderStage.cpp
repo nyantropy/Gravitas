@@ -103,7 +103,8 @@ ParticleRenderStage::ParticleRenderStage(RenderResourceManager&          resourc
     alphaConfig.srcColorBlendFactor  = VK_BLEND_FACTOR_SRC_ALPHA;
     alphaConfig.dstColorBlendFactor  = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
     alphaConfig.srcAlphaBlendFactor  = VK_BLEND_FACTOR_ONE;
-    alphaConfig.dstAlphaBlendFactor  = VK_BLEND_FACTOR_ZERO;
+    // Keep an opaque background opaque when the finished preview is sampled by the UI.
+    alphaConfig.dstAlphaBlendFactor  = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
     alphaConfig.pushConstantSize     = 0;
     alphaConfig.descriptorSetLayouts = {
         descriptorSetManager.getDescriptorSetLayouts()[0],

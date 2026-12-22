@@ -1,6 +1,7 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <string>
 #include <utility>
 #include <variant>
@@ -15,7 +16,6 @@ namespace gts::tools
         bool               hasAsset() const;
         bool               isDirty() const;
         bool               isPlaying() const;
-        bool               isPaused() const;
         float              timeScale() const;
         const std::string& path() const;
 
@@ -26,6 +26,10 @@ namespace gts::tools
 
         bool open(const std::string& path, std::string& status, bool protectDirty, bool forceReload);
 
+        static std::filesystem::path projectDirectory();
+
+        bool create(std::string name, bool copyCurrent, std::string& status);
+
         bool save(std::string& status);
 
         bool reload(std::string& status);
@@ -35,6 +39,12 @@ namespace gts::tools
         void selectEmitter(size_t index);
 
         void selectModule(size_t index);
+
+        bool addEmitter(const std::string& name, bool duplicate, std::string& status);
+
+        void renameEmitter(const std::string& name, std::string& status);
+
+        bool removeEmitter(std::string& status);
 
         bool setSelectedEmitterEnabled(bool enabled, std::string& status);
 
@@ -67,6 +77,8 @@ namespace gts::tools
         std::string title() const;
 
         private:
+        bool writeAsset(std::string path, ParticleEffectAsset saveAsset, std::string& status);
+
         static void recompileEmitter(ParticleEffectEmitter& emitter);
 
         static void syncSelectedEmitterModuleParameters(ParticleEffectEmitter& emitter);

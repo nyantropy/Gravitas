@@ -13,6 +13,7 @@
 #include "GraphicsConstants.h"
 #include "ParticleEmitterComponent.h"
 #include "ParticleEmitterMath.h"
+#include "ParticleEffectRuntimeComponent.h"
 #include "ParticleEmitterRuntimeComponent.h"
 #include "ParticleFrameData.h"
 #include "RenderCameraSelectionComponent.h"
@@ -92,12 +93,21 @@ void ParticleEmitterSystem::update(const EcsControllerContext& ctx)
     budgetFrame.maxSimulatedParticles = budget.maxSimulatedParticles;
     budgetFrame.maxSpawnedPerFrame    = budget.maxSpawnedPerFrame;
 
+    const auto countBudget = [&](const ParticleEmitterComponent& emitter)
+    {
+        budgetFrame.totalWeight += emitterBudgetWeight(emitter);
+        budget.requestedSimulatedParticles += emitter.maxParticles;
+    };
     ctx.world.forEach<ParticleEmitterComponent>(
         [&](Entity, const ParticleEmitterComponent& emitter)
         {
-            const float weight = emitterBudgetWeight(emitter);
-            budgetFrame.totalWeight += weight;
-            budget.requestedSimulatedParticles += emitter.maxParticles;
+            countBudget(emitter);
+        });
+    ctx.world.forEach<ParticleEffectRuntimeComponent>(
+        [&](Entity, const ParticleEffectRuntimeComponent& effect)
+        {
+            for (const auto& layer : effect.layers)
+                countBudget(layer.descriptor);
         });
 
     frameData.cameraViewID = camera.viewID;
@@ -114,95 +124,109 @@ void ParticleEmitterSystem::update(const EcsControllerContext& ctx)
     alphaMeshParticles.clear();
     additiveMeshParticles.clear();
 
+    const auto simulationTransform = [](const WorldTransformComponent& worldTransform)
+    {
+        EmitterTransform emitterTransform;
+        emitterTransform.worldMatrix        = worldTransform.matrix;
+        emitterTransform.inverseWorldMatrix = glm::inverse(worldTransform.matrix);
+        emitterTransform.worldLinear        = glm::mat3(worldTransform.matrix);
+        emitterTransform.origin             = gts::transform::worldPositionFromMatrix(worldTransform.matrix);
+        return emitterTransform;
+    };
+
+    const auto simulate = [&](const ParticleEmitterComponent&  emitter,
+                              ParticleEmitterRuntimeComponent& runtime,
+                              const EmitterTransform&          emitterTransform)
+    {
+        frameData.emitterCount += 1;
+
+        runtime.spawnedThisFrame             = 0;
+        runtime.diedThisFrame                = 0;
+        runtime.collisionEventsThisFrame     = 0;
+        runtime.eventSpawnsThisFrame         = 0;
+        runtime.budgetSkippedSpawnsThisFrame = 0;
+        runtime.cullReason                   = ParticleCullReason::None;
+
+        EmitterFramePolicy policy;
+        const auto         policyStart = detailed ? Clock::now() : Clock::time_point{};
+
+        applyVisibilityPolicy(emitter, runtime, emitterTransform, camera);
+
+        policy.maxParticles = budgetShare(
+            budgetFrame.maxSimulatedParticles, budgetFrame.totalWeight, emitter, std::max(1u, emitter.maxParticles));
+        runtime.budgetedMaxParticles = policy.maxParticles;
+
+        const uint32_t localSpawnBudget = emitter.runtime.maxSpawnPerFrame == 0u ? std::numeric_limits<uint32_t>::max()
+                                                                                 : emitter.runtime.maxSpawnPerFrame;
+        const uint32_t globalSpawnShare =
+            budgetShare(budgetFrame.maxSpawnedPerFrame, budgetFrame.totalWeight, emitter, localSpawnBudget);
+        policy.maxSpawnPerFrame = std::min(localSpawnBudget, globalSpawnShare);
+        runtime.budgetedSpawnPerFrame =
+            policy.maxSpawnPerFrame == std::numeric_limits<uint32_t>::max() ? 0u : policy.maxSpawnPerFrame;
+
+        const float scale = std::max(0.0f, emitter.runtime.effectScale);
+        policy.spawnScale = scale * runtime.lodSpawnScale;
+        policy.simulate   = runtime.visible || emitter.runtime.simulateWhenCulled;
+
+        if (detailed)
+            metrics.policyCpuMs += elapsedMs(policyStart, Clock::now());
+
+        const float emitterDt       = runtime.playbackPaused ? 0.0f : dt * std::max(0.0f, runtime.playbackTimeScale);
+        const auto  simulationStart = detailed ? Clock::now() : Clock::time_point{};
+
+        updateEmitter(ctx, emitter, runtime, emitterTransform, emitterDt, policy);
+        if (detailed)
+            metrics.simulationCpuMs += elapsedMs(simulationStart, Clock::now());
+
+        const auto boundsStart = detailed ? Clock::now() : Clock::time_point{};
+
+        refreshRuntimeBounds(emitter, runtime, emitterTransform);
+        applyVisibilityPolicy(emitter, runtime, emitterTransform, camera);
+        if (detailed)
+            metrics.boundsVisibilityCpuMs += elapsedMs(boundsStart, Clock::now());
+
+        frameData.simulatedParticleCount += static_cast<uint32_t>(runtime.particles.size());
+        frameData.collisionEventCount += runtime.collisionEventsThisFrame;
+        frameData.deathEventCount += runtime.diedThisFrame;
+        frameData.eventSpawnedParticleCount += runtime.eventSpawnsThisFrame;
+        budget.activeParticles += static_cast<uint32_t>(runtime.particles.size());
+        budget.spawnedParticles += runtime.spawnedThisFrame;
+        budget.collisionEvents += runtime.collisionEventsThisFrame;
+        budget.deathEvents += runtime.diedThisFrame;
+        budget.eventSpawnedParticles += runtime.eventSpawnsThisFrame;
+        if (runtime.budgetSkippedSpawnsThisFrame > 0u)
+            budget.budgetClippedEmitters += 1u;
+
+        if (camera.viewID == 0 || runtime.textureID == 0)
+            return;
+        if (!runtime.visible)
+        {
+            frameData.culledEmitterCount += 1;
+            budget.culledEmitters += 1u;
+            return;
+        }
+
+        frameData.visibleEmitterCount += 1;
+        const auto extractionStart = detailed ? Clock::now() : Clock::time_point{};
+
+        extractEmitter(emitter, runtime, emitterTransform, camera);
+        if (detailed)
+            metrics.extractionCpuMs += elapsedMs(extractionStart, Clock::now());
+    };
     ctx.world.forEach<ParticleEmitterComponent, ParticleEmitterRuntimeComponent, WorldTransformComponent>(
         [&](Entity,
             const ParticleEmitterComponent&  emitter,
             ParticleEmitterRuntimeComponent& runtime,
-            const WorldTransformComponent&   worldTransform)
+            const WorldTransformComponent&   transform)
         {
-            EmitterTransform emitterTransform;
-            emitterTransform.worldMatrix        = worldTransform.matrix;
-            emitterTransform.inverseWorldMatrix = glm::inverse(worldTransform.matrix);
-            emitterTransform.worldLinear        = glm::mat3(worldTransform.matrix);
-            emitterTransform.origin             = gts::transform::worldPositionFromMatrix(worldTransform.matrix);
-
-            frameData.emitterCount += 1;
-
-            runtime.spawnedThisFrame             = 0;
-            runtime.diedThisFrame                = 0;
-            runtime.collisionEventsThisFrame     = 0;
-            runtime.eventSpawnsThisFrame         = 0;
-            runtime.budgetSkippedSpawnsThisFrame = 0;
-            runtime.cullReason                   = ParticleCullReason::None;
-
-            EmitterFramePolicy policy;
-            const auto         policyStart = detailed ? Clock::now() : Clock::time_point{};
-
-            applyVisibilityPolicy(emitter, runtime, emitterTransform, camera);
-
-            policy.maxParticles          = budgetShare(budgetFrame.maxSimulatedParticles,
-                                                       budgetFrame.totalWeight,
-                                                       emitter,
-                                                       std::max(1u, emitter.maxParticles));
-            runtime.budgetedMaxParticles = policy.maxParticles;
-
-            const uint32_t localSpawnBudget = emitter.runtime.maxSpawnPerFrame == 0u
-                                                  ? std::numeric_limits<uint32_t>::max()
-                                                  : emitter.runtime.maxSpawnPerFrame;
-            const uint32_t globalSpawnShare =
-                budgetShare(budgetFrame.maxSpawnedPerFrame, budgetFrame.totalWeight, emitter, localSpawnBudget);
-            policy.maxSpawnPerFrame = std::min(localSpawnBudget, globalSpawnShare);
-            runtime.budgetedSpawnPerFrame =
-                policy.maxSpawnPerFrame == std::numeric_limits<uint32_t>::max() ? 0u : policy.maxSpawnPerFrame;
-
-            const float scale = std::max(0.0f, emitter.runtime.effectScale);
-            policy.spawnScale = scale * runtime.lodSpawnScale;
-            policy.simulate   = runtime.visible || emitter.runtime.simulateWhenCulled;
-
-            if (detailed)
-                metrics.policyCpuMs += elapsedMs(policyStart, Clock::now());
-
-            const float emitterDt = runtime.playbackPaused ? 0.0f : dt * std::max(0.0f, runtime.playbackTimeScale);
-            const auto  simulationStart = detailed ? Clock::now() : Clock::time_point{};
-
-            updateEmitter(ctx, emitter, runtime, emitterTransform, emitterDt, policy);
-            if (detailed)
-                metrics.simulationCpuMs += elapsedMs(simulationStart, Clock::now());
-
-            const auto boundsStart = detailed ? Clock::now() : Clock::time_point{};
-
-            refreshRuntimeBounds(emitter, runtime, emitterTransform);
-            applyVisibilityPolicy(emitter, runtime, emitterTransform, camera);
-            if (detailed)
-                metrics.boundsVisibilityCpuMs += elapsedMs(boundsStart, Clock::now());
-
-            frameData.simulatedParticleCount += static_cast<uint32_t>(runtime.particles.size());
-            frameData.collisionEventCount += runtime.collisionEventsThisFrame;
-            frameData.deathEventCount += runtime.diedThisFrame;
-            frameData.eventSpawnedParticleCount += runtime.eventSpawnsThisFrame;
-            budget.activeParticles += static_cast<uint32_t>(runtime.particles.size());
-            budget.spawnedParticles += runtime.spawnedThisFrame;
-            budget.collisionEvents += runtime.collisionEventsThisFrame;
-            budget.deathEvents += runtime.diedThisFrame;
-            budget.eventSpawnedParticles += runtime.eventSpawnsThisFrame;
-            if (runtime.budgetSkippedSpawnsThisFrame > 0u)
-                budget.budgetClippedEmitters += 1u;
-
-            if (camera.viewID == 0 || runtime.textureID == 0)
-                return;
-            if (!runtime.visible)
-            {
-                frameData.culledEmitterCount += 1;
-                budget.culledEmitters += 1u;
-                return;
-            }
-
-            frameData.visibleEmitterCount += 1;
-            const auto extractionStart = detailed ? Clock::now() : Clock::time_point{};
-
-            extractEmitter(emitter, runtime, emitterTransform, camera);
-            if (detailed)
-                metrics.extractionCpuMs += elapsedMs(extractionStart, Clock::now());
+            simulate(emitter, runtime, simulationTransform(transform));
+        });
+    ctx.world.forEach<ParticleEffectRuntimeComponent, WorldTransformComponent>(
+        [&](Entity, ParticleEffectRuntimeComponent& effect, const WorldTransformComponent& transform)
+        {
+            const auto emitterTransform = simulationTransform(transform);
+            for (auto& layer : effect.layers)
+                simulate(layer.descriptor, layer.runtime, emitterTransform);
         });
 
     if (detailed)

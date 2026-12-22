@@ -684,6 +684,37 @@ default to zero. Negative or non-finite values disable the respective effect.
 
 ### Particle authoring and playback
 
+Attach [`ParticleEffectComponent`](engine/modules/rendering/ecssetup/particles/components/ParticleEffectComponent.h)
+to a transformed entity to play a file. For example, with an existing
+transformed `entity` and the renderer particle feature installed,
+
+```cpp
+#include "ParticleEffectComponent.h"
+
+world.addComponent(entity, ParticleEffectComponent{"resources/particles/fire.json"});
+```
+
+Gravitas binds every enabled emitter with a valid compiled program in
+file order. Each has independent simulation, random state and budget
+accounting. They share the entity's transform and lifetime. Removing
+the component retires the whole binding. Changing `effectPath` or
+successfully reloading the file rebuilds all layers, including additions
+and removals. The first bind requires a readable, loadable asset and
+throws `std::runtime_error` if it cannot load. A failed reload of the
+same path keeps the last loaded asset. The editor previews the same
+binding rules from its in-memory asset.
+
+Set `enabled` to gate emission across the effect. `intensityScale`
+multiplies each layer's intensity and `emissionStrength` scales its RGB
+output. Optional `intensityOverride`, `tintOverride` and `velocityOverride`
+replace authored intensity, base tint and initial velocity across layers
+before scaling. Clear an override to restore authored values. These
+controls are evaluated each update. Set `randomSeed` before binding to
+choose the starting seed, with zero deriving it from the entity. Each
+additional layer uses a separate deterministic stream.
+
+Use `ParticleEmitterComponent` for one procedural emitter or supply its
+`effectPath` and `effectEmitterId` to deliberately select a single layer.
 `ParticleEmitterComponent.h` and `ParticleTypes.h` expose authored emission,
 shape, movement, curves, bursts, flipbooks, collision and runtime-policy values.
 `ParticleEffectAsset.h` owns multi-emitter descriptors, metadata, graph layout and
@@ -712,9 +743,10 @@ hot reload preserve the caller's random seed and per-instance
 defaults to 1 and can exceed 1 for bright HDR effects. It leaves particle
 counts, opacity and timing unchanged and is independent of the saved effect.
 Loading accepts legacy flat descriptors and current effect
-assets, migrates supported versions and retains graph diagnostics. An invalid
-compiled program falls back to the authored descriptor; successful loading does
-not promise a valid compiled graph. File reads, directory creation, writes and
+assets, migrates supported versions and retains graph diagnostics. When
+present, `emitters` must be a nonempty array of objects. For single-emitter
+selection an invalid compiled program falls back to the authored descriptor.
+Successful loading does not promise a valid compiled graph. File reads, directory creation, writes and
 close failures use the existing boolean IO results.
 
 The renderer owns runtime particles, reload registries, budget singletons, frame
@@ -722,8 +754,9 @@ packets and the scene subinstaller behind private include paths. The emitter,
 math and reload systems use paired `.h`/`.cpp` implementations; simulation and
 render extraction have separate source files. Failed reload/stat operations leave
 the active descriptor unchanged. Successful reloads reset live particles, emitter
-time, burst counts and resource bindings while preserving random state and preview
-playback controls. Frame services remain current-call borrows.
+time, burst counts and resource bindings. Single-emitter reloads preserve
+random state. Whole effects restart from their binding seeds. Frame services
+remain current-call borrows.
 
 Simulation retains random sampling order, emission/burst timing, swap removal,
 event-spawn limits, distance LOD and culling policy. Ground-plane collision uses
@@ -1311,6 +1344,8 @@ For live, single-line editing, build a
 [`gts::ui::UiTextFieldWidget`](engine/modules/rendering/core/ui/UiTextFieldWidget.h)
 with a `UiButtonDesc`. Its `text` is the placeholder. Supply a font
 and an accessible name. Call `sync(context, value)` during updates.
+To focus a newly opened field and select its contents, call
+`beginEditing(context)` after syncing its initial value and activating its focus scope.
 Forward events through `onEvent`. When `consumeTextChanged()` returns
 true, copy `text()` into the owning feature's state. The field keeps
 its draft while editing and reads the model again after focus leaves.
@@ -2024,11 +2059,27 @@ error. After fixing the asset, select the row again to retry.
 Navigating a preview in **Assets** or **Particles** leaves the World
 camera and scene selection unchanged.
 
-In Particles, select an effect, emitter and module in the left pane.
+In Particles, select an effect and emitter on the left. Choose the
+**Module** dropdown in the right inspector above its parameters.
 Each list and the inspector scroll independently. The wheel over the
 preview zooms the camera. **Pause** and **Play** control playback.
 **Restart** resets the simulation. The count shows rendered particles
 against the capacity of enabled emitters with valid programs.
+
+**New effect** creates a project JSON file with one default emitter.
+**Save as** copies the current effect including unsaved edits. Both
+write immediately under the project root's `resources/particles`
+directory and reject existing names. Enter a filename with letters,
+digits, spaces, underscores or hyphens and an optional `.json` suffix.
+Project entries have a **Project/** prefix. **Save** writes to the
+currently open path, which can also be a runtime copy. **Reload**
+discards unsaved edits. Save or reload before creating or opening
+another effect.
+
+**Add** and **Duplicate** create a separately editable emitter with a
+new ID. **Rename** preserves the ID. **Remove** asks for confirmation
+and keeps at least one emitter. These edits change the preview and
+remain in memory until saved.
 
 Click a heading with a chevron or focus it and press **Enter** to
 collapse or expand its rows. The inspector remembers the Emitter and
