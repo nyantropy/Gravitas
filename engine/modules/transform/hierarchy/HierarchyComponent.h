@@ -1,5 +1,6 @@
 #pragma once
 
+#include <string>
 #include <vector>
 
 #include "Entity.h"
@@ -10,4 +11,6 @@ struct HierarchyComponent
 {
     Entity              parent = INVALID_ENTITY;
     std::vector<Entity> children;
+    // Only named attachment links transfer lifetime to the parent.
+    std::string ownedAttachmentName;
 };

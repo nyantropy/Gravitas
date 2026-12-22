@@ -503,6 +503,36 @@ parent. A decomposition failure leaves the local pose unchanged; attachment itse
 is not rolled back. `decomposeMatrixToTransform` returns false without changing
 its output when decomposition fails.
 
+### Named attachments and lifetime
+
+With the transform runtime installed, use `TransformHierarchyHelpers.h` from
+`gravitas_transform` for parts that should live and die with a parent.
+Both entities need a `TransformComponent`. Author the child's pose in local
+coordinates. A named part can itself be the attachment point for more parts.
+
+```cpp
+TransformComponent socket;
+socket.position.y = 0.7f;
+const Entity part = world.createEntityWith(socket);
+gts::transform::attachOwnedChild(world, part, root, "flame");
+const Entity flame = gts::transform::findAttachment(world, root, "flame");
+```
+
+Names are case-sensitive and unique among direct attachments of one parent.
+Lookup returns `INVALID_ENTITY` on a miss. Repeating the same link is harmless.
+An empty name, missing transform, duplicate name on another child or cycle
+throws `std::invalid_argument` before changing the previous link.
+
+Destroying a parent or removing its hierarchy destroys its owned descendants
+synchronously. Ordinary children become roots. Destroying a part removes its
+name. `detachFromParent` or ordinary reparenting releases ownership and the
+name. Attaching an existing part to a new owner transfers it with its local
+pose intact. Track only the roots for cleanup. `countOwnedEntities(world, roots)`
+counts a span of distinct live roots and their owned descendants, excluding
+ordinary children. Supply each tree once.
+
+### Transform installation and resolution
+
 `installTransformRuntime` installs lifetime and component callbacks without
 scheduling a controller. `installTransformResolver` appends resolution at the
 caller's chosen registration position. `installTransformFeature` combines both.
@@ -520,6 +550,8 @@ through `registerWorldTransformPublishedCallback`. Duplicate registration is ign
 callbacks run after each resolved component is published and last until world
 clear/destruction. They must not retain borrowed components, clear the world or
 change callback registration during notification.
+
+### Rendering scene authoring
 
 Rendering installs through
 [installRendererFeature](engine/modules/rendering/scene/RendererSceneFeature.h).

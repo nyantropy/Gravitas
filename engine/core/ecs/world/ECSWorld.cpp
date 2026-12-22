@@ -309,9 +309,11 @@ void ECSWorld::destroyEntity(Entity e)
     forEachComponentBit(signature,
                         [&](uint32_t bit)
                         {
-                            const auto& ops    = componentOpsForBit(bit);
-                            auto&       column = archetypes[location.archetypeIndex].columns[bit];
-                            invokeRemoveCallback(ops.type, e, column->rawPtr(location.rowIndex));
+                            // An earlier callback may have destroyed a sibling and moved this row.
+                            const auto& current = entityLocations[e.id];
+                            const auto& ops     = componentOpsForBit(bit);
+                            auto&       column  = archetypes[current.archetypeIndex].columns[bit];
+                            invokeRemoveCallback(ops.type, e, column->rawPtr(current.rowIndex));
                         });
 
     if (e.id < entityLocations.size())

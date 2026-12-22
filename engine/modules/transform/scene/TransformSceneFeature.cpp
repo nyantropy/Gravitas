@@ -1,6 +1,7 @@
 #include "TransformSceneFeature.h"
 
-#include <vector>
+#include <algorithm>
+#include <utility>
 
 #include "ECSWorld.h"
 #include "GtsScene.h"
@@ -31,6 +32,7 @@ namespace gts::transform
         // Removing a hierarchy component or destroying a parent promotes its
         // children to roots. Entity lifetime stays owned by application/gameplay
         // code; the transform module only repairs parent-child links.
+        // Named attachments opt into parent-owned lifetime. Ordinary links still promote.
         world.registerRemoveCallback<HierarchyComponent>(
             [](ECSWorld& world, Entity entity, HierarchyComponent& hierarchy)
             {
@@ -40,20 +42,25 @@ namespace gts::transform
                     std::erase(siblings, entity);
                 }
 
-                for (Entity child : hierarchy.children)
+                // Recursive removal can move this row, including when both entities
+                // have the same components. Finish reading it before removing a child.
+                const auto children = std::move(hierarchy.children);
+                hierarchy.parent    = INVALID_ENTITY;
+                queueTransformDirty(world, entity);
+                for (Entity child : children)
                 {
                     if (!world.hasComponent<HierarchyComponent>(child))
                         continue;
 
                     HierarchyComponent& childHierarchy = world.getComponent<HierarchyComponent>(child);
-                    if (childHierarchy.parent.id == entity.id)
-                        childHierarchy.parent = INVALID_ENTITY;
-                    queueTransformDirty(world, child);
+                    if (childHierarchy.parent != entity)
+                        continue;
+                    childHierarchy.parent = INVALID_ENTITY;
+                    if (childHierarchy.ownedAttachmentName.empty())
+                        queueTransformDirty(world, child);
+                    else
+                        world.destroyEntity(child);
                 }
-
-                hierarchy.parent = INVALID_ENTITY;
-                hierarchy.children.clear();
-                queueTransformDirty(world, entity);
             });
 
         world.forEachSnapshot<TransformComponent>(

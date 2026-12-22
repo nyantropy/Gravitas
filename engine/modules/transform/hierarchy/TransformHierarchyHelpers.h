@@ -1,5 +1,10 @@
 #pragma once
 
+#include <cstddef>
+#include <span>
+#include <string>
+#include <string_view>
+
 #include "Entity.h"
 #include "GlmConfig.h"
 
@@ -24,5 +29,11 @@ namespace gts::transform
     bool attachToParent(ECSWorld& world, Entity child, Entity parent);
 
     bool attachToParentPreserveWorld(ECSWorld& world, Entity child, Entity parent);
+
+    // An owned child is a named attachment point in its parent's local space.
+    // Detaching or reparenting releases the previous ownership.
+    void        attachOwnedChild(ECSWorld& world, Entity child, Entity parent, std::string name);
+    Entity      findAttachment(const ECSWorld& world, Entity parent, std::string_view name);
+    std::size_t countOwnedEntities(const ECSWorld& world, std::span<const Entity> roots);
 
 } // namespace gts::transform
