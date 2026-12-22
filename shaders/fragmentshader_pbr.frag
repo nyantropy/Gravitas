@@ -96,21 +96,23 @@ float geometrySmith(float nDotV, float nDotL, float roughness)
     return geometrySchlickGGX(nDotV, roughness) * geometrySchlickGGX(nDotL, roughness);
 }
 
+bool receivesDirectLight(vec3 normal, vec3 viewDirection, vec3 lightDirection)
+{
+    // The dark end of a toon ramp can still contribute under backlighting.
+    return hasFeature(FEATURE_TOON_SHADING) || (dot(normal, lightDirection) > 0.0 && dot(normal, viewDirection) > 0.0);
+}
+
 vec3 evaluateDirectLight(vec3  baseRgb,
                          vec3  normal,
                          vec3  viewDirection,
-                         vec3  directionToLight,
+                         vec3  lightDirection,
                          vec3  radiance,
                          float metallic,
                          float roughness)
 {
-    vec3 lightDirection = safeNormalize(directionToLight, vec3(0.0, 0.0, 1.0));
     float nDotL = saturate(dot(normal, lightDirection));
     float nDotV = saturate(dot(normal, viewDirection));
     bool toon = hasFeature(FEATURE_TOON_SHADING);
-    // The dark end of a toon ramp can still contribute under backlighting.
-    if (!toon && !(nDotL > 0.0 && nDotV > 0.0))
-        return vec3(0.0);
 
     vec3 halfDirection = safeNormalize(lightDirection + viewDirection, lightDirection);
     float nDotH = saturate(dot(normal, halfDirection));
@@ -277,10 +279,16 @@ void accumulatePointLight(inout vec3 direct, uint i, bool useStorage, vec3 baseR
     if (attenuation <= 0.0)
         return;
 
+    directionToLight = safeNormalize(directionToLight, vec3(0.0, 0.0, 1.0));
+    if (!receivesDirectLight(normal, viewDirection, directionToLight))
+        return;
+
     if (int(i) == cam.shadowIndices.y)
         attenuation *= pointShadowVisibility(pointDepth0, positionRange);
     else if (int(i) == cam.shadowIndices.z)
         attenuation *= pointShadowVisibility(pointDepth1, positionRange);
+    if (attenuation == 0.0)
+        return;
 
     // Fetch color only for lights whose range reaches the fragment.
     vec4 color = useStorage ? points.lights[i].colorIntensity : cam.pointColorIntensity[i];
@@ -327,6 +335,10 @@ void main()
     for (int i = 0; i < directionalCount; ++i)
     {
         vec3 directionToLight = cam.directionalDirectionIntensity[i].xyz;
+        directionToLight = safeNormalize(directionToLight, vec3(0.0, 0.0, 1.0));
+        if (!receivesDirectLight(normal, viewDirection, directionToLight))
+            continue;
+
         vec3 radiance = max(cam.directionalColor[i].rgb, vec3(0.0)) * max(cam.directionalDirectionIntensity[i].w, 0.0);
         direct += evaluateDirectLight(base.rgb, normal, viewDirection, directionToLight, radiance, metallic, roughness);
     }
@@ -377,6 +389,10 @@ void main()
         if (coneAttenuation <= 0.0)
             continue;
 
+        directionToLight = safeNormalize(directionToLight, vec3(0.0, 0.0, 1.0));
+        if (!receivesDirectLight(normal, viewDirection, directionToLight))
+            continue;
+
         if (i == cam.shadowIndices.x)
         {
             vec4 clip = cam.shadowViewProjection * vec4(fragWorldPosition, 1.0);
@@ -389,6 +405,8 @@ void main()
                 for (int y = -1; y <= 1; ++y)
                     for (int x = -1; x <= 1; ++x)
                         visibility += textureLod(spotDepth, vec3(uv + vec2(x, y) * texel, projected.z), 0.0);
+                if (visibility == 0.0)
+                    continue;
                 coneAttenuation *= visibility / 9.0;
             }
         }
