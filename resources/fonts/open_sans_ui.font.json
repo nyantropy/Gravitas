@@ -1,0 +1,24 @@
+{
+  "atlas": "open_sans_ui.png",
+  "atlasWidth": 320,
+  "atlasHeight": 96,
+  "cellWidth": 20,
+  "cellHeight": 16,
+  "columns": 16,
+  "charOrder": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
+  "lineHeight": 1.0,
+  "glyphOverrides": {
+    "'": {"advance": 0.1875},
+    " !(),.:;IJ`ijl": {"advance": 0.25},
+    "-/[\\]f{}": {"advance": 0.3125},
+    "\"?_rt": {"advance": 0.375},
+    "Fcsvz": {"advance": 0.4375},
+    "$*+0123456789<=>ELSTYZ^aegkxy|~": {"advance": 0.5},
+    "#ABCKPRVXbdhnopqu": {"advance": 0.5625},
+    "&DGU": {"advance": 0.625},
+    "HNOQw": {"advance": 0.6875},
+    "%": {"advance": 0.75},
+    "@MWm": {"advance": 0.8125}
+  },
+  "pixelSampling": false
+}

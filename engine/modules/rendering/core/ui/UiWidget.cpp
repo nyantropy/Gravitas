@@ -76,6 +76,7 @@ namespace gts::ui
                 payload.color = *desc.color;
             if (desc.scale)
                 payload.scale = *desc.scale;
+            payload.fontSizePixels = desc.fontSizePixels;
             if (desc.lineHeight)
                 payload.lineHeight = *desc.lineHeight;
             if (desc.letterSpacing)
@@ -429,6 +430,7 @@ namespace gts::ui
             label.color = *buttonDesc.textColor;
         if (buttonDesc.textScale)
             label.scale = *buttonDesc.textScale;
+        label.fontSizePixels = buttonDesc.fontSizePixels;
         if (buttonDesc.lineHeight)
             label.lineHeight = *buttonDesc.lineHeight;
         if (buttonDesc.letterSpacing)

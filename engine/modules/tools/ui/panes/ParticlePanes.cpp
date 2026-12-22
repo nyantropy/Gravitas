@@ -23,12 +23,8 @@ namespace gts::tools
         effectDesc.headerLayout   = toolui::rect(0.050f, 0.024f, 0.560f, 0.040f);
         effectDesc.countLayout    = toolui::rect(0.620f, 0.028f, 0.330f, 0.034f);
         effectDesc.stackLayout    = toolui::rect(0.050f, 0.086f, 0.900f, 0.290f);
-        effectDesc.previousLayout = toolui::rect(0.050f, 0.395f, 0.430f, 0.044f);
-        effectDesc.nextLayout     = toolui::rect(0.520f, 0.395f, 0.430f, 0.044f);
-        effectDesc.rowHeight      = 0.038f;
-        effectDesc.rowGap         = 0.005f;
-        effectDesc.headerScale    = ToolTheme::headerTextScale;
-        effectDesc.rowTextScale   = ToolTheme::bodyTextScale;
+        effectDesc.rowHeight      = {UiLayoutUnit::Normalized, 0.031f};
+        effectDesc.rowGap         = 0.004f;
         effectDesc.showCount      = true;
         effectDesc.showPager      = true;
         effects.build(context, content(), font, effectDesc);
@@ -37,20 +33,18 @@ namespace gts::tools
         emitterDesc.title        = "Emitters";
         emitterDesc.headerLayout = toolui::rect(0.050f, 0.485f, 0.900f, 0.034f);
         emitterDesc.stackLayout  = toolui::rect(0.050f, 0.530f, 0.900f, 0.220f);
-        emitterDesc.rowHeight    = 0.036f;
+        emitterDesc.rowHeight    = {UiLayoutUnit::Normalized, 0.036f};
         emitterDesc.rowGap       = 0.005f;
         emitterDesc.headerScale  = ToolTheme::smallTextScale;
-        emitterDesc.rowTextScale = ToolTheme::bodyTextScale;
         emitters.build(context, content(), font, emitterDesc);
 
         ToolListSectionDesc moduleDesc;
         moduleDesc.title        = "Modules";
         moduleDesc.headerLayout = toolui::rect(0.050f, 0.780f, 0.900f, 0.034f);
         moduleDesc.stackLayout  = toolui::rect(0.050f, 0.820f, 0.900f, 0.170f);
-        moduleDesc.rowHeight    = 0.033f;
+        moduleDesc.rowHeight    = {UiLayoutUnit::Normalized, 0.033f};
         moduleDesc.rowGap       = 0.004f;
         moduleDesc.headerScale  = ToolTheme::smallTextScale;
-        moduleDesc.rowTextScale = ToolTheme::bodyTextScale;
         modules.build(context, content(), font, moduleDesc);
     }
 

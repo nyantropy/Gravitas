@@ -35,13 +35,13 @@ namespace gts::tools
         gts::ui::UiLabelDesc label(const std::string&  text,
                                    const UiLayoutSpec& layout,
                                    UiColor             color,
-                                   float               scale,
+                                   float               fontSizePixels,
                                    UiHorizontalAlign   align    = UiHorizontalAlign::Left,
                                    int                 maxLines = 2) const;
 
         gts::ui::UiButtonDesc button(const std::string&  text,
                                      const UiLayoutSpec& layout,
-                                     float               scale,
+                                     float               fontSizePixels,
                                      UiHorizontalAlign   align = UiHorizontalAlign::Center) const;
 
         static gts::ui::UiImageDesc image(const UiLayoutSpec& layout);

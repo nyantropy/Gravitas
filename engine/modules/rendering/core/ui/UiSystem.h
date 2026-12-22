@@ -196,7 +196,8 @@ class UiSystem
 
     UiInteractionResult         updateInteraction(const UiInputFrame& input);
     UiInteractionResult         getLastInteraction() const;
-    const UiDispatchResult&     dispatchInput(const UiInputFrame& input, uint64_t frameId = 0);
+    const UiDispatchResult&
+    dispatchInput(const UiInputFrame& input, uint64_t frameId = 0, int viewportWidth = 0, int viewportHeight = 0);
     const UiDispatchResult&     dispatchResult() const;
     const std::vector<UiEvent>& events() const;
     bool                        propagateEvent(UiEvent event);
@@ -281,6 +282,8 @@ class UiSystem
     struct SurfaceRecord
     {
         UiSurface                                 surface;
+        int                                       pixelWidth    = 1;
+        int                                       pixelHeight   = 1;
         UiLayerId                                 floatingLayer = UI_INVALID_LAYER;
         std::unordered_map<UiHandle, BitmapFont*> textBindings;
         uint64_t                                  textBindingRevision = 1;
@@ -288,8 +291,7 @@ class UiSystem
         bool                                      commandCacheValid              = false;
         uint64_t                                  cachedDocumentRevision         = 0;
         uint64_t                                  cachedTextBindingRevision      = 0;
-        int                                       cachedViewportWidth            = 0;
-        int                                       cachedViewportHeight           = 0;
+        float                                     pendingLayoutMs                = 0.0f;
         uint64_t                                  lastPropagatedDispatchSequence = 0;
         Metrics                                   lastMetrics;
     };
@@ -307,6 +309,12 @@ class UiSystem
     SurfaceRecord&       defaultSurfaceRecord();
     const SurfaceRecord& defaultSurfaceRecord() const;
     UiSurfaceId          selectInputSurface(const UiInputFrame& input) const;
+    static void          updateSurfaceLayout(SurfaceRecord& record, int viewportWidth, int viewportHeight);
+    static bool          measureBoundText(const SurfaceRecord& record,
+                                          UiHandle             handle,
+                                          const UiTextData&    data,
+                                          float                maxWidth,
+                                          UiTextMeasurement&   measurement);
     void                 sortSurfaces();
     void                 recreateDefaultSurface();
     static uint64_t      mountCompositionKey(UiSurfaceId surfaceId, UiMountId mountId);

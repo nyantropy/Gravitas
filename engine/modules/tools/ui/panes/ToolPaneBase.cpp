@@ -76,19 +76,19 @@ namespace gts::tools
     gts::ui::UiLabelDesc ToolPaneBase::label(const std::string&  text,
                                              const UiLayoutSpec& layout,
                                              UiColor             color,
-                                             float               scale,
+                                             float               fontSizePixels,
                                              UiHorizontalAlign   align,
                                              int                 maxLines) const
     {
-        return toolLabel(font, text, layout, color, scale, align, maxLines);
+        return toolLabel(font, text, layout, color, fontSizePixels, align, maxLines);
     }
 
     gts::ui::UiButtonDesc ToolPaneBase::button(const std::string&  text,
                                                const UiLayoutSpec& layout,
-                                               float               scale,
+                                               float               fontSizePixels,
                                                UiHorizontalAlign   align) const
     {
-        return toolButton(font, text, layout, scale, align);
+        return toolButton(font, text, layout, fontSizePixels, align);
     }
 
     gts::ui::UiImageDesc ToolPaneBase::image(const UiLayoutSpec& layout)

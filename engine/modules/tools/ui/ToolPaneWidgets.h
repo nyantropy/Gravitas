@@ -17,14 +17,14 @@ namespace gts::tools
                                    const std::string&  text,
                                    const UiLayoutSpec& layout,
                                    UiColor             color,
-                                   float               scale,
+                                   float               fontSizePixels,
                                    UiHorizontalAlign   align    = UiHorizontalAlign::Left,
                                    int                 maxLines = 2);
 
     gts::ui::UiButtonDesc toolButton(BitmapFont*         font,
                                      const std::string&  text,
                                      const UiLayoutSpec& layout,
-                                     float               scale,
+                                     float               fontSizePixels,
                                      UiHorizontalAlign   align = UiHorizontalAlign::Center);
 
     void syncToolButton(gts::ui::UiWidgetContext& context,
@@ -58,7 +58,7 @@ namespace gts::tools
                    UiHandle                  parent,
                    BitmapFont*               font,
                    const UiLayoutSpec&       layout,
-                   float                     textScale = ToolTheme::smallTextScale);
+                   float                     fontSizePixels = ToolTheme::smallTextScale);
 
         void sync(gts::ui::UiWidgetContext& context, const ToolSelectableRowData& data);
 
@@ -78,12 +78,7 @@ namespace gts::tools
     class ToolPager
     {
         public:
-        void build(gts::ui::UiWidgetContext& context,
-                   UiHandle                  parent,
-                   BitmapFont*               font,
-                   const UiLayoutSpec&       previousLayout,
-                   const UiLayoutSpec&       nextLayout,
-                   float                     textScale = ToolTheme::buttonTextScale);
+        void build(gts::ui::UiWidgetContext& context, UiHandle parent, BitmapFont* font, const UiLayoutSpec& layout);
 
         void sync(gts::ui::UiWidgetContext& context, bool visible, bool hasPrevious, bool hasNext);
 
@@ -96,6 +91,7 @@ namespace gts::tools
         void destroy(gts::ui::UiWidgetContext& context);
 
         private:
+        gts::ui::UiStackWidget  row;
         gts::ui::UiButtonWidget previous;
         gts::ui::UiButtonWidget next;
     };
@@ -103,17 +99,15 @@ namespace gts::tools
     struct ToolListSectionDesc
     {
         std::string  title;
-        UiLayoutSpec headerLayout   = gts::ui::fillLayout();
-        UiLayoutSpec countLayout    = gts::ui::fillLayout();
-        UiLayoutSpec stackLayout    = gts::ui::fillLayout();
-        UiLayoutSpec previousLayout = gts::ui::fillLayout();
-        UiLayoutSpec nextLayout     = gts::ui::fillLayout();
-        float        rowHeight      = ToolTheme::compactRowHeight;
-        float        rowGap         = DefaultEditorTheme.spacing.widgetGap;
-        float        headerScale    = ToolTheme::smallTextScale;
-        float        rowTextScale   = ToolTheme::smallTextScale;
-        bool         showCount      = false;
-        bool         showPager      = false;
+        UiLayoutSpec   headerLayout = toolui::rect(0.050f, 0.030f, 0.430f, 0.040f);
+        UiLayoutSpec   countLayout  = toolui::rect(0.500f, 0.032f, 0.450f, 0.034f);
+        UiLayoutSpec   stackLayout  = toolui::rect(0.050f, 0.092f, 0.900f, 0.88f);
+        UiLayoutLength rowHeight    = {UiLayoutUnit::Pixels, 34.0f};
+        float          rowGap       = 0.005f;
+        float          headerScale  = ToolTheme::headerTextScale;
+        float          rowTextScale = ToolTheme::bodyTextScale;
+        bool           showCount    = false;
+        bool           showPager    = false;
     };
 
     template <size_t RowCount> class ToolListSection
@@ -124,15 +118,6 @@ namespace gts::tools
         {
             showCount = desc.showCount;
             showPager = desc.showPager;
-
-            gts::ui::UiPanelDesc headerDesc;
-            headerDesc.layout = desc.headerLayout;
-            headerDesc.styleClass.clear();
-            headerDesc.enabled      = true;
-            headerDesc.interactable = false;
-            headerPanel.build(context, parent, headerDesc);
-            toolui::setSurfacePayload(
-                context.ui, context.surface, headerPanel.root(), toolui::SurfaceRole::SectionHeader);
 
             header.build(
                 context, parent, toolLabel(font, desc.title, desc.headerLayout, ToolTheme::text, desc.headerScale));
@@ -154,11 +139,13 @@ namespace gts::tools
             stackDesc.axis   = UiLayoutAxis::Vertical;
             stackDesc.gap    = desc.rowGap;
             rowStack.build(context, parent, stackDesc);
+            UiLayoutSpec rowLayout;
+            rowLayout.constraints.preferredHeight = desc.rowHeight;
             for (ToolSelectableRow& row : rows)
-                row.build(context, rowStack.root(), font, toolStackItem(desc.rowHeight), desc.rowTextScale);
+                row.build(context, rowStack.root(), font, rowLayout, desc.rowTextScale);
 
             if (showPager)
-                pager.build(context, parent, font, desc.previousLayout, desc.nextLayout);
+                pager.build(context, rowStack.root(), font, rowLayout);
         }
 
         void sync(gts::ui::UiWidgetContext&                 context,
@@ -169,7 +156,6 @@ namespace gts::tools
                   bool                                      hasNext     = false)
         {
             header.setVisible(context, visible);
-            headerPanel.setVisible(context, visible);
             rowStack.setVisible(context, visible);
             if (showCount)
             {
@@ -225,20 +211,18 @@ namespace gts::tools
         void destroy(gts::ui::UiWidgetContext& context)
         {
             header.destroy(context);
-            headerPanel.destroy(context);
             if (showCount)
                 count.destroy(context);
             for (ToolSelectableRow& row : rows)
                 row.destroy(context);
-            rowStack.destroy(context);
             if (showPager)
                 pager.destroy(context);
+            rowStack.destroy(context);
         }
 
         private:
         bool                                    showCount = false;
         bool                                    showPager = false;
-        gts::ui::UiPanelWidget                  headerPanel;
         gts::ui::UiLabelWidget                  header;
         gts::ui::UiLabelWidget                  count;
         gts::ui::UiStackWidget                  rowStack;
@@ -348,12 +332,12 @@ namespace gts::tools
                    UiHandle                                              parent,
                    BitmapFont*                                           font,
                    const std::array<ToolToolbarButtonSlot, ButtonCount>& slots,
-                   float                                                 textScale = ToolTheme::buttonTextScale)
+                   float                                                 fontSizePixels = ToolTheme::buttonTextScale)
         {
             for (size_t i = 0; i < buttons.size(); ++i)
             {
                 buttons[i].build(
-                    context, parent, toolButton(font, slots[i].text, slots[i].layout, textScale, slots[i].align));
+                    context, parent, toolButton(font, slots[i].text, slots[i].layout, fontSizePixels, slots[i].align));
             }
         }
 

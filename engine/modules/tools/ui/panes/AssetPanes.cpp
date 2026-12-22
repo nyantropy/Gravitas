@@ -20,15 +20,7 @@ namespace gts::tools
 
         ToolListSectionDesc desc;
         desc.title          = "Assets";
-        desc.headerLayout   = toolui::rect(0.050f, 0.030f, 0.430f, 0.040f);
-        desc.countLayout    = toolui::rect(0.500f, 0.032f, 0.450f, 0.034f);
-        desc.stackLayout    = toolui::rect(0.050f, 0.092f, 0.900f, 0.500f);
-        desc.previousLayout = toolui::rect(0.050f, 0.620f, 0.430f, 0.050f);
-        desc.nextLayout     = toolui::rect(0.520f, 0.620f, 0.430f, 0.050f);
-        desc.rowHeight      = 0.043f;
-        desc.rowGap         = 0.006f;
-        desc.headerScale    = ToolTheme::headerTextScale;
-        desc.rowTextScale   = ToolTheme::bodyTextScale;
+        desc.rowHeight      = {UiLayoutUnit::Pixels, 40.0f};
         desc.showCount      = true;
         desc.showPager      = true;
         assets.build(context, content(), font, desc);

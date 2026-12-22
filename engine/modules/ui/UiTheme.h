@@ -37,6 +37,7 @@ struct UiTypography
     float       lineHeight       = 1.0f;
     float       letterSpacing    = 0.0f;
     float       paragraphSpacing = 0.0f;
+    float       fontSizePixels   = 0.0f;
 
     bool operator==(const UiTypography&) const = default;
 };

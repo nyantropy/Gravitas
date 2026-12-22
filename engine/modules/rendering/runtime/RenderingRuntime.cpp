@@ -127,7 +127,7 @@ namespace gts::rendering
             frame.scrollY                   = static_cast<float>(input->scrollY());
         }
 
-        uiSystem->dispatchInput(frame, frameId);
+        uiSystem->dispatchInput(frame, frameId, windowPixelWidth, windowPixelHeight);
     }
 
 } // namespace gts::rendering

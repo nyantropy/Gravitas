@@ -6,27 +6,13 @@ namespace gts::tools
 {
     struct EditorTypography
     {
-        const char* fontAsset = "resources/fonts/editor_sans.font.json";
+        const char* fontAsset = "fonts/open_sans_ui.font.json";
 
-        int regularWeight = 400;
-        int mediumWeight  = 500;
-        int boldWeight    = 700;
-
-        float applicationTitleScale = 0.0118f;
-        float panelTitleScale       = 0.0108f;
-        float sectionHeaderScale    = 0.0098f;
-        float bodyScale             = 0.0092f;
-        float labelScale            = 0.0088f;
-        float valueScale            = 0.0088f;
-        float metadataScale         = 0.0084f;
-        float statusScale           = 0.0082f;
-        float diagnosticScale       = 0.0082f;
-        float buttonScale           = 0.0086f;
-        float iconScale             = 0.0090f;
-
-        float titleScale  = applicationTitleScale;
-        float headerScale = panelTitleScale;
-        float smallScale  = metadataScale;
+        float applicationTitlePixels = 16.0f;
+        float panelTitlePixels       = 16.0f;
+        float bodyPixels             = 16.0f;
+        float metadataPixels         = 14.0f;
+        float buttonPixels           = 16.0f;
     };
 
     struct EditorSpacing

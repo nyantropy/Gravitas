@@ -30,7 +30,8 @@ namespace GlyphLayoutEngine
                                     UiTextWrapMode     wrapMode      = UiTextWrapMode::None,
                                     int                maxLines      = 0,
                                     float              lineHeight    = 1.0f,
-                                    float              letterSpacing = 0.0f);
+                                    float              letterSpacing = 0.0f,
+                                    float              verticalScale = 0.0f);
 
     void appendUiTextInRect(UiCommandBuffer&   buffer,
                             const BitmapFont&  font,
@@ -44,7 +45,8 @@ namespace GlyphLayoutEngine
                             UiVerticalAlign    verticalAlign   = UiVerticalAlign::Top,
                             int                maxLines        = 0,
                             float              lineHeight      = 1.0f,
-                            float              letterSpacing   = 0.0f);
+                            float              letterSpacing   = 0.0f,
+                            float              verticalScale   = 0.0f);
 
     void buildWorldTextGeometry(const WorldTextComponent&     text,
                                 const BitmapFont&             font,

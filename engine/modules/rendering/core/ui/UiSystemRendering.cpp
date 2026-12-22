@@ -1,6 +1,7 @@
 #include "UiSystem.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <utility>
@@ -32,30 +33,81 @@ bool UiSystem::measureText(UiSurfaceId surfaceId, UiHandle handle, UiTextMeasure
     if (node == nullptr || node->type != UiNodeType::Text)
         return false;
 
-    const auto fontIt = record->textBindings.find(handle);
-    if (fontIt == record->textBindings.end() || fontIt->second == nullptr)
+    const auto data = document.resolveTextData(*node, &record->surface.theme());
+    return measureBoundText(*record, handle, data, node->computedLayout.bounds.width, outMeasurement);
+}
+
+bool UiSystem::measureBoundText(const SurfaceRecord& record,
+                                UiHandle             handle,
+                                const UiTextData&    data,
+                                float                maxWidth,
+                                UiTextMeasurement&   measurement)
+{
+    const auto font = record.textBindings.find(handle);
+    if (font == record.textBindings.end() || !font->second)
         return false;
 
-    UiTextData      data = std::get<UiTextData>(node->payload);
-    UiComputedStyle computedStyle;
-    if (record->surface.theme().resolveNodeStyle(node->style, node->state, computedStyle) &&
-        computedStyle.hasTypography)
-    {
-        if (!computedStyle.typography.fontAsset.empty())
-            data.fontAsset = computedStyle.typography.fontAsset;
-        data.scale = computedStyle.typography.scale;
-    }
-
-    const float maxWidth = data.wrapMode == UiTextWrapMode::Word ? node->computedLayout.bounds.width : 0.0f;
-    outMeasurement       = GlyphLayoutEngine::measureUiText(*fontIt->second,
-                                                            data.text,
-                                                            data.scale,
-                                                            maxWidth,
-                                                            data.wrapMode,
-                                                            data.maxLines,
-                                                            data.lineHeight,
-                                                            data.letterSpacing);
+    const UiVec2 scale = record.surface.document().textScale(data);
+    measurement        = GlyphLayoutEngine::measureUiText(*font->second,
+                                                          data.text,
+                                                          scale.x,
+                                                          maxWidth,
+                                                          data.wrapMode,
+                                                          data.maxLines,
+                                                          data.lineHeight,
+                                                          data.letterSpacing,
+                                                          scale.y);
     return true;
+}
+
+void UiSystem::updateSurfaceLayout(SurfaceRecord& record, int viewportWidth, int viewportHeight)
+{
+    UiSurface&  surface  = record.surface;
+    UiDocument& document = surface.document();
+    if (viewportWidth > 0 && viewportHeight > 0)
+    {
+        const UiRect& rect = surface.rect();
+        record.pixelWidth  = std::max(1, static_cast<int>(std::lround(viewportWidth * rect.width)));
+        record.pixelHeight = std::max(1, static_cast<int>(std::lround(viewportHeight * rect.height)));
+    }
+    document.setViewportSize(1.0f, 1.0f);
+    document.setSurfacePixelSize(record.pixelWidth, record.pixelHeight);
+    if (!hasFlag(document.getDirtyFlags(), UiDirtyFlags::Layout))
+        return;
+
+    const auto start = std::chrono::steady_clock::now();
+    bool wrapToBounds = false;
+    bool needsWrap = false;
+
+    const UiDocument::UiTextMeasureCallback measure =
+        [&](UiHandle handle, const UiTextData& data, UiTextMeasurement& measurement)
+    {
+        float width = 0.0f;
+        if (data.wrapMode == UiTextWrapMode::Word && data.maxLines != 1)
+        {
+            const UiNode& node       = *document.findNode(handle);
+            const auto    heightUnit = node.layout.constraints.preferredHeight.unit;
+            if (heightUnit == UiLayoutUnit::Content ||
+                (heightUnit == UiLayoutUnit::Auto && node.layout.heightMode == UiSizeMode::Fixed &&
+                 node.layout.fixedHeight == 0.0f))
+            {
+                needsWrap = true;
+                if (wrapToBounds)
+                    width = node.computedLayout.bounds.width;
+            }
+        }
+        return measureBoundText(record, handle, data, width, measurement);
+    };
+
+    document.updateLayout(1.0f, 1.0f, measure, &surface.theme());
+    if (needsWrap)
+    {
+        // Content height depends on the width assigned by the parent during arrangement.
+        wrapToBounds = true;
+        document.updateLayout(1.0f, 1.0f, measure, &surface.theme());
+    }
+    record.pendingLayoutMs +=
+        std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count();
 }
 
 UiCommandBuffer UiSystem::extractCommands(int viewportWidth, int viewportHeight)
@@ -108,40 +160,10 @@ const UiCommandBuffer& UiSystem::extractSurfaceCommandsRef(UiSurfaceId surfaceId
         return emptyCommandBuffer;
     }
 
-    document.setViewportSize(1.0f, 1.0f);
-
     record->lastMetrics           = {};
     record->lastMetrics.nodeCount = static_cast<uint32_t>(document.getNodeCount());
-
-    if (hasFlag(document.getDirtyFlags(), UiDirtyFlags::Layout))
-    {
-        UiDocument::UiTextMeasureCallback textMeasure =
-            [&record, &document](UiHandle handle, const UiTextData& data, UiTextMeasurement& outMeasurement)
-        {
-            const UiNode* node = document.findNode(handle);
-            if (node == nullptr || node->type != UiNodeType::Text)
-                return false;
-
-            const auto fontIt = record->textBindings.find(handle);
-            if (fontIt == record->textBindings.end() || fontIt->second == nullptr)
-                return false;
-
-            outMeasurement = GlyphLayoutEngine::measureUiText(*fontIt->second,
-                                                              data.text,
-                                                              data.scale,
-                                                              0.0f,
-                                                              data.wrapMode,
-                                                              data.maxLines,
-                                                              data.lineHeight,
-                                                              data.letterSpacing);
-            return true;
-        };
-
-        const auto start = std::chrono::steady_clock::now();
-        document.updateLayout(1.0f, 1.0f, textMeasure, &surface.theme());
-        const auto end               = std::chrono::steady_clock::now();
-        record->lastMetrics.layoutMs = std::chrono::duration<float, std::milli>(end - start).count();
-    }
+    updateSurfaceLayout(*record, viewportWidth, viewportHeight);
+    record->lastMetrics.layoutMs = std::exchange(record->pendingLayoutMs, 0.0f);
 
     if (hasFlag(document.getDirtyFlags(), UiDirtyFlags::Visual))
     {
@@ -155,8 +177,7 @@ const UiCommandBuffer& UiSystem::extractSurfaceCommandsRef(UiSurfaceId surfaceId
 
     const uint64_t documentRevision = document.getVisualRevision();
     if (record->commandCacheValid && record->cachedDocumentRevision == documentRevision &&
-        record->cachedTextBindingRevision == record->textBindingRevision &&
-        record->cachedViewportWidth == viewportWidth && record->cachedViewportHeight == viewportHeight)
+        record->cachedTextBindingRevision == record->textBindingRevision)
     {
         record->lastMetrics.commandCacheHit = 1;
         record->lastMetrics.commandCount    = static_cast<uint32_t>(record->commandCache.commands.size());
@@ -166,8 +187,12 @@ const UiCommandBuffer& UiSystem::extractSurfaceCommandsRef(UiSurfaceId surfaceId
     }
 
     const auto commandStart = std::chrono::steady_clock::now();
-    gts::ui::detail::buildUiCommandBuffer(
-        record->commandCache, document.getVisualList(), resources, record->textBindings, viewportWidth, viewportHeight);
+    gts::ui::detail::buildUiCommandBuffer(record->commandCache,
+                                          document.getVisualList(),
+                                          resources,
+                                          record->textBindings,
+                                          record->pixelWidth,
+                                          record->pixelHeight);
     const auto commandEnd              = std::chrono::steady_clock::now();
     record->lastMetrics.commandBuildMs = std::chrono::duration<float, std::milli>(commandEnd - commandStart).count();
     record->lastMetrics.commandCount   = static_cast<uint32_t>(record->commandCache.commands.size());
@@ -177,8 +202,6 @@ const UiCommandBuffer& UiSystem::extractSurfaceCommandsRef(UiSurfaceId surfaceId
     record->commandCacheValid         = true;
     record->cachedDocumentRevision    = documentRevision;
     record->cachedTextBindingRevision = record->textBindingRevision;
-    record->cachedViewportWidth       = viewportWidth;
-    record->cachedViewportHeight      = viewportHeight;
 
     return record->commandCache;
 }

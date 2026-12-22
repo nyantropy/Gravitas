@@ -61,6 +61,7 @@ struct UiTextData
     int               maxLines        = 0;
     float             lineHeight      = 1.0f;
     float             letterSpacing   = 0.0f;
+    float             fontSizePixels  = 0.0f;
 
     bool operator==(const UiTextData&) const = default;
 };

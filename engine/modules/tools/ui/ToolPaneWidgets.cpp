@@ -20,7 +20,7 @@ namespace gts::tools
                                    const std::string&  text,
                                    const UiLayoutSpec& layout,
                                    UiColor             color,
-                                   float               scale,
+                                   float               fontSizePixels,
                                    UiHorizontalAlign   align,
                                    int                 maxLines)
     {
@@ -30,7 +30,7 @@ namespace gts::tools
         desc.font   = font;
         desc.styleClass.clear();
         desc.color           = color;
-        desc.scale           = scale;
+        desc.fontSizePixels  = fontSizePixels;
         desc.lineHeight      = 1.08f;
         desc.letterSpacing   = 0.0f;
         desc.horizontalAlign = align;
@@ -40,8 +40,11 @@ namespace gts::tools
         return desc;
     }
 
-    gts::ui::UiButtonDesc toolButton(
-        BitmapFont* font, const std::string& text, const UiLayoutSpec& layout, float scale, UiHorizontalAlign align)
+    gts::ui::UiButtonDesc toolButton(BitmapFont*         font,
+                                     const std::string&  text,
+                                     const UiLayoutSpec& layout,
+                                     float               fontSizePixels,
+                                     UiHorizontalAlign   align)
     {
         gts::ui::UiButtonDesc desc;
         desc.layout = layout;
@@ -50,7 +53,7 @@ namespace gts::tools
         desc.styleClass.clear();
         desc.labelStyleClass.clear();
         desc.textColor       = ToolTheme::text;
-        desc.textScale       = scale;
+        desc.fontSizePixels  = fontSizePixels;
         desc.lineHeight      = 1.06f;
         desc.letterSpacing   = 0.0f;
         desc.horizontalAlign = align;
@@ -115,9 +118,11 @@ namespace gts::tools
                                   UiHandle                  parent,
                                   BitmapFont*               font,
                                   const UiLayoutSpec&       layout,
-                                  float                     textScale)
+                                  float                     fontSizePixels)
     {
-        row.build(context, parent, toolButton(font, "--", layout, textScale, UiHorizontalAlign::Left));
+        auto desc        = toolButton(font, "--", layout, fontSizePixels, UiHorizontalAlign::Left);
+        desc.labelLayout = toolui::rect(0.03f, 0.0f, 0.94f, 1.0f);
+        row.build(context, parent, desc);
     }
 
     void ToolSelectableRow::sync(gts::ui::UiWidgetContext& context, const ToolSelectableRowData& data)
@@ -205,19 +210,24 @@ namespace gts::tools
         row.destroy(context);
     }
 
-    void ToolPager::build(gts::ui::UiWidgetContext& context,
-                          UiHandle                  parent,
-                          BitmapFont*               font,
-                          const UiLayoutSpec&       previousLayout,
-                          const UiLayoutSpec&       nextLayout,
-                          float                     textScale)
+    void
+    ToolPager::build(gts::ui::UiWidgetContext& context, UiHandle parent, BitmapFont* font, const UiLayoutSpec& layout)
     {
-        previous.build(context, parent, toolButton(font, "Prev", previousLayout, textScale));
-        next.build(context, parent, toolButton(font, "Next", nextLayout, textScale));
+        gts::ui::UiStackDesc desc;
+        desc.layout = layout;
+        desc.axis   = UiLayoutAxis::Horizontal;
+        desc.gap    = DefaultEditorTheme.spacing.widgetGap;
+        row.build(context, parent, desc);
+
+        UiLayoutSpec buttonLayout;
+        buttonLayout.constraints.grow = 1.0f;
+        previous.build(context, row.root(), toolButton(font, "Prev", buttonLayout, ToolTheme::buttonTextScale));
+        next.build(context, row.root(), toolButton(font, "Next", buttonLayout, ToolTheme::buttonTextScale));
     }
 
     void ToolPager::sync(gts::ui::UiWidgetContext& context, bool visible, bool hasPrevious, bool hasNext)
     {
+        row.setVisible(context, visible);
         syncToolButton(context, previous, visible, "Prev", hasPrevious, false);
         syncToolButton(context, next, visible, "Next", hasNext, false);
     }
@@ -242,5 +252,6 @@ namespace gts::tools
     {
         previous.destroy(context);
         next.destroy(context);
+        row.destroy(context);
     }
 } // namespace gts::tools

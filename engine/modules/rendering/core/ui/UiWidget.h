@@ -77,6 +77,7 @@ namespace gts::ui
         UiVerticalAlign           verticalAlign   = UiVerticalAlign::Top;
         int                       maxLines        = 0;
         bool                      visible         = true;
+        float                     fontSizePixels  = 0.0f;
     };
 
     class UiLabelWidget : public UiWidget
@@ -167,6 +168,7 @@ namespace gts::ui
         std::optional<UiStyleTransitionDesc> stateAnimation;
         std::function<void()>                onPressed;
         UiHandle                             tooltip = UI_INVALID_HANDLE;
+        float                                fontSizePixels = 0.0f;
     };
 
     class UiButtonWidget : public UiWidget

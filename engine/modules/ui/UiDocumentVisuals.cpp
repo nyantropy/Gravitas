@@ -94,6 +94,8 @@ UiTextData UiDocument::resolveTextData(const UiNode& node, const UiTheme* theme)
         if (!style.typography.fontAsset.empty())
             data.fontAsset = style.typography.fontAsset;
         data.scale         = style.typography.scale;
+        if (style.typography.fontSizePixels > 0.0f)
+            data.fontSizePixels = style.typography.fontSizePixels;
         data.lineHeight    = style.typography.lineHeight;
         data.letterSpacing = style.typography.letterSpacing;
     }
@@ -318,19 +320,21 @@ void UiDocument::rebuildVisualRecursive(UiHandle       handle,
     case UiNodeType::Text:
     {
         const UiTextData data = resolveTextData(node, theme);
+        const UiVec2     scale = textScale(data);
         visualList.primitives.push_back(UiTextPrimitive{node.handle,
                                                         node.computedLayout.bounds,
                                                         effectiveClip,
                                                         data.text,
                                                         data.fontAsset,
                                                         data.color,
-                                                        data.scale,
+                                                        scale.x,
                                                         data.wrapMode,
                                                         data.horizontalAlign,
                                                         data.verticalAlign,
                                                         data.maxLines,
                                                         data.lineHeight,
-                                                        data.letterSpacing});
+                                                        data.letterSpacing,
+                                                        scale.y});
         break;
     }
 

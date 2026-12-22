@@ -620,7 +620,8 @@ void gts::ui::detail::buildUiCommandBuffer(UiCommandBuffer&                     
                                                           value.verticalAlign,
                                                           value.maxLines,
                                                           value.lineHeight,
-                                                          value.letterSpacing);
+                                                          value.letterSpacing,
+                                                          value.verticalScale);
                 }
                 else if constexpr (std::is_same_v<T, UiLinePrimitive>)
                 {

@@ -54,15 +54,17 @@ const UiDispatchResult& UiInputDispatcher::dispatch(UiDocument&         document
         return lastDispatch;
     }
 
+    // Direct dispatcher users may have no font bindings. UiSystem has already
+    // measured its surface here. Leave any later focus changes dirty for it.
+    document.setViewportSize(1.0f, 1.0f);
+    if (hasFlag(document.getDirtyFlags(), UiDirtyFlags::Layout))
+        document.updateLayout(1.0f, 1.0f);
+
     modalManager.pruneInvalidModals(document, focusManager);
     focusManager.pruneInvalidHandles(document);
     navigationGraph.pruneInvalidNodes(document);
     dragDropManager.pruneInvalidNodes(document, focusManager);
     const UiDispatchResult previousDispatch = lastDispatch;
-
-    document.setViewportSize(1.0f, 1.0f);
-    if (hasFlag(document.getDirtyFlags(), UiDirtyFlags::Layout))
-        document.updateLayout(1.0f, 1.0f);
 
     bool      dismissedByCancel = false;
     UiModalId cancelTarget      = UI_INVALID_MODAL;

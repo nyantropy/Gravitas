@@ -52,6 +52,9 @@ class UiDocument
     void markAllDirty(UiDirtyFlags flags);
 
     void setViewportSize(float viewportWidth, float viewportHeight);
+    void       setSurfacePixelSize(int width, int height);
+    UiTextData resolveTextData(const UiNode& node, const UiTheme* theme) const;
+    UiVec2     textScale(const UiTextData& data) const;
     void updateLayout(float viewportWidth, float viewportHeight);
     void updateLayout(float                        viewportWidth,
                       float                        viewportHeight,
@@ -85,7 +88,6 @@ class UiDocument
                                            const UiVec2& surfaceSize);
     void            arrangeCanvasChildren(UiHandle handle, const UiVec2& surfaceSize, bool forceClip);
     UiRect          resolveCanvasChildRect(const UiNode& child, const UiRect& parentRect) const;
-    UiTextData      resolveTextData(const UiNode& node, const UiTheme* theme) const;
     UiColor         resolveFillColor(const UiNode& node, const UiTheme* theme, UiColor fallback) const;
     UiPanelSkin     resolvePanelSkinForNode(const UiNode& node, const UiTheme* theme, UiPanelSkin fallback) const;
     UiComputedStyle resolveComputedStyle(const UiNode& node, const UiTheme* theme) const;
@@ -103,4 +105,5 @@ class UiDocument
     UiVisualList                           visualList;
     float                                  viewportWidth  = 0.0f;
     float                                  viewportHeight = 0.0f;
+    UiVec2                                 unitsPerPixel  = {1.0f, 1.0f};
 };

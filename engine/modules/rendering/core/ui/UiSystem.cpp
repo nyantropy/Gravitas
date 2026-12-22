@@ -552,6 +552,7 @@ bool UiSystem::setTextFont(UiSurfaceId surfaceId, UiHandle handle, BitmapFont* f
         return true;
 
     record->textBindings[handle] = font;
+    record->surface.document().markDirty(handle, UiDirtyFlags::Layout | UiDirtyFlags::Visual);
     ++record->textBindingRevision;
     record->commandCacheValid = false;
     commandCache.clear();

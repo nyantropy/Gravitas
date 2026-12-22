@@ -32,66 +32,49 @@ namespace
         return length.unit != UiLayoutUnit::Auto && length.unit != UiLayoutUnit::Content;
     }
 
-    float resolveLayoutLength(const UiLayoutLength& length,
-                              float                 parentAxis,
-                              float                 surfaceWidth,
-                              float                 surfaceHeight,
-                              float                 contentAxis,
-                              float                 emSize)
+    struct LayoutAxis
     {
-        switch (length.unit)
+        UiVec2 surface;
+        float  parent;
+        float  content;
+        float  em;
+        float  pixel;
+
+        float resolve(const UiLayoutLength& length) const
         {
-        case UiLayoutUnit::Auto:
+            switch (length.unit)
+            {
+            case UiLayoutUnit::Auto:
+                return 0.0f;
+            case UiLayoutUnit::Normalized:
+                return length.value;
+            case UiLayoutUnit::Percent:
+            case UiLayoutUnit::ParentWidth:
+            case UiLayoutUnit::ParentHeight:
+                return parent * length.value;
+            case UiLayoutUnit::SurfaceWidth:
+                return surface.x * length.value;
+            case UiLayoutUnit::SurfaceHeight:
+                return surface.y * length.value;
+            case UiLayoutUnit::Content:
+                return content;
+            case UiLayoutUnit::Em:
+                return em * length.value;
+            case UiLayoutUnit::Pixels:
+                return pixel * length.value;
+            }
             return 0.0f;
-
-        case UiLayoutUnit::Normalized:
-            return length.value;
-
-        case UiLayoutUnit::Percent:
-        case UiLayoutUnit::ParentWidth:
-        case UiLayoutUnit::ParentHeight:
-            return parentAxis * length.value;
-
-        case UiLayoutUnit::SurfaceWidth:
-            return surfaceWidth * length.value;
-
-        case UiLayoutUnit::SurfaceHeight:
-            return surfaceHeight * length.value;
-
-        case UiLayoutUnit::Content:
-            return contentAxis;
-
-        case UiLayoutUnit::Em:
-            return emSize * length.value;
-
-        case UiLayoutUnit::Pixels:
-            return surfaceWidth > 1.0f ? length.value / surfaceWidth : length.value;
         }
 
-        return 0.0f;
-    }
-
-    float constrainLayoutAxis(float                 value,
-                              const UiLayoutLength& minLength,
-                              const UiLayoutLength& maxLength,
-                              float                 parentAxis,
-                              const UiVec2&         surfaceSize,
-                              float                 contentAxis,
-                              float                 emSize)
-    {
-        float result = std::max(0.0f, value);
-        if (minLength.unit != UiLayoutUnit::Auto)
+        float constrain(float value, const UiLayoutLength& minimum, const UiLayoutLength& maximum) const
         {
-            result = std::max(
-                result, resolveLayoutLength(minLength, parentAxis, surfaceSize.x, surfaceSize.y, contentAxis, emSize));
+            if (minimum.unit != UiLayoutUnit::Auto)
+                value = std::max(value, resolve(minimum));
+            if (maximum.unit != UiLayoutUnit::Auto)
+                value = std::min(value, resolve(maximum));
+            return std::max(0.0f, value);
         }
-        if (maxLength.unit != UiLayoutUnit::Auto)
-        {
-            result = std::min(
-                result, resolveLayoutLength(maxLength, parentAxis, surfaceSize.x, surfaceSize.y, contentAxis, emSize));
-        }
-        return std::max(0.0f, result);
-    }
+    };
 
     float layoutAlignmentOffset(UiLayoutAlignment alignment, float available, float size)
     {
@@ -112,6 +95,23 @@ namespace
     }
 
 } // namespace
+
+void UiDocument::setSurfacePixelSize(int width, int height)
+{
+    const UiVec2 pixel = {1.0f / std::max(1, width), 1.0f / std::max(1, height)};
+    if (unitsPerPixel == pixel)
+        return;
+
+    unitsPerPixel = pixel;
+    markDirty(rootHandle, UiDirtyFlags::Layout | UiDirtyFlags::Visual);
+}
+
+UiVec2 UiDocument::textScale(const UiTextData& data) const
+{
+    if (data.fontSizePixels > 0.0f)
+        return {data.fontSizePixels * unitsPerPixel.x, data.fontSizePixels * unitsPerPixel.y};
+    return {data.scale, data.scale};
+}
 
 void UiDocument::setViewportSize(float inViewportWidth, float inViewportHeight)
 {
@@ -173,9 +173,9 @@ UiVec2 UiDocument::measureLayoutRecursive(UiHandle                     handle,
             contentSize = nonnegativeSize(measurement.width, measurement.height);
         else
         {
-            const float scale      = std::max(0.0f, textData.scale);
-            const float width      = static_cast<float>(textData.text.size()) * scale * 0.55f;
-            const float lineHeight = scale * 1.25f * std::max(0.1f, textData.lineHeight);
+            const UiVec2 scale      = textScale(textData);
+            const float  width      = static_cast<float>(textData.text.size()) * scale.x * 0.55f;
+            const float  lineHeight = scale.y * 1.25f * std::max(0.1f, textData.lineHeight);
             const float height =
                 lineHeight * static_cast<float>(std::max(1, textData.maxLines == 0 ? 1 : textData.maxLines));
             contentSize = nonnegativeSize(width, height);
@@ -272,17 +272,17 @@ UiVec2 UiDocument::measureLayoutRecursive(UiHandle                     handle,
     contentSize.x = std::max(contentSize.x, childContentSize.x + node.layout.padding.left + node.layout.padding.right);
     contentSize.y = std::max(contentSize.y, childContentSize.y + node.layout.padding.top + node.layout.padding.bottom);
 
-    const float emSize = node.type == UiNodeType::Text && std::holds_alternative<UiTextData>(node.payload)
-                             ? std::get<UiTextData>(node.payload).scale
-                             : 0.02f;
+    const auto*                text = std::get_if<UiTextData>(&node.payload);
+    const UiVec2               em   = text ? textScale(*text) : UiVec2{0.02f, 0.02f};
+    const LayoutAxis           horizontalAxis{surfaceSize, availableSize.x, contentSize.x, em.x, unitsPerPixel.x};
+    const LayoutAxis           verticalAxis{surfaceSize, availableSize.y, contentSize.y, em.y, unitsPerPixel.y};
     const UiLayoutConstraints& constraints = node.layout.constraints;
 
     float width  = contentSize.x;
     float height = contentSize.y;
     if (isExplicitLayoutLength(constraints.preferredWidth))
     {
-        width = resolveLayoutLength(
-            constraints.preferredWidth, availableSize.x, surfaceSize.x, surfaceSize.y, contentSize.x, emSize);
+        width = horizontalAxis.resolve(constraints.preferredWidth);
     }
     else if (constraints.preferredWidth.unit == UiLayoutUnit::Content)
     {
@@ -295,8 +295,7 @@ UiVec2 UiDocument::measureLayoutRecursive(UiHandle                     handle,
 
     if (isExplicitLayoutLength(constraints.preferredHeight))
     {
-        height = resolveLayoutLength(
-            constraints.preferredHeight, availableSize.y, surfaceSize.x, surfaceSize.y, contentSize.y, emSize);
+        height = verticalAxis.resolve(constraints.preferredHeight);
     }
     else if (constraints.preferredHeight.unit == UiLayoutUnit::Content)
     {
@@ -307,10 +306,8 @@ UiVec2 UiDocument::measureLayoutRecursive(UiHandle                     handle,
         height = node.layout.fixedHeight;
     }
 
-    width = constrainLayoutAxis(
-        width, constraints.minWidth, constraints.maxWidth, availableSize.x, surfaceSize, contentSize.x, emSize);
-    height = constrainLayoutAxis(
-        height, constraints.minHeight, constraints.maxHeight, availableSize.y, surfaceSize, contentSize.y, emSize);
+    width  = horizontalAxis.constrain(width, constraints.minWidth, constraints.maxWidth);
+    height = verticalAxis.constrain(height, constraints.minHeight, constraints.maxHeight);
 
     node.computedLayout.measuredSize = nonnegativeSize(width, height);
     return node.computedLayout.measuredSize;
@@ -326,21 +323,19 @@ void UiDocument::arrangeLayoutRecursive(UiHandle      handle,
 
     const UiRect               innerSlot   = insetRect(assignedRect, node.layout.margin);
     const UiLayoutConstraints& constraints = node.layout.constraints;
-    const float emSize = node.type == UiNodeType::Text && std::holds_alternative<UiTextData>(node.payload)
-                             ? std::get<UiTextData>(node.payload).scale
-                             : 0.02f;
+    const auto*                text        = std::get_if<UiTextData>(&node.payload);
+    const UiVec2               em          = text ? textScale(*text) : UiVec2{0.02f, 0.02f};
+    const LayoutAxis           horizontalAxis{
+        surfaceSize, innerSlot.width, node.computedLayout.measuredSize.x, em.x, unitsPerPixel.x};
+    const LayoutAxis verticalAxis{
+        surfaceSize, innerSlot.height, node.computedLayout.measuredSize.y, em.y, unitsPerPixel.y};
 
     float width  = innerSlot.width;
     float height = innerSlot.height;
 
     if (isExplicitLayoutLength(constraints.preferredWidth))
     {
-        width = resolveLayoutLength(constraints.preferredWidth,
-                                    innerSlot.width,
-                                    surfaceSize.x,
-                                    surfaceSize.y,
-                                    node.computedLayout.measuredSize.x,
-                                    emSize);
+        width = horizontalAxis.resolve(constraints.preferredWidth);
     }
     else if (constraints.preferredWidth.unit == UiLayoutUnit::Content)
     {
@@ -353,12 +348,7 @@ void UiDocument::arrangeLayoutRecursive(UiHandle      handle,
 
     if (isExplicitLayoutLength(constraints.preferredHeight))
     {
-        height = resolveLayoutLength(constraints.preferredHeight,
-                                     innerSlot.height,
-                                     surfaceSize.x,
-                                     surfaceSize.y,
-                                     node.computedLayout.measuredSize.y,
-                                     emSize);
+        height = verticalAxis.resolve(constraints.preferredHeight);
     }
     else if (constraints.preferredHeight.unit == UiLayoutUnit::Content)
     {
@@ -369,20 +359,8 @@ void UiDocument::arrangeLayoutRecursive(UiHandle      handle,
         height = std::min(height, node.computedLayout.measuredSize.y);
     }
 
-    width  = constrainLayoutAxis(width,
-                                 constraints.minWidth,
-                                 constraints.maxWidth,
-                                 innerSlot.width,
-                                 surfaceSize,
-                                 node.computedLayout.measuredSize.x,
-                                 emSize);
-    height = constrainLayoutAxis(height,
-                                 constraints.minHeight,
-                                 constraints.maxHeight,
-                                 innerSlot.height,
-                                 surfaceSize,
-                                 node.computedLayout.measuredSize.y,
-                                 emSize);
+    width  = horizontalAxis.constrain(width, constraints.minWidth, constraints.maxWidth);
+    height = verticalAxis.constrain(height, constraints.minHeight, constraints.maxHeight);
 
     const float aspect = constraints.aspectRatio;
     if (aspect > 0.0f && width > 0.0f && height > 0.0f)
@@ -625,10 +603,14 @@ UiRect UiDocument::resolveCanvasChildRect(const UiNode& child, const UiRect& par
         y = parentRect.y + child.layout.offsetMin.y;
     }
 
+    // Arrangement resolves explicit lengths against the slot. Using the measured
+    // length as that slot would apply parent-relative constraints twice.
     if (width <= 0.0f)
-        width = child.computedLayout.measuredSize.x;
+        width = isExplicitLayoutLength(child.layout.constraints.preferredWidth) ? parentRect.width
+                                                                                : child.computedLayout.measuredSize.x;
     if (height <= 0.0f)
-        height = child.computedLayout.measuredSize.y;
+        height = isExplicitLayoutLength(child.layout.constraints.preferredHeight) ? parentRect.height
+                                                                                  : child.computedLayout.measuredSize.y;
 
     return {x, y, width, height};
 }

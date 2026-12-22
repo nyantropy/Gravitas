@@ -16,7 +16,8 @@ UiInteractionResult UiSystem::getLastInteraction() const
     return lastDispatchResult.toInteractionResult();
 }
 
-const UiDispatchResult& UiSystem::dispatchInput(const UiInputFrame& input, uint64_t frameId)
+const UiDispatchResult&
+UiSystem::dispatchInput(const UiInputFrame& input, uint64_t frameId, int viewportWidth, int viewportHeight)
 {
     if (frameId != 0 && lastDispatchResult.dispatched && lastDispatchResult.frameId == frameId)
         return lastDispatchResult;
@@ -56,6 +57,7 @@ const UiDispatchResult& UiSystem::dispatchInput(const UiInputFrame& input, uint6
         return lastDispatchResult;
     }
 
+    updateSurfaceLayout(*record, viewportWidth, viewportHeight);
     UiSurface&              surface    = record->surface;
     const UiInputFrame      localInput = surface.toLocalInput(input);
     const UiDispatchResult& result     = surface.inputDispatcher().dispatch(surface.document(),

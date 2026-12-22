@@ -203,6 +203,7 @@ namespace GlyphLayoutEngine
                                      float              x,
                                      float              y,
                                      float              scale,
+                                     float              verticalScale,
                                      const UiRect&      clipRect,
                                      glm::vec4          color,
                                      float              letterSpacing)
@@ -229,9 +230,9 @@ namespace GlyphLayoutEngine
                 if (ch != ' ')
                 {
                     const float x0 = cursorX + g.bearing.x * scale;
-                    const float y0 = y - (g.bearing.y - g.size.y) * scale;
+                    const float y0 = y - (g.bearing.y - g.size.y) * verticalScale;
                     const float x1 = x0 + g.size.x * scale;
-                    const float y1 = y0 + g.size.y * scale;
+                    const float y1 = y0 + g.size.y * verticalScale;
                     appendUiGlyphClipped(buffer, font, g, x0, y0, x1, y1, clipRect, color);
                 }
 
@@ -248,14 +249,16 @@ namespace GlyphLayoutEngine
                                     UiTextWrapMode     wrapMode,
                                     int                maxLines,
                                     float              lineHeight,
-                                    float              letterSpacing)
+                                    float              letterSpacing,
+                                    float              verticalScale)
     {
         const std::vector<std::string> lines =
             layoutUiTextLines(font, text, scale, maxWidth, wrapMode, maxLines, letterSpacing);
 
         UiTextMeasurement measurement;
         measurement.lineCount = static_cast<int>(lines.size());
-        measurement.height    = static_cast<float>(measurement.lineCount) * resolvedLineHeight(font, scale, lineHeight);
+        measurement.height    = static_cast<float>(measurement.lineCount) *
+                                resolvedLineHeight(font, verticalScale > 0.0f ? verticalScale : scale, lineHeight);
 
         for (const std::string& line : lines)
             measurement.width = std::max(measurement.width, measureUiTextLine(font, line, scale, letterSpacing));
@@ -275,7 +278,8 @@ namespace GlyphLayoutEngine
                             UiVerticalAlign    verticalAlign,
                             int                maxLines,
                             float              lineHeight,
-                            float              letterSpacing)
+                            float              letterSpacing,
+                            float              verticalScale)
     {
         const bool   hasTextBox      = bounds.width > 0.0f && bounds.height > 0.0f;
         const UiRect effectiveBounds = hasTextBox ? bounds
@@ -297,7 +301,8 @@ namespace GlyphLayoutEngine
         if (lines.empty())
             return;
 
-        const float lineAdvance = resolvedLineHeight(font, scale, lineHeight);
+        const float scaleY      = verticalScale > 0.0f ? verticalScale : scale;
+        const float lineAdvance = resolvedLineHeight(font, scaleY, lineHeight);
         const float textHeight  = static_cast<float>(lines.size()) * lineAdvance;
         float       y           = effectiveBounds.y;
         if (hasTextBox)
@@ -334,7 +339,7 @@ namespace GlyphLayoutEngine
                 }
             }
 
-            appendUiTextLineClipped(buffer, font, line, x, y, scale, effectiveClip, color, letterSpacing);
+            appendUiTextLineClipped(buffer, font, line, x, y, scale, scaleY, effectiveClip, color, letterSpacing);
             y += lineAdvance;
         }
     }

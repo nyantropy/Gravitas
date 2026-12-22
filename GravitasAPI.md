@@ -1246,6 +1246,28 @@ capture, focus, navigation, modal routing and drag/drop mechanics. Raw nodes and
 coordinate layouts are lower-level bridges for specialized visuals/projection,
 not the default screen-authoring model.
 
+UI rectangles and pointer positions use normalized surface coordinates.
+Use `UiLayoutUnit::Pixels` in preferred, minimum and maximum lengths for
+fixed pixel dimensions. Horizontal and vertical lengths use the respective
+pixel dimensions of the surface, including surfaces covering only part of
+the window. For example, `layout.constraints.preferredHeight = {UiLayoutUnit::Pixels, 34.0f}`
+requests a 34-pixel row within its available space.
+
+Set `fontSizePixels` on `UiLabelDesc`, `UiButtonDesc`, `UiTextData` or
+`UiTypography` to size the font's grid cell height in output pixels. Actual
+ink height depends on the atlas. A positive theme value overrides a local
+pixel size. With neither set, text keeps its normalized scale. Line height
+and letter spacing still use font metrics. Bind the font before layout.
+`UiSystem::measureText` reports surface units and uses the arranged width
+for word wrapping. Changing the bound font invalidates layout.
+
+The runtime supplies window pixel dimensions for both input and rendering.
+Custom hosts can call `UiSystem::dispatchInput(input, frameId, width, height)`
+before the first draw and after resizing. Omitting dimensions reuses the
+last known size of the selected surface. For direct normalized document
+layout, call `UiDocument::setSurfacePixelSize(width, height)` with the surface
+dimensions before `updateLayout`. Pixel sizing does not apply OS display scaling.
+
 [UiGridGeometry](engine/modules/ui/UiGridGeometry.h) takes a snapshot of a
 resolved grid node. `cellAt(x, y)` takes surface-local pointer coordinates and
 returns a zero-based column and row, excluding gaps and clipped areas.
@@ -1808,6 +1830,11 @@ workspace and clears the previous scene's selection and camera guides. With debu
 enabled, **Show cameras** toggles markers and frustums for other cameras. Guides
 start off, hide near the viewer and reset when the tools close. Setting
 `debugDraw` to `false` hides the control. Gizmos remain independently configurable.
+
+The editor uses an [Open Sans SemiBold bitmap atlas](resources/fonts/open_sans_ui.font.json)
+with printable ASCII coverage. The [font license](resources/fonts/open_sans_ui.LICENSE.txt)
+ships alongside it. A project-provided `resources/fonts/editor_sans.font.json`
+still takes priority. Game and VN font selection remain independent.
 
 Preset loading checks inspection/read/close failures and preserves the previous
 output on failure. Paths resolve from the working directory first, then the project

@@ -55,6 +55,7 @@ struct UiTextPrimitive
     int               maxLines        = 0;
     float             lineHeight      = 1.0f;
     float             letterSpacing   = 0.0f;
+    float             verticalScale   = 0.0f;
 };
 
 struct UiLinePrimitive

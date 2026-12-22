@@ -66,8 +66,8 @@ namespace gts::tools
 
         if (!fontReady && gts::rendering::controllerContext(ctx).resources != nullptr)
         {
-            if (!tryLoadFont(ctx, DefaultEditorTheme.typography.fontAsset))
-                tryLoadFont(ctx, GraphicsConstants::ENGINE_RESOURCES + "/fonts/editor_sans.font.json");
+            if (!tryLoadFont(ctx, "resources/fonts/editor_sans.font.json"))
+                tryLoadFont(ctx, GraphicsConstants::ENGINE_RESOURCES + "/" + DefaultEditorTheme.typography.fontAsset);
         }
         if (!fontReady)
         {
