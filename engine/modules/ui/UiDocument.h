@@ -56,10 +56,11 @@ class UiDocument
     UiTextData resolveTextData(const UiNode& node, const UiTheme* theme) const;
     UiVec2     textScale(const UiTextData& data) const;
     void updateLayout(float viewportWidth, float viewportHeight);
-    void updateLayout(float                        viewportWidth,
-                      float                        viewportHeight,
-                      const UiTextMeasureCallback& textMeasure,
-                      const UiTheme*               theme = nullptr);
+    void       updateLayout(float                        viewportWidth,
+                            float                        viewportHeight,
+                            const UiTextMeasureCallback& textMeasure,
+                            const UiTheme*               theme          = nullptr,
+                            const UiTextMeasureCallback& measureWrapped = {});
     void rebuildVisualList(const UiTheme* theme = nullptr);
 
     const UiVisualList& getVisualList() const;
@@ -81,6 +82,7 @@ class UiDocument
                                            const UiVec2&                availableSize,
                                            const UiVec2&                surfaceSize,
                                            const UiTextMeasureCallback& textMeasure,
+                                           const UiTextMeasureCallback& measureWrapped,
                                            const UiTheme*               theme);
     void            arrangeLayoutRecursive(UiHandle      handle,
                                            const UiRect& assignedRect,
@@ -106,4 +108,5 @@ class UiDocument
     float                                  viewportWidth  = 0.0f;
     float                                  viewportHeight = 0.0f;
     UiVec2                                 unitsPerPixel  = {1.0f, 1.0f};
+    bool                                   needsWrap      = false;
 };

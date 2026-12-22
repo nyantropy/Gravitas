@@ -72,14 +72,6 @@ namespace gts::tools
             }
             break;
 
-            case ToolCommandType::ScenePagePrevious:
-                sceneOffset = sceneOffset < ScenePageSize ? 0 : sceneOffset - ScenePageSize;
-                break;
-
-            case ToolCommandType::ScenePageNext:
-                sceneOffset += ScenePageSize;
-                break;
-
             case ToolCommandType::OpenParticleEffect:
                 if (particleSession.open(command.value, state.status, true, false))
                 {

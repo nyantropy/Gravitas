@@ -116,8 +116,6 @@ namespace gts::tools
         bool                      cameraGuidesVisible   = false;
         std::string               status;
         std::vector<ToolSceneRow> scenes;
-        size_t                    sceneOffset = 0;
-        size_t                    sceneTotal  = 0;
 
         std::vector<ToolEffectRow> effects;
         size_t                     effectOffset = 0;

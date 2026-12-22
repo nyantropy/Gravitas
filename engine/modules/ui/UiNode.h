@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <string>
 #include <variant>
 #include <vector>
@@ -10,8 +11,22 @@
 #include "UiStyle.h"
 #include "UiTypes.h"
 
+struct UiVerticalScroll
+{
+    static constexpr float indicatorWidthPixels = 4.0f;
+
+    float    contentHeight  = 0.0f;
+    float    pendingPixels  = 0.0f;
+    UiHandle revealTarget   = UI_INVALID_HANDLE;
+    UiColor  indicatorColor = {0, 0, 0, 0};
+
+    bool operator==(const UiVerticalScroll&) const = default;
+};
+
 struct UiContainerData
 {
+    std::optional<UiVerticalScroll> verticalScroll;
+
     bool operator==(const UiContainerData&) const = default;
 };
 

@@ -398,4 +398,25 @@ void UiDocument::rebuildVisualRecursive(UiHandle       handle,
 
     for (UiHandle child : node.children)
         rebuildVisualRecursive(child, visible, effectiveClip, theme);
+
+    if (const auto* container = std::get_if<UiContainerData>(&node.payload); container && container->verticalScroll)
+    {
+        const auto&  scroll   = *container->verticalScroll;
+        const UiRect viewport = node.computedLayout.contentRect;
+        if (scroll.indicatorColor.a > 0.0f && scroll.contentHeight > viewport.height)
+        {
+            const float  ratio = viewport.height / scroll.contentHeight;
+            const float  width = UiVerticalScroll::indicatorWidthPixels * unitsPerPixel.x;
+            const UiRect thumb{viewport.x + viewport.width - width,
+                               viewport.y - node.layout.contentOffset.y * ratio,
+                               width,
+                               viewport.height * ratio};
+            visualList.primitives.push_back(UiRectPrimitive{handle,
+                                                            thumb,
+                                                            effectiveClip,
+                                                            scroll.indicatorColor,
+                                                            UiVerticalScroll::indicatorWidthPixels * 0.5f,
+                                                            true});
+        }
+    }
 }

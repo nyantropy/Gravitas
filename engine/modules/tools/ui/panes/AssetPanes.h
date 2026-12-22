@@ -31,9 +31,7 @@ namespace gts::tools
         void destroy(gts::ui::UiWidgetContext& context) override;
 
         private:
-        static constexpr size_t MaxRows = 10;
-
-        ToolListSection<MaxRows> assets;
+        ToolListSection assets;
     };
 
     class AssetPreviewPane final : public ToolPaneBase

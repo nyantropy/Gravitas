@@ -1,4 +1,5 @@
 #include "WorldPanes.h"
+#include <string>
 #include <utility>
 #include <vector>
 #include "ToolPaneBase.h"
@@ -20,7 +21,7 @@ namespace gts::tools
         ToolListSectionDesc desc;
         desc.title          = "Scenes";
         desc.showCount      = true;
-        desc.showPager      = true;
+        desc.wheelStepPixels = desc.rowHeight.value + DefaultEditorTheme.spacing.rowGapPixels;
         scenes.build(context, content(), font, desc);
     }
 
@@ -30,24 +31,19 @@ namespace gts::tools
                                   bool                      visible)
     {
         updateRoot(context, layout, visible);
+        if (!visible)
+            return;
+
         std::vector<ToolSelectableRowData> rows;
         rows.reserve(view.scenes.size());
         for (const ToolSceneRow& scene : view.scenes)
         {
             ToolSelectableRowData row;
             row.primary  = scene.label;
-            row.enabled  = !scene.active;
             row.selected = scene.active;
             rows.push_back(std::move(row));
         }
-        const bool hasPrevious = visible && view.sceneOffset > 0;
-        const bool hasNext     = visible && view.sceneOffset + view.scenes.size() < view.sceneTotal;
-        scenes.sync(context,
-                    visible,
-                    rows,
-                    pageText(view.sceneOffset, view.scenes.size(), view.sceneTotal),
-                    hasPrevious,
-                    hasNext);
+        scenes.sync(context, visible, rows, std::to_string(rows.size()));
     }
 
     void SceneBrowserPane::onEvent(gts::ui::UiWidgetContext& context,
@@ -57,13 +53,8 @@ namespace gts::tools
     {
         scenes.onEvent(context, event);
 
-        if (scenes.consumePreviousPressed())
-            commands.push({ToolCommandType::ScenePagePrevious});
-        if (scenes.consumeNextPressed())
-            commands.push({ToolCommandType::ScenePageNext});
-
         size_t rowIndex = 0;
-        if (scenes.consumeRowPressed(rowIndex) && rowIndex < view.scenes.size())
+        if (scenes.consumeRowPressed(rowIndex) && rowIndex < view.scenes.size() && !view.scenes[rowIndex].active)
         {
             ToolCommand command;
             command.type  = ToolCommandType::LoadScene;

@@ -290,6 +290,8 @@ namespace gts::ui
         UiLayoutSpec layout;
         UiVec2       contentOffset;
         bool         visible = true;
+        float        wheelStepPixels = 0.0f;
+        UiColor      indicatorColor  = {0, 0, 0, 0};
     };
 
     class UiScrollViewWidget : public UiWidget
@@ -300,6 +302,12 @@ namespace gts::ui
         void setVisible(UiWidgetContext& context, bool visible);
 
         void setContentOffset(UiWidgetContext& context, UiVec2 offset);
+
+        void reveal(UiWidgetContext& context, UiHandle descendant);
+        void onEvent(UiWidgetContext& context, UiEvent& event) override;
+
+        private:
+        float wheelStepPixels = 0.0f;
     };
 
     struct UiProgressBarDesc

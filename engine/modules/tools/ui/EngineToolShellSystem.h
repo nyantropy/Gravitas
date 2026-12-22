@@ -44,7 +44,6 @@ namespace gts::tools
         std::string applyStartupOptions(const ToolStartupOptions& options);
 
         private:
-        static constexpr size_t ScenePageSize   = 10;
         static constexpr size_t EffectPageSize  = 6;
         static constexpr size_t AssetPageSize   = 10;
         static constexpr size_t EmitterPageSize = 5;
@@ -65,7 +64,6 @@ namespace gts::tools
         ToolWorkspace   activeWorkspace;
 
         std::vector<std::string> effectPaths;
-        size_t                   sceneOffset  = 0;
         size_t                   effectOffset = 0;
         size_t                   assetOffset  = 0;
 
@@ -94,7 +92,6 @@ namespace gts::tools
                                 const EngineToolStateComponent&     state,
                                 const EngineToolWorkspaceComponent& workspace);
 
-        void fillSceneRows(const EcsControllerContext& ctx, ToolShellView& view);
 
         void fillEffectRows(ToolShellView& view);
 

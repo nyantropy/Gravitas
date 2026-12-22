@@ -30,8 +30,8 @@
 #include "ParticleEffectAsset.h"
 #include "ParticleEmitterComponent.h"
 #include "ParticleModuleAuthoring.h"
-#include "RegisteredSceneInfo.h"
 #include "TimeContext.h"
+#include "ToolDefaultBindings.h"
 #include "ToolLaunchPreset.h"
 #include "ToolStringUtils.h"
 #include "UiFocusManager.h"
@@ -89,17 +89,6 @@ namespace gts::tools
             desc.name        = "engine-tool-shell";
             shellComposition = ui.mountComposition(std::make_unique<EngineToolShellComposition>(font), desc);
             shell            = dynamic_cast<EngineToolShellComposition*>(ui.findComposition(shellComposition));
-
-            if (ctx.registeredScenes && ctx.activeSceneName)
-            {
-                const auto& scenes = *ctx.registeredScenes;
-                const auto  active = std::ranges::find(scenes, *ctx.activeSceneName, &RegisteredSceneInfo::id);
-                if (active != scenes.end())
-                {
-                    const size_t index = static_cast<size_t>(active - scenes.begin());
-                    sceneOffset = index - index % ScenePageSize;
-                }
-            }
         }
         if (shell == nullptr)
         {
@@ -120,18 +109,28 @@ namespace gts::tools
 
         const auto& capture  = inputCapture.update(ctx.world, ctx);
         const auto& dispatch = ui.dispatchResult();
+        auto&       focus    = ui.focusManager();
+        auto&       document = ui.getDocument();
+        const auto  root     = ui.mountRoot(ui.compositionMount(shellComposition));
         if (activeWorkspace == ToolWorkspace::World && capture.pointerOverViewport && capture.primaryPressed &&
             !dispatch.pointerConsumed && !dispatch.keyboardBlocked && !dispatch.navigationBlocked &&
             !dispatch.textInputConsumed)
         {
             // A click in the scene has no widget target to take focus from the toolbar.
-            auto&      focus    = ui.focusManager();
-            auto&      document = ui.getDocument();
-            const auto root     = ui.mountRoot(ui.compositionMount(shellComposition));
             if (document.isDescendantOf(focus.focusedNode(), root))
                 focus.clearFocus(document, UiFocusReason::Pointer);
             if (document.isDescendantOf(focus.navigationFocusedNode(), root))
                 focus.clearNavigationFocus(UI_PRIMARY_INPUT_DEVICE);
+        }
+        if (ctx.input)
+        {
+            const auto navigation = gts::input::defaults::tools::NavigationContext;
+            const bool focused    = document.isDescendantOf(focus.focusedNode(), root);
+            const bool active     = ctx.input->isContextActive(navigation);
+            if (focused && !active)
+                ctx.input->pushContext(navigation);
+            else if (!focused && active)
+                ctx.input->popContext(navigation);
         }
 
         previewCoordinator.publish(ctx,
@@ -261,6 +260,8 @@ namespace gts::tools
             return;
         }
 
+        if (ctx.input->isContextActive(gts::input::defaults::tools::NavigationContext))
+            ctx.input->popContext(gts::input::defaults::tools::NavigationContext);
         if (toolsContextRequested || ctx.input->isContextActive(EngineToolInputCaptureSystem::ContextName))
             ctx.input->popContext(EngineToolInputCaptureSystem::ContextName);
         toolsContextRequested = false;

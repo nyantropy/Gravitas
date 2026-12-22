@@ -76,36 +76,17 @@ void UiSystem::updateSurfaceLayout(SurfaceRecord& record, int viewportWidth, int
         return;
 
     const auto start = std::chrono::steady_clock::now();
-    bool wrapToBounds = false;
-    bool needsWrap = false;
-
-    const UiDocument::UiTextMeasureCallback measure =
-        [&](UiHandle handle, const UiTextData& data, UiTextMeasurement& measurement)
+    const auto measure = [&](UiHandle handle, const UiTextData& data, UiTextMeasurement& measurement)
     {
-        float width = 0.0f;
-        if (data.wrapMode == UiTextWrapMode::Word && data.maxLines != 1)
-        {
-            const UiNode& node       = *document.findNode(handle);
-            const auto    heightUnit = node.layout.constraints.preferredHeight.unit;
-            if (heightUnit == UiLayoutUnit::Content ||
-                (heightUnit == UiLayoutUnit::Auto && node.layout.heightMode == UiSizeMode::Fixed &&
-                 node.layout.fixedHeight == 0.0f))
-            {
-                needsWrap = true;
-                if (wrapToBounds)
-                    width = node.computedLayout.bounds.width;
-            }
-        }
+        return measureBoundText(record, handle, data, 0.0f, measurement);
+    };
+    const auto measureWrapped = [&](UiHandle handle, const UiTextData& data, UiTextMeasurement& measurement)
+    {
+        const auto& node  = *document.findNode(handle);
+        const float width = node.computedLayout.bounds.width;
         return measureBoundText(record, handle, data, width, measurement);
     };
-
-    document.updateLayout(1.0f, 1.0f, measure, &surface.theme());
-    if (needsWrap)
-    {
-        // Content height depends on the width assigned by the parent during arrangement.
-        wrapToBounds = true;
-        document.updateLayout(1.0f, 1.0f, measure, &surface.theme());
-    }
+    document.updateLayout(1.0f, 1.0f, measure, &surface.theme(), measureWrapped);
     record.pendingLayoutMs +=
         std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count();
 }

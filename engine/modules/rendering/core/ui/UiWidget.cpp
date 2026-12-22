@@ -582,12 +582,19 @@ namespace gts::ui
         layout.clipMode      = UiClipMode::ClipChildren;
         layout.contentOffset = desc.contentOffset;
         context.ui.setLayout(context.surface, rootHandle, layout);
-        setWidgetState(context, rootHandle, desc.visible, true, false);
+        wheelStepPixels = desc.wheelStepPixels;
+        if (wheelStepPixels > 0.0f)
+        {
+            UiContainerData container;
+            container.verticalScroll.emplace().indicatorColor = desc.indicatorColor;
+            context.ui.setPayload(context.surface, rootHandle, container);
+        }
+        setVisible(context, desc.visible);
     }
 
     void UiScrollViewWidget::setVisible(UiWidgetContext& context, bool visible)
     {
-        setWidgetState(context, rootHandle, visible, visible, false);
+        setWidgetState(context, rootHandle, visible, visible, visible && wheelStepPixels > 0.0f);
     }
 
     void UiScrollViewWidget::setContentOffset(UiWidgetContext& context, UiVec2 offset)
@@ -602,6 +609,56 @@ namespace gts::ui
         UiLayoutSpec layout  = node->layout;
         layout.contentOffset = offset;
         context.ui.setLayout(context.surface, rootHandle, layout);
+        if (wheelStepPixels > 0.0f)
+        {
+            auto container                          = std::get<UiContainerData>(node->payload);
+            container.verticalScroll->pendingPixels = 0.0f;
+            container.verticalScroll->revealTarget  = UI_INVALID_HANDLE;
+            context.ui.setPayload(context.surface, rootHandle, container);
+        }
+    }
+
+    void UiScrollViewWidget::reveal(UiWidgetContext& context, UiHandle descendant)
+    {
+        if (wheelStepPixels <= 0.0f || !context.document.isDescendantOf(descendant, rootHandle))
+            return;
+
+        auto container = std::get<UiContainerData>(context.document.findNode(rootHandle)->payload);
+        container.verticalScroll->revealTarget = descendant;
+        context.ui.setPayload(context.surface, rootHandle, container);
+    }
+
+    void UiScrollViewWidget::onEvent(UiWidgetContext& context, UiEvent& event)
+    {
+        if (wheelStepPixels <= 0.0f || event.consumed || event.phase != UiEventPhase::Target || !contains(event))
+            return;
+
+        if (event.type == UiEventType::NavigationMove)
+            reveal(context, event.target);
+        else if (event.type == UiEventType::NavigationSubmit)
+        {
+            // A wheel gesture can move the keyboard target out of sight.
+            const auto&   layout = context.document.findNode(event.target)->computedLayout;
+            const UiRect& row    = layout.bounds;
+            const UiRect& clip   = layout.clipRect;
+            if (row.y + row.height <= clip.y || row.y >= clip.y + clip.height)
+            {
+                reveal(context, event.target);
+                event.consume();
+            }
+        }
+        else if (event.type == UiEventType::PointerWheel && event.scrollY != 0.0f)
+        {
+            const auto* node      = context.document.findNode(rootHandle);
+            auto        container = std::get<UiContainerData>(node->payload);
+            if (container.verticalScroll->contentHeight <= node->computedLayout.contentRect.height)
+                return;
+
+            container.verticalScroll->revealTarget = UI_INVALID_HANDLE;
+            container.verticalScroll->pendingPixels += event.scrollY * wheelStepPixels;
+            context.ui.setPayload(context.surface, rootHandle, container);
+            event.consume();
+        }
     }
 
     void UiProgressBarWidget::build(UiWidgetContext& context, UiHandle parent, const UiProgressBarDesc& desc)

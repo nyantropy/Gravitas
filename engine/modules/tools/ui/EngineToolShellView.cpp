@@ -74,7 +74,15 @@ namespace gts::tools
             const auto& settings       = gts::debugdraw::ensureSettings(ctx.world);
             view.cameraGuidesAvailable = settings.enabled;
             view.cameraGuidesVisible   = settings.showCameras;
-            fillSceneRows(ctx, view);
+            if (ctx.registeredScenes)
+            {
+                view.scenes.reserve(ctx.registeredScenes->size());
+                for (const RegisteredSceneInfo& scene : *ctx.registeredScenes)
+                {
+                    const auto& label = scene.displayName.empty() ? scene.id : scene.displayName;
+                    view.scenes.push_back({scene.id, label, scene.id == view.activeSceneName});
+                }
+            }
             return view;
         }
 
@@ -103,28 +111,6 @@ namespace gts::tools
         fillPropertySections(view);
         fillDiagnostics(view);
         return view;
-    }
-
-    void EngineToolShellSystem::fillSceneRows(const EcsControllerContext& ctx, ToolShellView& view)
-    {
-        const std::vector<RegisteredSceneInfo>* scenes = ctx.registeredScenes;
-        view.sceneTotal                                = scenes == nullptr ? 0 : scenes->size();
-        clampPageOffset(sceneOffset, view.sceneTotal, ScenePageSize);
-        view.sceneOffset = sceneOffset;
-        if (scenes == nullptr)
-            return;
-
-        const size_t end = std::min(scenes->size(), sceneOffset + ScenePageSize);
-        for (size_t i = sceneOffset; i < end; ++i)
-        {
-            const RegisteredSceneInfo& scene   = (*scenes)[i];
-            const std::string          display = scene.displayName.empty() ? scene.id : scene.displayName;
-            ToolSceneRow               row;
-            row.id     = scene.id;
-            row.active = scene.id == view.activeSceneName;
-            row.label  = toolui::compact(display, 30);
-            view.scenes.push_back(std::move(row));
-        }
     }
 
     void EngineToolShellSystem::fillEffectRows(ToolShellView& view)

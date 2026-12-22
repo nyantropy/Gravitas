@@ -92,5 +92,17 @@ namespace gts::input::defaults::tools
                          false},
         };
         registry.bindDefaults(bindings);
+
+        // While a tool control has focus, reserve the pitch keys for UI navigation.
+        registry.bind("engine.ui_nav_up",
+                      InputTrigger{InputTrigger::Type::Key, static_cast<int>(GtsKey::ArrowUp)},
+                      ActivationMode::Pressed,
+                      NavigationContext,
+                      PausePolicy::AlwaysActive);
+        registry.bind("engine.ui_nav_down",
+                      InputTrigger{InputTrigger::Type::Key, static_cast<int>(GtsKey::ArrowDown)},
+                      ActivationMode::Pressed,
+                      NavigationContext,
+                      PausePolicy::AlwaysActive);
     }
 } // namespace gts::input::defaults::tools

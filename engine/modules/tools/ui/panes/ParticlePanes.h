@@ -31,13 +31,9 @@ namespace gts::tools
         void destroy(gts::ui::UiWidgetContext& context) override;
 
         private:
-        static constexpr size_t MaxEffectRows  = 6;
-        static constexpr size_t MaxEmitterRows = 5;
-        static constexpr size_t MaxModuleRows  = 4;
-
-        ToolListSection<MaxEffectRows>  effects;
-        ToolListSection<MaxEmitterRows> emitters;
-        ToolListSection<MaxModuleRows>  modules;
+        ToolListSection effects;
+        ToolListSection emitters;
+        ToolListSection modules;
     };
 
     class EmitterDetailsPane final : public ToolPaneBase

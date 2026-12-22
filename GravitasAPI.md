@@ -1260,6 +1260,21 @@ corner radius, shadow offset and blur in surface pixels, including values
 from the theme. A pixel radius stays circular across aspect ratios. The
 default for rectangles remains normalized units.
 
+For a vertically scrolling list, give `UiScrollViewDesc::wheelStepPixels`
+a positive step and build a vertical stack inside the view. Give the
+viewport a bounded height, for example the remaining space in a dock.
+The view uses the stack's measured height and clamps movement to its
+extent. Fractional wheel steps are preserved. A visible `indicatorColor`
+reserves a gutter and shows a passive position indicator on overflow.
+The default step of zero keeps manual offsets and pointer routing unchanged.
+
+Forward events to `UiScrollViewWidget::onEvent` before the child controls
+and stop on `event.consumed`. Navigation brings the focused child into view.
+If the wheel moves that child completely offscreen, the next submit reveals
+it and consumes the event. Call `reveal(context, descendant)` to show an
+initial selection. Layout keeps the target visible through resizing until
+another target, a wheel gesture or `setContentOffset` takes over.
+
 Set `fontSizePixels` on `UiLabelDesc`, `UiButtonDesc`, `UiTextData` or
 `UiTypography` to size the font's grid cell height in output pixels. Actual
 ink height depends on the atlas. A positive theme value overrides a local
@@ -1279,6 +1294,10 @@ before the first draw and after resizing. Omitting dimensions reuses the
 last known size of the selected surface. For direct normalized document
 layout, call `UiDocument::setSurfacePixelSize(width, height)` with the surface
 dimensions before `updateLayout`. Pixel sizing does not apply OS display scaling.
+Direct callers can supply a final `measureWrapped` callback to
+`UiDocument::updateLayout` to remeasure content-height text at its arranged
+width. Scrolling uses the final measured height. `UiSystem` supplies both
+measurement callbacks automatically.
 
 [UiGridGeometry](engine/modules/ui/UiGridGeometry.h) takes a snapshot of a
 resolved grid node. `cellAt(x, y)` takes surface-local pointer coordinates and
@@ -1845,8 +1864,11 @@ or use **Tab** to focus the strip, **Left/Right** to move focus and
 **Enter** to activate the focused tab with the default bindings. The
 outline shows keyboard focus and the top accent marks the active workspace.
 
-World displays the loaded scene. Clicking the viewport after using the toolbar
-returns keyboard control to the camera. Changing scenes preserves the selected
+World lists all registered scenes and highlights the loaded one. Use the
+wheel over the list, or focus the tools with **Tab** and move with
+**Up/Down**. Click a scene or press **Enter** to load it. The tool shell
+reserves **Up/Down** for navigation while it has keyboard focus. Clicking
+the viewport returns keyboard control to the camera. Changing scenes preserves the selected
 workspace and clears the previous scene's selection and camera guides. With debug drawing
 enabled, **Show cameras** toggles markers and frustums for other cameras. Guides
 start off, hide near the viewer and reset when the tools close. Setting

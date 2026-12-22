@@ -163,7 +163,14 @@ namespace gts::tools
                                   float                     fontSizePixels)
     {
         auto desc        = toolButton(font, "--", layout, fontSizePixels, UiHorizontalAlign::Left);
+        desc.semanticRole = UiSemanticRole::ListItem;
         desc.labelLayout = toolui::rect(0.03f, 0.0f, 0.94f, 1.0f);
+        if (layout.constraints.preferredHeight.unit == UiLayoutUnit::Content)
+        {
+            desc.labelLayout.constraints.preferredHeight   = {UiLayoutUnit::Content, 0.0f};
+            desc.labelLayout.constraints.verticalAlignment = UiLayoutAlignment::Center;
+            desc.maxLines                                  = 0;
+        }
         row.build(context, parent, desc);
     }
 
@@ -203,11 +210,6 @@ namespace gts::tools
     UiHandle ToolSelectableRow::root() const
     {
         return row.root();
-    }
-
-    UiHandle ToolSelectableRow::label() const
-    {
-        return row.label();
     }
 
     void ToolSelectableRow::destroy(gts::ui::UiWidgetContext& context)
@@ -258,5 +260,143 @@ namespace gts::tools
         previous.destroy(context);
         next.destroy(context);
         row.destroy(context);
+    }
+
+    void ToolListSection::build(gts::ui::UiWidgetContext&  context,
+                                UiHandle                   parent,
+                                BitmapFont*                inFont,
+                                const ToolListSectionDesc& desc)
+    {
+        font                  = inFont;
+        rowTextScale          = desc.rowTextScale;
+        showPager             = desc.showPager;
+        section               = context.ui.createNode(context.surface, UiNodeType::Container, parent);
+        auto layout           = desc.stackLayout;
+        layout.layoutMode     = desc.wheelStepPixels > 0.0f ? UiLayoutMode::Dock : UiLayoutMode::Stack;
+        layout.stackGapPixels = DefaultEditorTheme.spacing.rowGapPixels;
+        context.ui.setLayout(context.surface, section, layout);
+
+        gts::ui::UiStackDesc heading;
+        heading.layout.constraints.preferredHeight = desc.headerHeight;
+        heading.layout.dock                        = UiDockEdge::Top;
+        heading.axis                               = UiLayoutAxis::Horizontal;
+        headerRow.build(context, section, heading);
+        UiLayoutSpec labelLayout;
+        labelLayout.constraints.grow = 1.0f;
+        header.build(
+            context, headerRow.root(), toolLabel(font, desc.title, labelLayout, ToolTheme::text, desc.headerScale));
+        if (desc.showCount)
+            count.build(
+                context,
+                headerRow.root(),
+                toolLabel(
+                    font, "0", labelLayout, ToolTheme::mutedText, ToolTheme::bodyTextScale, UiHorizontalAlign::Right));
+
+        if (desc.wheelStepPixels > 0.0f)
+        {
+            gts::ui::UiScrollViewDesc viewport;
+            viewport.wheelStepPixels = desc.wheelStepPixels;
+            viewport.indicatorColor  = ToolTheme::mutedText;
+            scroll.build(context, section, viewport);
+            rowLayout.constraints.minHeight       = desc.rowHeight;
+            rowLayout.constraints.preferredHeight = {UiLayoutUnit::Content, 0.0f};
+        }
+        else
+            rowLayout.constraints.preferredHeight = desc.rowHeight;
+
+        gts::ui::UiStackDesc stack;
+        stack.layout                = gts::ui::fillLayout();
+        stack.layout.stackGapPixels = layout.stackGapPixels;
+        rowStack.build(context, scroll.valid() ? scroll.root() : section, stack);
+        if (showPager)
+            pager.build(context, section, font, rowLayout);
+    }
+
+    void ToolListSection::sync(gts::ui::UiWidgetContext&                 context,
+                               bool                                      visible,
+                               const std::vector<ToolSelectableRowData>& rowData,
+                               const std::string&                        countText,
+                               bool                                      hasPrevious,
+                               bool                                      hasNext)
+    {
+        gts::ui::setWidgetState(context, section, visible, visible, false);
+        if (!visible)
+            return;
+        if (count.valid())
+            count.setText(context, countText);
+
+        while (rows.size() < rowData.size())
+            rows.emplace_back().build(context, rowStack.root(), font, rowLayout, rowTextScale);
+        while (rows.size() > rowData.size())
+        {
+            rows.back().destroy(context);
+            rows.pop_back();
+        }
+
+        UiHandle active = UI_INVALID_HANDLE;
+        for (size_t i = 0; i < rows.size(); ++i)
+        {
+            rows[i].sync(context, rowData[i]);
+            if (rowData[i].visible && rowData[i].selected)
+                active = rows[i].root();
+        }
+        if (scroll.valid() && active != selected)
+            scroll.reveal(context, active);
+        selected = active;
+
+        if (showPager)
+            pager.sync(context, hasPrevious || hasNext, hasPrevious, hasNext);
+    }
+
+    void ToolListSection::onEvent(gts::ui::UiWidgetContext& context, UiEvent& event)
+    {
+        if (scroll.valid())
+            scroll.onEvent(context, event);
+        if (event.consumed || !gts::ui::eventTargetsHandle(event, section))
+            return;
+        if (showPager)
+            pager.onEvent(context, event);
+        for (ToolSelectableRow& row : rows)
+            row.onEvent(context, event);
+    }
+
+    bool ToolListSection::consumePreviousPressed()
+    {
+        return showPager && pager.consumePreviousPressed();
+    }
+
+    bool ToolListSection::consumeNextPressed()
+    {
+        return showPager && pager.consumeNextPressed();
+    }
+
+    bool ToolListSection::consumeRowPressed(size_t& index)
+    {
+        for (size_t i = 0; i < rows.size(); ++i)
+        {
+            if (rows[i].consumePressed())
+            {
+                index = i;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    void ToolListSection::destroy(gts::ui::UiWidgetContext& context)
+    {
+        for (ToolSelectableRow& row : rows)
+            row.destroy(context);
+        rows.clear();
+        if (showPager)
+            pager.destroy(context);
+        header.destroy(context);
+        count.destroy(context);
+        headerRow.destroy(context);
+        rowStack.destroy(context);
+        scroll.destroy(context);
+        context.ui.removeNode(context.surface, section);
+        section  = UI_INVALID_HANDLE;
+        selected = UI_INVALID_HANDLE;
     }
 } // namespace gts::tools

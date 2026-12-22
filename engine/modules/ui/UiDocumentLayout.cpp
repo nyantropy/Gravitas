@@ -4,7 +4,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <utility>
 #include <vector>
 
 #include "UiNodeQueries.h"
@@ -139,7 +138,8 @@ void UiDocument::updateLayout(float inViewportWidth, float inViewportHeight)
 void UiDocument::updateLayout(float                        inViewportWidth,
                               float                        inViewportHeight,
                               const UiTextMeasureCallback& textMeasure,
-                              const UiTheme*               theme)
+                              const UiTheme*               theme,
+                              const UiTextMeasureCallback& measureWrapped)
 {
     viewportWidth            = inViewportWidth;
     viewportHeight           = inViewportHeight;
@@ -151,13 +151,23 @@ void UiDocument::updateLayout(float                        inViewportWidth,
     root.computedLayout.clipRect     = root.computedLayout.bounds;
     root.computedLayout.measuredSize = surfaceSize;
 
-    for (UiHandle child : root.children)
-        measureLayoutRecursive(child, surfaceSize, surfaceSize, textMeasure, theme);
-
-    for (UiHandle child : root.children)
+    // Content height depends on the width assigned by the parent during arrangement.
+    for (int pass = 0; pass < 2; ++pass)
     {
-        UiRect childRect = resolveCanvasChildRect(nodes[child], root.computedLayout.contentRect);
-        arrangeLayoutRecursive(child, childRect, root.computedLayout.clipRect, surfaceSize);
+        const UiTextMeasureCallback unbounded;
+        const auto&                 wrap = pass == 0 ? unbounded : measureWrapped;
+        needsWrap                        = false;
+        for (UiHandle child : root.children)
+            measureLayoutRecursive(child, surfaceSize, surfaceSize, textMeasure, wrap, theme);
+
+        needsWrap = needsWrap && measureWrapped;
+        for (UiHandle child : root.children)
+        {
+            UiRect childRect = resolveCanvasChildRect(nodes[child], root.computedLayout.contentRect);
+            arrangeLayoutRecursive(child, childRect, root.computedLayout.clipRect, surfaceSize);
+        }
+        if (!needsWrap)
+            break;
     }
 
     dirtyFlags =
@@ -168,6 +178,7 @@ UiVec2 UiDocument::measureLayoutRecursive(UiHandle                     handle,
                                           const UiVec2&                availableSize,
                                           const UiVec2&                surfaceSize,
                                           const UiTextMeasureCallback& textMeasure,
+                                          const UiTextMeasureCallback& measureWrapped,
                                           const UiTheme*               theme)
 {
     UiNode& node        = nodes[handle];
@@ -176,8 +187,16 @@ UiVec2 UiDocument::measureLayoutRecursive(UiHandle                     handle,
     if (node.type == UiNodeType::Text)
     {
         const UiTextData  textData = resolveTextData(node, theme);
+        const auto        heightUnit = node.layout.constraints.preferredHeight.unit;
+        const bool fitHeight = heightUnit == UiLayoutUnit::Content ||
+                               (heightUnit == UiLayoutUnit::Auto && node.layout.heightMode == UiSizeMode::Fixed &&
+                                node.layout.fixedHeight == 0.0f);
+        const bool wrap      = fitHeight && textData.wrapMode == UiTextWrapMode::Word && textData.maxLines != 1;
+        if (wrap && !measureWrapped)
+            needsWrap = true;
+        const auto&       measure = wrap && measureWrapped ? measureWrapped : textMeasure;
         UiTextMeasurement measurement;
-        if (textMeasure && textMeasure(handle, textData, measurement))
+        if (measure && measure(handle, textData, measurement))
             contentSize = nonnegativeSize(measurement.width, measurement.height);
         else
         {
@@ -212,7 +231,8 @@ UiVec2 UiDocument::measureLayoutRecursive(UiHandle                     handle,
             childSizes.push_back({});
             continue;
         }
-        childSizes.push_back(measureLayoutRecursive(child, availableSize, surfaceSize, textMeasure, theme));
+        childSizes.push_back(
+            measureLayoutRecursive(child, availableSize, surfaceSize, textMeasure, measureWrapped, theme));
     }
 
     UiVec2 childContentSize = {};
@@ -276,6 +296,9 @@ UiVec2 UiDocument::measureLayoutRecursive(UiHandle                     handle,
         }
         }
     }
+
+    if (auto* container = std::get_if<UiContainerData>(&node.payload); container && container->verticalScroll)
+        container->verticalScroll->contentHeight = childContentSize.y;
 
     contentSize.x = std::max(contentSize.x, childContentSize.x + node.layout.padding.left + node.layout.padding.right);
     contentSize.y = std::max(contentSize.y, childContentSize.y + node.layout.padding.top + node.layout.padding.bottom);
@@ -398,8 +421,41 @@ void UiDocument::arrangeLayoutRecursive(UiHandle      handle,
         break;
 
     case UiLayoutMode::Scroll:
+    {
+        auto* container = std::get_if<UiContainerData>(&node.payload);
+        // A provisional text pass only establishes widths. Commit scrolling at the final height.
+        if (needsWrap || !container || !container->verticalScroll)
+        {
+            arrangeCanvasChildren(handle, surfaceSize, true);
+            break;
+        }
+
+        auto&        scroll   = *container->verticalScroll;
+        const UiRect viewport = node.computedLayout.contentRect;
+        const float  minimum  = std::min(0.0f, viewport.height - scroll.contentHeight);
+        float&       offset   = node.layout.contentOffset.y;
+        offset                = std::clamp(offset + scroll.pendingPixels * unitsPerPixel.y, minimum, 0.0f);
+        scroll.pendingPixels  = 0.0f;
         arrangeCanvasChildren(handle, surfaceSize, true);
+
+        // The target may have just been mounted or resized. Use its newly arranged bounds.
+        const UiHandle target = scroll.revealTarget;
+        if (!isDescendantOf(target, handle))
+            break;
+
+        const UiRect row        = nodes.at(target).computedLayout.bounds;
+        float        correction = 0.0f;
+        if (row.y < viewport.y || row.height > viewport.height)
+            correction = viewport.y - row.y;
+        else if (row.y + row.height > viewport.y + viewport.height)
+            correction = viewport.y + viewport.height - (row.y + row.height);
+        if (std::abs(correction) > 0.001f * unitsPerPixel.y)
+        {
+            offset = std::clamp(offset + correction, minimum, 0.0f);
+            arrangeCanvasChildren(handle, surfaceSize, true);
+        }
         break;
+    }
 
     case UiLayoutMode::Constraint:
     case UiLayoutMode::Overlay:
@@ -567,6 +623,15 @@ void UiDocument::arrangeCanvasChildren(UiHandle handle, const UiVec2& surfaceSiz
 {
     UiNode& node       = nodes[handle];
     UiRect  parentRect = node.computedLayout.contentRect;
+    if (auto* container = std::get_if<UiContainerData>(&node.payload); container && container->verticalScroll)
+    {
+        const auto& scroll = *container->verticalScroll;
+        // Reserve the gutter before measuring wrapped rows so overflow cannot change their width.
+        if (scroll.indicatorColor.a > 0.0f)
+            parentRect.width =
+                std::max(0.0f, parentRect.width - 2.0f * UiVerticalScroll::indicatorWidthPixels * unitsPerPixel.x);
+        parentRect.height = std::max(parentRect.height, scroll.contentHeight);
+    }
     parentRect.x += node.layout.contentOffset.x;
     parentRect.y += node.layout.contentOffset.y;
 
