@@ -1,7 +1,5 @@
 #include "EngineToolWorldPickerSystem.h"
 #include "ActiveCameraViewStateComponent.h"
-#include <algorithm>
-#include <limits>
 #include <optional>
 #include "BoundsComponent.h"
 #include "ECSControllerSystem.h"
@@ -79,21 +77,8 @@ namespace gts::tools
             return;
         }
 
-        Entity pickedEntity{InvalidToolEntityId};
-        float  pickedDistance = std::numeric_limits<float>::max();
-        ctx.world.forEach<WorldTransformComponent, BoundsComponent>(
-            [&](Entity entity, WorldTransformComponent& worldTransform, BoundsComponent& bounds)
-            {
-                if (isToolInternalEntity(ctx.world, entity) || !entitySelectable(ctx.world, entity))
-                    return;
-
-                const std::optional<float> distance = intersectLocalBounds(*ray, worldTransform.matrix, bounds);
-                if (!distance || *distance < 0.0f || *distance >= pickedDistance)
-                    return;
-
-                pickedEntity   = entity;
-                pickedDistance = *distance;
-            });
+        const auto   hit          = pickToolEntity(ctx.world, *ray);
+        const Entity pickedEntity = hit ? hit->entity : invalidToolEntity();
 
         state.hoveredEntity  = pickedEntity;
         cachedHoveredEntity  = pickedEntity;

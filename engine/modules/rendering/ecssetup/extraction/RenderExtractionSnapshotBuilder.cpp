@@ -213,6 +213,7 @@ RenderExtractionSnapshot& RenderExtractionSnapshotBuilder::build(ECSWorld& world
                                        rc.modelMatrix,
                                        rc.uvTransform,
                                        meshGpu.meshID,
+                                       meshGpu.dynamicIndexUsedBytes / static_cast<uint32_t>(sizeof(uint32_t)),
                                        materialGpu->instance,
                                        materialGpu->gpuHandle,
                                        materialGpu->variantKey,
@@ -255,8 +256,10 @@ RenderExtractionSnapshot& RenderExtractionSnapshotBuilder::build(ECSWorld& world
             bool sortKeyNeedsUpdate = item.inserted;
             if (item.inserted || item.meshDirty)
             {
-                renderable.meshID  = item.meshID;
-                sortKeyNeedsUpdate = true;
+                // Procedural meshes can change their draw range while keeping the same mesh ID.
+                renderable.meshID     = item.meshID;
+                renderable.indexCount = item.indexCount;
+                sortKeyNeedsUpdate    = true;
             }
 
             if (item.inserted || item.materialDirty)

@@ -41,7 +41,7 @@ namespace gts::tools
         void prepare(const EcsControllerContext& ctx)
         {
             const std::string sceneName = ctx.activeSceneName == nullptr ? "" : *ctx.activeSceneName;
-            if (sceneName != activeSceneName)
+            if (sceneName != activeSceneName || !ctx.world.hasAny<EngineToolStateComponent>())
             {
                 activeSceneName = sceneName;
 
@@ -54,6 +54,7 @@ namespace gts::tools
                 persistentGizmoState.hoveredAxis  = EngineGizmoAxis::None;
                 persistentGizmoState.activeAxis   = EngineGizmoAxis::None;
                 persistentGizmoState.activeEntity = invalidToolEntity();
+                persistentGizmoState.completedEntity = invalidToolEntity();
 
                 persistentDebugDrawSettings.showCameras = false;
 

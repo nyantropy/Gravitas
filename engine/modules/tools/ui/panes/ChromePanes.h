@@ -74,7 +74,9 @@ namespace gts::tools
         gts::ui::UiLabelWidget sceneLabel;
         gts::ui::UiLabelWidget  workspaceInfo;
         gts::ui::UiPanelWidget actionGroup;
-        ToolToolbarRow<4>      actions;
+        ToolToolbarRow          actions;
+        ToolToolbarRow          worldActions;
+        gts::ui::UiButtonWidget place;
         gts::ui::UiButtonWidget cameraGuides;
     };
 

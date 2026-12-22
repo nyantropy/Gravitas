@@ -41,6 +41,7 @@ namespace gts::tools
                                                 EngineToolStateComponent&   state,
                                                 EngineToolShellComposition& shell)
     {
+        worldEditor.finishDrag(ctx.world, state);
         for (const ToolCommand& command : shell.consumeCommands())
         {
             switch (command.type)
@@ -53,6 +54,30 @@ namespace gts::tools
                     previewCoordinator.resetAssetPreview();
                 }
                 state.status.clear();
+                break;
+
+            case ToolCommandType::PlaceAsset:
+                if (const auto* asset = assetSession.selected(); asset && asset->valid)
+                {
+                    worldEditor.place(ctx, *asset, state);
+                    activeWorkspace = ToolWorkspace::World;
+                }
+                break;
+
+            case ToolCommandType::ShowHierarchy:
+            case ToolCommandType::SelectEntity:
+            case ToolCommandType::FilterHierarchy:
+            case ToolCommandType::HierarchyPage:
+            case ToolCommandType::SetGizmoMode:
+            case ToolCommandType::ToggleSnap:
+            case ToolCommandType::Undo:
+            case ToolCommandType::Redo:
+            case ToolCommandType::NewPrefab:
+            case ToolCommandType::NamePrefab:
+            case ToolCommandType::RemovePart:
+            case ToolCommandType::SavePrefab:
+            case ToolCommandType::LoadPrefab:
+                worldEditor.execute(ctx, command, state);
                 break;
 
             case ToolCommandType::ToggleCameraGuides:
@@ -71,6 +96,8 @@ namespace gts::tools
                     state.status = "NO SCENE COMMANDS";
                 else
                 {
+                    if (!worldEditor.confirmDiscard("scene:" + command.value, state.status))
+                        break;
                     ctx.engineCommands->requestChangeScene(command.value);
                     state.status = "LOADING " + command.value;
                 }

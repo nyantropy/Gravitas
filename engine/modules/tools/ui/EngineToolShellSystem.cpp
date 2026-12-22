@@ -170,6 +170,8 @@ namespace gts::tools
 
         if (!options.particleEffect.empty())
         {
+            if (!options.hasWorkspace)
+                activeWorkspace = ToolWorkspace::Particles;
             if (particleSession.open(options.particleEffect, status, true, false))
                 previewNeedsReset = true;
         }
@@ -189,7 +191,8 @@ namespace gts::tools
         if (!options.assetManifest.empty())
         {
             assetSession.select(options.assetManifest);
-            activeWorkspace = ToolWorkspace::Assets;
+            if (!options.hasWorkspace)
+                activeWorkspace = ToolWorkspace::Assets;
         }
 
         if (previewNeedsReset)
@@ -219,7 +222,9 @@ namespace gts::tools
         state.visible             = !state.visible;
         state.status.clear();
         setToolsInputContext(ctx, state.visible);
-        if (!state.visible)
+        if (state.visible)
+            activeWorkspace = ToolWorkspace::World;
+        else
         {
             gts::debugdraw::ensureSettings(ctx.world).showCameras = false;
             deactivate(ctx);

@@ -29,7 +29,17 @@ namespace gts::tools
         void destroy(gts::ui::UiWidgetContext& context) override;
 
         private:
-        ToolListSection scenes;
+        ToolToolbarRow             tabs;
+        ToolSearchField            search;
+        ToolListSection            list;
+        UiHandle                   pager = UI_INVALID_HANDLE;
+        ToolToolbarRow             pageButtons;
+        gts::ui::UiLabelWidget     page;
+        UiHandle                   prefab = UI_INVALID_HANDLE;
+        gts::ui::UiLabelWidget     prefabLabel;
+        gts::ui::UiButtonWidget    newPrefab;
+        gts::ui::UiTextFieldWidget name;
+        ToolToolbarRow             actions;
     };
 
 } // namespace gts::tools

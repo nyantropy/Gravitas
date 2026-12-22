@@ -6,6 +6,9 @@
 #include "ActiveCameraViewStateComponent.h"
 #include "BoundsComponent.h"
 #include "GlmConfig.h"
+#include "ECSWorld.h"
+#include "EngineToolSelectionHelpers.h"
+#include "WorldTransformComponent.h"
 
 namespace gts::tools
 {
@@ -68,6 +71,24 @@ namespace gts::tools
             return std::nullopt;
 
         return tMin;
+    }
+
+    std::optional<EngineToolHit> pickToolEntity(ECSWorld& world, const EngineToolPickRay& ray, float minimumDistance)
+    {
+        std::optional<EngineToolHit> hit;
+        world.forEach<WorldTransformComponent, BoundsComponent>(
+            [&](Entity entity, WorldTransformComponent& worldTransform, BoundsComponent& bounds)
+            {
+                if (isToolInternalEntity(world, entity) || !entitySelectable(world, entity))
+                    return;
+
+                const std::optional<float> distance = intersectLocalBounds(ray, worldTransform.matrix, bounds);
+                if (!distance || *distance < minimumDistance || (hit && *distance >= hit->distance))
+                    return;
+
+                hit = EngineToolHit{entity, *distance};
+            });
+        return hit;
     }
 
     float distanceRayToSegment(const EngineToolPickRay& ray,

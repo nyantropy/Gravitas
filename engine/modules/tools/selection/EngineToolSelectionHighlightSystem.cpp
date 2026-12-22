@@ -96,7 +96,7 @@ namespace gts::tools
 
         const glm::vec3 size      = targetBounds.max - targetBounds.min;
         const float     maxDim    = std::max({std::abs(size.x), std::abs(size.y), std::abs(size.z), 1.0f});
-        const float     thickness = std::clamp(maxDim * 0.018f, 0.018f, 0.080f);
+        const float     thickness = std::clamp(maxDim * 0.005f, 0.004f, 0.020f);
         const glm::vec3 pad(thickness);
 
         const glm::vec3 min = targetBounds.min - pad;

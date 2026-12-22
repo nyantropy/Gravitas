@@ -130,6 +130,13 @@ namespace gts::tools
             content(),
             label("", gts::ui::fillLayout(), ToolTheme::mutedText, ToolTheme::bodyTextScale, UiHorizontalAlign::Right));
         actions.build(context, actionGroup.content(), font, slots, ToolTheme::buttonTextScale);
+        std::array<ToolToolbarButtonSlot, 6> worldSlots;
+        for (size_t i = 0; i < worldSlots.size(); ++i)
+            worldSlots[i].layout = toolui::rect(0.27f + 0.09f * static_cast<float>(i), 0.15f, 0.084f, 0.70f);
+        worldActions.build(context, content(), font, worldSlots);
+        place.build(context,
+                    content(),
+                    button("Add to World", toolui::rect(0.82f, 0.15f, 0.165f, 0.70f), ToolTheme::buttonTextScale));
         auto guidesLayout                            = toolui::rect(0.82f, 0.15f, 0.165f, 0.70f);
         guidesLayout.constraints.preferredWidth      = {UiLayoutUnit::Pixels, 144.0f};
         guidesLayout.constraints.horizontalAlignment = UiLayoutAlignment::End;
@@ -149,13 +156,13 @@ namespace gts::tools
         sceneCaption.setText(context, particleWorkspace ? "Effect" : assets ? "Asset" : "Scene");
         sceneLabel.setText(context, particleWorkspace ? view.particleTitle : assets ? view.assetTitle : activeScene);
         auto groupLayout        = context.document.findNode(sceneGroup.root())->layout;
-        groupLayout.anchorMax.x = assets ? 0.68f : 0.40f;
+        groupLayout.anchorMax.x = assets ? 0.46f : particleWorkspace ? 0.40f : 0.26f;
         context.ui.setLayout(context.surface, sceneGroup.root(), groupLayout);
         workspaceInfo.setVisible(
             context, visible && ((assets && !view.assets.empty()) || (particleWorkspace && view.particleLoaded)));
         if (assets)
         {
-            context.ui.setLayout(context.surface, workspaceInfo.root(), toolui::rect(0.69f, 0, 0.295f, 1));
+            context.ui.setLayout(context.surface, workspaceInfo.root(), toolui::rect(0.47f, 0, 0.32f, 1));
             workspaceInfo.setText(
                 context, view.previewMessage.empty() ? "Drag to orbit   |   Scroll to zoom" : "Preview unavailable");
         }
@@ -179,6 +186,14 @@ namespace gts::tools
                      view.particleLoaded,
                      false);
         actions.sync(context, 3, visible && particleWorkspace, "Restart", view.particleLoaded, false);
+        syncToolButton(context, place, visible && assets, "Add to World", view.canPlace, false);
+        const bool           world = visible && view.activeWorkspace == ToolWorkspace::World;
+        constexpr std::array modes{"Move", "Rotate", "Scale"};
+        for (size_t i = 0; i < modes.size(); ++i)
+            worldActions.sync(context, i, world, modes[i], view.gizmos, static_cast<size_t>(view.gizmoMode) == i);
+        worldActions.sync(context, 3, world, "Snap", view.gizmos, view.snap);
+        worldActions.sync(context, 4, world, "Undo", view.canUndo, false);
+        worldActions.sync(context, 5, world, "Redo", view.canRedo, false);
         syncToolButton(context,
                        cameraGuides,
                        visible && view.cameraGuidesAvailable,
@@ -192,6 +207,25 @@ namespace gts::tools
                                   ToolCommandQueue&         commands,
                                   const ToolShellView&)
     {
+        place.onEvent(context, event);
+        if (place.consumePressed())
+            commands.push(ToolCommandType::PlaceAsset);
+        worldActions.onEvent(context, event);
+        for (size_t i = 0; i < 3; ++i)
+        {
+            if (worldActions.consumePressed(i))
+            {
+                ToolCommand command(ToolCommandType::SetGizmoMode);
+                command.index = i;
+                commands.push(std::move(command));
+            }
+        }
+        if (worldActions.consumePressed(3))
+            commands.push(ToolCommandType::ToggleSnap);
+        if (worldActions.consumePressed(4))
+            commands.push(ToolCommandType::Undo);
+        if (worldActions.consumePressed(5))
+            commands.push(ToolCommandType::Redo);
         cameraGuides.onEvent(context, event);
         if (cameraGuides.consumePressed())
             commands.push({ToolCommandType::ToggleCameraGuides});
@@ -215,6 +249,8 @@ namespace gts::tools
         workspaceInfo.destroy(context);
         actions.destroy(context);
         cameraGuides.destroy(context);
+        place.destroy(context);
+        worldActions.destroy(context);
         actionGroup.destroy(context);
         sceneGroup.destroy(context);
         destroyRoot(context);

@@ -30,6 +30,7 @@ struct RenderableSnapshot
     bool hasBounds = false;
 
     mesh_id_type                               meshID         = 0;
+    uint32_t                                   indexCount     = 0;
     ssbo_id_type                               objectSSBOSlot = 0;
     MaterialInstanceHandle                     material;
     MaterialGpuHandle                          materialGpu;

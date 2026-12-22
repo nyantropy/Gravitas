@@ -14,7 +14,7 @@ namespace gts::tools
         bool visible    = false;
 
         bool          hasWorkspace = false;
-        ToolWorkspace workspace    = ToolWorkspace::Particles;
+        ToolWorkspace workspace    = ToolWorkspace::World;
 
         bool hasVisualEvaluation = false;
         bool visualEvaluation    = false;

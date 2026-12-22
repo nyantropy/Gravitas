@@ -3,10 +3,18 @@
 #include <limits>
 
 #include "Entity.h"
+#include "TransformComponent.h"
 #include "GlmConfig.h"
 
 namespace gts::tools
 {
+    enum class EngineGizmoMode
+    {
+        Move,
+        Rotate,
+        Scale
+    };
+
     enum class EngineGizmoSpace
     {
         World,
@@ -23,12 +31,14 @@ namespace gts::tools
 
     struct EngineGizmoStateComponent
     {
+        EngineGizmoMode    mode = EngineGizmoMode::Move;
+        TransformComponent dragStart;
+        Entity             completedEntity = INVALID_ENTITY;
         bool             enabled      = true;
         EngineGizmoSpace space        = EngineGizmoSpace::World;
         bool             snapEnabled  = false;
         float            snapStep     = 0.25f;
         float            handleLength = 1.35f;
-        float            pickRadius   = 0.12f;
 
         EngineGizmoAxis hoveredAxis = EngineGizmoAxis::None;
         EngineGizmoAxis activeAxis  = EngineGizmoAxis::None;

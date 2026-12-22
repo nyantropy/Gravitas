@@ -78,6 +78,7 @@ namespace gts::tools
                     view.scenes.push_back({scene.id, label, scene.id == view.activeSceneName});
                 }
             }
+            worldEditor.fillView(ctx, state, view);
             return view;
         }
 
@@ -135,6 +136,7 @@ namespace gts::tools
             view.previewMessage = asset->error;
         else
             view.previewMessage = previewCoordinator.assetError(asset->manifestPath);
+        view.canPlace = asset && asset->valid && view.previewMessage.empty();
         view.status = asset ? asset->manifestPath : "";
     }
 

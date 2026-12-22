@@ -1,6 +1,7 @@
 #pragma once
 
-#include <array>
+#include <optional>
+#include <span>
 #include <cstddef>
 #include <string>
 #include <vector>
@@ -47,6 +48,23 @@ namespace gts::tools
                         ToolButtonStyle           style   = ToolButtonStyle::Action,
                         bool                      warning = false);
 
+    UiHandle dockRow(gts::ui::UiWidgetContext& context, UiHandle parent, UiDockEdge edge, float height);
+
+    class ToolSearchField
+    {
+        public:
+        void build(gts::ui::UiWidgetContext& context, UiHandle parent, BitmapFont* font, const std::string& prompt);
+        void sync(gts::ui::UiWidgetContext& context, const std::string& value, bool visible = true);
+        void
+        onEvent(gts::ui::UiWidgetContext& context, UiEvent& event, ToolCommandQueue& commands, ToolCommandType type);
+        void destroy(gts::ui::UiWidgetContext& context);
+
+        private:
+        UiHandle                   row = UI_INVALID_HANDLE;
+        gts::ui::UiTextFieldWidget field;
+        gts::ui::UiButtonWidget    clear;
+    };
+
     class ToolSelectableRow
     {
         public:
@@ -68,6 +86,7 @@ namespace gts::tools
 
         private:
         gts::ui::UiButtonWidget row;
+        size_t                  depth = 0;
     };
 
     struct ToolListSectionDesc
@@ -85,7 +104,10 @@ namespace gts::tools
         public:
         void
         build(gts::ui::UiWidgetContext& context, UiHandle parent, BitmapFont* font, const ToolListSectionDesc& desc);
-        void sync(gts::ui::UiWidgetContext& context, const std::vector<ToolSelectableRowData>& rowData);
+        void sync(gts::ui::UiWidgetContext&                 context,
+                  const std::vector<ToolSelectableRowData>& rowData,
+                  const std::string&                        title = {},
+                  std::optional<size_t>                     total = {});
         void onEvent(gts::ui::UiWidgetContext& context, UiEvent& event);
         bool consumeRowPressed(size_t& index);
         void destroy(gts::ui::UiWidgetContext& context);
@@ -111,52 +133,29 @@ namespace gts::tools
         UiHorizontalAlign align  = UiHorizontalAlign::Center;
     };
 
-    template <size_t ButtonCount> class ToolToolbarRow
+    class ToolToolbarRow
     {
         public:
-        void build(gts::ui::UiWidgetContext&                             context,
-                   UiHandle                                              parent,
-                   BitmapFont*                                           font,
-                   const std::array<ToolToolbarButtonSlot, ButtonCount>& slots,
-                   float                                                 fontSizePixels = ToolTheme::buttonTextScale)
-        {
-            for (size_t i = 0; i < buttons.size(); ++i)
-            {
-                buttons[i].build(
-                    context, parent, toolButton(font, slots[i].text, slots[i].layout, fontSizePixels, slots[i].align));
-            }
-        }
+        void build(gts::ui::UiWidgetContext&              context,
+                   UiHandle                               parent,
+                   BitmapFont*                            font,
+                   std::span<const ToolToolbarButtonSlot> slots,
+                   float                                  fontSizePixels = ToolTheme::buttonTextScale);
 
         void sync(gts::ui::UiWidgetContext& context,
                   size_t                    index,
                   bool                      visible,
                   const std::string&        text,
                   bool                      enabled,
-                  bool                      active)
-        {
-            if (index >= buttons.size())
-                return;
-            syncToolButton(context, buttons[index], visible, text, enabled, active);
-        }
+                  bool                      active);
 
-        void onEvent(gts::ui::UiWidgetContext& context, UiEvent& event)
-        {
-            for (gts::ui::UiButtonWidget& button : buttons)
-                button.onEvent(context, event);
-        }
+        void onEvent(gts::ui::UiWidgetContext& context, UiEvent& event);
 
-        bool consumePressed(size_t index)
-        {
-            return index < buttons.size() && buttons[index].consumePressed();
-        }
+        bool consumePressed(size_t index);
 
-        void destroy(gts::ui::UiWidgetContext& context)
-        {
-            for (gts::ui::UiButtonWidget& button : buttons)
-                button.destroy(context);
-        }
+        void destroy(gts::ui::UiWidgetContext& context);
 
         private:
-        std::array<gts::ui::UiButtonWidget, ButtonCount> buttons;
+        std::vector<gts::ui::UiButtonWidget> buttons;
     };
 } // namespace gts::tools

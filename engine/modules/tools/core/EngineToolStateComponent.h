@@ -11,7 +11,8 @@ namespace gts::tools
     enum class EngineToolSelectionSource
     {
         None,
-        WorldPick
+        WorldPick,
+        Hierarchy
     };
 
     struct EngineToolStateComponent

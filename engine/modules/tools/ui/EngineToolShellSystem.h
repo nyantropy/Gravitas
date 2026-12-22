@@ -14,6 +14,7 @@
 #include "ParticleEditorSession.h"
 #include "ToolCommand.h"
 #include "ToolPane.h"
+#include "WorldEditorSession.h"
 #include "ToolPropertyTypes.h"
 #include "ToolWorkspace.h"
 #include "UiComposition.h"
@@ -32,7 +33,7 @@ namespace gts::tools
     {
         public:
         explicit EngineToolShellSystem(const gts::rendering::RendererExecutionInputs& execution,
-                                       ToolWorkspace workspace = ToolWorkspace::Particles);
+                                       ToolWorkspace                                  workspace = ToolWorkspace::World);
 
         void update(const EcsControllerContext& ctx) override;
 
@@ -66,6 +67,7 @@ namespace gts::tools
 
         float                        assetRefreshSeconds = 0.0f;
         AssetBrowserSession          assetSession;
+        WorldEditorSession           worldEditor;
         ParticleEditorSession        particleSession;
         EngineToolInputCaptureSystem inputCapture;
         EngineToolPreviewCoordinator previewCoordinator;

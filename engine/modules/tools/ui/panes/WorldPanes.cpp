@@ -1,4 +1,5 @@
 #include "WorldPanes.h"
+#include <array>
 #include <string>
 #include <utility>
 #include "ToolPaneBase.h"
@@ -18,8 +19,47 @@ namespace gts::tools
         buildRoot(context, parent, font, layout, ToolTheme::paneBackground, true);
 
         ToolListSectionDesc desc;
-        desc.title          = "Scenes";
-        scenes.build(context, content(), font, desc);
+        auto                column = desc.stackLayout;
+        column.layoutMode          = UiLayoutMode::Dock;
+        context.ui.setLayout(context.surface, content(), column);
+        const auto row = dockRow(context, content(), UiDockEdge::Top, 48);
+        tabs.build(context,
+                   row,
+                   font,
+                   std::array<ToolToolbarButtonSlot, 2>{{{"Scenes", toolui::rect(0, 0.16f, 0.48f, 0.72f)},
+                                                         {"Hierarchy", toolui::rect(0.52f, 0.16f, 0.48f, 0.72f)}}});
+        search.build(context, content(), font, "Search name or category");
+        prefab = dockRow(context, content(), UiDockEdge::Bottom, 122);
+        prefabLabel.build(context,
+                          prefab,
+                          label("Prefab", toolui::rect(0, 0, 1, 0.26f), ToolTheme::text, ToolTheme::headerTextScale));
+        newPrefab.build(
+            context, prefab, button("New", toolui::rect(0.75f, 0.28f, 0.25f, 0.28f), ToolTheme::bodyTextScale));
+        auto field              = button("Prefab name", toolui::rect(0, 0.28f, 0.72f, 0.28f), ToolTheme::bodyTextScale);
+        field.accessibilityName = "Prefab name";
+        name.build(context, prefab, field);
+        actions.build(context,
+                      prefab,
+                      font,
+                      std::array<ToolToolbarButtonSlot, 3>{{{"Save", toolui::rect(0, 0.63f, 0.29f, 0.28f)},
+                                                            {"Load", toolui::rect(0.315f, 0.63f, 0.29f, 0.28f)},
+                                                            {"Remove", toolui::rect(0.63f, 0.63f, 0.37f, 0.28f)}}});
+        pager = dockRow(context, content(), UiDockEdge::Bottom, 46);
+        pageButtons.build(context,
+                          pager,
+                          font,
+                          std::array<ToolToolbarButtonSlot, 2>{{{"Prev", toolui::rect(0, 0.14f, 0.28f, 0.72f)},
+                                                                {"Next", toolui::rect(0.72f, 0.14f, 0.28f, 0.72f)}}});
+        page.build(context,
+                   pager,
+                   label("",
+                         toolui::rect(0.28f, 0, 0.44f, 1),
+                         ToolTheme::mutedText,
+                         ToolTheme::bodyTextScale,
+                         UiHorizontalAlign::Center));
+        desc.stackLayout        = {};
+        desc.headerHeightPixels = 34.0f;
+        list.build(context, content(), font, desc);
     }
 
     void SceneBrowserPane::update(gts::ui::UiWidgetContext& context,
@@ -31,7 +71,29 @@ namespace gts::tools
         if (!visible)
             return;
 
-        scenes.sync(context, view.scenes);
+        const bool tree = view.hierarchy;
+        tabs.sync(context, 0, true, "Scenes", true, !tree);
+        tabs.sync(context, 1, true, view.prefabDirty ? "Hierarchy *" : "Hierarchy", true, tree);
+        search.sync(context, view.hierarchySearch, tree);
+        gts::ui::setWidgetState(context, prefab, tree, tree, false);
+        gts::ui::setWidgetState(context, pager, tree && view.pages > 1, tree, false);
+        if (tree)
+        {
+            pageButtons.sync(context, 0, true, "Prev", view.page > 0, false);
+            pageButtons.sync(context, 1, true, "Next", view.page + 1 < view.pages, false);
+            page.setText(context, std::to_string(view.page + 1) + " / " + std::to_string(view.pages));
+            prefabLabel.setText(context, view.prefabDirty ? "Prefab  /  Unsaved" : "Prefab");
+            name.sync(context, view.prefabName);
+            styleToolField(context, name);
+            syncToolButton(context, newPrefab, true, "New", true, false);
+            actions.sync(context, 0, true, "Save", view.hasPrefab && !view.prefabName.empty(), false);
+            actions.sync(context, 1, true, "Load", !view.prefabName.empty(), false);
+            actions.sync(context, 2, true, "Remove", view.canRemove, false);
+        }
+        list.sync(context,
+                  tree ? view.objects : view.scenes,
+                  tree ? "Objects" : "Registered scenes",
+                  tree ? view.objectCount : view.scenes.size());
     }
 
     void SceneBrowserPane::onEvent(gts::ui::UiWidgetContext& context,
@@ -39,21 +101,70 @@ namespace gts::tools
                                    ToolCommandQueue&         commands,
                                    const ToolShellView&      view)
     {
-        scenes.onEvent(context, event);
-
-        size_t rowIndex = 0;
-        if (scenes.consumeRowPressed(rowIndex) && rowIndex < view.scenes.size() && !view.scenes[rowIndex].selected)
+        tabs.onEvent(context, event);
+        for (size_t i = 0; i < 2; ++i)
         {
-            ToolCommand command;
-            command.type  = ToolCommandType::LoadScene;
-            command.value = view.scenes[rowIndex].id;
-            commands.push(std::move(command));
+            if (tabs.consumePressed(i))
+            {
+                ToolCommand command(ToolCommandType::ShowHierarchy);
+                command.boolValue = i == 1;
+                commands.push(std::move(command));
+                return;
+            }
         }
+        if (view.hierarchy)
+        {
+            search.onEvent(context, event, commands, ToolCommandType::FilterHierarchy);
+            pageButtons.onEvent(context, event);
+            const bool previous = pageButtons.consumePressed(0);
+            if (previous || pageButtons.consumePressed(1))
+            {
+                ToolCommand command(ToolCommandType::HierarchyPage);
+                command.index = previous ? view.page - 1 : view.page + 1;
+                commands.push(std::move(command));
+                return;
+            }
+            newPrefab.onEvent(context, event);
+            if (newPrefab.consumePressed())
+                commands.push(ToolCommandType::NewPrefab);
+            name.onEvent(context, event);
+            if (name.consumeTextChanged())
+            {
+                ToolCommand command(ToolCommandType::NamePrefab);
+                command.value = name.text();
+                commands.push(std::move(command));
+            }
+            actions.onEvent(context, event);
+            if (actions.consumePressed(0))
+                commands.push(ToolCommandType::SavePrefab);
+            if (actions.consumePressed(1))
+                commands.push(ToolCommandType::LoadPrefab);
+            if (actions.consumePressed(2))
+                commands.push(ToolCommandType::RemovePart);
+        }
+
+        list.onEvent(context, event);
+        size_t      row  = 0;
+        const auto& rows = view.hierarchy ? view.objects : view.scenes;
+        if (!list.consumeRowPressed(row) || row >= rows.size() || rows[row].selected)
+            return;
+        ToolCommand command(view.hierarchy ? ToolCommandType::SelectEntity : ToolCommandType::LoadScene);
+        command.uintValue = rows[row].entity.id;
+        command.value     = rows[row].id;
+        commands.push(std::move(command));
     }
 
     void SceneBrowserPane::destroy(gts::ui::UiWidgetContext& context)
     {
-        scenes.destroy(context);
+        tabs.destroy(context);
+        search.destroy(context);
+        list.destroy(context);
+        pageButtons.destroy(context);
+        page.destroy(context);
+        prefabLabel.destroy(context);
+        newPrefab.destroy(context);
+        name.destroy(context);
+        actions.destroy(context);
         destroyRoot(context);
     }
 } // namespace gts::tools

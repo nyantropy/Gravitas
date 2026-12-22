@@ -64,6 +64,7 @@ void WorldTextBindingSystem::update(const EcsControllerContext& ctx)
                 meshGpu.boundQuadWidth              = 0.0f;
                 meshGpu.boundQuadHeight             = 0.0f;
                 meshGpu.boundDynamicGeometryVersion = 0;
+                meshGpu.dynamicIndexUsedBytes       = static_cast<uint32_t>(indices.size() * sizeof(uint32_t));
                 gts::rendering::updateMeshBounds(ctx.world, e, verts);
 
                 gts::rendering::markMeshRepresentationDirty(ctx.world, e);

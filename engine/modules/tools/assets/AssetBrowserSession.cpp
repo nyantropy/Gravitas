@@ -1,7 +1,7 @@
 #include "AssetBrowserSession.h"
 #include "AssetManifestPaths.h"
 #include <algorithm>
-#include <cctype>
+#include "ToolStringUtils.h"
 #include <iterator>
 #include <set>
 #include <system_error>
@@ -101,20 +101,10 @@ namespace gts::tools
 
     void AssetBrowserSession::applyFilter()
     {
-        const auto matches = [&](const std::string& value)
-        {
-            return std::search(value.begin(),
-                               value.end(),
-                               search.begin(),
-                               search.end(),
-                               [](unsigned char a, unsigned char b)
-                               {
-                                   return std::tolower(a) == std::tolower(b);
-                               }) != value.end();
-        };
         for (auto& entry : entries)
-            entry.matches = search.empty() || matches(entry.displayName) || matches(entry.resourcePath) ||
-                            (entry.valid && matches(entry.manifest.id));
+            entry.matches = toolui::matchesSearch(entry.displayName, search) ||
+                            toolui::matchesSearch(entry.resourcePath, search) ||
+                            (entry.valid && toolui::matchesSearch(entry.manifest.id, search));
     }
 
     void AssetBrowserSession::select(const std::string& manifestPath)

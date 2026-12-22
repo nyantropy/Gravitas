@@ -108,7 +108,7 @@ GPU state, resource caches or engine command consumers.
 | Complete VN integration | `gravitas_visualnovel` | `VNSystem.h`, frontend/playback/external-presentation/session components |
 | Tool metadata/startup observations | `gravitas_tool_contracts` | `ToolEntityLabelComponent.h`, `EngineToolQueries.h`, `ToolCameraHandoff.h`, `ToolLaunchPreset.h` |
 | CPU authoring-manifest IO | `gravitas_tool_asset_manifest` | `AssetManifest.h` |
-| Prepared visual assets | `gravitas_visual_assets` | `VisualAsset.h` |
+| Prepared visual assets and prefabs | `gravitas_visual_assets` | `VisualAsset.h`, `VisualPrefab.h` |
 | Read-only frame telemetry | `gravitas_profiling` | `GtsFrameStats.h`, `ISceneFrameStats.h` |
 | Diagnostic drawing | `gravitas_debugdraw` | `DebugDrawPrimitives.h`, `DebugDrawSceneFeature.h` |
 | Sphere-collider visualization | `gravitas_diagnostics_physics` | `PhysicsDebugSceneFeature.h` |
@@ -1933,6 +1933,35 @@ applies to the entire asset. Model request, instance and override failures
 throw `std::runtime_error`. Static mesh loading can fail later at preload or
 renderer binding. The spawning world owns the entity and its material bindings.
 
+#### Visual prefabs
+
+`gts::rendering::VisualPrefab` describes a root placement and named visual
+parts. Load a saved placement or change it before instantiating the group.
+
+```cpp
+auto prefab = gts::rendering::VisualPrefab::load("resources/prefabs/Gate.json");
+prefab.placement.position = {4.0f, 0.0f, 2.0f};
+const Entity gate = prefab.instantiate(ctx, "resources/assets");
+const Entity arch = gts::transform::findAttachment(ctx.world, gate, "Arch");
+```
+
+The second argument is the directory containing the asset manifests.
+Each `VisualPrefabPart` resolves its manifest, preloads a `VisualAsset`
+and applies its complete local transform, including scale. Use
+`part.instantiate(ctx, parent, assetsRoot)` to add one named part to an
+existing parent. Both operations use `ctx.world` and configure its model
+service. Destroying the root removes its [owned parts](#named-attachments-and-lifetime).
+Instantiation throws on failure and removes any partially created assembly.
+
+`prefab.save(path)` writes version 1 JSON. The top-level fields are
+`version`, `placement` and `parts`. Each part has a unique nonblank `name`,
+a relative `manifest` such as `arch/asset.json` and a `local` transform.
+Both transforms use three-element numeric arrays for `position`, `rotation`
+(XYZ radians) and `scale` (nonzero on each axis). The caller supplies the
+parent directory. Save validates a temporary file beside the destination
+before replacing it. File and validation errors throw. Load reads the
+description without creating entities or requesting models.
+
 Models follow **source → canonical import → optional cooking → model
 resource → world realization → per-entity instance → extraction**. Right-handed,
 Y-up, -Z-forward coordinates and authoritative entity placement are the common
@@ -2081,7 +2110,10 @@ engine command-line parser. Maintained example presets live in
 objects. Tools fields include visible, workspace (world/particles/assets), scene,
 visualEvaluation, debugDraw, gizmos, particleEffect, assetManifest and selected
 emitter/module. Screenshot fields are enabled, afterSeconds, intervalSeconds,
-count, directory and exitAfterCapture. Existing workspace aliases/defaults remain.
+count, directory and exitAfterCapture. The default workspace is **World**.
+An explicit workspace takes priority. Without one, a preset targeting a
+particle effect opens Particles and a manifest opens Assets. Opening the
+tools with **F6** always starts on World, including after closing another tab.
 
 The World, Particles and Assets tabs share the loaded scene. Click a tab
 or use **Tab** to focus the strip, **Left/Right** to move focus and
@@ -2097,6 +2129,28 @@ workspace and clears the previous scene's selection and camera guides. With debu
 enabled, **Show cameras** toggles markers and frustums for other cameras. Guides
 start off, hide near the viewer and reset when the tools close. Setting
 `debugDraw` to `false` hides the control. Gizmos remain independently configurable.
+
+In **World → Hierarchy**, search selectable labelled objects by name or
+category. The list groups children under parents and pages large scenes.
+Select a row or pick a visible object by its bounds. **Move** uses world axes,
+while **Rotate** and **Scale** use local axes. **Snap** quantizes each drag
+by 0.25 world units, 15 degrees or 0.1 scale. **Undo** and **Redo** cover
+completed drags and prefab part additions and removals, up to 128 edits.
+
+**Assets → Add to World** places a visual three units along the camera's
+center ray. It aligns the base to the nearest selectable bounds below the
+drop point when available. Further additions join the same prefab. Use
+the root to move the group and **Remove** to detach and destroy a part.
+Edits to other live scene entities stay in that scene. **Save** records
+only the active [visual prefab](#visual-prefabs).
+
+Enter a name using ASCII letters, digits, hyphens or underscores in
+**Hierarchy**. **Save** writes `resources/prefabs/<name>.json` under the
+project root. To update an existing file, load it first. **Load** builds
+the replacement before removing the current group. **New** clears the
+group for the next placement. New, Load and scene changes through the
+browser require a second click to discard unsaved prefab edits. Closing
+the tools keeps the editing session in the current scene.
 
 In **Assets**, scroll the list with the wheel or move focus with
 **Up/Down**. Click a row or press **Enter** to select it. A preset's

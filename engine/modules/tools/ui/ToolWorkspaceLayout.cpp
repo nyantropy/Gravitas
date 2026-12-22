@@ -12,9 +12,9 @@ namespace gts::tools
         {
             if (workspace == ToolWorkspace::World && descriptor.id == ToolPaneId::StatusBar)
             {
-                descriptor.dockArea      = ToolDockArea::Toolbar;
-                descriptor.leadingOffset = 0.40f;
-                descriptor.preferredSize = 0.40f;
+                descriptor.dockArea      = ToolDockArea::MenuBar;
+                descriptor.leadingOffset = 0.57f;
+                descriptor.preferredSize = 0.43f;
             }
         }
         return descriptors;

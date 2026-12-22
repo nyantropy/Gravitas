@@ -15,6 +15,20 @@ namespace gts::tools
         SetWorkspace,
         ToggleCameraGuides,
         LoadScene,
+        ShowHierarchy,
+        SelectEntity,
+        FilterHierarchy,
+        HierarchyPage,
+        SetGizmoMode,
+        ToggleSnap,
+        Undo,
+        Redo,
+        PlaceAsset,
+        NewPrefab,
+        NamePrefab,
+        RemovePart,
+        SavePrefab,
+        LoadPrefab,
         OpenParticleEffect,
         FilterAssets,
         SelectAsset,
@@ -42,7 +56,7 @@ namespace gts::tools
         ToolCommand(ToolCommandType inType, ToolWorkspace inWorkspace);
 
         ToolCommandType type      = ToolCommandType::SetWorkspace;
-        ToolWorkspace   workspace = ToolWorkspace::Particles;
+        ToolWorkspace   workspace = ToolWorkspace::World;
         std::string     value;
         size_t          index      = 0;
         bool            boolValue  = false;

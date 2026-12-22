@@ -54,7 +54,6 @@ namespace gts::tools
 
         static void updateDrag(ECSWorld&                              world,
                                EngineGizmoStateComponent&             gizmo,
-                               const EngineToolInputCaptureComponent& capture,
                                Entity                                 entity,
                                TransformComponent&                    transform,
                                const EngineToolPickRay&               ray);

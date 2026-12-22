@@ -1,5 +1,7 @@
 #include "ToolPaneWidgets.h"
-#include <array>
+#include <algorithm>
+#include <optional>
+#include <span>
 #include <cstddef>
 #include <string>
 #include <utility>
@@ -161,6 +163,70 @@ namespace gts::tools
         toolui::setTextColor(context.ui, context.surface, widget.label(), textColor);
     }
 
+    UiHandle dockRow(gts::ui::UiWidgetContext& context, UiHandle parent, UiDockEdge edge, float height)
+    {
+        const auto   row = context.ui.createNode(context.surface, UiNodeType::Container, parent);
+        UiLayoutSpec layout;
+        layout.dock                        = edge;
+        layout.constraints.preferredHeight = {UiLayoutUnit::Pixels, height};
+        context.ui.setLayout(context.surface, row, layout);
+        gts::ui::setWidgetState(context, row, true, true, false);
+        return row;
+    }
+
+    void ToolSearchField::build(gts::ui::UiWidgetContext& context,
+                                UiHandle                  parent,
+                                BitmapFont*               font,
+                                const std::string&        prompt)
+    {
+        row                                  = dockRow(context, parent, UiDockEdge::Top, 56);
+        auto layout                          = gts::ui::fillLayout();
+        layout.constraints.verticalAlignment = UiLayoutAlignment::Center;
+        layout.constraints.preferredHeight   = {UiLayoutUnit::Pixels, ToolListSectionDesc{}.rowHeightPixels};
+        auto desc                            = toolButton(font, prompt, layout, ToolTheme::bodyTextScale);
+        desc.accessibilityName               = prompt;
+        field.build(context, row, desc);
+        layout.anchorMin.x = 0.78f;
+        clear.build(context, row, toolButton(font, "Clear", layout, ToolTheme::buttonTextScale));
+    }
+
+    void ToolSearchField::sync(gts::ui::UiWidgetContext& context, const std::string& value, bool visible)
+    {
+        gts::ui::setWidgetState(context, row, visible, visible, false);
+        if (!visible)
+            return;
+        auto layout        = context.document.findNode(field.root())->layout;
+        layout.anchorMax.x = value.empty() ? 1.0f : 0.75f;
+        context.ui.setLayout(context.surface, field.root(), layout);
+        field.sync(context, value);
+        styleToolField(context, field);
+        syncToolButton(context, clear, !value.empty(), "Clear", true, false);
+    }
+
+    void ToolSearchField::onEvent(gts::ui::UiWidgetContext& context,
+                                  UiEvent&                  event,
+                                  ToolCommandQueue&         commands,
+                                  ToolCommandType           type)
+    {
+        field.onEvent(context, event);
+        if (field.consumeTextChanged())
+        {
+            ToolCommand command(type);
+            command.value = field.text();
+            commands.push(std::move(command));
+            return;
+        }
+        clear.onEvent(context, event);
+        if (clear.consumePressed())
+            commands.push(type);
+    }
+
+    void ToolSearchField::destroy(gts::ui::UiWidgetContext& context)
+    {
+        clear.destroy(context);
+        field.destroy(context);
+    }
+
     void ToolSelectableRow::build(gts::ui::UiWidgetContext& context,
                                   UiHandle                  parent,
                                   BitmapFont*               font,
@@ -181,6 +247,12 @@ namespace gts::tools
 
     void ToolSelectableRow::sync(gts::ui::UiWidgetContext& context, const ToolSelectableRowData& data)
     {
+        if (data.depth != depth)
+        {
+            depth              = data.depth;
+            const float indent = 0.06f * static_cast<float>(std::min<size_t>(depth, 6));
+            context.ui.setLayout(context.surface, row.label(), toolui::rect(0.03f + indent, 0, 0.94f - indent, 1));
+        }
         std::string caption = data.primary.empty() ? data.id : data.primary;
         if (!data.secondary.empty())
             caption += "  " + data.secondary;
@@ -248,9 +320,14 @@ namespace gts::tools
         rowStack.build(context, scroll.root(), stack);
     }
 
-    void ToolListSection::sync(gts::ui::UiWidgetContext& context, const std::vector<ToolSelectableRowData>& rowData)
+    void ToolListSection::sync(gts::ui::UiWidgetContext&                 context,
+                               const std::vector<ToolSelectableRowData>& rowData,
+                               const std::string&                        title,
+                               std::optional<size_t>                     total)
     {
-        count.setText(context, std::to_string(rowData.size()));
+        if (!title.empty())
+            header.setText(context, title);
+        count.setText(context, std::to_string(total.value_or(rowData.size())));
         while (rows.size() < rowData.size())
             rows.emplace_back().build(context, rowStack.root(), font, rowLayout, rowTextScale);
         while (rows.size() > rowData.size())
@@ -306,5 +383,47 @@ namespace gts::tools
         context.ui.removeNode(context.surface, section);
         section  = UI_INVALID_HANDLE;
         selected = UI_INVALID_HANDLE;
+    }
+    void ToolToolbarRow::build(gts::ui::UiWidgetContext&              context,
+                               UiHandle                               parent,
+                               BitmapFont*                            font,
+                               std::span<const ToolToolbarButtonSlot> slots,
+                               float                                  fontSizePixels)
+    {
+        buttons.resize(slots.size());
+        for (size_t i = 0; i < buttons.size(); ++i)
+        {
+            buttons[i].build(
+                context, parent, toolButton(font, slots[i].text, slots[i].layout, fontSizePixels, slots[i].align));
+        }
+    }
+
+    void ToolToolbarRow::sync(gts::ui::UiWidgetContext& context,
+                              size_t                    index,
+                              bool                      visible,
+                              const std::string&        text,
+                              bool                      enabled,
+                              bool                      active)
+    {
+        if (index >= buttons.size())
+            return;
+        syncToolButton(context, buttons[index], visible, text, enabled, active);
+    }
+
+    void ToolToolbarRow::onEvent(gts::ui::UiWidgetContext& context, UiEvent& event)
+    {
+        for (gts::ui::UiButtonWidget& button : buttons)
+            button.onEvent(context, event);
+    }
+
+    bool ToolToolbarRow::consumePressed(size_t index)
+    {
+        return index < buttons.size() && buttons[index].consumePressed();
+    }
+
+    void ToolToolbarRow::destroy(gts::ui::UiWidgetContext& context)
+    {
+        for (gts::ui::UiButtonWidget& button : buttons)
+            button.destroy(context);
     }
 } // namespace gts::tools

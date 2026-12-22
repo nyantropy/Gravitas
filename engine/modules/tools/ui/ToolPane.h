@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "ToolCommand.h"
+#include "EngineGizmoStateComponent.h"
 #include "ToolPropertyTypes.h"
 #include "ResourceTypes.h"
 #include "UiWidget.h"
@@ -59,11 +60,13 @@ namespace gts::tools
         bool        selected = false;
         std::string secondary{};
         bool        warning = false;
+        Entity      entity  = INVALID_ENTITY;
+        size_t      depth   = 0;
     };
 
     struct ToolShellView
     {
-        ToolWorkspace activeWorkspace = ToolWorkspace::Particles;
+        ToolWorkspace activeWorkspace = ToolWorkspace::World;
 
         float topBarHeight          = 0.032f;
         float viewportToolbarHeight = 0.030f;
@@ -81,6 +84,22 @@ namespace gts::tools
         bool                      cameraGuidesVisible   = false;
         std::string               status;
         std::vector<ToolSelectableRowData> scenes;
+        bool                               hierarchy = false;
+        std::string                        hierarchySearch;
+        std::vector<ToolSelectableRowData> objects;
+        std::size_t                        objectCount = 0;
+        size_t                             page        = 0;
+        size_t                             pages       = 0;
+        bool                               canUndo     = false;
+        bool                               canRedo     = false;
+        bool                               canRemove   = false;
+        bool                               canPlace    = false;
+        bool                               prefabDirty = false;
+        bool                               hasPrefab   = false;
+        std::string                        prefabName;
+        EngineGizmoMode                    gizmoMode = EngineGizmoMode::Move;
+        bool                               snap      = false;
+        bool                               gizmos    = false;
 
         std::vector<ToolSelectableRowData> effects;
 

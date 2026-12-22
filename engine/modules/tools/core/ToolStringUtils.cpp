@@ -1,10 +1,24 @@
 #include "ToolStringUtils.h"
+#include <algorithm>
+#include <cctype>
 #include <filesystem>
 #include <iomanip>
 #include <sstream>
 
 namespace gts::tools::toolui
 {
+    bool matchesSearch(std::string_view text, std::string_view query)
+    {
+        return query.empty() || std::search(text.begin(),
+                                            text.end(),
+                                            query.begin(),
+                                            query.end(),
+                                            [](unsigned char a, unsigned char b)
+                                            {
+                                                return std::tolower(a) == std::tolower(b);
+                                            }) != text.end();
+    }
+
     std::string fileName(const std::string& path)
     {
         if (path.empty())
