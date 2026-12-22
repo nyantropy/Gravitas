@@ -6,6 +6,8 @@
 
 #include "GlmConfig.h"
 
+class ECSWorld;
+
 // Attach to a transformed entity to play the complete file, including future layers.
 struct ParticleEffectComponent
 {
@@ -19,4 +21,6 @@ struct ParticleEffectComponent
     std::optional<float>     intensityOverride{};
     std::optional<glm::vec4> tintOverride{};
     std::optional<glm::vec3> velocityOverride{};
+
+    void preload(ECSWorld& world) const;
 };

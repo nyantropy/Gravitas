@@ -2,7 +2,8 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
-#include <iterator>
+#include <array>
+#include <string_view>
 #include <string>
 #include <utility>
 #include "AssetBrowserSession.h"
@@ -12,7 +13,6 @@
 #include "ParticleTypes.h"
 #include "ToolPropertyTypes.h"
 #include "ToolStringUtils.h"
-#include "ToolTheme.h"
 
 namespace gts::tools
 {
@@ -185,22 +185,13 @@ namespace gts::tools
             const std::string id = std::string(PropertyModuleParameter) + parameter.id;
             if (color && field)
             {
-                struct TintChannel
+                static constexpr std::array<std::string_view, 4> channels{
+                    "baseTintR", "baseTintG", "baseTintB", "baseTintA"};
+                const auto channel = std::ranges::find(channels, parameter.id);
+                if (channel != channels.end())
                 {
-                    const char*      id;
-                    const char*      label;
-                    ToolColorChannel channel;
-                };
-                static constexpr TintChannel channels[] = {{"baseTintR", "Red", {&UiColor::r, ToolTheme::curveRed}},
-                                                           {"baseTintG", "Green", {&UiColor::g, ToolTheme::curveGreen}},
-                                                           {"baseTintB", "Blue", {&UiColor::b, ToolTheme::curveBlue}},
-                                                           {"baseTintA", "Alpha", {&UiColor::a, ToolTheme::alpha}}};
-                const auto                   channel    = std::ranges::find(channels, parameter.id, &TintChannel::id);
-                if (channel != std::end(channels))
-                {
-                    auto control = floatProperty(
-                        id, channel->label, parameter.floatValue, field->minValue, field->maxValue, 0.01f);
-                    control.colorChannel = channel->channel;
+                    auto control = colorProperty(
+                        id, channel - channels.begin(), parameter.floatValue, field->minValue, field->maxValue);
                     control.enabled      = module->enabled;
                     tint.properties.push_back(std::move(control));
                     continue;
@@ -250,73 +241,6 @@ namespace gts::tools
             view.propertySections.push_back(std::move(tint));
         if (!parameters.properties.empty())
             view.propertySections.push_back(std::move(parameters));
-    }
-
-    ToolCommand EngineToolShellSystem::propertyEditCommand(const std::string& id)
-    {
-        ToolCommand command;
-        command.type  = ToolCommandType::EditProperty;
-        command.value = id;
-        return command;
-    }
-
-    ToolPropertyDescriptor EngineToolShellSystem::readOnlyProperty(const std::string& id,
-                                                                   const std::string& displayName,
-                                                                   const std::string& value)
-    {
-        ToolPropertyDescriptor descriptor;
-        descriptor.id          = id;
-        descriptor.displayName = displayName;
-        descriptor.kind        = ToolPropertyKind::ReadOnlyText;
-        descriptor.readOnly    = true;
-        descriptor.textValue   = value;
-        return descriptor;
-    }
-
-    ToolPropertyDescriptor
-    EngineToolShellSystem::boolProperty(const std::string& id, const std::string& displayName, bool value)
-    {
-        ToolPropertyDescriptor descriptor;
-        descriptor.id          = id;
-        descriptor.displayName = displayName;
-        descriptor.kind        = ToolPropertyKind::Bool;
-        descriptor.boolValue   = value;
-        descriptor.command     = propertyEditCommand(id);
-        return descriptor;
-    }
-
-    ToolPropertyDescriptor EngineToolShellSystem::floatProperty(
-        const std::string& id, const std::string& displayName, float value, float minValue, float maxValue, float step)
-    {
-        ToolPropertyDescriptor descriptor;
-        descriptor.id          = id;
-        descriptor.displayName = displayName;
-        descriptor.kind        = ToolPropertyKind::Float;
-        descriptor.floatValue  = value;
-        descriptor.minFloat    = minValue;
-        descriptor.maxFloat    = maxValue;
-        descriptor.floatStep   = step;
-        descriptor.command     = propertyEditCommand(id);
-        return descriptor;
-    }
-
-    ToolPropertyDescriptor EngineToolShellSystem::uintProperty(const std::string& id,
-                                                               const std::string& displayName,
-                                                               uint32_t           value,
-                                                               uint32_t           minValue,
-                                                               uint32_t           maxValue,
-                                                               uint32_t           step)
-    {
-        ToolPropertyDescriptor descriptor;
-        descriptor.id          = id;
-        descriptor.displayName = displayName;
-        descriptor.kind        = ToolPropertyKind::UInt;
-        descriptor.uintValue   = value;
-        descriptor.minUInt     = minValue;
-        descriptor.maxUInt     = maxValue;
-        descriptor.uintStep    = step;
-        descriptor.command     = propertyEditCommand(id);
-        return descriptor;
     }
 
     std::string

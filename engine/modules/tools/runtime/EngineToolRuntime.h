@@ -21,6 +21,7 @@ namespace gts::tools
 
         const char* name() const override;
         void        registerInputBindings(InputBindingRegistry& input) override;
+        void        beforeSceneLoad(GtsScene&, EcsControllerContext&) override;
         void        prepare(const EcsControllerContext& ctx);
         void        update(const EcsControllerContext& ctx);
         uint32_t    controllerSystemCount() const;

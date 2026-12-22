@@ -47,6 +47,7 @@ namespace gts::ui
         uint32_t                      selected = 0;
         std::optional<uint32_t>       committed;
         UiHandle                      overlay = UI_INVALID_HANDLE;
+        float                         popupWidth = 0.0f;
         UiHandle                      panel   = UI_INVALID_HANDLE;
         UiModalId                     modal   = UI_INVALID_MODAL;
         UiScrollViewWidget            scroll;

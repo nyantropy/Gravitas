@@ -1,7 +1,6 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
-#include <filesystem>
 #include <limits>
 #include <string>
 #include <string_view>
@@ -15,7 +14,6 @@
 #include "ToolCommand.h"
 #include "ToolPane.h"
 #include "WorldEditorSession.h"
-#include "ToolPropertyTypes.h"
 #include "ToolWorkspace.h"
 #include "UiComposition.h"
 class ECSWorld;
@@ -103,38 +101,16 @@ namespace gts::tools
 
         bool applyPropertyEdit(const ToolCommand& command, std::string& status);
 
-        static ToolCommand propertyEditCommand(const std::string& id);
-
-        static ToolPropertyDescriptor
-        readOnlyProperty(const std::string& id, const std::string& displayName, const std::string& value);
-
         static std::string assetMaterialModeSummary(AssetMaterialMode mode);
 
         static std::string vec3Text(const glm::vec3& value);
 
         static std::string boundsText(const AssetManifestBounds& bounds);
 
-        static ToolPropertyDescriptor boolProperty(const std::string& id, const std::string& displayName, bool value);
-
-        static ToolPropertyDescriptor floatProperty(const std::string& id,
-                                                    const std::string& displayName,
-                                                    float              value,
-                                                    float              minValue,
-                                                    float              maxValue,
-                                                    float              step);
-
-        static ToolPropertyDescriptor uintProperty(const std::string& id,
-                                                   const std::string& displayName,
-                                                   uint32_t           value,
-                                                   uint32_t           minValue,
-                                                   uint32_t           maxValue,
-                                                   uint32_t           step);
-
         static std::string parameterValueText(const gts::particles::ParticleModuleParameter&           parameter,
                                               const gts::particles::ParticleModuleParameterDefinition* definition);
 
         void collectEffectPaths(ECSWorld& world);
 
-        void scanParticleEffectDirectory(const std::filesystem::path& rootPath);
     };
 } // namespace gts::tools

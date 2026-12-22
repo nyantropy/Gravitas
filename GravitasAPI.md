@@ -737,6 +737,10 @@ throws `std::runtime_error` if it cannot load. A failed reload of the
 same path keeps the last loaded asset. The editor previews the same
 binding rules from its in-memory asset.
 
+Call `effect.preload(world)` on a `ParticleEffectComponent` to resolve its
+file in the world's particle registry before creating an entity. It uses
+the same first-load and reload rules as playback. It creates no emitters.
+
 Set `enabled` to gate emission across the effect. `intensityScale`
 multiplies each layer's intensity and `emissionStrength` scales its RGB
 output. Optional `intensityOverride`, `tintOverride` and `velocityOverride`
@@ -1461,7 +1465,8 @@ same handler. It returns a value only when a different option is chosen.
 The open menu uses the composition root as its overlay host. Use a
 full-surface canvas root and forward events even when the target is
 outside the trigger's pane. The list opens above or below the button,
-scrolls on overflow and takes modal focus. **Up/Down** move focus and
+widens to fit measured labels within the host, scrolls on overflow and
+takes modal focus. **Up/Down** move focus and
 **Enter** selects. **Esc** or an outside click closes without committing.
 Call `destroy(context)` when removing the control, including when removing
 its parent pane while the menu is open.
@@ -1933,6 +1938,12 @@ applies to the entire asset. Model request, instance and override failures
 throw `std::runtime_error`. Static mesh loading can fail later at preload or
 renderer binding. The spawning world owns the entity and its material bindings.
 
+To restyle an existing instance of the same visual, call
+`asset.applyMaterial(world, entity)`. This updates the mesh's material
+binding or the model-wide override in place. Applying the original
+prepared asset restores its manifest settings. The transform, model
+playback and owned children survive the change.
+
 #### Visual prefabs
 
 `gts::rendering::VisualPrefab` describes a root placement and named visual
@@ -1953,7 +1964,8 @@ existing parent. Both operations use `ctx.world` and configure its model
 service. Destroying the root removes its [owned parts](#named-attachments-and-lifetime).
 Instantiation throws on failure and removes any partially created assembly.
 
-`prefab.save(path)` writes version 1 JSON. The top-level fields are
+`prefab.save(path)` writes version 1 JSON for plain visual parts and
+version 2 when a part has a tint or attachments. The top-level fields are
 `version`, `placement` and `parts`. Each part has a unique nonblank `name`,
 a relative `manifest` such as `arch/asset.json` and a `local` transform.
 Both transforms use three-element numeric arrays for `position`, `rotation`
@@ -1961,6 +1973,29 @@ Both transforms use three-element numeric arrays for `position`, `rotation`
 parent directory. Save validates a temporary file beside the destination
 before replacing it. File and validation errors throw. Load reads the
 description without creating entities or requesting models.
+
+Version 2 adds two optional fields on each part.
+
+- `unlitTint` is an RGB array in the range 0 to 1. It selects a single
+  unlit material, using the manifest's fallback texture when available
+  and a solid color otherwise. Omit it to use the manifest's materials.
+  `part.prepare(ctx, assetsRoot)` returns the configured `VisualAsset`.
+- `attachments` is an array of named children. Each entry has a nonblank
+  `name` unique within the part, a `local` transform relative to that part
+  and a `type`. A `pointLight` requires an RGB `color` and accepts the other
+  `PointLightComponent` fields, including `range`, `intensity`, `falloff`,
+  `enabled`, `priority` and `castsShadows`. An `effect` requires a JSON
+  `path` relative to the `particles` directory beside `assetsRoot`.
+  It accepts `enabled`, `intensityScale` and `emissionStrength` and binds
+  the complete file through `ParticleEffectComponent`.
+
+In C++, set `VisualPrefabAttachment::source` to a `PointLightComponent`
+or a `gts::rendering::VisualPrefabEffect`. Use
+`attachment.instantiate(world, partEntity, assetsRoot)` to add an owned
+child, or `attachment.applySource(world, child, assetsRoot)` to update an
+existing child of the same type. Removing the part removes its attachments.
+Moving the part moves their origins. Light range and intensity are authored
+independently of the part's scale.
 
 Models follow **source → canonical import → optional cooking → model
 resource → world realization → per-entity instance → extraction**. Right-handed,
@@ -2135,7 +2170,7 @@ category. The list groups children under parents and pages large scenes.
 Select a row or pick a visible object by its bounds. **Move** uses world axes,
 while **Rotate** and **Scale** use local axes. **Snap** quantizes each drag
 by 0.25 world units, 15 degrees or 0.1 scale. **Undo** and **Redo** cover
-completed drags and prefab part additions and removals, up to 128 edits.
+completed drags, part and attachment changes, and material edits, up to 128 edits.
 
 **Assets → Add to World** places a visual three units along the camera's
 center ray. It aligns the base to the nearest selectable bounds below the
@@ -2143,6 +2178,14 @@ drop point when available. Further additions join the same prefab. Use
 the root to move the group and **Remove** to detach and destroy a part.
 Edits to other live scene entities stay in that scene. **Save** records
 only the active [visual prefab](#visual-prefabs).
+
+Select an authored part and open **Details** to toggle **Unlit tint** or
+attach a point light or a complete particle effect. Enter an optional
+attachment name before choosing from **Attach**. An empty field generates
+a unique name. New attachments start at the top center of the part's
+local bounds. Select a child in **Hierarchy** to move it, remove it or
+edit its settings in **Details**. Effect controls change that instance
+only. Edit the file itself in **Particles**.
 
 Enter a name using ASCII letters, digits, hyphens or underscores in
 **Hierarchy**. **Save** writes `resources/prefabs/<name>.json` under the

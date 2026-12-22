@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "ActiveCameraViewStateComponent.h"
+#include "BoundsComponent.h"
 #include "AssetBrowserSession.h"
 #include "ECSWorld.h"
 #include "EcsControllerContext.h"
@@ -41,6 +42,14 @@ namespace gts::tools
                        : INVALID_ENTITY;
         }
 
+        void labelPart(ECSWorld& world, Entity entity, const rendering::VisualPrefabPart& part)
+        {
+            world.addComponent(entity, ToolEntityLabelComponent{part.name, "Prefab"});
+            for (const auto& attachment : part.attachments)
+                world.addComponent(transform::findAttachment(world, entity, attachment.name),
+                                   ToolEntityLabelComponent{attachment.name, "Prefab"});
+        }
+
         void select(EngineToolStateComponent& state, Entity entity, std::string message)
         {
             state.selectedEntity  = entity;
@@ -49,12 +58,40 @@ namespace gts::tools
         }
     } // namespace
 
-    std::string WorldEditorSession::partName(const ECSWorld& world, Entity entity) const
+    WorldEditorSession::Selection WorldEditorSession::selection(const ECSWorld& world, Entity entity)
     {
-        if (root == INVALID_ENTITY || !world.hasComponent<HierarchyComponent>(entity))
+        if (root == INVALID_ENTITY || entity == INVALID_ENTITY || entity == root)
             return {};
-        const auto& link = world.getComponent<HierarchyComponent>(entity);
-        return link.parent == root ? link.ownedAttachmentName : "";
+        const Entity parent = parentOf(world, entity);
+        if (parent == INVALID_ENTITY || (parent != root && parentOf(world, parent) != root))
+            return {};
+        const auto& link = world.getComponent<HierarchyComponent>(parent == root ? entity : parent);
+        auto part = std::ranges::find(prefab.parts, link.ownedAttachmentName, &rendering::VisualPrefabPart::name);
+        if (part == prefab.parts.end())
+            return {};
+        if (parent == root)
+            return {&*part};
+        const auto& child = world.getComponent<HierarchyComponent>(entity);
+        auto        attachment =
+            std::ranges::find(part->attachments, child.ownedAttachmentName, &rendering::VisualPrefabAttachment::name);
+        if (attachment == part->attachments.end())
+            return {};
+        return {&*part, &*attachment};
+    }
+
+    void WorldEditorSession::capturePart(const ECSWorld& world, rendering::VisualPrefabPart& part) const
+    {
+        const Entity entity = transform::findAttachment(world, root, part.name);
+        if (!world.hasComponent<TransformComponent>(entity))
+            throw std::runtime_error("Missing prefab part: " + part.name);
+        part.local = world.getComponent<TransformComponent>(entity);
+        for (auto& child : part.attachments)
+        {
+            const Entity attached = transform::findAttachment(world, entity, child.name);
+            if (!world.hasComponent<TransformComponent>(attached))
+                throw std::runtime_error("Missing attachment: " + child.name);
+            child.local = world.getComponent<TransformComponent>(attached);
+        }
     }
 
     void WorldEditorSession::record(Edit edit)
@@ -88,7 +125,11 @@ namespace gts::tools
         if (edit.before.position == edit.after.position && edit.before.rotation == edit.after.rotation &&
             edit.before.scale == edit.after.scale)
             return;
-        edit.part.name      = partName(world, entity);
+        const auto selected = selection(world, entity);
+        if (selected.part)
+            edit.part.name = selected.part->name;
+        if (selected.attachment)
+            edit.attachment = selected.attachment->name;
         const bool authored = entity == root || !edit.part.name.empty();
         state.status        = entityDisplayName(world, entity) + (authored ? "  |  Prefab changed" : "  |  Live edit");
         record(std::move(edit));
@@ -101,7 +142,9 @@ namespace gts::tools
     {
         auto&        world  = ctx.world;
         const auto&  part   = edit.part;
-        const Entity entity = part.name.empty() ? edit.target : transform::findAttachment(world, root, part.name);
+        const Entity owner  = part.name.empty() ? edit.target : transform::findAttachment(world, root, part.name);
+        const Entity entity =
+            edit.attachment.empty() ? owner : transform::findAttachment(world, owner, edit.attachment);
         if (edit.operation == Operation::Transform)
         {
             if (!world.hasComponent<TransformComponent>(entity))
@@ -114,10 +157,41 @@ namespace gts::tools
             transform::markDirty(world, entity);
             select(state, entity, entityDisplayName(world, entity));
         }
+        else if (edit.operation == Operation::Update)
+        {
+            const auto& updated = forward ? edit.updated : edit.part;
+            if (edit.attachment.empty())
+            {
+                updated.prepare(ctx, assetsRoot()).applyMaterial(world, owner);
+                select(state, owner, "Material  |  " + updated.name);
+            }
+            else
+            {
+                const auto child =
+                    std::ranges::find(updated.attachments, edit.attachment, &rendering::VisualPrefabAttachment::name);
+                if (child == updated.attachments.end())
+                {
+                    world.destroyEntity(entity);
+                    select(state, owner, "Removed " + edit.attachment);
+                }
+                else if (entity == INVALID_ENTITY)
+                {
+                    const Entity attached = child->instantiate(world, owner, assetsRoot());
+                    world.addComponent(attached, ToolEntityLabelComponent{child->name, "Prefab"});
+                    select(state, attached, "Attached " + child->name);
+                }
+                else
+                {
+                    child->applySource(world, entity, assetsRoot());
+                    select(state, entity, "Updated " + child->name);
+                }
+            }
+            prefab.parts[edit.partIndex] = updated;
+        }
         else if ((edit.operation == Operation::Add) == forward)
         {
             const Entity added = part.instantiate(ctx, root, assetsRoot());
-            world.addComponent(added, ToolEntityLabelComponent{part.name, "Prefab"});
+            labelPart(world, added, part);
             prefab.parts.insert(prefab.parts.begin() + edit.partIndex, part);
             select(state, added, "Added " + part.name);
         }
@@ -136,6 +210,7 @@ namespace gts::tools
                                    EngineToolStateComponent&   state)
     {
         hierarchy   = true;
+        details     = false;
         auto& world = ctx.world;
         if (!world.hasAny<ActiveCameraViewStateComponent>() ||
             !world.getSingleton<ActiveCameraViewStateComponent>().valid)
@@ -216,7 +291,10 @@ namespace gts::tools
             switch (command.type)
             {
             case ToolCommandType::ShowHierarchy:
-                hierarchy      = command.boolValue;
+                hierarchy = command.index != 0;
+                details   = command.index == 2;
+                if (details)
+                    inspector.refreshEffects((assetsRoot() / ".." / "particles").lexically_normal());
                 refreshSeconds = 0;
                 revealed       = INVALID_ENTITY;
                 break;
@@ -269,18 +347,52 @@ namespace gts::tools
                 state.status = std::string(redo ? "Redo  |  " : "Undo  |  ") + state.status;
                 break;
             }
+            case ToolCommandType::NameAttachment:
+                attachmentName = command.value;
+                break;
+            case ToolCommandType::EditPrefab:
             case ToolCommandType::RemovePart:
             {
-                const auto name = partName(world, state.selectedEntity);
-                const auto part = std::ranges::find(prefab.parts, name, &rendering::VisualPrefabPart::name);
-                if (part == prefab.parts.end())
+                const auto selected = selection(world, state.selectedEntity);
+                if (!selected.part)
                     break;
                 Edit edit;
-                edit.operation  = Operation::Remove;
-                edit.partIndex  = part - prefab.parts.begin();
-                edit.part       = *part;
-                edit.part.local = world.getComponent<TransformComponent>(state.selectedEntity);
+                edit.partIndex = static_cast<std::size_t>(selected.part - prefab.parts.data());
+                edit.part      = *selected.part;
+                capturePart(world, edit.part);
+                const bool remove = command.type == ToolCommandType::RemovePart;
+                if (remove && !selected.attachment)
+                    edit.operation = Operation::Remove;
+                else
+                {
+                    edit.operation = Operation::Update;
+                    edit.updated   = edit.part;
+                    auto& children = edit.updated.attachments;
+                    if (selected.attachment)
+                    {
+                        edit.attachment = selected.attachment->name;
+                        auto child =
+                            std::ranges::find(children, edit.attachment, &rendering::VisualPrefabAttachment::name);
+                        if (remove)
+                            children.erase(child);
+                        else
+                            PrefabInspector::editAttachment(*child, command);
+                    }
+                    else if (command.value == "attach")
+                    {
+                        auto        child    = inspector.createAttachment(command.uintValue, attachmentName, edit.part);
+                        const auto& bounds   = world.getComponent<BoundsComponent>(state.selectedEntity);
+                        child.local.position = (bounds.min + bounds.max) * 0.5f;
+                        child.local.position.y = bounds.max.y;
+                        edit.attachment        = child.name;
+                        children.push_back(std::move(child));
+                    }
+                    else
+                        PrefabInspector::editMaterial(edit.updated, command);
+                }
                 apply(ctx, edit, true, state);
+                if (command.value == "attach")
+                    attachmentName.clear();
                 record(std::move(edit));
                 break;
             }
@@ -305,12 +417,7 @@ namespace gts::tools
                         throw std::runtime_error("No prefab to save");
                     prefab.placement = world.getComponent<TransformComponent>(root);
                     for (auto& part : prefab.parts)
-                    {
-                        const Entity entity = transform::findAttachment(world, root, part.name);
-                        if (!world.hasComponent<TransformComponent>(entity))
-                            throw std::runtime_error("Missing prefab part: " + part.name);
-                        part.local = world.getComponent<TransformComponent>(entity);
-                    }
+                        capturePart(world, part);
                     std::filesystem::create_directories(path.parent_path());
                     prefab.save(path);
                     state.status = "Saved " + path.filename().string();
@@ -334,12 +441,12 @@ namespace gts::tools
                         replacement = loaded.instantiate(ctx, assetsRoot());
                         world.addComponent(replacement, ToolEntityLabelComponent{"Prefab", "Prefab"});
                         for (const auto& part : loaded.parts)
-                            world.addComponent(transform::findAttachment(world, replacement, part.name),
-                                               ToolEntityLabelComponent{part.name, "Prefab"});
+                            labelPart(world, transform::findAttachment(world, replacement, part.name), part);
                         select(state, replacement, "Loaded " + path.filename().string());
                     }
                     if (root != INVALID_ENTITY)
                         world.destroyEntity(root);
+                    attachmentName.clear();
                     root   = replacement;
                     prefab = std::move(loaded);
                     history.clear();
@@ -377,7 +484,11 @@ namespace gts::tools
         }
         view.canUndo     = cursor != 0;
         view.canRedo     = cursor != history.size();
-        view.hierarchy   = hierarchy;
+        const auto selected = selection(world, state.selectedEntity);
+        view.canRemove      = selected.part != nullptr;
+        details             = details && view.canRemove;
+        view.details        = details;
+        view.hierarchy      = hierarchy;
         view.prefabDirty = revision != savedRevision;
         if (!hierarchy)
             return;
@@ -385,7 +496,14 @@ namespace gts::tools
         view.hierarchySearch = search;
         view.prefabName      = fileName;
         view.hasPrefab       = root != INVALID_ENTITY;
-        view.canRemove       = !partName(world, state.selectedEntity).empty();
+        if (details)
+        {
+            view.canAttach        = !selected.attachment;
+            view.attachmentName   = attachmentName;
+            view.propertySections = inspector.describe(*selected.part, selected.attachment);
+            revealed              = INVALID_ENTITY;
+            return;
+        }
 
         // Bound retained widget work even when a procedural scene contains thousands of tiles.
         constexpr std::size_t pageSize         = 32;

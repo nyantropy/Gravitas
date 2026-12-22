@@ -3,6 +3,7 @@
 #include <cstddef>
 
 #include "ToolPaneBase.h"
+#include "ToolPropertyInspector.h"
 
 namespace gts::tools
 {
@@ -31,7 +32,12 @@ namespace gts::tools
         private:
         ToolToolbarRow             tabs;
         ToolSearchField            search;
+        UiHandle                   listPanel = UI_INVALID_HANDLE;
         ToolListSection            list;
+        UiHandle                   detailPanel   = UI_INVALID_HANDLE;
+        UiHandle                   attachmentRow = UI_INVALID_HANDLE;
+        gts::ui::UiTextFieldWidget attachmentName;
+        ToolPropertyInspector      inspector;
         UiHandle                   pager = UI_INVALID_HANDLE;
         ToolToolbarRow             pageButtons;
         gts::ui::UiLabelWidget     page;

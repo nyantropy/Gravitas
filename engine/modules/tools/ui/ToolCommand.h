@@ -16,6 +16,8 @@ namespace gts::tools
         ToggleCameraGuides,
         LoadScene,
         ShowHierarchy,
+        NameAttachment,
+        EditPrefab,
         SelectEntity,
         FilterHierarchy,
         HierarchyPage,

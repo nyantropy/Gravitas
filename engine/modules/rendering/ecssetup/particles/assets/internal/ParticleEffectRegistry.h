@@ -6,6 +6,8 @@
 
 #include "ParticleEffectAsset.h"
 
+class ECSWorld;
+
 struct ParticleEffectRegistryEntry
 {
     ParticleEffectAsset             asset;
@@ -17,5 +19,9 @@ struct ParticleEffectRegistryEntry
 
 struct ParticleEffectRegistryComponent
 {
+    static ParticleEffectRegistryComponent& ensure(ECSWorld& world);
+    const ParticleEffectRegistryEntry&      requireEffect(const std::string& path);
+    const ParticleEffectRegistryEntry&      resolve(const std::string& path);
+
     std::unordered_map<std::string, ParticleEffectRegistryEntry> effects;
 };

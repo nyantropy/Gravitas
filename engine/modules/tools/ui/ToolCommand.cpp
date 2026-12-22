@@ -17,9 +17,9 @@ namespace gts::tools
     void ToolCommandQueue::push(ToolCommand command)
     {
         // A single dispatch can deliver several committed characters.
-        const bool textChange = command.type == ToolCommandType::FilterAssets ||
-                                command.type == ToolCommandType::FilterHierarchy ||
-                                command.type == ToolCommandType::NamePrefab;
+        const bool textChange =
+            command.type == ToolCommandType::FilterAssets || command.type == ToolCommandType::FilterHierarchy ||
+            command.type == ToolCommandType::NameAttachment || command.type == ToolCommandType::NamePrefab;
         if (textChange && !commands.empty() && commands.back().type == command.type)
             commands.back() = std::move(command);
         else

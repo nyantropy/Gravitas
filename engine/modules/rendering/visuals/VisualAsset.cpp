@@ -91,13 +91,44 @@ namespace gts::rendering
                 message += "\n" + diagnostic.message;
             throw std::runtime_error(message);
         }
+        applyModelMaterial(world, *created.instance);
+        return world.createEntityWith(transform, ModelInstanceComponent{std::move(created.instance)}, bounds);
+    }
+
+    void VisualAsset::applyMaterial(ECSWorld& world, Entity entity) const
+    {
+        if (model)
+        {
+            if (!world.hasComponent<ModelInstanceComponent>(entity))
+                throw std::invalid_argument("Expected a model instance");
+            auto& target = world.getComponent<ModelInstanceComponent>(entity);
+            if (!target.instance)
+                throw std::invalid_argument("Missing model instance");
+            applyModelMaterial(world, *target.instance);
+            return;
+        }
+        if (!world.hasComponent<StaticMeshComponent>(entity))
+            throw std::invalid_argument("Expected a static mesh");
+        auto       target    = world.getComponent<StaticMeshComponent>(entity);
+        const auto reference = materialReference(world);
+        if (target.useMeshMaterials != mesh.useMeshMaterials)
+        {
+            target.useMeshMaterials = mesh.useMeshMaterials;
+            world.addComponent(entity, target);
+        }
+        world.addComponent(entity, reference);
+    }
+
+    void VisualAsset::applyModelMaterial(ECSWorld& world, GtsModelInstance& instance) const
+    {
         if (overrideMaterial)
         {
-            const auto status = created.instance->setMaterialOverride(materialReference(world).material,
-                                                                      materialRuntime(world).lifetimeToken());
+            const auto status =
+                instance.setMaterialOverride(materialReference(world).material, materialRuntime(world).lifetimeToken());
             if (!status.succeeded())
                 throw std::runtime_error("Model material override: " + status.diagnostics.front().message);
         }
-        return world.createEntityWith(transform, ModelInstanceComponent{std::move(created.instance)}, bounds);
+        else
+            instance.clearMaterialOverride();
     }
 } // namespace gts::rendering

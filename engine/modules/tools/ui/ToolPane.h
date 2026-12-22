@@ -85,6 +85,9 @@ namespace gts::tools
         std::string               status;
         std::vector<ToolSelectableRowData> scenes;
         bool                               hierarchy = false;
+        bool                               details   = false;
+        bool                               canAttach = false;
+        std::string                        attachmentName;
         std::string                        hierarchySearch;
         std::vector<ToolSelectableRowData> objects;
         std::size_t                        objectCount = 0;

@@ -56,9 +56,9 @@ namespace gts::ui
         const float  desired = anchor.height * static_cast<float>(rows.size()) + 2.0f * gap;
         const bool   flip    = below < desired + anchor.height * 0.5f && above > below;
         UiLayoutSpec layout;
-        layout.fixedWidth  = anchor.width;
+        layout.fixedWidth  = std::min(host.width, std::max(anchor.width, popupWidth));
         layout.fixedHeight = std::min(desired, std::max(0.0f, (flip ? above : below) - gap));
-        layout.offsetMin.x = anchor.x - host.x;
+        layout.offsetMin.x = std::clamp(anchor.x - host.x, 0.0f, host.width - layout.fixedWidth);
         layout.offsetMin.y = flip ? above - layout.fixedHeight - gap : above + anchor.height + gap;
         layout.padding     = {anchor.width * 0.025f, gap, anchor.width * 0.025f, gap};
         context.ui.setLayout(context.surface, panel, layout);
@@ -125,11 +125,21 @@ namespace gts::ui
             option.semanticRole    = UiSemanticRole::MenuItem;
             option.wrapNavigation  = true;
             UiHandle initial       = UI_INVALID_HANDLE;
+            // The trigger only needs to fit the selection. Measure all menu labels once on open.
+            popupWidth                = 0.0f;
+            const auto& layout        = option.labelLayout;
+            const float labelFraction = layout.anchorMax.x - layout.anchorMin.x;
             for (const auto& choice : options)
             {
                 option.text = choice.label;
                 auto& item  = rows.emplace_back();
                 item.build(context, stack.root(), option);
+                UiTextMeasurement measured;
+                if (labelFraction > 0 && context.ui.measureText(context.surface, item.label(), measured))
+                    popupWidth =
+                        std::max(popupWidth,
+                                 measured.width / labelFraction +
+                                     0.08f * context.document.findNode(rootHandle)->computedLayout.bounds.width);
                 if (choice.value == selected)
                 {
                     initial             = item.root();

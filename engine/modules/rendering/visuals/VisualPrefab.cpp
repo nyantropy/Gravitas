@@ -11,6 +11,7 @@
 #include "EcsControllerContext.h"
 #include "GtsJsonParser.h"
 #include "GtsModels.h"
+#include "ParticleEffectComponent.h"
 #include "TransformHierarchyHelpers.h"
 #include "VisualAsset.h"
 
@@ -57,20 +58,28 @@ namespace gts::rendering
                                         {"scale", writeVector(transform.scale)}};
         }
 
-        void validateManifestPath(const std::string& manifest)
+        enum class Resource
         {
-            const std::filesystem::path path(manifest);
-            if (manifest.find_first_of(":\\") != std::string::npos || manifest.find('\0') != std::string::npos ||
-                path.has_root_path() || path.filename() != "asset.json" || path.lexically_normal() != path ||
-                *path.begin() == "..")
-                throw std::runtime_error("Expected an asset.json path relative to the assets directory");
+            Manifest,
+            Effect
+        };
+
+        void validatePath(const std::string& relative, Resource resource)
+        {
+            const bool                  particle = resource == Resource::Effect;
+            const std::filesystem::path path(relative);
+            if (relative.find_first_of(":\\") != std::string::npos || relative.find('\0') != std::string::npos ||
+                path.has_root_path() || (particle ? path.extension() != ".json" : path.filename() != "asset.json") ||
+                path.lexically_normal() != path || *path.begin() == "..")
+                throw std::runtime_error(particle ? "Expected a JSON path relative to the particles directory"
+                                                  : "Expected an asset.json path relative to the assets directory");
         }
     } // namespace
 
     VisualPrefab VisualPrefab::load(const std::filesystem::path& path)
     {
         const auto json = GtsJsonParser::loadFile(path);
-        json.requireInt32("version", {1, 1});
+        const int    version = json.requireInt32("version", {1, 2});
         VisualPrefab prefab;
         prefab.placement = readTransform(json.requireObject("placement"));
         std::unordered_set<std::string> names;
@@ -81,8 +90,54 @@ namespace gts::rendering
             if (!names.insert(part.name).second)
                 throw std::runtime_error("Duplicate prefab part: " + part.name);
             part.manifest = entry.requireNonBlankString("manifest");
-            validateManifestPath(part.manifest);
+            validatePath(part.manifest, Resource::Manifest);
             part.local = readTransform(entry.requireObject("local"));
+            if (version == 1 && (entry.find("unlitTint") || entry.find("attachments")))
+                throw std::runtime_error("Prefab attachments and unlit tint require version 2");
+            if (entry.find("unlitTint"))
+            {
+                const auto tint = readVector(entry, "unlitTint");
+                if (glm::any(glm::lessThan(tint, glm::vec3(0))) || glm::any(glm::greaterThan(tint, glm::vec3(1))))
+                    throw std::runtime_error("Prefab tint must be between zero and one");
+                part.unlitTint = tint;
+            }
+            if (!entry.find("attachments"))
+                continue;
+
+            std::unordered_set<std::string> attachmentNames;
+            for (const auto& item : entry.requireArray("attachments"))
+            {
+                auto& attachment = part.attachments.emplace_back();
+                attachment.name  = item.requireNonBlankString("name");
+                if (!attachmentNames.insert(attachment.name).second)
+                    throw std::runtime_error("Duplicate attachment: " + attachment.name);
+                attachment.local = readTransform(item.requireObject("local"));
+                const auto& type = item.requireString("type");
+                if (type == "pointLight")
+                {
+                    auto& light = std::get<PointLightComponent>(attachment.source);
+                    light.color = readVector(item, "color");
+                    if (glm::any(glm::lessThan(light.color, glm::vec3(0))))
+                        throw std::runtime_error("Negative light color");
+                    light.intensity    = item.floatOr("intensity", light.intensity, {0});
+                    light.range        = item.floatOr("range", light.range, {0});
+                    light.falloff      = item.floatOr("falloff", light.falloff, {0, 1});
+                    light.priority     = item.int32Or("priority", light.priority);
+                    light.castsShadows = item.boolOr("castsShadows", light.castsShadows);
+                    light.enabled      = item.boolOr("enabled", light.enabled);
+                }
+                else if (type == "effect")
+                {
+                    auto& effect = attachment.source.emplace<VisualPrefabEffect>();
+                    effect.path  = item.requireNonBlankString("path");
+                    validatePath(effect.path, Resource::Effect);
+                    effect.intensityScale   = item.floatOr("intensityScale", effect.intensityScale, {0});
+                    effect.emissionStrength = item.floatOr("emissionStrength", effect.emissionStrength, {0});
+                    effect.enabled          = item.boolOr("enabled", effect.enabled);
+                }
+                else
+                    throw std::runtime_error("Unknown attachment type: " + type);
+            }
         }
         return prefab;
     }
@@ -90,9 +145,45 @@ namespace gts::rendering
     void VisualPrefab::save(const std::filesystem::path& path) const
     {
         GtsJsonValue::Array entries;
+        int                 version = 1;
         for (const auto& part : parts)
-            entries.emplace_back(GtsJsonValue::Object{
-                {"name", part.name}, {"manifest", part.manifest}, {"local", writeTransform(part.local)}});
+        {
+            GtsJsonValue::Object entry{
+                {"name", part.name}, {"manifest", part.manifest}, {"local", writeTransform(part.local)}};
+            if (part.unlitTint || !part.attachments.empty())
+                version = 2;
+            if (part.unlitTint)
+                entry.emplace_back("unlitTint", writeVector(*part.unlitTint));
+            GtsJsonValue::Array attachments;
+            for (const auto& attachment : part.attachments)
+            {
+                GtsJsonValue::Object item{{"name", attachment.name}, {"local", writeTransform(attachment.local)}};
+                if (const auto* light = std::get_if<PointLightComponent>(&attachment.source))
+                {
+                    item.emplace_back("type", "pointLight");
+                    item.emplace_back("color", writeVector(light->color));
+                    item.emplace_back("intensity", light->intensity);
+                    item.emplace_back("range", light->range);
+                    item.emplace_back("falloff", light->falloff);
+                    item.emplace_back("priority", light->priority);
+                    item.emplace_back("castsShadows", light->castsShadows);
+                    item.emplace_back("enabled", light->enabled);
+                }
+                else
+                {
+                    const auto& effect = std::get<VisualPrefabEffect>(attachment.source);
+                    item.emplace_back("type", "effect");
+                    item.emplace_back("path", effect.path);
+                    item.emplace_back("intensityScale", effect.intensityScale);
+                    item.emplace_back("emissionStrength", effect.emissionStrength);
+                    item.emplace_back("enabled", effect.enabled);
+                }
+                attachments.emplace_back(std::move(item));
+            }
+            if (!attachments.empty())
+                entry.emplace_back("attachments", std::move(attachments));
+            entries.emplace_back(std::move(entry));
+        }
         auto temporary = path;
         temporary += ".tmp";
         if (std::filesystem::symlink_status(temporary).type() != std::filesystem::file_type::not_found)
@@ -101,7 +192,7 @@ namespace gts::rendering
         try
         {
             GtsJsonParser::saveFile(temporary,
-                                    GtsJsonValue::Object{{"version", 1},
+                                    GtsJsonValue::Object{{"version", version},
                                                          {"placement", writeTransform(placement)},
                                                          {"parts", std::move(entries)}});
             // Only replace the previous file with a document that passes the loader's checks.
@@ -116,20 +207,66 @@ namespace gts::rendering
         }
     }
 
+    void
+    VisualPrefabAttachment::applySource(ECSWorld& world, Entity entity, const std::filesystem::path& assetsRoot) const
+    {
+        if (const auto* light = std::get_if<PointLightComponent>(&source))
+        {
+            world.addComponent(entity, *light);
+            return;
+        }
+        const auto& effect = std::get<VisualPrefabEffect>(source);
+        validatePath(effect.path, Resource::Effect);
+        ParticleEffectComponent component;
+        component.effectPath     = (assetsRoot / ".." / "particles" / effect.path).lexically_normal().generic_string();
+        component.enabled        = effect.enabled;
+        component.intensityScale = effect.intensityScale;
+        component.emissionStrength = effect.emissionStrength;
+        component.preload(world);
+        world.addComponent(entity, component);
+    }
+
+    Entity
+    VisualPrefabAttachment::instantiate(ECSWorld& world, Entity parent, const std::filesystem::path& assetsRoot) const
+    {
+        const Entity entity = world.createEntityWith(local);
+        try
+        {
+            applySource(world, entity, assetsRoot);
+            transform::attachOwnedChild(world, entity, parent, name);
+        }
+        catch (...)
+        {
+            world.destroyEntity(entity);
+            throw;
+        }
+        return entity;
+    }
+
+    VisualAsset VisualPrefabPart::prepare(const EcsControllerContext&  context,
+                                          const std::filesystem::path& assetsRoot) const
+    {
+        validatePath(manifest, Resource::Manifest);
+        auto definition = tools::loadAssetManifestOrThrow((assetsRoot / manifest).string());
+        if (unlitTint)
+            definition.materialMode = tools::AssetMaterialMode::UnlitTextureOverride;
+        return VisualAsset(context, definition, glm::vec4(unlitTint.value_or(glm::vec3(1)), 1));
+    }
+
     Entity VisualPrefabPart::instantiate(const EcsControllerContext&  context,
                                          Entity                       parent,
                                          const std::filesystem::path& assetsRoot) const
     {
-        validateManifestPath(manifest);
-        const auto definition = tools::loadAssetManifestOrThrow((assetsRoot / manifest).string());
-        auto&      world      = context.world;
+        auto& world = context.world;
         modelInstances(world, context);
-        const VisualAsset asset(context, definition);
+        const auto asset = prepare(context, assetsRoot);
         asset.preload(context);
         const Entity entity = asset.instantiate(world, local);
         try
         {
             transform::attachOwnedChild(world, entity, parent, name);
+            for (const auto& attachment : attachments)
+                attachment.instantiate(world, entity, assetsRoot);
         }
         catch (...)
         {

@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "VisualPrefab.h"
+#include "PrefabInspector.h"
 
 class ECSWorld;
 struct EcsControllerContext;
@@ -30,7 +31,8 @@ namespace gts::tools
         {
             Transform,
             Add,
-            Remove
+            Remove,
+            Update
         };
         struct Edit
         {
@@ -40,13 +42,24 @@ namespace gts::tools
             std::size_t                 revision         = 0;
             Entity                      target           = INVALID_ENTITY;
             rendering::VisualPrefabPart part;
+            rendering::VisualPrefabPart updated;
+            std::string                 attachment;
             TransformComponent          before;
             TransformComponent          after;
         };
 
         void record(Edit edit);
         void apply(const EcsControllerContext& ctx, const Edit& edit, bool forward, EngineToolStateComponent& state);
-        std::string partName(const ECSWorld& world, Entity entity) const;
+        struct Selection
+        {
+            rendering::VisualPrefabPart*       part       = nullptr;
+            rendering::VisualPrefabAttachment* attachment = nullptr;
+        };
+        Selection       selection(const ECSWorld& world, Entity entity);
+        void            capturePart(const ECSWorld& world, rendering::VisualPrefabPart& part) const;
+        PrefabInspector inspector;
+        bool            details = false;
+        std::string     attachmentName;
 
         Entity                  root = INVALID_ENTITY;
         rendering::VisualPrefab prefab;

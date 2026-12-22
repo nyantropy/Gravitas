@@ -26,8 +26,9 @@ namespace gts::tools
         tabs.build(context,
                    row,
                    font,
-                   std::array<ToolToolbarButtonSlot, 2>{{{"Scenes", toolui::rect(0, 0.16f, 0.48f, 0.72f)},
-                                                         {"Hierarchy", toolui::rect(0.52f, 0.16f, 0.48f, 0.72f)}}});
+                   std::array<ToolToolbarButtonSlot, 3>{{{"Scenes", toolui::rect(0, 0.16f, 0.28f, 0.72f)},
+                                                         {"Hierarchy", toolui::rect(0.30f, 0.16f, 0.38f, 0.72f)},
+                                                         {"Details", toolui::rect(0.70f, 0.16f, 0.30f, 0.72f)}}});
         search.build(context, content(), font, "Search name or category");
         prefab = dockRow(context, content(), UiDockEdge::Bottom, 122);
         prefabLabel.build(context,
@@ -57,9 +58,17 @@ namespace gts::tools
                          ToolTheme::mutedText,
                          ToolTheme::bodyTextScale,
                          UiHorizontalAlign::Center));
-        desc.stackLayout        = {};
+        desc.stackLayout        = gts::ui::fillLayout();
         desc.headerHeightPixels = 34.0f;
-        list.build(context, content(), font, desc);
+        attachmentRow           = dockRow(context, content(), UiDockEdge::Top, 46);
+        auto attachment =
+            button("Attachment name (optional)", toolui::rect(0, 0.1f, 1, 0.8f), ToolTheme::bodyTextScale);
+        attachment.accessibilityName = "Attachment name";
+        attachmentName.build(context, attachmentRow, attachment);
+        listPanel   = context.ui.createNode(context.surface, UiNodeType::Container, content());
+        detailPanel = context.ui.createNode(context.surface, UiNodeType::Container, content());
+        list.build(context, listPanel, font, desc);
+        inspector.build(context, detailPanel, gts::ui::fillLayout());
     }
 
     void SceneBrowserPane::update(gts::ui::UiWidgetContext& context,
@@ -73,10 +82,19 @@ namespace gts::tools
 
         const bool tree = view.hierarchy;
         tabs.sync(context, 0, true, "Scenes", true, !tree);
-        tabs.sync(context, 1, true, view.prefabDirty ? "Hierarchy *" : "Hierarchy", true, tree);
-        search.sync(context, view.hierarchySearch, tree);
+        tabs.sync(context, 1, true, view.prefabDirty ? "Hierarchy *" : "Hierarchy", true, tree && !view.details);
+        tabs.sync(context, 2, true, "Details", view.canRemove, view.details);
+        search.sync(context, view.hierarchySearch, tree && !view.details);
+        gts::ui::setWidgetState(context, listPanel, !view.details, !view.details, false);
+        gts::ui::setWidgetState(context, detailPanel, view.details, view.details, false);
+        gts::ui::setWidgetState(context, attachmentRow, view.canAttach, view.canAttach, false);
+        if (view.canAttach)
+        {
+            attachmentName.sync(context, view.attachmentName);
+            styleToolField(context, attachmentName);
+        }
         gts::ui::setWidgetState(context, prefab, tree, tree, false);
-        gts::ui::setWidgetState(context, pager, tree && view.pages > 1, tree, false);
+        gts::ui::setWidgetState(context, pager, tree && !view.details && view.pages > 1, tree, false);
         if (tree)
         {
             pageButtons.sync(context, 0, true, "Prev", view.page > 0, false);
@@ -90,10 +108,13 @@ namespace gts::tools
             actions.sync(context, 1, true, "Load", !view.prefabName.empty(), false);
             actions.sync(context, 2, true, "Remove", view.canRemove, false);
         }
-        list.sync(context,
-                  tree ? view.objects : view.scenes,
-                  tree ? "Objects" : "Registered scenes",
-                  tree ? view.objectCount : view.scenes.size());
+        if (view.details)
+            inspector.sync(context, font, view.propertySections);
+        else
+            list.sync(context,
+                      tree ? view.objects : view.scenes,
+                      tree ? "Objects" : "Registered scenes",
+                      tree ? view.objectCount : view.scenes.size());
     }
 
     void SceneBrowserPane::onEvent(gts::ui::UiWidgetContext& context,
@@ -102,12 +123,12 @@ namespace gts::tools
                                    const ToolShellView&      view)
     {
         tabs.onEvent(context, event);
-        for (size_t i = 0; i < 2; ++i)
+        for (size_t i = 0; i < 3; ++i)
         {
             if (tabs.consumePressed(i))
             {
                 ToolCommand command(ToolCommandType::ShowHierarchy);
-                command.boolValue = i == 1;
+                command.index = i;
                 commands.push(std::move(command));
                 return;
             }
@@ -143,6 +164,22 @@ namespace gts::tools
                 commands.push(ToolCommandType::RemovePart);
         }
 
+        if (view.details)
+        {
+            if (view.canAttach)
+            {
+                attachmentName.onEvent(context, event);
+                if (attachmentName.consumeTextChanged())
+                {
+                    ToolCommand command(ToolCommandType::NameAttachment);
+                    command.value = attachmentName.text();
+                    commands.push(std::move(command));
+                }
+            }
+            inspector.onEvent(context, event, commands);
+            return;
+        }
+
         list.onEvent(context, event);
         size_t      row  = 0;
         const auto& rows = view.hierarchy ? view.objects : view.scenes;
@@ -159,6 +196,8 @@ namespace gts::tools
         tabs.destroy(context);
         search.destroy(context);
         list.destroy(context);
+        inspector.destroy(context);
+        attachmentName.destroy(context);
         pageButtons.destroy(context);
         page.destroy(context);
         prefabLabel.destroy(context);

@@ -10,6 +10,7 @@
 #include "StaticMeshComponent.h"
 
 class ECSWorld;
+class GtsModelInstance;
 struct EcsControllerContext;
 struct TransformComponent;
 
@@ -25,7 +26,10 @@ namespace gts::rendering
         void   preload(const EcsControllerContext& context) const;
         Entity instantiate(ECSWorld& world, const TransformComponent& transform) const;
 
+        void applyMaterial(ECSWorld& world, Entity entity) const;
+
         private:
+        void                       applyModelMaterial(ECSWorld& world, GtsModelInstance& instance) const;
         MaterialReferenceComponent materialReference(ECSWorld& world) const;
 
         StaticMeshComponent                      mesh;

@@ -1,22 +1,47 @@
 #pragma once
 
 #include <filesystem>
+#include <optional>
 #include <string>
+#include <variant>
 #include <vector>
 
 #include "Entity.h"
+#include "PointLightComponent.h"
 #include "TransformComponent.h"
+#include "VisualAsset.h"
 
 struct EcsControllerContext;
 
 namespace gts::rendering
 {
+    struct VisualPrefabEffect
+    {
+        std::string path;
+        float       intensityScale   = 1.0f;
+        float       emissionStrength = 1.0f;
+        bool        enabled          = true;
+    };
+
+    struct VisualPrefabAttachment
+    {
+        std::string                                           name;
+        TransformComponent                                    local;
+        std::variant<PointLightComponent, VisualPrefabEffect> source;
+
+        Entity instantiate(ECSWorld& world, Entity parent, const std::filesystem::path& assetsRoot) const;
+        void   applySource(ECSWorld& world, Entity entity, const std::filesystem::path& assetsRoot) const;
+    };
+
     struct VisualPrefabPart
     {
         std::string        name;
         std::string        manifest;
         TransformComponent local;
+        std::optional<glm::vec3>            unlitTint;
+        std::vector<VisualPrefabAttachment> attachments;
 
+        VisualAsset prepare(const EcsControllerContext& context, const std::filesystem::path& assetsRoot) const;
         Entity
         instantiate(const EcsControllerContext& context, Entity parent, const std::filesystem::path& assetsRoot) const;
     };

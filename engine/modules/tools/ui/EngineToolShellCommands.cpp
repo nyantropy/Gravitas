@@ -64,6 +64,8 @@ namespace gts::tools
                 }
                 break;
 
+            case ToolCommandType::NameAttachment:
+            case ToolCommandType::EditPrefab:
             case ToolCommandType::ShowHierarchy:
             case ToolCommandType::SelectEntity:
             case ToolCommandType::FilterHierarchy:

@@ -35,32 +35,10 @@ namespace gts::tools
         explicit Impl(ToolExecutionInputs inExecution)
             : execution(std::move(inExecution)), shellSystem(execution.preview)
         {
-            resetSceneSystems();
         }
 
         void prepare(const EcsControllerContext& ctx)
         {
-            const std::string sceneName = ctx.activeSceneName == nullptr ? "" : *ctx.activeSceneName;
-            if (sceneName != activeSceneName || !ctx.world.hasAny<EngineToolStateComponent>())
-            {
-                activeSceneName = sceneName;
-
-                persistentToolState.selectedEntity  = invalidToolEntity();
-                persistentToolState.hoveredEntity   = invalidToolEntity();
-                persistentToolState.selectionSource = EngineToolSelectionSource::None;
-
-                persistentToolState.status.clear();
-
-                persistentGizmoState.hoveredAxis  = EngineGizmoAxis::None;
-                persistentGizmoState.activeAxis   = EngineGizmoAxis::None;
-                persistentGizmoState.activeEntity = invalidToolEntity();
-                persistentGizmoState.completedEntity = invalidToolEntity();
-
-                persistentDebugDrawSettings.showCameras = false;
-
-                resetSceneSystems();
-            }
-
             if (startupOptionsPending)
             {
                 if (startupOptions.hasVisible)
@@ -160,7 +138,6 @@ namespace gts::tools
         EngineToolStateComponent                   persistentToolState;
         EngineGizmoStateComponent                  persistentGizmoState;
         gts::debugdraw::DebugDrawSettingsComponent persistentDebugDrawSettings;
-        std::string                                activeSceneName;
         bool                                       persistentGizmoStateReady = false;
         bool                                       persistentDebugDrawReady  = false;
         ToolStartupOptions                         startupOptions;
@@ -183,6 +160,16 @@ namespace gts::tools
 
         void resetSceneSystems()
         {
+            persistentToolState.selectedEntity  = invalidToolEntity();
+            persistentToolState.hoveredEntity   = invalidToolEntity();
+            persistentToolState.selectionSource = EngineToolSelectionSource::None;
+            persistentToolState.status.clear();
+            persistentGizmoState.hoveredAxis        = EngineGizmoAxis::None;
+            persistentGizmoState.activeAxis         = EngineGizmoAxis::None;
+            persistentGizmoState.activeEntity       = invalidToolEntity();
+            persistentGizmoState.completedEntity    = invalidToolEntity();
+            persistentDebugDrawSettings.showCameras = false;
+
             shellSystem              = EngineToolShellSystem{execution.preview, shellSystem.currentWorkspace()};
             cameraSystem             = EngineToolCameraSystem{};
             gizmoSystem              = EngineGizmoSystem{};
@@ -233,6 +220,12 @@ namespace gts::tools
     void EngineToolRuntime::registerInputBindings(InputBindingRegistry& input)
     {
         gts::input::defaults::tools::install(input);
+    }
+
+    void EngineToolRuntime::beforeSceneLoad(GtsScene&, EcsControllerContext&)
+    {
+        // Scene setup may clear and rebuild the ECS after launch options have been applied.
+        impl->resetSceneSystems();
     }
 
     void EngineToolRuntime::prepare(const EcsControllerContext& ctx)

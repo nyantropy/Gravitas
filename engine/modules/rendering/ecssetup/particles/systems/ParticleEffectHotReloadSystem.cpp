@@ -1,10 +1,6 @@
 #include "ParticleEffectHotReloadSystem.h"
 
-#include <filesystem>
-#include <stdexcept>
 #include <string>
-#include <system_error>
-#include <utility>
 
 #include "ECSWorld.h"
 #include "ParticleEffectAssetIO.h"
@@ -16,35 +12,10 @@
 
 void ParticleEffectHotReloadSystem::update(const EcsControllerContext& ctx)
 {
-    ParticleEffectRegistryComponent& registry = ctx.world.hasAny<ParticleEffectRegistryComponent>()
-                                                    ? ctx.world.getSingleton<ParticleEffectRegistryComponent>()
-                                                    : ctx.world.createSingleton<ParticleEffectRegistryComponent>();
+    auto& registry = ParticleEffectRegistryComponent::ensure(ctx.world);
 
     for (auto& [path, entry] : registry.effects)
         entry.checked = false;
-
-    const auto resolve = [&](const std::string& path) -> const ParticleEffectRegistryEntry&
-    {
-        auto& entry = registry.effects[path];
-        if (entry.checked)
-            return entry;
-
-        entry.checked = true;
-        std::error_code error;
-        const auto      lastWrite = std::filesystem::last_write_time(path, error);
-        if (error || (entry.loaded && entry.lastWriteTime == lastWrite))
-            return entry;
-
-        ParticleEffectAsset loaded;
-        if (gts::particles::loadParticleEffectAsset(path, loaded))
-        {
-            entry.asset         = std::move(loaded);
-            entry.lastWriteTime = lastWrite;
-            entry.loaded        = true;
-            ++entry.version;
-        }
-        return entry;
-    };
 
     auto& commands = ctx.world.commands();
     ctx.world.forEach<ParticleEffectRuntimeComponent>(
@@ -57,9 +28,7 @@ void ParticleEffectHotReloadSystem::update(const EcsControllerContext& ctx)
     ctx.world.forEach<ParticleEffectComponent>(
         [&](Entity entity, const ParticleEffectComponent& effect)
         {
-            const auto& entry = resolve(effect.effectPath);
-            if (!entry.loaded)
-                throw std::runtime_error("Cannot load particle effect: " + effect.effectPath);
+            const auto& entry = registry.requireEffect(effect.effectPath);
 
             const bool                     attached = ctx.world.hasComponent<ParticleEffectRuntimeComponent>(entity);
             ParticleEffectRuntimeComponent initial;
@@ -80,7 +49,7 @@ void ParticleEffectHotReloadSystem::update(const EcsControllerContext& ctx)
         {
             if (emitter.effectPath.empty() || !emitter.reloadFromEffect)
                 return;
-            const auto& entry = resolve(emitter.effectPath);
+            const auto& entry = registry.resolve(emitter.effectPath);
             if (!entry.loaded)
                 return;
 

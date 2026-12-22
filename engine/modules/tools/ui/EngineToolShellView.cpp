@@ -245,13 +245,13 @@ namespace gts::tools
                     effectPaths.push_back(emitter.effectPath);
             });
 
-        scanParticleEffectDirectory("resources/particles");
-        scanParticleEffectDirectory("../resources/particles");
+        ParticleEditorSession::collectFiles("resources/particles", effectPaths);
+        ParticleEditorSession::collectFiles("../resources/particles", effectPaths);
         const auto projectDirectory = ParticleEditorSession::projectDirectory();
-        scanParticleEffectDirectory(projectDirectory);
+        ParticleEditorSession::collectFiles(projectDirectory, effectPaths);
         std::error_code error;
         if (!std::filesystem::equivalent(projectDirectory, "../../resources/particles", error))
-            scanParticleEffectDirectory("../../resources/particles");
+            ParticleEditorSession::collectFiles("../../resources/particles", effectPaths);
 
         if (!particleSession.path().empty())
             effectPaths.push_back(particleSession.path());
@@ -268,21 +268,4 @@ namespace gts::tools
         effectPaths.erase(std::unique(effectPaths.begin(), effectPaths.end()), effectPaths.end());
     }
 
-    void EngineToolShellSystem::scanParticleEffectDirectory(const std::filesystem::path& rootPath)
-    {
-        std::error_code ec;
-        if (!std::filesystem::exists(rootPath, ec) || !std::filesystem::is_directory(rootPath, ec))
-            return;
-
-        const std::filesystem::recursive_directory_iterator end;
-        std::filesystem::recursive_directory_iterator       it(
-            rootPath, std::filesystem::directory_options::skip_permission_denied, ec);
-        while (!ec && it != end)
-        {
-            const std::filesystem::directory_entry& entry = *it;
-            if (entry.is_regular_file(ec) && entry.path().extension() == ".json")
-                effectPaths.push_back(entry.path().generic_string());
-            it.increment(ec);
-        }
-    }
 } // namespace gts::tools

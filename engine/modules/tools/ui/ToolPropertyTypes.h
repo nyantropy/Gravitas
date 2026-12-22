@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -66,4 +67,25 @@ namespace gts::tools
         float                               labelWidth = 0.46f;
         std::vector<ToolPropertyDescriptor> properties;
     };
+
+    ToolPropertyDescriptor
+    colorProperty(const std::string& id, std::size_t channel, float value, float minimum = 0, float maximum = 1);
+
+    ToolCommand propertyEditCommand(const std::string& id);
+
+    ToolPropertyDescriptor
+    readOnlyProperty(const std::string& id, const std::string& displayName, const std::string& value);
+
+    ToolPropertyDescriptor boolProperty(const std::string& id, const std::string& displayName, bool value);
+
+    ToolPropertyDescriptor floatProperty(
+        const std::string& id, const std::string& displayName, float value, float minValue, float maxValue, float step);
+
+    ToolPropertyDescriptor uintProperty(const std::string& id,
+                                        const std::string& displayName,
+                                        uint32_t           value,
+                                        uint32_t           minValue,
+                                        uint32_t           maxValue,
+                                        uint32_t           step);
+
 } // namespace gts::tools
