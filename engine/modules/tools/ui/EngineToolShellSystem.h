@@ -10,7 +10,7 @@
 #include "ECSControllerSystem.h"
 #include "EngineToolInputCaptureSystem.h"
 #include "EngineToolPreviewCoordinator.h"
-#include "JsonFileListing.h"
+#include "DirectoryListing.h"
 #include "ParticleEditorSession.h"
 #include "ToolCommand.h"
 #include "ToolPane.h"
@@ -62,7 +62,7 @@ namespace gts::tools
         UiCompositionId shellComposition          = UI_INVALID_COMPOSITION;
         ToolWorkspace   activeWorkspace           = ToolWorkspace::World;
 
-        JsonFileListing                    particleFiles;
+        DirectoryListing                   particleFiles{".json"};
         std::vector<ToolSelectableRowData> effectRows;
 
         float                        listingRefreshSeconds = 0.0f;

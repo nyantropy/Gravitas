@@ -1,11 +1,14 @@
-#include "JsonFileListing.h"
+#include "DirectoryListing.h"
 
 #include <algorithm>
 #include <system_error>
+#include <utility>
 
-namespace gts::tools
+namespace gts
 {
-    bool JsonFileListing::refresh(const std::vector<std::filesystem::path>& roots)
+    DirectoryListing::DirectoryListing(std::filesystem::path extension) : extension(std::move(extension)) {}
+
+    bool DirectoryListing::refresh(const std::vector<std::filesystem::path>& roots)
     {
         namespace fs        = std::filesystem;
         const auto modified = [](const fs::path& path)
@@ -37,7 +40,7 @@ namespace gts::tools
                 const auto& path = it->path();
                 if (it->is_directory(error))
                     directories.push_back({path, modified(path)});
-                else if (path.extension() == ".json" && it->is_regular_file(error))
+                else if (path.extension() == extension && it->is_regular_file(error))
                     paths.push_back(path);
                 it.increment(error);
             }
@@ -47,8 +50,8 @@ namespace gts::tools
         return true;
     }
 
-    const std::vector<std::filesystem::path>& JsonFileListing::files() const
+    const std::vector<std::filesystem::path>& DirectoryListing::files() const
     {
         return paths;
     }
-} // namespace gts::tools
+} // namespace gts

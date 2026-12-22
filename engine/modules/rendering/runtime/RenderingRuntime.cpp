@@ -110,11 +110,10 @@ namespace gts::rendering
             const float height = std::max(1.0f, static_cast<float>(windowPixelHeight));
             frame.pointerX     = std::clamp(static_cast<float>(input->mouseX()) / width, 0.0f, 1.0f);
             frame.pointerY     = std::clamp(static_cast<float>(input->mouseY()) / height, 0.0f, 1.0f);
-            const char* primaryAction =
-                input->isContextActive("engine.tools") ? "engine.tools_select" : "engine.ui_primary";
-            frame.primaryDown               = input->isHeld(primaryAction);
-            frame.primaryPressed            = input->isPressed(primaryAction);
-            frame.primaryReleased           = input->isReleased(primaryAction);
+            using gts::input::defaults::ui::PrimaryAction;
+            frame.primaryDown               = input->isHeld(PrimaryAction);
+            frame.primaryPressed            = input->isPressed(PrimaryAction);
+            frame.primaryReleased           = input->isReleased(PrimaryAction);
             frame.keyboardEvents            = input->keyboardEvents();
             frame.cancelPressed             = input->isPressed("engine.ui_cancel");
             frame.navigationUpPressed       = input->isPressed("engine.ui_nav_up");

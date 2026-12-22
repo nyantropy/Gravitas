@@ -5,7 +5,9 @@
 #include "ECSWorld.h"
 #include "EcsControllerContext.h"
 #include "EngineToolInputCaptureComponent.h"
+#include "InputBindingRegistry.h"
 #include "RenderViewportComponent.h"
+#include "ToolDefaultBindings.h"
 #include "UiInteraction.h"
 
 namespace gts::tools
@@ -54,10 +56,11 @@ namespace gts::tools
                                                                 capture.viewportPointerX,
                                                                 capture.viewportPointerY);
 
-            const char* primaryAction = ctx.input->isContextActive(ContextName) ? SelectAction : "engine.ui_primary";
-            capture.primaryDown       = ctx.input->isHeld(primaryAction);
-            capture.primaryPressed    = ctx.input->isPressed(primaryAction);
-            capture.primaryReleased   = ctx.input->isReleased(primaryAction);
+            using gts::input::defaults::tools::OrbitAction;
+            using gts::input::defaults::tools::PanAction;
+            capture.primaryDown       = dispatch.primaryDown;
+            capture.primaryPressed    = dispatch.primaryPressed;
+            capture.primaryReleased   = dispatch.primaryReleased;
             capture.orbitDown         = ctx.input->isHeld(OrbitAction);
             capture.orbitPressed      = ctx.input->isPressed(OrbitAction);
             capture.orbitReleased     = ctx.input->isReleased(OrbitAction);

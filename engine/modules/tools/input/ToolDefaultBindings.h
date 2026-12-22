@@ -1,10 +1,13 @@
 #pragma once
 
-#include "InputBindingRegistry.h"
-#include "GtsKey.h"
+class InputBindingRegistry;
 
 namespace gts::input::defaults::tools
 {
+    inline constexpr const char* Context           = "engine.tools";
+    inline constexpr const char* ToggleAction      = "engine.tools_toggle";
+    inline constexpr const char* OrbitAction       = "engine.tool_camera_look";
+    inline constexpr const char* PanAction         = "engine.tool_viewport_pan";
     inline constexpr const char* NavigationContext = "engine.tools.navigation";
     void install(InputBindingRegistry& registry);
 }

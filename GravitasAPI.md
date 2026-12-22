@@ -328,6 +328,7 @@ Core also provides these foundational utilities through `gravitas_core`:
 | Header | Contract |
 | --- | --- |
 | [GtsPaths.h](engine/core/paths/GtsPaths.h) | `setProjectRoot(path)` stores a lexically normalized application root; `getProjectRoot()` borrows it, falling back to the compiled engine root before it is set. Set it at startup; changing it is not synchronized. |
+| [DirectoryListing.h](engine/core/paths/DirectoryListing.h) | `gts::DirectoryListing listing{".json"}` filters regular files by exact extension. `listing.refresh({root})` returns true when it rescans recursively after roots or directory timestamps change. `listing.files()` borrows the stored paths until the next scan or destruction. Check file contents separately for in-place edits. |
 | [EnginePaths.h](engine/core/paths/EnginePaths.h) | Read-only compiled engine/resource paths; `ENGINE_ROOT_CSTR` and `ENGINE_RESOURCES_CSTR` are constant pointers. |
 | [Timer.h](engine/core/time/Timer.h) | `tick()` advances elapsed seconds/frame count and returns frame delta seconds; `getElapsedTime()` and `getFrameCount()` observe that timer. Replaces `Timer.hpp`. |
 | [ThreadPool.h](engine/core/threading/ThreadPool.h) | `parallelFor(count, task)` invokes a borrowed callable once per index and returns after completion. Accepts temporary, named and const callables. The calling thread participates; zero workers runs serially. Dispatches must not overlap or nest on the same pool; tasks must not throw. |
@@ -765,6 +766,11 @@ compiled results. `ParticleEffectAssetIO.h`, `ParticleModuleAuthoring.h`,
 module, graph and compilation operations through `gravitas_rendering`. Module
 definitions, validation, parameters and descriptor conversion have separate source
 files. Definition-construction helpers and shared diagnostic plumbing are private.
+`gts::particles::loadParticleEffectAsset(path, asset)` and
+`gts::particles::saveParticleEffectAsset(path, asset)` use `GtsJsonParser` for
+file IO and return false on file or JSON errors. A failed load preserves the
+previous asset. Saving creates missing parent directories.
+
 Use `particleModuleDefinitions` and `makeDefaultModuleInstance` for authoring.
 Pass the result of `findParticleModuleDefinition(typeId)` to
 `findParameterDefinition(definition, parameterId)` for a parameter's label,
@@ -2139,7 +2145,13 @@ rules or enable physics profiling by itself.
 | `ToolLaunchPreset`, `loadToolLaunchPreset(path, output, error)` | Owned startup/capture values; load failure preserves prior output, with no runtime effects |
 
 Camera identities must belong to the same live world, and a replacement must
-remain live until restoration. Tools own selection/gizmo/control state. Gizmos
+remain live until restoration. Visibility updates before scene controllers.
+Camera takeover and restoration run afterward. Use `isToolCameraActive` to
+decide when to retire a camera whose view the editor should inherit.
+
+The editor reserves the primary mouse button in its input context using
+`engine.ui_primary`. Viewport picking and gizmos use the primary button state
+from UI dispatch. Tools own selection/gizmo/control state. Gizmos
 edit authoritative parent-local transforms and use the same transform resolver;
 applications do not write tool-state components or inspect preview caches.
 Read-only readiness/frame telemetry belongs to developer observation, not rules.

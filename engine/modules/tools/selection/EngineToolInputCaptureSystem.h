@@ -8,11 +8,6 @@ namespace gts::tools
     class EngineToolInputCaptureSystem
     {
         public:
-        static constexpr const char* ContextName  = "engine.tools";
-        static constexpr const char* SelectAction = "engine.tools_select";
-        static constexpr const char* OrbitAction  = "engine.tool_camera_look";
-        static constexpr const char* PanAction    = "engine.tool_viewport_pan";
-
         void clear(ECSWorld& world);
 
         EngineToolInputCaptureComponent

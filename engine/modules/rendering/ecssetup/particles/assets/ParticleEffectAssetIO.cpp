@@ -3,8 +3,6 @@
 
 #include <algorithm>
 #include <filesystem>
-#include <fstream>
-#include <sstream>
 #include <stdexcept>
 #include <system_error>
 
@@ -852,18 +850,20 @@ namespace gts::particles
 
     bool loadParticleEffectAsset(const std::string& path, ParticleEffectAsset& asset)
     {
-        std::ifstream file(path);
-        if (!file)
-            return false;
-
-        std::stringstream buffer;
-        buffer << file.rdbuf();
-        if (file.bad() || buffer.bad())
-            return false;
-        const std::string source = buffer.str();
-
         GtsJsonValue root;
-        if (!GtsJsonParser::parse(source, root) || root.type() != GtsJsonValue::Type::Object)
+        try
+        {
+            root = GtsJsonParser::loadFile(path);
+        }
+        catch (const GtsJsonFileError&)
+        {
+            return false;
+        }
+        catch (const std::invalid_argument&)
+        {
+            return false;
+        }
+        if (!root.isObject())
             return false;
 
         ParticleEffectAsset loaded;
@@ -933,15 +933,6 @@ namespace gts::particles
                                                                             migrated.preview.cameraTarget.z}},
                                                        {"orbitDistance", migrated.preview.orbitDistance}}},
                                  {"emitters", std::move(emitters)}};
-        std::string json;
-        try
-        {
-            json = GtsJsonParser::serialize(root);
-        }
-        catch (const std::invalid_argument&)
-        {
-            return false;
-        }
         const std::filesystem::path parent = std::filesystem::path(path).parent_path();
         if (!parent.empty())
         {
@@ -950,12 +941,19 @@ namespace gts::particles
             if (error)
                 return false;
         }
-        std::ofstream out(path);
-        if (!out)
+        try
+        {
+            GtsJsonParser::saveFile(path, root);
+        }
+        catch (const GtsJsonFileError&)
+        {
             return false;
-        out << json << '\n';
-        out.close();
-        return out.good();
+        }
+        catch (const std::invalid_argument&)
+        {
+            return false;
+        }
+        return true;
     }
 
     bool loadParticleEffect(const std::string& path, ParticleEmitterComponent& emitter)

@@ -1,6 +1,6 @@
 #pragma once
 #include "AssetManifest.h"
-#include "JsonFileListing.h"
+#include "DirectoryListing.h"
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -34,7 +34,7 @@ namespace gts::tools
         private:
         void                           clampSelection();
         void                           applyFilter();
-        JsonFileListing                listing;
+        DirectoryListing               listing{".json"};
         std::vector<AssetBrowserEntry> entries;
         size_t                         selectedEntry = 0;
         std::string                    selectedPath;

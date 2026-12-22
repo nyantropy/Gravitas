@@ -31,7 +31,7 @@ namespace gts::input::defaults::ui
                          "",
                          PausePolicy::AlwaysActive,
                          true},
-            InputBinding{"engine.ui_primary",
+            InputBinding{PrimaryAction,
                          InputTrigger{InputTrigger::Type::MouseButton, 0},
                          ActivationMode::Held,
                          "",

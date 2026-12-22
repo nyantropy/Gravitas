@@ -59,8 +59,8 @@ namespace gts::tools
             return;
 
         // Scene loading queues a context reset before installing the scene's own bindings.
-        if (!shellActive && ctx.input && !ctx.input->isContextActive(EngineToolInputCaptureSystem::ContextName))
-            ctx.input->pushContext(EngineToolInputCaptureSystem::ContextName);
+        if (!shellActive && ctx.input && !ctx.input->isContextActive(gts::input::defaults::tools::Context))
+            ctx.input->pushContext(gts::input::defaults::tools::Context);
         shellActive = true;
 
         if (!fontReady && gts::rendering::controllerContext(ctx).resources != nullptr)
@@ -196,7 +196,8 @@ namespace gts::tools
     void EngineToolShellSystem::prepare(const EcsControllerContext& ctx, EngineToolStateComponent& state)
     {
         const uint64_t frame = ctx.time == nullptr ? 0u : ctx.time->frame;
-        if (ctx.input && ctx.input->isPressed("engine.tools_toggle") && lastVisibilityToggleFrame != frame)
+        if (ctx.input && ctx.input->isPressed(gts::input::defaults::tools::ToggleAction) &&
+            lastVisibilityToggleFrame != frame)
         {
             lastVisibilityToggleFrame = frame;
             state.visible             = !state.visible;
@@ -211,7 +212,7 @@ namespace gts::tools
             {
                 if (ctx.input->isContextActive(gts::input::defaults::tools::NavigationContext))
                     ctx.input->popContext(gts::input::defaults::tools::NavigationContext);
-                ctx.input->popContext(EngineToolInputCaptureSystem::ContextName);
+                ctx.input->popContext(gts::input::defaults::tools::Context);
             }
             gts::debugdraw::ensureSettings(ctx.world).showCameras = false;
             inputCapture.clear(ctx.world);
