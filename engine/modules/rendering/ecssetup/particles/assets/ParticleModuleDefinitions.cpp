@@ -24,6 +24,17 @@ namespace gts::particles
             return param;
         }
 
+        ParticleModuleParameterDefinition shapeDimension(ParticleEmitterShape shape,
+                                                         const std::string&   id,
+                                                         const std::string&   label,
+                                                         float                defaultValue,
+                                                         float                minimum = 0.01f)
+        {
+            auto param            = floatParam(id, label, minimum, 5.0f, defaultValue);
+            param.applicableShape = shape;
+            return param;
+        }
+
         ParticleModuleParameterDefinition uintParam(const std::string& id,
                                                     const std::string& label,
                                                     uint32_t           minValue,
@@ -172,11 +183,11 @@ namespace gts::particles
     const std::vector<ParticleModuleDefinition>& particleModuleDefinitions()
     {
         static const std::vector<ParticleModuleEnumOption> shapeOptions = {
-            {static_cast<uint32_t>(ParticleEmitterShape::Sphere), "SPHERE"},
-            {static_cast<uint32_t>(ParticleEmitterShape::Box), "BOX"},
-            {static_cast<uint32_t>(ParticleEmitterShape::Disc), "DISC"},
-            {static_cast<uint32_t>(ParticleEmitterShape::Cylinder), "CYL"},
-            {static_cast<uint32_t>(ParticleEmitterShape::Ring), "RING"},
+            {static_cast<uint32_t>(ParticleEmitterShape::Sphere), "Sphere"},
+            {static_cast<uint32_t>(ParticleEmitterShape::Box), "Box"},
+            {static_cast<uint32_t>(ParticleEmitterShape::Disc), "Disc"},
+            {static_cast<uint32_t>(ParticleEmitterShape::Cylinder), "Cylinder"},
+            {static_cast<uint32_t>(ParticleEmitterShape::Ring), "Ring"},
         };
 
         static const std::vector<ParticleModuleEnumOption> primitiveOptions = {
@@ -242,15 +253,15 @@ namespace gts::particles
              "Emitter spawn shape and dimensions.",
              CurrentParticleModuleSchemaVersion,
              {enumParam("shape", "SHAPE", static_cast<uint32_t>(ParticleEmitterShape::Sphere), shapeOptions),
-              floatParam("sphereRadius", "SPHERE R", 0.01f, 5.0f, 0.5f),
-              floatParam("boxX", "BOX X", 0.01f, 5.0f, 0.5f),
-              floatParam("boxY", "BOX Y", 0.01f, 5.0f, 0.5f),
-              floatParam("boxZ", "BOX Z", 0.01f, 5.0f, 0.5f),
-              floatParam("discRadius", "DISC R", 0.01f, 5.0f, 0.5f),
-              floatParam("ringInnerRadius", "RING IN", 0.0f, 5.0f, 0.25f),
-              floatParam("ringOuterRadius", "RING OUT", 0.01f, 5.0f, 0.65f),
-              floatParam("cylinderRadius", "CYL R", 0.01f, 5.0f, 0.5f),
-              floatParam("cylinderHeight", "CYL H", 0.01f, 5.0f, 1.0f)},
+              shapeDimension(ParticleEmitterShape::Sphere, "sphereRadius", "RADIUS", 0.5f),
+              shapeDimension(ParticleEmitterShape::Box, "boxX", "Half extent X", 0.5f),
+              shapeDimension(ParticleEmitterShape::Box, "boxY", "Half extent Y", 0.5f),
+              shapeDimension(ParticleEmitterShape::Box, "boxZ", "Half extent Z", 0.5f),
+              shapeDimension(ParticleEmitterShape::Disc, "discRadius", "RADIUS", 0.5f),
+              shapeDimension(ParticleEmitterShape::Ring, "ringInnerRadius", "INNER RADIUS", 0.25f, 0.0f),
+              shapeDimension(ParticleEmitterShape::Ring, "ringOuterRadius", "OUTER RADIUS", 0.65f),
+              shapeDimension(ParticleEmitterShape::Cylinder, "cylinderRadius", "RADIUS", 0.5f),
+              shapeDimension(ParticleEmitterShape::Cylinder, "cylinderHeight", "HEIGHT", 1.0f)},
              ParticleModuleExecutionStage::Initialize,
              ParticleModuleExecutionCategory::ParticleInitializer,
              {port("spawnRequests", "Spawn Requests", ParticleModulePortType::Flow)},

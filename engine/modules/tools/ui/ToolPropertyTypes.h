@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "ToolCommand.h"
+#include "UiDropdownWidget.h"
 
 namespace gts::tools
 {
@@ -17,13 +18,6 @@ namespace gts::tools
         Int,
         UInt,
         Enum
-    };
-
-    struct ToolPropertyEnumValue
-    {
-        std::string id;
-        std::string label;
-        int32_t     value = 0;
     };
 
     struct ToolPropertyDescriptor
@@ -52,7 +46,7 @@ namespace gts::tools
         uint32_t maxUInt   = 100;
         uint32_t uintStep  = 1;
 
-        std::vector<ToolPropertyEnumValue> enumValues;
+        std::vector<gts::ui::UiDropdownOption> enumValues;
         ToolCommand                        command;
     };
 

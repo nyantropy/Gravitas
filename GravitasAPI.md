@@ -697,6 +697,9 @@ Pass the result of `findParticleModuleDefinition(typeId)` to
 `findParameterDefinition(definition, parameterId)` for a parameter's label,
 type, authoring bounds and defaults. A missing definition or unknown ID
 returns null. Use `findParameter(module, parameterId)` for the authored value.
+`ParticleModuleParameterDefinition::applicableShape` identifies dimensions
+specific to one `ParticleEmitterShape`. An empty value means the parameter
+has no shape restriction. Keep inactive dimensions when saving the module.
 The compiler header exposes emitter/asset compilation and runtime-descriptor
 selection; include graph authoring directly when using graph operations.
 
@@ -1335,6 +1338,22 @@ Use `gts::ui::stepValue(value, step, stepCount)` from the same header for
 matching buttons. It applies a signed number of steps in decimal units,
 preserving an off-grid starting value. The caller clamps the result.
 
+For a single choice, build a [`gts::ui::UiDropdownWidget`](engine/modules/rendering/core/ui/UiDropdownWidget.h)
+with a `UiDropdownDesc`. Set the button layout, font and accessible name.
+Call `sync(context, options, value)` with a vector of `UiDropdownOption`
+entries and the current unsigned value. Give each option a unique value
+and a label. The button text is the fallback for an unmatched value.
+Forward target events to `onEvent` and take `consumeSelection()` in the
+same handler. It returns a value only when a different option is chosen.
+
+The open menu uses the composition root as its overlay host. Use a
+full-surface canvas root and forward events even when the target is
+outside the trigger's pane. The list opens above or below the button,
+scrolls on overflow and takes modal focus. **Up/Down** move focus and
+**Enter** selects. **Esc** or an outside click closes without committing.
+Call `destroy(context)` when removing the control, including when removing
+its parent pane while the menu is open.
+
 Set `fontSizePixels` on `UiLabelDesc`, `UiButtonDesc`, `UiTextData` or
 `UiTypography` to size the font's grid cell height in output pixels. Actual
 ink height depends on the atlas. A positive theme value overrides a local
@@ -1962,8 +1981,14 @@ by typing or in steps of 0.05. Intensity affects continuous emission and
 opacity. Effect scale changes particle size. Both values belong to the
 selected emitter's Spawn module. Disabling the module keeps these values
 read-only until it is enabled again. Emitter controls shared with Spawn
-and Lifetime appear once at the top. Other module parameters, the stage
-and compiler diagnostics are read-only.
+and Lifetime appear once at the top.
+
+Select **Shape** and open the dropdown to choose Sphere, Box, Disc,
+Cylinder or Ring. Only the current shape's dimensions are shown. Type
+values or step by 0.01. Box dimensions are half extents on each axis.
+The inner ring radius cannot exceed the outer radius. Switching shapes
+keeps the previous dimensions, including through save and reload.
+Other module parameters, the stage and compiler diagnostics are read-only.
 
 The status bar identifies the open file and unsaved changes.
 **Save** writes to that file. **Reload** discards unsaved edits. Save

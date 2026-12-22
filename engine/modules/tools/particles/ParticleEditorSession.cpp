@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <string>
 #include <utility>
+#include <variant>
 #include "ParticleEffectAsset.h"
 #include "ParticleEffectAssetIO.h"
 #include "ParticleModuleAuthoring.h"
@@ -289,7 +290,22 @@ namespace gts::tools
         return true;
     }
 
-    bool ParticleEditorSession::setSelectedModuleFloat(const std::string& parameterId, float value, std::string& status)
+    std::pair<float, float>
+    ParticleEditorSession::floatParameterBounds(const gts::particles::ParticleModuleInstance&            module,
+                                                const gts::particles::ParticleModuleParameterDefinition& field)
+    {
+        float minimum = field.minValue;
+        float maximum = field.maxValue;
+        if (field.id == "ringInnerRadius")
+            maximum = std::clamp(gts::particles::floatParameter(module, "ringOuterRadius"), minimum, maximum);
+        else if (field.id == "ringOuterRadius")
+            minimum = std::clamp(gts::particles::floatParameter(module, "ringInnerRadius"), minimum, maximum);
+        return {minimum, maximum};
+    }
+
+    bool ParticleEditorSession::setSelectedModuleParameter(const std::string&            parameterId,
+                                                           std::variant<float, uint32_t> value,
+                                                           std::string&                  status)
     {
         auto* emitter = selectedEmitter();
         if (!emitter || moduleIndex >= emitter->modules.size())
@@ -302,21 +318,38 @@ namespace gts::tools
         const auto* definition = gts::particles::findParticleModuleDefinition(module.typeId);
         const auto* field      = gts::particles::findParameterDefinition(definition, parameterId);
         auto*       parameter  = gts::particles::findParameter(module, parameterId);
-        if (!module.enabled || !field || !parameter ||
-            field->type != gts::particles::ParticleModuleParameterType::Float || parameter->type != field->type)
+        if (!module.enabled || !field || !parameter || parameter->type != field->type)
         {
             status = "INVALID MODULE PARAMETER";
             return false;
         }
-        if (!std::isfinite(value) || value < field->minValue || value > field->maxValue)
+        if (const auto* number = std::get_if<float>(&value))
         {
-            status = field->label + " OUT OF RANGE";
-            return false;
+            const auto [minimum, maximum] = floatParameterBounds(module, *field);
+            if (field->type != gts::particles::ParticleModuleParameterType::Float || !std::isfinite(*number) ||
+                *number < minimum || *number > maximum)
+            {
+                status = field->label + " OUT OF RANGE";
+                return false;
+            }
+            if (parameter->floatValue == *number)
+                return false;
+            parameter->floatValue = *number;
         }
-        if (parameter->floatValue == value)
-            return false;
-
-        parameter->floatValue = value;
+        else
+        {
+            const auto option = std::get<uint32_t>(value);
+            if (field->type != gts::particles::ParticleModuleParameterType::Enum ||
+                std::ranges::find(field->enumOptions, option, &gts::particles::ParticleModuleEnumOption::value) ==
+                    field->enumOptions.end())
+            {
+                status = "INVALID " + field->label + " OPTION";
+                return false;
+            }
+            if (parameter->uintValue == option)
+                return false;
+            parameter->uintValue = option;
+        }
         recompileEmitter(*emitter);
         dirty  = true;
         status = field->label + " UPDATED";

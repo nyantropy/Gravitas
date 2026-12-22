@@ -54,6 +54,7 @@ namespace gts::tools
         static constexpr const char* PropertyEmitterLifetimeMax  = "particle.emitter.lifetimeMax";
         static constexpr const char* PropertyModuleEnabled       = "particle.module.enabled";
         static constexpr std::string_view PropertyModuleParameter = "particle.module.parameter.";
+        static constexpr std::string_view PropertyModuleEnum          = "particle.module.enum.";
 
         BitmapFont      font;
         bool            fontReady                 = false;

@@ -147,8 +147,11 @@ namespace gts::tools
         if (command.value == PropertyModuleEnabled)
             return particleSession.setSelectedModuleEnabled(command.boolValue, status);
         if (command.value.starts_with(PropertyModuleParameter))
-            return particleSession.setSelectedModuleFloat(
+            return particleSession.setSelectedModuleParameter(
                 command.value.substr(PropertyModuleParameter.size()), command.floatValue, status);
+        if (command.value.starts_with(PropertyModuleEnum))
+            return particleSession.setSelectedModuleParameter(
+                command.value.substr(PropertyModuleEnum.size()), command.uintValue, status);
 
         status = "UNKNOWN PROPERTY";
         return false;

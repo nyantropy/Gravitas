@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -128,6 +129,7 @@ namespace gts::particles
         bool                                  wholeNumber = false;
         ParticleModuleAssetPicker             assetPicker = ParticleModuleAssetPicker::None;
         std::vector<ParticleModuleEnumOption> enumOptions{};
+        std::optional<ParticleEmitterShape>   applicableShape{};
     };
 
     struct ParticleModuleDefinition

@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "ToolPropertyTypes.h"
+#include "UiDropdownWidget.h"
 #include "UiWidget.h"
 #include "UiNumberFieldWidget.h"
 #include "UiSliderWidget.h"
@@ -27,6 +28,7 @@ namespace gts::tools
 
         ToolCommand baseCommand() const;
 
+        void destroyEditors(gts::ui::UiWidgetContext& context);
         void emitStepped(ToolCommandQueue& commands, int direction) const;
         void commitFloat(ToolCommandQueue& commands, float value) const;
         void commitUnsigned(ToolCommandQueue& commands, uint32_t value) const;
@@ -38,6 +40,7 @@ namespace gts::tools
         gts::ui::UiNumberFieldWidget number;
         gts::ui::UiSliderWidget      slider;
         gts::ui::UiButtonWidget toggle;
+        gts::ui::UiDropdownWidget    dropdown;
         gts::ui::UiButtonWidget decrement;
         gts::ui::UiButtonWidget increment;
     };

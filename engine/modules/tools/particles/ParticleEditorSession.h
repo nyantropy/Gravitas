@@ -2,7 +2,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <utility>
+#include <variant>
 #include "ParticleEffectAsset.h"
+#include "ParticleModuleAuthoring.h"
 
 namespace gts::tools
 {
@@ -45,7 +48,13 @@ namespace gts::tools
 
         bool setSelectedModuleEnabled(bool enabled, std::string& status);
 
-        bool setSelectedModuleFloat(const std::string& parameterId, float value, std::string& status);
+        static std::pair<float, float>
+        floatParameterBounds(const gts::particles::ParticleModuleInstance&            module,
+                             const gts::particles::ParticleModuleParameterDefinition& field);
+
+        bool setSelectedModuleParameter(const std::string&            parameterId,
+                                        std::variant<float, uint32_t> value,
+                                        std::string&                  status);
 
         ParticleEffectEmitter* selectedEmitter();
 

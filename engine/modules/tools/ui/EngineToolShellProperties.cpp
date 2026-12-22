@@ -8,6 +8,7 @@
 #include "ParticleEditorSession.h"
 #include "ParticleEffectAsset.h"
 #include "ParticleModuleAuthoring.h"
+#include "ParticleTypes.h"
 #include "ToolPropertyTypes.h"
 #include "ToolStringUtils.h"
 
@@ -151,6 +152,10 @@ namespace gts::tools
         ToolPropertySection parameters;
         parameters.title = "Module parameters";
         const bool spawn = module->typeId == "spawn.basic";
+        const bool shapeModule = module->typeId == "shape.basic";
+        const auto shape = shapeModule
+                               ? static_cast<ParticleEmitterShape>(gts::particles::uintParameter(*module, "shape"))
+                               : emitter->descriptor.shape;
         for (const auto& parameter : module->parameters)
         {
             // These values already have controls in the emitter section.
@@ -161,6 +166,9 @@ namespace gts::tools
                 continue;
 
             const auto* field = gts::particles::findParameterDefinition(definition, parameter.id);
+            if (field && field->applicableShape && *field->applicableShape != shape)
+                continue;
+
             std::string label = field && !field->label.empty() ? field->label : parameter.id;
             if (!label.empty() && std::ranges::none_of(label,
                                                        [](unsigned char ch)
@@ -173,11 +181,28 @@ namespace gts::tools
                     label[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(label[i])));
             }
 
-            const std::string id = std::string(PropertyModuleParameter) + parameter.id;
-            if (spawn && field && (parameter.id == "intensity" || parameter.id == "effectScale"))
+            if (shapeModule && field && parameter.id == "shape")
             {
-                auto control = floatProperty(id, label, parameter.floatValue, field->minValue, field->maxValue, 0.05f);
-                control.showSlider = true;
+                ToolPropertyDescriptor selector;
+                selector.id          = std::string(PropertyModuleEnum) + parameter.id;
+                selector.displayName = label;
+                selector.kind        = ToolPropertyKind::Enum;
+                selector.enabled     = module->enabled;
+                selector.uintValue   = parameter.uintValue;
+                selector.command     = propertyEditCommand(selector.id);
+                for (const auto& option : field->enumOptions)
+                    selector.enumValues.push_back({option.value, option.label});
+                parameters.properties.push_back(std::move(selector));
+                continue;
+            }
+
+            const std::string id = std::string(PropertyModuleParameter) + parameter.id;
+            if (field &&
+                (field->applicableShape || (spawn && (parameter.id == "intensity" || parameter.id == "effectScale"))))
+            {
+                const auto [minimum, maximum] = ParticleEditorSession::floatParameterBounds(*module, *field);
+                auto control = floatProperty(id, label, parameter.floatValue, minimum, maximum, spawn ? 0.05f : 0.01f);
+                control.showSlider = spawn;
                 control.enabled    = module->enabled;
                 parameters.properties.push_back(std::move(control));
             }

@@ -44,15 +44,42 @@ namespace gts::tools
     void
     ToolPropertyRow::sync(gts::ui::UiWidgetContext& context, BitmapFont* font, const ToolPropertyDescriptor& descriptor)
     {
+        if (property.id != descriptor.id)
+            destroyEditors(context);
         property = descriptor;
         const bool editable = property.enabled && !property.readOnly;
-        const bool showToggle =
-            editable && (property.kind == ToolPropertyKind::Bool || property.kind == ToolPropertyKind::Enum);
+        const bool showToggle   = editable && property.kind == ToolPropertyKind::Bool;
+        const bool showDropdown = editable && property.kind == ToolPropertyKind::Enum;
         const bool showStepper =
             editable && (property.kind == ToolPropertyKind::Float || property.kind == ToolPropertyKind::Int ||
                          property.kind == ToolPropertyKind::UInt);
-        const bool boolean = property.kind == ToolPropertyKind::Bool;
         std::string caption = property.displayName.empty() ? property.id : property.displayName;
+
+        if (showDropdown)
+        {
+            if (!dropdown.valid())
+            {
+                gts::ui::UiDropdownDesc desc;
+                desc.button                         = toolButton(font,
+                                                                 "",
+                                                                 toolui::rect(0.465f, 0.08f, 0.515f, 0.84f),
+                                                                 ToolTheme::bodyTextScale,
+                                                                 UiHorizontalAlign::Left);
+                desc.button.accessibilityName       = caption;
+                desc.button.labelLayout.anchorMin.x = 0.07f;
+                desc.background.color               = ToolTheme::inputBackground;
+                desc.background.borderColor         = ToolTheme::border;
+                desc.background.borderThickness     = ToolTheme::panelBorderWidth;
+                desc.background.cornerRadius        = ToolTheme::controlRadius;
+                desc.hover                          = ToolTheme::buttonHover;
+                desc.selected                       = ToolTheme::rowSelected;
+                desc.focus                          = ToolTheme::focus;
+                dropdown.build(context, rowPanel.content(), desc);
+            }
+            dropdown.sync(context, property.enumValues, property.uintValue);
+        }
+        else if (dropdown.valid())
+            dropdown.destroy(context);
 
         float displayed = property.floatValue;
         if (editable && property.kind == ToolPropertyKind::Float && property.showSlider)
@@ -113,11 +140,11 @@ namespace gts::tools
             number.destroy(context);
 
         name.setText(context, caption);
-        const bool showValue = !showNumber && (!showToggle || !boolean);
+        const bool showValue = !showNumber && !showToggle && !showDropdown;
         value.setVisible(context, showValue);
         if (showValue)
         {
-            auto layout                        = toolui::rect(0.47f, 0, showToggle || showStepper ? 0.235f : 0.51f, 1);
+            auto layout                          = toolui::rect(0.47f, 0, showStepper ? 0.235f : 0.51f, 1);
             layout.constraints.preferredHeight = {UiLayoutUnit::Content, 0};
             layout.constraints.verticalAlignment = UiLayoutAlignment::Center;
             context.ui.setLayout(context.surface, value.root(), layout);
@@ -133,12 +160,8 @@ namespace gts::tools
                          rowPanel.content(),
                          toolButton(font, "", toolui::rect(0.74f, 0.08f, 0.24f, 0.84f), ToolTheme::buttonTextScale));
         if (toggle.valid())
-            syncToolButton(context,
-                           toggle,
-                           showToggle,
-                           boolean ? (property.boolValue ? "On" : "Off") : "Next",
-                           showToggle,
-                           boolean && property.boolValue);
+            syncToolButton(
+                context, toggle, showToggle, property.boolValue ? "On" : "Off", showToggle, property.boolValue);
         if (showStepper && !decrement.valid())
         {
             decrement.build(
@@ -159,7 +182,17 @@ namespace gts::tools
 
     void ToolPropertyRow::onEvent(gts::ui::UiWidgetContext& context, UiEvent& event, ToolCommandQueue& commands)
     {
-        if (property.readOnly || !property.enabled || !rowPanel.contains(event))
+        if (property.readOnly || !property.enabled)
+            return;
+
+        if (dropdown.valid())
+        {
+            dropdown.onEvent(context, event);
+            if (const auto selected = dropdown.consumeSelection())
+                commitUnsigned(commands, *selected);
+            return;
+        }
+        if (!rowPanel.contains(event))
             return;
 
         if (slider.valid() && slider.contains(event))
@@ -186,30 +219,9 @@ namespace gts::tools
 
         if (toggle.consumePressed())
         {
-            if (property.kind == ToolPropertyKind::Bool)
-            {
-                ToolCommand command = baseCommand();
-                command.boolValue   = !property.boolValue;
-                commands.push(command);
-            }
-            else if (property.kind == ToolPropertyKind::Enum && !property.enumValues.empty())
-            {
-
-                size_t index = 0;
-                for (size_t i = 0; i < property.enumValues.size(); ++i)
-                {
-                    if (property.enumValues[i].value == property.intValue)
-                    {
-                        index = (i + 1) % property.enumValues.size();
-                        break;
-                    }
-                }
-
-                ToolCommand command = baseCommand();
-                command.intValue    = property.enumValues[index].value;
-                command.uintValue   = static_cast<uint32_t>(std::max(0, command.intValue));
-                commands.push(command);
-            }
+            ToolCommand command = baseCommand();
+            command.boolValue   = !property.boolValue;
+            commands.push(command);
         }
 
         if (decrement.consumePressed())
@@ -218,14 +230,21 @@ namespace gts::tools
             emitStepped(commands, 1);
     }
 
-    void ToolPropertyRow::destroy(gts::ui::UiWidgetContext& context)
+    void ToolPropertyRow::destroyEditors(gts::ui::UiWidgetContext& context)
     {
-        name.destroy(context);
-        value.destroy(context);
         if (number.valid())
             number.destroy(context);
         if (slider.valid())
             slider.destroy(context);
+        if (dropdown.valid())
+            dropdown.destroy(context);
+    }
+
+    void ToolPropertyRow::destroy(gts::ui::UiWidgetContext& context)
+    {
+        destroyEditors(context);
+        name.destroy(context);
+        value.destroy(context);
         toggle.destroy(context);
         decrement.destroy(context);
         increment.destroy(context);
@@ -248,12 +267,12 @@ namespace gts::tools
         case ToolPropertyKind::UInt:
             return std::to_string(descriptor.uintValue);
         case ToolPropertyKind::Enum:
-            for (const ToolPropertyEnumValue& option : descriptor.enumValues)
+            for (const auto& option : descriptor.enumValues)
             {
-                if (option.value == descriptor.intValue)
-                    return option.label.empty() ? option.id : option.label;
+                if (option.value == descriptor.uintValue)
+                    return option.label;
             }
-            return std::to_string(descriptor.intValue);
+            return std::to_string(descriptor.uintValue);
         }
         return {};
     }
@@ -347,6 +366,8 @@ namespace gts::tools
     {
         while (sections.size() > properties.size())
         {
+            for (auto& row : sections.back().rows)
+                row.destroy(context);
             sections.back().stack.destroy(context);
             sections.pop_back();
         }
@@ -391,7 +412,7 @@ namespace gts::tools
 
     void ToolPropertyInspector::onEvent(gts::ui::UiWidgetContext& context, UiEvent& event, ToolCommandQueue& commands)
     {
-        if (!scroll.contains(event))
+        if (event.phase != UiEventPhase::Target)
             return;
         scroll.onEvent(context, event);
         if (event.consumed)
@@ -403,6 +424,9 @@ namespace gts::tools
 
     void ToolPropertyInspector::destroy(gts::ui::UiWidgetContext& context)
     {
+        for (auto& section : sections)
+            for (auto& row : section.rows)
+                row.destroy(context);
         sections.clear();
         content.destroy(context);
         scroll.destroy(context);

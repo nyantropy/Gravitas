@@ -432,6 +432,10 @@ void UiDocument::arrangeLayoutRecursive(UiHandle      handle,
 
         auto&        scroll   = *container->verticalScroll;
         const UiRect viewport = node.computedLayout.contentRect;
+        // Adding row heights and subtracting padding can round the same height differently.
+        const float tolerance = 0.001f * unitsPerPixel.y;
+        if (std::abs(scroll.contentHeight - viewport.height) <= tolerance)
+            scroll.contentHeight = viewport.height;
         const float  minimum  = std::min(0.0f, viewport.height - scroll.contentHeight);
         float&       offset   = node.layout.contentOffset.y;
         offset                = std::clamp(offset + scroll.pendingPixels * unitsPerPixel.y, minimum, 0.0f);
@@ -449,7 +453,7 @@ void UiDocument::arrangeLayoutRecursive(UiHandle      handle,
             correction = viewport.y - row.y;
         else if (row.y + row.height > viewport.y + viewport.height)
             correction = viewport.y + viewport.height - (row.y + row.height);
-        if (std::abs(correction) > 0.001f * unitsPerPixel.y)
+        if (std::abs(correction) > tolerance)
         {
             offset = std::clamp(offset + correction, minimum, 0.0f);
             arrangeCanvasChildren(handle, surfaceSize, true);
