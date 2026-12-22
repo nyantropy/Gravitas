@@ -1,19 +1,19 @@
 #pragma once
 #include <array>
 #include <limits>
+#include <vector>
+#include "UiHandle.h"
+#include "UiMountTypes.h"
 #include "ECSControllerSystem.h"
 #include "Entity.h"
 #include "EngineGizmoStateComponent.h"
 #include "GlmConfig.h"
 class ECSWorld;
 struct TransformComponent;
-namespace gts::debugdraw
-{
-    enum class DebugDrawColor;
-}
+class UiSystem;
 namespace gts::tools
 {
-    struct EngineToolInputCaptureComponent;
+    struct EngineToolWorkspaceComponent;
     struct EngineToolPickRay;
 } // namespace gts::tools
 
@@ -39,23 +39,30 @@ namespace gts::tools
         static glm::vec3
         axisDirection(const EngineGizmoStateComponent& gizmo, const glm::mat4& worldMatrix, EngineGizmoAxis axis);
 
-        static gts::debugdraw::DebugDrawColor axisColor(EngineGizmoAxis axis);
+        UiMountId             overlay = UI_INVALID_MOUNT;
+        std::vector<UiHandle> lines;
 
-        static void drawGizmo(ECSWorld& world, const EngineGizmoStateComponent& gizmo, const glm::mat4& worldMatrix);
+        void hideGizmo(UiSystem& ui);
+
+        void drawGizmo(UiSystem&                           ui,
+                       const EngineToolWorkspaceComponent& viewport,
+                       const glm::mat4&                    viewProjection,
+                       const EngineGizmoStateComponent&    gizmo,
+                       const glm::mat4&                    worldMatrix);
 
         static EngineGizmoAxis
         pickAxis(const EngineGizmoStateComponent& gizmo, const glm::mat4& worldMatrix, const EngineToolPickRay& ray);
 
         static void beginDrag(EngineGizmoStateComponent&       gizmo,
-                              EngineToolInputCaptureComponent& capture,
                               const glm::mat4&                 worldMatrix,
                               const EngineToolPickRay&         ray,
                               Entity                           entity);
 
-        static void updateDrag(ECSWorld&                              world,
-                               EngineGizmoStateComponent&             gizmo,
-                               Entity                                 entity,
-                               TransformComponent&                    transform,
-                               const EngineToolPickRay&               ray);
+        static void updateDrag(ECSWorld&                  world,
+                               EngineGizmoStateComponent& gizmo,
+                               Entity                     entity,
+                               TransformComponent&        transform,
+                               const glm::vec3&           localPivot,
+                               const EngineToolPickRay&   ray);
     };
 } // namespace gts::tools

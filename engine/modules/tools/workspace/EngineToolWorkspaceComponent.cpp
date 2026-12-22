@@ -11,6 +11,7 @@ namespace gts::tools
     {
         EngineToolWorkspaceComponent workspace;
         workspace.active = active;
+        workspace.activeWorkspace = activeWorkspace;
 
         const int safeWidth  = std::max(1, windowWidth);
         const int safeHeight = std::max(1, windowHeight);

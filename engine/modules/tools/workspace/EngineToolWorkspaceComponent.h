@@ -7,6 +7,7 @@ namespace gts::tools
     struct EngineToolWorkspaceComponent
     {
         bool active = false;
+        ToolWorkspace activeWorkspace = ToolWorkspace::World;
 
         float topBarHeight          = 0.0f;
         float viewportToolbarHeight = 0.0f;

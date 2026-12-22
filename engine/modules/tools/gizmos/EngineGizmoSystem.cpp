@@ -5,7 +5,13 @@
 #include <limits>
 #include <optional>
 #include "ActiveCameraViewStateComponent.h"
-#include "DebugDrawPrimitives.h"
+#include "BoundsComponent.h"
+#include "EngineToolUiHelpers.h"
+#include "EngineToolWorkspaceComponent.h"
+#include "UiControllerContext.h"
+#include "UiNode.h"
+#include "UiSystem.h"
+#include "UiWidget.h"
 #include "ECSControllerSystem.h"
 #include "ECSWorld.h"
 #include "EngineGizmoStateComponent.h"
@@ -56,6 +62,14 @@ namespace gts::tools
                 visit(tip - u * cap, tip + u * cap);
                 visit(tip - v * cap, tip + v * cap);
             }
+            else
+            {
+                const auto base = tip - axis * (2 * cap);
+                visit(tip, base + u * cap);
+                visit(tip, base - u * cap);
+                visit(tip, base + v * cap);
+                visit(tip, base - v * cap);
+            }
         }
     } // namespace
 
@@ -66,10 +80,14 @@ namespace gts::tools
                                 : ctx.world.createSingleton<EngineGizmoStateComponent>();
         gizmo.hoveredAxis = EngineGizmoAxis::None;
 
-        if (!ctx.world.hasAny<EngineToolStateComponent>() || !ctx.world.hasAny<EngineToolInputCaptureComponent>() ||
-            !ctx.world.hasAny<ActiveCameraViewStateComponent>())
+        auto* ui = gts::ui::controllerContext(ctx).ui;
+        if (!ui)
+            return;
+        if (!ctx.world.hasAny<EngineToolWorkspaceComponent>() || !ctx.world.hasAny<EngineToolStateComponent>() ||
+            !ctx.world.hasAny<EngineToolInputCaptureComponent>() || !ctx.world.hasAny<ActiveCameraViewStateComponent>())
         {
             clearDrag(gizmo);
+            hideGizmo(*ui);
             return;
         }
 
@@ -85,76 +103,79 @@ namespace gts::tools
             capture.worldConsumed = true;
         }
 
-        if (!toolState.visible || !gizmo.enabled || !camera.valid)
+        const auto& workspace = ctx.world.getSingleton<EngineToolWorkspaceComponent>();
+        const auto  selected  = toolState.selectedEntity;
+        if (!toolState.visible || !gizmo.enabled || !camera.valid ||
+            workspace.activeWorkspace != ToolWorkspace::World || !isValidToolEntity(selected) ||
+            isToolInternalEntity(ctx.world, selected) || !ctx.world.hasComponent<TransformComponent>(selected) ||
+            !ctx.world.hasComponent<WorldTransformComponent>(selected))
         {
             clearDrag(gizmo);
+            hideGizmo(*ui);
             return;
         }
 
-        if (!isValidToolEntity(toolState.selectedEntity) || isToolInternalEntity(ctx.world, toolState.selectedEntity) ||
-            !ctx.world.hasComponent<TransformComponent>(toolState.selectedEntity) ||
-            !ctx.world.hasComponent<WorldTransformComponent>(toolState.selectedEntity))
+        auto       worldMatrix  = ctx.world.getComponent<WorldTransformComponent>(selected).matrix;
+        const auto boundsCenter = [&](Entity entity)
         {
-            clearDrag(gizmo);
-            return;
+            const auto& bounds = ctx.world.getComponent<BoundsComponent>(entity);
+            return (bounds.min + bounds.max) * 0.5f;
+        };
+        glm::vec3 localPivot{0};
+        if (ctx.world.hasComponent<BoundsComponent>(selected))
+            localPivot = boundsCenter(selected);
+        else if (ctx.world.hasComponent<HierarchyComponent>(selected))
+        {
+            // A prefab root can be far from the parts it owns.
+            size_t count = 0;
+            for (const auto child : ctx.world.getComponent<HierarchyComponent>(selected).children)
+            {
+                if (!ctx.world.hasComponent<BoundsComponent>(child) ||
+                    !ctx.world.hasComponent<TransformComponent>(child) ||
+                    ctx.world.getComponent<HierarchyComponent>(child).ownedAttachmentName.empty())
+                    continue;
+
+                const auto local = ctx.world.getComponent<TransformComponent>(child).getModelMatrix();
+                localPivot += glm::vec3(local * glm::vec4(boundsCenter(child), 1));
+                ++count;
+            }
+            if (count > 0)
+                localPivot /= static_cast<float>(count);
         }
-
-        TransformComponent& transform = ctx.world.getComponent<TransformComponent>(toolState.selectedEntity);
-        const glm::mat4& worldMatrix = ctx.world.getComponent<WorldTransformComponent>(toolState.selectedEntity).matrix;
-
-        const auto  pivot = glm::vec4(gts::transform::worldPositionFromMatrix(worldMatrix), 1.0f);
-        const float depth = (camera.viewProjMatrix * pivot).w;
+        worldMatrix[3]    = worldMatrix * glm::vec4(localPivot, 1);
+        const float depth = (camera.viewProjMatrix * worldMatrix[3]).w;
         if (depth <= 0.0f)
         {
             clearDrag(gizmo);
+            hideGizmo(*ui);
             return;
         }
         // Keep the handles the same apparent size as the camera moves.
         gizmo.handleLength = 0.32f * depth / std::abs(camera.projMatrix[1][1]);
 
-        if (capture.pointerOverToolUi || capture.toolUiPressed)
+        const bool overViewport = capture.pointerOverViewport && !capture.pointerOverToolUi && !capture.toolUiPressed;
+        const auto ray          = overViewport || isDragging(gizmo)
+                                      ? buildToolPickRay(camera, capture.viewportPointerX, capture.viewportPointerY)
+                                      : std::nullopt;
+        if (ray && isDragging(gizmo))
         {
-            if (!isDragging(gizmo))
+            capture.worldConsumed = true;
+            auto& transform       = ctx.world.getComponent<TransformComponent>(selected);
+            updateDrag(ctx.world, gizmo, selected, transform, localPivot, *ray);
+        }
+        else if (ray)
+        {
+            gizmo.hoveredAxis = pickAxis(gizmo, worldMatrix, *ray);
+            if (gizmo.hoveredAxis != EngineGizmoAxis::None)
+                capture.worldConsumed = true;
+            if (capture.primaryPressed && gizmo.hoveredAxis != EngineGizmoAxis::None)
             {
-                drawGizmo(ctx.world, gizmo, worldMatrix);
-                return;
+                gizmo.dragStart = ctx.world.getComponent<TransformComponent>(selected);
+                beginDrag(gizmo, worldMatrix, *ray, selected);
             }
         }
 
-        if (!capture.pointerOverViewport && !isDragging(gizmo))
-        {
-            drawGizmo(ctx.world, gizmo, worldMatrix);
-            return;
-        }
-
-        const std::optional<EngineToolPickRay> ray =
-            buildToolPickRay(camera, capture.viewportPointerX, capture.viewportPointerY);
-        if (!ray)
-        {
-            drawGizmo(ctx.world, gizmo, worldMatrix);
-            return;
-        }
-
-        if (isDragging(gizmo))
-        {
-            capture.worldConsumed = true;
-            updateDrag(ctx.world, gizmo, toolState.selectedEntity, transform, *ray);
-            drawGizmo(ctx.world, gizmo, worldMatrix);
-            return;
-        }
-
-        gizmo.hoveredAxis = pickAxis(gizmo, worldMatrix, *ray);
-        if (gizmo.hoveredAxis != EngineGizmoAxis::None)
-            capture.worldConsumed = true;
-
-        if (capture.primaryPressed && gizmo.hoveredAxis != EngineGizmoAxis::None)
-        {
-            gizmo.dragStart = transform;
-            beginDrag(gizmo, capture, worldMatrix, *ray, toolState.selectedEntity);
-            capture.worldConsumed = true;
-        }
-
-        drawGizmo(ctx.world, gizmo, worldMatrix);
+        drawGizmo(*ui, workspace, camera.viewProjMatrix, gizmo, worldMatrix);
     }
 
     bool EngineGizmoSystem::isDragging(const EngineGizmoStateComponent& gizmo)
@@ -208,49 +229,66 @@ namespace gts::tools
         return axes[0];
     }
 
-    gts::debugdraw::DebugDrawColor EngineGizmoSystem::axisColor(EngineGizmoAxis axis)
+    void EngineGizmoSystem::hideGizmo(UiSystem& ui)
     {
-        switch (axis)
-        {
-        case EngineGizmoAxis::X:
-            return gts::debugdraw::DebugDrawColor::Red;
-        case EngineGizmoAxis::Y:
-            return gts::debugdraw::DebugDrawColor::Green;
-        case EngineGizmoAxis::Z:
-            return gts::debugdraw::DebugDrawColor::Blue;
-        case EngineGizmoAxis::None:
-            break;
-        }
-        return gts::debugdraw::DebugDrawColor::Yellow;
+        if (overlay == UI_INVALID_MOUNT)
+            return;
+        ui.destroyMount(overlay);
+        overlay = UI_INVALID_MOUNT;
+        lines.clear();
     }
 
-    void
-    EngineGizmoSystem::drawGizmo(ECSWorld& world, const EngineGizmoStateComponent& gizmo, const glm::mat4& worldMatrix)
+    void EngineGizmoSystem::drawGizmo(UiSystem&                           ui,
+                                      const EngineToolWorkspaceComponent& viewport,
+                                      const glm::mat4&                    viewProjection,
+                                      const EngineGizmoStateComponent&    gizmo,
+                                      const glm::mat4&                    worldMatrix)
     {
-        const auto                               axes   = axisDirections(gizmo, worldMatrix);
-        const glm::vec3                          origin = gts::transform::worldPositionFromMatrix(worldMatrix);
+        if (overlay == UI_INVALID_MOUNT)
+            overlay = ui.createMount({.name = "Transform handles", .attachment = {}});
+        const auto root = ui.mountRoot(overlay);
+        auto       layout =
+            toolui::rect(viewport.viewportX, viewport.viewportY, viewport.viewportWidth, viewport.viewportHeight);
+        layout.clipMode = UiClipMode::ClipChildren;
+        ui.setLayout(root, layout);
 
         // Project the handles closer along the same sight lines so the selected mesh
         // cannot hide its own pivot. Picking and dragging stay at the real depth.
-        const auto&     camera = world.getSingleton<ActiveCameraViewStateComponent>();
-        const glm::vec3 eye(glm::inverse(camera.viewMatrix)[3]);
-        const float     depth     = (camera.viewProjMatrix * glm::vec4(origin, 1.0f)).w;
-        const float     nearPlane = std::abs(camera.projMatrix[3][2] / camera.projMatrix[2][2]);
-        const float     factor    = camera.projMatrix[2][3] == 0 ? 1.0f : std::min(1.0f, 4.0f * nearPlane / depth);
+        // The viewport overlay now does this directly. A camera-relative debug mesh
+        // reaches geometry upload one frame after the camera that positioned it.
+        const auto project = [&](const glm::vec3& point)
+        {
+            const auto clip = viewProjection * glm::vec4(point, 1);
+            return UiVec2{0.5f + 0.5f * clip.x / clip.w, 0.5f + 0.5f * clip.y / clip.w};
+        };
+        constexpr std::array colors{UiColor{1, 0.18f, 0.14f}, UiColor{0.12f, 0.94f, 0.35f}, UiColor{0.18f, 0.52f, 1}};
+        const auto           axes   = axisDirections(gizmo, worldMatrix);
+        const auto           origin = gts::transform::worldPositionFromMatrix(worldMatrix);
+        size_t               used   = 0;
         for (size_t i = 0; i < axes.size(); ++i)
         {
-            const EngineGizmoAxis axis       = handleAxes[i];
-            const bool            emphasized = axis == gizmo.hoveredAxis || axis == gizmo.activeAxis;
-            const auto            color      = emphasized ? gts::debugdraw::DebugDrawColor::Yellow : axisColor(axis);
+            const auto  axis       = handleAxes[i];
+            const bool  emphasized = axis == gizmo.hoveredAxis || axis == gizmo.activeAxis;
+            const auto  color      = emphasized ? UiColor{1, 0.83f, 0.16f} : colors[i];
+            const float thickness  = viewport.viewportHeight * (emphasized ? 0.006f : 0.004f);
             visitHandle(gizmo,
                         origin,
                         axes[i],
                         [&](const glm::vec3& a, const glm::vec3& b)
                         {
-                            const float thickness = gizmo.handleLength * factor * (emphasized ? 0.055f : 0.032f);
-                            gts::debugdraw::line(
-                                world, glm::mix(eye, a, factor), glm::mix(eye, b, factor), color, thickness);
+                            if (used == lines.size())
+                            {
+                                const auto line = ui.createNode(UiNodeType::Line, root);
+                                ui.setLayout(line, gts::ui::fillLayout());
+                                lines.push_back(line);
+                            }
+                            ui.setPayload(lines[used++], UiLineData{project(a), project(b), color, thickness});
                         });
+        }
+        while (lines.size() > used)
+        {
+            ui.removeNode(lines.back());
+            lines.pop_back();
         }
     }
 
@@ -287,7 +325,6 @@ namespace gts::tools
     }
 
     void EngineGizmoSystem::beginDrag(EngineGizmoStateComponent&       gizmo,
-                                      EngineToolInputCaptureComponent& capture,
                                       const glm::mat4&                 worldMatrix,
                                       const EngineToolPickRay&         ray,
                                       Entity                           entity)
@@ -314,14 +351,14 @@ namespace gts::tools
         gizmo.dragPlaneNormal   = normal;
         gizmo.dragStartHit      = *hit;
         gizmo.dragStartPosition = origin;
-        capture.worldConsumed   = true;
     }
 
-    void EngineGizmoSystem::updateDrag(ECSWorld&                              world,
-                                       EngineGizmoStateComponent&             gizmo,
-                                       Entity                                 entity,
-                                       TransformComponent&                    transform,
-                                       const EngineToolPickRay&               ray)
+    void EngineGizmoSystem::updateDrag(ECSWorld&                  world,
+                                       EngineGizmoStateComponent& gizmo,
+                                       Entity                     entity,
+                                       TransformComponent&        transform,
+                                       const glm::vec3&           localPivot,
+                                       const EngineToolPickRay&   ray)
     {
         const std::optional<glm::vec3> hit = intersectRayPlane(ray, gizmo.dragStartPosition, gizmo.dragPlaneNormal);
         if (!hit)
@@ -337,14 +374,15 @@ namespace gts::tools
         {
         case EngineGizmoMode::Move:
         {
-            const glm::vec3 position = gizmo.dragStartPosition + gizmo.dragAxisWorld * snap(distance, gizmo.snapStep);
+            const glm::vec3 delta    = gizmo.dragAxisWorld * snap(distance, gizmo.snapStep);
             const Entity    parent   = world.hasComponent<HierarchyComponent>(entity)
                                            ? world.getComponent<HierarchyComponent>(entity).parent
                                            : INVALID_ENTITY;
-            transform.position = parent == INVALID_ENTITY
-                                     ? position
-                                     : glm::vec3(glm::inverse(gts::transform::resolvedWorldMatrix(world, parent)) *
-                                                 glm::vec4(position, 1));
+            transform.position =
+                gizmo.dragStart.position +
+                (parent == INVALID_ENTITY
+                     ? delta
+                     : glm::inverse(glm::mat3(gts::transform::resolvedWorldMatrix(world, parent))) * delta);
             break;
         }
         case EngineGizmoMode::Scale:
@@ -366,6 +404,13 @@ namespace gts::tools
             glm::extractEulerAngleXYZ(rotation, transform.rotation.x, transform.rotation.y, transform.rotation.z);
             break;
         }
+        }
+        if (gizmo.mode != EngineGizmoMode::Move)
+        {
+            // Keep the selected centre fixed in parent space as the local basis changes.
+            const auto before  = glm::mat3(gizmo.dragStart.getModelMatrix());
+            const auto after   = glm::mat3(transform.getModelMatrix());
+            transform.position = gizmo.dragStart.position + (before - after) * localPivot;
         }
         gts::transform::markDirty(world, entity);
     }

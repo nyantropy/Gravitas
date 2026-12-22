@@ -2171,8 +2171,12 @@ start off, hide near the viewer and reset when the tools close. Setting
 
 In **World → Hierarchy**, search selectable labelled objects by name or
 category. The list groups children under parents and pages large scenes.
-Select a row or pick a visible object by its bounds. **Move** uses world axes,
-while **Rotate** and **Scale** use local axes. **Snap** quantizes each drag
+Select a row or pick a visible object by its bounds. The handles stay centered
+on the object's bounds as you move the camera. For a root without bounds,
+the editor averages the centers of its directly owned parts with bounds.
+If there are none, it uses the object's origin. **Move** uses world axes.
+**Rotate** and **Scale** use local axes and keep the handle center fixed.
+**Snap** quantizes each drag
 by 0.25 world units, 15 degrees or 0.1 scale. **Undo** and **Redo** cover
 completed drags, part and attachment changes, and material edits, up to 128 edits.
 
