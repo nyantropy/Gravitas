@@ -43,7 +43,8 @@ enum class UiEventType : uint8_t
     DragAccept,
     DragReject,
     DragCancel,
-    DragEnd
+    DragEnd,
+    NavigationAdjust
 };
 
 enum class UiEventPhase : uint8_t

@@ -109,6 +109,7 @@ UiDragFrameResult UiDragDropManager::update(UiDocument&           document,
 {
     pruneInvalidNodes(document, focusManager);
 
+    bool startedThisFrame = false;
     if (context.state == UiDragState::Idle)
     {
         if (!input.primaryPressed)
@@ -134,6 +135,8 @@ UiDragFrameResult UiDragDropManager::update(UiDocument&           document,
         const UiDragSource* sourceState = findSource(source);
         if (sourceState == nullptr || !sourceState->desc.enabled)
             return {};
+        if (input.primaryReleased && sourceState->desc.startThreshold > 0.0f)
+            return {};
 
         context           = {};
         context.state     = UiDragState::Armed;
@@ -147,19 +150,11 @@ UiDragFrameResult UiDragDropManager::update(UiDocument&           document,
         if (sourceState->desc.capturePointer)
             focusManager.capturePointer(document, pointerId, source);
 
-        if (sourceState->desc.startThreshold <= 0.0f)
-        {
-            context.state            = UiDragState::Dragging;
-            context.target           = resolveTarget(document, modalManager, hovered, context.payload);
-            UiDragFrameResult result = snapshotResult();
-            result.started           = true;
-            result.enteredTarget     = context.target != UI_INVALID_HANDLE;
-            result.targetChanged     = result.enteredTarget;
-            result.moved             = true;
-            return result;
-        }
+        if (sourceState->desc.startThreshold > 0.0f)
+            return snapshotResult();
 
-        return snapshotResult();
+        context.state    = UiDragState::Dragging;
+        startedThisFrame = true;
     }
 
     if (context.pointerId != pointerId)
@@ -185,7 +180,10 @@ UiDragFrameResult UiDragDropManager::update(UiDocument&           document,
     if (sourceState == nullptr || !sourceState->desc.enabled)
         return cancel(document, focusManager, true, pointerId);
 
-    bool startedThisFrame = false;
+    if (!sourceState->desc.allowDrop && (!isLayerAvailableForPointer(document, modalManager, context.source) ||
+                                         (!input.primaryDown && !input.primaryPressed && !input.primaryReleased)))
+        return cancel(document, focusManager, true, pointerId);
+
     if (context.state == UiDragState::Armed)
     {
         if (input.primaryReleased || (!input.primaryDown && !input.primaryPressed))
@@ -208,7 +206,9 @@ UiDragFrameResult UiDragDropManager::update(UiDocument&           document,
         return result;
 
     const UiHandle previousTarget = context.target;
-    const UiHandle nextTarget     = resolveTarget(document, modalManager, hovered, context.payload);
+    const UiHandle nextTarget     = sourceState->desc.allowDrop
+                                        ? resolveTarget(document, modalManager, hovered, context.payload)
+                                        : UI_INVALID_HANDLE;
     context.target                = nextTarget;
 
     result                = snapshotResult();
@@ -232,7 +232,7 @@ UiDragFrameResult UiDragDropManager::update(UiDocument&           document,
             result.dropped  = true;
             result.accepted = true;
         }
-        else
+        else if (sourceState->desc.allowDrop)
         {
             result.rejected = true;
         }

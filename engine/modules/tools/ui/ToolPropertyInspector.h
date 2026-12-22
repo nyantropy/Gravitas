@@ -1,11 +1,13 @@
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
 #include "ToolPropertyTypes.h"
 #include "UiWidget.h"
 #include "UiNumberFieldWidget.h"
+#include "UiSliderWidget.h"
 
 namespace gts::tools
 {
@@ -26,12 +28,15 @@ namespace gts::tools
         ToolCommand baseCommand() const;
 
         void emitStepped(ToolCommandQueue& commands, int direction) const;
+        void commitFloat(ToolCommandQueue& commands, float value) const;
+        void commitUnsigned(ToolCommandQueue& commands, uint32_t value) const;
 
         ToolPropertyDescriptor property;
         gts::ui::UiPanelWidget rowPanel;
         gts::ui::UiLabelWidget name;
         gts::ui::UiLabelWidget value;
         gts::ui::UiNumberFieldWidget number;
+        gts::ui::UiSliderWidget      slider;
         gts::ui::UiButtonWidget toggle;
         gts::ui::UiButtonWidget decrement;
         gts::ui::UiButtonWidget increment;

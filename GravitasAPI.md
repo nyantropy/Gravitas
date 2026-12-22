@@ -427,6 +427,10 @@ an explicitly unbound action as a separate default override.
 | `update(InputSnapshot, relativeMotion = {})`, simulation-edge completion | Runtime/input integration, not mechanics |
 | `getRoutingConflicts`, trigger/binding queries | Read-only diagnostics/settings |
 
+For a routed `Held` mouse binding, a complete click between polls can
+make both `isPressed` and `isReleased` true in one frame while `isHeld`
+stays false. This does not queue fixed-step edges for held bindings.
+
 Call `requestRelativeMouse()` each frame while the controller owns the pointer.
 The returned `glm::dvec2` is the change in virtual window coordinates since the
 start of polling (right and down positive). It is zero on initial acquisition.
@@ -1306,6 +1310,24 @@ The widget accepts finite decimal values within the inclusive bounds.
 It treats comma and period as decimal separators. Text entry and caret
 placement use the field's bound bitmap font.
 
+For unsigned integers use the same field with
+`syncUnsigned(context, value, minimum, maximum)` and
+`consumeCommittedUnsigned()`. All three values are `uint32_t`. The field
+parses digits directly and rejects signs, decimal separators, overflow
+and values outside the inclusive bounds. Invalid text remains editable.
+
+Build a [`gts::ui::UiSliderWidget`](engine/modules/rendering/core/ui/UiSliderWidget.h)
+with a `UiSliderDesc` for layout, colours and an accessible name.
+Call `sync(context, value, minimum, maximum, step)` with a positive step
+and an increasing range. It returns the displayed float, so an adjacent
+field can show the draft during a drag. Pass the committed model value
+back to `sync` each frame. Forward events through `onEvent` and take
+`consumeCommittedValue()` in the same handler. A track press steps from
+the minimum. Dragging the thumb steps from the original value. Release
+commits once, including outside the track. Cancel discards the draft.
+Focused `UiNavigationRole::Slider` nodes receive `UiEventType::NavigationAdjust`
+for **Left/Right**. The widget commits one step per adjustment.
+
 Set `fontSizePixels` on `UiLabelDesc`, `UiButtonDesc`, `UiTextData` or
 `UiTypography` to size the font's grid cell height in output pixels. Actual
 ink height depends on the atlas. A positive theme value overrides a local
@@ -1344,6 +1366,11 @@ the payload. Release revalidates before emitting a drop. Rejection leaves the
 source responsible for clearing its preview. Use `UiSystem::floatingRoot(surface)`
 as the parent for floating visuals. The surface owns this input-disabled layer
 above ordinary UI. The widget owns its children and removes them on destruction.
+For controls that drag without transferring a payload, set
+`UiDragSourceDesc::allowDrop` to `false`. This retains pointer capture
+and drag events, skips drop targets and suppresses wheel events during
+the drag. Ordinary drag sources allow drops by default.
+
 Set `UiStateFlags::suppressVisuals` on a drag source to skip drawing its entire
 subtree while retaining layout, input, focus and drag ownership. Clear the flag
 when dragging ends, including cancellation.
@@ -1912,12 +1939,16 @@ preview zooms the camera. **Pause** and **Play** control playback.
 against the capacity of enabled emitters with valid programs.
 
 The inspector supports emitter and module toggles and step controls for
-particle capacity, emission rate and lifetime bounds. Click a rate or
-lifetime value, or focus it and press **Enter**, to select its text.
+particle capacity, emission rate and lifetime bounds. Click a numeric
+value, or focus it and press **Enter**, to select its text.
 Use **Left/Right**, **Home/End**, **Shift** to extend a selection,
 **Ctrl+A** to select all, and **Backspace/Delete** to remove text.
 **Enter** applies a valid value. Invalid drafts stay open for correction.
-**Esc**, **Tab** or clicking away discards the draft. The inspector also shows
+**Esc**, **Tab** or clicking away discards the draft.
+**Max particles** accepts whole numbers from 1 to 4096. Drag the
+**Emission rate** slider from 0 to 512 or use **Left/Right** for steps
+of one. The field shows the draft while dragging. Release to apply it
+to the simulation or press **Esc** to cancel. The inspector also shows
 compiler diagnostics and the selected module's stage and read-only
 parameters. The status bar identifies the open file and unsaved changes.
 **Save** writes to that file. **Reload** discards unsaved edits. Save

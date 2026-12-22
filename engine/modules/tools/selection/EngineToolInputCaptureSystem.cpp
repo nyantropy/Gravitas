@@ -27,7 +27,9 @@ namespace gts::tools
                                                         : gts::ui::controllerContext(ctx).ui->dispatchResult();
 
         capture.pointerOverToolUi = dispatch.hovered != UI_INVALID_HANDLE;
-        capture.toolUiPressed     = dispatch.pressed != UI_INVALID_HANDLE;
+        // A cancelled drag still owns the original press until the button comes up.
+        capture.toolUiPressed = dispatch.pressed != UI_INVALID_HANDLE || dispatch.dragActive ||
+                                (capture.toolUiPressed && dispatch.primaryDown && !dispatch.primaryPressed);
         capture.keyboardCaptured =
             dispatch.keyboardConsumed || dispatch.navigationConsumed || dispatch.textInputConsumed;
         capture.worldConsumed = false;

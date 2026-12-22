@@ -633,8 +633,8 @@ namespace gts::ui
         if (wheelStepPixels <= 0.0f || event.consumed || event.phase != UiEventPhase::Target || !contains(event))
             return;
 
-        if (event.type == UiEventType::NavigationMove || event.type == UiEventType::TextInput ||
-            event.type == UiEventType::KeyDown)
+        if (event.type == UiEventType::NavigationMove || event.type == UiEventType::NavigationAdjust ||
+            event.type == UiEventType::TextInput || event.type == UiEventType::KeyDown)
             reveal(context, event.target);
         else if (event.type == UiEventType::NavigationSubmit)
         {

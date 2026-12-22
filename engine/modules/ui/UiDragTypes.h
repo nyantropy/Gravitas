@@ -38,6 +38,7 @@ struct UiDragSourceDesc
     UiDragPayload payload;
     float         startThreshold = 0.004f;
     bool          capturePointer = true;
+    bool          allowDrop      = true;
 };
 
 struct UiNode;

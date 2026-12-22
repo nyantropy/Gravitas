@@ -76,6 +76,7 @@ struct UiNavigationMoveResult
     UiInputDeviceId       deviceId  = UI_PRIMARY_INPUT_DEVICE;
     UiHandle              from      = UI_INVALID_HANDLE;
     UiHandle              to        = UI_INVALID_HANDLE;
+    bool                  adjustRequested = false;
 };
 
 struct UiNavigationSubmitResult

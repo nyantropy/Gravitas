@@ -19,10 +19,13 @@ namespace gts::tools
     void ToolPropertyRow::build(gts::ui::UiWidgetContext& context, UiHandle parent, BitmapFont* font)
     {
         gts::ui::UiPanelDesc desc;
-        desc.layout.constraints.minHeight = {UiLayoutUnit::Pixels, PropertyRowHeight};
+        desc.layout.layoutMode = UiLayoutMode::Stack;
         desc.styleClass.clear();
         desc.interactable = false;
         rowPanel.build(context, parent, desc);
+        UiLayoutSpec controls;
+        controls.constraints.minHeight = {UiLayoutUnit::Pixels, PropertyRowHeight};
+        context.ui.setLayout(context.surface, rowPanel.content(), controls);
         toolui::setRectPayload(context.ui, context.surface, rowPanel.root(), {0, 0, 0, 0});
 
         auto layout                          = toolui::rect(0, 0, 0.46f, 1);
@@ -51,7 +54,28 @@ namespace gts::tools
         const bool boolean = property.kind == ToolPropertyKind::Bool;
         std::string caption = property.displayName.empty() ? property.id : property.displayName;
 
-        const bool showNumber = editable && property.kind == ToolPropertyKind::Float;
+        float displayed = property.floatValue;
+        if (editable && property.kind == ToolPropertyKind::Float && property.showSlider)
+        {
+            if (!slider.valid())
+            {
+                gts::ui::UiSliderDesc desc;
+                desc.layout.constraints.preferredHeight = {UiLayoutUnit::Pixels, 22.0f};
+                desc.accessibilityName                  = caption;
+                desc.trackColor                         = ToolTheme::border;
+                desc.fillColor                          = ToolTheme::accent;
+                desc.thumbColor                         = ToolTheme::focus;
+                desc.focusColor                         = ToolTheme::text;
+                slider.build(context, rowPanel.root(), desc);
+            }
+            displayed =
+                slider.sync(context, property.floatValue, property.minFloat, property.maxFloat, property.floatStep);
+        }
+        else if (slider.valid())
+            slider.destroy(context);
+
+        const bool showNumber =
+            editable && (property.kind == ToolPropertyKind::Float || property.kind == ToolPropertyKind::UInt);
         if (showNumber)
         {
             if (!number.valid())
@@ -60,9 +84,15 @@ namespace gts::tools
                 desc.accessibilityName = property.displayName;
                 number.build(context, rowPanel.content(), desc);
             }
-            number.sync(context, property.floatValue, property.minFloat, property.maxFloat);
+            const bool isUnsigned = property.kind == ToolPropertyKind::UInt;
+            if (isUnsigned)
+                number.syncUnsigned(context, property.uintValue, property.minUInt, property.maxUInt);
+            else
+                number.sync(context, displayed, property.minFloat, property.maxFloat);
             const bool invalid = number.invalid();
-            if (invalid)
+            if (invalid && isUnsigned)
+                caption += "\n" + std::to_string(property.minUInt) + " to " + std::to_string(property.maxUInt);
+            else if (invalid)
                 caption += "\n" + toolui::fixed(property.minFloat) + " to " + toolui::fixed(property.maxFloat);
             const auto& state = context.document.findNode(number.root())->state;
             const auto  fill  = number.editing() ? ToolTheme::inputActive
@@ -132,15 +162,21 @@ namespace gts::tools
         if (property.readOnly || !property.enabled || !rowPanel.contains(event))
             return;
 
+        if (slider.valid() && slider.contains(event))
+        {
+            slider.onEvent(context, event);
+            if (const auto committed = slider.consumeCommittedValue())
+                commitFloat(commands, *committed);
+            return;
+        }
+
         if (number.valid() && number.contains(event))
         {
             number.onEvent(context, event);
-            if (const auto committed = number.consumeCommittedValue(); committed && *committed != property.floatValue)
-            {
-                ToolCommand command = baseCommand();
-                command.floatValue  = *committed;
-                commands.push(command);
-            }
+            if (const auto committed = number.consumeCommittedUnsigned())
+                commitUnsigned(commands, *committed);
+            else if (const auto committed = number.consumeCommittedValue())
+                commitFloat(commands, *committed);
             return;
         }
 
@@ -188,6 +224,8 @@ namespace gts::tools
         value.destroy(context);
         if (number.valid())
             number.destroy(context);
+        if (slider.valid())
+            slider.destroy(context);
         toggle.destroy(context);
         decrement.destroy(context);
         increment.destroy(context);
@@ -228,6 +266,25 @@ namespace gts::tools
         return command;
     }
 
+    void ToolPropertyRow::commitFloat(ToolCommandQueue& commands, float value) const
+    {
+        if (value == property.floatValue)
+            return;
+        ToolCommand command = baseCommand();
+        command.floatValue  = value;
+        commands.push(command);
+    }
+
+    void ToolPropertyRow::commitUnsigned(ToolCommandQueue& commands, uint32_t value) const
+    {
+        if (value == property.uintValue)
+            return;
+        ToolCommand command = baseCommand();
+        command.uintValue   = value;
+        command.intValue    = static_cast<int32_t>(std::min<uint32_t>(value, std::numeric_limits<int32_t>::max()));
+        commands.push(command);
+    }
+
     void ToolPropertyRow::emitStepped(ToolCommandQueue& commands, int direction) const
     {
         switch (property.kind)
@@ -240,9 +297,7 @@ namespace gts::tools
             if (std::fabs(nextValue - property.floatValue) <= 0.0001f)
                 return;
 
-            ToolCommand command = baseCommand();
-            command.floatValue  = nextValue;
-            commands.push(command);
+            commitFloat(commands, nextValue);
             return;
         }
         case ToolPropertyKind::Int:
@@ -268,13 +323,7 @@ namespace gts::tools
                 static_cast<int64_t>(property.uintValue) + static_cast<int64_t>(step) * static_cast<int64_t>(direction);
             const uint32_t nextValue =
                 static_cast<uint32_t>(std::clamp<int64_t>(signedValue, property.minUInt, property.maxUInt));
-            if (nextValue == property.uintValue)
-                return;
-
-            ToolCommand command = baseCommand();
-            command.uintValue   = nextValue;
-            command.intValue = static_cast<int32_t>(std::min<uint32_t>(nextValue, std::numeric_limits<int32_t>::max()));
-            commands.push(command);
+            commitUnsigned(commands, nextValue);
             return;
         }
         default:

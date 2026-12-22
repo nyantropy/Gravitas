@@ -133,6 +133,13 @@ UiNavigationMoveResult UiNavigationGraph::move(UiDocument&           document,
 
     UiHandle                target      = UI_INVALID_HANDLE;
     const UiNavigationNode* currentNode = findNode(current);
+    if (currentNode && currentNode->desc.role == UiNavigationRole::Slider &&
+        (direction == UiNavigationDirection::Left || direction == UiNavigationDirection::Right))
+    {
+        result.adjustRequested = true;
+        result.to              = current;
+        return result;
+    }
     const std::size_t       index       = uiNavigationDirectionIndex(direction);
     if (currentNode != nullptr && index < UI_NAVIGATION_DIRECTION_COUNT)
     {

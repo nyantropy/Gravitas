@@ -32,17 +32,28 @@ namespace gts::ui
 
     void UiNumberFieldWidget::sync(UiWidgetContext& context, float value, float minValue, float maxValue)
     {
-        minimum           = minValue;
-        maximum           = maxValue;
-        const auto& focus = context.ui.findSurface(context.surface)->focusManager();
-        active            = focus.textInputFocusedNode() == rootHandle;
-        if (!active)
-        {
-            char       buffer[64];
-            const auto result = std::to_chars(buffer, buffer + sizeof(buffer), value, std::chars_format::fixed);
-            text.assign(buffer, result.ptr);
-        }
+        unsignedMode = false;
+        minimum      = minValue;
+        maximum      = maxValue;
+        char       buffer[64];
+        const auto result = std::to_chars(buffer, buffer + sizeof(buffer), value, std::chars_format::fixed);
+        syncText(context, {buffer, static_cast<size_t>(result.ptr - buffer)});
+    }
 
+    void
+    UiNumberFieldWidget::syncUnsigned(UiWidgetContext& context, uint32_t value, uint32_t minValue, uint32_t maxValue)
+    {
+        unsignedMode = true;
+        minimumUInt  = minValue;
+        maximumUInt  = maxValue;
+        syncText(context, std::to_string(value));
+    }
+
+    void UiNumberFieldWidget::syncText(UiWidgetContext& context, std::string_view formatted)
+    {
+        active = context.ui.findSurface(context.surface)->focusManager().textInputFocusedNode() == rootHandle;
+        if (!active)
+            text = formatted;
         const auto* label = context.document.findNode(control.label());
         if (std::get<UiTextData>(label->payload).text != text)
             control.setText(context, text);
@@ -141,8 +152,11 @@ namespace gts::ui
         switch (key)
         {
         case GtsKey::Enter:
-            committed = parsedValue();
-            if (committed)
+            if (unsignedMode)
+                committedUInt = parsedUnsigned();
+            else
+                committed = parsedValue();
+            if (committed || committedUInt)
                 focus.clearTextInputFocus(context.document);
             return;
         case GtsKey::A:
@@ -219,6 +233,16 @@ namespace gts::ui
         return value;
     }
 
+    std::optional<uint32_t> UiNumberFieldWidget::parsedUnsigned() const
+    {
+        uint32_t   value  = 0;
+        const auto end    = text.data() + text.size();
+        const auto result = std::from_chars(text.data(), end, value);
+        if (result.ec != std::errc{} || result.ptr != end || value < minimumUInt || value > maximumUInt)
+            return std::nullopt;
+        return value;
+    }
+
     bool UiNumberFieldWidget::editing() const
     {
         return active;
@@ -226,12 +250,17 @@ namespace gts::ui
 
     bool UiNumberFieldWidget::invalid() const
     {
-        return active && !parsedValue();
+        return active && (unsignedMode ? !parsedUnsigned() : !parsedValue());
     }
 
     std::optional<float> UiNumberFieldWidget::consumeCommittedValue()
     {
         return std::exchange(committed, std::nullopt);
+    }
+
+    std::optional<uint32_t> UiNumberFieldWidget::consumeCommittedUnsigned()
+    {
+        return std::exchange(committedUInt, std::nullopt);
     }
 
     void UiNumberFieldWidget::destroy(UiWidgetContext& context)
@@ -241,5 +270,6 @@ namespace gts::ui
         marker     = UI_INVALID_HANDLE;
         active     = false;
         committed.reset();
+        committedUInt.reset();
     }
 } // namespace gts::ui

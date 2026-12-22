@@ -88,8 +88,10 @@ namespace gts::tools
             boolProperty(PropertyEmitterEnabled, "Emitter enabled", emitter->descriptor.enabled));
         emitterSection.properties.push_back(uintProperty(
             PropertyEmitterMaxParticles, "Max particles", emitter->descriptor.maxParticles, 1u, 4096u, 16u));
-        emitterSection.properties.push_back(floatProperty(
-            PropertyEmitterEmissionRate, "Emission rate", emitter->descriptor.emissionRate, 0.0f, 512.0f, 1.0f));
+        auto rate = floatProperty(
+            PropertyEmitterEmissionRate, "Emission rate", emitter->descriptor.emissionRate, 0.0f, 512.0f, 1.0f);
+        rate.showSlider = true;
+        emitterSection.properties.push_back(std::move(rate));
         emitterSection.properties.push_back(floatProperty(PropertyEmitterLifetimeMin,
                                                           "Lifetime min",
                                                           emitter->descriptor.lifetimeMin,

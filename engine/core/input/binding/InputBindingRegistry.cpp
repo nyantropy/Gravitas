@@ -167,9 +167,8 @@ bool InputBindingRegistry::isContextActive(const std::string& context) const
 
 bool InputBindingRegistry::isPressed(const std::string& action) const
 {
-    const ActionState& state         = actionStateFor(action);
-    const bool         alwaysPressed = state.alwaysActive.current && !state.alwaysActive.previous;
-    return alwaysPressed || (!paused && state.gameplay.current && !state.gameplay.previous);
+    const ActionState& state = actionStateFor(action);
+    return state.alwaysActive.pressed() || (!paused && state.gameplay.pressed());
 }
 
 bool InputBindingRegistry::isHeld(const std::string& action) const
@@ -180,9 +179,8 @@ bool InputBindingRegistry::isHeld(const std::string& action) const
 
 bool InputBindingRegistry::isReleased(const std::string& action) const
 {
-    const ActionState& state          = actionStateFor(action);
-    const bool         alwaysReleased = !state.alwaysActive.current && state.alwaysActive.previous;
-    return alwaysReleased || (!paused && !state.gameplay.current && state.gameplay.previous);
+    const ActionState& state = actionStateFor(action);
+    return state.alwaysActive.released() || (!paused && state.gameplay.released());
 }
 
 float InputBindingRegistry::axisValue(const std::string& action) const
@@ -403,6 +401,14 @@ void InputBindingRegistry::update(const InputSnapshot& rawInput, glm::dvec2 rela
                         queueSimulationEdge(binding);
                     }
                 }
+                else if (binding.mode == ActivationMode::Held &&
+                         binding.trigger.type == InputTrigger::Type::MouseButton &&
+                         rawInput.isMouseButtonPressed(binding.trigger.code) &&
+                         rawInput.isMouseButtonReleased(binding.trigger.code))
+                {
+                    // A complete click between polls has both edges but no held state.
+                    policyState.mouseClick = true;
+                }
 
                 const bool  heldKey    = binding.mode == ActivationMode::Held &&
                                          binding.trigger.type == InputTrigger::Type::Key &&
@@ -602,7 +608,18 @@ void InputBindingRegistry::PolicyState::beginFrame()
 {
     previous    = current;
     current     = false;
+    mouseClick  = false;
     axisCurrent = 0.0f;
+}
+
+bool InputBindingRegistry::PolicyState::pressed() const
+{
+    return !previous && (current || mouseClick);
+}
+
+bool InputBindingRegistry::PolicyState::released() const
+{
+    return !current && (previous || mouseClick);
 }
 
 const std::vector<InputBindingRegistry::RoutingConflict>& InputBindingRegistry::getRoutingConflicts() const

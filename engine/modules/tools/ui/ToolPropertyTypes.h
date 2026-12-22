@@ -44,6 +44,7 @@ namespace gts::tools
         float    minFloat  = 0.0f;
         float    maxFloat  = 1.0f;
         float    floatStep = 0.1f;
+        bool     showSlider = false;
         int32_t  minInt    = 0;
         int32_t  maxInt    = 100;
         int32_t  intStep   = 1;

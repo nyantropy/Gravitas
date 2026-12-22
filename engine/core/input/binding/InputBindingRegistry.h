@@ -91,8 +91,11 @@ class InputBindingRegistry
     {
         bool  current     = false;
         bool  previous    = false;
+        bool  mouseClick  = false;
         float axisCurrent = 0.0f;
         void  beginFrame();
+        bool  pressed() const;
+        bool  released() const;
     };
 
     struct ActionState
