@@ -47,6 +47,11 @@ namespace gts::tools
             {
             case ToolCommandType::SetWorkspace:
                 activeWorkspace = command.workspace;
+                if (activeWorkspace == ToolWorkspace::Assets)
+                {
+                    assetRefreshSeconds = 0.0f;
+                    previewCoordinator.resetAssetPreview();
+                }
                 state.status.clear();
                 break;
 
@@ -83,19 +88,7 @@ namespace gts::tools
             case ToolCommandType::SelectAsset:
                 assetSession.select(command.value);
                 activeWorkspace = ToolWorkspace::Assets;
-                previewCoordinator.resetAssetPreviewTexture();
-                if (const AssetBrowserEntry* asset = assetSession.selected())
-                {
-                    state.status = asset->valid ? "SELECTED " + assetDisplayName(*asset) : "ASSET MANIFEST INVALID";
-                }
-                break;
-
-            case ToolCommandType::AssetPagePrevious:
-                assetOffset = assetOffset < AssetPageSize ? 0 : assetOffset - AssetPageSize;
-                break;
-
-            case ToolCommandType::AssetPageNext:
-                assetOffset += AssetPageSize;
+                previewCoordinator.resetAssetPreview();
                 break;
 
             case ToolCommandType::SaveParticleEffect:

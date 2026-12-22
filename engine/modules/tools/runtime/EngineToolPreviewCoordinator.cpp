@@ -6,7 +6,6 @@
 #include "ECSWorld.h"
 #include "EcsControllerContext.h"
 #include "EditorPreviewRenderData.h"
-#include "EngineToolInputCaptureSystem.h"
 #include "RenderingControllerContext.h"
 #include "UiControllerContext.h"
 #include "UiNode.h"
@@ -14,6 +13,7 @@
 #include "TimeContext.h"
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
 #include <utility>
 
 namespace gts::tools
@@ -46,8 +46,7 @@ namespace gts::tools
     void EngineToolPreviewCoordinator::clear(ECSWorld& world)
     {
         clearPreviewRender(world);
-        particlePreviewTexture = 0;
-        assetPreviewTexture    = 0;
+        resetAssetPreview();
     }
 
     void EngineToolPreviewCoordinator::resetParticlePreview()
@@ -55,19 +54,21 @@ namespace gts::tools
         particlePreviewWorld->resetSimulation();
     }
 
-    void EngineToolPreviewCoordinator::resetAssetPreviewTexture()
+    void EngineToolPreviewCoordinator::resetAssetPreview()
     {
-        assetPreviewTexture = 0;
+        previewTexture = 0;
+        failedManifest.clear();
+        previewError.clear();
     }
 
-    texture_id_type EngineToolPreviewCoordinator::particleTexture() const
+    texture_id_type EngineToolPreviewCoordinator::texture() const
     {
-        return particlePreviewTexture;
+        return previewTexture;
     }
 
-    texture_id_type EngineToolPreviewCoordinator::assetTexture() const
+    const std::string& EngineToolPreviewCoordinator::assetError() const
     {
-        return assetPreviewTexture;
+        return previewError;
     }
 
     void EngineToolPreviewCoordinator::syncParticle(const EcsControllerContext&  ctx,
@@ -79,14 +80,13 @@ namespace gts::tools
         particlePreviewWorld->syncAsset(session.path(), session.asset(), session.timeScale(), session.isPaused());
     }
 
-    void EngineToolPreviewCoordinator::publish(const EcsControllerContext&  ctx,
-                                               ToolWorkspace                activeWorkspace,
-                                               UiHandle                     particlePreviewImage,
-                                               UiHandle                     assetPreviewImage,
-                                               const ParticleEditorSession& particleSession,
-                                               const AssetBrowserSession&   assetSession)
+    void EngineToolPreviewCoordinator::publish(const EcsControllerContext&            ctx,
+                                               ToolWorkspace                          activeWorkspace,
+                                               UiHandle                               image,
+                                               const EngineToolInputCaptureComponent& inputCapture,
+                                               const ParticleEditorSession&           particleSession,
+                                               const AssetBrowserSession&             assetSession)
     {
-        UiHandle                 image;
         const AssetBrowserEntry* asset = nullptr;
         switch (activeWorkspace)
         {
@@ -94,26 +94,30 @@ namespace gts::tools
             if (!particleSession.hasAsset() || particleSession.path().empty())
             {
                 clearPreviewRender(ctx.world);
-                particlePreviewTexture = 0;
+                previewTexture = 0;
                 return;
             }
-            image = particlePreviewImage;
             break;
         case ToolWorkspace::Assets:
             asset = assetSession.selected();
-            if (asset == nullptr || !asset->valid || gts::rendering::controllerContext(ctx).resources == nullptr)
+            if (!asset || !asset->valid || !gts::rendering::controllerContext(ctx).resources)
             {
-                clearPreviewRender(ctx.world);
-                assetPreviewTexture = 0;
+                clear(ctx.world);
                 return;
             }
+            if (asset->manifestPath == failedManifest)
+            {
+                clearPreviewRender(ctx.world);
+                previewTexture = 0;
+                return;
+            }
+            if (!failedManifest.empty())
+                resetAssetPreview();
             assetPreviewWorld->ensure(gts::rendering::controllerContext(ctx).resources);
-            assetPreviewWorld->syncAsset(asset->manifestPath, asset->manifest);
-            image = assetPreviewImage;
             break;
         case ToolWorkspace::World:
         default:
-            clearPreviewRender(ctx.world);
+            clear(ctx.world);
             return;
         }
 
@@ -137,10 +141,26 @@ namespace gts::tools
                 ? ctx.world.getSingleton<EditorPreviewRenderComponent>().data.colorTextureID
                 : 0;
         const float             deltaSeconds = ctx.time == nullptr ? 1.0f / 60.0f : ctx.time->unscaledDeltaTime;
-        const auto*             inputCapture = EngineToolInputCaptureSystem::current(ctx.world);
         EditorPreviewRenderData data;
-        if (activeWorkspace == ToolWorkspace::Assets)
-            data = assetPreviewWorld->buildFrame(deltaSeconds, width, height, inputCapture);
+        if (asset)
+        {
+            try
+            {
+                assetPreviewWorld->syncAsset(asset->manifestPath, asset->manifest);
+                data = assetPreviewWorld->buildFrame(deltaSeconds, width, height, &inputCapture);
+            }
+            catch (const std::runtime_error& error)
+            {
+                // A failed load may leave a partially installed entity. Retry on explicit selection.
+                assetPreviewWorld->destroy();
+                clearPreviewRender(ctx.world);
+                previewTexture = 0;
+                failedManifest = asset->manifestPath;
+                previewError =
+                    std::string("Preview unavailable\n") + error.what() + "\nSelect the asset again to retry.";
+                return;
+            }
+        }
         else
             data = particlePreviewWorld->buildFrame(particleSession.asset(),
                                                     deltaSeconds,
@@ -148,15 +168,12 @@ namespace gts::tools
                                                     particleSession.timeScale(),
                                                     width,
                                                     height,
-                                                    inputCapture);
+                                                    &inputCapture);
         data.colorTextureID = previousTexture;
         auto& component     = ctx.world.hasAny<EditorPreviewRenderComponent>()
                                   ? ctx.world.getSingleton<EditorPreviewRenderComponent>()
                                   : ctx.world.createSingleton<EditorPreviewRenderComponent>();
         component.data      = std::move(data);
-        if (activeWorkspace == ToolWorkspace::Assets)
-            assetPreviewTexture = component.data.enabled ? component.data.colorTextureID : 0;
-        else
-            particlePreviewTexture = component.data.colorTextureID;
+        previewTexture      = component.data.enabled ? component.data.colorTextureID : 0;
     }
 } // namespace gts::tools

@@ -16,7 +16,7 @@ namespace gts::tools
 {
     static constexpr float PropertyRowHeight = 34.0f;
 
-    void ToolPropertyRow::build(gts::ui::UiWidgetContext& context, UiHandle parent, BitmapFont* font)
+    void ToolPropertyRow::build(gts::ui::UiWidgetContext& context, UiHandle parent, BitmapFont* font, float labelWidth)
     {
         gts::ui::UiPanelDesc desc;
         desc.layout.layoutMode = UiLayoutMode::Stack;
@@ -28,7 +28,7 @@ namespace gts::tools
         context.ui.setLayout(context.surface, rowPanel.content(), controls);
         toolui::setRectPayload(context.ui, context.surface, rowPanel.root(), {0, 0, 0, 0});
 
-        auto layout                          = toolui::rect(0, 0, 0.46f, 1);
+        auto layout                          = toolui::rect(0, 0, labelWidth, 1);
         layout.constraints.preferredHeight   = {UiLayoutUnit::Content, 0};
         layout.constraints.verticalAlignment = UiLayoutAlignment::Center;
         name.build(
@@ -153,9 +153,9 @@ namespace gts::tools
         value.setVisible(context, showValue);
         if (showValue)
         {
-            auto layout                          = toolui::rect(0.47f, 0, showStepper ? 0.235f : 0.51f, 1);
-            layout.constraints.preferredHeight = {UiLayoutUnit::Content, 0};
-            layout.constraints.verticalAlignment = UiLayoutAlignment::Center;
+            auto layout        = context.document.findNode(name.root())->layout;
+            layout.anchorMin.x = layout.anchorMax.x + 0.01f;
+            layout.anchorMax.x = showStepper ? 0.705f : 0.98f;
             context.ui.setLayout(context.surface, value.root(), layout);
             value.setText(context, valueText(property));
             toolui::setTextColor(context.ui,
@@ -443,7 +443,7 @@ namespace gts::tools
                     rows.pop_back();
                 }
                 while (rows.size() < group.properties.size())
-                    rows.emplace_back().build(context, section.body.root(), font);
+                    rows.emplace_back().build(context, section.body.root(), font, group.labelWidth);
             }
             UiColor color;
             bool    hasColor = false;

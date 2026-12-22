@@ -16,11 +16,9 @@ namespace gts::tools
         ToolToolbar,
         SceneBrowser,
         AssetBrowser,
-        AssetPreview,
         EffectHierarchy,
-        ParticlePreviewViewport,
+        Preview,
         PropertyInspector,
-        Diagnostics,
         StatusBar
     };
 
@@ -42,13 +40,13 @@ namespace gts::tools
         const char*  title                    = "";
         bool         visibleInWorld           = true;
         bool         visibleInParticles       = true;
+        bool         visibleInAssets          = true;
         int          order                    = 0;
         float        preferredSize            = 0.0f;
         float        preferredSizeInWorld     = 0.0f;
         float        preferredSizeInParticles = 0.0f;
         float        minimumSize              = 0.0f;
         float        leadingOffset            = 0.0f;
-        bool         visibleInAssets          = true;
         float        preferredSizeInAssets    = 0.0f;
     };
 
@@ -87,19 +85,8 @@ namespace gts::tools
         std::vector<ToolSelectableRowData> effects;
 
         std::vector<ToolSelectableRowData> assets;
-        size_t                    assetOffset        = 0;
-        size_t                    assetTotal         = 0;
-        bool                      assetSelected      = false;
-        bool                      assetSelectedValid = false;
-        std::string               assetTitle         = "No Asset";
-        std::string               assetManifestPath;
-        std::string               assetModelPath;
-        std::string               assetTexturePath;
-        std::string               assetSourcePath;
-        std::string               assetMaterialMode;
-        std::string               assetBounds;
-        std::string               assetError;
-        texture_id_type           assetPreviewTexture = 0;
+        std::string                        assetTitle;
+        std::string                        previewMessage;
 
         bool            particleLoaded         = false;
         bool            particleDirty          = false;
@@ -115,7 +102,6 @@ namespace gts::tools
         std::vector<ToolSelectableRowData> emitters;
         std::vector<ToolSelectableRowData> modules;
         std::vector<ToolPropertySection> propertySections;
-        std::vector<std::string>         diagnostics;
     };
 
     class ToolPane
@@ -126,7 +112,6 @@ namespace gts::tools
         virtual const PaneDescriptor& descriptor() const = 0;
         virtual UiHandle              root() const       = 0;
         virtual UiHandle              previewImageHandle() const;
-        virtual UiHandle              assetPreviewImageHandle() const;
 
         virtual void
         build(gts::ui::UiWidgetContext& context, UiHandle parent, BitmapFont* font, const UiLayoutSpec& layout) = 0;

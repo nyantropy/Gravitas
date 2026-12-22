@@ -1973,6 +1973,22 @@ enabled, **Show cameras** toggles markers and frustums for other cameras. Guides
 start off, hide near the viewer and reset when the tools close. Setting
 `debugDraw` to `false` hides the control. Gizmos remain independently configurable.
 
+In **Assets**, scroll the list with the wheel or move focus with
+**Up/Down**. Click a row or press **Enter** to select it. A preset's
+`assetManifest` selects the matching entry after discovery, including
+entries outside the initial viewport. The browser scans for `asset.json`
+when entering Assets and refreshes about once a second while active.
+
+Drag the model to orbit and scroll over the preview to zoom. The
+inspector groups the manifest, files and render settings under collapsible
+headings. File paths are relative to `resources/assets`. The status bar
+shows the selected manifest's location on disk. A valid manifest can
+reference a missing cooked mesh. In that case the preview shows the load
+error. After fixing the asset, select the row again to retry.
+
+Navigating a preview in **Assets** or **Particles** leaves the World
+camera and scene selection unchanged.
+
 In Particles, select an effect, emitter and module in the left pane.
 Each list and the inspector scroll independently. The wheel over the
 preview zooms the camera. **Pause** and **Play** control playback.

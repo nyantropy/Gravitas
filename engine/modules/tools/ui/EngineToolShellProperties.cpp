@@ -21,54 +21,45 @@ namespace gts::tools
         if (activeWorkspace == ToolWorkspace::Assets)
         {
             const AssetBrowserEntry* asset = assetSession.selected();
-            if (asset == nullptr)
-            {
-                ToolPropertySection empty;
-                empty.title = "Asset Inspector";
-                empty.properties.push_back(
-                    readOnlyProperty("asset.browser.count", "Assets", std::to_string(view.assetTotal)));
-                empty.properties.push_back(readOnlyProperty("asset.browser.selection", "Selection", "none"));
-                view.propertySections.push_back(std::move(empty));
+            if (!asset)
                 return;
-            }
 
+            constexpr float     assetLabelWidth = 0.21f;
             ToolPropertySection manifest;
-            manifest.title = "Manifest";
-            manifest.properties.push_back(
-                readOnlyProperty("asset.manifest.path", "Path", toolui::compact(asset->manifestPath, 38)));
+            manifest.collapseKey = "asset.manifest";
+            manifest.labelWidth  = assetLabelWidth;
+            manifest.title       = "Manifest";
+            manifest.properties.push_back(readOnlyProperty("asset.manifest.path", "Path", asset->resourcePath));
             manifest.properties.push_back(
                 readOnlyProperty("asset.manifest.state", "State", asset->valid ? "valid" : "invalid"));
             if (!asset->valid)
             {
-                manifest.properties.push_back(
-                    readOnlyProperty("asset.manifest.error", "Error", toolui::compact(asset->error, 40)));
                 view.propertySections.push_back(std::move(manifest));
                 return;
             }
 
-            manifest.properties.push_back(readOnlyProperty("asset.id", "Id", asset->manifest.id));
-            manifest.properties.push_back(readOnlyProperty("asset.display_name", "Name", asset->manifest.displayName));
+            manifest.properties.push_back(readOnlyProperty("asset.id", "ID", asset->manifest.id));
             view.propertySections.push_back(std::move(manifest));
 
             ToolPropertySection files;
-            files.title = "Files";
+            files.title       = "Files";
+            files.collapseKey = "asset.files";
+            files.labelWidth  = assetLabelWidth;
+            files.properties.push_back(readOnlyProperty("asset.model", "Model", asset->manifest.modelPath));
+            files.properties.push_back(readOnlyProperty(
+                "asset.texture",
+                "Texture",
+                asset->manifest.fallbackTexturePath.empty() ? "none" : asset->manifest.fallbackTexturePath));
             files.properties.push_back(
-                readOnlyProperty("asset.model", "Model", toolui::compact(asset->manifest.modelPath, 40)));
-            files.properties.push_back(
-                readOnlyProperty("asset.texture",
-                                 "Texture",
-                                 asset->manifest.fallbackTexturePath.empty()
-                                     ? "none"
-                                     : toolui::compact(asset->manifest.fallbackTexturePath, 40)));
-            files.properties.push_back(readOnlyProperty("asset.source",
-                                                        "Source",
-                                                        asset->manifest.sourceModelPath.empty()
-                                                            ? "none"
-                                                            : toolui::compact(asset->manifest.sourceModelPath, 40)));
+                readOnlyProperty("asset.source",
+                                 "Source",
+                                 asset->manifest.sourceModelPath.empty() ? "none" : asset->manifest.sourceModelPath));
             view.propertySections.push_back(std::move(files));
 
             ToolPropertySection render;
-            render.title = "Render";
+            render.title       = "Render";
+            render.collapseKey = "asset.render";
+            render.labelWidth  = assetLabelWidth;
             render.properties.push_back(readOnlyProperty(
                 "asset.material_mode", "Material", assetMaterialModeSummary(asset->manifest.materialMode)));
             render.properties.push_back(readOnlyProperty("asset.scale", "Scale", vec3Text(asset->manifest.scale)));

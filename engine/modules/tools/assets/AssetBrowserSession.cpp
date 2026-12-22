@@ -16,8 +16,8 @@ namespace gts::tools
     } // namespace
     void AssetBrowserSession::refresh(const std::vector<std::filesystem::path>& roots)
     {
-        std::vector<std::filesystem::path> manifestPaths;
-        std::set<std::string>              seen;
+        std::vector<std::pair<std::filesystem::path, std::string>> manifestPaths;
+        std::set<std::string>                                      seen;
 
         for (const auto& root : roots)
         {
@@ -41,7 +41,7 @@ namespace gts::tools
                     const auto        relative = pathRelativeToResourceAssets(path);
                     const std::string key      = relative ? relative->generic_string() : normalizedPathString(path);
                     if (seen.insert(key).second)
-                        manifestPaths.push_back(path);
+                        manifestPaths.emplace_back(std::move(path), key);
                 }
                 it.increment(ec);
             }
@@ -51,10 +51,11 @@ namespace gts::tools
 
         entries.clear();
         entries.reserve(manifestPaths.size());
-        for (const std::filesystem::path& manifestPath : manifestPaths)
+        for (auto& [manifestPath, resourcePath] : manifestPaths)
         {
             AssetBrowserEntry entry;
             entry.manifestPath = manifestPath.generic_string();
+            entry.resourcePath = std::move(resourcePath);
             entry.valid        = loadAssetManifest(entry.manifestPath, entry.manifest, &entry.error);
             entries.push_back(std::move(entry));
         }
@@ -89,8 +90,8 @@ namespace gts::tools
     {
         if (entries.empty())
         {
+            // Preserve a launch preset until the first scan finds manifests.
             selectedEntry = 0;
-            selectedPath.clear();
             return;
         }
 
@@ -100,23 +101,18 @@ namespace gts::tools
                                          entries.end(),
                                          [&](const AssetBrowserEntry& entry)
                                          {
-                                             const std::string actualPath    = normalizedPathString(entry.manifestPath);
-                                             const std::string requestedPath = normalizedPathString(selectedPath);
-                                             if (actualPath == requestedPath)
+                                             const auto& path = entry.manifestPath;
+                                             if (path == selectedPath)
                                                  return true;
-                                             if (actualPath.size() <= requestedPath.size())
+                                             if (!path.ends_with(selectedPath))
                                                  return false;
-
-                                             const size_t offset = actualPath.size() - requestedPath.size();
-                                             if (actualPath.compare(offset, requestedPath.size(), requestedPath) != 0)
-                                                 return false;
-
-                                             const char separator = actualPath[offset - 1u];
+                                             const char separator = path[path.size() - selectedPath.size() - 1u];
                                              return separator == '/' || separator == '\\';
                                          });
             if (it != entries.end())
             {
                 selectedEntry = static_cast<size_t>(std::distance(entries.begin(), it));
+                selectedPath  = it->manifestPath;
                 return;
             }
         }

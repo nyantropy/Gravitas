@@ -46,18 +46,6 @@ namespace gts::tools
 
         static gts::ui::UiImageDesc image(const UiLayoutSpec& layout);
 
-        static void buildPanel(gts::ui::UiWidgetContext& context,
-                               gts::ui::UiPanelWidget&   panel,
-                               UiHandle                  parent,
-                               const UiLayoutSpec&       layout,
-                               UiColor                   color,
-                               bool                      interactable = false,
-                               bool                      framed       = false,
-                               bool                      shadow       = false,
-                               float                     cornerRadius = ToolTheme::radiusMedium);
-
-        static std::string pageText(size_t offset, size_t visible, size_t total);
-
         static UiColor transparent();
 
         PaneDescriptor         paneDescriptor;

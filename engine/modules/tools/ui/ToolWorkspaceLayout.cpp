@@ -10,65 +10,11 @@ namespace gts::tools
         std::vector<PaneDescriptor> descriptors = baseDescriptors;
         for (PaneDescriptor& descriptor : descriptors)
         {
-
-            switch (workspace)
+            if (workspace == ToolWorkspace::World && descriptor.id == ToolPaneId::StatusBar)
             {
-            case ToolWorkspace::World:
-                if (descriptor.id == ToolPaneId::StatusBar)
-                {
-                    descriptor.dockArea      = ToolDockArea::Toolbar;
-                    descriptor.leadingOffset = 0.40f;
-                    descriptor.preferredSize = 0.40f;
-                }
-                break;
-            case ToolWorkspace::Particles:
-                break;
-            case ToolWorkspace::Assets:
-            {
-
-                switch (descriptor.id)
-                {
-                case ToolPaneId::WorkspaceTabs:
-                case ToolPaneId::ToolToolbar:
-                case ToolPaneId::StatusBar:
-                    descriptor.visibleInAssets = true;
-                    break;
-
-                case ToolPaneId::AssetBrowser:
-                    descriptor.dockArea              = ToolDockArea::Left;
-                    descriptor.order                 = 0;
-                    descriptor.visibleInAssets       = true;
-                    descriptor.preferredSizeInAssets = 0.0f;
-                    break;
-
-                case ToolPaneId::AssetPreview:
-                    descriptor.dockArea              = ToolDockArea::Center;
-                    descriptor.order                 = 0;
-                    descriptor.visibleInAssets       = true;
-                    descriptor.preferredSizeInAssets = 0.0f;
-                    descriptor.minimumSize           = 0.0f;
-                    break;
-
-                case ToolPaneId::PropertyInspector:
-                    descriptor.dockArea              = ToolDockArea::Right;
-                    descriptor.order                 = 0;
-                    descriptor.visibleInAssets       = true;
-                    descriptor.preferredSizeInAssets = 0.700f;
-                    break;
-
-                case ToolPaneId::Diagnostics:
-                    descriptor.dockArea              = ToolDockArea::Right;
-                    descriptor.order                 = 1;
-                    descriptor.visibleInAssets       = true;
-                    descriptor.preferredSizeInAssets = 0.0f;
-                    break;
-
-                default:
-                    descriptor.visibleInAssets = false;
-                    break;
-                }
-            }
-            break;
+                descriptor.dockArea      = ToolDockArea::Toolbar;
+                descriptor.leadingOffset = 0.40f;
+                descriptor.preferredSize = 0.40f;
             }
         }
         return descriptors;

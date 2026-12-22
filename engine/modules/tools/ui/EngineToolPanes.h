@@ -5,3 +5,4 @@
 #include "panes/AssetPanes.h"
 #include "panes/ParticlePanes.h"
 #include "panes/InspectorPanes.h"
+#include "panes/PreviewPane.h"

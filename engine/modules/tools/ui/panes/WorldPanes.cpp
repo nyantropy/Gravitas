@@ -6,7 +6,7 @@
 namespace gts::tools
 {
     SceneBrowserPane::SceneBrowserPane()
-        : ToolPaneBase({ToolPaneId::SceneBrowser, ToolDockArea::Left, "Scenes", true, false, 0})
+        : ToolPaneBase({ToolPaneId::SceneBrowser, ToolDockArea::Left, "Scenes", true, false, false})
     {
     }
 
@@ -19,8 +19,6 @@ namespace gts::tools
 
         ToolListSectionDesc desc;
         desc.title          = "Scenes";
-        desc.showCount      = true;
-        desc.wheelStepPixels = desc.rowHeight.value + DefaultEditorTheme.spacing.rowGapPixels;
         scenes.build(context, content(), font, desc);
     }
 
@@ -33,7 +31,7 @@ namespace gts::tools
         if (!visible)
             return;
 
-        scenes.sync(context, visible, view.scenes);
+        scenes.sync(context, view.scenes);
     }
 
     void SceneBrowserPane::onEvent(gts::ui::UiWidgetContext& context,

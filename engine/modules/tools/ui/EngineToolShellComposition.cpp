@@ -18,11 +18,9 @@ namespace gts::tools
         panes.emplace_back(std::make_unique<ToolToolbarPane>());
         panes.emplace_back(std::make_unique<SceneBrowserPane>());
         panes.emplace_back(std::make_unique<AssetBrowserPane>());
-        panes.emplace_back(std::make_unique<AssetPreviewPane>());
         panes.emplace_back(std::make_unique<EffectHierarchyPane>());
-        panes.emplace_back(std::make_unique<ParticlePreviewViewportPane>());
+        panes.emplace_back(std::make_unique<PreviewPane>());
         panes.emplace_back(std::make_unique<PropertyInspectorPane>());
-        panes.emplace_back(std::make_unique<DiagnosticsPane>());
         panes.emplace_back(std::make_unique<StatusBarPane>());
     }
 
@@ -36,22 +34,11 @@ namespace gts::tools
         return commands.consume();
     }
 
-    UiHandle EngineToolShellComposition::particlePreviewImageHandle() const
+    UiHandle EngineToolShellComposition::previewImageHandle() const
     {
         for (const auto& pane : panes)
         {
             const UiHandle previewHandle = pane->previewImageHandle();
-            if (previewHandle != UI_INVALID_HANDLE)
-                return previewHandle;
-        }
-        return UI_INVALID_HANDLE;
-    }
-
-    UiHandle EngineToolShellComposition::assetPreviewImageHandle() const
-    {
-        for (const auto& pane : panes)
-        {
-            const UiHandle previewHandle = pane->assetPreviewImageHandle();
             if (previewHandle != UI_INVALID_HANDLE)
                 return previewHandle;
         }

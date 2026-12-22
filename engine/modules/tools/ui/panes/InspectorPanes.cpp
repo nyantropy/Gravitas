@@ -6,7 +6,7 @@
 namespace gts::tools
 {
     PropertyInspectorPane::PropertyInspectorPane()
-        : ToolPaneBase({ToolPaneId::PropertyInspector, ToolDockArea::Right, "Inspector", false, true, 0})
+        : ToolPaneBase({ToolPaneId::PropertyInspector, ToolDockArea::Right, "Inspector", false, true, true})
     {
     }
 
@@ -40,45 +40,6 @@ namespace gts::tools
     void PropertyInspectorPane::destroy(gts::ui::UiWidgetContext& context)
     {
         inspector.destroy(context);
-        destroyRoot(context);
-    }
-
-    DiagnosticsPane::DiagnosticsPane()
-        : ToolPaneBase({ToolPaneId::Diagnostics, ToolDockArea::Right, "Diagnostics", false, false, 2})
-    {
-    }
-
-    void DiagnosticsPane::build(gts::ui::UiWidgetContext& context,
-                                UiHandle                  parent,
-                                BitmapFont*               font,
-                                const UiLayoutSpec&       layout)
-    {
-        buildRoot(context, parent, font, layout, ToolTheme::paneBackground, true);
-
-        ToolInspectorSectionDesc desc;
-        desc.title        = "Diagnostics";
-        desc.headerLayout = toolui::rect(0.050f, 0.065f, 0.900f, 0.100f);
-        desc.stackLayout  = toolui::rect(0.050f, 0.210f, 0.900f, 0.700f);
-        desc.lineHeight   = 0.105f;
-        desc.lineGap      = 0.020f;
-        desc.titleScale   = ToolTheme::smallTextScale;
-        diagnostics.build(context, content(), font, desc);
-    }
-
-    void DiagnosticsPane::update(gts::ui::UiWidgetContext& context,
-                                 const ToolShellView&      view,
-                                 const UiLayoutSpec&       layout,
-                                 bool                      visible)
-    {
-        updateRoot(context, layout, visible);
-        diagnostics.sync(context, visible, "Diagnostics", view.diagnostics);
-    }
-
-    void DiagnosticsPane::onEvent(gts::ui::UiWidgetContext&, UiEvent&, ToolCommandQueue&, const ToolShellView&) {}
-
-    void DiagnosticsPane::destroy(gts::ui::UiWidgetContext& context)
-    {
-        diagnostics.destroy(context);
         destroyRoot(context);
     }
 } // namespace gts::tools

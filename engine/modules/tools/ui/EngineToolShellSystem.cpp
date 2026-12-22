@@ -107,14 +107,14 @@ namespace gts::tools
         shell->setView(view);
         ui.updateComposition(shellComposition);
 
-        const auto& capture  = inputCapture.update(ctx.world, ctx);
-        const auto& dispatch = ui.dispatchResult();
-        auto&       focus    = ui.focusManager();
-        auto&       document = ui.getDocument();
+        const bool  worldActive = activeWorkspace == ToolWorkspace::World;
+        const auto& dispatch    = ui.dispatchResult();
+        const auto  capture     = inputCapture.update(ctx, dispatch, worldActive);
+        auto&       focus       = ui.focusManager();
+        auto&       document    = ui.getDocument();
         const auto  root     = ui.mountRoot(ui.compositionMount(shellComposition));
-        if (activeWorkspace == ToolWorkspace::World && capture.pointerOverViewport && capture.primaryPressed &&
-            !dispatch.pointerConsumed && !dispatch.keyboardBlocked && !dispatch.navigationBlocked &&
-            !dispatch.textInputConsumed)
+        if (worldActive && capture.pointerOverViewport && capture.primaryPressed && !dispatch.pointerConsumed &&
+            !dispatch.keyboardBlocked && !dispatch.navigationBlocked && !dispatch.textInputConsumed)
         {
             // A click in the scene has no widget target to take focus from the toolbar.
             if (document.isDescendantOf(focus.focusedNode(), root))
@@ -133,17 +133,11 @@ namespace gts::tools
                 ctx.input->popContext(navigation);
         }
 
-        previewCoordinator.publish(ctx,
-                                   activeWorkspace,
-                                   shell->particlePreviewImageHandle(),
-                                   shell->assetPreviewImageHandle(),
-                                   particleSession,
-                                   assetSession);
-        if (view.previewTexture != previewCoordinator.particleTexture() ||
-            view.assetPreviewTexture != previewCoordinator.assetTexture())
+        previewCoordinator.publish(
+            ctx, activeWorkspace, shell->previewImageHandle(), capture, particleSession, assetSession);
+        if (view.previewTexture != previewCoordinator.texture())
         {
-            view.previewTexture      = previewCoordinator.particleTexture();
-            view.assetPreviewTexture = previewCoordinator.assetTexture();
+            view.previewTexture = previewCoordinator.texture();
             shell->setView(view);
             ui.updateComposition(shellComposition);
         }

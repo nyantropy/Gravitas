@@ -9,6 +9,7 @@ namespace gts::tools
     struct AssetBrowserEntry
     {
         std::string   manifestPath;
+        std::string   resourcePath;
         AssetManifest manifest;
         std::string   error;
         bool          valid = false;

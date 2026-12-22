@@ -62,8 +62,7 @@ namespace gts::tools
         view.viewportHeight        = workspace.viewportHeight;
         view.activeSceneName       = ctx.activeSceneName == nullptr ? "" : *ctx.activeSceneName;
         view.status                = state.status;
-        view.previewTexture        = previewCoordinator.particleTexture();
-        view.assetPreviewTexture   = previewCoordinator.assetTexture();
+        view.previewTexture        = previewCoordinator.texture();
 
         if (activeWorkspace == ToolWorkspace::World)
         {
@@ -84,34 +83,25 @@ namespace gts::tools
 
         if (activeWorkspace == ToolWorkspace::Assets)
         {
-            assetSession.refresh({GtsPaths::getProjectRoot() / "resources/assets",
-                                  "resources/assets",
-                                  "../resources/assets",
-                                  "../../resources/assets"});
-            const size_t count = assetSession.assets().size();
-            if (assetOffset >= count)
-                assetOffset = count == 0 ? 0 : (count - 1) / AssetPageSize * AssetPageSize;
-            view.assetOffset = assetOffset;
+            if (ctx.time)
+                assetRefreshSeconds -= ctx.time->unscaledDeltaTime;
+            if (assetRefreshSeconds <= 0.0f)
+            {
+                assetSession.refresh({GtsPaths::getProjectRoot() / "resources/assets",
+                                      "resources/assets",
+                                      "../resources/assets",
+                                      "../../resources/assets"});
+                assetRefreshSeconds = 1.0f;
+            }
             fillAssetRows(view);
-            fillSelectedAsset(view);
-            view.diagnostics.push_back("Assets: " + std::to_string(assetSession.assets().size()) + " manifests");
-            if (const AssetBrowserEntry* asset = assetSession.selected())
-            {
-                view.diagnostics.push_back(std::string("Selected: ") + assetDisplayName(*asset));
-                view.diagnostics.push_back(std::string("Manifest: ") + (asset->valid ? "valid" : "invalid"));
-                if (!asset->valid)
-                    view.diagnostics.push_back(toolui::compact(asset->error, 52));
-            }
-            else
-            {
-                view.diagnostics.push_back("Selected: none");
-            }
         }
         else
         {
             collectEffectPaths(ctx.world);
             particleSession.clampSelection();
             fillParticleRows(view);
+            if (!view.particleLoaded)
+                view.previewMessage = "Choose an effect to preview";
             fillPreviewSummary(ctx, view);
         }
 
@@ -122,43 +112,28 @@ namespace gts::tools
     void EngineToolShellSystem::fillAssetRows(ToolShellView& view) const
     {
         const std::vector<AssetBrowserEntry>& assets = assetSession.assets();
-        view.assetTotal                              = assets.size();
-        const size_t end                             = std::min(assets.size(), assetOffset + AssetPageSize);
-        for (size_t i = assetOffset; i < end; ++i)
+        view.assets.reserve(assets.size());
+        for (size_t i = 0; i < assets.size(); ++i)
         {
-            const AssetBrowserEntry& asset = assets[i];
-            ToolSelectableRowData    row;
-            row.id        = asset.manifestPath;
-            row.selected  = i == assetSession.selectedIndex();
-            row.warning   = !asset.valid;
-            row.primary   = toolui::compact(assetDisplayName(asset), 30);
-            row.secondary = asset.valid ? assetMaterialModeSummary(asset.manifest.materialMode) : "invalid";
-            view.assets.push_back(std::move(row));
+            const auto& asset = assets[i];
+            auto&       row   = view.assets.emplace_back();
+            row.id            = asset.manifestPath;
+            row.selected      = i == assetSession.selectedIndex();
+            row.warning       = !asset.valid;
+            row.primary       = assetDisplayName(asset);
+            if (!asset.valid)
+                row.secondary = "Invalid";
+            if (row.selected)
+                view.assetTitle = row.primary;
         }
-    }
-
-    void EngineToolShellSystem::fillSelectedAsset(ToolShellView& view) const
-    {
-        const AssetBrowserEntry* asset = assetSession.selected();
-        if (asset == nullptr)
-            return;
-
-        view.assetSelected      = true;
-        view.assetSelectedValid = asset->valid;
-        view.assetManifestPath  = asset->manifestPath;
-        if (!asset->valid)
-        {
-            view.assetTitle = toolui::stemName(std::filesystem::path(asset->manifestPath).parent_path().string());
-            view.assetError = asset->error;
-            return;
-        }
-
-        view.assetTitle        = assetDisplayName(*asset);
-        view.assetModelPath    = asset->manifest.modelPath;
-        view.assetTexturePath  = asset->manifest.fallbackTexturePath;
-        view.assetSourcePath   = asset->manifest.sourceModelPath;
-        view.assetMaterialMode = assetMaterialModeSummary(asset->manifest.materialMode);
-        view.assetBounds       = boundsText(asset->manifest.bounds);
+        const auto* asset = assetSession.selected();
+        if (!asset)
+            view.previewMessage = "No asset manifests found in resources/assets";
+        else if (!asset->valid)
+            view.previewMessage = asset->error;
+        else
+            view.previewMessage = previewCoordinator.assetError();
+        view.status = asset ? asset->manifestPath : "";
     }
 
     void EngineToolShellSystem::fillParticleRows(ToolShellView& view) const
@@ -266,7 +241,7 @@ namespace gts::tools
 
     std::string EngineToolShellSystem::boundsText(const AssetManifestBounds& bounds)
     {
-        return "min " + vec3Text(bounds.min) + "  max " + vec3Text(bounds.max);
+        return "min " + vec3Text(bounds.min) + "\nmax " + vec3Text(bounds.max);
     }
 
     void EngineToolShellSystem::collectEffectPaths(ECSWorld& world)

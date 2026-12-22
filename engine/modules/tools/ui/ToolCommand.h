@@ -17,8 +17,6 @@ namespace gts::tools
         LoadScene,
         OpenParticleEffect,
         SelectAsset,
-        AssetPagePrevious,
-        AssetPageNext,
         SaveParticleEffect,
         ReloadParticleEffect,
         ToggleParticlePlayback,

@@ -45,7 +45,6 @@ namespace gts::tools
         std::string applyStartupOptions(const ToolStartupOptions& options);
 
         private:
-        static constexpr size_t AssetPageSize   = 10;
 
         static constexpr const char* PropertyEmitterEnabled      = "particle.emitter.enabled";
         static constexpr const char* PropertyEmitterMaxParticles = "particle.emitter.maxParticles";
@@ -64,8 +63,8 @@ namespace gts::tools
         ToolWorkspace   activeWorkspace;
 
         std::vector<std::string> effectPaths;
-        size_t                   assetOffset  = 0;
 
+        float                        assetRefreshSeconds = 0.0f;
         AssetBrowserSession          assetSession;
         ParticleEditorSession        particleSession;
         EngineToolInputCaptureSystem inputCapture;
@@ -93,7 +92,6 @@ namespace gts::tools
 
         void fillAssetRows(ToolShellView& view) const;
 
-        void fillSelectedAsset(ToolShellView& view) const;
 
         void fillParticleRows(ToolShellView& view) const;
 

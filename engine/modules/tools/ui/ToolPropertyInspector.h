@@ -18,7 +18,7 @@ namespace gts::tools
     class ToolPropertyRow
     {
         public:
-        void build(gts::ui::UiWidgetContext& context, UiHandle parent, BitmapFont* font);
+        void build(gts::ui::UiWidgetContext& context, UiHandle parent, BitmapFont* font, float labelWidth);
 
         // Float rows return the displayed value, including any slider draft.
         float sync(gts::ui::UiWidgetContext& context, BitmapFont* font, const ToolPropertyDescriptor& descriptor);

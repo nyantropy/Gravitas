@@ -63,6 +63,7 @@ namespace gts::tools
     {
         std::string                         title;
         std::string                         collapseKey;
+        float                               labelWidth = 0.46f;
         std::vector<ToolPropertyDescriptor> properties;
     };
 } // namespace gts::tools

@@ -84,46 +84,6 @@ namespace gts::tools
         return desc;
     }
 
-    void ToolPaneBase::buildPanel(gts::ui::UiWidgetContext& context,
-                                  gts::ui::UiPanelWidget&   panel,
-                                  UiHandle                  parent,
-                                  const UiLayoutSpec&       layout,
-                                  UiColor                   color,
-                                  bool                      interactable,
-                                  bool                      framed,
-                                  bool                      shadow,
-                                  float                     cornerRadius)
-    {
-        gts::ui::UiPanelDesc desc;
-        desc.layout = layout;
-        desc.styleClass.clear();
-        desc.enabled      = true;
-        desc.interactable = interactable;
-        panel.build(context, parent, desc);
-        if (framed)
-        {
-            toolui::setPanelPayload(context.ui,
-                                    context.surface,
-                                    panel.root(),
-                                    color,
-                                    ToolTheme::borderSubtle,
-                                    ToolTheme::panelBorderWidth,
-                                    shadow ? ToolTheme::shadow : transparent(),
-                                    shadow ? UiVec2{0.0f, ToolTheme::panelShadowOffset} : UiVec2{},
-                                    cornerRadius,
-                                    shadow ? DefaultEditorTheme.shadow.blur * 0.70f : 0.0f);
-        }
-        else
-        {
-            toolui::setRectPayload(context.ui, context.surface, panel.root(), color);
-        }
-    }
-
-    std::string ToolPaneBase::pageText(size_t offset, size_t visible, size_t total)
-    {
-        return toolPageText(offset, visible, total);
-    }
-
     UiColor ToolPaneBase::transparent()
     {
         return {0.0f, 0.0f, 0.0f, 0.0f};

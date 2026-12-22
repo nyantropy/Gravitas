@@ -26,9 +26,4 @@ namespace gts::tools
     {
         return UI_INVALID_HANDLE;
     }
-
-    UiHandle ToolPane::assetPreviewImageHandle() const
-    {
-        return UI_INVALID_HANDLE;
-    }
 } // namespace gts::tools

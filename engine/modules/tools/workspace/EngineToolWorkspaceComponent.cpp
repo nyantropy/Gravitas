@@ -26,15 +26,11 @@ namespace gts::tools
         else
         {
 
-            const bool assetWorkspace        = activeWorkspace == ToolWorkspace::Assets;
             const bool worldWorkspace        = activeWorkspace == ToolWorkspace::World;
             const int  topBarPixels          = std::clamp(40, 28, std::max(28, safeHeight / 12));
             const int  viewportToolbarPixels = std::clamp(44, 34, std::max(34, safeHeight / 13));
             const int  leftRailPixels        = std::clamp(300, 220, std::max(220, safeWidth / 3));
-            const int  rightPanePixels =
-                worldWorkspace ? 0 : std::clamp(assetWorkspace ? 340 : 360, 280, std::max(280, safeWidth / 3));
-            const int  paneGapPixels     = assetWorkspace ? std::clamp(10, 6, std::max(6, safeWidth / 220)) : 0;
-            const int  verticalGapPixels = assetWorkspace ? std::clamp(8, 5, std::max(5, safeHeight / 160)) : 0;
+            const int  rightPanePixels       = worldWorkspace ? 0 : std::clamp(360, 280, std::max(280, safeWidth / 3));
             const int  bottomDockPixels  = 0;
             const int  bottomBarPixels   = worldWorkspace ? 0 : std::clamp(28, 22, std::max(22, safeHeight / 16));
 
@@ -46,15 +42,11 @@ namespace gts::tools
             workspace.bottomDockHeight = static_cast<float>(bottomDockPixels) / static_cast<float>(safeHeight);
             workspace.bottomBarHeight  = static_cast<float>(bottomBarPixels) / static_cast<float>(safeHeight);
 
-            const float paneGapX = static_cast<float>(paneGapPixels) / static_cast<float>(safeWidth);
-            const float paneGapY = static_cast<float>(verticalGapPixels) / static_cast<float>(safeHeight);
-
-            workspace.viewportX      = workspace.leftRailWidth + paneGapX;
-            workspace.viewportY      = workspace.topBarHeight + workspace.viewportToolbarHeight + paneGapY;
-            const float rightInset   = rightPanePixels > 0 ? workspace.rightPaneWidth + paneGapX : 0.0f;
-            workspace.viewportWidth  = std::max(0.05f, 1.0f - workspace.viewportX - rightInset);
-            workspace.viewportHeight = std::max(
-                0.05f, 1.0f - workspace.viewportY - workspace.bottomDockHeight - workspace.bottomBarHeight - paneGapY);
+            workspace.viewportX     = workspace.leftRailWidth;
+            workspace.viewportY     = workspace.topBarHeight + workspace.viewportToolbarHeight;
+            workspace.viewportWidth = std::max(0.05f, 1.0f - workspace.viewportX - workspace.rightPaneWidth);
+            workspace.viewportHeight =
+                std::max(0.05f, 1.0f - workspace.viewportY - workspace.bottomDockHeight - workspace.bottomBarHeight);
 
             // Particle and asset workspaces do not expose WorldViewportPane. The
             // runtime scene viewport remains a stable render context behind opaque

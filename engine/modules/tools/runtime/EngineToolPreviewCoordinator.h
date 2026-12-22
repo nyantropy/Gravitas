@@ -3,6 +3,7 @@
 #include "ToolWorkspace.h"
 #include "UiHandle.h"
 #include <memory>
+#include <string>
 class ECSWorld;
 struct EcsControllerContext;
 namespace gts::rendering
@@ -11,6 +12,7 @@ namespace gts::rendering
 }
 namespace gts::tools
 {
+    struct EngineToolInputCaptureComponent;
     class AssetBrowserSession;
     class AssetPreviewWorld;
     class ParticleEditorSession;
@@ -25,21 +27,22 @@ namespace gts::tools
         void                          destroy();
         void                          clear(ECSWorld& world);
         void                          resetParticlePreview();
-        void                          resetAssetPreviewTexture();
-        texture_id_type               particleTexture() const;
-        texture_id_type               assetTexture() const;
+        void                          resetAssetPreview();
+        texture_id_type               texture() const;
+        const std::string&            assetError() const;
         void syncParticle(const EcsControllerContext& ctx, const ParticleEditorSession& session);
-        void publish(const EcsControllerContext&  ctx,
-                     ToolWorkspace                activeWorkspace,
-                     UiHandle                     particlePreviewImage,
-                     UiHandle                     assetPreviewImage,
-                     const ParticleEditorSession& particleSession,
-                     const AssetBrowserSession&   assetSession);
+        void publish(const EcsControllerContext&            ctx,
+                     ToolWorkspace                          activeWorkspace,
+                     UiHandle                               image,
+                     const EngineToolInputCaptureComponent& inputCapture,
+                     const ParticleEditorSession&           particleSession,
+                     const AssetBrowserSession&             assetSession);
 
         private:
         std::unique_ptr<ParticlePreviewWorld> particlePreviewWorld;
         std::unique_ptr<AssetPreviewWorld>    assetPreviewWorld;
-        texture_id_type                       particlePreviewTexture = 0;
-        texture_id_type                       assetPreviewTexture    = 0;
+        texture_id_type                       previewTexture = 0;
+        std::string                           failedManifest;
+        std::string                           previewError;
     };
 } // namespace gts::tools

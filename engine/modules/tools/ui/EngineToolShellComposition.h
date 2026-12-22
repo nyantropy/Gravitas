@@ -20,9 +20,7 @@ namespace gts::tools
 
         std::vector<ToolCommand> consumeCommands();
 
-        UiHandle particlePreviewImageHandle() const;
-
-        UiHandle assetPreviewImageHandle() const;
+        UiHandle previewImageHandle() const;
 
         void build(UiCompositionContext& context) override;
 

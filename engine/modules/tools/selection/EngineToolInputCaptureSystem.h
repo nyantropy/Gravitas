@@ -1,11 +1,8 @@
 #pragma once
+#include "EngineToolInputCaptureComponent.h"
 class ECSWorld;
 struct EcsControllerContext;
-namespace gts::tools
-{
-    struct EngineToolInputCaptureComponent;
-}
-
+struct UiDispatchResult;
 namespace gts::tools
 {
     class EngineToolInputCaptureSystem
@@ -18,13 +15,13 @@ namespace gts::tools
 
         void clear(ECSWorld& world);
 
-        const EngineToolInputCaptureComponent& update(ECSWorld& world, const EcsControllerContext& ctx);
-
-        static const EngineToolInputCaptureComponent* current(ECSWorld& world);
+        EngineToolInputCaptureComponent
+        update(const EcsControllerContext& ctx, const UiDispatchResult& dispatch, bool worldActive);
 
         private:
         static EngineToolInputCaptureComponent& ensure(ECSWorld& world);
 
+        bool   toolUiPressed  = false;
         bool   pointerReady   = false;
         double previousMouseX = 0.0;
         double previousMouseY = 0.0;
