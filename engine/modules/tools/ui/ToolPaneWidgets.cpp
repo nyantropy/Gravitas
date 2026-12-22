@@ -146,14 +146,14 @@ namespace gts::tools
 
         UiColor fill = ToolTheme::rowBackground;
         UiColor text = data.selected ? ToolTheme::text : ToolTheme::mutedText;
-        if (!data.enabled)
+        if (data.selected)
+        {
+            fill = ToolTheme::rowSelected;
+        }
+        else if (!data.enabled)
         {
             fill = ToolTheme::disabled;
             text = ToolTheme::disabledText;
-        }
-        else if (data.selected)
-        {
-            fill = ToolTheme::rowSelected;
         }
         else if (node->state.pressed)
         {

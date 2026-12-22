@@ -17,7 +17,6 @@ namespace gts::tools
         panes.emplace_back(std::make_unique<MenuBarPane>());
         panes.emplace_back(std::make_unique<WorkspaceTabsPane>());
         panes.emplace_back(std::make_unique<ToolToolbarPane>());
-        panes.emplace_back(std::make_unique<WorldViewportPane>());
         panes.emplace_back(std::make_unique<SceneBrowserPane>());
         panes.emplace_back(std::make_unique<AssetBrowserPane>());
         panes.emplace_back(std::make_unique<AssetPreviewPane>());

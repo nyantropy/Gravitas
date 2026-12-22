@@ -38,20 +38,6 @@ namespace gts::tools
 {
     void EngineToolShellSystem::fillPropertySections(ToolShellView& view) const
     {
-        if (activeWorkspace == ToolWorkspace::World)
-        {
-            ToolPropertySection scene;
-            scene.title = "Scene Inspector";
-            scene.properties.push_back(readOnlyProperty(
-                "world.scene.active", "Active scene", view.activeSceneName.empty() ? "none" : view.activeSceneName));
-            scene.properties.push_back(
-                readOnlyProperty("world.scene.count", "Registered scenes", std::to_string(view.sceneTotal)));
-            scene.properties.push_back(readOnlyProperty("world.scene.commands", "Scene changes", "engine commands"));
-            scene.properties.push_back(readOnlyProperty("world.viewport", "Viewport", "runtime scene"));
-            view.propertySections.push_back(std::move(scene));
-            return;
-        }
-
         if (activeWorkspace == ToolWorkspace::Assets)
         {
             const AssetBrowserEntry* asset = assetSession.selected();

@@ -14,6 +14,7 @@
 #include "ToolCommand.h"
 #include "ToolPane.h"
 #include "ToolPropertyTypes.h"
+#include "ToolWorkspace.h"
 #include "UiComposition.h"
 class ECSWorld;
 namespace gts::tools
@@ -29,7 +30,8 @@ namespace gts::tools
     class EngineToolShellSystem : public ECSControllerSystem
     {
         public:
-        explicit EngineToolShellSystem(const gts::rendering::RendererExecutionInputs& execution);
+        explicit EngineToolShellSystem(const gts::rendering::RendererExecutionInputs& execution,
+                                       ToolWorkspace workspace = ToolWorkspace::Particles);
 
         void update(const EcsControllerContext& ctx) override;
 
@@ -60,7 +62,7 @@ namespace gts::tools
         bool            toolsContextRequested     = false;
         uint64_t        lastVisibilityToggleFrame = std::numeric_limits<uint64_t>::max();
         UiCompositionId shellComposition          = UI_INVALID_COMPOSITION;
-        ToolWorkspace   activeWorkspace           = ToolWorkspace::Particles;
+        ToolWorkspace   activeWorkspace;
 
         std::vector<std::string> effectPaths;
         size_t                   sceneOffset  = 0;
@@ -91,7 +93,7 @@ namespace gts::tools
                              EngineToolShellComposition& shell);
 
         ToolShellView buildView(const EcsControllerContext&         ctx,
-                                EngineToolStateComponent&           state,
+                                const EngineToolStateComponent&     state,
                                 const EngineToolWorkspaceComponent& workspace);
 
         void fillSceneRows(const EcsControllerContext& ctx, ToolShellView& view);
@@ -153,7 +155,5 @@ namespace gts::tools
         void collectEffectPaths(ECSWorld& world);
 
         void scanParticleEffectDirectory(const std::filesystem::path& rootPath);
-
-        void clampPaging(const EcsControllerContext& ctx);
     };
 } // namespace gts::tools

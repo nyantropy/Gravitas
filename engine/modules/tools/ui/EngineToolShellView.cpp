@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 #include "AssetBrowserSession.h"
+#include "DebugDrawSettingsComponent.h"
 #include "ECSControllerSystem.h"
 #include "ECSWorld.h"
 #include "EditorPreviewRenderData.h"
@@ -36,18 +37,21 @@
 
 namespace gts::tools
 {
+    namespace
+    {
+        void clampPageOffset(size_t& offset, const size_t count, const size_t pageSize)
+        {
+            if (count == 0)
+                offset = 0;
+            else if (offset >= count)
+                offset = ((count - 1) / pageSize) * pageSize;
+        }
+    } // namespace
+
     ToolShellView EngineToolShellSystem::buildView(const EcsControllerContext&         ctx,
-                                                   EngineToolStateComponent&           state,
+                                                   const EngineToolStateComponent&     state,
                                                    const EngineToolWorkspaceComponent& workspace)
     {
-        collectEffectPaths(ctx.world);
-        assetSession.refresh({GtsPaths::getProjectRoot() / "resources/assets",
-                              "resources/assets",
-                              "../resources/assets",
-                              "../../resources/assets"});
-        clampPaging(ctx);
-        particleSession.clampSelection();
-
         ToolShellView view;
         view.activeWorkspace       = activeWorkspace;
         view.topBarHeight          = workspace.topBarHeight;
@@ -62,37 +66,40 @@ namespace gts::tools
         view.viewportHeight        = workspace.viewportHeight;
         view.activeSceneName       = ctx.activeSceneName == nullptr ? "" : *ctx.activeSceneName;
         view.status                = state.status;
-        view.sceneOffset           = sceneOffset;
-        view.effectOffset          = effectOffset;
-        view.assetOffset           = assetOffset;
         view.previewTexture        = previewCoordinator.particleTexture();
         view.assetPreviewTexture   = previewCoordinator.assetTexture();
-        view.particleLoaded        = particleSession.hasAsset();
-        view.particleDirty         = particleSession.isDirty();
-        view.particlePlaying       = particleSession.isPlaying();
-        view.particlePath          = particleSession.path();
-        view.particleTitle         = particleSession.title();
-        view.previewTimeScale      = particleSession.timeScale();
 
-        if (const ParticleEffectEmitter* emitter = particleSession.selectedEmitter())
+        if (activeWorkspace == ToolWorkspace::World)
         {
-            view.hasSelectedEmitter     = true;
-            view.selectedEmitterEnabled = emitter->descriptor.enabled;
-            view.previewEmitterName     = emitter->name.empty() ? emitter->stableId : emitter->name;
-            if (const auto* module = particleSession.selectedModule())
-            {
-                view.hasSelectedModule     = true;
-                view.selectedModuleEnabled = module->enabled;
-                view.previewModuleName     = module->displayName.empty() ? module->typeId : module->displayName;
-            }
+            const auto& settings       = gts::debugdraw::ensureSettings(ctx.world);
+            view.cameraGuidesAvailable = settings.enabled;
+            view.cameraGuidesVisible   = settings.showCameras;
+            fillSceneRows(ctx, view);
+            return view;
         }
 
-        fillSceneRows(ctx, view);
-        fillEffectRows(view);
-        fillAssetRows(view);
-        fillSelectedAsset(view);
-        fillParticleRows(view);
-        fillPreviewSummary(ctx, view);
+        if (activeWorkspace == ToolWorkspace::Assets)
+        {
+            assetSession.refresh({GtsPaths::getProjectRoot() / "resources/assets",
+                                  "resources/assets",
+                                  "../resources/assets",
+                                  "../../resources/assets"});
+            clampPageOffset(assetOffset, assetSession.assets().size(), AssetPageSize);
+            view.assetOffset = assetOffset;
+            fillAssetRows(view);
+            fillSelectedAsset(view);
+        }
+        else
+        {
+            collectEffectPaths(ctx.world);
+            clampPageOffset(effectOffset, effectPaths.size(), EffectPageSize);
+            particleSession.clampSelection();
+            view.effectOffset = effectOffset;
+            fillEffectRows(view);
+            fillParticleRows(view);
+            fillPreviewSummary(ctx, view);
+        }
+
         fillPropertySections(view);
         fillDiagnostics(view);
         return view;
@@ -101,8 +108,9 @@ namespace gts::tools
     void EngineToolShellSystem::fillSceneRows(const EcsControllerContext& ctx, ToolShellView& view)
     {
         const std::vector<RegisteredSceneInfo>* scenes = ctx.registeredScenes;
-        const std::string activeScene                  = ctx.activeSceneName == nullptr ? "" : *ctx.activeSceneName;
         view.sceneTotal                                = scenes == nullptr ? 0 : scenes->size();
+        clampPageOffset(sceneOffset, view.sceneTotal, ScenePageSize);
+        view.sceneOffset = sceneOffset;
         if (scenes == nullptr)
             return;
 
@@ -113,7 +121,7 @@ namespace gts::tools
             const std::string          display = scene.displayName.empty() ? scene.id : scene.displayName;
             ToolSceneRow               row;
             row.id     = scene.id;
-            row.active = scene.id == activeScene;
+            row.active = scene.id == view.activeSceneName;
             row.label  = toolui::compact(display, 30);
             view.scenes.push_back(std::move(row));
         }
@@ -177,7 +185,14 @@ namespace gts::tools
 
     void EngineToolShellSystem::fillParticleRows(ToolShellView& view) const
     {
-        if (!particleSession.hasAsset())
+        view.particleLoaded   = particleSession.hasAsset();
+        view.particleDirty    = particleSession.isDirty();
+        view.particlePlaying  = particleSession.isPlaying();
+        view.particlePath     = particleSession.path();
+        view.particleTitle    = particleSession.title();
+        view.previewTimeScale = particleSession.timeScale();
+
+        if (!view.particleLoaded)
             return;
 
         const ParticleEffectAsset& asset      = particleSession.asset();
@@ -201,6 +216,16 @@ namespace gts::tools
         const ParticleEffectEmitter* emitter = particleSession.selectedEmitter();
         if (emitter == nullptr)
             return;
+
+        view.hasSelectedEmitter     = true;
+        view.selectedEmitterEnabled = emitter->descriptor.enabled;
+        view.previewEmitterName     = emitter->name.empty() ? emitter->stableId : emitter->name;
+        if (const auto* module = particleSession.selectedModule())
+        {
+            view.hasSelectedModule     = true;
+            view.selectedModuleEnabled = module->enabled;
+            view.previewModuleName     = module->displayName.empty() ? module->typeId : module->displayName;
+        }
 
         const size_t moduleEnd = std::min(emitter->modules.size(), ModulePageSize);
         for (size_t i = 0; i < moduleEnd; ++i)
@@ -257,14 +282,6 @@ namespace gts::tools
 
     void EngineToolShellSystem::fillDiagnostics(ToolShellView& view) const
     {
-        if (activeWorkspace == ToolWorkspace::World)
-        {
-            view.diagnostics.push_back("Viewport: runtime scene");
-            view.diagnostics.push_back("Input: UI panes capture; viewport passes through");
-            view.diagnostics.push_back("Mode: Runtime");
-            return;
-        }
-
         if (activeWorkspace == ToolWorkspace::Assets)
         {
             view.diagnostics.push_back("Assets: " + std::to_string(assetSession.assets().size()) + " manifests");
@@ -374,25 +391,5 @@ namespace gts::tools
                 effectPaths.push_back(entry.path().generic_string());
             it.increment(ec);
         }
-    }
-
-    void EngineToolShellSystem::clampPaging(const EcsControllerContext& ctx)
-    {
-        const size_t sceneTotal = ctx.registeredScenes == nullptr ? 0 : ctx.registeredScenes->size();
-        if (sceneTotal == 0)
-            sceneOffset = 0;
-        else if (sceneOffset >= sceneTotal)
-            sceneOffset = ((sceneTotal - 1) / ScenePageSize) * ScenePageSize;
-
-        if (effectPaths.empty())
-            effectOffset = 0;
-        else if (effectOffset >= effectPaths.size())
-            effectOffset = ((effectPaths.size() - 1) / EffectPageSize) * EffectPageSize;
-
-        const size_t assetTotal = assetSession.assets().size();
-        if (assetTotal == 0)
-            assetOffset = 0;
-        else if (assetOffset >= assetTotal)
-            assetOffset = ((assetTotal - 1) / AssetPageSize) * AssetPageSize;
     }
 } // namespace gts::tools

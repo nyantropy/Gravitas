@@ -1802,6 +1802,13 @@ visualEvaluation, debugDraw, gizmos, particleEffect, assetManifest and selected
 emitter/module. Screenshot fields are enabled, afterSeconds, intervalSeconds,
 count, directory and exitAfterCapture. Existing workspace aliases/defaults remain.
 
+World displays the loaded scene. Clicking the viewport after using the toolbar
+returns keyboard control to the camera. Changing scenes preserves the selected
+workspace and clears the previous scene's selection and camera guides. With debug drawing
+enabled, **Show cameras** toggles markers and frustums for other cameras. Guides
+start off, hide near the viewer and reset when the tools close. Setting
+`debugDraw` to `false` hides the control. Gizmos remain independently configurable.
+
 Preset loading checks inspection/read/close failures and preserves the previous
 output on failure. Paths resolve from the working directory first, then the project
 root for missing relative paths. Workspace aliases remain case-insensitive; their

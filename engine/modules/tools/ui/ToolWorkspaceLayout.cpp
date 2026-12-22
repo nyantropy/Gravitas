@@ -14,44 +14,7 @@ namespace gts::tools
             switch (workspace)
             {
             case ToolWorkspace::World:
-            {
-
-                switch (descriptor.id)
-                {
-                case ToolPaneId::WorldViewport:
-                    descriptor.dockArea             = ToolDockArea::Center;
-                    descriptor.order                = 0;
-                    descriptor.visibleInWorld       = true;
-                    descriptor.preferredSizeInWorld = 0.0f;
-                    descriptor.minimumSize          = 0.0f;
-                    break;
-
-                case ToolPaneId::SceneBrowser:
-                    descriptor.dockArea             = ToolDockArea::Left;
-                    descriptor.order                = 0;
-                    descriptor.visibleInWorld       = true;
-                    descriptor.preferredSizeInWorld = 0.0f;
-                    break;
-
-                case ToolPaneId::PropertyInspector:
-                    descriptor.dockArea             = ToolDockArea::Right;
-                    descriptor.order                = 0;
-                    descriptor.visibleInWorld       = true;
-                    descriptor.preferredSizeInWorld = 0.700f;
-                    break;
-
-                case ToolPaneId::Diagnostics:
-                    descriptor.dockArea             = ToolDockArea::Right;
-                    descriptor.order                = 1;
-                    descriptor.visibleInWorld       = true;
-                    descriptor.preferredSizeInWorld = 0.0f;
-                    break;
-
-                default:
-                    break;
-                }
-            }
-            break;
+                break;
             case ToolWorkspace::Particles:
             {
 
@@ -64,10 +27,6 @@ namespace gts::tools
                     descriptor.preferredSize            = 0.0f;
                     descriptor.preferredSizeInParticles = 0.0f;
                     descriptor.minimumSize              = 0.0f;
-                    break;
-
-                case ToolPaneId::WorldViewport:
-                    descriptor.visibleInParticles = false;
                     break;
 
                 case ToolPaneId::PropertyInspector:
@@ -128,10 +87,6 @@ namespace gts::tools
                     descriptor.visibleInAssets       = true;
                     descriptor.preferredSizeInAssets = 0.0f;
                     descriptor.minimumSize           = 0.0f;
-                    break;
-
-                case ToolPaneId::WorldViewport:
-                    descriptor.visibleInAssets = false;
                     break;
 
                 case ToolPaneId::PropertyInspector:

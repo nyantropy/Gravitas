@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 #include "AssetBrowserSession.h"
+#include "DebugDrawSettingsComponent.h"
 #include "ECSControllerSystem.h"
 #include "ECSWorld.h"
 #include "EditorPreviewRenderData.h"
@@ -48,6 +49,13 @@ namespace gts::tools
                 activeWorkspace = command.workspace;
                 state.status    = workspaceStatus(activeWorkspace);
                 break;
+
+            case ToolCommandType::ToggleCameraGuides:
+            {
+                auto& settings = gts::debugdraw::ensureSettings(ctx.world);
+                settings.showCameras = !settings.showCameras;
+                break;
+            }
 
             case ToolCommandType::LoadScene:
             {

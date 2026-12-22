@@ -61,8 +61,6 @@ namespace gts::tools
                                                                Entity                            entity,
                                                                const CameraDescriptionComponent& camera);
 
-        static bool isCurrentViewCamera(ECSWorld& world, Entity entity);
-
         static void drawCameraMarker(ECSWorld&                         world,
                                      const glm::vec3&                  position,
                                      const CameraDescriptionComponent& camera,

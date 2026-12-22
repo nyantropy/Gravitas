@@ -23,6 +23,12 @@
 
 namespace gts::tools
 {
+    namespace
+    {
+        constexpr float CameraMarkerHalfSize = 0.34f;
+        constexpr float CameraMarkerLength   = CameraMarkerHalfSize * 1.55f;
+    } // namespace
+
     void EngineToolDebugDrawSystem::update(const EcsControllerContext& ctx)
     {
         if (!ctx.world.hasAny<EngineToolStateComponent>())
@@ -41,7 +47,8 @@ namespace gts::tools
         if (settings.allBounds)
             drawAllBounds(ctx.world, queue, state, thickness);
 
-        drawCameras(ctx.world, state, thickness);
+        if (settings.showCameras)
+            drawCameras(ctx.world, state, thickness);
 
         if (settings.selectedBounds)
             drawSelectedBounds(ctx.world, queue, state, thickness * 1.35f);
@@ -104,16 +111,27 @@ namespace gts::tools
 
     void EngineToolDebugDrawSystem::drawCameras(ECSWorld& world, const EngineToolStateComponent& state, float thickness)
     {
+        if (!world.hasAny<ActiveCameraViewStateComponent>())
+            return;
+        const auto& activeView = world.getSingleton<ActiveCameraViewStateComponent>();
+        if (!activeView.valid)
+            return;
+
         world.forEach<WorldTransformComponent, CameraDescriptionComponent>(
             [&](Entity entity, WorldTransformComponent& worldTransform, CameraDescriptionComponent& camera)
             {
-                if (isCurrentViewCamera(world, entity))
+                if (activeView.activeCamera.id == entity.id)
                     return;
 
-                const gts::debugdraw::DebugDrawColor color = cameraDebugColor(world, state, entity, camera);
+                // The tool camera starts inside the game camera's marker.
                 const glm::vec3 position = gts::transform::worldPositionFromMatrix(worldTransform.matrix);
-                const glm::mat4 view     = glm::lookAt(position, camera.target, camera.up);
-                glm::mat4       proj     = glm::perspective(
+                const glm::vec3 viewPosition(activeView.viewMatrix * glm::vec4(position, 1.0f));
+                if (glm::length(viewPosition) <= CameraMarkerLength)
+                    return;
+
+                const auto      color = cameraDebugColor(world, state, entity, camera);
+                const glm::mat4 view  = glm::lookAt(position, camera.target, camera.up);
+                glm::mat4       proj  = glm::perspective(
                     camera.fov, camera.aspectRatio > 0.0f ? camera.aspectRatio : 1.0f, camera.nearClip, camera.farClip);
                 proj[1][1] *= -1.0f;
 
@@ -141,20 +159,6 @@ namespace gts::tools
         return camera.active ? gts::debugdraw::DebugDrawColor::Green : gts::debugdraw::DebugDrawColor::Blue;
     }
 
-    bool EngineToolDebugDrawSystem::isCurrentViewCamera(ECSWorld& world, Entity entity)
-    {
-        if (world.hasAny<ActiveCameraViewStateComponent>())
-        {
-            const ActiveCameraViewStateComponent& camera = world.getSingleton<ActiveCameraViewStateComponent>();
-            return camera.valid && camera.activeCamera.id == entity.id;
-        }
-
-        if (!world.hasComponent<CameraDescriptionComponent>(entity))
-            return false;
-
-        return world.getComponent<CameraDescriptionComponent>(entity).active;
-    }
-
     void EngineToolDebugDrawSystem::drawCameraMarker(ECSWorld&                         world,
                                                      const glm::vec3&                  position,
                                                      const CameraDescriptionComponent& camera,
@@ -168,19 +172,19 @@ namespace gts::tools
         right              = glm::normalize(right);
         const glm::vec3 up = glm::normalize(glm::cross(right, forward));
 
-        const float     size   = 0.34f;
-        const glm::vec3 center = position;
-        const glm::vec3 a      = center - right * size - up * size;
-        const glm::vec3 b      = center + right * size - up * size;
-        const glm::vec3 c      = center + right * size + up * size;
-        const glm::vec3 d      = center - right * size + up * size;
-        const glm::vec3 nose   = center + forward * (size * 1.55f);
+        const glm::vec3 horizontal = right * CameraMarkerHalfSize;
+        const glm::vec3 vertical   = up * CameraMarkerHalfSize;
+        const glm::vec3 a          = position - horizontal - vertical;
+        const glm::vec3 b          = position + horizontal - vertical;
+        const glm::vec3 c          = position + horizontal + vertical;
+        const glm::vec3 d          = position - horizontal + vertical;
+        const glm::vec3 nose       = position + forward * CameraMarkerLength;
 
         gts::debugdraw::line(world, a, b, color, thickness);
         gts::debugdraw::line(world, b, c, color, thickness);
         gts::debugdraw::line(world, c, d, color, thickness);
         gts::debugdraw::line(world, d, a, color, thickness);
-        gts::debugdraw::line(world, center, nose, color, thickness);
+        gts::debugdraw::line(world, position, nose, color, thickness);
     }
 
     void EngineToolDebugDrawSystem::drawSelectedAxes(ECSWorld&                                         world,

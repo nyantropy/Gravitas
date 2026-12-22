@@ -7,7 +7,7 @@ namespace gts::tools
 {
     PropertyInspectorPane::PropertyInspectorPane()
         : ToolPaneBase(
-              {ToolPaneId::PropertyInspector, ToolDockArea::Right, "Inspector", true, true, 1, 0.420f, 0.640f, 0.420f})
+              {ToolPaneId::PropertyInspector, ToolDockArea::Right, "Inspector", false, true, 1, 0.420f, 0.0f, 0.420f})
     {
     }
 
@@ -44,7 +44,7 @@ namespace gts::tools
     }
 
     DiagnosticsPane::DiagnosticsPane()
-        : ToolPaneBase({ToolPaneId::Diagnostics, ToolDockArea::Right, "Diagnostics", true, true, 2})
+        : ToolPaneBase({ToolPaneId::Diagnostics, ToolDockArea::Right, "Diagnostics", false, true, 2})
     {
     }
 

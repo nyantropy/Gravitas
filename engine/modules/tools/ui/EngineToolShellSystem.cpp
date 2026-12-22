@@ -12,9 +12,11 @@
 #include <utility>
 #include <vector>
 #include "AssetBrowserSession.h"
+#include "DebugDrawSettingsComponent.h"
 #include "ECSControllerSystem.h"
 #include "ECSWorld.h"
 #include "EditorPreviewRenderData.h"
+#include "EngineToolInputCaptureComponent.h"
 #include "EngineToolInputCaptureSystem.h"
 #include "EngineToolPreviewCoordinator.h"
 #include "IResourceProvider.h"
@@ -32,12 +34,14 @@
 #include "TimeContext.h"
 #include "ToolLaunchPreset.h"
 #include "ToolStringUtils.h"
+#include "UiFocusManager.h"
 #include "UiSystem.h"
 
 namespace gts::tools
 {
-    EngineToolShellSystem::EngineToolShellSystem(const gts::rendering::RendererExecutionInputs& execution)
-        : previewCoordinator(execution)
+    EngineToolShellSystem::EngineToolShellSystem(const gts::rendering::RendererExecutionInputs& execution,
+                                                 const ToolWorkspace workspace)
+        : activeWorkspace(workspace), previewCoordinator(execution)
     {
     }
 
@@ -85,6 +89,17 @@ namespace gts::tools
             desc.name        = "engine-tool-shell";
             shellComposition = ui.mountComposition(std::make_unique<EngineToolShellComposition>(font), desc);
             shell            = dynamic_cast<EngineToolShellComposition*>(ui.findComposition(shellComposition));
+
+            if (ctx.registeredScenes && ctx.activeSceneName)
+            {
+                const auto& scenes = *ctx.registeredScenes;
+                const auto  active = std::ranges::find(scenes, *ctx.activeSceneName, &RegisteredSceneInfo::id);
+                if (active != scenes.end())
+                {
+                    const size_t index = static_cast<size_t>(active - scenes.begin());
+                    sceneOffset = index - index % ScenePageSize;
+                }
+            }
         }
         if (shell == nullptr)
         {
@@ -101,9 +116,24 @@ namespace gts::tools
 
         ToolShellView view = buildView(ctx, state, workspace);
         shell->setView(view);
-        gts::ui::controllerContext(ctx).ui->updateComposition(shellComposition);
+        ui.updateComposition(shellComposition);
 
-        inputCapture.update(ctx.world, ctx);
+        const auto& capture  = inputCapture.update(ctx.world, ctx);
+        const auto& dispatch = ui.dispatchResult();
+        if (activeWorkspace == ToolWorkspace::World && capture.pointerOverViewport && capture.primaryPressed &&
+            !dispatch.pointerConsumed && !dispatch.keyboardBlocked && !dispatch.navigationBlocked &&
+            !dispatch.textInputConsumed)
+        {
+            // A click in the scene has no widget target to take focus from the toolbar.
+            auto&      focus    = ui.focusManager();
+            auto&      document = ui.getDocument();
+            const auto root     = ui.mountRoot(ui.compositionMount(shellComposition));
+            if (document.isDescendantOf(focus.focusedNode(), root))
+                focus.clearFocus(document, UiFocusReason::Pointer);
+            if (document.isDescendantOf(focus.navigationFocusedNode(), root))
+                focus.clearNavigationFocus(UI_PRIMARY_INPUT_DEVICE);
+        }
+
         previewCoordinator.publish(ctx,
                                    activeWorkspace,
                                    shell->particlePreviewImageHandle(),
@@ -116,7 +146,7 @@ namespace gts::tools
             view.previewTexture      = previewCoordinator.particleTexture();
             view.assetPreviewTexture = previewCoordinator.assetTexture();
             shell->setView(view);
-            gts::ui::controllerContext(ctx).ui->updateComposition(shellComposition);
+            ui.updateComposition(shellComposition);
         }
     }
 
@@ -215,7 +245,10 @@ namespace gts::tools
         state.status              = state.visible ? "TOOLS VISIBLE" : "TOOLS HIDDEN";
         setToolsInputContext(ctx, state.visible);
         if (!state.visible)
+        {
+            gts::debugdraw::ensureSettings(ctx.world).showCameras = false;
             deactivate(ctx);
+        }
     }
 
     void EngineToolShellSystem::deactivate(const EcsControllerContext& ctx)

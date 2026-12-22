@@ -13,6 +13,7 @@ namespace gts::tools
     enum class ToolCommandType
     {
         SetWorkspace,
+        ToggleCameraGuides,
         LoadScene,
         ScenePagePrevious,
         ScenePageNext,

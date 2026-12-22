@@ -1,137 +1,10 @@
 #include "WorldPanes.h"
-#include <array>
-#include <string>
+#include <utility>
+#include <vector>
 #include "ToolPaneBase.h"
-#include "ToolStringUtils.h"
 
 namespace gts::tools
 {
-    WorldViewportPane::WorldViewportPane()
-        : ToolPaneBase({ToolPaneId::WorldViewport, ToolDockArea::Center, "World Viewport", true, true, 0})
-    {
-    }
-
-    void WorldViewportPane::build(gts::ui::UiWidgetContext& context,
-                                  UiHandle                  parent,
-                                  BitmapFont*               font,
-                                  const UiLayoutSpec&       layout)
-    {
-        buildRoot(context, parent, font, layout, transparent(), false);
-        buildPanel(context,
-                   topBar,
-                   content(),
-                   toolui::rect(0.000f, 0.000f, 1.000f, 0.054f),
-                   ToolTheme::headerBackground,
-                   true,
-                   true);
-        buildPanel(context,
-                   bottomBar,
-                   content(),
-                   toolui::rect(0.000f, 0.944f, 1.000f, 0.056f),
-                   ToolTheme::headerBackground,
-                   true,
-                   true);
-        buildPanel(context,
-                   evalChip,
-                   content(),
-                   toolui::rect(0.020f, 0.080f, 0.250f, 0.044f),
-                   ToolTheme::viewportOverlay,
-                   false,
-                   true);
-        buildPanel(context,
-                   debugChip,
-                   content(),
-                   toolui::rect(0.740f, 0.080f, 0.240f, 0.044f),
-                   ToolTheme::viewportOverlay,
-                   false,
-                   true);
-        title.build(context,
-                    topBar.content(),
-                    label("World Viewport",
-                          toolui::rect(0.018f, 0.080f, 0.220f, 0.840f),
-                          ToolTheme::text,
-                          ToolTheme::smallTextScale));
-        scene.build(context,
-                    topBar.content(),
-                    label("Scene",
-                          toolui::rect(0.260f, 0.080f, 0.490f, 0.840f),
-                          ToolTheme::mutedText,
-                          ToolTheme::smallTextScale));
-        mode.build(context,
-                   topBar.content(),
-                   label("Runtime",
-                         toolui::rect(0.780f, 0.080f, 0.200f, 0.840f),
-                         ToolTheme::statusText,
-                         ToolTheme::smallTextScale,
-                         UiHorizontalAlign::Right));
-        viewMode.build(context,
-                       bottomBar.content(),
-                       label("Runtime view",
-                             toolui::rect(0.018f, 0.080f, 0.260f, 0.840f),
-                             ToolTheme::mutedText,
-                             ToolTheme::smallTextScale));
-        cameraMode.build(context,
-                         bottomBar.content(),
-                         label("Scene camera",
-                               toolui::rect(0.760f, 0.080f, 0.220f, 0.840f),
-                               ToolTheme::mutedText,
-                               ToolTheme::smallTextScale,
-                               UiHorizontalAlign::Right));
-        evalLabel.build(context,
-                        evalChip.content(),
-                        label("World Render Target",
-                              toolui::rect(0.055f, 0.080f, 0.890f, 0.840f),
-                              ToolTheme::statusText,
-                              ToolTheme::smallTextScale));
-        debugLabel.build(context,
-                         debugChip.content(),
-                         label("Debug Draw Off",
-                               toolui::rect(0.055f, 0.080f, 0.890f, 0.840f),
-                               ToolTheme::statusText,
-                               ToolTheme::smallTextScale,
-                               UiHorizontalAlign::Right));
-    }
-
-    void WorldViewportPane::update(gts::ui::UiWidgetContext& context,
-                                   const ToolShellView&      view,
-                                   const UiLayoutSpec&       layout,
-                                   bool                      visible)
-    {
-        updateRoot(context, layout, visible);
-        scene.setText(context,
-                      view.activeSceneName.empty() ? std::string("No scene")
-                                                   : "Scene: " + toolui::compact(view.activeSceneName, 42));
-        title.setVisible(context, visible);
-        scene.setVisible(context, visible);
-        mode.setVisible(context, visible);
-        viewMode.setVisible(context, visible);
-        cameraMode.setVisible(context, visible);
-        topBar.setVisible(context, visible);
-        bottomBar.setVisible(context, visible);
-        evalChip.setVisible(context, visible);
-        debugChip.setVisible(context, visible);
-        evalLabel.setVisible(context, visible);
-        debugLabel.setVisible(context, visible);
-    }
-
-    void WorldViewportPane::onEvent(gts::ui::UiWidgetContext&, UiEvent&, ToolCommandQueue&, const ToolShellView&) {}
-
-    void WorldViewportPane::destroy(gts::ui::UiWidgetContext& context)
-    {
-        title.destroy(context);
-        scene.destroy(context);
-        mode.destroy(context);
-        viewMode.destroy(context);
-        cameraMode.destroy(context);
-        evalLabel.destroy(context);
-        debugLabel.destroy(context);
-        debugChip.destroy(context);
-        evalChip.destroy(context);
-        bottomBar.destroy(context);
-        topBar.destroy(context);
-        destroyRoot(context);
-    }
-
     SceneBrowserPane::SceneBrowserPane()
         : ToolPaneBase({ToolPaneId::SceneBrowser, ToolDockArea::Left, "Scenes", true, false, 0})
     {
@@ -171,7 +44,6 @@ namespace gts::tools
         for (const ToolSceneRow& scene : view.scenes)
         {
             ToolSelectableRowData row;
-            row.badge    = "SC";
             row.primary  = scene.label;
             row.enabled  = !scene.active;
             row.selected = scene.active;

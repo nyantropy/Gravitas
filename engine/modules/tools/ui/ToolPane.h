@@ -15,7 +15,6 @@ namespace gts::tools
         MenuBar,
         WorkspaceTabs,
         ToolToolbar,
-        WorldViewport,
         SceneBrowser,
         AssetBrowser,
         AssetPreview,
@@ -40,7 +39,7 @@ namespace gts::tools
 
     struct PaneDescriptor
     {
-        ToolPaneId   id                       = ToolPaneId::WorldViewport;
+        ToolPaneId   id{};
         ToolDockArea dockArea                 = ToolDockArea::Center;
         const char*  title                    = "";
         bool         visibleInWorld           = true;
@@ -114,6 +113,8 @@ namespace gts::tools
         float viewportHeight        = 0.768f;
 
         std::string               activeSceneName;
+        bool                      cameraGuidesAvailable = false;
+        bool                      cameraGuidesVisible   = false;
         std::string               status = "F6 TO HIDE";
         std::vector<ToolSceneRow> scenes;
         size_t                    sceneOffset = 0;

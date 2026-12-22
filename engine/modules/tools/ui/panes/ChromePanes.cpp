@@ -19,12 +19,6 @@ namespace gts::tools
             content(),
             label(
                 "GRAVITAS", toolui::rect(0.014f, 0.120f, 0.088f, 0.740f), ToolTheme::text, ToolTheme::titleTextScale));
-        menuItems.build(context,
-                        content(),
-                        label("Toolchain",
-                              toolui::rect(0.112f, 0.160f, 0.190f, 0.660f),
-                              ToolTheme::mutedText,
-                              ToolTheme::smallTextScale));
     }
 
     void MenuBarPane::update(gts::ui::UiWidgetContext& context,
@@ -40,7 +34,6 @@ namespace gts::tools
     void MenuBarPane::destroy(gts::ui::UiWidgetContext& context)
     {
         title.destroy(context);
-        menuItems.destroy(context);
         destroyRoot(context);
     }
 
@@ -146,20 +139,10 @@ namespace gts::tools
         slots[2] = {"Play", toolui::rect(0.445f, 0.150f, 0.170f, 0.700f)};
         slots[3] = {"Restart", toolui::rect(0.635f, 0.150f, 0.340f, 0.700f)};
         actions.build(context, actionGroup.content(), font, slots, ToolTheme::buttonTextScale);
-        buildPanel(context,
-                   workspaceGroup,
-                   content(),
-                   toolui::rect(0.748f, 0.120f, 0.238f, 0.760f),
-                   ToolTheme::toolbarGroupBackground,
-                   false,
-                   true);
-        workspaceLabel.build(context,
-                             workspaceGroup.content(),
-                             label("Workspace",
-                                   toolui::rect(0.040f, 0.080f, 0.920f, 0.840f),
-                                   ToolTheme::mutedText,
-                                   ToolTheme::smallTextScale,
-                                   UiHorizontalAlign::Right));
+        cameraGuides.build(
+            context,
+            content(),
+            button("", toolui::rect(0.835f, 0.120f, 0.150f, 0.760f), ToolTheme::buttonTextScale));
     }
 
     void ToolToolbarPane::update(gts::ui::UiWidgetContext& context,
@@ -174,7 +157,6 @@ namespace gts::tools
         const bool particleWorkspace = view.activeWorkspace == ToolWorkspace::Particles;
         sceneGroup.setVisible(context, visible);
         actionGroup.setVisible(context, visible && particleWorkspace);
-        workspaceGroup.setVisible(context, visible);
         viewportLabel.setVisible(context, visible);
         sceneLabel.setVisible(context, visible);
         actions.sync(context, 0, visible && particleWorkspace, "Save", view.particleLoaded, false);
@@ -186,7 +168,12 @@ namespace gts::tools
                      view.particleLoaded,
                      false);
         actions.sync(context, 3, visible && particleWorkspace, "Restart", view.particleLoaded, false);
-        workspaceLabel.setText(context, workspaceLabelText(view.activeWorkspace));
+        syncToolButton(context,
+                       cameraGuides,
+                       visible && view.cameraGuidesAvailable,
+                       view.cameraGuidesVisible ? "Hide cameras" : "Show cameras",
+                       true,
+                       view.cameraGuidesVisible);
     }
 
     void ToolToolbarPane::onEvent(gts::ui::UiWidgetContext& context,
@@ -194,6 +181,10 @@ namespace gts::tools
                                   ToolCommandQueue&         commands,
                                   const ToolShellView&)
     {
+        cameraGuides.onEvent(context, event);
+        if (cameraGuides.consumePressed())
+            commands.push({ToolCommandType::ToggleCameraGuides});
+
         actions.onEvent(context, event);
 
         if (actions.consumePressed(0))
@@ -211,25 +202,10 @@ namespace gts::tools
         viewportLabel.destroy(context);
         sceneLabel.destroy(context);
         actions.destroy(context);
-        workspaceLabel.destroy(context);
-        workspaceGroup.destroy(context);
+        cameraGuides.destroy(context);
         actionGroup.destroy(context);
         sceneGroup.destroy(context);
         destroyRoot(context);
-    }
-
-    std::string ToolToolbarPane::workspaceLabelText(ToolWorkspace workspace)
-    {
-        switch (workspace)
-        {
-        case ToolWorkspace::World:
-            return "World";
-        case ToolWorkspace::Particles:
-            return "Particles";
-        case ToolWorkspace::Assets:
-            return "Assets";
-        }
-        return "Tools";
     }
 
     StatusBarPane::StatusBarPane()

@@ -56,6 +56,8 @@ namespace gts::tools
                 persistentGizmoState.activeAxis   = EngineGizmoAxis::None;
                 persistentGizmoState.activeEntity = invalidToolEntity();
 
+                persistentDebugDrawSettings.showCameras = false;
+
                 resetSceneSystems();
             }
 
@@ -181,7 +183,7 @@ namespace gts::tools
 
         void resetSceneSystems()
         {
-            shellSystem              = EngineToolShellSystem{execution.preview};
+            shellSystem              = EngineToolShellSystem{execution.preview, shellSystem.currentWorkspace()};
             cameraSystem             = EngineToolCameraSystem{};
             gizmoSystem              = EngineGizmoSystem{};
             toolDebugDrawSystem      = EngineToolDebugDrawSystem{};

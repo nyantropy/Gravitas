@@ -24,7 +24,7 @@ namespace gts::tools
 
     struct ResolvedPaneLayout
     {
-        ToolPaneId   id       = ToolPaneId::WorldViewport;
+        ToolPaneId   id{};
         bool         visible  = false;
         ToolDockArea dockArea = ToolDockArea::Center;
         UiLayoutSpec layout   = gts::ui::fillLayout();

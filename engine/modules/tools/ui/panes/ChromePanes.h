@@ -29,7 +29,6 @@ namespace gts::tools
 
         private:
         gts::ui::UiLabelWidget title;
-        gts::ui::UiLabelWidget menuItems;
     };
 
     class WorkspaceTabsPane final : public ToolPaneBase
@@ -86,10 +85,7 @@ namespace gts::tools
         gts::ui::UiLabelWidget sceneLabel;
         gts::ui::UiPanelWidget actionGroup;
         ToolToolbarRow<4>      actions;
-        gts::ui::UiPanelWidget workspaceGroup;
-        gts::ui::UiLabelWidget workspaceLabel;
-
-        static std::string workspaceLabelText(ToolWorkspace workspace);
+        gts::ui::UiButtonWidget cameraGuides;
     };
 
     class StatusBarPane final : public ToolPaneBase

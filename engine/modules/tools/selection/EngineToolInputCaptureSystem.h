@@ -18,7 +18,7 @@ namespace gts::tools
 
         void clear(ECSWorld& world);
 
-        void update(ECSWorld& world, const EcsControllerContext& ctx);
+        const EngineToolInputCaptureComponent& update(ECSWorld& world, const EcsControllerContext& ctx);
 
         static const EngineToolInputCaptureComponent* current(ECSWorld& world);
 

@@ -10,6 +10,7 @@ namespace gts::debugdraw
         bool selectedBounds = true;
         bool allBounds      = false;
         bool transformAxes  = true;
+        bool showCameras    = false;
         bool cameraFrustum  = false;
         bool pickRay        = false;
 

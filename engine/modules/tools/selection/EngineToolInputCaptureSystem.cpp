@@ -18,7 +18,8 @@ namespace gts::tools
         pointerReady                             = false;
     }
 
-    void EngineToolInputCaptureSystem::update(ECSWorld& world, const EcsControllerContext& ctx)
+    const EngineToolInputCaptureComponent& EngineToolInputCaptureSystem::update(ECSWorld&                   world,
+                                                                                const EcsControllerContext& ctx)
     {
         EngineToolInputCaptureComponent& capture  = ensure(world);
         const UiDispatchResult&          dispatch = gts::ui::controllerContext(ctx).ui == nullptr
@@ -51,7 +52,7 @@ namespace gts::tools
             capture.viewportPointerY    = 0.0f;
             capture.scrollY             = 0.0f;
             pointerReady                = false;
-            return;
+            return capture;
         }
 
         const double mouseX   = ctx.input->mouseX();
@@ -84,6 +85,7 @@ namespace gts::tools
         capture.panDown           = ctx.input->isHeld(PanAction);
         capture.panPressed        = ctx.input->isPressed(PanAction);
         capture.panReleased       = ctx.input->isReleased(PanAction);
+        return capture;
     }
 
     const EngineToolInputCaptureComponent* EngineToolInputCaptureSystem::current(ECSWorld& world)
