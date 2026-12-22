@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "GlmConfig.h"
@@ -22,6 +23,12 @@ struct WorldTextComponent;
 //   Quad : top-left = (x0, y0), bottom-right = (x1, y1) with y0 > y1.
 namespace GlyphLayoutEngine
 {
+
+    float measureUiTextLine(const BitmapFont&   font,
+                            std::string_view    text,
+                            float               scale,
+                            float               letterSpacing,
+                            std::vector<float>* caretOffsets = nullptr);
 
     UiTextMeasurement measureUiText(const BitmapFont&  font,
                                     const std::string& text,

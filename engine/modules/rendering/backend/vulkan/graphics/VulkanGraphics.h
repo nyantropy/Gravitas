@@ -69,6 +69,7 @@ class VulkanGraphics : public IGtsGraphicsModule
 
     void waitIdle() override;
 
+    ITextClipboard* textClipboard() override;
     glm::dvec2 pollWindowEvents(bool relativeMouse) override;
 
     void shutdown() override;

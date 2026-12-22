@@ -85,6 +85,10 @@ namespace gts::tools
                 }
                 break;
 
+            case ToolCommandType::FilterAssets:
+                assetSession.setFilter(command.value);
+                break;
+
             case ToolCommandType::SelectAsset:
                 assetSession.select(command.value);
                 activeWorkspace = ToolWorkspace::Assets;

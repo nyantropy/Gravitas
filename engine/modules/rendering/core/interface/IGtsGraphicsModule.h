@@ -19,6 +19,8 @@
 #include "RenderViewport.h"
 #include "UiCommand.h"
 
+class ITextClipboard;
+
 // Engine-facing interface for the graphics module.
 // Zero Vulkan, zero GLFW — only engine-facing types.
 class IGtsGraphicsModule
@@ -44,6 +46,7 @@ class IGtsGraphicsModule
     virtual void                             requestScreenshot(const std::string& outputDirectory = {})          = 0;
     virtual GtsFrameStats                    getLastFrameStats() const                                           = 0;
     virtual void                             waitIdle()                                                          = 0;
+    virtual ITextClipboard*                  textClipboard()                                                     = 0;
     virtual glm::dvec2                       pollWindowEvents(bool relativeMouse)                                = 0;
     virtual void                             shutdown()                                                          = 0;
     virtual bool                             isWindowOpen() const                                                = 0;

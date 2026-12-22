@@ -16,6 +16,7 @@ namespace gts::tools
         ToggleCameraGuides,
         LoadScene,
         OpenParticleEffect,
+        FilterAssets,
         SelectAsset,
         SaveParticleEffect,
         ReloadParticleEffect,

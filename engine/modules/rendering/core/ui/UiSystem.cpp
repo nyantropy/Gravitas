@@ -7,9 +7,15 @@
 #include <utility>
 #include <variant>
 
-UiSystem::UiSystem(IUiResourceProvider* inResources) : resources(inResources)
+UiSystem::UiSystem(IUiResourceProvider* inResources, ITextClipboard* inClipboard)
+    : resources(inResources), clipboard(inClipboard)
 {
     recreateDefaultSurface();
+}
+
+ITextClipboard* UiSystem::textClipboard() const
+{
+    return clipboard;
 }
 
 void UiSystem::clear()

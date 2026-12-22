@@ -151,7 +151,8 @@ namespace gts::tools
         auto groupLayout        = context.document.findNode(sceneGroup.root())->layout;
         groupLayout.anchorMax.x = assets ? 0.68f : 0.40f;
         context.ui.setLayout(context.surface, sceneGroup.root(), groupLayout);
-        workspaceInfo.setVisible(context, visible && (assets || (particleWorkspace && view.particleLoaded)));
+        workspaceInfo.setVisible(
+            context, visible && ((assets && !view.assets.empty()) || (particleWorkspace && view.particleLoaded)));
         if (assets)
         {
             context.ui.setLayout(context.surface, workspaceInfo.root(), toolui::rect(0.69f, 0, 0.295f, 1));

@@ -106,8 +106,6 @@ namespace gts::tools
         static ToolPropertyDescriptor
         readOnlyProperty(const std::string& id, const std::string& displayName, const std::string& value);
 
-        static std::string assetDisplayName(const AssetBrowserEntry& asset);
-
         static std::string assetMaterialModeSummary(AssetMaterialMode mode);
 
         static std::string vec3Text(const glm::vec3& value);

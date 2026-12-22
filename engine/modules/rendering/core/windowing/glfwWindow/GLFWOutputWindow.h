@@ -20,6 +20,9 @@ class GLFWOutputWindow : public OutputWindow
     WindowSettings getRuntimeSettings() const override;
     void*          getWindow() const override;
 
+    std::string readText() const override;
+    bool        writeText(const std::string& text) override;
+
     void setWindowed() override;
     void setBorderlessFullscreen() override;
     void setFullscreen() override;

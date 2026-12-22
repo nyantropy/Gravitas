@@ -26,6 +26,8 @@
 #include "UiSurface.h"
 #include "UiWidgetAsset.h"
 
+class ITextClipboard;
+
 // Engine-owned retained UI model plus render-side text/resource bindings.
 class UiSystem
 {
@@ -43,7 +45,9 @@ class UiSystem
         uint32_t commandCacheHit = 0;
     };
 
-    explicit UiSystem(IUiResourceProvider* resources);
+    // Optional borrows must outlive the UI system.
+    explicit UiSystem(IUiResourceProvider* resources, ITextClipboard* clipboard = nullptr);
+    ITextClipboard* textClipboard() const;
 
     void clear();
     void setEnabled(bool enabled);
@@ -335,6 +339,7 @@ class UiSystem
 
     // Optional engine/host-owned borrow; must outlive this UiSystem.
     IUiResourceProvider*                                    resources = nullptr;
+    ITextClipboard*                                         clipboard = nullptr;
     bool                                                    enabled   = true;
     std::unordered_map<UiSurfaceId, SurfaceRecord>          surfaces;
     std::vector<UiSurfaceId>                                orderedSurfaces;

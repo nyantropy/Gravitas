@@ -60,6 +60,24 @@ namespace gts::tools
         return desc;
     }
 
+    void styleToolField(gts::ui::UiWidgetContext& context, const gts::ui::UiTextFieldWidget& field, bool invalid)
+    {
+        const auto& state  = context.document.findNode(field.root())->state;
+        const auto  fill   = field.editing() ? ToolTheme::inputActive
+                             : state.hovered ? ToolTheme::inputHover
+                                             : ToolTheme::inputBackground;
+        const auto  border = invalid ? ToolTheme::error : state.focused ? ToolTheme::focus : ToolTheme::borderSubtle;
+        toolui::setPanelPayload(context.ui,
+                                context.surface,
+                                field.root(),
+                                fill,
+                                border,
+                                state.focused ? DefaultEditorTheme.borders.focusWidth : ToolTheme::panelBorderWidth,
+                                {},
+                                {},
+                                ToolTheme::controlRadius);
+    }
+
     void syncToolButton(gts::ui::UiWidgetContext& context,
                         gts::ui::UiButtonWidget&  widget,
                         bool                      visible,

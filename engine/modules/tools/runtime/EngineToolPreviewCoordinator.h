@@ -29,7 +29,7 @@ namespace gts::tools
         void                          resetParticlePreview();
         void                          resetAssetPreview();
         texture_id_type               texture() const;
-        const std::string&            assetError() const;
+        std::string                   assetError(const std::string& manifestPath) const;
         void syncParticle(const EcsControllerContext& ctx, const ParticleEditorSession& session);
         void publish(const EcsControllerContext&            ctx,
                      ToolWorkspace                          activeWorkspace,

@@ -50,7 +50,8 @@ namespace gts::tools
             toolui::setTextColor(context.ui,
                                  context.surface,
                                  placeholder.root(),
-                                 view.activeWorkspace == ToolWorkspace::Assets && !view.previewMessage.empty()
+                                 view.activeWorkspace == ToolWorkspace::Assets && !view.assets.empty() &&
+                                         !view.previewMessage.empty()
                                      ? ToolTheme::warning
                                      : ToolTheme::mutedText);
         }

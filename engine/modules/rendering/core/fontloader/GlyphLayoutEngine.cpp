@@ -35,23 +35,6 @@ namespace GlyphLayoutEngine
             return std::max(0.0f, letterSpacing) * scale;
         }
 
-        float measureUiTextLine(const BitmapFont& font, const std::string& text, float scale, float letterSpacing)
-        {
-            float       width       = 0.0f;
-            bool        hasPrevious = false;
-            const float spacing     = resolvedLetterSpacing(scale, letterSpacing);
-            for (char ch : text)
-            {
-                if (ch == '\n')
-                    break;
-                if (hasPrevious)
-                    width += spacing;
-                width += glyphAdvance(font, ch, scale);
-                hasPrevious = true;
-            }
-            return width;
-        }
-
         std::vector<std::string> splitExplicitLines(const std::string& text)
         {
             std::vector<std::string> lines;
@@ -241,6 +224,31 @@ namespace GlyphLayoutEngine
             }
         }
     } // namespace
+
+    float measureUiTextLine(const BitmapFont&   font,
+                            std::string_view    text,
+                            float               scale,
+                            float               letterSpacing,
+                            std::vector<float>* caretOffsets)
+    {
+        float       width   = 0.0f;
+        const float spacing = resolvedLetterSpacing(scale, letterSpacing);
+        if (caretOffsets)
+        {
+            caretOffsets->clear();
+            caretOffsets->reserve(text.size() + 1);
+            caretOffsets->push_back(0.0f);
+        }
+        for (size_t i = 0; i < text.size() && text[i] != '\n'; ++i)
+        {
+            if (i > 0)
+                width += spacing;
+            width += glyphAdvance(font, text[i], scale);
+            if (caretOffsets)
+                caretOffsets->push_back(width);
+        }
+        return width;
+    }
 
     UiTextMeasurement measureUiText(const BitmapFont&  font,
                                     const std::string& text,

@@ -214,6 +214,11 @@ void VulkanGraphics::waitIdle()
         requireVulkanSuccess(vkDeviceWaitIdle(backendContext->device()), "failed to wait for the Vulkan device");
 }
 
+ITextClipboard* VulkanGraphics::textClipboard()
+{
+    return windowManager ? windowManager->getOutputWindow() : nullptr;
+}
+
 glm::dvec2 VulkanGraphics::pollWindowEvents(bool relativeMouse)
 {
     return windowManager ? windowManager->getOutputWindow()->pollEvents(relativeMouse) : glm::dvec2{};

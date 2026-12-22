@@ -1,6 +1,7 @@
 #include "AssetBrowserSession.h"
 #include "AssetManifestPaths.h"
 #include <algorithm>
+#include <cctype>
 #include <iterator>
 #include <set>
 #include <system_error>
@@ -57,10 +58,17 @@ namespace gts::tools
             entry.manifestPath = manifestPath.generic_string();
             entry.resourcePath = std::move(resourcePath);
             entry.valid        = loadAssetManifest(entry.manifestPath, entry.manifest, &entry.error);
+            entry.displayName  = entry.valid ? entry.manifest.displayName : "";
+            if (entry.displayName.empty())
+                entry.displayName = manifestPath.parent_path().filename().string();
+            if (entry.displayName.empty())
+                entry.displayName = manifestPath.filename().string();
             entries.push_back(std::move(entry));
         }
 
         clampSelection();
+        if (!search.empty())
+            applyFilter();
     }
 
     const std::vector<AssetBrowserEntry>& AssetBrowserSession::assets() const
@@ -70,14 +78,43 @@ namespace gts::tools
 
     const AssetBrowserEntry* AssetBrowserSession::selected() const
     {
-        if (entries.empty() || selectedEntry >= entries.size())
+        if (entries.empty())
             return nullptr;
-        return &entries[selectedEntry];
+        if (entries[selectedEntry].matches)
+            return &entries[selectedEntry];
+
+        // Preview the first match without replacing the user's explicit selection.
+        const auto first = std::ranges::find(entries, true, &AssetBrowserEntry::matches);
+        return first == entries.end() ? nullptr : &*first;
     }
 
-    size_t AssetBrowserSession::selectedIndex() const
+    const std::string& AssetBrowserSession::filter() const
     {
-        return selectedEntry;
+        return search;
+    }
+
+    void AssetBrowserSession::setFilter(std::string query)
+    {
+        search = std::move(query);
+        applyFilter();
+    }
+
+    void AssetBrowserSession::applyFilter()
+    {
+        const auto matches = [&](const std::string& value)
+        {
+            return std::search(value.begin(),
+                               value.end(),
+                               search.begin(),
+                               search.end(),
+                               [](unsigned char a, unsigned char b)
+                               {
+                                   return std::tolower(a) == std::tolower(b);
+                               }) != value.end();
+        };
+        for (auto& entry : entries)
+            entry.matches = search.empty() || matches(entry.displayName) || matches(entry.resourcePath) ||
+                            (entry.valid && matches(entry.manifest.id));
     }
 
     void AssetBrowserSession::select(const std::string& manifestPath)

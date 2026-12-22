@@ -112,27 +112,29 @@ namespace gts::tools
     void EngineToolShellSystem::fillAssetRows(ToolShellView& view) const
     {
         const std::vector<AssetBrowserEntry>& assets = assetSession.assets();
+        const auto*                           asset  = assetSession.selected();
+        view.assetSearch                             = assetSession.filter();
         view.assets.reserve(assets.size());
-        for (size_t i = 0; i < assets.size(); ++i)
+        for (const auto& entry : assets)
         {
-            const auto& asset = assets[i];
-            auto&       row   = view.assets.emplace_back();
-            row.id            = asset.manifestPath;
-            row.selected      = i == assetSession.selectedIndex();
-            row.warning       = !asset.valid;
-            row.primary       = assetDisplayName(asset);
-            if (!asset.valid)
+            if (!entry.matches)
+                continue;
+            auto& row    = view.assets.emplace_back();
+            row.id       = entry.manifestPath;
+            row.selected = &entry == asset;
+            row.warning  = !entry.valid;
+            row.primary  = entry.displayName;
+            if (!entry.valid)
                 row.secondary = "Invalid";
-            if (row.selected)
-                view.assetTitle = row.primary;
         }
-        const auto* asset = assetSession.selected();
+        view.assetTitle = asset ? asset->displayName : "None";
         if (!asset)
-            view.previewMessage = "No asset manifests found in resources/assets";
+            view.previewMessage =
+                assets.empty() ? "No asset manifests found in resources/assets" : "No matching assets";
         else if (!asset->valid)
             view.previewMessage = asset->error;
         else
-            view.previewMessage = previewCoordinator.assetError();
+            view.previewMessage = previewCoordinator.assetError(asset->manifestPath);
         view.status = asset ? asset->manifestPath : "";
     }
 
@@ -210,16 +212,6 @@ namespace gts::tools
             view.previewRenderedParticles =
                 static_cast<uint32_t>(particleData.instances.size() + particleData.meshInstances.size());
         }
-    }
-
-    std::string EngineToolShellSystem::assetDisplayName(const AssetBrowserEntry& asset)
-    {
-        if (asset.valid && !asset.manifest.displayName.empty())
-            return asset.manifest.displayName;
-
-        const std::filesystem::path manifestPath(asset.manifestPath);
-        const std::string           folder = manifestPath.parent_path().filename().string();
-        return folder.empty() ? toolui::fileName(asset.manifestPath) : folder;
     }
 
     std::string EngineToolShellSystem::assetMaterialModeSummary(AssetMaterialMode mode)

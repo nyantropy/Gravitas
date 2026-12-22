@@ -22,7 +22,7 @@ namespace gts::rendering
           graphicsSettingsCallback(std::move(graphicsSettingsCallback)),
           renderPipeline(
               std::make_unique<RenderPipeline>(std::make_unique<FrustumCullingStrategy>(frustumCullingEnabled))),
-          uiSystem(std::make_unique<UiSystem>(graphics.getResourceProvider()))
+          uiSystem(std::make_unique<UiSystem>(graphics.getResourceProvider(), graphics.textClipboard()))
     {
         if (frameBuildModeSelector == nullptr)
             throw std::invalid_argument("RenderingRuntime requires a frame-build selector");

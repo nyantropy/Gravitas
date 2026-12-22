@@ -66,9 +66,9 @@ namespace gts::tools
         return previewTexture;
     }
 
-    const std::string& EngineToolPreviewCoordinator::assetError() const
+    std::string EngineToolPreviewCoordinator::assetError(const std::string& manifestPath) const
     {
-        return previewError;
+        return manifestPath == failedManifest ? previewError : std::string{};
     }
 
     void EngineToolPreviewCoordinator::syncParticle(const EcsControllerContext&  ctx,

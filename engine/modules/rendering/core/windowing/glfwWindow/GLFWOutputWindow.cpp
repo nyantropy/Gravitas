@@ -64,6 +64,20 @@ GLFWOutputWindow::GLFWOutputWindow(OutputWindowConfig config, GtsPlatformEventBu
 
 GLFWOutputWindow::~GLFWOutputWindow() = default;
 
+std::string GLFWOutputWindow::readText() const
+{
+    const char* text = glfwGetClipboardString(window.get());
+    return text ? text : "";
+}
+
+bool GLFWOutputWindow::writeText(const std::string& text)
+{
+    // GLFW reports clipboard failures through the per-thread error slot.
+    glfwGetError(nullptr);
+    glfwSetClipboardString(window.get(), text.c_str());
+    return glfwGetError(nullptr) == GLFW_NO_ERROR;
+}
+
 void GLFWOutputWindow::WindowDeleter::operator()(GLFWwindow* nativeWindow) const noexcept
 {
     glfwDestroyWindow(nativeWindow);

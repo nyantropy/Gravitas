@@ -10,6 +10,8 @@ namespace gts::tools
     {
         std::string   manifestPath;
         std::string   resourcePath;
+        std::string   displayName;
+        bool          matches = true;
         AssetManifest manifest;
         std::string   error;
         bool          valid = false;
@@ -20,14 +22,17 @@ namespace gts::tools
         void                                  refresh(const std::vector<std::filesystem::path>& roots);
         const std::vector<AssetBrowserEntry>& assets() const;
         const AssetBrowserEntry*              selected() const;
-        size_t                                selectedIndex() const;
+        const std::string&                    filter() const;
+        void                                  setFilter(std::string query);
 
         void select(const std::string& manifestPath);
 
         private:
         void                           clampSelection();
+        void                           applyFilter();
         std::vector<AssetBrowserEntry> entries;
         size_t                         selectedEntry = 0;
         std::string                    selectedPath;
+        std::string                    search;
     };
 } // namespace gts::tools

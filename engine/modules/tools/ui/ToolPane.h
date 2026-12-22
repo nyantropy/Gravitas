@@ -86,6 +86,7 @@ namespace gts::tools
 
         std::vector<ToolSelectableRowData> assets;
         std::string                        assetTitle;
+        std::string                        assetSearch;
         std::string                        previewMessage;
 
         bool            particleLoaded         = false;

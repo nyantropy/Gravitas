@@ -1307,6 +1307,35 @@ focus ends text focus. `UiSystem::hasTextInputFocus()` reports active
 text entry across input surfaces. Application actions still need their
 usual input gating.
 
+For live, single-line editing, build a
+[`gts::ui::UiTextFieldWidget`](engine/modules/rendering/core/ui/UiTextFieldWidget.h)
+with a `UiButtonDesc`. Its `text` is the placeholder. Supply a font
+and an accessible name. Call `sync(context, value)` during updates.
+Forward events through `onEvent`. When `consumeTextChanged()` returns
+true, copy `text()` into the owning feature's state. The field keeps
+its draft while editing and reads the model again after focus leaves.
+**Enter** ends editing. **Esc** restores the value from the start of
+the edit and reports the change. Use `editing()` for focus styling.
+
+The current bitmap layout supports printable ASCII input. A paste
+containing unsupported characters or line breaks leaves the selection
+untouched. **Shift** extends selection with arrows, **Home** or **End**.
+**Ctrl** or **Super** with **A**, **C**, **X** or **V** selects all,
+copies, cuts or pastes. These shortcuts also work in number fields.
+Cut removes text only after a successful copy.
+
+Windowed sessions use the system clipboard. A custom host may supply an
+[`ITextClipboard`](engine/modules/rendering/core/windowing/output/ITextClipboard.h)
+as the optional second argument to `UiSystem`. It must outlive the UI.
+`textClipboard()` returns the borrowed pointer, null by default in
+headless sessions. `readText()` returns an empty string when no text is
+available. `writeText()` reports success.
+
+`GlyphLayoutEngine::measureUiTextLine(font, text, scale, letterSpacing, caretOffsets)`
+returns the width up to the first newline. Pass a `std::vector<float>*`
+to collect the starting offset of zero and the offset after each byte
+in the same pass. Omit the pointer for width alone.
+
 For decimal values, build a [`gts::ui::UiNumberFieldWidget`](engine/modules/rendering/core/ui/UiNumberFieldWidget.h)
 with a `UiButtonDesc` for font, layout and styling. Call
 `sync(context, value, minimum, maximum)` during composition updates.
@@ -1978,6 +2007,12 @@ In **Assets**, scroll the list with the wheel or move focus with
 `assetManifest` selects the matching entry after discovery, including
 entries outside the initial viewport. The browser scans for `asset.json`
 when entering Assets and refreshes about once a second while active.
+
+**Search assets** filters by display name, manifest ID or path relative
+to `resources/assets`, ignoring ASCII case. If the selection is hidden,
+the first match supplies the preview and inspector. **Clear** restores
+the previous selection unless you chose another row. The filter survives
+tab changes. **Enter** finishes editing and **Esc** undoes the current edit.
 
 Drag the model to orbit and scroll over the preview to zoom. The
 inspector groups the manifest, files and render settings under collapsible

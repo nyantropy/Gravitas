@@ -8,6 +8,7 @@
 #include "EngineToolUiHelpers.h"
 #include "ToolPane.h"
 #include "ToolTheme.h"
+#include "UiTextFieldWidget.h"
 #include "UiWidget.h"
 
 namespace gts::tools
@@ -25,6 +26,9 @@ namespace gts::tools
                                      const UiLayoutSpec& layout,
                                      float               fontSizePixels,
                                      UiHorizontalAlign   align = UiHorizontalAlign::Center);
+
+    void
+    styleToolField(gts::ui::UiWidgetContext& context, const gts::ui::UiTextFieldWidget& field, bool invalid = false);
 
     enum class ToolButtonStyle
     {

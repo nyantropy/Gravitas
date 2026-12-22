@@ -16,7 +16,11 @@ namespace gts::tools
 
     void ToolCommandQueue::push(ToolCommand command)
     {
-        commands.push_back(std::move(command));
+        // A single dispatch can deliver several committed characters.
+        if (command.type == ToolCommandType::FilterAssets && !commands.empty() && commands.back().type == command.type)
+            commands.back() = std::move(command);
+        else
+            commands.push_back(std::move(command));
     }
 
     std::vector<ToolCommand> ToolCommandQueue::consume()

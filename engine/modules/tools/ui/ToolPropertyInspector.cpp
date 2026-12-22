@@ -130,20 +130,7 @@ namespace gts::tools
                 caption += "\n" + toolui::fixed(property.minFloat, precision) + " to " +
                            toolui::fixed(property.maxFloat, precision);
             }
-            const auto& state = context.document.findNode(number.root())->state;
-            const auto  fill  = number.editing() ? ToolTheme::inputActive
-                                : state.hovered  ? ToolTheme::inputHover
-                                                 : ToolTheme::inputBackground;
-            const auto border = invalid ? ToolTheme::error : state.focused ? ToolTheme::focus : ToolTheme::borderSubtle;
-            toolui::setPanelPayload(context.ui,
-                                    context.surface,
-                                    number.root(),
-                                    fill,
-                                    border,
-                                    state.focused ? DefaultEditorTheme.borders.focusWidth : ToolTheme::panelBorderWidth,
-                                    {},
-                                    {},
-                                    ToolTheme::controlRadius);
+            styleToolField(context, number, invalid);
         }
         else if (number.valid())
             number.destroy(context);

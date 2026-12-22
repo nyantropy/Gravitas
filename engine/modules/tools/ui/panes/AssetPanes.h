@@ -1,8 +1,7 @@
 #pragma once
 
-#include <string>
-
 #include "ToolPaneBase.h"
+#include "UiTextFieldWidget.h"
 
 namespace gts::tools
 {
@@ -29,6 +28,8 @@ namespace gts::tools
         void destroy(gts::ui::UiWidgetContext& context) override;
 
         private:
-        ToolListSection assets;
+        gts::ui::UiTextFieldWidget search;
+        gts::ui::UiButtonWidget    clear;
+        ToolListSection            assets;
     };
 } // namespace gts::tools

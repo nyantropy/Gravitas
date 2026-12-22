@@ -5,12 +5,13 @@
 #include <string>
 #include <vector>
 
+#include "ITextClipboard.h"
 #include "OutputWindowConfig.h"
 #include "GraphicsMonitorInfo.h"
 
 class GtsPlatformEventBus;
 
-class OutputWindow
+class OutputWindow : public ITextClipboard
 {
     protected:
     explicit OutputWindow(const OutputWindowConfig& config, GtsPlatformEventBus& eventBus);
@@ -20,7 +21,7 @@ class OutputWindow
     GtsPlatformEventBus& eventBus;
 
     public:
-    virtual ~OutputWindow();
+    ~OutputWindow() override;
 
     // misc methods
     virtual bool                             shouldClose() const                    = 0;
