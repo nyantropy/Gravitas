@@ -72,6 +72,7 @@ namespace BitmapFontLoader
         {
             for (auto& glyphEntry : font.glyphs)
             {
+                glyphEntry.second.bearing.x = asset.bearingX;
                 applyMetric(asset.glyphDefaults, glyphEntry.second);
                 const auto overrideIt = asset.glyphOverrides.find(glyphEntry.first);
                 if (overrideIt != asset.glyphOverrides.end())

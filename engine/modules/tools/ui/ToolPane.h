@@ -12,7 +12,6 @@ namespace gts::tools
 {
     enum class ToolPaneId
     {
-        MenuBar,
         WorkspaceTabs,
         ToolToolbar,
         SceneBrowser,
@@ -115,7 +114,7 @@ namespace gts::tools
         std::string               activeSceneName;
         bool                      cameraGuidesAvailable = false;
         bool                      cameraGuidesVisible   = false;
-        std::string               status = "F6 TO HIDE";
+        std::string               status;
         std::vector<ToolSceneRow> scenes;
         size_t                    sceneOffset = 0;
         size_t                    sceneTotal  = 0;

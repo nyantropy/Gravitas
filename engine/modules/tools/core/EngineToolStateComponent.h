@@ -20,6 +20,6 @@ namespace gts::tools
         Entity                    selectedEntity{std::numeric_limits<EntityId>::max()};
         Entity                    hoveredEntity{std::numeric_limits<EntityId>::max()};
         EngineToolSelectionSource selectionSource = EngineToolSelectionSource::None;
-        std::string               status          = "F6 TO HIDE";
+        std::string               status;
     };
 } // namespace gts::tools

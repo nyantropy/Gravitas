@@ -20,30 +20,26 @@ namespace gts::tools
 
         ToolListSectionDesc effectDesc;
         effectDesc.title          = "Particle Assets";
-        effectDesc.headerLayout   = toolui::rect(0.050f, 0.024f, 0.560f, 0.040f);
-        effectDesc.countLayout    = toolui::rect(0.620f, 0.028f, 0.330f, 0.034f);
-        effectDesc.stackLayout    = toolui::rect(0.050f, 0.086f, 0.900f, 0.290f);
+        effectDesc.stackLayout    = toolui::rect(0.050f, 0.012f, 0.900f, 0.364f);
+        effectDesc.headerHeight   = {UiLayoutUnit::Normalized, 0.070f};
         effectDesc.rowHeight      = {UiLayoutUnit::Normalized, 0.031f};
-        effectDesc.rowGap         = 0.004f;
         effectDesc.showCount      = true;
         effectDesc.showPager      = true;
         effects.build(context, content(), font, effectDesc);
 
         ToolListSectionDesc emitterDesc;
         emitterDesc.title        = "Emitters";
-        emitterDesc.headerLayout = toolui::rect(0.050f, 0.485f, 0.900f, 0.034f);
-        emitterDesc.stackLayout  = toolui::rect(0.050f, 0.530f, 0.900f, 0.220f);
+        emitterDesc.stackLayout  = toolui::rect(0.050f, 0.480f, 0.900f, 0.270f);
+        emitterDesc.headerHeight = {UiLayoutUnit::Normalized, 0.045f};
         emitterDesc.rowHeight    = {UiLayoutUnit::Normalized, 0.036f};
-        emitterDesc.rowGap       = 0.005f;
         emitterDesc.headerScale  = ToolTheme::smallTextScale;
         emitters.build(context, content(), font, emitterDesc);
 
         ToolListSectionDesc moduleDesc;
         moduleDesc.title        = "Modules";
-        moduleDesc.headerLayout = toolui::rect(0.050f, 0.780f, 0.900f, 0.034f);
-        moduleDesc.stackLayout  = toolui::rect(0.050f, 0.820f, 0.900f, 0.170f);
+        moduleDesc.stackLayout  = toolui::rect(0.050f, 0.775f, 0.900f, 0.215f);
+        moduleDesc.headerHeight = {UiLayoutUnit::Normalized, 0.040f};
         moduleDesc.rowHeight    = {UiLayoutUnit::Normalized, 0.033f};
-        moduleDesc.rowGap       = 0.004f;
         moduleDesc.headerScale  = ToolTheme::smallTextScale;
         modules.build(context, content(), font, moduleDesc);
     }

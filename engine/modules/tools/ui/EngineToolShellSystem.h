@@ -76,8 +76,6 @@ namespace gts::tools
 
         static EngineToolStateComponent& ensureState(ECSWorld& world);
 
-        static std::string workspaceStatus(ToolWorkspace workspace);
-
         void processVisibilityToggle(const EcsControllerContext& ctx, EngineToolStateComponent& state);
 
         void deactivate(const EcsControllerContext& ctx);

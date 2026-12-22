@@ -107,8 +107,12 @@ const UiDispatchResult& UiInputDispatcher::dispatch(UiDocument&         document
     if (input.primaryPressed)
     {
         focusManager.setActivePointer(document, UI_PRIMARY_POINTER, pointerTarget);
-        if (pointerTarget != UI_INVALID_HANDLE)
-            focusManager.requestFocus(document, pointerTarget, UiFocusReason::Pointer);
+        if (pointerTarget != UI_INVALID_HANDLE &&
+            focusManager.requestFocus(document, pointerTarget, UiFocusReason::Pointer))
+        {
+            // Resume navigation from the clicked control instead of the previous keyboard target.
+            focusManager.clearNavigationFocus(UI_PRIMARY_INPUT_DEVICE);
+        }
     }
 
     const UiDragFrameResult dragResult =

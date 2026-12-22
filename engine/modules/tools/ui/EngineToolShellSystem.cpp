@@ -173,10 +173,7 @@ namespace gts::tools
         bool        previewNeedsReset = false;
 
         if (options.hasWorkspace)
-        {
             activeWorkspace = options.workspace;
-            status          = workspaceStatus(activeWorkspace);
-        }
 
         if (!options.particleEffect.empty())
         {
@@ -200,7 +197,6 @@ namespace gts::tools
         {
             assetSession.select(options.assetManifest);
             activeWorkspace = ToolWorkspace::Assets;
-            status          = "ASSET BROWSER";
         }
 
         if (previewNeedsReset)
@@ -216,20 +212,6 @@ namespace gts::tools
         return world.getSingleton<EngineToolStateComponent>();
     }
 
-    std::string EngineToolShellSystem::workspaceStatus(ToolWorkspace workspace)
-    {
-        switch (workspace)
-        {
-        case ToolWorkspace::World:
-            return "WORLD VIEWER";
-        case ToolWorkspace::Particles:
-            return "PARTICLE EDITOR";
-        case ToolWorkspace::Assets:
-            return "ASSET BROWSER";
-        }
-        return "TOOLS";
-    }
-
     void EngineToolShellSystem::processVisibilityToggle(const EcsControllerContext& ctx,
                                                         EngineToolStateComponent&   state)
     {
@@ -242,7 +224,7 @@ namespace gts::tools
 
         lastVisibilityToggleFrame = frame;
         state.visible             = !state.visible;
-        state.status              = state.visible ? "TOOLS VISIBLE" : "TOOLS HIDDEN";
+        state.status.clear();
         setToolsInputContext(ctx, state.visible);
         if (!state.visible)
         {

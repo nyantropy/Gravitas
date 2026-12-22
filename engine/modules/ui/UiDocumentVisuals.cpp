@@ -179,7 +179,9 @@ void UiDocument::rebuildVisualRecursive(UiHandle       handle,
             const float  cornerRadius = style.hasBorderRadius ? style.borderRadius : std::max(0.0f, data.cornerRadius);
             UiColor      borderColor  = style.hasBorderColor ? style.borderColor : data.borderColor;
             UiColor      shadowColor  = style.hasShadowColor ? style.shadowColor : data.shadowColor;
-            const UiVec2 shadowOffset = style.hasShadowOffset ? style.shadowOffset : data.shadowOffset;
+            const UiVec2 unit         = data.usePixelMetrics ? unitsPerPixel : UiVec2{1.0f, 1.0f};
+            const UiVec2 offset       = style.hasShadowOffset ? style.shadowOffset : data.shadowOffset;
+            const UiVec2 shadowOffset{offset.x * unit.x, offset.y * unit.y};
             const float  shadowBlur   = style.hasShadowBlur ? style.shadowBlur : data.shadowBlur;
             if (style.hasOpacity)
             {
@@ -197,7 +199,8 @@ void UiDocument::rebuildVisualRecursive(UiHandle       handle,
                         {bounds.x + shadowOffset.x, bounds.y + shadowOffset.y, bounds.width, bounds.height},
                         effectiveClip,
                         shadowColor,
-                        cornerRadius});
+                        cornerRadius,
+                        data.usePixelMetrics});
                 }
                 else
                 {
@@ -206,18 +209,21 @@ void UiDocument::rebuildVisualRecursive(UiHandle       handle,
                     {
                         const float t      = static_cast<float>(layer) / static_cast<float>(ShadowLayers);
                         const float spread = shadowBlur * t;
+                        const float spreadX = spread * unit.x;
+                        const float spreadY = spread * unit.y;
                         const float weight =
                             static_cast<float>(ShadowLayers - layer + 1) / static_cast<float>(ShadowLayers);
                         UiColor layerColor = shadowColor;
                         layerColor.a *= weight * 0.28f;
                         visualList.primitives.push_back(UiRectPrimitive{node.handle,
-                                                                        {bounds.x + shadowOffset.x - spread,
-                                                                         bounds.y + shadowOffset.y - spread,
-                                                                         bounds.width + spread * 2.0f,
-                                                                         bounds.height + spread * 2.0f},
+                                                                        {bounds.x + shadowOffset.x - spreadX,
+                                                                         bounds.y + shadowOffset.y - spreadY,
+                                                                         bounds.width + spreadX * 2.0f,
+                                                                         bounds.height + spreadY * 2.0f},
                                                                         effectiveClip,
                                                                         layerColor,
-                                                                        cornerRadius + spread});
+                                                                        cornerRadius + spread,
+                                                                        data.usePixelMetrics});
                     }
                 }
             }
@@ -226,32 +232,32 @@ void UiDocument::rebuildVisualRecursive(UiHandle       handle,
             {
                 if (cornerRadius > 0.0f && fillColor.a > 0.0f)
                 {
-                    visualList.primitives.push_back(
-                        UiRectPrimitive{node.handle, bounds, effectiveClip, borderColor, cornerRadius});
+                    visualList.primitives.push_back(UiRectPrimitive{
+                        node.handle, bounds, effectiveClip, borderColor, cornerRadius, data.usePixelMetrics});
 
-                    const float  insetX      = std::min(borderThickness, bounds.width * 0.5f);
-                    const float  insetY      = std::min(borderThickness, bounds.height * 0.5f);
+                    const float  insetX      = std::min(borderThickness * unit.x, bounds.width * 0.5f);
+                    const float  insetY      = std::min(borderThickness * unit.y, bounds.height * 0.5f);
                     const UiRect innerBounds = {bounds.x + insetX,
                                                 bounds.y + insetY,
                                                 std::max(0.0f, bounds.width - insetX * 2.0f),
                                                 std::max(0.0f, bounds.height - insetY * 2.0f)};
                     if (innerBounds.width > 0.0f && innerBounds.height > 0.0f)
                     {
-                        visualList.primitives.push_back(
-                            UiRectPrimitive{node.handle,
-                                            innerBounds,
-                                            effectiveClip,
-                                            fillColor,
-                                            std::max(0.0f, cornerRadius - std::min(insetX, insetY))});
+                        visualList.primitives.push_back(UiRectPrimitive{node.handle,
+                                                                        innerBounds,
+                                                                        effectiveClip,
+                                                                        fillColor,
+                                                                        std::max(0.0f, cornerRadius - borderThickness),
+                                                                        data.usePixelMetrics});
                     }
                 }
                 else
                 {
-                    visualList.primitives.push_back(
-                        UiRectPrimitive{node.handle, bounds, effectiveClip, fillColor, cornerRadius});
+                    visualList.primitives.push_back(UiRectPrimitive{
+                        node.handle, bounds, effectiveClip, fillColor, cornerRadius, data.usePixelMetrics});
 
-                    const float thicknessX = std::min(borderThickness, bounds.width);
-                    const float thicknessY = std::min(borderThickness, bounds.height);
+                    const float thicknessX = std::min(borderThickness * unit.x, bounds.width);
+                    const float thicknessY = std::min(borderThickness * unit.y, bounds.height);
                     visualList.primitives.push_back(UiRectPrimitive{
                         node.handle, {bounds.x, bounds.y, bounds.width, thicknessY}, effectiveClip, borderColor});
                     visualList.primitives.push_back(UiRectPrimitive{
@@ -271,7 +277,7 @@ void UiDocument::rebuildVisualRecursive(UiHandle       handle,
             else
             {
                 visualList.primitives.push_back(
-                    UiRectPrimitive{node.handle, bounds, effectiveClip, fillColor, cornerRadius});
+                    UiRectPrimitive{node.handle, bounds, effectiveClip, fillColor, cornerRadius, data.usePixelMetrics});
             }
         }
         break;

@@ -8,29 +8,6 @@
 
 namespace gts::tools
 {
-    class MenuBarPane final : public ToolPaneBase
-    {
-        public:
-        MenuBarPane();
-
-        void build(gts::ui::UiWidgetContext& context,
-                   UiHandle                  parent,
-                   BitmapFont*               font,
-                   const UiLayoutSpec&       layout) override;
-
-        void update(gts::ui::UiWidgetContext& context,
-                    const ToolShellView&,
-                    const UiLayoutSpec& layout,
-                    bool                visible) override;
-
-        void onEvent(gts::ui::UiWidgetContext&, UiEvent&, ToolCommandQueue&, const ToolShellView&) override;
-
-        void destroy(gts::ui::UiWidgetContext& context) override;
-
-        private:
-        gts::ui::UiLabelWidget title;
-    };
-
     class WorkspaceTabsPane final : public ToolPaneBase
     {
         public:
@@ -54,7 +31,19 @@ namespace gts::tools
         void destroy(gts::ui::UiWidgetContext& context) override;
 
         private:
-        ToolToolbarRow<3> tabs;
+        struct WorkspaceTab
+        {
+            ToolWorkspace              workspace;
+            const char*                title;
+            gts::ui::UiButtonWidget    button{};
+            gts::ui::UiSeparatorWidget indicator{};
+        };
+
+        gts::ui::UiStackWidget      strip;
+        gts::ui::UiLabelWidget      title;
+        std::array<WorkspaceTab, 3> tabs{{{ToolWorkspace::World, "World"},
+                                          {ToolWorkspace::Particles, "Particles"},
+                                          {ToolWorkspace::Assets, "Assets"}}};
     };
 
     class ToolToolbarPane final : public ToolPaneBase
@@ -80,8 +69,8 @@ namespace gts::tools
         void destroy(gts::ui::UiWidgetContext& context) override;
 
         private:
-        gts::ui::UiPanelWidget sceneGroup;
-        gts::ui::UiLabelWidget viewportLabel;
+        gts::ui::UiStackWidget  sceneGroup;
+        gts::ui::UiLabelWidget  sceneCaption;
         gts::ui::UiLabelWidget sceneLabel;
         gts::ui::UiPanelWidget actionGroup;
         ToolToolbarRow<4>      actions;

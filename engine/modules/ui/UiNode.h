@@ -24,6 +24,7 @@ struct UiRectData
     float   borderThickness = 0.0f;
     float   cornerRadius    = 0.0f;
     float   shadowBlur      = 0.0f;
+    bool    usePixelMetrics = false;
 
     bool operator==(const UiRectData&) const = default;
 };

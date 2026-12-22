@@ -35,23 +35,7 @@ namespace gts::tools
         desc.enabled      = true;
         desc.interactable = interactable;
         rootPanel.build(context, parent, desc);
-        if (color.a > 0.0f)
-        {
-            toolui::setPanelPayload(context.ui,
-                                    context.surface,
-                                    rootPanel.root(),
-                                    color,
-                                    ToolTheme::border,
-                                    ToolTheme::panelBorderWidth,
-                                    ToolTheme::shadow,
-                                    {0.0f, ToolTheme::panelShadowOffset},
-                                    ToolTheme::panelRadius,
-                                    DefaultEditorTheme.shadow.blur);
-        }
-        else
-        {
-            toolui::setRectPayload(context.ui, context.surface, rootPanel.root(), color);
-        }
+        toolui::setRectPayload(context.ui, context.surface, rootPanel.root(), color);
     }
 
     void ToolPaneBase::updateRoot(gts::ui::UiWidgetContext& context, const UiLayoutSpec& layout, bool visible)

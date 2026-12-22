@@ -7,6 +7,7 @@
   "columns": 16,
   "charOrder": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
   "lineHeight": 1.0,
+  "bearingX": -0.125,
   "glyphOverrides": {
     "'": {"advance": 0.1875},
     " !(),.:;IJ`ijl": {"advance": 0.25},

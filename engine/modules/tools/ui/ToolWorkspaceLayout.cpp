@@ -14,6 +14,12 @@ namespace gts::tools
             switch (workspace)
             {
             case ToolWorkspace::World:
+                if (descriptor.id == ToolPaneId::StatusBar)
+                {
+                    descriptor.dockArea      = ToolDockArea::Toolbar;
+                    descriptor.leadingOffset = 0.40f;
+                    descriptor.preferredSize = 0.40f;
+                }
                 break;
             case ToolWorkspace::Particles:
             {
@@ -67,7 +73,6 @@ namespace gts::tools
 
                 switch (descriptor.id)
                 {
-                case ToolPaneId::MenuBar:
                 case ToolPaneId::WorkspaceTabs:
                 case ToolPaneId::ToolToolbar:
                 case ToolPaneId::StatusBar:

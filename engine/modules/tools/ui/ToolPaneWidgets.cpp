@@ -2,9 +2,13 @@
 #include <array>
 #include <cstddef>
 #include <string>
+#include <utility>
+#include <variant>
 #include <vector>
 #include "EngineToolUiHelpers.h"
 #include "ToolTheme.h"
+#include "UiAccessibilityManager.h"
+#include "UiFocusManager.h"
 #include "UiWidget.h"
 
 namespace gts::tools
@@ -68,42 +72,80 @@ namespace gts::tools
                         bool                      visible,
                         const std::string&        text,
                         bool                      enabled,
-                        bool                      active)
+                        bool                      active,
+                        ToolButtonStyle           style,
+                        bool                      warning)
     {
         widget.setVisible(context, visible);
-        widget.setEnabled(context, visible && enabled);
-        if (visible)
+        if (!visible)
+            return;
+        widget.setEnabled(context, enabled);
+
+        const UiNode* label = context.document.findNode(widget.label());
+        if (label && std::get<UiTextData>(label->payload).text != text)
             widget.setText(context, text);
-        const UiNode* node = context.ui.findNode(context.surface, widget.root());
-        if (node == nullptr)
+
+        const UiNode* node = context.document.findNode(widget.root());
+        if (!node)
             return;
 
+        if (style != ToolButtonStyle::Action)
+        {
+            auto*       accessibility = context.ui.accessibilityManager(context.surface);
+            const auto* semantic      = accessibility->semanticDesc(widget.root());
+            if (semantic && semantic->selected != active)
+            {
+                auto updated     = *semantic;
+                updated.selected = active;
+                accessibility->setSemantic(widget.root(), std::move(updated));
+            }
+        }
+
         UiColor fill      = active ? ToolTheme::buttonActive : ToolTheme::button;
+        UiColor border    = active ? ToolTheme::accent : ToolTheme::borderSubtle;
         UiColor textColor = active ? ToolTheme::text : ToolTheme::mutedText;
-        if (!node->state.enabled)
+        float   radius    = ToolTheme::controlRadius;
+        float   thickness = ToolTheme::panelBorderWidth;
+        if (style == ToolButtonStyle::Row)
+        {
+            fill      = active ? ToolTheme::rowSelected : ToolTheme::rowBackground;
+            textColor = active ? ToolTheme::focus : ToolTheme::mutedText;
+            radius    = ToolTheme::rowRadius;
+            thickness = 0.0f;
+        }
+        else if (style == ToolButtonStyle::Tab)
+        {
+            fill      = active ? ToolTheme::viewportBar : ToolTheme::barBackground;
+            radius    = 0.0f;
+            thickness = 0.0f;
+        }
+
+        if (!enabled && !active)
         {
             fill      = ToolTheme::disabled;
             textColor = ToolTheme::disabledText;
         }
         else if (node->state.pressed)
-        {
             fill = ToolTheme::buttonPressed;
-        }
-        else if (node->state.hovered)
+        else if (node->state.hovered && !active)
         {
-            fill      = active ? ToolTheme::toggleHover : ToolTheme::buttonHover;
+            fill      = style == ToolButtonStyle::Row ? ToolTheme::rowHover : ToolTheme::buttonHover;
             textColor = ToolTheme::text;
         }
 
-        toolui::setPanelPayload(context.ui,
-                                context.surface,
-                                widget.root(),
-                                fill,
-                                active ? ToolTheme::accent : ToolTheme::borderSubtle,
-                                ToolTheme::panelBorderWidth,
-                                {0.0f, 0.0f, 0.0f, 0.0f},
-                                {},
-                                ToolTheme::controlRadius);
+        if (node->state.focused && context.ui.focusManager().navigationFocusedNode() == widget.root())
+        {
+            border    = ToolTheme::focus;
+            thickness = DefaultEditorTheme.borders.focusWidth;
+            textColor = ToolTheme::text;
+            if (fill.a == 0.0f)
+                fill = ToolTheme::paneBackground;
+        }
+        if (warning && enabled)
+            textColor = ToolTheme::warning;
+
+        toolui::setPanelPayload(
+            context.ui, context.surface, widget.root(), fill, border, thickness, {0, 0, 0, 0}, {}, radius);
         toolui::setTextColor(context.ui, context.surface, widget.label(), textColor);
     }
 
@@ -144,45 +186,8 @@ namespace gts::tools
             if (!data.secondary.empty())
                 rowCaption += "  " + data.secondary;
         }
-        syncToolButton(context, row, data.visible, data.visible ? rowCaption : "--", data.enabled, data.selected);
-        const UiNode* node = context.ui.findNode(context.surface, row.root());
-        if (node == nullptr)
-            return;
-
-        UiColor fill = ToolTheme::rowBackground;
-        UiColor text = data.selected ? ToolTheme::text : ToolTheme::mutedText;
-        if (data.selected)
-        {
-            fill = ToolTheme::rowSelected;
-        }
-        else if (!data.enabled)
-        {
-            fill = ToolTheme::disabled;
-            text = ToolTheme::disabledText;
-        }
-        else if (node->state.pressed)
-        {
-            fill = ToolTheme::buttonPressed;
-        }
-        else if (node->state.hovered)
-        {
-            fill = ToolTheme::rowHover;
-            text = ToolTheme::text;
-        }
-
-        if (data.warning && data.enabled)
-            text = ToolTheme::warning;
-
-        toolui::setPanelPayload(context.ui,
-                                context.surface,
-                                row.root(),
-                                fill,
-                                data.selected ? ToolTheme::accent : ToolTheme::borderSubtle,
-                                ToolTheme::panelBorderWidth,
-                                {0.0f, 0.0f, 0.0f, 0.0f},
-                                {},
-                                ToolTheme::rowRadius);
-        toolui::setTextColor(context.ui, context.surface, row.label(), text);
+        syncToolButton(
+            context, row, data.visible, rowCaption, data.enabled, data.selected, ToolButtonStyle::Row, data.warning);
     }
 
     void ToolSelectableRow::onEvent(gts::ui::UiWidgetContext& context, UiEvent& event)

@@ -1253,6 +1253,13 @@ pixel dimensions of the surface, including surfaces covering only part of
 the window. For example, `layout.constraints.preferredHeight = {UiLayoutUnit::Pixels, 34.0f}`
 requests a 34-pixel row within its available space.
 
+Set `UiLayoutSpec::stackGapPixels` to a positive value for fixed spacing
+between visible stack children. Otherwise the stack uses its normalized
+`gap`. Set `UiRectData::usePixelMetrics` to interpret border thickness,
+corner radius, shadow offset and blur in surface pixels, including values
+from the theme. A pixel radius stays circular across aspect ratios. The
+default for rectangles remains normalized units.
+
 Set `fontSizePixels` on `UiLabelDesc`, `UiButtonDesc`, `UiTextData` or
 `UiTypography` to size the font's grid cell height in output pixels. Actual
 ink height depends on the atlas. A positive theme value overrides a local
@@ -1260,6 +1267,11 @@ pixel size. With neither set, text keeps its normalized scale. Line height
 and letter spacing still use font metrics. Bind the font before layout.
 `UiSystem::measureText` reports surface units and uses the arranged width
 for word wrapping. Changing the bound font invalidates layout.
+
+Grid font JSON accepts an optional `bearingX` in units of cell height.
+It offsets the glyph image relative to the cursor without changing the
+advance. For instance, `-0.125` compensates for two pixels of left padding
+in a 16-pixel cell. The default is zero.
 
 The runtime supplies window pixel dimensions for both input and rendering.
 Custom hosts can call `UiSystem::dispatchInput(input, frameId, width, height)`
@@ -1343,8 +1355,12 @@ Input dispatch preserves pointer, drag, navigation, cancel and focus event order
 A repeated nonzero frame ID returns the previous dispatch without emitting again;
 zero requests a fresh dispatch. Shared node-availability checks include hidden/
 disabled ancestors; modal-layer, scope and group policies apply separately.
-Directional navigation retains its scoring, wrapping and tie order. Disabled
-dispatch clears interaction state. Binding and animation updates retain sorted-ID
+When a primary pointer press takes focus, it clears the primary device's
+previous navigation target. Subsequent navigation and submit use the
+clicked control if it participates in navigation. Other devices keep
+their own targets. Directional navigation retains its scoring, wrapping
+and tie order. Disabled dispatch clears interaction state.
+Binding and animation updates retain sorted-ID
 processing and remove finished animations before calling completion callbacks.
 UI frame services remain optional current-call borrows.
 
@@ -1823,6 +1839,11 @@ objects. Tools fields include visible, workspace (world/particles/assets), scene
 visualEvaluation, debugDraw, gizmos, particleEffect, assetManifest and selected
 emitter/module. Screenshot fields are enabled, afterSeconds, intervalSeconds,
 count, directory and exitAfterCapture. Existing workspace aliases/defaults remain.
+
+The World, Particles and Assets tabs share the loaded scene. Click a tab
+or use **Tab** to focus the strip, **Left/Right** to move focus and
+**Enter** to activate the focused tab with the default bindings. The
+outline shows keyboard focus and the top accent marks the active workspace.
 
 World displays the loaded scene. Clicking the viewport after using the toolbar
 returns keyboard control to the camera. Changing scenes preserves the selected

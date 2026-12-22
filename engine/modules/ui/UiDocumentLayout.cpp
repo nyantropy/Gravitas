@@ -76,6 +76,14 @@ namespace
         }
     };
 
+    float stackGap(const UiLayoutSpec& layout, UiVec2 unitsPerPixel)
+    {
+        if (layout.stackGapPixels <= 0.0f)
+            return layout.gap;
+        const float unit = layout.stackAxis == UiLayoutAxis::Horizontal ? unitsPerPixel.x : unitsPerPixel.y;
+        return layout.stackGapPixels * unit;
+    }
+
     float layoutAlignmentOffset(UiLayoutAlignment alignment, float available, float size)
     {
         switch (alignment)
@@ -228,7 +236,7 @@ UiVec2 UiDocument::measureLayoutRecursive(UiHandle                     handle,
                 cross = std::max(cross, horizontal ? childSizes[i].y : childSizes[i].x);
             }
             if (visibleCount > 1)
-                main += node.layout.gap * static_cast<float>(visibleCount - 1);
+                main += stackGap(node.layout, unitsPerPixel) * static_cast<float>(visibleCount - 1);
             childContentSize = horizontal ? nonnegativeSize(main, cross) : nonnegativeSize(cross, main);
             break;
         }
@@ -427,7 +435,8 @@ void UiDocument::arrangeLayoutRecursive(UiHandle      handle,
             growTotal += std::max(0.0f, childNode.layout.constraints.grow);
         }
 
-        const float gapTotal  = visibleCount > 1 ? node.layout.gap * static_cast<float>(visibleCount - 1) : 0.0f;
+        const float gap       = stackGap(node.layout, unitsPerPixel);
+        const float gapTotal  = visibleCount > 1 ? gap * static_cast<float>(visibleCount - 1) : 0.0f;
         const float extraMain = std::max(0.0f, availableMain - fixedMain - gapTotal);
         float       stackMain = fixedMain + gapTotal + (growTotal > 0.0f ? extraMain : 0.0f);
         float       cursor    = horizontal ? content.x : content.y;
@@ -466,7 +475,7 @@ void UiDocument::arrangeLayoutRecursive(UiHandle      handle,
                         content.y,
                         size.x + childNode.layout.margin.left + childNode.layout.margin.right,
                         availableCross};
-                cursor += slot.width + node.layout.gap;
+                cursor += slot.width + gap;
             }
             else
             {
@@ -474,7 +483,7 @@ void UiDocument::arrangeLayoutRecursive(UiHandle      handle,
                         cursor,
                         availableCross,
                         size.y + childNode.layout.margin.top + childNode.layout.margin.bottom};
-                cursor += slot.height + node.layout.gap;
+                cursor += slot.height + gap;
             }
 
             arrangeLayoutRecursive(child, slot, node.computedLayout.clipRect, surfaceSize);

@@ -6,49 +6,8 @@
 
 namespace gts::tools
 {
-    MenuBarPane::MenuBarPane() : ToolPaneBase({ToolPaneId::MenuBar, ToolDockArea::MenuBar, "Menu", true, true, 0, 1.0f})
-    {
-    }
-
-    void
-    MenuBarPane::build(gts::ui::UiWidgetContext& context, UiHandle parent, BitmapFont* font, const UiLayoutSpec& layout)
-    {
-        buildRoot(context, parent, font, layout, transparent(), false);
-        title.build(
-            context,
-            content(),
-            label(
-                "GRAVITAS", toolui::rect(0.014f, 0.120f, 0.088f, 0.740f), ToolTheme::text, ToolTheme::titleTextScale));
-    }
-
-    void MenuBarPane::update(gts::ui::UiWidgetContext& context,
-                             const ToolShellView&,
-                             const UiLayoutSpec& layout,
-                             bool                visible)
-    {
-        updateRoot(context, layout, visible);
-    }
-
-    void MenuBarPane::onEvent(gts::ui::UiWidgetContext&, UiEvent&, ToolCommandQueue&, const ToolShellView&) {}
-
-    void MenuBarPane::destroy(gts::ui::UiWidgetContext& context)
-    {
-        title.destroy(context);
-        destroyRoot(context);
-    }
-
     WorkspaceTabsPane::WorkspaceTabsPane()
-        : ToolPaneBase({ToolPaneId::WorkspaceTabs,
-                        ToolDockArea::MenuBar,
-                        "Workspaces",
-                        true,
-                        true,
-                        1,
-                        0.300f,
-                        0.0f,
-                        0.0f,
-                        0.0f,
-                        0.305f})
+        : ToolPaneBase({ToolPaneId::WorkspaceTabs, ToolDockArea::MenuBar, "Workspaces", true, true, 0})
     {
     }
 
@@ -58,12 +17,34 @@ namespace gts::tools
                                   const UiLayoutSpec&       layout)
     {
         buildRoot(context, parent, font, layout, transparent(), false);
+        gts::ui::UiStackDesc stack;
+        stack.layout = gts::ui::fillLayout();
+        stack.axis   = UiLayoutAxis::Horizontal;
+        strip.build(context, content(), stack);
 
-        std::array<ToolToolbarButtonSlot, 3> slots;
-        slots[0] = {"World", toolui::rect(0.000f, 0.160f, 0.300f, 0.680f)};
-        slots[1] = {"Particles", toolui::rect(0.330f, 0.160f, 0.330f, 0.680f)};
-        slots[2] = {"Assets", toolui::rect(0.690f, 0.160f, 0.310f, 0.680f)};
-        tabs.build(context, content(), font, slots, ToolTheme::buttonTextScale);
+        auto item                       = gts::ui::fillLayout();
+        item.constraints.preferredWidth = {UiLayoutUnit::Pixels, 120.0f};
+        title.build(context,
+                    strip.root(),
+                    label("GRAVITAS", item, ToolTheme::focus, ToolTheme::titleTextScale, UiHorizontalAlign::Center));
+
+        item.constraints.preferredWidth = {UiLayoutUnit::Pixels, 108.0f};
+        gts::ui::UiSeparatorDesc indicator;
+        indicator.layout                             = gts::ui::fillLayout();
+        indicator.layout.constraints.preferredHeight = {UiLayoutUnit::Pixels, 3.0f};
+        indicator.styleClass.clear();
+
+        int tabIndex = 0;
+        for (auto& tab : tabs)
+        {
+            auto desc           = button(tab.title, item, ToolTheme::buttonTextScale);
+            desc.semanticRole   = UiSemanticRole::Tab;
+            desc.navigationRole = UiNavigationRole::Tab;
+            desc.tabIndex       = tabIndex++;
+            tab.button.build(context, strip.root(), desc);
+            tab.indicator.build(context, tab.button.root(), indicator);
+            toolui::setRectPayload(context.ui, context.surface, tab.indicator.root(), ToolTheme::accent);
+        }
     }
 
     void WorkspaceTabsPane::update(gts::ui::UiWidgetContext& context,
@@ -72,29 +53,36 @@ namespace gts::tools
                                    bool                      visible)
     {
         updateRoot(context, layout, visible);
-        tabs.sync(context, 0, visible, "World", true, view.activeWorkspace == ToolWorkspace::World);
-        tabs.sync(context, 1, visible, "Particles", true, view.activeWorkspace == ToolWorkspace::Particles);
-        tabs.sync(context, 2, visible, "Assets", true, view.activeWorkspace == ToolWorkspace::Assets);
+        for (auto& tab : tabs)
+        {
+            const bool selected = tab.workspace == view.activeWorkspace;
+            syncToolButton(context, tab.button, visible, tab.title, true, selected, ToolButtonStyle::Tab);
+            tab.indicator.setVisible(context, visible && selected);
+        }
     }
 
     void WorkspaceTabsPane::onEvent(gts::ui::UiWidgetContext& context,
                                     UiEvent&                  event,
                                     ToolCommandQueue&         commands,
-                                    const ToolShellView&)
+                                    const ToolShellView&      view)
     {
-        tabs.onEvent(context, event);
-
-        if (tabs.consumePressed(0))
-            commands.push({ToolCommandType::SetWorkspace, ToolWorkspace::World});
-        if (tabs.consumePressed(1))
-            commands.push({ToolCommandType::SetWorkspace, ToolWorkspace::Particles});
-        if (tabs.consumePressed(2))
-            commands.push({ToolCommandType::SetWorkspace, ToolWorkspace::Assets});
+        for (auto& tab : tabs)
+        {
+            tab.button.onEvent(context, event);
+            if (tab.button.consumePressed() && tab.workspace != view.activeWorkspace)
+                commands.push({ToolCommandType::SetWorkspace, tab.workspace});
+        }
     }
 
     void WorkspaceTabsPane::destroy(gts::ui::UiWidgetContext& context)
     {
-        tabs.destroy(context);
+        for (auto& tab : tabs)
+        {
+            tab.indicator.destroy(context);
+            tab.button.destroy(context);
+        }
+        title.destroy(context);
+        strip.destroy(context);
         destroyRoot(context);
     }
 
@@ -109,40 +97,32 @@ namespace gts::tools
                                 const UiLayoutSpec&       layout)
     {
         buildRoot(context, parent, font, layout, transparent(), false);
-        buildPanel(context,
-                   sceneGroup,
-                   content(),
-                   toolui::rect(0.012f, 0.120f, 0.318f, 0.760f),
-                   ToolTheme::toolbarGroupBackground,
-                   false,
-                   true);
-        viewportLabel.build(context,
-                            sceneGroup.content(),
-                            label("Active",
-                                  toolui::rect(0.040f, 0.080f, 0.230f, 0.840f),
-                                  ToolTheme::mutedText,
-                                  ToolTheme::smallTextScale));
-        sceneLabel.build(
+        gts::ui::UiStackDesc stack;
+        stack.layout = toolui::rect(0, 0, 0.40f, 1);
+        stack.axis   = UiLayoutAxis::Horizontal;
+        sceneGroup.build(context, content(), stack);
+        auto captionLayout                       = gts::ui::fillLayout();
+        captionLayout.constraints.preferredWidth = {UiLayoutUnit::Pixels, 74.0f};
+        sceneCaption.build(
             context,
-            sceneGroup.content(),
-            label("Scene", toolui::rect(0.295f, 0.080f, 0.665f, 0.840f), ToolTheme::text, ToolTheme::smallTextScale));
-        buildPanel(context,
-                   actionGroup,
-                   content(),
-                   toolui::rect(0.348f, 0.115f, 0.340f, 0.770f),
-                   ToolTheme::toolbarGroupBackground,
-                   false,
-                   true);
+            sceneGroup.root(),
+            label("Scene", captionLayout, ToolTheme::mutedText, ToolTheme::bodyTextScale, UiHorizontalAlign::Center));
+        auto nameLayout             = gts::ui::fillLayout();
+        nameLayout.constraints.grow = 1.0f;
+        sceneLabel.build(context, sceneGroup.root(), label("", nameLayout, ToolTheme::text, ToolTheme::bodyTextScale));
+
+        buildPanel(
+            context, actionGroup, content(), toolui::rect(0.40f, 0.0f, 0.40f, 1.0f), transparent(), false, false);
         std::array<ToolToolbarButtonSlot, 4> slots;
         slots[0] = {"Save", toolui::rect(0.025f, 0.150f, 0.170f, 0.700f)};
         slots[1] = {"Reload", toolui::rect(0.215f, 0.150f, 0.210f, 0.700f)};
         slots[2] = {"Play", toolui::rect(0.445f, 0.150f, 0.170f, 0.700f)};
         slots[3] = {"Restart", toolui::rect(0.635f, 0.150f, 0.340f, 0.700f)};
         actions.build(context, actionGroup.content(), font, slots, ToolTheme::buttonTextScale);
-        cameraGuides.build(
-            context,
-            content(),
-            button("", toolui::rect(0.835f, 0.120f, 0.150f, 0.760f), ToolTheme::buttonTextScale));
+        auto guidesLayout                            = toolui::rect(0.82f, 0.15f, 0.165f, 0.70f);
+        guidesLayout.constraints.preferredWidth      = {UiLayoutUnit::Pixels, 144.0f};
+        guidesLayout.constraints.horizontalAlignment = UiLayoutAlignment::End;
+        cameraGuides.build(context, content(), button("", guidesLayout, ToolTheme::buttonTextScale));
     }
 
     void ToolToolbarPane::update(gts::ui::UiWidgetContext& context,
@@ -157,7 +137,7 @@ namespace gts::tools
         const bool particleWorkspace = view.activeWorkspace == ToolWorkspace::Particles;
         sceneGroup.setVisible(context, visible);
         actionGroup.setVisible(context, visible && particleWorkspace);
-        viewportLabel.setVisible(context, visible);
+        sceneCaption.setVisible(context, visible);
         sceneLabel.setVisible(context, visible);
         actions.sync(context, 0, visible && particleWorkspace, "Save", view.particleLoaded, false);
         actions.sync(context, 1, visible && particleWorkspace, "Reload", view.particleLoaded, false);
@@ -199,7 +179,7 @@ namespace gts::tools
 
     void ToolToolbarPane::destroy(gts::ui::UiWidgetContext& context)
     {
-        viewportLabel.destroy(context);
+        sceneCaption.destroy(context);
         sceneLabel.destroy(context);
         actions.destroy(context);
         cameraGuides.destroy(context);
@@ -219,12 +199,10 @@ namespace gts::tools
                               const UiLayoutSpec&       layout)
     {
         buildRoot(context, parent, font, layout, transparent(), false);
-        status.build(context,
-                     content(),
-                     label("F6 TO HIDE",
-                           toolui::rect(0.014f, 0.120f, 0.960f, 0.760f),
-                           ToolTheme::statusText,
-                           ToolTheme::smallTextScale));
+        status.build(
+            context,
+            content(),
+            label("", toolui::rect(0.014f, 0.120f, 0.960f, 0.760f), ToolTheme::statusText, ToolTheme::smallTextScale));
     }
 
     void StatusBarPane::update(gts::ui::UiWidgetContext& context,
@@ -233,7 +211,7 @@ namespace gts::tools
                                bool                      visible)
     {
         updateRoot(context, layout, visible);
-        status.setText(context, view.status.empty() ? "F6 TO HIDE" : view.status);
+        status.setText(context, view.status);
     }
 
     void StatusBarPane::onEvent(gts::ui::UiWidgetContext&, UiEvent&, ToolCommandQueue&, const ToolShellView&) {}

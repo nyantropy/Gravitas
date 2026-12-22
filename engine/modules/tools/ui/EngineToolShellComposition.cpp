@@ -14,7 +14,6 @@ namespace gts::tools
 {
     EngineToolShellComposition::EngineToolShellComposition(BitmapFont& inFont) : font(inFont)
     {
-        panes.emplace_back(std::make_unique<MenuBarPane>());
         panes.emplace_back(std::make_unique<WorkspaceTabsPane>());
         panes.emplace_back(std::make_unique<ToolToolbarPane>());
         panes.emplace_back(std::make_unique<SceneBrowserPane>());
@@ -105,7 +104,7 @@ namespace gts::tools
                                    toolui::rect(0.0f, 1.0f - view.bottomBarHeight, 1.0f, view.bottomBarHeight));
         topChrome.setVisible(widgetContext, true);
         toolbarChrome.setVisible(widgetContext, true);
-        statusChrome.setVisible(widgetContext, true);
+        statusChrome.setVisible(widgetContext, view.bottomBarHeight > 0.0f);
         resolvePaneLayouts();
         for (auto& pane : panes)
         {
@@ -173,14 +172,6 @@ namespace gts::tools
         desc.enabled      = true;
         desc.interactable = true;
         panel.build(context, parent, desc);
-        toolui::setPanelPayload(context.ui,
-                                context.surface,
-                                panel.root(),
-                                color,
-                                ToolTheme::borderSubtle,
-                                ToolTheme::panelBorderWidth,
-                                {0.0f, 0.0f, 0.0f, 0.0f},
-                                {},
-                                0.0f);
+        toolui::setRectPayload(context.ui, context.surface, panel.root(), color);
     }
 } // namespace gts::tools

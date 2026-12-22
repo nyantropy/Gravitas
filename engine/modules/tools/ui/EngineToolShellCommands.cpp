@@ -47,7 +47,7 @@ namespace gts::tools
             {
             case ToolCommandType::SetWorkspace:
                 activeWorkspace = command.workspace;
-                state.status    = workspaceStatus(activeWorkspace);
+                state.status.clear();
                 break;
 
             case ToolCommandType::ToggleCameraGuides:

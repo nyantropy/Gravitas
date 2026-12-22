@@ -24,4 +24,5 @@ struct FontAsset
     bool                                       pixelSampling = true;
     FontGlyphMetrics                           glyphDefaults;
     std::unordered_map<char, FontGlyphMetrics> glyphOverrides;
+    float                                      bearingX = 0.0f;
 };

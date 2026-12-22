@@ -27,17 +27,16 @@ namespace gts::tools
         {
 
             const bool particleWorkspace     = activeWorkspace == ToolWorkspace::Particles;
-            const int  topBarPixels          = std::clamp(34, 28, std::max(28, safeHeight / 12));
+            const bool worldWorkspace        = activeWorkspace == ToolWorkspace::World;
+            const int  topBarPixels          = std::clamp(40, 28, std::max(28, safeHeight / 12));
             const int  viewportToolbarPixels = std::clamp(44, 34, std::max(34, safeHeight / 13));
             const int  leftRailPixels    = std::clamp(particleWorkspace ? 320 : 300, 220, std::max(220, safeWidth / 3));
             const int  rightPanePixels =
-                activeWorkspace == ToolWorkspace::World
-                    ? 0
-                    : std::clamp(particleWorkspace ? 380 : 340, 280, std::max(280, safeWidth / 3));
-            const int  paneGapPixels     = std::clamp(10, 6, std::max(6, safeWidth / 220));
-            const int  verticalGapPixels = std::clamp(8, 5, std::max(5, safeHeight / 160));
+                worldWorkspace ? 0 : std::clamp(particleWorkspace ? 380 : 340, 280, std::max(280, safeWidth / 3));
+            const int  paneGapPixels     = worldWorkspace ? 0 : std::clamp(10, 6, std::max(6, safeWidth / 220));
+            const int  verticalGapPixels = worldWorkspace ? 0 : std::clamp(8, 5, std::max(5, safeHeight / 160));
             const int  bottomDockPixels  = 0;
-            const int  bottomBarPixels   = std::clamp(28, 22, std::max(22, safeHeight / 16));
+            const int  bottomBarPixels   = worldWorkspace ? 0 : std::clamp(28, 22, std::max(22, safeHeight / 16));
 
             workspace.topBarHeight = static_cast<float>(topBarPixels) / static_cast<float>(safeHeight);
             workspace.viewportToolbarHeight =

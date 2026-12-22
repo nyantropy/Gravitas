@@ -45,6 +45,7 @@ namespace gts::tools::toolui
             return;
 
         UiRectData data;
+        data.usePixelMetrics = true;
         data.color           = fill;
         data.borderColor     = border;
         data.borderThickness = borderThickness;

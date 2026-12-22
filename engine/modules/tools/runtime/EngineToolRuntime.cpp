@@ -49,8 +49,7 @@ namespace gts::tools
                 persistentToolState.hoveredEntity   = invalidToolEntity();
                 persistentToolState.selectionSource = EngineToolSelectionSource::None;
 
-                if (!sceneName.empty())
-                    persistentToolState.status = "SCENE " + sceneName;
+                persistentToolState.status.clear();
 
                 persistentGizmoState.hoveredAxis  = EngineGizmoAxis::None;
                 persistentGizmoState.activeAxis   = EngineGizmoAxis::None;
@@ -66,7 +65,7 @@ namespace gts::tools
                 if (startupOptions.hasVisible)
                 {
                     persistentToolState.visible = startupOptions.visible;
-                    persistentToolState.status  = startupOptions.visible ? "TOOLS VISIBLE" : "TOOLS HIDDEN";
+                    persistentToolState.status.clear();
                 }
 
                 if (startupOptions.hasVisualEvaluation && startupOptions.visualEvaluation)

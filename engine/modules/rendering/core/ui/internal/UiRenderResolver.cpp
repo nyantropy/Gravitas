@@ -440,9 +440,9 @@ namespace
         buffer.addColoredPolygon(clipped, toGlm(value.color));
     }
 
-    std::vector<glm::vec2> roundedRectPoints(const UiRect& bounds, float cornerRadius)
+    std::vector<glm::vec2> roundedRectPoints(const UiRect& bounds, float cornerRadius, glm::vec2 unit)
     {
-        const float            radius = std::clamp(cornerRadius, 0.0f, std::min(bounds.width, bounds.height) * 0.5f);
+        const float radius = std::min(cornerRadius, std::min(bounds.width / unit.x, bounds.height / unit.y) * 0.5f);
         std::vector<glm::vec2> points;
         if (radius <= 0.000001f)
             return points;
@@ -456,20 +456,21 @@ namespace
         const float right  = bounds.x + bounds.width;
         const float bottom = bounds.y + bounds.height;
 
+        const glm::vec2 radii        = unit * radius;
         auto appendCorner = [&](glm::vec2 center, float startAngle, float endAngle)
         {
             for (int i = 0; i <= SegmentsPerCorner; ++i)
             {
                 const float t     = static_cast<float>(i) / static_cast<float>(SegmentsPerCorner);
                 const float angle = startAngle + (endAngle - startAngle) * t;
-                points.push_back({center.x + std::cos(angle) * radius, center.y + std::sin(angle) * radius});
+                points.push_back({center.x + std::cos(angle) * radii.x, center.y + std::sin(angle) * radii.y});
             }
         };
 
-        appendCorner({right - radius, top + radius}, -Pi * 0.5f, 0.0f);
-        appendCorner({right - radius, bottom - radius}, 0.0f, Pi * 0.5f);
-        appendCorner({left + radius, bottom - radius}, Pi * 0.5f, Pi);
-        appendCorner({left + radius, top + radius}, Pi, Pi * 1.5f);
+        appendCorner({right - radii.x, top + radii.y}, -Pi * 0.5f, 0.0f);
+        appendCorner({right - radii.x, bottom - radii.y}, 0.0f, Pi * 0.5f);
+        appendCorner({left + radii.x, bottom - radii.y}, Pi * 0.5f, Pi);
+        appendCorner({left + radii.x, top + radii.y}, Pi, Pi * 1.5f);
         return points;
     }
 
@@ -482,7 +483,11 @@ namespace
         if (value.bounds.width <= 0.0f || value.bounds.height <= 0.0f)
             return;
 
-        std::vector<glm::vec2> points = roundedRectPoints(value.bounds, value.cornerRadius);
+        const glm::vec2 unit =
+            value.radiusInPixels ? glm::vec2{1.0f / viewportWidth, 1.0f / viewportHeight} : glm::vec2{1.0f};
+        const UiRect bounds =
+            value.radiusInPixels ? snapRectToPixels(value.bounds, viewportWidth, viewportHeight) : value.bounds;
+        std::vector<glm::vec2> points = roundedRectPoints(bounds, value.cornerRadius, unit);
         if (points.size() < 3)
             return;
 
@@ -490,8 +495,11 @@ namespace
         if (clipped.size() < 3)
             return;
 
-        for (glm::vec2& point : clipped)
-            point = snapPointToPixels(point, viewportWidth, viewportHeight);
+        if (!value.radiusInPixels)
+        {
+            for (glm::vec2& point : clipped)
+                point = snapPointToPixels(point, viewportWidth, viewportHeight);
+        }
 
         buffer.addColoredPolygon(clipped, toGlm(value.color));
     }

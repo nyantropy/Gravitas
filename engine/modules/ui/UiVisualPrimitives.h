@@ -15,6 +15,7 @@ struct UiRectPrimitive
     UiRect   clipRect;
     UiColor  color;
     float    cornerRadius = 0.0f;
+    bool     radiusInPixels = false;
 };
 
 struct UiImagePrimitive

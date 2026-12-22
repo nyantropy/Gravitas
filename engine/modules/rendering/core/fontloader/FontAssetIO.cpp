@@ -66,6 +66,7 @@ namespace gts::fonts
         parsed.cellHeight    = *cellHeight;
         parsed.columns       = *columns;
         parsed.lineHeight    = *lineHeight;
+        parsed.bearingX      = root.findFloat("bearingX").value_or(0.0f);
         parsed.pixelSampling = root.findBool("pixelSampling").value_or(parsed.pixelSampling);
         if (const auto* defaults = root.find("glyphDefaults"))
             readMetrics(*defaults, parsed.glyphDefaults);
@@ -98,7 +99,9 @@ namespace gts::fonts
                                     {"charOrder", asset.charOrder},
                                     {"lineHeight", asset.lineHeight},
                                     {"pixelSampling", asset.pixelSampling}};
-        const auto&          defaults = asset.glyphDefaults;
+        if (asset.bearingX != 0.0f)
+            object.emplace_back("bearingX", asset.bearingX);
+        const auto& defaults = asset.glyphDefaults;
         if (defaults.sizeX > 0 || defaults.sizeY > 0 || defaults.advance > 0)
             object.emplace_back("glyphDefaults", metricsJson(defaults));
         if (!asset.glyphOverrides.empty())

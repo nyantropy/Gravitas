@@ -156,6 +156,7 @@ struct UiLayoutSpec
 
     UiDockEdge          dock = UiDockEdge::Fill;
     UiLayoutConstraints constraints;
+    float               stackGapPixels = 0.0f;
 
     bool operator==(const UiLayoutSpec&) const = default;
 };
