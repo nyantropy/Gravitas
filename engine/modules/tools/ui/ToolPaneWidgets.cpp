@@ -176,25 +176,10 @@ namespace gts::tools
 
     void ToolSelectableRow::sync(gts::ui::UiWidgetContext& context, const ToolSelectableRowData& data)
     {
-        std::string rowCaption;
-        if (data.visible)
-        {
-            for (size_t i = 0; i < data.depth; ++i)
-                rowCaption += "  ";
-            if (data.hasChildren)
-                rowCaption += data.expanded ? "v " : "> ";
-            else
-                rowCaption += "  ";
-            if (!data.badge.empty())
-                rowCaption += data.badge + " ";
-            else if (!data.icon.empty())
-                rowCaption += data.icon + " ";
-            rowCaption += data.primary.empty() ? "--" : data.primary;
-            if (!data.secondary.empty())
-                rowCaption += "  " + data.secondary;
-        }
-        syncToolButton(
-            context, row, data.visible, rowCaption, data.enabled, data.selected, ToolButtonStyle::Row, data.warning);
+        std::string caption = data.primary.empty() ? data.id : data.primary;
+        if (!data.secondary.empty())
+            caption += "  " + data.secondary;
+        syncToolButton(context, row, true, caption, true, data.selected, ToolButtonStyle::Row, data.warning);
     }
 
     void ToolSelectableRow::onEvent(gts::ui::UiWidgetContext& context, UiEvent& event)
@@ -323,7 +308,7 @@ namespace gts::tools
         if (!visible)
             return;
         if (count.valid())
-            count.setText(context, countText);
+            count.setText(context, countText.empty() ? std::to_string(rowData.size()) : countText);
 
         while (rows.size() < rowData.size())
             rows.emplace_back().build(context, rowStack.root(), font, rowLayout, rowTextScale);
@@ -337,7 +322,7 @@ namespace gts::tools
         for (size_t i = 0; i < rows.size(); ++i)
         {
             rows[i].sync(context, rowData[i]);
-            if (rowData[i].visible && rowData[i].selected)
+            if (rowData[i].selected)
                 active = rows[i].root();
         }
         if (scroll.valid() && active != selected)

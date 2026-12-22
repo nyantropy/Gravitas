@@ -20,7 +20,6 @@ namespace gts::tools
         panes.emplace_back(std::make_unique<AssetBrowserPane>());
         panes.emplace_back(std::make_unique<AssetPreviewPane>());
         panes.emplace_back(std::make_unique<EffectHierarchyPane>());
-        panes.emplace_back(std::make_unique<EmitterDetailsPane>());
         panes.emplace_back(std::make_unique<ParticlePreviewViewportPane>());
         panes.emplace_back(std::make_unique<PropertyInspectorPane>());
         panes.emplace_back(std::make_unique<DiagnosticsPane>());

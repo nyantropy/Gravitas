@@ -1,6 +1,5 @@
 #include "ToolPropertyInspector.h"
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <cstdint>
 #include <limits>
@@ -15,121 +14,97 @@
 
 namespace gts::tools
 {
-    void ToolPropertyRow::build(gts::ui::UiWidgetContext& context,
-                                UiHandle                  parent,
-                                BitmapFont*               font,
-                                const UiLayoutSpec&       layout)
+    static constexpr float PropertyRowHeight = 34.0f;
+
+    void ToolPropertyRow::build(gts::ui::UiWidgetContext& context, UiHandle parent, BitmapFont* font)
     {
         gts::ui::UiPanelDesc desc;
-        desc.layout = layout;
+        desc.layout.constraints.minHeight = {UiLayoutUnit::Pixels, PropertyRowHeight};
         desc.styleClass.clear();
-        desc.enabled      = true;
         desc.interactable = false;
         rowPanel.build(context, parent, desc);
-        toolui::setPanelPayload(context.ui,
-                                context.surface,
-                                rowPanel.root(),
-                                ToolTheme::inspectorRowBackground,
-                                ToolTheme::borderSubtle,
-                                ToolTheme::panelBorderWidth,
-                                {0.0f, 0.0f, 0.0f, 0.0f},
-                                {},
-                                ToolTheme::rowRadius);
+        toolui::setRectPayload(context.ui, context.surface, rowPanel.root(), {0, 0, 0, 0});
 
-        gts::ui::UiPanelDesc railDesc;
-        railDesc.layout = toolui::rect(0.000f, 0.120f, 0.010f, 0.760f);
-        railDesc.styleClass.clear();
-        railDesc.enabled      = true;
-        railDesc.interactable = false;
-        rail.build(context, rowPanel.content(), railDesc);
-        toolui::setRectPayload(context.ui, context.surface, rail.root(), ToolTheme::borderSubtle);
-
+        auto layout                          = toolui::rect(0, 0, 0.46f, 1);
+        layout.constraints.preferredHeight   = {UiLayoutUnit::Content, 0};
+        layout.constraints.verticalAlignment = UiLayoutAlignment::Center;
         name.build(
             context,
             rowPanel.content(),
-            toolLabel(
-                font, "", nameLayout(), ToolTheme::mutedText, ToolTheme::smallTextScale, UiHorizontalAlign::Left, 1));
-        gts::ui::UiLabelDesc valueDesc = toolLabel(
-            font, "", valueLayout(false), ToolTheme::text, ToolTheme::smallTextScale, UiHorizontalAlign::Right, 1);
-        valueDesc.wrapMode = UiTextWrapMode::None;
-        value.build(context, rowPanel.content(), valueDesc);
-
-        std::array<ToolToolbarButtonSlot, 1> toggleSlots;
-        toggleSlots[0] = {"--", toolui::rect(0.735f, 0.130f, 0.235f, 0.740f)};
-        toggle.build(context, rowPanel.content(), font, toggleSlots, ToolTheme::smallTextScale);
-
-        std::array<ToolToolbarButtonSlot, 2> stepperSlots;
-        stepperSlots[0] = {"-", toolui::rect(0.735f, 0.130f, 0.105f, 0.740f)};
-        stepperSlots[1] = {"+", toolui::rect(0.865f, 0.130f, 0.105f, 0.740f)};
-        stepper.build(context, rowPanel.content(), font, stepperSlots, ToolTheme::smallTextScale);
+            toolLabel(font, "", layout, ToolTheme::mutedText, ToolTheme::bodyTextScale, UiHorizontalAlign::Left, 0));
+        value.build(
+            context,
+            rowPanel.content(),
+            toolLabel(font, "", layout, ToolTheme::text, ToolTheme::bodyTextScale, UiHorizontalAlign::Right, 0));
     }
 
     void
-    ToolPropertyRow::sync(gts::ui::UiWidgetContext& context, bool rowVisible, const ToolPropertyDescriptor& descriptor)
+    ToolPropertyRow::sync(gts::ui::UiWidgetContext& context, BitmapFont* font, const ToolPropertyDescriptor& descriptor)
     {
-        visible  = rowVisible;
         property = descriptor;
-
-        rowPanel.setVisible(context, visible);
-        rail.setVisible(context, visible);
-        name.setVisible(context, visible);
-        value.setVisible(context, visible);
-        const bool editable = visible && property.enabled && !property.readOnly;
+        const bool editable = property.enabled && !property.readOnly;
         const bool showToggle =
             editable && (property.kind == ToolPropertyKind::Bool || property.kind == ToolPropertyKind::Enum);
         const bool showStepper =
             editable && (property.kind == ToolPropertyKind::Float || property.kind == ToolPropertyKind::Int ||
                          property.kind == ToolPropertyKind::UInt);
-        const bool showControls = showToggle || showStepper;
+        const bool boolean = property.kind == ToolPropertyKind::Bool;
+        name.setText(context, property.displayName.empty() ? property.id : property.displayName);
 
-        if (visible)
+        const bool showValue = !showToggle || !boolean;
+        value.setVisible(context, showValue);
+        if (showValue)
         {
-            context.ui.setLayout(context.surface, name.root(), nameLayout());
-            context.ui.setLayout(context.surface, value.root(), valueLayout(showControls));
-            name.setText(context, property.displayName.empty() ? property.id : property.displayName);
+            auto layout                        = toolui::rect(0.47f, 0, showToggle || showStepper ? 0.235f : 0.51f, 1);
+            layout.constraints.preferredHeight = {UiLayoutUnit::Content, 0};
+            layout.constraints.verticalAlignment = UiLayoutAlignment::Center;
+            context.ui.setLayout(context.surface, value.root(), layout);
             value.setText(context, valueText(property));
+            toolui::setTextColor(context.ui,
+                                 context.surface,
+                                 value.root(),
+                                 property.enabled ? ToolTheme::text : ToolTheme::disabledText);
         }
 
-        const UiColor fill      = editable ? ToolTheme::cardBackground : ToolTheme::inspectorRowBackground;
-        const UiColor railColor = editable ? ToolTheme::rowAccent : ToolTheme::borderSubtle;
-        toolui::setPanelPayload(context.ui,
-                                context.surface,
-                                rowPanel.root(),
-                                fill,
-                                editable ? ToolTheme::accentMuted : ToolTheme::borderSubtle,
-                                ToolTheme::panelBorderWidth,
-                                {0.0f, 0.0f, 0.0f, 0.0f},
-                                {},
-                                ToolTheme::rowRadius);
-        toolui::setRectPayload(context.ui, context.surface, rail.root(), railColor);
-        toolui::setTextColor(
-            context.ui, context.surface, name.root(), editable ? ToolTheme::text : ToolTheme::mutedText);
-        toolui::setTextColor(
-            context.ui, context.surface, value.root(), property.enabled ? ToolTheme::text : ToolTheme::disabledText);
-
-        toggle.sync(context,
-                    0,
-                    showToggle,
-                    property.kind == ToolPropertyKind::Bool ? (property.boolValue ? "ON" : "OFF") : "NEXT",
-                    showToggle,
-                    property.kind == ToolPropertyKind::Bool && property.boolValue);
-        stepper.sync(context, 0, showStepper, "-", showStepper, false);
-        stepper.sync(context, 1, showStepper, "+", showStepper, false);
+        if (showToggle && !toggle.valid())
+            toggle.build(context,
+                         rowPanel.content(),
+                         toolButton(font, "", toolui::rect(0.74f, 0.08f, 0.24f, 0.84f), ToolTheme::buttonTextScale));
+        if (toggle.valid())
+            syncToolButton(context,
+                           toggle,
+                           showToggle,
+                           boolean ? (property.boolValue ? "On" : "Off") : "Next",
+                           showToggle,
+                           boolean && property.boolValue);
+        if (showStepper && !decrement.valid())
+        {
+            decrement.build(
+                context,
+                rowPanel.content(),
+                toolButton(font, "-", toolui::rect(0.74f, 0.08f, 0.11f, 0.84f), ToolTheme::buttonTextScale));
+            increment.build(
+                context,
+                rowPanel.content(),
+                toolButton(font, "+", toolui::rect(0.87f, 0.08f, 0.11f, 0.84f), ToolTheme::buttonTextScale));
+        }
+        if (decrement.valid())
+        {
+            syncToolButton(context, decrement, showStepper, "-", showStepper, false);
+            syncToolButton(context, increment, showStepper, "+", showStepper, false);
+        }
     }
 
     void ToolPropertyRow::onEvent(gts::ui::UiWidgetContext& context, UiEvent& event, ToolCommandQueue& commands)
     {
-        toggle.onEvent(context, event);
-        stepper.onEvent(context, event);
-
-        const bool togglePressed    = toggle.consumePressed(0);
-        const bool decrementPressed = stepper.consumePressed(0);
-        const bool incrementPressed = stepper.consumePressed(1);
-
-        if (!visible || !property.enabled || property.readOnly)
+        if (property.readOnly || !property.enabled || !rowPanel.contains(event))
             return;
 
-        if (togglePressed)
+        toggle.onEvent(context, event);
+        decrement.onEvent(context, event);
+        increment.onEvent(context, event);
+
+        if (toggle.consumePressed())
         {
             if (property.kind == ToolPropertyKind::Bool)
             {
@@ -157,9 +132,9 @@ namespace gts::tools
             }
         }
 
-        if (decrementPressed)
+        if (decrement.consumePressed())
             emitStepped(commands, -1);
-        if (incrementPressed)
+        if (increment.consumePressed())
             emitStepped(commands, 1);
     }
 
@@ -168,20 +143,9 @@ namespace gts::tools
         name.destroy(context);
         value.destroy(context);
         toggle.destroy(context);
-        stepper.destroy(context);
-        rail.destroy(context);
+        decrement.destroy(context);
+        increment.destroy(context);
         rowPanel.destroy(context);
-    }
-
-    UiLayoutSpec ToolPropertyRow::nameLayout()
-    {
-        return toolui::rect(0.035f, 0.160f, 0.345f, 0.680f);
-    }
-
-    UiLayoutSpec ToolPropertyRow::valueLayout(bool hasControls)
-    {
-        return hasControls ? toolui::rect(0.405f, 0.160f, 0.300f, 0.680f)
-                           : toolui::rect(0.405f, 0.160f, 0.555f, 0.680f);
     }
 
     std::string ToolPropertyRow::valueText(const ToolPropertyDescriptor& descriptor)
@@ -190,7 +154,7 @@ namespace gts::tools
         {
         case ToolPropertyKind::Label:
         case ToolPropertyKind::ReadOnlyText:
-            return toolui::compact(descriptor.textValue, 56);
+            return descriptor.textValue;
         case ToolPropertyKind::Bool:
             return descriptor.boolValue ? "true" : "false";
         case ToolPropertyKind::Float:
@@ -270,5 +234,85 @@ namespace gts::tools
         default:
             return;
         }
+    }
+
+    void ToolPropertyInspector::build(gts::ui::UiWidgetContext& context, UiHandle parent, const UiLayoutSpec& layout)
+    {
+        gts::ui::UiScrollViewDesc viewport;
+        viewport.layout          = layout;
+        viewport.wheelStepPixels = PropertyRowHeight + DefaultEditorTheme.spacing.rowGapPixels;
+        viewport.indicatorColor  = ToolTheme::mutedText;
+        scroll.build(context, parent, viewport);
+
+        gts::ui::UiStackDesc stack;
+        stack.layout = gts::ui::fillLayout();
+        content.build(context, scroll.root(), stack);
+    }
+
+    void ToolPropertyInspector::sync(gts::ui::UiWidgetContext&               context,
+                                     BitmapFont*                             font,
+                                     const std::vector<ToolPropertySection>& properties)
+    {
+        while (sections.size() > properties.size())
+        {
+            sections.back().stack.destroy(context);
+            sections.pop_back();
+        }
+
+        for (size_t i = 0; i < properties.size(); ++i)
+        {
+            const auto& group = properties[i];
+            if (i == sections.size())
+            {
+                auto&                section = sections.emplace_back();
+                gts::ui::UiStackDesc stack;
+                stack.layout.stackGapPixels = DefaultEditorTheme.spacing.rowGapPixels;
+                section.stack.build(context, content.root(), stack);
+                UiLayoutSpec title;
+                title.constraints.minHeight = {UiLayoutUnit::Pixels, 42.0f};
+                section.header.build(
+                    context,
+                    section.stack.root(),
+                    toolLabel(
+                        font, "", title, ToolTheme::focus, ToolTheme::headerTextScale, UiHorizontalAlign::Left, 0));
+            }
+
+            auto& section = sections[i];
+            if (section.title != group.title)
+            {
+                section.title = group.title;
+                section.header.setText(context, group.title);
+                scroll.setContentOffset(context, {});
+            }
+            auto& rows = section.rows;
+            while (rows.size() > group.properties.size())
+            {
+                rows.back().destroy(context);
+                rows.pop_back();
+            }
+            while (rows.size() < group.properties.size())
+                rows.emplace_back().build(context, section.stack.root(), font);
+            for (size_t j = 0; j < rows.size(); ++j)
+                rows[j].sync(context, font, group.properties[j]);
+        }
+    }
+
+    void ToolPropertyInspector::onEvent(gts::ui::UiWidgetContext& context, UiEvent& event, ToolCommandQueue& commands)
+    {
+        if (!scroll.contains(event))
+            return;
+        scroll.onEvent(context, event);
+        if (event.consumed)
+            return;
+        for (Section& section : sections)
+            for (ToolPropertyRow& row : section.rows)
+                row.onEvent(context, event, commands);
+    }
+
+    void ToolPropertyInspector::destroy(gts::ui::UiWidgetContext& context)
+    {
+        sections.clear();
+        content.destroy(context);
+        scroll.destroy(context);
     }
 } // namespace gts::tools

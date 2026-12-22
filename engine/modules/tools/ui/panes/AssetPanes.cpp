@@ -1,6 +1,7 @@
 #include "AssetPanes.h"
 #include <array>
 #include <string>
+#include <utility>
 #include "ToolPaneBase.h"
 #include "ToolStringUtils.h"
 
@@ -32,24 +33,11 @@ namespace gts::tools
                                   bool                      visible)
     {
         updateRoot(context, layout, visible);
-        std::vector<ToolSelectableRowData> rows;
-        rows.reserve(view.assets.size());
-        for (const ToolAssetRow& asset : view.assets)
-        {
-            ToolSelectableRowData row;
-            row.badge     = asset.valid ? "AS" : "!";
-            row.primary   = asset.label;
-            row.secondary = asset.summary;
-            row.selected  = asset.active;
-            row.warning   = !asset.valid;
-            rows.push_back(std::move(row));
-        }
-
         const bool hasPrevious = visible && view.assetOffset > 0;
         const bool hasNext     = visible && view.assetOffset + view.assets.size() < view.assetTotal;
         assets.sync(context,
                     visible,
-                    rows,
+                    view.assets,
                     pageText(view.assetOffset, view.assets.size(), view.assetTotal),
                     hasPrevious,
                     hasNext);
@@ -72,7 +60,7 @@ namespace gts::tools
         {
             ToolCommand command;
             command.type  = ToolCommandType::SelectAsset;
-            command.value = view.assets[rowIndex].manifestPath;
+            command.value = view.assets[rowIndex].id;
             commands.push(std::move(command));
         }
     }

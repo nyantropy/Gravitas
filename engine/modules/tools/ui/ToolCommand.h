@@ -16,8 +16,6 @@ namespace gts::tools
         ToggleCameraGuides,
         LoadScene,
         OpenParticleEffect,
-        EffectPagePrevious,
-        EffectPageNext,
         SelectAsset,
         AssetPagePrevious,
         AssetPageNext,

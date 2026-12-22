@@ -72,6 +72,7 @@ namespace gts::tools
         gts::ui::UiStackWidget  sceneGroup;
         gts::ui::UiLabelWidget  sceneCaption;
         gts::ui::UiLabelWidget sceneLabel;
+        gts::ui::UiLabelWidget  particleCount;
         gts::ui::UiPanelWidget actionGroup;
         ToolToolbarRow<4>      actions;
         gts::ui::UiButtonWidget cameraGuides;
@@ -98,6 +99,7 @@ namespace gts::tools
 
         private:
         gts::ui::UiLabelWidget status;
+        gts::ui::UiLabelWidget particleInfo;
     };
 
 } // namespace gts::tools

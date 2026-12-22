@@ -1,7 +1,6 @@
 #include "WorldPanes.h"
 #include <string>
 #include <utility>
-#include <vector>
 #include "ToolPaneBase.h"
 
 namespace gts::tools
@@ -34,16 +33,7 @@ namespace gts::tools
         if (!visible)
             return;
 
-        std::vector<ToolSelectableRowData> rows;
-        rows.reserve(view.scenes.size());
-        for (const ToolSceneRow& scene : view.scenes)
-        {
-            ToolSelectableRowData row;
-            row.primary  = scene.label;
-            row.selected = scene.active;
-            rows.push_back(std::move(row));
-        }
-        scenes.sync(context, visible, rows, std::to_string(rows.size()));
+        scenes.sync(context, visible, view.scenes);
     }
 
     void SceneBrowserPane::onEvent(gts::ui::UiWidgetContext& context,
@@ -54,7 +44,7 @@ namespace gts::tools
         scenes.onEvent(context, event);
 
         size_t rowIndex = 0;
-        if (scenes.consumeRowPressed(rowIndex) && rowIndex < view.scenes.size() && !view.scenes[rowIndex].active)
+        if (scenes.consumeRowPressed(rowIndex) && rowIndex < view.scenes.size() && !view.scenes[rowIndex].selected)
         {
             ToolCommand command;
             command.type  = ToolCommandType::LoadScene;

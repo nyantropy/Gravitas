@@ -82,15 +82,25 @@ namespace gts::tools
         }
         for (int i = -halfCells; i <= halfCells; ++i)
         {
-            const float     p     = static_cast<float>(i);
-            const glm::vec3 color = i == 0 ? glm::vec3(0.240f, 0.340f, 0.410f) : glm::vec3(0.075f, 0.098f, 0.125f);
+            if (i == 0)
+                continue;
+            const float     p = static_cast<float>(i);
+            const glm::vec3 color{0.050f, 0.065f, 0.080f};
             appendPreviewGridLine(mesh.vertices, mesh.indices, {-extent, 0.0f, p}, {extent, 0.0f, p}, thickness, color);
             appendPreviewGridLine(mesh.vertices, mesh.indices, {p, 0.0f, -extent}, {p, 0.0f, extent}, thickness, color);
         }
-        appendPreviewGridLine(
-            mesh.vertices, mesh.indices, {-0.8f, 0.012f, 0.0f}, {0.8f, 0.012f, 0.0f}, 0.030f, {0.180f, 0.330f, 0.620f});
-        appendPreviewGridLine(
-            mesh.vertices, mesh.indices, {0.0f, 0.016f, -0.8f}, {0.0f, 0.016f, 0.8f}, 0.030f, {0.200f, 0.470f, 0.370f});
+        appendPreviewGridLine(mesh.vertices,
+                              mesh.indices,
+                              {0.0f, 0.012f, 0.0f},
+                              {0.8f, 0.012f, 0.0f},
+                              thickness,
+                              {0.110f, 0.200f, 0.360f});
+        appendPreviewGridLine(mesh.vertices,
+                              mesh.indices,
+                              {0.0f, 0.016f, 0.0f},
+                              {0.0f, 0.016f, 0.8f},
+                              thickness,
+                              {0.130f, 0.270f, 0.200f});
 
         gts::rendering::SurfaceMaterialDescriptor material;
         material.baseColor       = {1.0f, 1.0f, 1.0f, 0.72f};
@@ -260,7 +270,6 @@ namespace gts::tools
         CameraDescriptionComponent& camera = world.getComponent<CameraDescriptionComponent>(cameraEntity);
         camera.target                      = cameraState.target;
         camera.up                          = {0.0f, 1.0f, 0.0f};
-        camera.fov                         = glm::radians(70.0f);
         camera.aspectRatio        = static_cast<float>(std::max(1u, width)) / static_cast<float>(std::max(1u, height));
         camera.active             = true;
         const bool playbackPaused = !playing;
@@ -315,7 +324,7 @@ namespace gts::tools
         CameraDescriptionComponent camera;
         camera.target      = {0.0f, 0.6f, 0.0f};
         camera.up          = {0.0f, 1.0f, 0.0f};
-        camera.fov         = glm::radians(70.0f);
+        camera.fov         = glm::radians(48.0f);
         camera.nearClip    = 0.05f;
         camera.farClip     = 250.0f;
         camera.aspectRatio = 1.0f;

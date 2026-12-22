@@ -44,10 +44,7 @@ namespace gts::tools
         std::string applyStartupOptions(const ToolStartupOptions& options);
 
         private:
-        static constexpr size_t EffectPageSize  = 6;
         static constexpr size_t AssetPageSize   = 10;
-        static constexpr size_t EmitterPageSize = 5;
-        static constexpr size_t ModulePageSize  = 4;
 
         static constexpr const char* PropertyEmitterEnabled      = "particle.emitter.enabled";
         static constexpr const char* PropertyEmitterMaxParticles = "particle.emitter.maxParticles";
@@ -64,7 +61,6 @@ namespace gts::tools
         ToolWorkspace   activeWorkspace;
 
         std::vector<std::string> effectPaths;
-        size_t                   effectOffset = 0;
         size_t                   assetOffset  = 0;
 
         AssetBrowserSession          assetSession;
@@ -92,9 +88,6 @@ namespace gts::tools
                                 const EngineToolStateComponent&     state,
                                 const EngineToolWorkspaceComponent& workspace);
 
-
-        void fillEffectRows(ToolShellView& view);
-
         void fillAssetRows(ToolShellView& view) const;
 
         void fillSelectedAsset(ToolShellView& view) const;
@@ -106,8 +99,6 @@ namespace gts::tools
         void fillPropertySections(ToolShellView& view) const;
 
         bool applyPropertyEdit(const ToolCommand& command, std::string& status);
-
-        void fillDiagnostics(ToolShellView& view) const;
 
         static ToolCommand propertyEditCommand(const std::string& id);
 
@@ -138,14 +129,8 @@ namespace gts::tools
                                                    uint32_t           maxValue,
                                                    uint32_t           step);
 
-        static const gts::particles::ParticleModuleParameterDefinition*
-                           findParameterDefinition(const gts::particles::ParticleModuleInstance&  module,
-                                                   const gts::particles::ParticleModuleParameter& parameter);
-        static std::string parameterLabel(const gts::particles::ParticleModuleInstance&  module,
-                                          const gts::particles::ParticleModuleParameter& parameter);
-
-        static std::string parameterValueText(const gts::particles::ParticleModuleInstance&  module,
-                                              const gts::particles::ParticleModuleParameter& parameter);
+        static std::string parameterValueText(const gts::particles::ParticleModuleParameter&           parameter,
+                                              const gts::particles::ParticleModuleParameterDefinition* definition);
 
         void collectEffectPaths(ECSWorld& world);
 

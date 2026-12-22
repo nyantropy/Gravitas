@@ -1,38 +1,15 @@
 #include "EngineToolShellSystem.h"
-#include "ParticleEffectRegistry.h"
-#include "RenderingControllerContext.h"
-#include "UiControllerContext.h"
 #include <algorithm>
-#include <cmath>
+#include <cctype>
 #include <cstdint>
-#include <filesystem>
-#include <limits>
-#include <memory>
 #include <string>
 #include <utility>
-#include <vector>
 #include "AssetBrowserSession.h"
-#include "ECSControllerSystem.h"
-#include "ECSWorld.h"
-#include "EditorPreviewRenderData.h"
-#include "EngineToolInputCaptureSystem.h"
-#include "EngineToolPreviewCoordinator.h"
-#include "IResourceProvider.h"
-#include "EngineToolShellComposition.h"
-#include "EngineToolStateComponent.h"
-#include "EngineToolWorkspaceComponent.h"
-#include "GraphicsConstants.h"
-#include "GtsPaths.h"
-#include "InputBindingRegistry.h"
 #include "ParticleEditorSession.h"
 #include "ParticleEffectAsset.h"
-#include "ParticleEmitterComponent.h"
 #include "ParticleModuleAuthoring.h"
-#include "RegisteredSceneInfo.h"
-#include "TimeContext.h"
-#include "ToolLaunchPreset.h"
+#include "ToolPropertyTypes.h"
 #include "ToolStringUtils.h"
-#include "UiSystem.h"
 
 namespace gts::tools
 {
@@ -101,34 +78,14 @@ namespace gts::tools
             return;
         }
 
-        if (!particleSession.hasAsset())
-        {
-            ToolPropertySection empty;
-            empty.title = "Particle Inspector";
-            empty.properties.push_back(readOnlyProperty("particle.empty.asset", "Asset", "Select a particle asset"));
-            empty.properties.push_back(readOnlyProperty("particle.empty.preview", "Preview", "separate viewport"));
-            view.propertySections.push_back(std::move(empty));
-            return;
-        }
-
-        const ParticleEffectAsset& asset = particleSession.asset();
-        ToolPropertySection        effect;
-        effect.title = "Effect";
-        effect.properties.push_back(readOnlyProperty("particle.effect.name", "Name", particleSession.title()));
-        effect.properties.push_back(
-            readOnlyProperty("particle.effect.emitters", "Emitters", std::to_string(asset.emitters.size())));
-        view.propertySections.push_back(std::move(effect));
-
         const ParticleEffectEmitter* emitter = particleSession.selectedEmitter();
         if (emitter == nullptr)
             return;
 
         ToolPropertySection emitterSection;
-        emitterSection.title = "Emitter";
-        emitterSection.properties.push_back(readOnlyProperty(
-            "particle.emitter.name", "Name", emitter->name.empty() ? emitter->stableId : emitter->name));
+        emitterSection.title = "Emitter   /   " + (emitter->name.empty() ? emitter->stableId : emitter->name);
         emitterSection.properties.push_back(
-            boolProperty(PropertyEmitterEnabled, "Enabled", emitter->descriptor.enabled));
+            boolProperty(PropertyEmitterEnabled, "Emitter enabled", emitter->descriptor.enabled));
         emitterSection.properties.push_back(uintProperty(
             PropertyEmitterMaxParticles, "Max particles", emitter->descriptor.maxParticles, 1u, 4096u, 16u));
         emitterSection.properties.push_back(floatProperty(
@@ -145,40 +102,78 @@ namespace gts::tools
                                                           emitter->descriptor.lifetimeMin,
                                                           60.0f,
                                                           0.10f));
+        const auto& program = emitter->compiledProgram;
+        emitterSection.properties.push_back(
+            readOnlyProperty("particle.emitter.program",
+                             "Program",
+                             program.valid ? std::to_string(program.modules.size()) + " compiled modules" : "Invalid"));
         view.propertySections.push_back(std::move(emitterSection));
 
-        if (const gts::particles::ParticleModuleInstance* module = particleSession.selectedModule())
+        const auto* module     = particleSession.selectedModule();
+        const auto* definition = module ? gts::particles::findParticleModuleDefinition(module->typeId) : nullptr;
+        if (module)
         {
             ToolPropertySection moduleSection;
-            moduleSection.title = "Module";
+            moduleSection.title =
+                "Module   /   " + (module->displayName.empty() ? module->typeId : module->displayName);
             moduleSection.properties.push_back(readOnlyProperty(
-                "particle.module.name", "Name", module->displayName.empty() ? module->typeId : module->displayName));
-            moduleSection.properties.push_back(boolProperty(PropertyModuleEnabled, "Enabled", module->enabled));
+                "particle.module.stage",
+                "Stage",
+                definition ? gts::particles::executionStageLabel(definition->executionStage) : "Unknown"));
+            moduleSection.properties.push_back(boolProperty(PropertyModuleEnabled, "Module enabled", module->enabled));
             view.propertySections.push_back(std::move(moduleSection));
-
-            ToolPropertySection parameters;
-            parameters.title                                 = "Module Parameters";
-            constexpr size_t MaxDisplayedModuleParameterRows = 18;
-            const bool       hasHiddenParameters = module->parameters.size() > MaxDisplayedModuleParameterRows;
-            const size_t     parameterCount =
-                hasHiddenParameters ? MaxDisplayedModuleParameterRows - 1 : module->parameters.size();
-            for (size_t i = 0; i < parameterCount; ++i)
-            {
-                const gts::particles::ParticleModuleParameter& parameter = module->parameters[i];
-                parameters.properties.push_back(readOnlyProperty("particle.module.parameter." + parameter.id,
-                                                                 parameterLabel(*module, parameter),
-                                                                 parameterValueText(*module, parameter)));
-            }
-            if (hasHiddenParameters)
-            {
-                parameters.properties.push_back(
-                    readOnlyProperty("particle.module.parameter.more",
-                                     "More",
-                                     std::to_string(module->parameters.size() - parameterCount) + " hidden"));
-            }
-            if (!parameters.properties.empty())
-                view.propertySections.push_back(std::move(parameters));
         }
+
+        if (!program.diagnostics.empty())
+        {
+            ToolPropertySection diagnostics;
+            diagnostics.title = "Diagnostics";
+            for (size_t i = 0; i < program.diagnostics.size(); ++i)
+            {
+                const auto& diagnostic = program.diagnostics[i];
+                const bool  error = diagnostic.severity == gts::particles::ParticleModuleGraphDiagnosticSeverity::Error;
+                std::string label = error ? "Error" : "Warning";
+                const auto& source =
+                    diagnostic.moduleStableId.empty() ? diagnostic.moduleTypeId : diagnostic.moduleStableId;
+                if (!source.empty())
+                    label += " / " + source;
+                diagnostics.properties.push_back(
+                    readOnlyProperty("particle.emitter.diagnostic." + std::to_string(i), label, diagnostic.message));
+            }
+            view.propertySections.push_back(std::move(diagnostics));
+        }
+
+        if (!module || module->parameters.empty())
+            return;
+
+        ToolPropertySection parameters;
+        parameters.title = "Module parameters";
+        for (const auto& parameter : module->parameters)
+        {
+            const gts::particles::ParticleModuleParameterDefinition* field = nullptr;
+            if (definition)
+            {
+                const auto found = std::ranges::find(
+                    definition->parameters, parameter.id, &gts::particles::ParticleModuleParameterDefinition::id);
+                if (found != definition->parameters.end())
+                    field = &*found;
+            }
+
+            std::string label = field && !field->label.empty() ? field->label : parameter.id;
+            if (!label.empty() && std::ranges::none_of(label,
+                                                       [](unsigned char ch)
+                                                       {
+                                                           return std::islower(ch);
+                                                       }))
+            {
+                std::replace(label.begin(), label.end(), '_', ' ');
+                for (size_t i = 1; i < label.size(); ++i)
+                    label[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(label[i])));
+            }
+            parameters.properties.push_back(readOnlyProperty(
+                "particle.module.parameter." + parameter.id, label, parameterValueText(parameter, field)));
+        }
+        view.propertySections.push_back(std::move(parameters));
     }
 
     ToolCommand EngineToolShellSystem::propertyEditCommand(const std::string& id)
@@ -248,15 +243,9 @@ namespace gts::tools
         return descriptor;
     }
 
-    std::string EngineToolShellSystem::parameterLabel(const gts::particles::ParticleModuleInstance&  module,
-                                                      const gts::particles::ParticleModuleParameter& parameter)
-    {
-        const auto* definition = findParameterDefinition(module, parameter);
-        return definition && !definition->label.empty() ? definition->label : parameter.id;
-    }
-
-    std::string EngineToolShellSystem::parameterValueText(const gts::particles::ParticleModuleInstance&  module,
-                                                          const gts::particles::ParticleModuleParameter& parameter)
+    std::string
+    EngineToolShellSystem::parameterValueText(const gts::particles::ParticleModuleParameter&           parameter,
+                                              const gts::particles::ParticleModuleParameterDefinition* definition)
     {
         using Type = gts::particles::ParticleModuleParameterType;
         switch (parameter.type)
@@ -269,44 +258,26 @@ namespace gts::tools
             return parameter.boolValue ? "true" : "false";
         case Type::Enum:
         {
-            if (const auto* definition = findParameterDefinition(module, parameter))
+            if (definition)
             {
-                const auto option = std::find_if(definition->enumOptions.begin(),
-                                                 definition->enumOptions.end(),
-                                                 [&](const auto& candidate)
-                                                 {
-                                                     return candidate.value == parameter.uintValue;
-                                                 });
+                const auto option = std::ranges::find(
+                    definition->enumOptions, parameter.uintValue, &gts::particles::ParticleModuleEnumOption::value);
                 if (option != definition->enumOptions.end())
                     return option->label;
             }
             return std::to_string(parameter.uintValue);
         }
         case Type::String:
-            return parameter.stringValue.empty() ? "<empty>" : toolui::compact(parameter.stringValue, 26);
+            return parameter.stringValue.empty() ? "<empty>" : parameter.stringValue;
         case Type::FloatCurve:
             return std::to_string(parameter.floatCurveValue.size()) + " keys";
         case Type::ColorGradient:
             return std::to_string(parameter.colorGradientValue.size()) + " colors";
         case Type::BurstTimeline:
-            return std::to_string(parameter.burstTimelineValue.size()) + " bursts";
+            return parameter.burstTimelineValue.size() == 1
+                       ? "1 burst"
+                       : std::to_string(parameter.burstTimelineValue.size()) + " bursts";
         }
         return {};
-    }
-
-    const gts::particles::ParticleModuleParameterDefinition*
-    EngineToolShellSystem::findParameterDefinition(const gts::particles::ParticleModuleInstance&  module,
-                                                   const gts::particles::ParticleModuleParameter& parameter)
-    {
-        const auto* definition = gts::particles::findParticleModuleDefinition(module.typeId);
-        if (!definition)
-            return nullptr;
-        const auto found = std::find_if(definition->parameters.begin(),
-                                        definition->parameters.end(),
-                                        [&](const auto& candidate)
-                                        {
-                                            return candidate.id == parameter.id;
-                                        });
-        return found == definition->parameters.end() ? nullptr : &*found;
     }
 } // namespace gts::tools

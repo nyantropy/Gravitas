@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "EngineToolUiHelpers.h"
+#include "ToolPane.h"
 #include "ToolTheme.h"
 #include "UiWidget.h"
 
@@ -44,21 +45,6 @@ namespace gts::tools
                         bool                      warning = false);
 
     std::string toolPageText(size_t offset, size_t visible, size_t total);
-
-    struct ToolSelectableRowData
-    {
-        std::string icon;
-        std::string badge;
-        std::string primary;
-        std::string secondary;
-        size_t      depth       = 0;
-        bool        visible     = true;
-        bool        selected    = false;
-        bool        enabled     = true;
-        bool        warning     = false;
-        bool        hasChildren = false;
-        bool        expanded    = false;
-    };
 
     class ToolSelectableRow
     {

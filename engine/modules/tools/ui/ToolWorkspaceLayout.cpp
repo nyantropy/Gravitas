@@ -22,52 +22,7 @@ namespace gts::tools
                 }
                 break;
             case ToolWorkspace::Particles:
-            {
-
-                switch (descriptor.id)
-                {
-                case ToolPaneId::ParticlePreviewViewport:
-                    descriptor.dockArea                 = ToolDockArea::Center;
-                    descriptor.order                    = 0;
-                    descriptor.visibleInParticles       = true;
-                    descriptor.preferredSize            = 0.0f;
-                    descriptor.preferredSizeInParticles = 0.0f;
-                    descriptor.minimumSize              = 0.0f;
-                    break;
-
-                case ToolPaneId::PropertyInspector:
-                    descriptor.dockArea                 = ToolDockArea::Right;
-                    descriptor.order                    = 0;
-                    descriptor.visibleInParticles       = true;
-                    descriptor.preferredSizeInParticles = 0.700f;
-                    break;
-
-                case ToolPaneId::Diagnostics:
-                    descriptor.dockArea                 = ToolDockArea::Right;
-                    descriptor.order                    = 1;
-                    descriptor.visibleInParticles       = true;
-                    descriptor.preferredSizeInParticles = 0.0f;
-                    break;
-
-                case ToolPaneId::EffectHierarchy:
-                    descriptor.dockArea                 = ToolDockArea::Left;
-                    descriptor.order                    = 0;
-                    descriptor.visibleInParticles       = true;
-                    descriptor.preferredSizeInParticles = 0.780f;
-                    break;
-
-                case ToolPaneId::EmitterDetails:
-                    descriptor.dockArea                 = ToolDockArea::Left;
-                    descriptor.order                    = 1;
-                    descriptor.visibleInParticles       = true;
-                    descriptor.preferredSizeInParticles = 0.220f;
-                    break;
-
-                default:
-                    break;
-                }
-            }
-            break;
+                break;
             case ToolWorkspace::Assets:
             {
 

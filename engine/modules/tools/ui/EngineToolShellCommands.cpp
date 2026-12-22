@@ -80,14 +80,6 @@ namespace gts::tools
                 }
                 break;
 
-            case ToolCommandType::EffectPagePrevious:
-                effectOffset = effectOffset < EffectPageSize ? 0 : effectOffset - EffectPageSize;
-                break;
-
-            case ToolCommandType::EffectPageNext:
-                effectOffset += EffectPageSize;
-                break;
-
             case ToolCommandType::SelectAsset:
                 assetSession.select(command.value);
                 activeWorkspace = ToolWorkspace::Assets;

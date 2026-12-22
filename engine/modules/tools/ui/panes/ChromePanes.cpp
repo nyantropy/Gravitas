@@ -111,13 +111,22 @@ namespace gts::tools
         nameLayout.constraints.grow = 1.0f;
         sceneLabel.build(context, sceneGroup.root(), label("", nameLayout, ToolTheme::text, ToolTheme::bodyTextScale));
 
-        buildPanel(
-            context, actionGroup, content(), toolui::rect(0.40f, 0.0f, 0.40f, 1.0f), transparent(), false, false);
+        auto actionLayout                            = toolui::rect(0.40f, 0, 0.40f, 1);
+        actionLayout.constraints.preferredWidth      = {UiLayoutUnit::Pixels, 400.0f};
+        actionLayout.constraints.horizontalAlignment = UiLayoutAlignment::Center;
+        buildPanel(context, actionGroup, content(), actionLayout, transparent(), false, false);
         std::array<ToolToolbarButtonSlot, 4> slots;
-        slots[0] = {"Save", toolui::rect(0.025f, 0.150f, 0.170f, 0.700f)};
-        slots[1] = {"Reload", toolui::rect(0.215f, 0.150f, 0.210f, 0.700f)};
-        slots[2] = {"Play", toolui::rect(0.445f, 0.150f, 0.170f, 0.700f)};
-        slots[3] = {"Restart", toolui::rect(0.635f, 0.150f, 0.340f, 0.700f)};
+        slots[0] = {"Save", toolui::rect(0.01f, 0.15f, 0.23f, 0.70f)};
+        slots[1] = {"Reload", toolui::rect(0.26f, 0.15f, 0.23f, 0.70f)};
+        slots[2] = {"Play", toolui::rect(0.51f, 0.15f, 0.23f, 0.70f)};
+        slots[3] = {"Restart", toolui::rect(0.76f, 0.15f, 0.23f, 0.70f)};
+        particleCount.build(context,
+                            content(),
+                            label("",
+                                  toolui::rect(0.81f, 0, 0.175f, 1),
+                                  ToolTheme::mutedText,
+                                  ToolTheme::bodyTextScale,
+                                  UiHorizontalAlign::Right));
         actions.build(context, actionGroup.content(), font, slots, ToolTheme::buttonTextScale);
         auto guidesLayout                            = toolui::rect(0.82f, 0.15f, 0.165f, 0.70f);
         guidesLayout.constraints.preferredWidth      = {UiLayoutUnit::Pixels, 144.0f};
@@ -133,8 +142,14 @@ namespace gts::tools
         updateRoot(context, layout, visible);
         const std::string activeScene =
             view.activeSceneName.empty() ? "none" : toolui::compact(view.activeSceneName, 48);
-        sceneLabel.setText(context, activeScene);
         const bool particleWorkspace = view.activeWorkspace == ToolWorkspace::Particles;
+        sceneCaption.setText(context, particleWorkspace ? "Effect" : "Scene");
+        sceneLabel.setText(context, particleWorkspace ? view.particleTitle : activeScene);
+        particleCount.setVisible(context, visible && particleWorkspace && view.particleLoaded);
+        if (particleWorkspace)
+            particleCount.setText(context,
+                                  std::to_string(view.previewRenderedParticles) + " / " +
+                                      std::to_string(view.previewMaxParticles) + " particles");
         sceneGroup.setVisible(context, visible);
         actionGroup.setVisible(context, visible && particleWorkspace);
         sceneCaption.setVisible(context, visible);
@@ -181,6 +196,7 @@ namespace gts::tools
     {
         sceneCaption.destroy(context);
         sceneLabel.destroy(context);
+        particleCount.destroy(context);
         actions.destroy(context);
         cameraGuides.destroy(context);
         actionGroup.destroy(context);
@@ -199,10 +215,16 @@ namespace gts::tools
                               const UiLayoutSpec&       layout)
     {
         buildRoot(context, parent, font, layout, transparent(), false);
-        status.build(
-            context,
-            content(),
-            label("", toolui::rect(0.014f, 0.120f, 0.960f, 0.760f), ToolTheme::statusText, ToolTheme::smallTextScale));
+        particleInfo.build(context,
+                           content(),
+                           label("",
+                                 toolui::rect(0.48f, 0, 0.505f, 1),
+                                 ToolTheme::mutedText,
+                                 ToolTheme::smallTextScale,
+                                 UiHorizontalAlign::Right));
+        status.build(context,
+                     content(),
+                     label("", toolui::rect(0.014f, 0, 0.96f, 1), ToolTheme::statusText, ToolTheme::smallTextScale));
     }
 
     void StatusBarPane::update(gts::ui::UiWidgetContext& context,
@@ -211,6 +233,17 @@ namespace gts::tools
                                bool                      visible)
     {
         updateRoot(context, layout, visible);
+        const bool showInfo = visible && view.activeWorkspace == ToolWorkspace::Particles && view.particleLoaded;
+        particleInfo.setVisible(context, showInfo);
+        if (showInfo)
+        {
+            std::string info = view.particleDirty ? "Unsaved changes  |  " : "";
+            info += toolui::fixed(view.previewTimeScale, 2) + "x  |  ";
+            if (view.previewLooping)
+                info += "Loop  |  ";
+            particleInfo.setText(context, info + toolui::compact(view.particlePath, 44));
+        }
+        context.ui.setLayout(context.surface, status.root(), toolui::rect(0.014f, 0, showInfo ? 0.45f : 0.96f, 1));
         status.setText(context, view.status);
     }
 
@@ -219,6 +252,7 @@ namespace gts::tools
     void StatusBarPane::destroy(gts::ui::UiWidgetContext& context)
     {
         status.destroy(context);
+        particleInfo.destroy(context);
         destroyRoot(context);
     }
 } // namespace gts::tools

@@ -37,16 +37,12 @@
 
 namespace gts::tools
 {
-    namespace
+    // Registry paths often include "./" while directory entries omit it.
+    static void normalizeEffectPath(std::string& path)
     {
-        void clampPageOffset(size_t& offset, const size_t count, const size_t pageSize)
-        {
-            if (count == 0)
-                offset = 0;
-            else if (offset >= count)
-                offset = ((count - 1) / pageSize) * pageSize;
-        }
-    } // namespace
+        if (path.starts_with("./"))
+            path.erase(0, 2);
+    }
 
     ToolShellView EngineToolShellSystem::buildView(const EcsControllerContext&         ctx,
                                                    const EngineToolStateComponent&     state,
@@ -92,39 +88,35 @@ namespace gts::tools
                                   "resources/assets",
                                   "../resources/assets",
                                   "../../resources/assets"});
-            clampPageOffset(assetOffset, assetSession.assets().size(), AssetPageSize);
+            const size_t count = assetSession.assets().size();
+            if (assetOffset >= count)
+                assetOffset = count == 0 ? 0 : (count - 1) / AssetPageSize * AssetPageSize;
             view.assetOffset = assetOffset;
             fillAssetRows(view);
             fillSelectedAsset(view);
+            view.diagnostics.push_back("Assets: " + std::to_string(assetSession.assets().size()) + " manifests");
+            if (const AssetBrowserEntry* asset = assetSession.selected())
+            {
+                view.diagnostics.push_back(std::string("Selected: ") + assetDisplayName(*asset));
+                view.diagnostics.push_back(std::string("Manifest: ") + (asset->valid ? "valid" : "invalid"));
+                if (!asset->valid)
+                    view.diagnostics.push_back(toolui::compact(asset->error, 52));
+            }
+            else
+            {
+                view.diagnostics.push_back("Selected: none");
+            }
         }
         else
         {
             collectEffectPaths(ctx.world);
-            clampPageOffset(effectOffset, effectPaths.size(), EffectPageSize);
             particleSession.clampSelection();
-            view.effectOffset = effectOffset;
-            fillEffectRows(view);
             fillParticleRows(view);
             fillPreviewSummary(ctx, view);
         }
 
         fillPropertySections(view);
-        fillDiagnostics(view);
         return view;
-    }
-
-    void EngineToolShellSystem::fillEffectRows(ToolShellView& view)
-    {
-        view.effectTotal = effectPaths.size();
-        const size_t end = std::min(effectPaths.size(), effectOffset + EffectPageSize);
-        for (size_t i = effectOffset; i < end; ++i)
-        {
-            ToolEffectRow row;
-            row.path   = effectPaths[i];
-            row.active = row.path == particleSession.path();
-            row.label  = toolui::compact(toolui::stemName(row.path), 30);
-            view.effects.push_back(std::move(row));
-        }
     }
 
     void EngineToolShellSystem::fillAssetRows(ToolShellView& view) const
@@ -135,12 +127,12 @@ namespace gts::tools
         for (size_t i = assetOffset; i < end; ++i)
         {
             const AssetBrowserEntry& asset = assets[i];
-            ToolAssetRow             row;
-            row.manifestPath = asset.manifestPath;
-            row.active       = i == assetSession.selectedIndex();
-            row.valid        = asset.valid;
-            row.label        = toolui::compact(assetDisplayName(asset), 30);
-            row.summary      = asset.valid ? assetMaterialModeSummary(asset.manifest.materialMode) : "invalid";
+            ToolSelectableRowData    row;
+            row.id        = asset.manifestPath;
+            row.selected  = i == assetSession.selectedIndex();
+            row.warning   = !asset.valid;
+            row.primary   = toolui::compact(assetDisplayName(asset), 30);
+            row.secondary = asset.valid ? assetMaterialModeSummary(asset.manifest.materialMode) : "invalid";
             view.assets.push_back(std::move(row));
         }
     }
@@ -178,57 +170,51 @@ namespace gts::tools
         view.particleTitle    = particleSession.title();
         view.previewTimeScale = particleSession.timeScale();
 
+        normalizeEffectPath(view.particlePath);
+        view.effects.reserve(effectPaths.size());
+        for (const auto& path : effectPaths)
+        {
+            std::filesystem::path label(path);
+            label.replace_extension();
+            if (path.starts_with("resources/particles/"))
+                label = label.lexically_relative("resources/particles");
+            view.effects.push_back({path, label.generic_string(), path == view.particlePath});
+        }
+
         if (!view.particleLoaded)
             return;
 
-        const ParticleEffectAsset& asset      = particleSession.asset();
-        const size_t               emitterEnd = std::min(asset.emitters.size(), EmitterPageSize);
-        for (size_t i = 0; i < emitterEnd; ++i)
+        for (const auto& emitter : particleSession.asset().emitters)
         {
-            const ParticleEffectEmitter& emitter = asset.emitters[i];
-            ToolEmitterRow               row;
-            row.index   = i;
-            row.active  = i == particleSession.selectedEmitterIndex();
-            row.enabled = emitter.descriptor.enabled;
-            row.label   = toolui::compact(emitter.name.empty() ? emitter.stableId : emitter.name, 22);
-            row.summary = emitter.descriptor.enabled ? "on" : "off";
+            ToolSelectableRowData row;
+            row.id       = emitter.stableId;
+            row.primary  = emitter.name;
+            row.selected = view.emitters.size() == particleSession.selectedEmitterIndex();
             if (!emitter.compiledProgram.valid)
-                row.summary += " invalid";
+                row.secondary = "Invalid";
+            else if (!emitter.descriptor.enabled)
+                row.secondary = "Disabled";
             else
-                row.summary += " " + std::to_string(emitter.compiledProgram.modules.size()) + " modules";
+            {
+                view.previewMaxParticles += emitter.descriptor.maxParticles;
+                view.previewLooping = view.previewLooping || emitter.descriptor.looping;
+            }
+            row.warning = !row.secondary.empty();
             view.emitters.push_back(std::move(row));
         }
 
         const ParticleEffectEmitter* emitter = particleSession.selectedEmitter();
-        if (emitter == nullptr)
+        if (!emitter)
             return;
-
-        view.hasSelectedEmitter     = true;
-        view.selectedEmitterEnabled = emitter->descriptor.enabled;
-        view.previewEmitterName     = emitter->name.empty() ? emitter->stableId : emitter->name;
-        if (const auto* module = particleSession.selectedModule())
+        for (const auto& module : emitter->modules)
         {
-            view.hasSelectedModule     = true;
-            view.selectedModuleEnabled = module->enabled;
-            view.previewModuleName     = module->displayName.empty() ? module->typeId : module->displayName;
-        }
-
-        const size_t moduleEnd = std::min(emitter->modules.size(), ModulePageSize);
-        for (size_t i = 0; i < moduleEnd; ++i)
-        {
-            const gts::particles::ParticleModuleInstance&   module = emitter->modules[i];
-            const gts::particles::ParticleModuleDefinition* definition =
-                gts::particles::findParticleModuleDefinition(module.typeId);
-
-            ToolModuleRow row;
-            row.index   = i;
-            row.active  = i == particleSession.selectedModuleIndex();
-            row.enabled = module.enabled;
-            row.label   = toolui::compact(module.displayName.empty() ? module.typeId : module.displayName, 22);
-            row.summary = definition == nullptr
-                              ? std::string("custom")
-                              : std::string(gts::particles::executionStageShortLabel(definition->executionStage));
-            row.summary += " " + std::to_string(module.parameters.size()) + " params";
+            ToolSelectableRowData row;
+            row.id       = module.typeId;
+            row.primary  = module.displayName;
+            row.selected = view.modules.size() == particleSession.selectedModuleIndex();
+            row.warning  = !module.enabled;
+            if (!module.enabled)
+                row.secondary = "Disabled";
             view.modules.push_back(std::move(row));
         }
     }
@@ -238,66 +224,17 @@ namespace gts::tools
         if (!particleSession.hasAsset())
             return;
 
-        const ParticleEffectAsset& asset = particleSession.asset();
-        view.previewEmitterCount         = static_cast<uint32_t>(asset.emitters.size());
-        for (const ParticleEffectEmitter& emitter : asset.emitters)
-        {
-            if (emitter.descriptor.enabled)
-            {
-                view.previewMaxParticles += emitter.descriptor.maxParticles;
-                view.previewLooping = view.previewLooping || emitter.descriptor.looping;
-            }
-        }
-
-        if (const ParticleEffectEmitter* emitter = particleSession.selectedEmitter())
-            view.previewModuleCount = static_cast<uint32_t>(emitter->modules.size());
-
         if (!ctx.world.hasAny<EditorPreviewRenderComponent>())
             return;
 
         const ParticleFrameData& particleData =
             ctx.world.getSingleton<EditorPreviewRenderComponent>().data.particleData;
-        view.previewLiveParticles     = particleData.simulatedParticleCount;
         view.previewRenderedParticles = particleData.renderedParticleCount;
         if (view.previewRenderedParticles == 0)
         {
             view.previewRenderedParticles =
                 static_cast<uint32_t>(particleData.instances.size() + particleData.meshInstances.size());
         }
-    }
-
-    void EngineToolShellSystem::fillDiagnostics(ToolShellView& view) const
-    {
-        if (activeWorkspace == ToolWorkspace::Assets)
-        {
-            view.diagnostics.push_back("Assets: " + std::to_string(assetSession.assets().size()) + " manifests");
-            if (const AssetBrowserEntry* asset = assetSession.selected())
-            {
-                view.diagnostics.push_back(std::string("Selected: ") + assetDisplayName(*asset));
-                view.diagnostics.push_back(std::string("Manifest: ") + (asset->valid ? "valid" : "invalid"));
-                if (!asset->valid)
-                    view.diagnostics.push_back(toolui::compact(asset->error, 52));
-            }
-            else
-            {
-                view.diagnostics.push_back("Selected: none");
-            }
-            return;
-        }
-
-        view.diagnostics.push_back(std::string("Preview: ") + (particleSession.isPlaying() ? "playing" : "paused"));
-        view.diagnostics.push_back(std::string("Asset: ") + (particleSession.isDirty() ? "dirty" : "saved"));
-
-        const ParticleEffectEmitter* emitter = particleSession.selectedEmitter();
-        if (emitter == nullptr)
-        {
-            view.diagnostics.push_back("Emitter: none");
-            return;
-        }
-
-        view.diagnostics.push_back(std::string("Emitter program: ") +
-                                   (emitter->compiledProgram.valid ? "valid" : "invalid"));
-        view.diagnostics.push_back("Compiled modules: " + std::to_string(emitter->compiledProgram.modules.size()));
     }
 
     std::string EngineToolShellSystem::assetDisplayName(const AssetBrowserEntry& asset)
@@ -357,7 +294,15 @@ namespace gts::tools
         if (!particleSession.path().empty())
             effectPaths.push_back(particleSession.path());
 
-        std::sort(effectPaths.begin(), effectPaths.end());
+        for (auto& path : effectPaths)
+            normalizeEffectPath(path);
+        std::sort(effectPaths.begin(),
+                  effectPaths.end(),
+                  [](const auto& left, const auto& right)
+                  {
+                      const bool local = left.starts_with("resources/");
+                      return local == right.starts_with("resources/") ? left < right : local;
+                  });
         effectPaths.erase(std::unique(effectPaths.begin(), effectPaths.end()), effectPaths.end());
     }
 

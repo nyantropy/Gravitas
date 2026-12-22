@@ -30,7 +30,7 @@ namespace gts::tools
         void destroy(gts::ui::UiWidgetContext& context) override;
 
         private:
-        ToolPropertyInspector<5, 18> inspector;
+        ToolPropertyInspector inspector;
     };
 
     class DiagnosticsPane final : public ToolPaneBase

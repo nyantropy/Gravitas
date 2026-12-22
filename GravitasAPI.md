@@ -1874,6 +1874,20 @@ enabled, **Show cameras** toggles markers and frustums for other cameras. Guides
 start off, hide near the viewer and reset when the tools close. Setting
 `debugDraw` to `false` hides the control. Gizmos remain independently configurable.
 
+In Particles, select an effect, emitter and module in the left pane.
+Each list and the inspector scroll independently. The wheel over the
+preview zooms the camera. **Pause** and **Play** control playback.
+**Restart** resets the simulation. The count shows rendered particles
+against the capacity of enabled emitters with valid programs.
+
+The inspector supports emitter and module toggles and step controls for
+particle capacity, emission rate and lifetime bounds. It also shows
+compiler diagnostics and the selected module's stage and read-only
+parameters. The status bar identifies the open file and unsaved changes.
+**Save** writes to that file. **Reload** discards unsaved edits. Save
+or reload before opening another effect. Files in the build tree and
+the source tree are separate editing targets.
+
 The editor uses an [Open Sans SemiBold bitmap atlas](resources/fonts/open_sans_ui.font.json)
 with printable ASCII coverage. The [font license](resources/fonts/open_sans_ui.LICENSE.txt)
 ships alongside it. A project-provided `resources/fonts/editor_sans.font.json`

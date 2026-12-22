@@ -6,8 +6,7 @@
 namespace gts::tools
 {
     PropertyInspectorPane::PropertyInspectorPane()
-        : ToolPaneBase(
-              {ToolPaneId::PropertyInspector, ToolDockArea::Right, "Inspector", false, true, 1, 0.420f, 0.0f, 0.420f})
+        : ToolPaneBase({ToolPaneId::PropertyInspector, ToolDockArea::Right, "Inspector", false, true, 0})
     {
     }
 
@@ -17,7 +16,7 @@ namespace gts::tools
                                       const UiLayoutSpec&       layout)
     {
         buildRoot(context, parent, font, layout, ToolTheme::paneBackground, true);
-        inspector.build(context, content(), font, toolui::rect(0.050f, 0.050f, 0.900f, 0.900f));
+        inspector.build(context, content(), toolui::rect(0.045f, 0.0f, 0.920f, 1.0f));
     }
 
     void PropertyInspectorPane::update(gts::ui::UiWidgetContext& context,
@@ -26,7 +25,8 @@ namespace gts::tools
                                        bool                      visible)
     {
         updateRoot(context, layout, visible);
-        inspector.sync(context, visible, view.propertySections);
+        if (visible)
+            inspector.sync(context, font, view.propertySections);
     }
 
     void PropertyInspectorPane::onEvent(gts::ui::UiWidgetContext& context,
@@ -44,7 +44,7 @@ namespace gts::tools
     }
 
     DiagnosticsPane::DiagnosticsPane()
-        : ToolPaneBase({ToolPaneId::Diagnostics, ToolDockArea::Right, "Diagnostics", false, true, 2})
+        : ToolPaneBase({ToolPaneId::Diagnostics, ToolDockArea::Right, "Diagnostics", false, false, 2})
     {
     }
 

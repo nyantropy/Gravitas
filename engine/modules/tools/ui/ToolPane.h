@@ -18,7 +18,6 @@ namespace gts::tools
         AssetBrowser,
         AssetPreview,
         EffectHierarchy,
-        EmitterDetails,
         ParticlePreviewViewport,
         PropertyInspector,
         Diagnostics,
@@ -55,45 +54,13 @@ namespace gts::tools
 
     bool paneVisibleInWorkspace(const PaneDescriptor& descriptor, ToolWorkspace workspace);
 
-    struct ToolSceneRow
+    struct ToolSelectableRowData
     {
         std::string id;
-        std::string label;
-        bool        active = false;
-    };
-
-    struct ToolEffectRow
-    {
-        std::string path;
-        std::string label;
-        bool        active = false;
-    };
-
-    struct ToolAssetRow
-    {
-        std::string manifestPath;
-        std::string label;
-        std::string summary;
-        bool        active = false;
-        bool        valid  = true;
-    };
-
-    struct ToolEmitterRow
-    {
-        size_t      index = 0;
-        std::string label;
-        std::string summary;
-        bool        active  = false;
-        bool        enabled = true;
-    };
-
-    struct ToolModuleRow
-    {
-        size_t      index = 0;
-        std::string label;
-        std::string summary;
-        bool        active  = false;
-        bool        enabled = true;
+        std::string primary;
+        bool        selected = false;
+        std::string secondary{};
+        bool        warning = false;
     };
 
     struct ToolShellView
@@ -115,13 +82,11 @@ namespace gts::tools
         bool                      cameraGuidesAvailable = false;
         bool                      cameraGuidesVisible   = false;
         std::string               status;
-        std::vector<ToolSceneRow> scenes;
+        std::vector<ToolSelectableRowData> scenes;
 
-        std::vector<ToolEffectRow> effects;
-        size_t                     effectOffset = 0;
-        size_t                     effectTotal  = 0;
+        std::vector<ToolSelectableRowData> effects;
 
-        std::vector<ToolAssetRow> assets;
+        std::vector<ToolSelectableRowData> assets;
         size_t                    assetOffset        = 0;
         size_t                    assetTotal         = 0;
         bool                      assetSelected      = false;
@@ -139,25 +104,16 @@ namespace gts::tools
         bool            particleLoaded         = false;
         bool            particleDirty          = false;
         bool            particlePlaying        = true;
-        bool            hasSelectedEmitter     = false;
-        bool            selectedEmitterEnabled = false;
-        bool            hasSelectedModule      = false;
-        bool            selectedModuleEnabled  = false;
         std::string     particleTitle          = "No Effect";
         std::string     particlePath;
         texture_id_type previewTexture           = 0;
-        std::string     previewEmitterName       = "No emitter";
-        std::string     previewModuleName        = "No module";
-        uint32_t        previewLiveParticles     = 0;
         uint32_t        previewRenderedParticles = 0;
         uint32_t        previewMaxParticles      = 0;
-        uint32_t        previewEmitterCount      = 0;
-        uint32_t        previewModuleCount       = 0;
         float           previewTimeScale         = 1.0f;
         bool            previewLooping           = false;
 
-        std::vector<ToolEmitterRow>      emitters;
-        std::vector<ToolModuleRow>       modules;
+        std::vector<ToolSelectableRowData> emitters;
+        std::vector<ToolSelectableRowData> modules;
         std::vector<ToolPropertySection> propertySections;
         std::vector<std::string>         diagnostics;
     };
