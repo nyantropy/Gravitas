@@ -62,6 +62,7 @@ namespace gts::tools
     struct ToolPropertySection
     {
         std::string                         title;
+        std::string                         collapseKey;
         std::vector<ToolPropertyDescriptor> properties;
     };
 } // namespace gts::tools

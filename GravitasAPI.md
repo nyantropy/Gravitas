@@ -1345,6 +1345,14 @@ The left half shows opaque RGB. The right half shows the same colour
 at the supplied alpha over a checkerboard. The swatch is passive and
 can display a slider draft without committing it to the model.
 
+For a collapsible heading, build a [`gts::ui::UiDisclosureButtonWidget`](engine/modules/rendering/core/ui/UiDisclosureButtonWidget.h)
+with a `UiButtonDesc`. Leave space at the right of the label for the
+34-pixel chevron area. Forward events to `onEvent` and toggle the
+owning view's expanded state when `consumePressed()` returns true.
+Call `sync(context, expanded)` to update the chevron and accessibility
+state. Use the same flag for `UiStackWidget::setVisible` on the rows.
+For a popup, pass the open panel handle as the third argument to `sync`.
+
 For a single choice, build a [`gts::ui::UiDropdownWidget`](engine/modules/rendering/core/ui/UiDropdownWidget.h)
 with a `UiDropdownDesc`. Set the button layout, font and accessible name.
 Call `sync(context, options, value)` with a vector of `UiDropdownOption`
@@ -1970,6 +1978,13 @@ Each list and the inspector scroll independently. The wheel over the
 preview zooms the camera. **Pause** and **Play** control playback.
 **Restart** resets the simulation. The count shows rendered particles
 against the capacity of enabled emitters with valid programs.
+
+Click a heading with a chevron or focus it and press **Enter** to
+collapse or expand its rows. The inspector remembers the Emitter and
+Module headings across selections. Parameter sections remember their
+state separately for each module type. The **Base tint** swatch remains
+visible when its rows are closed. Diagnostics always stay expanded.
+These choices belong to the inspector and are never saved to the effect.
 
 The inspector supports emitter and module toggles and step controls for
 particle capacity, emission rate and lifetime bounds. Click a numeric

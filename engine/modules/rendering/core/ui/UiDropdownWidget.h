@@ -1,11 +1,11 @@
 #pragma once
 
-#include <array>
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
 
+#include "UiDisclosureButtonWidget.h"
 #include "UiInteraction.h"
 #include "UiNode.h"
 #include "UiWidget.h"
@@ -42,8 +42,7 @@ namespace gts::ui
         void close(UiWidgetContext& context);
 
         UiDropdownDesc                style;
-        UiButtonWidget                trigger;
-        std::array<UiHandle, 2>       chevron{};
+        UiDisclosureButtonWidget      trigger;
         std::vector<UiDropdownOption> options;
         uint32_t                      selected = 0;
         std::optional<uint32_t>       committed;

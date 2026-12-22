@@ -2,10 +2,12 @@
 
 #include <cstdint>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 #include "ToolPropertyTypes.h"
 #include "UiColorSwatchWidget.h"
+#include "UiDisclosureButtonWidget.h"
 #include "UiDropdownWidget.h"
 #include "UiWidget.h"
 #include "UiNumberFieldWidget.h"
@@ -59,15 +61,19 @@ namespace gts::tools
         private:
         struct Section
         {
-            std::string                  title;
-            gts::ui::UiStackWidget       stack;
-            gts::ui::UiLabelWidget       header;
-            gts::ui::UiColorSwatchWidget swatch;
-            std::vector<ToolPropertyRow> rows;
+            std::string                       title;
+            std::string                       collapseKey;
+            gts::ui::UiStackWidget            stack;
+            gts::ui::UiStackWidget            body;
+            gts::ui::UiDisclosureButtonWidget toggle;
+            gts::ui::UiLabelWidget            header;
+            gts::ui::UiColorSwatchWidget      swatch;
+            std::vector<ToolPropertyRow>      rows;
         };
 
-        gts::ui::UiScrollViewWidget scroll;
-        gts::ui::UiStackWidget      content;
-        std::vector<Section>        sections;
+        gts::ui::UiScrollViewWidget     scroll;
+        gts::ui::UiStackWidget          content;
+        std::vector<Section>            sections;
+        std::unordered_set<std::string> collapsed;
     };
 } // namespace gts::tools

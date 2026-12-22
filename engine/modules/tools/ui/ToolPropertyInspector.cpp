@@ -374,7 +374,15 @@ namespace gts::tools
                                      BitmapFont*                             font,
                                      const std::vector<ToolPropertySection>& properties)
     {
-        while (sections.size() > properties.size())
+        // Keep the unchanged prefix in place. New headers and their rows register in visual order.
+        size_t retained = 0;
+        while (retained < sections.size() && retained < properties.size() &&
+               sections[retained].title == properties[retained].title &&
+               sections[retained].collapseKey == properties[retained].collapseKey)
+            ++retained;
+        if (retained != sections.size() || retained != properties.size())
+            scroll.setContentOffset(context, {});
+        while (sections.size() > retained)
         {
             for (auto& row : sections.back().rows)
                 row.destroy(context);
@@ -388,39 +396,61 @@ namespace gts::tools
             if (i == sections.size())
             {
                 auto&                section = sections.emplace_back();
+                section.title                = group.title;
+                section.collapseKey          = group.collapseKey;
                 gts::ui::UiStackDesc stack;
                 stack.layout.stackGapPixels = DefaultEditorTheme.spacing.rowGapPixels;
                 section.stack.build(context, content.root(), stack);
                 UiLayoutSpec title;
                 title.constraints.minHeight = {UiLayoutUnit::Pixels, 42.0f};
-                section.header.build(
-                    context,
-                    section.stack.root(),
-                    toolLabel(
-                        font, "", title, ToolTheme::focus, ToolTheme::headerTextScale, UiHorizontalAlign::Left, 0));
+                if (group.collapseKey.empty())
+                {
+                    section.header.build(context,
+                                         section.stack.root(),
+                                         toolLabel(font,
+                                                   group.title,
+                                                   title,
+                                                   ToolTheme::focus,
+                                                   ToolTheme::headerTextScale,
+                                                   UiHorizontalAlign::Left,
+                                                   0));
+                }
+                else
+                {
+                    auto desc =
+                        toolButton(font, group.title, title, ToolTheme::headerTextScale, UiHorizontalAlign::Left);
+                    desc.labelLayout = toolui::rect(0.025f, 0, 0.87f, 1);
+                    desc.maxLines    = 0;
+                    section.toggle.build(context, section.stack.root(), desc);
+                }
+                section.body.build(context, section.stack.root(), stack);
             }
 
             auto& section = sections[i];
-            if (section.title != group.title)
+            const bool expanded = !collapsed.contains(group.collapseKey);
+            if (section.toggle.valid())
             {
-                section.title = group.title;
-                section.header.setText(context, group.title);
-                scroll.setContentOffset(context, {});
+                syncToolButton(context, section.toggle, true, group.title, true, false, ToolButtonStyle::Section);
+                section.toggle.sync(context, expanded);
+                section.body.setVisible(context, expanded);
             }
             auto& rows = section.rows;
-            while (rows.size() > group.properties.size())
+            if (expanded)
             {
-                rows.back().destroy(context);
-                rows.pop_back();
+                while (rows.size() > group.properties.size())
+                {
+                    rows.back().destroy(context);
+                    rows.pop_back();
+                }
+                while (rows.size() < group.properties.size())
+                    rows.emplace_back().build(context, section.body.root(), font);
             }
-            while (rows.size() < group.properties.size())
-                rows.emplace_back().build(context, section.stack.root(), font);
             UiColor color;
             bool    hasColor = false;
-            for (size_t j = 0; j < rows.size(); ++j)
+            for (size_t j = 0; j < group.properties.size(); ++j)
             {
                 const auto& property  = group.properties[j];
-                const float displayed = rows[j].sync(context, font, property);
+                const float displayed = expanded ? rows[j].sync(context, font, property) : property.floatValue;
                 if (property.colorChannel)
                 {
                     color.*(property.colorChannel->component) = displayed;
@@ -430,7 +460,7 @@ namespace gts::tools
             if (hasColor)
             {
                 if (!section.swatch.valid())
-                    section.swatch.build(context, section.header.root(), toolui::rect(0.50f, 0.19f, 0.48f, 0.62f));
+                    section.swatch.build(context, section.toggle.root(), toolui::rect(0.40f, 0.19f, 0.48f, 0.62f));
                 section.swatch.sync(context, color);
             }
             else if (section.swatch.valid())
@@ -446,8 +476,23 @@ namespace gts::tools
         if (event.consumed)
             return;
         for (Section& section : sections)
+        {
+            if (section.toggle.contains(event))
+            {
+                section.toggle.onEvent(context, event);
+                if (section.toggle.consumePressed())
+                {
+                    if (collapsed.erase(section.collapseKey) == 0)
+                        collapsed.insert(section.collapseKey);
+                    scroll.reveal(context, section.toggle.root());
+                }
+                return;
+            }
+            if (collapsed.contains(section.collapseKey))
+                continue;
             for (ToolPropertyRow& row : section.rows)
                 row.onEvent(context, event, commands);
+        }
     }
 
     void ToolPropertyInspector::destroy(gts::ui::UiWidgetContext& context)
@@ -456,6 +501,7 @@ namespace gts::tools
             for (auto& row : section.rows)
                 row.destroy(context);
         sections.clear();
+        collapsed.clear();
         content.destroy(context);
         scroll.destroy(context);
     }

@@ -32,6 +32,7 @@ namespace gts::tools
     {
         Action,
         Row,
+        Section,
         Tab
     };
 

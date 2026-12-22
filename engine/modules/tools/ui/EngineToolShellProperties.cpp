@@ -86,7 +86,8 @@ namespace gts::tools
             return;
 
         ToolPropertySection emitterSection;
-        emitterSection.title = "Emitter   /   " + (emitter->name.empty() ? emitter->stableId : emitter->name);
+        emitterSection.collapseKey = "particle.emitter";
+        emitterSection.title       = "Emitter   /   " + (emitter->name.empty() ? emitter->stableId : emitter->name);
         emitterSection.properties.push_back(
             boolProperty(PropertyEmitterEnabled, "Emitter enabled", emitter->descriptor.enabled));
         emitterSection.properties.push_back(uintProperty(
@@ -119,6 +120,7 @@ namespace gts::tools
         if (module)
         {
             ToolPropertySection moduleSection;
+            moduleSection.collapseKey = "particle.module";
             moduleSection.title =
                 "Module   /   " + (module->displayName.empty() ? module->typeId : module->displayName);
             moduleSection.properties.push_back(readOnlyProperty(
@@ -152,9 +154,11 @@ namespace gts::tools
             return;
 
         ToolPropertySection tint;
-        tint.title = "Base tint";
+        tint.collapseKey = "particle.tint";
+        tint.title       = "Base tint";
         ToolPropertySection parameters;
-        const bool          color = module->typeId == "color.basic";
+        parameters.collapseKey    = module->typeId;
+        const bool color          = module->typeId == "color.basic";
         parameters.title          = color ? "Lifetime and variation" : "Module parameters";
         const bool spawn = module->typeId == "spawn.basic";
         const bool shapeModule = module->typeId == "shape.basic";

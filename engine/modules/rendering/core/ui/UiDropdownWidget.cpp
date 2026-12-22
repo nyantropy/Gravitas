@@ -16,13 +16,6 @@ namespace gts::ui
         button.labelLayout.anchorMax.x = 0.82f;
         trigger.build(context, parent, button);
         rootHandle = trigger.root();
-
-        for (auto& line : chevron)
-        {
-            line = context.ui.createNode(context.surface, UiNodeType::Line, rootHandle);
-            context.ui.setLayout(context.surface, line, fillLayout());
-            setWidgetState(context, line, true, false, false);
-        }
     }
 
     void UiDropdownWidget::sync(UiWidgetContext& context, const std::vector<UiDropdownOption>& choices, uint32_t value)
@@ -42,25 +35,7 @@ namespace gts::ui
         const auto*  node   = context.document.findNode(rootHandle);
         const bool   open   = modal != UI_INVALID_MODAL;
         const UiRect anchor = node->computedLayout.bounds;
-        UiLineData   edge;
-        edge.color     = style.button.textColor.value_or(style.focus);
-        edge.thickness = anchor.height * 0.06f;
-        edge.end       = {0.895f, open ? 0.40f : 0.60f};
-        for (size_t i = 0; i < chevron.size(); ++i)
-        {
-            edge.start = {i == 0 ? 0.865f : 0.925f, open ? 0.57f : 0.43f};
-            context.ui.setPayload(context.surface, chevron[i], edge);
-        }
-
-        auto*       accessibility = context.ui.accessibilityManager(context.surface);
-        const auto* semantic      = accessibility->semanticDesc(rootHandle);
-        if (semantic && semantic->expanded != open)
-        {
-            auto updated                = *semantic;
-            updated.expanded            = open;
-            updated.relationships.popup = panel;
-            accessibility->setSemantic(rootHandle, std::move(updated));
-        }
+        trigger.sync(context, open, panel);
         UiRectData face = style.background;
         if (open || node->state.focused)
         {

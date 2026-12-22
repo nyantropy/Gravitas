@@ -89,7 +89,7 @@ namespace gts::tools
         if (!node)
             return;
 
-        if (style != ToolButtonStyle::Action)
+        if (style == ToolButtonStyle::Row || style == ToolButtonStyle::Tab)
         {
             auto*       accessibility = context.ui.accessibilityManager(context.surface);
             const auto* semantic      = accessibility->semanticDesc(widget.root());
@@ -106,10 +106,11 @@ namespace gts::tools
         UiColor textColor = active ? ToolTheme::text : ToolTheme::mutedText;
         float   radius    = ToolTheme::controlRadius;
         float   thickness = ToolTheme::panelBorderWidth;
-        if (style == ToolButtonStyle::Row)
+        const bool row = style == ToolButtonStyle::Row || style == ToolButtonStyle::Section;
+        if (row)
         {
             fill      = active ? ToolTheme::rowSelected : ToolTheme::rowBackground;
-            textColor = active ? ToolTheme::focus : ToolTheme::mutedText;
+            textColor = active || style == ToolButtonStyle::Section ? ToolTheme::focus : ToolTheme::mutedText;
             radius    = ToolTheme::rowRadius;
             thickness = 0.0f;
         }
@@ -129,7 +130,7 @@ namespace gts::tools
             fill = ToolTheme::buttonPressed;
         else if (node->state.hovered && !active)
         {
-            fill      = style == ToolButtonStyle::Row ? ToolTheme::rowHover : ToolTheme::buttonHover;
+            fill      = row ? ToolTheme::rowHover : ToolTheme::buttonHover;
             textColor = ToolTheme::text;
         }
 
