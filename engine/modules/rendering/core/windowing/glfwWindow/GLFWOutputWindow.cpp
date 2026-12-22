@@ -36,6 +36,12 @@ GLFWOutputWindow::GLFWOutputWindow(OutputWindowConfig config, GtsPlatformEventBu
     glfwSetWindowUserPointer(glfwWindow, this);
     glfwSetFramebufferSizeCallback(glfwWindow, framebufferResizeCallbackStatic);
     glfwSetKeyCallback(glfwWindow, onKeyPressedCallbackStatic);
+    glfwSetCharCallback(glfwWindow,
+                        [](GLFWwindow* window, unsigned int codepoint)
+                        {
+                            if (auto* app = static_cast<GLFWOutputWindow*>(glfwGetWindowUserPointer(window)))
+                                app->eventBus.emit(GtsKeyEvent{.textCodepoint = static_cast<char32_t>(codepoint)});
+                        });
     glfwSetMouseButtonCallback(glfwWindow, onMouseButtonCallbackStatic);
     glfwSetCursorPosCallback(glfwWindow, onCursorPositionCallbackStatic);
     glfwSetScrollCallback(glfwWindow, onScrollCallbackStatic);

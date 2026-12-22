@@ -57,6 +57,9 @@ namespace
         {GtsKey::Enter, GLFW_KEY_ENTER},
         {GtsKey::Escape, GLFW_KEY_ESCAPE},
         {GtsKey::Backspace, GLFW_KEY_BACKSPACE},
+        {GtsKey::Home, GLFW_KEY_HOME},
+        {GtsKey::End, GLFW_KEY_END},
+        {GtsKey::Delete, GLFW_KEY_DELETE},
         {GtsKey::Tab, GLFW_KEY_TAB},
 
         // Arrows

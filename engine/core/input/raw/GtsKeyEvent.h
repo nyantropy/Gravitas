@@ -3,7 +3,9 @@
 
 struct GtsKeyEvent
 {
-    GtsKey key;
-    bool   pressed;
-    int    mods = 0;
+    GtsKey key     = GtsKey::Unknown;
+    bool   pressed = false;
+    int    mods    = 0;
+    // Committed characters share the key queue to preserve their order relative to editing keys.
+    char32_t textCodepoint = 0;
 };

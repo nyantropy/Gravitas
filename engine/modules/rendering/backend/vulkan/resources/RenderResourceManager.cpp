@@ -94,6 +94,7 @@ void RenderResourceManager::releaseProceduralMesh(mesh_id_type id)
 void RenderResourceManager::beginFrame(uint32_t frame)
 {
     meshManager->beginFrame(frame);
+    cameraBufferManager->beginFrame(frame);
     textureManager->releaseCompletedUpload();
 }
 

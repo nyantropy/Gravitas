@@ -1,5 +1,7 @@
 #pragma once
 
+#include <span>
+#include "GtsKeyEvent.h"
 #include "InputBinding.h"
 #include "GtsKey.h"
 
@@ -28,6 +30,7 @@ struct InputSnapshot
 
     explicit InputSnapshot(const IInputSource* source);
 
+    std::span<const GtsKeyEvent> keyboardEvents() const;
     bool   isKeyDown(GtsKey key) const;
     bool   isKeyPressed(GtsKey key) const;
     bool   isKeyReleased(GtsKey key) const;

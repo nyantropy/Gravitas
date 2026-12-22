@@ -1,4 +1,5 @@
 #include "UiInputDispatcher.h"
+#include <utility>
 
 #include "UiDocument.h"
 #include "UiTypes.h"
@@ -69,11 +70,17 @@ const UiDispatchResult& UiInputDispatcher::dispatch(UiDocument&         document
     bool      dismissedByCancel = false;
     UiModalId cancelTarget      = UI_INVALID_MODAL;
     UiHandle  cancelTargetOwner = UI_INVALID_HANDLE;
+    const UiHandle textTarget        = focusManager.textInputFocusedNode();
     const bool cancelDrag        = input.cancelPressed && dragDropManager.active();
     if (input.cancelPressed && !cancelDrag)
     {
-        cancelTargetOwner = modalManager.topOwner();
-        cancelTarget      = modalManager.routeCancel(document, focusManager, dismissedByCancel);
+        if (textTarget != UI_INVALID_HANDLE)
+            cancelTargetOwner = textTarget;
+        else
+        {
+            cancelTargetOwner = modalManager.topOwner();
+            cancelTarget      = modalManager.routeCancel(document, focusManager, dismissedByCancel);
+        }
     }
 
     modalManager.pruneInvalidModals(document, focusManager);
@@ -106,6 +113,11 @@ const UiDispatchResult& UiInputDispatcher::dispatch(UiDocument&         document
 
     if (input.primaryPressed)
     {
+        if (textTarget != UI_INVALID_HANDLE && pointerTarget == UI_INVALID_HANDLE)
+        {
+            focusManager.clearFocus(document, UiFocusReason::Pointer);
+            focusManager.clearNavigationFocus(UI_PRIMARY_INPUT_DEVICE);
+        }
         focusManager.setActivePointer(document, UI_PRIMARY_POINTER, pointerTarget);
         if (pointerTarget != UI_INVALID_HANDLE &&
             focusManager.requestFocus(document, pointerTarget, UiFocusReason::Pointer))
@@ -136,7 +148,10 @@ const UiDispatchResult& UiInputDispatcher::dispatch(UiDocument&         document
         focusManager.clearActivePointer(document, UI_PRIMARY_POINTER);
     }
 
-    const UiNavigationDirection navigationDirection = input.navigationDirection();
+    const bool                  editing = focusManager.textInputFocusedNode() != UI_INVALID_HANDLE;
+    const bool                  tabbing = input.navigationNextPressed || input.navigationPreviousPressed;
+    const UiNavigationDirection navigationDirection =
+        editing && !tabbing ? UiNavigationDirection::None : input.navigationDirection();
     UiNavigationMoveResult      navigationMove;
     const bool                  navigationSuspended = dragDropManager.active() || dragResult.active || dragResult.ended;
     if (!navigationSuspended && navigationDirection != UiNavigationDirection::None)
@@ -146,7 +161,7 @@ const UiDispatchResult& UiInputDispatcher::dispatch(UiDocument&         document
     }
 
     UiNavigationSubmitResult navigationSubmit;
-    if (!navigationSuspended && input.navigationSubmitPressed)
+    if (!navigationSuspended && !editing && input.navigationSubmitPressed)
     {
         navigationSubmit = navigationGraph.submit(document, focusManager, modalManager, UI_PRIMARY_INPUT_DEVICE);
     }
@@ -231,7 +246,8 @@ const UiDispatchResult& UiInputDispatcher::dispatch(UiDocument&         document
                              result.dragRejected || result.dragCancelled || result.pointerBlocked;
     if ((result.scrollX != 0.0f || result.scrollY != 0.0f) && result.hovered != UI_INVALID_HANDLE)
         result.pointerConsumed = true;
-    result.cancelConsumed = cancelDrag || result.cancelTargetModal != UI_INVALID_MODAL;
+    result.cancelConsumed = cancelDrag || result.cancelTargetModal != UI_INVALID_MODAL ||
+                            (input.cancelPressed && textTarget != UI_INVALID_HANDLE);
     result.keyboardConsumed =
         focusManager.focusedNode() != UI_INVALID_HANDLE || result.keyboardBlocked || result.cancelConsumed;
     result.navigationConsumed = focusManager.navigationFocusedNode(UI_PRIMARY_INPUT_DEVICE) != UI_INVALID_HANDLE ||
@@ -242,6 +258,21 @@ const UiDispatchResult& UiInputDispatcher::dispatch(UiDocument&         document
     {
 
         generatedEvents.clear();
+
+        if (textTarget != UI_INVALID_HANDLE && textTarget == focusManager.textInputFocusedNode())
+        {
+            for (const auto& key : input.keyboardEvents)
+            {
+                const auto type     = key.textCodepoint != 0 ? UiEventType::TextInput
+                                      : key.pressed          ? UiEventType::KeyDown
+                                                             : UiEventType::KeyUp;
+                UiEvent    event    = makeEvent(document, type, textTarget, result);
+                event.keyCode       = static_cast<int>(key.key);
+                event.modifiers     = static_cast<uint32_t>(key.mods);
+                event.textCodepoint = key.textCodepoint;
+                generatedEvents.push_back(std::move(event));
+            }
+        }
 
         if (previousDispatch.hovered != result.hovered)
         {

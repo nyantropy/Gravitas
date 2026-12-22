@@ -1,4 +1,6 @@
 #pragma once
+#include <span>
+#include "GtsKeyEvent.h"
 #include "InputBinding.h"
 #include "GtsKey.h"
 
@@ -10,6 +12,7 @@ class IInputSource
     public:
     virtual ~IInputSource() = default;
 
+    virtual std::span<const GtsKeyEvent> keyboardEvents() const;
     virtual bool          isKeyDown(GtsKey key) const             = 0;
     virtual bool          isKeyPressed(GtsKey key) const          = 0;
     virtual bool          isKeyReleased(GtsKey key) const         = 0;

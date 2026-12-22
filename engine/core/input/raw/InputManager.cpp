@@ -13,6 +13,7 @@ void InputManager::onKeyEvent(GtsKey key, bool pressed, int mods)
     }
 
     updateModifiers(mods);
+    frameKeyboardEvents.push_back({key, pressed, static_cast<int>(currentModifiers)});
 }
 
 void InputManager::updateModifiers(int mods)
@@ -57,12 +58,18 @@ void InputManager::onScrollEvent(double x, double y)
 
 void InputManager::beginFrame()
 {
+    frameKeyboardEvents.clear();
     frameKeyPressed.fill(false);
     frameKeyReleased.fill(false);
     frameMouseButtonPressed.fill(false);
     frameMouseButtonReleased.fill(false);
     frameScrollX = 0.0;
     frameScrollY = 0.0;
+}
+
+std::span<const GtsKeyEvent> InputManager::keyboardEvents() const
+{
+    return frameKeyboardEvents;
 }
 
 bool InputManager::isKeyDown(GtsKey key) const

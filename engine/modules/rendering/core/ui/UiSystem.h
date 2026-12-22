@@ -48,6 +48,7 @@ class UiSystem
     void clear();
     void setEnabled(bool enabled);
     bool isEnabled() const;
+    bool hasTextInputFocus() const;
 
     UiSurfaceId              createSurface(const UiSurfaceDesc& desc = {});
     bool                     destroySurface(UiSurfaceId surfaceId);

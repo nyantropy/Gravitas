@@ -7,6 +7,11 @@ InputSnapshot::InputSnapshot(const IInputSource* source)
 {
 }
 
+std::span<const GtsKeyEvent> InputSnapshot::keyboardEvents() const
+{
+    return source ? source->keyboardEvents() : std::span<const GtsKeyEvent>{};
+}
+
 bool InputSnapshot::isKeyDown(GtsKey key) const
 {
     return source != nullptr && source->isKeyDown(key);

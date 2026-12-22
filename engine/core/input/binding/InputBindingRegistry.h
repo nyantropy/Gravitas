@@ -10,6 +10,7 @@
 
 #include "GlmConfig.h"
 #include "GtsKey.h"
+#include "GtsKeyEvent.h"
 #include "InputBinding.h"
 #include "InputSnapshot.h"
 
@@ -43,6 +44,7 @@ class InputBindingRegistry
     bool                        isSimulationPressed(const std::string& action) const;
     bool                        isSimulationReleased(const std::string& action) const;
     float                       axisValue(const std::string& action) const;
+    std::span<const GtsKeyEvent> keyboardEvents() const;
     double                      mouseX() const;
     double                      mouseY() const;
     double                      scrollX() const;
@@ -147,6 +149,7 @@ class InputBindingRegistry
     glm::dvec2                                           mouseMotion{};
     double                                               currentMouseX  = 0.0;
     double                                               currentMouseY  = 0.0;
+    std::vector<GtsKeyEvent>                             frameKeyboardEvents;
     double                                               currentScrollX = 0.0;
     double                                               currentScrollY = 0.0;
     std::optional<InputTrigger>                          lastPressedTrigger;

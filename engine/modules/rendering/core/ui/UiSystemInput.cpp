@@ -44,7 +44,16 @@ UiSystem::dispatchInput(const UiInputFrame& input, uint64_t frameId, int viewpor
     }
 
     const UiSurfaceId surfaceId = selectInputSurface(input);
-    SurfaceRecord*    record    = findSurfaceRecord(surfaceId);
+    if (input.primaryPressed)
+    {
+        for (auto& [id, other] : surfaces)
+        {
+            auto& focus = other.surface.focusManager();
+            if (id != surfaceId && focus.textInputFocusedNode() != UI_INVALID_HANDLE)
+                focus.clearFocus(other.surface.document(), UiFocusReason::Pointer);
+        }
+    }
+    SurfaceRecord* record = findSurfaceRecord(surfaceId);
     if (record == nullptr)
     {
         tooltipState                  = {};
@@ -245,9 +254,22 @@ bool UiSystem::dismissTopModal(UiSurfaceId surfaceId, UiModalDismissReason reaso
         record->surface.document(), record->surface.focusManager(), reason);
 }
 
+bool UiSystem::hasTextInputFocus() const
+{
+    if (!enabled)
+        return false;
+    for (const auto& [_, record] : surfaces)
+    {
+        if (record.surface.participatesInInput() &&
+            record.surface.focusManager().textInputFocusedNode() != UI_INVALID_HANDLE)
+            return true;
+    }
+    return false;
+}
+
 UiSurfaceId UiSystem::selectInputSurface(const UiInputFrame& input) const
 {
-    if (input.hasNavigationRequest())
+    if (input.hasNavigationRequest() || (!input.keyboardEvents.empty() && hasTextInputFocus()))
     {
         for (auto it = orderedSurfaces.rbegin(); it != orderedSurfaces.rend(); ++it)
         {

@@ -115,6 +115,7 @@ namespace gts::rendering
             frame.primaryDown               = input->isHeld(primaryAction);
             frame.primaryPressed            = input->isPressed(primaryAction);
             frame.primaryReleased           = input->isReleased(primaryAction);
+            frame.keyboardEvents            = input->keyboardEvents();
             frame.cancelPressed             = input->isPressed("engine.ui_cancel");
             frame.navigationUpPressed       = input->isPressed("engine.ui_nav_up");
             frame.navigationDownPressed     = input->isPressed("engine.ui_nav_down");

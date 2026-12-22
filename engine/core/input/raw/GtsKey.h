@@ -81,5 +81,9 @@ enum class GtsKey
     F11,
     F12,
 
+    Home,
+    End,
+    Delete,
+
     COUNT
 };

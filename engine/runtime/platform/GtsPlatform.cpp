@@ -19,7 +19,10 @@ GtsPlatform::GtsPlatform(const GraphicsConfig& config) : inputWriter(inputManage
     keyEventToken = graphicsModule->getEventBus().subscribe<GtsKeyEvent>(
         [this](const GtsKeyEvent& event)
         {
-            inputWriter.onKeyEvent(event.key, event.pressed, event.mods);
+            if (event.textCodepoint != 0)
+                inputWriter.onTextInput(event.textCodepoint);
+            else
+                inputWriter.onKeyEvent(event.key, event.pressed, event.mods);
         });
     mouseButtonEventToken = graphicsModule->getEventBus().subscribe<GtsMouseButtonEvent>(
         [this](const GtsMouseButtonEvent& event)

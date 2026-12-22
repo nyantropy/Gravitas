@@ -208,6 +208,11 @@ bool InputBindingRegistry::isSimulationReleased(const std::string& action) const
     return edges.alwaysActiveReleased > 0 || (!paused && edges.gameplayReleased > 0);
 }
 
+std::span<const GtsKeyEvent> InputBindingRegistry::keyboardEvents() const
+{
+    return frameKeyboardEvents;
+}
+
 double InputBindingRegistry::mouseX() const
 {
     return currentMouseX;
@@ -284,6 +289,8 @@ void InputBindingRegistry::update(const InputSnapshot& rawInput, glm::dvec2 rela
     if (hadPendingContextOps)
         clearActionRuntimeState();
     routingConflicts.clear();
+    const auto events = rawInput.keyboardEvents();
+    frameKeyboardEvents.assign(events.begin(), events.end());
     currentMouseX  = rawInput.mouseX();
     currentMouseY  = rawInput.mouseY();
     currentScrollX = rawInput.scrollX();

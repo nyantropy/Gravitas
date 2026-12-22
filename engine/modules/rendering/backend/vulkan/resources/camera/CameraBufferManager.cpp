@@ -20,6 +20,9 @@ CameraBufferManager::~CameraBufferManager()
 {
     for (auto& [id, resource] : idToView)
         releaseViewResources(*resource);
+    for (auto& frame : retired)
+        for (auto& resource : frame)
+            releaseViewResources(*resource);
 }
 
 view_id_type CameraBufferManager::createView()
@@ -66,8 +69,18 @@ void CameraBufferManager::destroyView(view_id_type id)
     const auto it = idToView.find(id);
     if (it == idToView.end())
         return;
-    releaseViewResources(*it->second);
+    retired[currentFrame].push_back(std::move(it->second));
     idToView.erase(it);
+}
+
+void CameraBufferManager::beginFrame(uint32_t frame)
+{
+    // This slot's fence covers the last submission that could reference these views.
+    currentFrame    = frame;
+    auto& completed = retired.at(frame);
+    for (auto& resource : completed)
+        releaseViewResources(*resource);
+    completed.clear();
 }
 
 CameraBufferResource* CameraBufferManager::getView(view_id_type id)

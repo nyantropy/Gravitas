@@ -457,6 +457,14 @@ latch every transition until `beginFrame()` clears them, so a press and release
 within one frame can both be observed. The action registry separately retains
 simulation edges until a fixed tick consumes them.
 
+`InputWriter::onTextInput(char32_t)` records committed characters.
+`IInputSource::keyboardEvents()`, `InputSnapshot::keyboardEvents()` and
+`InputBindingRegistry::keyboardEvents()` expose a frame-local span of
+`GtsKeyEvent` in delivery order. A nonzero `textCodepoint` denotes a
+character. Other records describe a physical key press, repeat or release.
+Repeated presses remain in the stream without adding extra action edges.
+Custom input sources without an event stream return an empty span.
+
 `InputBinding.h` owns binding/trigger values, modifier operators and
 `hasModifier(value, flag)`. Input values, raw sampling and routing have paired
 implementations; applications continue to own defaults and persistence policy.
@@ -773,7 +781,9 @@ private backend. Resource queries expose const mesh, texture and
 camera views; native texture image/memory ownership is not exposed. The backend,
 descriptor pools and submitted GPU uses must outlive their resources. Camera and
 sampled-image descriptor sets are released before their buffers/images; object
-SSBO sets remain pool-owned. Set 0 binds the camera uniform buffer at binding
+SSBO sets remain pool-owned. Releasing a camera invalidates its view handle
+immediately. The backend retains its buffers and descriptor sets until the
+last frame that could use them has completed. Set 0 binds the camera uniform buffer at binding
 0 and point-light storage at binding 1. Compute can read the camera and
 write masks before fragment shading. Sets 1–3 retain the object, material
 and environment roles. Set 3 also binds the spotlight depth image at
@@ -1274,6 +1284,27 @@ If the wheel moves that child completely offscreen, the next submit reveals
 it and consumes the event. Call `reveal(context, descendant)` to show an
 initial selection. Layout keeps the target visible through resizing until
 another target, a wheel gesture or `setContentOffset` takes over.
+
+Use `UiFocusManager::requestTextInputFocus` to give a control keyboard
+and text focus. The runtime supplies `UiInputFrame::keyboardEvents`.
+The dispatcher sends the text owner ordered `KeyDown`, `KeyUp` and
+`TextInput` events. Read `keyCode` as `GtsKey`, `modifiers` as
+`ModifierFlags` and `textCodepoint` as a committed character. While editing,
+direction keys and submit stay with the control. Tab moves focus, and
+cancel reaches the field before the modal or window. Changing keyboard
+focus ends text focus. `UiSystem::hasTextInputFocus()` reports active
+text entry across input surfaces. Application actions still need their
+usual input gating.
+
+For decimal values, build a [`gts::ui::UiNumberFieldWidget`](engine/modules/rendering/core/ui/UiNumberFieldWidget.h)
+with a `UiButtonDesc` for font, layout and styling. Call
+`sync(context, value, minimum, maximum)` during composition updates.
+Forward events through `onEvent` and take the optional float from
+`consumeCommittedValue()` in the same event handler. Apply it through
+the owning feature. Use `editing()` and `invalid()` to style the draft.
+The widget accepts finite decimal values within the inclusive bounds.
+It treats comma and period as decimal separators. Text entry and caret
+placement use the field's bound bitmap font.
 
 Set `fontSizePixels` on `UiLabelDesc`, `UiButtonDesc`, `UiTextData` or
 `UiTypography` to size the font's grid cell height in output pixels. Actual
@@ -1881,7 +1912,12 @@ preview zooms the camera. **Pause** and **Play** control playback.
 against the capacity of enabled emitters with valid programs.
 
 The inspector supports emitter and module toggles and step controls for
-particle capacity, emission rate and lifetime bounds. It also shows
+particle capacity, emission rate and lifetime bounds. Click a rate or
+lifetime value, or focus it and press **Enter**, to select its text.
+Use **Left/Right**, **Home/End**, **Shift** to extend a selection,
+**Ctrl+A** to select all, and **Backspace/Delete** to remove text.
+**Enter** applies a valid value. Invalid drafts stay open for correction.
+**Esc**, **Tab** or clicking away discards the draft. The inspector also shows
 compiler diagnostics and the selected module's stage and read-only
 parameters. The status bar identifies the open file and unsaved changes.
 **Save** writes to that file. **Reload** discards unsaved edits. Save

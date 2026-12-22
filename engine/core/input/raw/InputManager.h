@@ -2,6 +2,9 @@
 
 #include <array>
 #include <cstddef>
+#include <span>
+#include <vector>
+#include "GtsKeyEvent.h"
 
 #include "InputBinding.h"
 #include "GtsKey.h"
@@ -25,6 +28,8 @@ class InputManager : public IInputSource
     double                               frameScrollY     = 0.0;
     ModifierFlags                        currentModifiers = ModifierFlags::None;
 
+    std::vector<GtsKeyEvent> frameKeyboardEvents;
+
     void onKeyEvent(GtsKey key, bool pressed, int mods);
 
     void updateModifiers(int mods);
@@ -40,6 +45,8 @@ class InputManager : public IInputSource
     void beginFrame();
 
     public:
+    std::span<const GtsKeyEvent> keyboardEvents() const override;
+
     // check if a key is currently being held down
     bool isKeyDown(GtsKey key) const override;
 

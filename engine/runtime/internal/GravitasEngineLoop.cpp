@@ -84,11 +84,12 @@ void GravitasEngine::Impl::start()
         // engine-level actions (pause, quit) — run before tick advance.
         auto& input = platform.inputBindings();
         const bool closeRequested = input.isPressed("engine.close");
-        if (input.isPressed("engine.pause"))
+        const bool editing        = renderingRuntime->ui()->hasTextInputFocus();
+        if (!editing && input.isPressed("engine.pause"))
             gameLoop.paused = !gameLoop.paused;
         if (input.isPressed("engine.debug_overlay"))
             platform.graphics().toggleDebugOverlay();
-        if (input.isPressed("engine.debug_overlay_page"))
+        if (!editing && input.isPressed("engine.debug_overlay_page"))
             platform.graphics().cycleDebugOverlayPage();
         if (input.isPressed("engine.screenshot"))
             platform.graphics().requestScreenshot();

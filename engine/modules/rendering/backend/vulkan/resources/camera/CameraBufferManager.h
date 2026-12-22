@@ -1,8 +1,12 @@
 #pragma once
 
+#include <array>
+#include <cstdint>
 #include <memory>
 #include <unordered_map>
+#include <vector>
 #include "GlmConfig.h"
+#include "GraphicsConstants.h"
 #include "ResourceTypes.h"
 
 class VulkanBackendContext;
@@ -36,7 +40,10 @@ class CameraBufferManager
     view_id_type createView();
 
     // Frees the GPU resources for the given view.
+    // The handle expires immediately. Its buffers and sets follow the last submitted frame.
     void destroyView(view_id_type id);
+
+    void beginFrame(uint32_t frame);
 
     // Returns the GPU resource for the given view, or nullptr if invalid.
     CameraBufferResource* getView(view_id_type id);
@@ -57,5 +64,7 @@ class CameraBufferManager
     VulkanBackendContext&                                                   backendContext;
     DescriptorSetManager&                                                   descriptorSetManager;
     std::unordered_map<view_id_type, std::unique_ptr<CameraBufferResource>> idToView;
+    std::array<std::vector<std::unique_ptr<CameraBufferResource>>, GraphicsConstants::MAX_FRAMES_IN_FLIGHT> retired;
+    uint32_t                                                                currentFrame = 0;
     view_id_type                                                            nextID = 1; // 0 = invalid
 };

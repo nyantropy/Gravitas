@@ -14,6 +14,11 @@ void InputWriter::onKeyEvent(GtsKey key, bool pressed, int mods)
     input.onKeyEvent(key, pressed, mods);
 }
 
+void InputWriter::onTextInput(char32_t codepoint)
+{
+    input.frameKeyboardEvents.push_back({.mods = static_cast<int>(input.currentModifiers), .textCodepoint = codepoint});
+}
+
 void InputWriter::onMouseButtonEvent(int button, bool pressed, int mods)
 {
     input.onMouseButtonEvent(button, pressed, mods);

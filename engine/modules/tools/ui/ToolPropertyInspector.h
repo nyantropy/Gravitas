@@ -5,6 +5,7 @@
 
 #include "ToolPropertyTypes.h"
 #include "UiWidget.h"
+#include "UiNumberFieldWidget.h"
 
 namespace gts::tools
 {
@@ -30,6 +31,7 @@ namespace gts::tools
         gts::ui::UiPanelWidget rowPanel;
         gts::ui::UiLabelWidget name;
         gts::ui::UiLabelWidget value;
+        gts::ui::UiNumberFieldWidget number;
         gts::ui::UiButtonWidget toggle;
         gts::ui::UiButtonWidget decrement;
         gts::ui::UiButtonWidget increment;

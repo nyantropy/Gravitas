@@ -108,6 +108,7 @@ bool UiFocusManager::clearFocus(UiDocument& document, UiFocusReason /*reason*/)
 {
     reflectFocused(document, keyboardFocus, false);
     keyboardFocus      = UI_INVALID_HANDLE;
+    textInputFocus     = UI_INVALID_HANDLE;
     keyboardFocusScope = UI_INVALID_FOCUS_SCOPE;
     restorationStack.clear();
     return true;
@@ -134,12 +135,12 @@ bool UiFocusManager::restoreFocus(UiDocument& document)
     return false;
 }
 
-bool UiFocusManager::requestTextInputFocus(UiDocument& document, UiHandle handle, UiFocusReason /*reason*/)
+bool UiFocusManager::requestTextInputFocus(UiDocument& document, UiHandle handle, UiFocusReason reason)
 {
     if (handle == UI_INVALID_HANDLE)
         return clearTextInputFocus(document);
 
-    if (!gts::ui::detail::isUiNodeVisibleAndEnabled(document, handle))
+    if (!requestFocus(document, handle, reason))
         return false;
 
     textInputFocus = handle;
@@ -454,6 +455,7 @@ bool UiFocusManager::setKeyboardFocus(
         restorationStack.push_back(UiFocusRestoreEntry{keyboardFocus, keyboardFocusScope});
 
     const UiHandle previous = keyboardFocus;
+    textInputFocus          = UI_INVALID_HANDLE;
     keyboardFocus           = handle;
     keyboardFocusScope      = resolvedScope;
 

@@ -4,6 +4,8 @@
 #include "types/EnumName.h"
 
 #include <cstdint>
+#include <span>
+#include "GtsKeyEvent.h"
 
 #include "UiDragTypes.h"
 #include "UiHandle.h"
@@ -56,6 +58,8 @@ struct UiInputFrame
     bool  navigationSubmitPressed   = false;
     float scrollX                   = 0.0f;
     float scrollY                   = 0.0f;
+
+    std::span<const GtsKeyEvent> keyboardEvents{};
 
     bool hasNavigationMove() const;
 

@@ -32,7 +32,7 @@ namespace gts::tools
             dispatch.keyboardConsumed || dispatch.navigationConsumed || dispatch.textInputConsumed;
         capture.worldConsumed = false;
 
-        if (ctx.input == nullptr)
+        if (ctx.input == nullptr || dispatch.textInputConsumed)
         {
             capture.primaryDown         = false;
             capture.primaryPressed      = false;

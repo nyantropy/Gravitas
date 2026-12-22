@@ -49,9 +49,41 @@ namespace gts::tools
             editable && (property.kind == ToolPropertyKind::Float || property.kind == ToolPropertyKind::Int ||
                          property.kind == ToolPropertyKind::UInt);
         const bool boolean = property.kind == ToolPropertyKind::Bool;
-        name.setText(context, property.displayName.empty() ? property.id : property.displayName);
+        std::string caption = property.displayName.empty() ? property.id : property.displayName;
 
-        const bool showValue = !showToggle || !boolean;
+        const bool showNumber = editable && property.kind == ToolPropertyKind::Float;
+        if (showNumber)
+        {
+            if (!number.valid())
+            {
+                auto desc = toolButton(font, "", toolui::rect(0.465f, 0.08f, 0.255f, 0.84f), ToolTheme::bodyTextScale);
+                desc.accessibilityName = property.displayName;
+                number.build(context, rowPanel.content(), desc);
+            }
+            number.sync(context, property.floatValue, property.minFloat, property.maxFloat);
+            const bool invalid = number.invalid();
+            if (invalid)
+                caption += "\n" + toolui::fixed(property.minFloat) + " to " + toolui::fixed(property.maxFloat);
+            const auto& state = context.document.findNode(number.root())->state;
+            const auto  fill  = number.editing() ? ToolTheme::inputActive
+                                : state.hovered  ? ToolTheme::inputHover
+                                                 : ToolTheme::inputBackground;
+            const auto border = invalid ? ToolTheme::error : state.focused ? ToolTheme::focus : ToolTheme::borderSubtle;
+            toolui::setPanelPayload(context.ui,
+                                    context.surface,
+                                    number.root(),
+                                    fill,
+                                    border,
+                                    state.focused ? DefaultEditorTheme.borders.focusWidth : ToolTheme::panelBorderWidth,
+                                    {},
+                                    {},
+                                    ToolTheme::controlRadius);
+        }
+        else if (number.valid())
+            number.destroy(context);
+
+        name.setText(context, caption);
+        const bool showValue = !showNumber && (!showToggle || !boolean);
         value.setVisible(context, showValue);
         if (showValue)
         {
@@ -100,6 +132,18 @@ namespace gts::tools
         if (property.readOnly || !property.enabled || !rowPanel.contains(event))
             return;
 
+        if (number.valid() && number.contains(event))
+        {
+            number.onEvent(context, event);
+            if (const auto committed = number.consumeCommittedValue(); committed && *committed != property.floatValue)
+            {
+                ToolCommand command = baseCommand();
+                command.floatValue  = *committed;
+                commands.push(command);
+            }
+            return;
+        }
+
         toggle.onEvent(context, event);
         decrement.onEvent(context, event);
         increment.onEvent(context, event);
@@ -142,6 +186,8 @@ namespace gts::tools
     {
         name.destroy(context);
         value.destroy(context);
+        if (number.valid())
+            number.destroy(context);
         toggle.destroy(context);
         decrement.destroy(context);
         increment.destroy(context);

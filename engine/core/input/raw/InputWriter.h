@@ -14,6 +14,8 @@ class InputWriter
 
     void onKeyEvent(GtsKey key, bool pressed, int mods);
 
+    void onTextInput(char32_t codepoint);
+
     void onMouseButtonEvent(int button, bool pressed, int mods);
 
     void onCursorPositionEvent(double x, double y);
