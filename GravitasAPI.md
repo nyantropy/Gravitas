@@ -108,6 +108,7 @@ GPU state, resource caches or engine command consumers.
 | Complete VN integration | `gravitas_visualnovel` | `VNSystem.h`, frontend/playback/external-presentation/session components |
 | Tool metadata/startup observations | `gravitas_tool_contracts` | `ToolEntityLabelComponent.h`, `EngineToolQueries.h`, `ToolCameraHandoff.h`, `ToolLaunchPreset.h` |
 | CPU authoring-manifest IO | `gravitas_tool_asset_manifest` | `AssetManifest.h` |
+| Prepared visual assets | `gravitas_visual_assets` | `VisualAsset.h` |
 | Read-only frame telemetry | `gravitas_profiling` | `GtsFrameStats.h`, `ISceneFrameStats.h` |
 | Diagnostic drawing | `gravitas_debugdraw` | `DebugDrawPrimitives.h`, `DebugDrawSceneFeature.h` |
 | Sphere-collider visualization | `gravitas_diagnostics_physics` | `PhysicsDebugSceneFeature.h` |
@@ -1872,6 +1873,34 @@ private `resources/assets` path calculation. Browsing retains root order, sorted
 manifest paths, source/copy deduplication and suffix-based selection matching;
 missing/unreadable scan roots retain the existing skip/partial-scan policy.
 
+Use `gts::rendering::VisualAsset` to place a manifest in a world with the
+renderer geometry and transform features installed. During setup, configure
+the target world's model service once with `modelInstances(world, ctx)`.
+The context supplies the engine services even for a separate preview world.
+
+```cpp
+const auto manifest = gts::tools::loadAssetManifestOrThrow(manifestPath);
+const gts::rendering::VisualAsset asset(ctx, manifest);
+TransformComponent placement;
+placement.scale = manifest.scale;
+const Entity prop = asset.instantiate(world, placement);
+```
+
+Keep the prepared value for repeated placements. It retains no frame context,
+world or entity. Construction resolves paths under `resources/assets` and
+requests model packages. An optional third argument supplies an RGBA tint for
+unlit overrides. `asset.preload(ctx)` warms static mesh bindings and shared
+materials in `ctx.world` without spawning a prop.
+
+Each call to `instantiate` uses the supplied transform as-is and installs the
+manifest's local `BoundsComponent`. The caller decides placement, including
+grounding and scale variation. A `.gmesh` uses `StaticMeshComponent`. A
+`.gmodel` uses one independent `ModelInstanceComponent` for the whole model.
+Cooked materials keep their per-part bindings. An unlit texture override
+applies to the entire asset. Model request, instance and override failures
+throw `std::runtime_error`. Static mesh loading can fail later at preload or
+renderer binding. The spawning world owns the entity and its material bindings.
+
 Models follow **source → canonical import → optional cooking → model
 resource → world realization → per-entity instance → extraction**. Right-handed,
 Y-up, -Z-forward coordinates and authoritative entity placement are the common
@@ -2052,8 +2081,9 @@ tab changes. **Enter** finishes editing and **Esc** undoes the current edit.
 Drag the model to orbit and scroll over the preview to zoom. The
 inspector groups the manifest, files and render settings under collapsible
 headings. File paths are relative to `resources/assets`. The status bar
-shows the selected manifest's location on disk. A valid manifest can
-reference a missing cooked mesh. In that case the preview shows the load
+shows the selected manifest's location on disk. The browser uses
+`VisualAsset` and the same model extraction and culling as a runtime scene.
+A valid manifest can reference a missing mesh or model. The preview shows the load
 error. After fixing the asset, select the row again to retry.
 
 Navigating a preview in **Assets** or **Particles** leaves the World

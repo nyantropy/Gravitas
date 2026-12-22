@@ -1,8 +1,7 @@
 #include "AssetManifest.h"
 #include "AssetManifestPaths.h"
 #include "GtsJsonParser.h"
-#include <algorithm>
-#include <cctype>
+#include "RuntimeAssetPolicy.h"
 #include <filesystem>
 #include <stdexcept>
 #include <utility>
@@ -96,24 +95,9 @@ namespace gts::tools
             if (!relative.empty() && *relative.begin() == "..")
                 return fail(error, "manifest asset path escapes resources/assets: '" + sourceValue + "'");
 
+            if (cookMesh && assets::isRuntimeSourceMeshAssetPath(relative))
+                relative = assets::expectedCookedMeshAssetPath(relative);
             resolved = relative.generic_string();
-            if (cookMesh)
-            {
-                const auto dot = resolved.find_last_of('.');
-                if (dot != std::string::npos)
-                {
-                    std::string extension = resolved.substr(dot);
-                    std::transform(extension.begin(),
-                                   extension.end(),
-                                   extension.begin(),
-                                   [](unsigned char ch)
-                                   {
-                                       return static_cast<char>(std::tolower(ch));
-                                   });
-                    if (extension == ".obj" || extension == ".gltf" || extension == ".glb")
-                        resolved.replace(dot, std::string::npos, ".gmesh");
-                }
-            }
             return true;
         }
     } // namespace

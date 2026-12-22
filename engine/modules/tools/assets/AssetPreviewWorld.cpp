@@ -5,20 +5,14 @@
 #include <utility>
 #include <algorithm>
 #include <cmath>
-#include <filesystem>
 #include <memory>
 #include <string>
 #include <vector>
 
-#include "ActiveCameraViewSystem.h"
 #include "AssetManifest.h"
-#include "BoundsComponent.h"
-#include "CameraBindingLifecycle.h"
-#include "CameraBindingSystem.h"
+#include "VisualAsset.h"
+#include "GtsModels.h"
 #include "CameraDescriptionComponent.h"
-#include "CameraGpuComponent.h"
-#include "CameraGpuSystem.h"
-#include "CameraLifecycleSystem.h"
 #include "DirectionalLightComponent.h"
 #include "DynamicMeshComponent.h"
 #include "ECSWorld.h"
@@ -28,12 +22,10 @@
 #include "FrustumCullingStrategy.h"
 #include "GlmConfig.h"
 #include "IResourceProvider.h"
-#include "MaterialReferenceComponent.h"
 #include "MaterialReferenceHelpers.h"
 #include "PointLightComponent.h"
 #include "RenderPipeline.h"
 #include "RendererGeometrySceneFeature.h"
-#include "StaticMeshComponent.h"
 #include "TimeContext.h"
 #include "TransformComponent.h"
 #include "TransformDirtyHelpers.h"
@@ -139,71 +131,30 @@ namespace gts::tools
     {
         cameraEntity = INVALID_ENTITY;
         assetEntity  = INVALID_ENTITY;
-        currentSignature.clear();
+        currentManifestPath.clear();
         currentManifest = {};
         cameraState     = {};
-        hasAsset        = false;
         world.clear();
         renderPipeline.resetSceneState();
         installed        = false;
         resourceProvider = nullptr;
     }
 
-    void AssetPreviewWorld::syncAsset(const std::string& manifestPath, const AssetManifest& manifest)
+    void AssetPreviewWorld::syncAsset(const EcsControllerContext& context,
+                                      const std::string&          manifestPath,
+                                      const AssetManifest&        manifest)
     {
-        if (!installed || manifest.modelPath.empty())
+        if (!installed || (manifestPath == currentManifestPath && manifest == currentManifest))
             return;
 
-        const std::string signature = manifestPath + "|" + manifest.modelPath + "|" + manifest.fallbackTexturePath +
-                                      "|" + std::to_string(static_cast<int>(manifest.materialMode)) + "|" +
-                                      vec3Signature(manifest.scale) + "|" + vec3Signature(manifest.bounds.min) + "|" +
-                                      vec3Signature(manifest.bounds.max) + "|" + std::to_string(manifest.baseAtGround) +
-                                      "|" + std::to_string(manifest.preview.cameraDistance);
-        currentManifest             = manifest;
-        hasAsset                    = true;
-
-        if (entityAlive(assetEntity) && signature == currentSignature)
-        {
-            TransformComponent& transform = world.getComponent<TransformComponent>(assetEntity);
-            transform                     = assetTransform(manifest);
-            gts::transform::markDirty(world, assetEntity);
-            if (world.hasComponent<BoundsComponent>(assetEntity))
-                world.getComponent<BoundsComponent>(assetEntity) =
-                    BoundsComponent{manifest.bounds.min, manifest.bounds.max};
-            return;
-        }
-
-        if (assetEntity != INVALID_ENTITY && entityAlive(assetEntity))
+        modelInstances(world, context);
+        const rendering::VisualAsset asset(context, manifest);
+        if (entityAlive(assetEntity))
             world.destroyEntity(assetEntity);
-        assetEntity      = INVALID_ENTITY;
-        currentSignature = signature;
-        cameraState      = {};
-        assetEntity      = world.createEntity();
-
-        TransformComponent  transform = assetTransform(manifest);
-        StaticMeshComponent mesh;
-        mesh.meshPath         = resourceAssetPath(manifest.modelPath);
-        mesh.useMeshMaterials = manifest.materialMode == AssetMaterialMode::CookedMeshMaterials;
-
-        world.addComponent(assetEntity, transform);
-        world.addComponent(assetEntity, mesh);
-        MaterialReferenceComponent materialReference;
-        if (manifest.materialMode == AssetMaterialMode::CookedMeshMaterials)
-        {
-            materialReference.material = gts::rendering::materialRuntime(world).defaultStandardSurfaceMaterial();
-        }
-        else
-        {
-            gts::rendering::SurfaceMaterialDescriptor material;
-            material.texturePath = resourceAssetPath(manifest.fallbackTexturePath);
-            material.baseColor   = {1.0f, 1.0f, 1.0f, 1.0f};
-            material.doubleSided = true;
-            material.depthWrite  = true;
-            materialReference    = gts::rendering::sharedSurfaceMaterialReference(world, material);
-        }
-        world.addComponent(assetEntity, materialReference);
-        world.addComponent(assetEntity, BoundsComponent{manifest.bounds.min, manifest.bounds.max});
-        gts::transform::markDirty(world, assetEntity);
+        assetEntity         = asset.instantiate(world, assetTransform(manifest));
+        currentManifest     = manifest;
+        currentManifestPath = manifestPath;
+        cameraState         = {};
     }
 
     EditorPreviewRenderData AssetPreviewWorld::buildFrame(float                                  dt,
@@ -212,7 +163,7 @@ namespace gts::tools
                                                           const EngineToolInputCaptureComponent* inputCapture)
     {
         EditorPreviewRenderData data;
-        if (!installed || resourceProvider == nullptr || !hasAsset)
+        if (!installed || resourceProvider == nullptr || !entityAlive(assetEntity))
             return data;
 
         if (!entityAlive(cameraEntity))
@@ -280,10 +231,11 @@ namespace gts::tools
         data.height                                = std::max(1u, height);
         data.viewport          = RenderViewportRect::full(static_cast<int>(data.width), static_cast<int>(data.height));
         data.renderList        = commands;
-        data.materialFrameData = renderPipeline.getLatestSnapshot().materialFrameData;
-        data.objectUploads     = renderPipeline.getLatestSnapshot().objectUploads;
-        data.cameraUploads     = renderPipeline.getLatestSnapshot().cameraUploads;
-        data.particleData      = {};
+        const auto& snapshot   = renderPipeline.getLatestSnapshot();
+        data.materialFrameData = snapshot.materialFrameData;
+        data.objectUploads     = snapshot.objectUploads;
+        data.cameraUploads     = snapshot.cameraUploads;
+        data.modelFrame        = renderPipeline.extractModels(world, resourceProvider);
         return data;
     }
 
@@ -336,29 +288,6 @@ namespace gts::tools
         const glm::vec3 size = glm::max(framedMax - framedMin, glm::vec3(0.10f, 0.10f, 0.10f));
         bounds.radius        = std::max(0.35f, glm::length(size) * 0.5f);
         return bounds;
-    }
-
-    std::string AssetPreviewWorld::resourceAssetPath(const std::string& logicalPath)
-    {
-        if (logicalPath.empty())
-            return {};
-
-        const std::filesystem::path path(logicalPath);
-        if (path.is_absolute())
-            return path.generic_string();
-
-        const std::string normalized = path.lexically_normal().generic_string();
-        if (normalized.rfind("resources/", 0) == 0 || normalized.rfind("./", 0) == 0 || normalized.rfind("../", 0) == 0)
-        {
-            return normalized;
-        }
-
-        return (std::filesystem::path("resources/assets") / normalized).generic_string();
-    }
-
-    std::string AssetPreviewWorld::vec3Signature(const glm::vec3& value)
-    {
-        return std::to_string(value.x) + "," + std::to_string(value.y) + "," + std::to_string(value.z);
     }
 
     bool AssetPreviewWorld::entityAlive(Entity entity) const

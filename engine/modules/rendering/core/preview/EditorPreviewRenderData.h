@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "GtsModelFrameData.h"
 #include "ParticleFrameData.h"
 #include "RenderCommand.h"
 #include "RenderViewport.h"
@@ -19,6 +20,7 @@ struct EditorPreviewRenderData
     MaterialFrameData                materialFrameData;
     std::vector<ObjectUploadCommand> objectUploads;
     std::vector<CameraUploadCommand> cameraUploads;
+    GtsModelFrameData                modelFrame;
     ParticleFrameData                particleData;
 
     bool valid() const;

@@ -15,12 +15,16 @@ namespace gts::tools
     struct AssetPreviewSettings
     {
         float cameraDistance = 4.0f;
+
+        bool operator==(const AssetPreviewSettings&) const = default;
     };
 
     struct AssetManifestBounds
     {
         glm::vec3 min{-0.5f};
         glm::vec3 max{0.5f};
+
+        bool operator==(const AssetManifestBounds&) const = default;
     };
 
     struct AssetManifest
@@ -36,6 +40,8 @@ namespace gts::tools
         AssetManifestBounds  bounds;
         bool                 baseAtGround = true;
         AssetPreviewSettings preview;
+
+        bool operator==(const AssetManifest&) const = default;
     };
 
     const char* assetMaterialModeName(AssetMaterialMode mode);

@@ -10,6 +10,8 @@
 #include "RenderExtractionSnapshotBuilder.h"
 
 class ECSWorld;
+class IResourceProvider;
+struct GtsModelFrameData;
 
 class RenderPipeline
 {
@@ -24,6 +26,8 @@ class RenderPipeline
     explicit RenderPipeline(std::unique_ptr<IVisibilityStrategy> strategy);
 
     const std::vector<RenderCommand>& build(ECSWorld& world);
+
+    GtsModelFrameData extractModels(ECSWorld& world, IResourceProvider* resources) const;
 
     PipelineMetrics getLastPipelineMetrics() const;
 

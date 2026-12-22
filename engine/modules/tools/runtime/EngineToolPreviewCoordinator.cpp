@@ -146,7 +146,7 @@ namespace gts::tools
         {
             try
             {
-                assetPreviewWorld->syncAsset(asset->manifestPath, asset->manifest);
+                assetPreviewWorld->syncAsset(ctx, asset->manifestPath, asset->manifest);
                 data = assetPreviewWorld->buildFrame(deltaSeconds, width, height, &inputCapture);
             }
             catch (const std::runtime_error& error)

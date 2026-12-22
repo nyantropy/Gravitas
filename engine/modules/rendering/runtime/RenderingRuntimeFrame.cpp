@@ -1,10 +1,8 @@
 #include "RenderingRuntime.h"
 #include "RenderingControllerContext.h"
-#include "ModelFrameExtraction.h"
 
 #include <algorithm>
 #include <chrono>
-#include <utility>
 #include <vector>
 
 #include "ECSWorld.h"
@@ -12,7 +10,6 @@
 #include "EditorPreviewRenderData.h"
 #include "GtsFrameStats.h"
 #include "GtsModelFrameData.h"
-#include "FrustumCuller.h"
 #include "GtsScene.h"
 #include "ISceneFrameStats.h"
 #include "IGtsGraphicsModule.h"
@@ -37,27 +34,6 @@ namespace gts::rendering
 {
     namespace
     {
-        template <class Draw> void cullModelDraws(std::vector<Draw>& draws, const FrustumPlanes& frustum)
-        {
-            // Extraction emits all primitives of each occurrence together, starting at zero.
-            bool visible = true;
-            auto next    = draws.begin();
-            for (auto draw = draws.begin(); draw != draws.end(); ++draw)
-            {
-                if (draw->primitiveIndex == 0)
-                {
-                    const auto bounds = modelWorldBounds(*draw);
-                    visible           = !bounds.valid || FrustumCuller::isVisible(frustum, bounds.min, bounds.max);
-                }
-                if (!visible)
-                    continue;
-                if (draw != next)
-                    *next = std::move(*draw);
-                ++next;
-            }
-            draws.erase(next, draws.end());
-        }
-
         RenderViewportRect resolveSceneViewport(ECSWorld& world, int windowPixelWidth, int windowPixelHeight)
         {
             const RenderViewportRect fullViewport = RenderViewportRect::full(windowPixelWidth, windowPixelHeight);
@@ -223,13 +199,7 @@ namespace gts::rendering
         if (buildWorld)
         {
             renderPipeline->build(world);
-            const auto& snapshot = renderPipeline->getLatestSnapshot();
-            modelFrame = extractModelFrame(world, snapshot.cameraViewID, resources(), snapshot.cameraViewMatrix);
-            if (snapshot.cullingFrustum && snapshot.cameraViewID)
-            {
-                cullModelDraws(modelFrame.staticDraws, *snapshot.cullingFrustum);
-                cullModelDraws(modelFrame.skinnedDraws, *snapshot.cullingFrustum);
-            }
+            modelFrame = renderPipeline->extractModels(world, resources());
         }
 
         static const UiCommandBuffer         emptyUiBuffer;

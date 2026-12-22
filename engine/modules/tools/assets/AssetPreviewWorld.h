@@ -10,7 +10,7 @@
 class IResourceProvider;
 struct EditorPreviewRenderData;
 struct TransformComponent;
-struct GtsStaticVertex;
+struct EcsControllerContext;
 namespace gts::tools
 {
     class AssetPreviewWorld
@@ -27,7 +27,8 @@ namespace gts::tools
 
         void destroy();
 
-        void syncAsset(const std::string& manifestPath, const AssetManifest& manifest);
+        void
+        syncAsset(const EcsControllerContext& context, const std::string& manifestPath, const AssetManifest& manifest);
 
         EditorPreviewRenderData buildFrame(float                                  dt,
                                            uint32_t                               width,
@@ -44,10 +45,9 @@ namespace gts::tools
         Entity                                  cameraEntity     = INVALID_ENTITY;
         Entity                                  assetEntity      = INVALID_ENTITY;
         AssetManifest                           currentManifest;
-        std::string                             currentSignature;
+        std::string                             currentManifestPath;
         EngineToolOrbitCameraState              cameraState;
         bool                                    installed = false;
-        bool                                    hasAsset  = false;
         uint64_t                                frame     = 0;
 
         void createCamera();
@@ -55,10 +55,6 @@ namespace gts::tools
         static TransformComponent assetTransform(const AssetManifest& manifest);
 
         static FramedBounds framedBounds(const AssetManifest& manifest);
-
-        static std::string resourceAssetPath(const std::string& logicalPath);
-
-        static std::string vec3Signature(const glm::vec3& value);
 
         bool entityAlive(Entity entity) const;
     };

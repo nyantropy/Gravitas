@@ -129,3 +129,10 @@ target_link_libraries(gravitas_rendering PRIVATE glfw gravitas_rendering_backend
 target_include_directories(gravitas_rendering PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/core/ui/internal")
 
 target_link_libraries(gravitas_rendering PRIVATE gravitas_profiling_access)
+
+add_library(gravitas_visual_assets STATIC visuals/VisualAsset.cpp)
+target_compile_features(gravitas_visual_assets PUBLIC cxx_std_20)
+gravitas_enable_warnings(gravitas_visual_assets)
+target_include_directories(gravitas_visual_assets PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/visuals")
+target_link_libraries(gravitas_visual_assets PUBLIC gravitas_rendering gravitas_tool_asset_manifest
+    PRIVATE gravitas_material_runtime_access)

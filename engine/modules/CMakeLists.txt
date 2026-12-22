@@ -59,6 +59,7 @@ target_link_libraries(gravitas_modules INTERFACE
 foreach(GTS_OPTIONAL_MODULE_TARGET
         gravitas_visualnovel
         gravitas_rendering
+        gravitas_visual_assets
         gravitas_physics
         gravitas_debugdraw
         gravitas_diagnostics_physics

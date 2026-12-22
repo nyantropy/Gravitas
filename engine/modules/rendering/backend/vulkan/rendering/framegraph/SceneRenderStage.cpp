@@ -250,22 +250,19 @@ void SceneRenderStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint32_
                                                        : graph.getData<MaterialFrameData>();
     std::vector<RenderCommand> modelCommands;
     MaterialFrameData          modelMaterials;
-    if (dataSource == DataSource::RuntimeWorld)
+    const auto&                modelFrame = dataSource == DataSource::EditorPreview
+                                                ? graph.getData<EditorPreviewRenderData>().modelFrame
+                                                : graph.getData<GtsModelFrameData>();
+    if (!modelFrame.staticDraws.empty() || staticModelDraws)
     {
-        const auto& modelFrame = graph.getData<GtsModelFrameData>();
-        if (!modelFrame.staticDraws.empty() || staticModelDraws)
-        {
-            if (!staticModelDraws)
-                staticModelDraws = std::make_unique<VulkanModelStaticDraws>(resources);
-            modelCommands  = originalCommands;
-            modelMaterials = originalMaterials;
-            staticModelDraws->append(modelFrame, currentFrame, modelCommands, modelMaterials);
-        }
+        if (!staticModelDraws)
+            staticModelDraws = std::make_unique<VulkanModelStaticDraws>(resources);
+        modelCommands  = originalCommands;
+        modelMaterials = originalMaterials;
+        staticModelDraws->append(modelFrame, currentFrame, modelCommands, modelMaterials);
     }
-    const auto& renderList =
-        staticModelDraws && dataSource == DataSource::RuntimeWorld ? modelCommands : originalCommands;
-    const auto& materialFrameData =
-        staticModelDraws && dataSource == DataSource::RuntimeWorld ? modelMaterials : originalMaterials;
+    const auto&              renderList        = staticModelDraws ? modelCommands : originalCommands;
+    const auto&              materialFrameData = staticModelDraws ? modelMaterials : originalMaterials;
     const RenderViewportRect viewport =
         (dataSource == DataSource::EditorPreview ? graph.getData<EditorPreviewRenderData>().viewport
                                                  : graph.getData<RenderViewportFrame>().sceneRenderViewport)
@@ -282,15 +279,11 @@ void SceneRenderStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint32_
     lastBatchCacheHit      = false;
     lastBatchCacheMiss     = false;
 
-    if (dataSource == DataSource::RuntimeWorld)
-    {
-        const auto& skins = graph.getData<GtsModelFrameData>();
-        if (!skins.skinnedDraws.empty() && !skinnedRenderer)
-            skinnedRenderer = std::make_unique<VulkanSkinnedSceneRenderer>(
-                backendContext, descriptorSetManager, resources, renderPass->getRenderPass());
-        if (skinnedRenderer)
-            skinnedRenderer->prepare(skins, currentFrame);
-    }
+    if (!modelFrame.skinnedDraws.empty() && !skinnedRenderer)
+        skinnedRenderer = std::make_unique<VulkanSkinnedSceneRenderer>(
+            backendContext, descriptorSetManager, resources, renderPass->getRenderPass());
+    if (skinnedRenderer)
+        skinnedRenderer->prepare(modelFrame, currentFrame);
     prepareBatches(renderList, materialFrameData, currentFrame);
 
     const auto& views = dataSource == DataSource::EditorPreview ? graph.getData<EditorPreviewRenderData>().cameraUploads
