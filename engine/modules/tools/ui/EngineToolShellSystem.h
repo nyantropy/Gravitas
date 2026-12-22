@@ -10,6 +10,7 @@
 #include "ECSControllerSystem.h"
 #include "EngineToolInputCaptureSystem.h"
 #include "EngineToolPreviewCoordinator.h"
+#include "JsonFileListing.h"
 #include "ParticleEditorSession.h"
 #include "ToolCommand.h"
 #include "ToolPane.h"
@@ -37,11 +38,9 @@ namespace gts::tools
 
         void update(const EcsControllerContext& ctx) override;
 
-        void prepareVisibility(const EcsControllerContext& ctx);
+        void prepare(const EcsControllerContext& ctx, EngineToolStateComponent& state);
 
         void shutdown();
-
-        ToolWorkspace currentWorkspace() const;
 
         std::string applyStartupOptions(const ToolStartupOptions& options);
 
@@ -58,29 +57,22 @@ namespace gts::tools
 
         BitmapFont      font;
         bool            fontReady                 = false;
-        bool            toolsContextRequested     = false;
+        bool            shellActive               = false;
         uint64_t        lastVisibilityToggleFrame = std::numeric_limits<uint64_t>::max();
         UiCompositionId shellComposition          = UI_INVALID_COMPOSITION;
         ToolWorkspace   activeWorkspace           = ToolWorkspace::World;
 
-        std::vector<std::string> effectPaths;
+        JsonFileListing                    particleFiles;
+        std::vector<ToolSelectableRowData> effectRows;
 
-        float                        assetRefreshSeconds = 0.0f;
+        float                        listingRefreshSeconds = 0.0f;
         AssetBrowserSession          assetSession;
         WorldEditorSession           worldEditor;
         ParticleEditorSession        particleSession;
         EngineToolInputCaptureSystem inputCapture;
         EngineToolPreviewCoordinator previewCoordinator;
 
-        static EngineToolStateComponent& ensureState(ECSWorld& world);
-
-        void processVisibilityToggle(const EcsControllerContext& ctx, EngineToolStateComponent& state);
-
-        void deactivate(const EcsControllerContext& ctx);
-
-        void setToolsInputContext(const EcsControllerContext& ctx, bool enabled);
-
-        EngineToolWorkspaceComponent& publishWorkspace(const EcsControllerContext& ctx, bool active);
+        void publishWorkspace(const EcsControllerContext& ctx, bool active);
 
         bool tryLoadFont(const EcsControllerContext& ctx, const std::string& path);
 
@@ -112,7 +104,6 @@ namespace gts::tools
         static std::string parameterValueText(const gts::particles::ParticleModuleParameter&           parameter,
                                               const gts::particles::ParticleModuleParameterDefinition* definition);
 
-        void collectEffectPaths(ECSWorld& world);
-
+        void refreshEffectRows(ECSWorld& world);
     };
 } // namespace gts::tools

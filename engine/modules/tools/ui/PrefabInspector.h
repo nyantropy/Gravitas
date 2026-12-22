@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "AssetBrowserSession.h"
+#include "JsonFileListing.h"
 #include "ToolPropertyTypes.h"
 #include "VisualPrefab.h"
 
@@ -24,6 +25,7 @@ namespace gts::tools
 
         private:
         AssetBrowserSession                    browser;
+        JsonFileListing                        particleFiles;
         std::vector<std::string>               effects;
         std::vector<gts::ui::UiDropdownOption> choices;
     };

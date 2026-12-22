@@ -1,6 +1,8 @@
 #pragma once
 #include "AssetManifest.h"
+#include "JsonFileListing.h"
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -15,6 +17,8 @@ namespace gts::tools
         AssetManifest manifest;
         std::string   error;
         bool          valid = false;
+        std::filesystem::file_time_type modified = std::filesystem::file_time_type::min();
+        std::uintmax_t                  size     = 0;
     };
     class AssetBrowserSession
     {
@@ -30,6 +34,7 @@ namespace gts::tools
         private:
         void                           clampSelection();
         void                           applyFilter();
+        JsonFileListing                listing;
         std::vector<AssetBrowserEntry> entries;
         size_t                         selectedEntry = 0;
         std::string                    selectedPath;

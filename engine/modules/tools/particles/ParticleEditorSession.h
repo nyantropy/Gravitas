@@ -5,7 +5,6 @@
 #include <string>
 #include <utility>
 #include <variant>
-#include <vector>
 #include "ParticleEffectAsset.h"
 #include "ParticleModuleAuthoring.h"
 
@@ -28,7 +27,6 @@ namespace gts::tools
         bool open(const std::string& path, std::string& status, bool protectDirty, bool forceReload);
 
         static std::filesystem::path projectDirectory();
-        static void collectFiles(const std::filesystem::path& rootPath, std::vector<std::string>& effectPaths);
 
         bool create(std::string name, bool copyCurrent, std::string& status);
 

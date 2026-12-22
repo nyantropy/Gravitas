@@ -6,7 +6,7 @@
 namespace gts::tools
 {
 
-    EngineToolWorkspaceComponent& publishEngineToolWorkspace(
+    void publishEngineToolWorkspace(
         ECSWorld& world, int windowWidth, int windowHeight, bool active, ToolWorkspace activeWorkspace)
     {
         EngineToolWorkspaceComponent workspace;
@@ -69,7 +69,6 @@ namespace gts::tools
                                            ? world.getSingleton<RenderViewportComponent>()
                                            : world.createSingleton<RenderViewportComponent>();
         renderViewport.sceneViewport = workspace.sceneViewport;
-        return storedWorkspace;
     }
 
 } // namespace gts::tools

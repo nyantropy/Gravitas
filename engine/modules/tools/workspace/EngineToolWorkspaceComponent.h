@@ -24,6 +24,6 @@ namespace gts::tools
         RenderViewportRect sceneViewport;
     };
 
-    EngineToolWorkspaceComponent& publishEngineToolWorkspace(
+    void publishEngineToolWorkspace(
         ECSWorld& world, int windowWidth, int windowHeight, bool active, ToolWorkspace activeWorkspace);
 } // namespace gts::tools

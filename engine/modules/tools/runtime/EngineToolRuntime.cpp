@@ -1,9 +1,6 @@
 #include "EngineToolRuntime.h"
-#include "RenderingControllerContext.h"
 
-#include <algorithm>
 #include <chrono>
-#include <cmath>
 #include <string>
 #include <utility>
 
@@ -22,7 +19,6 @@
 #include "EngineToolShellSystem.h"
 #include "EngineToolStateComponent.h"
 #include "EngineToolWorldPickerSystem.h"
-#include "EngineToolWorkspaceComponent.h"
 #include "ToolLaunchPreset.h"
 #include "IEngineModule.h"
 #include "../input/ToolDefaultBindings.h"
@@ -97,33 +93,23 @@ namespace gts::tools
 
                 startupOptionsPending = false;
             }
+
+            ECSWorld& world = ctx.world;
+            if (persistentGizmoStateReady)
             {
-                ECSWorld& world = ctx.world;
-
-                EngineToolStateComponent& toolState =
-                    (world.hasAny<EngineToolStateComponent>() ? world.getSingleton<EngineToolStateComponent>()
-                                                              : world.createSingleton<EngineToolStateComponent>());
-                toolState = persistentToolState;
-
-                if (persistentGizmoStateReady)
-                {
-                    auto& gizmo = world.hasAny<EngineGizmoStateComponent>()
-                                      ? world.getSingleton<EngineGizmoStateComponent>()
-                                      : world.createSingleton<EngineGizmoStateComponent>();
-                    gizmo       = persistentGizmoState;
-                }
-
-                if (persistentDebugDrawReady)
-                    gts::debugdraw::ensureSettings(world) = persistentDebugDrawSettings;
+                auto& gizmo = world.hasAny<EngineGizmoStateComponent>()
+                                  ? world.getSingleton<EngineGizmoStateComponent>()
+                                  : world.createSingleton<EngineGizmoStateComponent>();
+                gizmo       = persistentGizmoState;
             }
-            shellSystem.prepareVisibility(ctx);
-            capturePersistentState(ctx.world);
-            const int width =
-                std::max(1, static_cast<int>(std::round(gts::rendering::controllerContext(ctx).windowPixelWidth)));
-            const int height =
-                std::max(1, static_cast<int>(std::round(gts::rendering::controllerContext(ctx).windowPixelHeight)));
-            publishEngineToolWorkspace(
-                ctx.world, width, height, persistentToolState.visible, shellSystem.currentWorkspace());
+            if (persistentDebugDrawReady)
+                gts::debugdraw::ensureSettings(world) = persistentDebugDrawSettings;
+
+            shellSystem.prepare(ctx, persistentToolState);
+            auto& toolState = world.hasAny<EngineToolStateComponent>()
+                                  ? world.getSingleton<EngineToolStateComponent>()
+                                  : world.createSingleton<EngineToolStateComponent>();
+            toolState       = persistentToolState;
         }
 
         ToolExecutionInputs                execution;
@@ -234,8 +220,6 @@ namespace gts::tools
     }
     void EngineToolRuntime::update(const EcsControllerContext& ctx)
     {
-        impl->prepare(ctx);
-
         impl->runSystem(impl->shellSystem, ctx);
         impl->runSystem(impl->cameraSystem, ctx);
         impl->runSystem(impl->gizmoSystem, ctx);

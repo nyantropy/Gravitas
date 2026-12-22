@@ -82,23 +82,24 @@ namespace gts::tools
             return view;
         }
 
-        if (activeWorkspace == ToolWorkspace::Assets)
+        if (ctx.time)
+            listingRefreshSeconds -= ctx.time->unscaledDeltaTime;
+        if (listingRefreshSeconds <= 0.0f)
         {
-            if (ctx.time)
-                assetRefreshSeconds -= ctx.time->unscaledDeltaTime;
-            if (assetRefreshSeconds <= 0.0f)
-            {
+            if (activeWorkspace == ToolWorkspace::Assets)
                 assetSession.refresh({GtsPaths::getProjectRoot() / "resources/assets",
                                       "resources/assets",
                                       "../resources/assets",
                                       "../../resources/assets"});
-                assetRefreshSeconds = 1.0f;
-            }
-            fillAssetRows(view);
+            else
+                refreshEffectRows(ctx.world);
+            listingRefreshSeconds = 1.0f;
         }
+
+        if (activeWorkspace == ToolWorkspace::Assets)
+            fillAssetRows(view);
         else
         {
-            collectEffectPaths(ctx.world);
             particleSession.clampSelection();
             fillParticleRows(view);
             if (!view.particleLoaded)
@@ -150,19 +151,9 @@ namespace gts::tools
         view.previewTimeScale = particleSession.timeScale();
 
         normalizeEffectPath(view.particlePath);
-        const auto projectDirectory = ParticleEditorSession::projectDirectory();
-        view.effects.reserve(effectPaths.size());
-        for (const auto& path : effectPaths)
-        {
-            std::filesystem::path label(path);
-            label.replace_extension();
-            if (path.starts_with("resources/particles/"))
-                label = label.lexically_relative("resources/particles");
-            else if (const auto relative = label.lexically_relative(projectDirectory);
-                     !relative.empty() && *relative.begin() != "..")
-                label = "Project" / relative;
-            view.effects.push_back({path, label.generic_string(), path == view.particlePath});
-        }
+        view.effects = effectRows;
+        for (auto& row : view.effects)
+            row.selected = row.id == view.particlePath;
 
         if (!view.particleLoaded)
             return;
@@ -227,9 +218,18 @@ namespace gts::tools
         return "min " + vec3Text(bounds.min) + "\nmax " + vec3Text(bounds.max);
     }
 
-    void EngineToolShellSystem::collectEffectPaths(ECSWorld& world)
+    void EngineToolShellSystem::refreshEffectRows(ECSWorld& world)
     {
-        effectPaths.clear();
+        const auto                         projectDirectory = ParticleEditorSession::projectDirectory();
+        std::vector<std::filesystem::path> roots{"resources/particles", "../resources/particles", projectDirectory};
+        std::error_code                    error;
+        if (!std::filesystem::equivalent(projectDirectory, "../../resources/particles", error))
+            roots.emplace_back("../../resources/particles");
+        particleFiles.refresh(roots);
+
+        std::vector<std::string> effectPaths;
+        for (const auto& file : particleFiles.files())
+            effectPaths.push_back(file.generic_string());
 
         if (world.hasAny<ParticleEffectRegistryComponent>())
         {
@@ -245,14 +245,6 @@ namespace gts::tools
                     effectPaths.push_back(emitter.effectPath);
             });
 
-        ParticleEditorSession::collectFiles("resources/particles", effectPaths);
-        ParticleEditorSession::collectFiles("../resources/particles", effectPaths);
-        const auto projectDirectory = ParticleEditorSession::projectDirectory();
-        ParticleEditorSession::collectFiles(projectDirectory, effectPaths);
-        std::error_code error;
-        if (!std::filesystem::equivalent(projectDirectory, "../../resources/particles", error))
-            ParticleEditorSession::collectFiles("../../resources/particles", effectPaths);
-
         if (!particleSession.path().empty())
             effectPaths.push_back(particleSession.path());
 
@@ -266,6 +258,23 @@ namespace gts::tools
                       return local == right.starts_with("resources/") ? left < right : local;
                   });
         effectPaths.erase(std::unique(effectPaths.begin(), effectPaths.end()), effectPaths.end());
+
+        if (std::ranges::equal(effectPaths, effectRows, {}, {}, &ToolSelectableRowData::id))
+            return;
+
+        effectRows.clear();
+        effectRows.reserve(effectPaths.size());
+        for (const auto& path : effectPaths)
+        {
+            std::filesystem::path label(path);
+            label.replace_extension();
+            if (path.starts_with("resources/particles/"))
+                label = label.lexically_relative("resources/particles");
+            else if (const auto relative = label.lexically_relative(projectDirectory);
+                     !relative.empty() && *relative.begin() != "..")
+                label = "Project" / relative;
+            effectRows.push_back({path, label.generic_string()});
+        }
     }
 
 } // namespace gts::tools

@@ -5,8 +5,6 @@
 #include <utility>
 #include <variant>
 
-#include "ParticleEditorSession.h"
-
 namespace gts::tools
 {
     namespace
@@ -29,10 +27,11 @@ namespace gts::tools
     {
         browser.refresh({assetsRoot});
         const auto directory = (assetsRoot / ".." / "particles").lexically_normal();
+        if (!particleFiles.refresh({directory}))
+            return;
         effects.clear();
-        ParticleEditorSession::collectFiles(directory, effects);
-        for (auto& path : effects)
-            path = std::filesystem::path(path).lexically_relative(directory).generic_string();
+        for (const auto& path : particleFiles.files())
+            effects.push_back(path.lexically_relative(directory).generic_string());
         std::ranges::sort(effects);
         choices = {{0, "Choose..."}, {1, "Point light"}};
         for (const auto& path : effects)

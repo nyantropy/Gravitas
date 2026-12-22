@@ -2231,8 +2231,9 @@ unloading or regenerating the scene.
 In **Assets**, scroll the list with the wheel or move focus with
 **Up/Down**. Click a row or press **Enter** to select it. A preset's
 `assetManifest` selects the matching entry after discovery, including
-entries outside the initial viewport. The browser scans for `asset.json`
-when entering Assets and refreshes about once a second while active.
+entries outside the initial viewport. Assets checks for `asset.json` files
+on entry and about once a second while active. It rereads a manifest when
+its modification time or size changes.
 
 **Search assets** filters by display name, manifest ID or path relative
 to `resources/assets`, ignoring ASCII case. If the selection is hidden,
@@ -2250,6 +2251,10 @@ error. After fixing the asset, select the row again to retry.
 
 Navigating a preview in **Assets** or **Particles** leaves the World
 camera and scene selection unchanged.
+
+Particles checks for effects on entry and about once a second while active.
+**New effect** and **Save as** update the list immediately. Discovery leaves
+the open effect in memory. Use **Reload** to read external edits to that file.
 
 In Particles, select an effect and emitter on the left. Choose the
 **Module** dropdown in the right inspector above its parameters.
@@ -2344,11 +2349,13 @@ Scene selection remains host-owned startup metadata and is not included in
 coordination remain engine-private. `gravitas_tools_runtime_access` supplies the
 runtime include directory only to engine composition; applications use tool
 contracts and `GravitasEngine::applyToolLaunchPreset`. Ordinary string, browser,
-workspace and preview operations use paired headers/sources. Tool preparation keeps
-scene-change reset, pending startup options, state seeding, visibility preparation,
-state capture and viewport publication in order. Update retains shell, camera,
-gizmo, debug-draw authoring, picker, selection highlight and debug-draw realization
-order, with command flush/timing after each controller.
+workspace and preview operations use paired headers/sources. After a scene reset,
+preparation applies pending startup options and supplies visibility and viewport
+state before scene loading. Each frame prepares that state once before scene
+controllers. A tab change also updates the viewport that frame. Update runs the
+shell, camera, gizmo, debug-draw authoring, picker, selection highlight and
+debug-draw realization in order, flushes and times each controller, then captures
+persistent state. Closing the editor releases both previews.
 
 Camera control, input capture, picking, gizmos, debug drawing, particle editing and
 retained tool panes use private paired headers/sources. The shell's lifecycle,

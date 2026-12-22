@@ -5,6 +5,7 @@
 #include <iterator>
 #include <set>
 #include <system_error>
+#include <unordered_map>
 #include <utility>
 namespace gts::tools
 {
@@ -17,55 +18,68 @@ namespace gts::tools
     } // namespace
     void AssetBrowserSession::refresh(const std::vector<std::filesystem::path>& roots)
     {
-        std::vector<std::pair<std::filesystem::path, std::string>> manifestPaths;
-        std::set<std::string>                                      seen;
-
-        for (const auto& root : roots)
+        namespace fs = std::filesystem;
+        bool changed = listing.refresh(roots);
+        if (changed)
         {
-
-            std::error_code ec;
-            if (!std::filesystem::exists(root, ec) || !std::filesystem::is_directory(root, ec))
-                continue;
-
-            const std::filesystem::recursive_directory_iterator end;
-            std::filesystem::recursive_directory_iterator       it(
-                root, std::filesystem::directory_options::skip_permission_denied, ec);
-            while (!ec && it != end)
+            std::vector<std::pair<fs::path, std::string>> manifestPaths;
+            std::set<std::string>                         seen;
+            for (const auto& file : listing.files())
             {
-                const std::filesystem::directory_entry& entry = *it;
-                if (entry.is_regular_file(ec) && entry.path().filename() == "asset.json")
-                {
-                    std::error_code       canonicalError;
-                    std::filesystem::path path = std::filesystem::weakly_canonical(entry.path(), canonicalError);
-                    if (canonicalError)
-                        path = entry.path().lexically_normal();
-                    const auto        relative = pathRelativeToResourceAssets(path);
-                    const std::string key      = relative ? relative->generic_string() : normalizedPathString(path);
-                    if (seen.insert(key).second)
-                        manifestPaths.emplace_back(std::move(path), key);
-                }
-                it.increment(ec);
+                if (file.filename() != "asset.json")
+                    continue;
+                std::error_code error;
+                auto            path = fs::weakly_canonical(file, error);
+                if (error)
+                    path = file.lexically_normal();
+                const auto        relative = pathRelativeToResourceAssets(path);
+                const std::string key      = relative ? relative->generic_string() : normalizedPathString(path);
+                if (seen.insert(key).second)
+                    manifestPaths.emplace_back(std::move(path), key);
+            }
+            std::sort(manifestPaths.begin(), manifestPaths.end());
+
+            std::unordered_map<std::string, AssetBrowserEntry> previous;
+            for (auto& entry : entries)
+                previous.emplace(entry.manifestPath, std::move(entry));
+            entries.clear();
+            entries.reserve(manifestPaths.size());
+            for (auto& [path, resourcePath] : manifestPaths)
+            {
+                auto& entry        = entries.emplace_back();
+                auto  manifestPath = path.generic_string();
+                if (auto existing = previous.find(manifestPath); existing != previous.end())
+                    entry = std::move(existing->second);
+                else
+                    entry.manifestPath = std::move(manifestPath);
+                entry.resourcePath = std::move(resourcePath);
             }
         }
 
-        std::sort(manifestPaths.begin(), manifestPaths.end());
-
-        entries.clear();
-        entries.reserve(manifestPaths.size());
-        for (auto& [manifestPath, resourcePath] : manifestPaths)
+        for (auto& entry : entries)
         {
-            AssetBrowserEntry entry;
-            entry.manifestPath = manifestPath.generic_string();
-            entry.resourcePath = std::move(resourcePath);
-            entry.valid        = loadAssetManifest(entry.manifestPath, entry.manifest, &entry.error);
-            entry.displayName  = entry.valid ? entry.manifest.displayName : "";
+            const fs::path  path(entry.manifestPath);
+            std::error_code error;
+            const auto      modified = fs::last_write_time(path, error);
+            const auto      size     = error ? 0 : fs::file_size(path, error);
+            if (!error && modified == entry.modified && size == entry.size)
+                continue;
+
+            changed        = true;
+            entry.modified = modified;
+            entry.size     = size;
+            entry.error.clear();
+            entry.manifest    = {};
+            entry.valid       = loadAssetManifest(entry.manifestPath, entry.manifest, &entry.error);
+            entry.displayName = entry.valid ? entry.manifest.displayName : "";
             if (entry.displayName.empty())
-                entry.displayName = manifestPath.parent_path().filename().string();
+                entry.displayName = path.parent_path().filename().string();
             if (entry.displayName.empty())
-                entry.displayName = manifestPath.filename().string();
-            entries.push_back(std::move(entry));
+                entry.displayName = path.filename().string();
         }
 
+        if (!changed)
+            return;
         clampSelection();
         if (!search.empty())
             applyFilter();

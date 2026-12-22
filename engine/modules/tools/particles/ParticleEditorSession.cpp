@@ -90,25 +90,6 @@ namespace gts::tools
         return true;
     }
 
-    void ParticleEditorSession::collectFiles(const std::filesystem::path& rootPath,
-                                             std::vector<std::string>&    effectPaths)
-    {
-        std::error_code ec;
-        if (!std::filesystem::exists(rootPath, ec) || !std::filesystem::is_directory(rootPath, ec))
-            return;
-
-        const std::filesystem::recursive_directory_iterator end;
-        std::filesystem::recursive_directory_iterator       it(
-            rootPath, std::filesystem::directory_options::skip_permission_denied, ec);
-        while (!ec && it != end)
-        {
-            const std::filesystem::directory_entry& entry = *it;
-            if (entry.is_regular_file(ec) && entry.path().extension() == ".json")
-                effectPaths.push_back(entry.path().generic_string());
-            it.increment(ec);
-        }
-    }
-
     std::filesystem::path ParticleEditorSession::projectDirectory()
     {
         return GtsPaths::getProjectRoot() / "resources/particles";

@@ -49,10 +49,7 @@ namespace gts::tools
             case ToolCommandType::SetWorkspace:
                 activeWorkspace = command.workspace;
                 if (activeWorkspace == ToolWorkspace::Assets)
-                {
-                    assetRefreshSeconds = 0.0f;
                     previewCoordinator.resetAssetPreview();
-                }
                 state.status.clear();
                 break;
 
@@ -128,7 +125,10 @@ namespace gts::tools
             case ToolCommandType::SaveParticleEffectAs:
                 if (particleSession.create(
                         command.value, command.type == ToolCommandType::SaveParticleEffectAs, state.status))
+                {
+                    listingRefreshSeconds = 0.0f;
                     previewCoordinator.resetParticlePreview();
+                }
                 break;
 
             case ToolCommandType::SaveParticleEffect:
