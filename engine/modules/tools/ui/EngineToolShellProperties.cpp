@@ -150,17 +150,17 @@ namespace gts::tools
 
         ToolPropertySection parameters;
         parameters.title = "Module parameters";
+        const bool spawn = module->typeId == "spawn.basic";
         for (const auto& parameter : module->parameters)
         {
-            const gts::particles::ParticleModuleParameterDefinition* field = nullptr;
-            if (definition)
-            {
-                const auto found = std::ranges::find(
-                    definition->parameters, parameter.id, &gts::particles::ParticleModuleParameterDefinition::id);
-                if (found != definition->parameters.end())
-                    field = &*found;
-            }
+            // These values already have controls in the emitter section.
+            if (spawn &&
+                (parameter.id == "emitterEnabled" || parameter.id == "emissionRate" || parameter.id == "maxParticles"))
+                continue;
+            if (module->typeId == "lifetime.basic" && (parameter.id == "lifetimeMin" || parameter.id == "lifetimeMax"))
+                continue;
 
+            const auto* field = gts::particles::findParameterDefinition(definition, parameter.id);
             std::string label = field && !field->label.empty() ? field->label : parameter.id;
             if (!label.empty() && std::ranges::none_of(label,
                                                        [](unsigned char ch)
@@ -172,8 +172,17 @@ namespace gts::tools
                 for (size_t i = 1; i < label.size(); ++i)
                     label[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(label[i])));
             }
-            parameters.properties.push_back(readOnlyProperty(
-                "particle.module.parameter." + parameter.id, label, parameterValueText(parameter, field)));
+
+            const std::string id = std::string(PropertyModuleParameter) + parameter.id;
+            if (spawn && field && (parameter.id == "intensity" || parameter.id == "effectScale"))
+            {
+                auto control = floatProperty(id, label, parameter.floatValue, field->minValue, field->maxValue, 0.05f);
+                control.showSlider = true;
+                control.enabled    = module->enabled;
+                parameters.properties.push_back(std::move(control));
+            }
+            else
+                parameters.properties.push_back(readOnlyProperty(id, label, parameterValueText(parameter, field)));
         }
         view.propertySections.push_back(std::move(parameters));
     }

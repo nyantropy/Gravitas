@@ -693,6 +693,10 @@ module, graph and compilation operations through `gravitas_rendering`. Module
 definitions, validation, parameters and descriptor conversion have separate source
 files. Definition-construction helpers and shared diagnostic plumbing are private.
 Use `particleModuleDefinitions` and `makeDefaultModuleInstance` for authoring.
+Pass the result of `findParticleModuleDefinition(typeId)` to
+`findParameterDefinition(definition, parameterId)` for a parameter's label,
+type, authoring bounds and defaults. A missing definition or unknown ID
+returns null. Use `findParameter(module, parameterId)` for the authored value.
 The compiler header exposes emitter/asset compilation and runtime-descriptor
 selection; include graph authoring directly when using graph operations.
 
@@ -1327,6 +1331,9 @@ the minimum. Dragging the thumb steps from the original value. Release
 commits once, including outside the track. Cancel discards the draft.
 Focused `UiNavigationRole::Slider` nodes receive `UiEventType::NavigationAdjust`
 for **Left/Right**. The widget commits one step per adjustment.
+Use `gts::ui::stepValue(value, step, stepCount)` from the same header for
+matching buttons. It applies a signed number of steps in decimal units,
+preserving an off-grid starting value. The caller clamps the result.
 
 Set `fontSizePixels` on `UiLabelDesc`, `UiButtonDesc`, `UiTextData` or
 `UiTypography` to size the font's grid cell height in output pixels. Actual
@@ -1948,9 +1955,17 @@ Use **Left/Right**, **Home/End**, **Shift** to extend a selection,
 **Max particles** accepts whole numbers from 1 to 4096. Drag the
 **Emission rate** slider from 0 to 512 or use **Left/Right** for steps
 of one. The field shows the draft while dragging. Release to apply it
-to the simulation or press **Esc** to cancel. The inspector also shows
-compiler diagnostics and the selected module's stage and read-only
-parameters. The status bar identifies the open file and unsaved changes.
+to the simulation or press **Esc** to cancel.
+
+Select **Spawn** to edit **Intensity** (0–2.5) and **Effect scale** (0–4)
+by typing or in steps of 0.05. Intensity affects continuous emission and
+opacity. Effect scale changes particle size. Both values belong to the
+selected emitter's Spawn module. Disabling the module keeps these values
+read-only until it is enabled again. Emitter controls shared with Spawn
+and Lifetime appear once at the top. Other module parameters, the stage
+and compiler diagnostics are read-only.
+
+The status bar identifies the open file and unsaved changes.
 **Save** writes to that file. **Reload** discards unsaved edits. Save
 or reload before opening another effect. Files in the build tree and
 the source tree are separate editing targets.

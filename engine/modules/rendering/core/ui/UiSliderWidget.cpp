@@ -12,6 +12,23 @@ namespace gts::ui
     // Keep the thumb inside the hit area at both ends of the track.
     static constexpr float ThumbRadius = 0.02f;
 
+    static double decimalScale(float value)
+    {
+        double scale = 1.0;
+        while (std::isfinite(value) && static_cast<float>(std::round(value * scale) / scale) != value)
+            scale *= 10.0;
+        return scale;
+    }
+
+    float stepValue(float value, float step, float stepCount)
+    {
+        // Count in decimal units so repeated steps don't accumulate float error.
+        // Preserve the starting precision even when the user typed a value between ticks.
+        const double scale = std::max(decimalScale(value), decimalScale(step));
+        const double units = std::round(value * scale) + stepCount * std::round(step * scale);
+        return static_cast<float>(units / scale);
+    }
+
     void UiSliderWidget::build(UiWidgetContext& context, UiHandle parent, const UiSliderDesc& desc)
     {
         style      = desc;
@@ -127,7 +144,7 @@ namespace gts::ui
             else if (origin + change <= minimum)
                 draft = minimum;
             else
-                draft = std::clamp(origin + std::round(change / step) * step, minimum, maximum);
+                draft = std::clamp(stepValue(origin, step, std::round(change / step)), minimum, maximum);
             break;
         }
         case UiEventType::DragCancel:
@@ -138,8 +155,8 @@ namespace gts::ui
             break;
         case UiEventType::NavigationAdjust:
         {
-            const float delta = event.navigationDirection == UiNavigationDirection::Left ? -step : step;
-            committed         = std::clamp(current + delta, minimum, maximum);
+            const float direction = event.navigationDirection == UiNavigationDirection::Left ? -1.0f : 1.0f;
+            committed             = std::clamp(stepValue(current, step, direction), minimum, maximum);
             break;
         }
         default:

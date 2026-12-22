@@ -1,6 +1,5 @@
 #include "ToolPropertyInspector.h"
 #include <algorithm>
-#include <cmath>
 #include <cstdint>
 #include <limits>
 #include <string>
@@ -10,6 +9,7 @@
 #include "ToolPropertyTypes.h"
 #include "ToolStringUtils.h"
 #include "ToolTheme.h"
+#include "UiSliderWidget.h"
 #include "UiWidget.h"
 
 namespace gts::tools
@@ -292,11 +292,8 @@ namespace gts::tools
         case ToolPropertyKind::Float:
         {
             const float step      = property.floatStep <= 0.0f ? 0.1f : property.floatStep;
-            const float nextValue = std::clamp(
-                property.floatValue + step * static_cast<float>(direction), property.minFloat, property.maxFloat);
-            if (std::fabs(nextValue - property.floatValue) <= 0.0001f)
-                return;
-
+            const float nextValue = std::clamp(gts::ui::stepValue(property.floatValue, step, direction),
+                                               property.minFloat, property.maxFloat);
             commitFloat(commands, nextValue);
             return;
         }

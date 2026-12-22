@@ -146,6 +146,9 @@ namespace gts::tools
             return particleSession.setSelectedEmitterLifetimeMax(command.floatValue, status);
         if (command.value == PropertyModuleEnabled)
             return particleSession.setSelectedModuleEnabled(command.boolValue, status);
+        if (command.value.starts_with(PropertyModuleParameter))
+            return particleSession.setSelectedModuleFloat(
+                command.value.substr(PropertyModuleParameter.size()), command.floatValue, status);
 
         status = "UNKNOWN PROPERTY";
         return false;

@@ -212,9 +212,9 @@ namespace gts::particles
               floatParam("emissionRate", "RATE", 0.0f, 180.0f, 32.0f),
               uintParam("maxParticles", "MAX", 1u, 512u, 128u),
               floatParam("intensity", "INTENSITY", 0.0f, 2.5f, 1.0f),
-              floatParam("effectScale", "SCALE", 0.0f, 4.0f, 1.0f),
-              floatParam("importance", "IMPORT", 0.0f, 8.0f, 1.0f),
-              uintParam("budgetWeight", "BUDGET", 1u, 32u, 1u),
+              floatParam("effectScale", "EFFECT SCALE", 0.0f, 4.0f, 1.0f),
+              floatParam("importance", "IMPORTANCE", 0.0f, 8.0f, 1.0f),
+              uintParam("budgetWeight", "BUDGET WEIGHT", 1u, 32u, 1u),
               uintParam("maxSpawnPerFrame", "SPAWN CAP", 0u, 2048u, 0u)},
              ParticleModuleExecutionStage::Spawn,
              ParticleModuleExecutionCategory::Emitter,
@@ -436,6 +436,16 @@ namespace gts::particles
                                          return definition.typeId == typeId;
                                                });
         return it == definitions.end() ? nullptr : &*it;
+    }
+
+    const ParticleModuleParameterDefinition* findParameterDefinition(const ParticleModuleDefinition* definition,
+                                                                     const std::string&              parameterId)
+    {
+        if (!definition)
+            return nullptr;
+
+        const auto it = std::ranges::find(definition->parameters, parameterId, &ParticleModuleParameterDefinition::id);
+        return it == definition->parameters.end() ? nullptr : &*it;
     }
 
     ParticleModuleExecutionStage moduleExecutionStage(const std::string& typeId)

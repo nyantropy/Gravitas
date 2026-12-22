@@ -1,6 +1,7 @@
 #include "ParticleEditorSession.h"
 #include "ParticleGraphAuthoring.h"
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <filesystem>
 #include <string>
@@ -284,7 +285,41 @@ namespace gts::tools
         module.enabled = enabled;
         recompileEmitter(*emitter);
         dirty  = true;
-        status = module.enabled ? "MODULE ENABLED" : "MODULE DISABLED";
+        status = enabled ? "MODULE ENABLED" : "MODULE DISABLED";
+        return true;
+    }
+
+    bool ParticleEditorSession::setSelectedModuleFloat(const std::string& parameterId, float value, std::string& status)
+    {
+        auto* emitter = selectedEmitter();
+        if (!emitter || moduleIndex >= emitter->modules.size())
+        {
+            status = "NO MODULE SELECTED";
+            return false;
+        }
+
+        auto&       module     = emitter->modules[moduleIndex];
+        const auto* definition = gts::particles::findParticleModuleDefinition(module.typeId);
+        const auto* field      = gts::particles::findParameterDefinition(definition, parameterId);
+        auto*       parameter  = gts::particles::findParameter(module, parameterId);
+        if (!module.enabled || !field || !parameter ||
+            field->type != gts::particles::ParticleModuleParameterType::Float || parameter->type != field->type)
+        {
+            status = "INVALID MODULE PARAMETER";
+            return false;
+        }
+        if (!std::isfinite(value) || value < field->minValue || value > field->maxValue)
+        {
+            status = field->label + " OUT OF RANGE";
+            return false;
+        }
+        if (parameter->floatValue == value)
+            return false;
+
+        parameter->floatValue = value;
+        recompileEmitter(*emitter);
+        dirty  = true;
+        status = field->label + " UPDATED";
         return true;
     }
 

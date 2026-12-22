@@ -213,6 +213,9 @@ namespace gts::particles
 
     const ParticleModuleDefinition* findParticleModuleDefinition(const std::string& typeId);
 
+    const ParticleModuleParameterDefinition* findParameterDefinition(const ParticleModuleDefinition* definition,
+                                                                     const std::string&              parameterId);
+
     ParticleModuleExecutionStage moduleExecutionStage(const std::string& typeId);
 
     const ParticleModulePort* findOutputPort(const ParticleModuleDefinition& definition, const std::string& id);

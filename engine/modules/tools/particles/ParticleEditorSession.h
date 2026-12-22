@@ -45,6 +45,8 @@ namespace gts::tools
 
         bool setSelectedModuleEnabled(bool enabled, std::string& status);
 
+        bool setSelectedModuleFloat(const std::string& parameterId, float value, std::string& status);
+
         ParticleEffectEmitter* selectedEmitter();
 
         const ParticleEffectEmitter* selectedEmitter() const;

@@ -7,6 +7,8 @@
 
 namespace gts::ui
 {
+    float stepValue(float value, float step, float stepCount);
+
     struct UiSliderDesc
     {
         UiLayoutSpec layout;

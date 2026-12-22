@@ -9,6 +9,7 @@
 #include <system_error>
 
 #include "ParticleGraphAuthoring.h"
+#include "ParticleModuleAuthoring.h"
 #include "ParticleProgramCompiler.h"
 
 namespace
@@ -454,21 +455,6 @@ namespace
         preview.orbitDistance = previewObject->findFloat("orbitDistance").value_or(preview.orbitDistance);
     }
 
-    const gts::particles::ParticleModuleParameterDefinition*
-    findParameterDefinition(const gts::particles::ParticleModuleDefinition* definition, const std::string& parameterId)
-    {
-        if (definition == nullptr)
-            return nullptr;
-
-        const auto it = std::find_if(definition->parameters.begin(),
-                                     definition->parameters.end(),
-                                     [&](const gts::particles::ParticleModuleParameterDefinition& parameter)
-                                     {
-                                         return parameter.id == parameterId;
-                                     });
-        return it == definition->parameters.end() ? nullptr : &*it;
-    }
-
     bool readModuleParameter(const GtsJsonValue&                             source,
                              const gts::particles::ParticleModuleDefinition* definition,
                              gts::particles::ParticleModuleParameter&        parameter)
@@ -485,7 +471,7 @@ namespace
                 return false;
             parameter.type = *type;
         }
-        else if (const auto* parameterDefinition = findParameterDefinition(definition, parameter.id))
+        else if (const auto* parameterDefinition = gts::particles::findParameterDefinition(definition, parameter.id))
         {
             parameter.type = parameterDefinition->type;
         }

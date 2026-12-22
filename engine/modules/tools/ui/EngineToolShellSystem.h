@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <limits>
 #include <string>
+#include <string_view>
 #include <vector>
 #include "AssetBrowserSession.h"
 #include "BitmapFont.h"
@@ -52,6 +53,7 @@ namespace gts::tools
         static constexpr const char* PropertyEmitterLifetimeMin  = "particle.emitter.lifetimeMin";
         static constexpr const char* PropertyEmitterLifetimeMax  = "particle.emitter.lifetimeMax";
         static constexpr const char* PropertyModuleEnabled       = "particle.module.enabled";
+        static constexpr std::string_view PropertyModuleParameter = "particle.module.parameter.";
 
         BitmapFont      font;
         bool            fontReady                 = false;
