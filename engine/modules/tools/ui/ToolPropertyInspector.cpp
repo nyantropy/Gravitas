@@ -41,7 +41,7 @@ namespace gts::tools
             toolLabel(font, "", layout, ToolTheme::text, ToolTheme::bodyTextScale, UiHorizontalAlign::Right, 0));
     }
 
-    void
+    float
     ToolPropertyRow::sync(gts::ui::UiWidgetContext& context, BitmapFont* font, const ToolPropertyDescriptor& descriptor)
     {
         if (property.id != descriptor.id)
@@ -50,9 +50,10 @@ namespace gts::tools
         const bool editable = property.enabled && !property.readOnly;
         const bool showToggle   = editable && property.kind == ToolPropertyKind::Bool;
         const bool showDropdown = editable && property.kind == ToolPropertyKind::Enum;
-        const bool showStepper =
-            editable && (property.kind == ToolPropertyKind::Float || property.kind == ToolPropertyKind::Int ||
-                         property.kind == ToolPropertyKind::UInt);
+        const bool  channel      = property.colorChannel.has_value();
+        const bool  showStepper = editable && !channel &&
+                                  (property.kind == ToolPropertyKind::Float || property.kind == ToolPropertyKind::Int ||
+                                   property.kind == ToolPropertyKind::UInt);
         std::string caption = property.displayName.empty() ? property.id : property.displayName;
 
         if (showDropdown)
@@ -82,18 +83,21 @@ namespace gts::tools
             dropdown.destroy(context);
 
         float displayed = property.floatValue;
-        if (editable && property.kind == ToolPropertyKind::Float && property.showSlider)
+        if (editable && property.kind == ToolPropertyKind::Float && (property.showSlider || channel))
         {
             if (!slider.valid())
             {
                 gts::ui::UiSliderDesc desc;
-                desc.layout.constraints.preferredHeight = {UiLayoutUnit::Pixels, 22.0f};
+                if (channel)
+                    desc.layout = toolui::rect(0.20f, 0.18f, 0.50f, 0.64f);
+                else
+                    desc.layout.constraints.preferredHeight = {UiLayoutUnit::Pixels, 22.0f};
                 desc.accessibilityName                  = caption;
                 desc.trackColor                         = ToolTheme::border;
-                desc.fillColor                          = ToolTheme::accent;
-                desc.thumbColor                         = ToolTheme::focus;
+                desc.fillColor                          = channel ? property.colorChannel->fill : ToolTheme::accent;
+                desc.thumbColor                         = channel ? ToolTheme::text : ToolTheme::focus;
                 desc.focusColor                         = ToolTheme::text;
-                slider.build(context, rowPanel.root(), desc);
+                slider.build(context, channel ? rowPanel.content() : rowPanel.root(), desc);
             }
             displayed =
                 slider.sync(context, property.floatValue, property.minFloat, property.maxFloat, property.floatStep);
@@ -107,7 +111,8 @@ namespace gts::tools
         {
             if (!number.valid())
             {
-                auto desc = toolButton(font, "", toolui::rect(0.465f, 0.08f, 0.255f, 0.84f), ToolTheme::bodyTextScale);
+                auto desc = toolButton(
+                    font, "", toolui::rect(channel ? 0.725f : 0.465f, 0.08f, 0.255f, 0.84f), ToolTheme::bodyTextScale);
                 desc.accessibilityName = property.displayName;
                 number.build(context, rowPanel.content(), desc);
             }
@@ -120,7 +125,11 @@ namespace gts::tools
             if (invalid && isUnsigned)
                 caption += "\n" + std::to_string(property.minUInt) + " to " + std::to_string(property.maxUInt);
             else if (invalid)
-                caption += "\n" + toolui::fixed(property.minFloat) + " to " + toolui::fixed(property.maxFloat);
+            {
+                const int precision = channel ? 0 : 2;
+                caption += "\n" + toolui::fixed(property.minFloat, precision) + " to " +
+                           toolui::fixed(property.maxFloat, precision);
+            }
             const auto& state = context.document.findNode(number.root())->state;
             const auto  fill  = number.editing() ? ToolTheme::inputActive
                                 : state.hovered  ? ToolTheme::inputHover
@@ -178,6 +187,7 @@ namespace gts::tools
             syncToolButton(context, decrement, showStepper, "-", showStepper, false);
             syncToolButton(context, increment, showStepper, "+", showStepper, false);
         }
+        return displayed;
     }
 
     void ToolPropertyRow::onEvent(gts::ui::UiWidgetContext& context, UiEvent& event, ToolCommandQueue& commands)
@@ -405,8 +415,26 @@ namespace gts::tools
             }
             while (rows.size() < group.properties.size())
                 rows.emplace_back().build(context, section.stack.root(), font);
+            UiColor color;
+            bool    hasColor = false;
             for (size_t j = 0; j < rows.size(); ++j)
-                rows[j].sync(context, font, group.properties[j]);
+            {
+                const auto& property  = group.properties[j];
+                const float displayed = rows[j].sync(context, font, property);
+                if (property.colorChannel)
+                {
+                    color.*(property.colorChannel->component) = displayed;
+                    hasColor                                  = true;
+                }
+            }
+            if (hasColor)
+            {
+                if (!section.swatch.valid())
+                    section.swatch.build(context, section.header.root(), toolui::rect(0.50f, 0.19f, 0.48f, 0.62f));
+                section.swatch.sync(context, color);
+            }
+            else if (section.swatch.valid())
+                section.swatch.destroy(context);
         }
     }
 

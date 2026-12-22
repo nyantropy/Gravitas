@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "ToolPropertyTypes.h"
+#include "UiColorSwatchWidget.h"
 #include "UiDropdownWidget.h"
 #include "UiWidget.h"
 #include "UiNumberFieldWidget.h"
@@ -17,7 +18,8 @@ namespace gts::tools
         public:
         void build(gts::ui::UiWidgetContext& context, UiHandle parent, BitmapFont* font);
 
-        void sync(gts::ui::UiWidgetContext& context, BitmapFont* font, const ToolPropertyDescriptor& descriptor);
+        // Float rows return the displayed value, including any slider draft.
+        float sync(gts::ui::UiWidgetContext& context, BitmapFont* font, const ToolPropertyDescriptor& descriptor);
 
         void onEvent(gts::ui::UiWidgetContext& context, UiEvent& event, ToolCommandQueue& commands);
 
@@ -60,6 +62,7 @@ namespace gts::tools
             std::string                  title;
             gts::ui::UiStackWidget       stack;
             gts::ui::UiLabelWidget       header;
+            gts::ui::UiColorSwatchWidget swatch;
             std::vector<ToolPropertyRow> rows;
         };
 

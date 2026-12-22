@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
+#include <iterator>
 #include <string>
 #include <utility>
 #include "AssetBrowserSession.h"
@@ -11,6 +12,7 @@
 #include "ParticleTypes.h"
 #include "ToolPropertyTypes.h"
 #include "ToolStringUtils.h"
+#include "ToolTheme.h"
 
 namespace gts::tools
 {
@@ -149,8 +151,11 @@ namespace gts::tools
         if (!module || module->parameters.empty())
             return;
 
+        ToolPropertySection tint;
+        tint.title = "Base tint";
         ToolPropertySection parameters;
-        parameters.title = "Module parameters";
+        const bool          color = module->typeId == "color.basic";
+        parameters.title          = color ? "Lifetime and variation" : "Module parameters";
         const bool spawn = module->typeId == "spawn.basic";
         const bool shapeModule = module->typeId == "shape.basic";
         const auto shape = shapeModule
@@ -168,6 +173,31 @@ namespace gts::tools
             const auto* field = gts::particles::findParameterDefinition(definition, parameter.id);
             if (field && field->applicableShape && *field->applicableShape != shape)
                 continue;
+
+            const std::string id = std::string(PropertyModuleParameter) + parameter.id;
+            if (color && field)
+            {
+                struct TintChannel
+                {
+                    const char*      id;
+                    const char*      label;
+                    ToolColorChannel channel;
+                };
+                static constexpr TintChannel channels[] = {{"baseTintR", "Red", {&UiColor::r, ToolTheme::curveRed}},
+                                                           {"baseTintG", "Green", {&UiColor::g, ToolTheme::curveGreen}},
+                                                           {"baseTintB", "Blue", {&UiColor::b, ToolTheme::curveBlue}},
+                                                           {"baseTintA", "Alpha", {&UiColor::a, ToolTheme::alpha}}};
+                const auto                   channel    = std::ranges::find(channels, parameter.id, &TintChannel::id);
+                if (channel != std::end(channels))
+                {
+                    auto control = floatProperty(
+                        id, channel->label, parameter.floatValue, field->minValue, field->maxValue, 0.01f);
+                    control.colorChannel = channel->channel;
+                    control.enabled      = module->enabled;
+                    tint.properties.push_back(std::move(control));
+                    continue;
+                }
+            }
 
             std::string label = field && !field->label.empty() ? field->label : parameter.id;
             if (!label.empty() && std::ranges::none_of(label,
@@ -196,7 +226,6 @@ namespace gts::tools
                 continue;
             }
 
-            const std::string id = std::string(PropertyModuleParameter) + parameter.id;
             if (field &&
                 (field->applicableShape || (spawn && (parameter.id == "intensity" || parameter.id == "effectScale"))))
             {
@@ -209,7 +238,10 @@ namespace gts::tools
             else
                 parameters.properties.push_back(readOnlyProperty(id, label, parameterValueText(parameter, field)));
         }
-        view.propertySections.push_back(std::move(parameters));
+        if (!tint.properties.empty())
+            view.propertySections.push_back(std::move(tint));
+        if (!parameters.properties.empty())
+            view.propertySections.push_back(std::move(parameters));
     }
 
     ToolCommand EngineToolShellSystem::propertyEditCommand(const std::string& id)

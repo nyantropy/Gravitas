@@ -476,22 +476,21 @@ namespace
 
     void emitRoundedRect(UiCommandBuffer& buffer, const UiRectPrimitive& value, int viewportWidth, int viewportHeight)
     {
-        const UiRect clippedBounds = intersectRect(value.bounds, value.clipRect);
-        if (isEmptyRect(clippedBounds))
-            return;
-
-        if (value.bounds.width <= 0.0f || value.bounds.height <= 0.0f)
-            return;
-
         const glm::vec2 unit =
             value.radiusInPixels ? glm::vec2{1.0f / viewportWidth, 1.0f / viewportHeight} : glm::vec2{1.0f};
-        const UiRect bounds =
-            value.radiusInPixels ? snapRectToPixels(value.bounds, viewportWidth, viewportHeight) : value.bounds;
+        UiRect bounds = value.bounds;
+        UiRect clip   = value.clipRect;
+        if (value.radiusInPixels)
+        {
+            // A fractional self-clip can cut a one-pixel border off the snapped rectangle.
+            bounds = snapRectToPixels(bounds, viewportWidth, viewportHeight);
+            clip   = snapRectToPixels(clip, viewportWidth, viewportHeight);
+        }
         std::vector<glm::vec2> points = roundedRectPoints(bounds, value.cornerRadius, unit);
         if (points.size() < 3)
             return;
 
-        std::vector<glm::vec2> clipped = clipPolygonToRect(std::move(points), value.clipRect);
+        std::vector<glm::vec2> clipped = clipPolygonToRect(std::move(points), clip);
         if (clipped.size() < 3)
             return;
 

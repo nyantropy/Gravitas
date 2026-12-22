@@ -1,11 +1,13 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "ToolCommand.h"
 #include "UiDropdownWidget.h"
+#include "UiTypes.h"
 
 namespace gts::tools
 {
@@ -18,6 +20,12 @@ namespace gts::tools
         Int,
         UInt,
         Enum
+    };
+
+    struct ToolColorChannel
+    {
+        float UiColor::* component;
+        UiColor          fill;
     };
 
     struct ToolPropertyDescriptor
@@ -39,6 +47,7 @@ namespace gts::tools
         float    maxFloat  = 1.0f;
         float    floatStep = 0.1f;
         bool     showSlider = false;
+        std::optional<ToolColorChannel> colorChannel;
         int32_t  minInt    = 0;
         int32_t  maxInt    = 100;
         int32_t  intStep   = 1;

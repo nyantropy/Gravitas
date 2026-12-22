@@ -1338,6 +1338,13 @@ Use `gts::ui::stepValue(value, step, stepCount)` from the same header for
 matching buttons. It applies a signed number of steps in decimal units,
 preserving an off-grid starting value. The caller clamps the result.
 
+For an RGBA preview, build a [`gts::ui::UiColorSwatchWidget`](engine/modules/rendering/core/ui/UiColorSwatchWidget.h)
+with `build(context, parent, layout)`. Give it approximately six times
+as much width as height. Call `sync(context, color)` with a `UiColor`.
+The left half shows opaque RGB. The right half shows the same colour
+at the supplied alpha over a checkerboard. The swatch is passive and
+can display a slider draft without committing it to the model.
+
 For a single choice, build a [`gts::ui::UiDropdownWidget`](engine/modules/rendering/core/ui/UiDropdownWidget.h)
 with a `UiDropdownDesc`. Set the button layout, font and accessible name.
 Call `sync(context, options, value)` with a vector of `UiDropdownOption`
@@ -1988,6 +1995,18 @@ Cylinder or Ring. Only the current shape's dimensions are shown. Type
 values or step by 0.01. Box dimensions are half extents on each axis.
 The inner ring radius cannot exceed the outer radius. Switching shapes
 keeps the previous dimensions, including through save and reload.
+
+Select **Color** to edit **Base tint**. Type a channel value from 0 to 1
+or use the sliders in steps of 0.01. During a drag, the swatch and number
+show the draft. Release to restart the preview with the new tint or press
+**Esc** to cancel. Editing a channel leaves the other channels, lifetime
+gradient and alpha curve intact.
+
+The swatch shows the authored tint. Particles apply hue and value
+variation at spawn and multiply the tint by the lifetime gradient.
+The alpha curve and emitter intensity also multiply opacity. The texture
+modulates the result, so the preview can differ from the swatch.
+
 Other module parameters, the stage and compiler diagnostics are read-only.
 
 The status bar identifies the open file and unsaved changes.
