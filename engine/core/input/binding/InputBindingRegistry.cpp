@@ -259,7 +259,9 @@ bool InputBindingRegistry::relativeMouseRequested() const
     return captureMouse;
 }
 
-void InputBindingRegistry::update(const InputSnapshot& rawInput, glm::dvec2 relativeMotion)
+void InputBindingRegistry::update(const InputSnapshot&              rawInput,
+                                  glm::dvec2                        relativeMotion,
+                                  std::span<const std::string_view> keyboardActions)
 {
     mouseMotion                     = relativeMouseRequested() ? relativeMotion : glm::dvec2{};
     captureMouse                    = false;
@@ -296,16 +298,26 @@ void InputBindingRegistry::update(const InputSnapshot& rawInput, glm::dvec2 rela
 
     const ModifierFlags currentModifiers = rawInput.modifiers;
     lastPressedTrigger.reset();
+    // Keep a key with its owner through release, even if focus leaves while it is held.
+    const bool capturing = !keyboardActions.empty();
     for (int keyCode = static_cast<int>(GtsKey::Unknown) + 1; keyCode < static_cast<int>(GtsKey::COUNT); ++keyCode)
     {
         const auto key = static_cast<GtsKey>(keyCode);
+        if (capturing)
+        {
+            capturedKeys[keyCode] = rawInput.isKeyDown(key);
+            continue;
+        }
         if (!rawInput.isKeyPressed(key))
+            continue;
+
+        capturedKeys.reset(keyCode);
+        if (lastPressedTrigger)
             continue;
 
         const ModifierFlags modifiers = currentModifiers & ~modifierFlagForKey(key);
 
         lastPressedTrigger = InputTrigger{InputTrigger::Type::Key, keyCode, modifiers};
-        break;
     }
 
     if (!lastPressedTrigger.has_value())
@@ -351,6 +363,13 @@ void InputBindingRegistry::update(const InputSnapshot& rawInput, glm::dvec2 rela
                 !isTriggerActive(rawInput, binding.trigger, ActivationMode::Pressed) &&
                 !isTriggerActive(rawInput, binding.trigger, ActivationMode::Released))
                 continue;
+            if (binding.trigger.type == InputTrigger::Type::Key)
+            {
+                if (capturing && std::ranges::find(keyboardActions, binding.action) == keyboardActions.end())
+                    continue;
+                if (!capturing && capturedKeys[binding.trigger.code])
+                    continue;
+            }
 
             const ConsumedInput consumedInput{
                 binding.trigger.type, binding.trigger.code, binding.trigger.axisIndex, binding.trigger.axisDirection};

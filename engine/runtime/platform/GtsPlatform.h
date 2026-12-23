@@ -1,6 +1,8 @@
 #pragma once
 
 #include <memory>
+#include <span>
+#include <string_view>
 
 #include "InputBindingRegistry.h"
 #include "InputManager.h"
@@ -20,7 +22,7 @@ class GtsPlatform
 
     // Snapshot previous frame, poll OS events, then derive action states.
     // Raw callbacks latch edges; beginFrame clears the previous frame's edges.
-    void beginFrame();
+    void beginFrame(std::span<const std::string_view> keyboardActions);
 
     // Exposes the graphics module for render calls.
     IGtsGraphicsModule&   graphics();

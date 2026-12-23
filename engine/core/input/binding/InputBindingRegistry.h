@@ -1,10 +1,12 @@
 #pragma once
 
+#include <bitset>
 #include <cstdint>
 #include <cstddef>
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -58,7 +60,9 @@ class InputBindingRegistry
 
     glm::dvec2 requestRelativeMouse();
     bool       relativeMouseRequested() const;
-    void       update(const InputSnapshot& rawInput, glm::dvec2 relativeMotion = {});
+    void       update(const InputSnapshot&              rawInput,
+                      glm::dvec2                        relativeMotion  = {},
+                      std::span<const std::string_view> keyboardActions = {});
     void finishSimulationTick();
     void clearSimulationEdges();
 
@@ -153,6 +157,7 @@ class InputBindingRegistry
     double                                               currentMouseX  = 0.0;
     double                                               currentMouseY  = 0.0;
     std::vector<GtsKeyEvent>                             frameKeyboardEvents;
+    std::bitset<static_cast<size_t>(GtsKey::COUNT)>      capturedKeys;
     double                                               currentScrollX = 0.0;
     double                                               currentScrollY = 0.0;
     std::optional<InputTrigger>                          lastPressedTrigger;

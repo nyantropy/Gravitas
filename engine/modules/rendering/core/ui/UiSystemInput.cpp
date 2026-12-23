@@ -292,13 +292,8 @@ bool UiSystem::hasTextInputFocus() const
 {
     if (!enabled)
         return false;
-    for (const auto& [_, record] : surfaces)
-    {
-        if (record.surface.participatesInInput() &&
-            record.surface.focusManager().textInputFocusedNode() != UI_INVALID_HANDLE)
-            return true;
-    }
-    return false;
+    const auto* owner = findSurface(selectKeyboardSurface(UI_INVALID_SURFACE));
+    return owner && owner->focusManager().textInputFocusedNode() != UI_INVALID_HANDLE;
 }
 
 UiSurfaceId UiSystem::selectKeyboardSurface(UiSurfaceId pointerSurface) const

@@ -43,12 +43,12 @@ GtsPlatform::GtsPlatform(const GraphicsConfig& config) : inputWriter(inputManage
 
 GtsPlatform::~GtsPlatform() = default;
 
-void GtsPlatform::beginFrame()
+void GtsPlatform::beginFrame(std::span<const std::string_view> keyboardActions)
 {
     inputWriter.beginFrame();
     const auto motion = graphicsModule->pollWindowEvents(bindingRegistry.relativeMouseRequested());
     graphicsModule->getEventBus().dispatch();
-    bindingRegistry.update(InputSnapshot{&inputManager}, motion);
+    bindingRegistry.update(InputSnapshot{&inputManager}, motion, keyboardActions);
 }
 
 IGtsGraphicsModule& GtsPlatform::graphics()

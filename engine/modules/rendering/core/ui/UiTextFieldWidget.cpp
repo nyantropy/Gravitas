@@ -176,7 +176,9 @@ namespace gts::ui
         const auto key       = static_cast<GtsKey>(event.keyCode);
         const auto modifiers = static_cast<ModifierFlags>(event.modifiers);
         const bool extend    = hasModifier(modifiers, ModifierFlags::Shift);
-        if (hasModifier(modifiers, ModifierFlags::Ctrl) || hasModifier(modifiers, ModifierFlags::Super))
+        // Some layouts report AltGr as Ctrl+Alt.
+        if (!hasModifier(modifiers, ModifierFlags::Alt) &&
+            (hasModifier(modifiers, ModifierFlags::Ctrl) || hasModifier(modifiers, ModifierFlags::Super)))
         {
             if (key == GtsKey::A)
             {

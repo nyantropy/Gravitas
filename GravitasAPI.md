@@ -426,7 +426,7 @@ an explicitly unbound action as a separate default override.
 | `modifierFlagForKey(key)` | Map either side of a modifier key to its shared flag, or return `ModifierFlags::None` |
 | `isPressed`, `isReleased` | Frame controllers; current frame edges |
 | `isSimulationPressed`, `isSimulationReleased` | Fixed simulation; edges latched across frames without ticks and consumed once |
-| `update(InputSnapshot, relativeMotion = {})`, simulation-edge completion | Runtime/input integration, not mechanics |
+| `update(InputSnapshot, relativeMotion = {}, keyboardActions = {})`, simulation-edge completion | Runtime/input integration, not mechanics |
 | `getRoutingConflicts`, trigger/binding queries | Read-only diagnostics/settings |
 
 For a routed `Held` mouse binding, a complete click between polls can
@@ -451,6 +451,13 @@ not replace UI pointer capture/modal routing or application input-block reasons.
 Engine commands run before UI dispatch; application controllers must publish
 semantic gating at the right frame boundary. `IInputSource` is the platform/test
 sampling boundary, not something stored in gameplay snapshots.
+
+A nonempty `keyboardActions` span restricts keyboard routing to the listed
+action names for that poll. Other keyboard bindings cannot reserve keys,
+queue simulation edges or trigger rebinding. A held key stays captured
+through release. A fresh press uses the current routing policy. The default
+empty span permits ordinary routing. Mouse bindings and the ordered raw
+keyboard stream remain available during capture.
 
 Raw-input contracts use [IInputSource.h](engine/core/input/source/IInputSource.h),
 [InputManager.h](engine/core/input/raw/InputManager.h),
@@ -1474,9 +1481,12 @@ The dispatcher sends the text owner ordered `KeyDown`, `KeyUp` and
 `ModifierFlags` and `textCodepoint` as a committed character. While editing,
 direction keys and submit stay with the control. Tab moves focus, and
 cancel reaches the field before the modal or window. Changing keyboard
-focus ends text focus. `UiSystem::hasTextInputFocus()` reports active
-text entry across input surfaces. Application actions still need their
-usual input gating.
+focus ends text focus. `UiSystem::hasTextInputFocus()` checks the same
+surface that owns keyboard dispatch. The runtime samples it before polling.
+While editing, only UI cancel, forward and backward tab navigation, UI and
+tool visibility, debug overlay visibility and screenshot actions receive
+keyboard bindings. Application input gates still own gameplay restrictions
+such as dialogue and inventory.
 
 For live, single-line editing, build a
 [`gts::ui::UiTextFieldWidget`](engine/modules/rendering/core/ui/UiTextFieldWidget.h)
@@ -1500,7 +1510,8 @@ The current bitmap layout supports printable ASCII input. A paste
 containing unsupported characters or line breaks leaves the selection
 untouched. **Shift** extends selection with arrows, **Home** or **End**.
 **Ctrl** or **Super** with **A**, **C**, **X** or **V** selects all,
-copies, cuts or pastes. These shortcuts also work in number fields.
+copies, cuts or pastes. Adding **Alt** suppresses these shortcuts so
+**AltGr** can produce text. These shortcuts also work in number fields.
 Cut removes text only after a successful copy.
 
 Windowed sessions use the system clipboard. A custom host may supply an

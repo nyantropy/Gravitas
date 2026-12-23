@@ -2,7 +2,9 @@
 #include <algorithm>
 #include <chrono>
 #include <iostream>
+#include <span>
 #include <stdexcept>
+#include <string_view>
 #include <thread>
 #include <variant>
 #include "ECSWorld.h"
@@ -78,18 +80,27 @@ void GravitasEngine::Impl::start()
         timeContext.unscaledDeltaTime = realDt;
 
         // snapshot previous frame, poll OS events, then derive action states
-        platform.beginFrame();
+        static constexpr std::string_view editingActions[]{"engine.ui_cancel",
+                                                           "engine.ui_nav_next",
+                                                           "engine.ui_nav_previous",
+                                                           "engine.toggle_ui",
+                                                           "engine.tools_toggle",
+                                                           "engine.debug_overlay",
+                                                           "engine.screenshot"};
+        std::span<const std::string_view> keyboardActions;
+        if (renderingRuntime->ui()->hasTextInputFocus())
+            keyboardActions = editingActions;
+        platform.beginFrame(keyboardActions);
         refreshWindowMetrics();
 
         // engine-level actions (pause, quit) — run before tick advance.
         auto& input = platform.inputBindings();
         const bool closeRequested = input.isPressed("engine.close");
-        const bool editing        = renderingRuntime->ui()->hasTextInputFocus();
-        if (!editing && input.isPressed("engine.pause"))
+        if (input.isPressed("engine.pause"))
             gameLoop.paused = !gameLoop.paused;
         if (input.isPressed("engine.debug_overlay"))
             platform.graphics().toggleDebugOverlay();
-        if (!editing && input.isPressed("engine.debug_overlay_page"))
+        if (input.isPressed("engine.debug_overlay_page"))
             platform.graphics().cycleDebugOverlayPage();
         if (input.isPressed("engine.screenshot"))
             platform.graphics().requestScreenshot();
