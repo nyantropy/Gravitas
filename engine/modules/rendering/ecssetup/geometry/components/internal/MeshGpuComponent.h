@@ -1,10 +1,10 @@
 #pragma once
 
-#include <string>
 #include <vector>
 
 #include "MaterialTypes.h"
 #include "ResourceTypes.h"
+#include "StaticMeshComponent.h"
 
 // Engine-internal mesh GPU state. Managed exclusively by mesh binding systems.
 // Do not read or write from game code.
@@ -19,8 +19,7 @@ struct MeshGpuComponent
     bool         ownsProceduralMeshResource = false;
 
     // Internal tracking for StaticMeshBindingSystem
-    std::string                         boundMeshPath;
-    bool                                boundUseMeshMaterials = false;
+    StaticMeshComponent                 boundStaticMesh;
     std::vector<MaterialInstanceHandle> submeshMaterials;
 
     // Internal tracking for QuadMeshBindingSystem

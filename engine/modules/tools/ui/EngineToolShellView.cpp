@@ -185,6 +185,8 @@ namespace gts::tools
         {
         case assets::AssetMaterialMode::CookedMeshMaterials:
             return "lit cooked materials";
+        case assets::AssetMaterialMode::UnlitMeshMaterials:
+            return "unlit mesh materials";
         case assets::AssetMaterialMode::UnlitTextureOverride:
         default:
             return "unlit texture override";

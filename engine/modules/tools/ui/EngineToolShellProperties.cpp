@@ -45,10 +45,9 @@ namespace gts::tools
             files.title       = "Files";
             files.collapseKey = "asset.files";
             files.labelWidth  = assetLabelWidth;
-            files.properties.push_back(readOnlyProperty(
-                "asset.texture",
-                "Texture",
-                asset->manifest.baseColorTexturePath.empty() ? "none" : asset->manifest.baseColorTexturePath));
+            if (!asset->manifest.baseColorTexturePath.empty())
+                files.properties.push_back(
+                    readOnlyProperty("asset.texture", "Texture", asset->manifest.baseColorTexturePath));
             files.properties.push_back(readOnlyProperty("asset.source", "Source", asset->manifest.sourceModelPath));
             view.propertySections.push_back(std::move(files));
 

@@ -1,6 +1,8 @@
 #include "MeshBindingLifecycle.h"
 
 #include "GeometryBounds.h"
+#include "MaterialRuntime.h"
+#include <stdexcept>
 
 namespace gts::rendering
 {
@@ -15,8 +17,7 @@ namespace gts::rendering
         {
             const auto cleanupStart = std::chrono::steady_clock::now();
             releaseOwnedProceduralMesh(resources, meshGpu);
-            meshGpu.boundMeshPath         = {};
-            meshGpu.boundUseMeshMaterials = false;
+            meshGpu.boundStaticMesh = {};
             meshGpu.submeshMaterials.clear();
             meshGpu.boundQuadWidth              = 0.0f;
             meshGpu.boundQuadHeight             = 0.0f;
@@ -103,7 +104,11 @@ namespace gts::rendering
 
         const std::vector<SubmeshAssetData>* submeshes = resources.getMeshSubmeshes(meshGpu.meshID);
         if (submeshes == nullptr || submeshes->empty())
+        {
+            if (mesh.unlitTint)
+                throw std::runtime_error("Missing mesh materials for unlit tint in " + mesh.meshPath);
             return;
+        }
 
         meshGpu.submeshMaterials.reserve(submeshes->size());
         for (const SubmeshAssetData& submesh : *submeshes)
@@ -111,18 +116,33 @@ namespace gts::rendering
             const std::string materialPath = resolveSubmeshMaterialPath(mesh.meshPath, submesh.material);
             if (materialPath.empty())
             {
+                if (mesh.unlitTint)
+                    throw std::runtime_error("Missing submesh material for unlit tint in " + mesh.meshPath);
                 meshGpu.submeshMaterials.push_back({});
                 continue;
             }
 
             try
             {
-                MaterialInstanceHandle handle = getOrCreateSharedCookedMaterial(world, materialPath);
+                auto handle = getOrCreateSharedCookedMaterial(world, materialPath);
+                if (mesh.unlitTint)
+                {
+                    const auto* source = materialRuntime(world).getInstance(handle);
+                    if (!source)
+                        throw std::runtime_error("Missing cooked material for unlit tint in " + materialPath);
+
+                    SurfaceMaterialDescriptor unlit;
+                    unlit.texturePath = source->baseColorTexture.path;
+                    unlit.baseColor   = *mesh.unlitTint * source->baseColor;
+                    handle            = getOrCreateSharedSurfaceMaterial(world, unlit);
+                }
                 gts::rendering::MaterialRuntimeAccess::synchronizeGpuState(materialRuntime(world), handle, &resources);
                 meshGpu.submeshMaterials.push_back(handle);
             }
             catch (const std::exception& error)
             {
+                if (mesh.unlitTint)
+                    throw;
                 std::cerr << "[assets] Could not resolve cooked submesh material; "
                           << "falling back to the entity material.\n"
                           << "  Mesh asset: " << mesh.meshPath << "\n"
@@ -167,8 +187,7 @@ namespace gts::rendering
                                                  ? world.getComponent<MeshGpuComponent>(entity)
                                                  : MeshGpuComponent{};
 
-        if (mesh.meshPath == meshGpu.boundMeshPath && mesh.useMeshMaterials == meshGpu.boundUseMeshMaterials &&
-            meshGpu.meshID != 0 && !meshGpu.ownsProceduralMeshResource)
+        if (mesh == meshGpu.boundStaticMesh && meshGpu.meshID != 0 && !meshGpu.ownsProceduralMeshResource)
         {
             return;
         }
@@ -176,8 +195,7 @@ namespace gts::rendering
         releaseOwnedProceduralMesh(resources, meshGpu);
         loadStaticMeshBinding(world, *resources, mesh, meshGpu);
         meshGpu.ownsProceduralMeshResource      = false;
-        meshGpu.boundMeshPath                   = mesh.meshPath;
-        meshGpu.boundUseMeshMaterials           = mesh.useMeshMaterials;
+        meshGpu.boundStaticMesh                 = mesh;
         meshGpu.boundQuadWidth                  = 0.0f;
         meshGpu.boundQuadHeight                 = 0.0f;
         meshGpu.boundDynamicGeometryVersion     = 0;
@@ -213,8 +231,7 @@ namespace gts::rendering
         releaseOwnedProceduralMesh(resources, meshGpu);
         meshGpu.meshID                     = resources->getSharedQuadMesh(mesh.width, mesh.height);
         meshGpu.ownsProceduralMeshResource = false;
-        meshGpu.boundMeshPath              = {};
-        meshGpu.boundUseMeshMaterials      = false;
+        meshGpu.boundStaticMesh            = {};
         meshGpu.submeshMaterials.clear();
         meshGpu.boundQuadWidth                  = mesh.width;
         meshGpu.boundQuadHeight                 = mesh.height;
@@ -315,8 +332,7 @@ namespace gts::rendering
 
         meshGpu.meshID                     = uploadedMeshId;
         meshGpu.ownsProceduralMeshResource = true;
-        meshGpu.boundMeshPath              = {};
-        meshGpu.boundUseMeshMaterials      = false;
+        meshGpu.boundStaticMesh            = {};
         meshGpu.submeshMaterials.clear();
         meshGpu.boundQuadWidth              = 0.0f;
         meshGpu.boundQuadHeight             = 0.0f;

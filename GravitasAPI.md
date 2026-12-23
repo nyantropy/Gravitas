@@ -582,6 +582,10 @@ Include `StaticMeshComponent.h` and call `gts::rendering::preloadStaticMesh(ctx,
 from a controller to warm the static geometry cache without creating an entity
 or allocating an object slot. With `useMeshMaterials`, this also resolves cooked
 submesh materials for the current world and returns their handles in draw order.
+Set `StaticMeshComponent::unlitTint` with `useMeshMaterials` to render each
+submesh unlit, multiplying its base color by the tint and retaining its base
+color texture. Changing the tint refreshes the binding. The authored materials
+remain available to other instances.
 The vector is empty without a provider or mesh materials. Entity-level material overrides remain
 separate. The call uses the ordinary binding path and can block on first use.
 Spread requests across frames when preparing future views. Without a resource
@@ -2099,8 +2103,17 @@ asset folder containing `arch.glb` can use this `asset.json`.
 ```
 
 `sourceModel` accepts GLB, glTF or OBJ. `baseColorTexture` names an adjacent
-image for the default static material and is required for
-`unlit_texture_override`. Animated assets keep their embedded materials.
+image for the default static material. Choose `materialMode` according to
+how the model should render.
+
+- `cooked_mesh_materials` uses the authored materials. Use this for animated
+  models and static model packages.
+- `unlit_mesh_materials` uses each flat mesh submaterial's base color and
+  texture without lighting. Preload or ordinary mesh binding resolves the
+  materials in the destination world.
+- `unlit_texture_override` requires `baseColorTexture` and replaces the
+  entire asset's materials with the specified unlit image.
+
 `preview.cameraDistance` optionally sets a positive minimum orbit distance.
 The viewer frames the scaled bounds above the grid. The host owns placement,
 grounding and gameplay collision.
@@ -2129,7 +2142,7 @@ const Entity prop = asset.instantiate(world, placement);
 Keep the prepared value for repeated placements. It retains no frame context,
 world or entity. Construction resolves paths under `resources/assets` and
 requests model packages. An optional third argument supplies an RGBA tint for
-unlit overrides. `asset.preload(ctx)` warms static mesh bindings and shared
+either unlit mode. `asset.preload(ctx)` warms static mesh bindings and shared
 materials in `ctx.world` without spawning a prop.
 
 For a flat mesh using its own materials, `asset.sharedMeshMaterial(ctx, name)`
@@ -2190,9 +2203,10 @@ description without creating entities or requesting models.
 
 Version 2 adds two optional fields on each part.
 
-- `unlitTint` is an RGB array in the range 0 to 1. It selects a single
-  unlit material, using the manifest's fallback texture when available
-  and a solid color otherwise. Omit it to use the manifest's materials.
+- `unlitTint` is an RGB array in the range 0 to 1. With
+  `unlit_mesh_materials` it tints each submesh. Otherwise it selects a
+  single unlit material, using the manifest's `baseColorTexture` when
+  available and a solid color otherwise. Omit it to use the manifest's materials.
   `part.prepare(ctx, assetsRoot)` returns the configured `VisualAsset`.
 - `attachments` is an array of named children. Each entry has a nonblank
   `name` unique within the part, a `local` transform relative to that part

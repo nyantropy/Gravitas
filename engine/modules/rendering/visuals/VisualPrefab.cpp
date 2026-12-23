@@ -248,7 +248,7 @@ namespace gts::rendering
     {
         validatePath(manifest, Resource::Manifest);
         auto definition = assets::loadAssetManifestOrThrow((assetsRoot / manifest).string());
-        if (unlitTint)
+        if (unlitTint && definition.materialMode != assets::AssetMaterialMode::UnlitMeshMaterials)
             definition.materialMode = assets::AssetMaterialMode::UnlitTextureOverride;
         return VisualAsset(context, definition, glm::vec4(unlitTint.value_or(glm::vec3(1)), 1));
     }

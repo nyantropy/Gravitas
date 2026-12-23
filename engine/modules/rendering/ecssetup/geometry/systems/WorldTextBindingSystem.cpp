@@ -60,7 +60,7 @@ void WorldTextBindingSystem::update(const EcsControllerContext& ctx)
                 meshGpu.meshID                = gts::rendering::controllerContext(ctx).resources->uploadProceduralMesh(
                     existingId, verts, indices, StandardVertexAttributes);
                 meshGpu.ownsProceduralMeshResource  = true;
-                meshGpu.boundMeshPath               = {};
+                meshGpu.boundStaticMesh             = {};
                 meshGpu.boundQuadWidth              = 0.0f;
                 meshGpu.boundQuadHeight             = 0.0f;
                 meshGpu.boundDynamicGeometryVersion = 0;

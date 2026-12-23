@@ -132,6 +132,8 @@ namespace gts::assets
             return failManifest(path, manifestError, error);
         if (materialMode == "unlit_texture_override")
             parsed.materialMode = AssetMaterialMode::UnlitTextureOverride;
+        else if (materialMode == "unlit_mesh_materials")
+            parsed.materialMode = AssetMaterialMode::UnlitMeshMaterials;
         else if (materialMode == "cooked_mesh_materials")
             parsed.materialMode = AssetMaterialMode::CookedMeshMaterials;
         else

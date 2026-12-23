@@ -9,7 +9,8 @@ namespace gts::assets
     enum class AssetMaterialMode
     {
         UnlitTextureOverride,
-        CookedMeshMaterials
+        CookedMeshMaterials,
+        UnlitMeshMaterials
     };
 
     struct AssetPreviewSettings
