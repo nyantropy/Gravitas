@@ -200,6 +200,7 @@ struct MaterialInstance
     uint64_t                 version         = 1;
     ToonShading              toon{};
     WaterSurface             water{};
+    std::string              sourceName;
 };
 
 struct MaterialVariantKey

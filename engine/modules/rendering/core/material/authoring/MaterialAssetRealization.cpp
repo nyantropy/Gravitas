@@ -9,6 +9,7 @@ namespace gts::rendering
                                                             const std::filesystem::path& baseDirectory)
     {
         MaterialInstance instance;
+        instance.sourceName       = asset.debugName;
         instance.definition       = definition;
         instance.baseColor        = asset.baseColor;
         instance.baseColorTexture = textureBinding(asset.baseColorTexture, TextureColorSpace::SRgb, baseDirectory);

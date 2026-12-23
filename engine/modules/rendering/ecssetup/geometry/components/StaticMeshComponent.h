@@ -1,6 +1,9 @@
 #pragma once
 
 #include <string>
+#include <vector>
+
+#include "MaterialInstanceHandle.h"
 
 struct EcsControllerContext;
 
@@ -18,5 +21,5 @@ struct StaticMeshComponent
 
 namespace gts::rendering
 {
-    void preloadStaticMesh(const EcsControllerContext& ctx, const StaticMeshComponent& mesh);
+    std::vector<MaterialInstanceHandle> preloadStaticMesh(const EcsControllerContext& ctx, const StaticMeshComponent& mesh);
 }

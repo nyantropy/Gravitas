@@ -4,16 +4,148 @@
 #include <cctype>
 #include <filesystem>
 #include <iostream>
+#include <map>
+#include <set>
+#include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "AssetCooker.h"
+#include "AssetManifest.h"
 #include "AssetTypes.h"
 #include "GtsModelCooker.h"
+#include "RuntimeAssetPolicy.h"
 #include "TextureCooker.h"
+
+namespace
+{
+    namespace fs = std::filesystem;
+
+    bool report(const gts::rendering::AssetCookResult& result)
+    {
+        for (const gts::rendering::AssetDiagnostic& diagnostic : result.diagnostics)
+        {
+            const char* severity = "unknown";
+            switch (diagnostic.severity)
+            {
+            case gts::rendering::AssetDiagnosticSeverity::Info:
+                severity = "info";
+                break;
+            case gts::rendering::AssetDiagnosticSeverity::Warning:
+                severity = "warning";
+                break;
+            case gts::rendering::AssetDiagnosticSeverity::Error:
+                severity = "error";
+                break;
+            }
+            std::cerr << severity << " [" << diagnostic.code << "] " << diagnostic.message;
+            if (!diagnostic.sourcePath.empty())
+                std::cerr << " (" << diagnostic.sourcePath.string() << ")";
+            std::cerr << '\n';
+        }
+
+        for (const gts::rendering::CookedAssetOutput& output : result.outputs)
+        {
+            const char* type = "unknown";
+            switch (output.type)
+            {
+            case gts::rendering::CookedAssetOutputType::Mesh:
+                type = "mesh";
+                break;
+            case gts::rendering::CookedAssetOutputType::Material:
+                type = "material";
+                break;
+            case gts::rendering::CookedAssetOutputType::Model:
+                type = "model";
+                break;
+            case gts::rendering::CookedAssetOutputType::Texture:
+                type = "texture";
+                break;
+            case gts::rendering::CookedAssetOutputType::TextureDependency:
+                type = "texture-dependency";
+                break;
+            }
+            std::cout << type << " " << output.path.string() << " " << output.reference.logicalPath << '\n';
+        }
+
+        return result.succeeded();
+    }
+
+    int cookAssets(const fs::path& root)
+    {
+        std::set<fs::path> manifests;
+        std::set<fs::path> sources;
+        for (const auto& entry : fs::recursive_directory_iterator(root))
+        {
+            if (!entry.is_regular_file())
+                continue;
+            const auto& path = entry.path();
+            if (path.filename() == "asset.json")
+                manifests.insert(path);
+            else if (gts::assets::isRuntimeSourceMeshAssetPath(path))
+                sources.insert(path);
+        }
+        if (manifests.empty())
+            throw std::runtime_error("No asset.json manifests found in " + root.string());
+
+        // Validate the entire input set before publishing any cooked files.
+        std::map<std::string, fs::path>            ids;
+        std::vector<std::pair<fs::path, fs::path>> inputs;
+        inputs.reserve(manifests.size());
+        for (const auto& path : manifests)
+        {
+            const auto asset          = gts::assets::loadAssetManifestOrThrow(path.string());
+            const auto [it, inserted] = ids.emplace(asset.id, path);
+            if (!inserted)
+                throw std::runtime_error("Duplicate asset ID '" + asset.id + "' in " + it->second.string() + " and " +
+                                         path.string());
+
+            const auto source = path.parent_path() / fs::path(asset.sourceModelPath).filename();
+            if (!sources.erase(source))
+                throw std::runtime_error("Missing model " + source.string() + " for " + path.string());
+
+            fs::path texture;
+            if (!asset.baseColorTexturePath.empty())
+            {
+                texture = path.parent_path() / fs::path(asset.baseColorTexturePath).filename();
+                if (!fs::is_regular_file(texture))
+                    throw std::runtime_error("Missing texture " + texture.string() + " for " + path.string());
+            }
+            inputs.emplace_back(source, texture);
+        }
+        if (!sources.empty())
+            throw std::runtime_error("Model has no matching asset.json: " + sources.begin()->string());
+
+        for (const auto& [source, texture] : inputs)
+        {
+            gts::rendering::GtsModelCookerOptions options;
+            options.outputDirectory          = source.parent_path();
+            options.baseColorTextureOverride = texture;
+            const auto result                = gts::rendering::GtsModelCooker::cookSourceAsset(source, options);
+            if (!report(result))
+                return 1;
+        }
+        return 0;
+    }
+} // namespace
 
 int main(int argc, char** argv)
 {
+    if (argc == 3 && std::string_view(argv[1]) == "cook-assets")
+    {
+        try
+        {
+            return cookAssets(argv[2]);
+        }
+        catch (const std::exception& error)
+        {
+            std::cerr << "assetc: " << error.what() << '\n';
+            return 1;
+        }
+    }
+
     if (argc < 3 || std::string_view(argv[1]) != "import")
     {
         gts::assetc::printUsage();
@@ -84,50 +216,5 @@ int main(int argc, char** argv)
                             gts::rendering::GtsModelCooker::cookSourceAsset(sourcePath, options))
                       : gts::rendering::AssetCooker::cookSourceAsset(sourcePath, options);
 
-    for (const gts::rendering::AssetDiagnostic& diagnostic : result.diagnostics)
-    {
-        const char* severity = "unknown";
-        switch (diagnostic.severity)
-        {
-        case gts::rendering::AssetDiagnosticSeverity::Info:
-            severity = "info";
-            break;
-        case gts::rendering::AssetDiagnosticSeverity::Warning:
-            severity = "warning";
-            break;
-        case gts::rendering::AssetDiagnosticSeverity::Error:
-            severity = "error";
-            break;
-        }
-        std::cerr << severity << " [" << diagnostic.code << "] " << diagnostic.message;
-        if (!diagnostic.sourcePath.empty())
-            std::cerr << " (" << diagnostic.sourcePath.string() << ")";
-        std::cerr << '\n';
-    }
-
-    for (const gts::rendering::CookedAssetOutput& output : result.outputs)
-    {
-        const char* type = "unknown";
-        switch (output.type)
-        {
-        case gts::rendering::CookedAssetOutputType::Mesh:
-            type = "mesh";
-            break;
-        case gts::rendering::CookedAssetOutputType::Material:
-            type = "material";
-            break;
-        case gts::rendering::CookedAssetOutputType::Model:
-            type = "model";
-            break;
-        case gts::rendering::CookedAssetOutputType::Texture:
-            type = "texture";
-            break;
-        case gts::rendering::CookedAssetOutputType::TextureDependency:
-            type = "texture-dependency";
-            break;
-        }
-        std::cout << type << " " << output.path.string() << " " << output.reference.logicalPath << '\n';
-    }
-
-    return result.succeeded() ? 0 : 1;
+    return report(result) ? 0 : 1;
 }

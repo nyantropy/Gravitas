@@ -107,7 +107,7 @@ GPU state, resource caches or engine command consumers.
 | VN presentation configuration and UI extension slots | `gravitas_vn_frontend` | `VNDialogueUiConfig.h`, `VNPresentationProfile.h`, `VNFrontendStateComponent.h` |
 | Complete VN integration | `gravitas_visualnovel` | `VNSystem.h`, frontend/playback/external-presentation/session components |
 | Tool metadata/startup observations | `gravitas_tool_contracts` | `ToolEntityLabelComponent.h`, `ToolPrefabAnchorComponent.h`, `EngineToolQueries.h`, `ToolCameraHandoff.h`, `ToolLaunchPreset.h` |
-| CPU authoring-manifest IO | `gravitas_tool_asset_manifest` | `AssetManifest.h` |
+| CPU asset manifests | `gravitas_asset_manifest` | `AssetManifest.h`, `AssetManifestPaths.h` |
 | Prepared visual assets and prefabs | `gravitas_visual_assets` | `VisualAsset.h`, `VisualPrefab.h` |
 | Read-only frame telemetry | `gravitas_profiling` | `GtsFrameStats.h`, `ISceneFrameStats.h` |
 | Diagnostic drawing | `gravitas_debugdraw` | `DebugDrawPrimitives.h`, `DebugDrawSceneFeature.h` |
@@ -581,7 +581,8 @@ consumers. Public authoring does not entail explicit renderer cache resets.
 Include `StaticMeshComponent.h` and call `gts::rendering::preloadStaticMesh(ctx, mesh)`
 from a controller to warm the static geometry cache without creating an entity
 or allocating an object slot. With `useMeshMaterials`, this also resolves cooked
-submesh materials for the current world. Entity-level material overrides remain
+submesh materials for the current world and returns their handles in draw order.
+The vector is empty without a provider or mesh materials. Entity-level material overrides remain
 separate. The call uses the ordinary binding path and can block on first use.
 Spread requests across frames when preparing future views. Without a resource
 provider the call does nothing. Ordinary binding works without preloading.
@@ -2072,21 +2073,45 @@ const auto& entries = document.requireArray("entries", 1);
 const auto count = document.int32Or("count", 1, {.minimum = 1});
 ```
 
-`gravitas_tool_asset_manifest` exposes `gts::tools::loadAssetManifest(path, output,
-error)` and `loadAssetManifestOrThrow(path)`. It performs synchronous CPU
-file/JSON/schema validation, replacing output only on success; diagnostics retain
-the requested path. It does not initialize tools/rendering or guarantee referenced
-runtime assets will realize. Manifest bounds/preview settings are authoring values,
-not gameplay collision/placement rules. Load at an explicit setup boundary.
+#### Asset manifests
 
-Manifest reads report open/read/close failures before publishing output. Version,
-material-mode, vector/bounds, preview-distance and relative-path validation retain
-their existing order and diagnostics. Logical model paths with OBJ/glTF/GLB
-extensions map to `.gmesh`; absolute paths and normalized paths escaping the asset
-root are rejected. Browser deduplication and manifest-relative resolution share a
-private `resources/assets` path calculation. Browsing retains root order, sorted
-manifest paths, source/copy deduplication and suffix-based selection matching;
-missing/unreadable scan roots retain the existing skip/partial-scan policy.
+Use the path to `asset.json` for preview, prefab parts and game setup. The
+CPU-only `gravitas_asset_manifest` target exposes `gts::assets::loadAssetManifest(path,
+output, error)` and `loadAssetManifestOrThrow(path)`. File, JSON and schema
+errors include the path and leave the previous output intact. The browser
+and parser use `gts::assets::pathRelativeToResourceAssets(path)` to identify
+the same file in the project and runtime copies of `resources/assets/`.
+
+Each version 2 manifest names one adjacent source file. For example, an
+asset folder containing `arch.glb` can use this `asset.json`.
+
+```json
+{
+  "version": 2,
+  "id": "stone_arch",
+  "displayName": "Stone Arch",
+  "sourceModel": "arch.glb",
+  "materialMode": "cooked_mesh_materials",
+  "scale": [1, 1, 1],
+  "bounds": { "min": [-1, 0, -0.3], "max": [1, 3, 0.3] },
+  "baseAtGround": true
+}
+```
+
+`sourceModel` accepts GLB, glTF or OBJ. `baseColorTexture` names an adjacent
+image for the default static material and is required for
+`unlit_texture_override`. Animated assets keep their embedded materials.
+`preview.cameraDistance` optionally sets a positive minimum orbit distance.
+The viewer frames the scaled bounds above the grid. The host owns placement,
+grounding and gameplay collision.
+
+Parsing does not require the source model on disk. At setup,
+`AssetManifest::runtimeModelPath()` resolves a cooked model package or a
+flat mesh under the working directory's `resources/assets/` and throws for
+missing output. `gts::assets::cookedAssetName` applies the same stem naming
+rules during cooking and lookup. Direct mesh consumers such as
+`StaticMeshComponent::meshPath` and mesh particle emitters also accept an
+`asset.json` path. They reject packages that require a model instance.
 
 Use `gts::rendering::VisualAsset` to place a manifest in a world with the
 renderer geometry and transform features installed. During setup, configure
@@ -2094,7 +2119,7 @@ the target world's model service once with `modelInstances(world, ctx)`.
 The context supplies the engine services even for a separate preview world.
 
 ```cpp
-const auto manifest = gts::tools::loadAssetManifestOrThrow(manifestPath);
+const auto manifest = gts::assets::loadAssetManifestOrThrow(manifestPath);
 const gts::rendering::VisualAsset asset(ctx, manifest);
 TransformComponent placement;
 placement.scale = manifest.scale;
@@ -2106,6 +2131,17 @@ world or entity. Construction resolves paths under `resources/assets` and
 requests model packages. An optional third argument supplies an RGBA tint for
 unlit overrides. `asset.preload(ctx)` warms static mesh bindings and shared
 materials in `ctx.world` without spawning a prop.
+
+For a flat mesh using its own materials, `asset.sharedMeshMaterial(ctx, name)`
+returns the shared world handle for a unique authored material name.
+Repeated use of the same handle is allowed. Missing or ambiguous names fail.
+The name comes from `MaterialInstance::sourceName` on cooked materials.
+
+When a caller needs to select clips or own playback, use
+`gts::rendering::loadAssetModel(ctx, manifestPath, requiredCapabilities)`
+from `VisualAsset.h`. It requires `cooked_mesh_materials` and returns a
+`GtsModelHandle` through the same cooked resolution and model request.
+Create independent instances with `modelInstances(world).create(handle)`.
 
 Each call to `instantiate` uses the supplied transform as-is and installs the
 manifest's local `BoundsComponent`. The caller decides placement, including
@@ -2233,6 +2269,12 @@ From the engine root:
 cmake --build build_release --target assetc
 build_release/tools/assetc/assetc import resources/models/cube.obj --output /tmp/gravitas-cube
 ```
+
+For a collection, run `assetc cook-assets <copied-assets-directory>` on a
+fresh build copy. It validates all manifests before cooking. Duplicate IDs,
+missing models or declared textures, and source models without a matching
+manifest fail the command. Products go beside each copied manifest. A failed
+import stops the batch. The cooker publishes each model independently.
 
 `assetc import <source> --output <directory>` supports OBJ/glTF/GLB/image input,
 `--importer obj|gltf|image`, `--base-color-texture`, `--vertex-color-only`,

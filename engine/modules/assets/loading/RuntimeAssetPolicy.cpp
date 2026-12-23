@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
+#include <utility>
 
 namespace gts::assets
 {
@@ -20,6 +21,23 @@ namespace gts::assets
             return value;
         }
     } // namespace
+
+    std::string cookedAssetName(std::string name, std::string fallback)
+    {
+        if (name.empty())
+            name = std::move(fallback);
+
+        for (char& ch : name)
+        {
+            const unsigned char value = static_cast<unsigned char>(ch);
+            if (std::isalnum(value) == 0 && ch != '_' && ch != '-' && ch != '.')
+                ch = '_';
+        }
+
+        if (name.empty())
+            return "asset";
+        return name;
+    }
 
     bool isCookedMeshAssetPath(const std::filesystem::path& path)
     {
@@ -66,9 +84,7 @@ namespace gts::assets
         if (isCookedMeshAssetPath(sourcePath))
             return sourcePath;
 
-        std::filesystem::path cookedPath = sourcePath;
-        cookedPath.replace_extension(".gmesh");
-        return cookedPath;
+        return sourcePath.parent_path() / (cookedAssetName(sourcePath.stem().string(), "asset") + ".gmesh");
     }
 
     std::filesystem::path expectedCookedTextureAssetPath(const std::filesystem::path& sourcePath)
@@ -76,16 +92,12 @@ namespace gts::assets
         if (isCookedTextureAssetPath(sourcePath))
             return sourcePath;
 
-        std::filesystem::path cookedPath = sourcePath;
-        cookedPath.replace_extension(".gtex");
-        return cookedPath;
+        return sourcePath.parent_path() / (cookedAssetName(sourcePath.stem().string(), "texture") + ".gtex");
     }
 
     std::filesystem::path expectedCookedModelAssetPath(const std::filesystem::path& sourcePath)
     {
-        auto cookedPath = sourcePath;
-        cookedPath.replace_extension(".gmodel");
-        return cookedPath;
+        return sourcePath.parent_path() / (cookedAssetName(sourcePath.stem().string(), "asset") + ".gmodel");
     }
 
     RuntimeSourceAssetPolicy runtimeSourceAssetPolicy()

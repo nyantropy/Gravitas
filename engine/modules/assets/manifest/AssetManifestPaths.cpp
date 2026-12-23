@@ -1,6 +1,6 @@
 #include "AssetManifestPaths.h"
 #include <vector>
-namespace gts::tools
+namespace gts::assets
 {
     std::optional<std::filesystem::path> pathRelativeToResourceAssets(const std::filesystem::path& path)
     {
@@ -19,4 +19,4 @@ namespace gts::tools
         }
         return std::nullopt;
     }
-} // namespace gts::tools
+} // namespace gts::assets

@@ -3,9 +3,10 @@
 #include "GtsJsonParser.h"
 #include "RuntimeAssetPolicy.h"
 #include <filesystem>
+#include <string>
 #include <stdexcept>
 #include <utility>
-namespace gts::tools
+namespace gts::assets
 {
     namespace
     {
@@ -72,45 +73,20 @@ namespace gts::tools
         {
             return fail(error, "invalid asset manifest '" + path + "': " + message);
         }
-        bool resolveManifestRelativeAssetPath(const std::filesystem::path& manifestPath,
-                                              const std::string&           sourceValue,
-                                              bool                         cookMesh,
-                                              std::string&                 resolved,
-                                              std::string*                 error)
-        {
-            if (sourceValue.empty())
-            {
-                resolved.clear();
-                return true;
-            }
-
-            std::filesystem::path pathValue(sourceValue);
-            if (pathValue.is_absolute())
-                return fail(error, "manifest asset paths must be relative: '" + sourceValue + "'");
-
-            std::filesystem::path relative = (pathRelativeToResourceAssets(manifestPath.parent_path())
-                                                  .value_or(manifestPath.parent_path().filename()) /
-                                              pathValue)
-                                                 .lexically_normal();
-            if (!relative.empty() && *relative.begin() == "..")
-                return fail(error, "manifest asset path escapes resources/assets: '" + sourceValue + "'");
-
-            if (cookMesh && assets::isRuntimeSourceMeshAssetPath(relative))
-                relative = assets::expectedCookedMeshAssetPath(relative);
-            resolved = relative.generic_string();
-            return true;
-        }
     } // namespace
-    const char* assetMaterialModeName(AssetMaterialMode mode)
+
+    std::string AssetManifest::runtimeModelPath() const
     {
-        switch (mode)
-        {
-        case AssetMaterialMode::CookedMeshMaterials:
-            return "cooked_mesh_materials";
-        case AssetMaterialMode::UnlitTextureOverride:
-        default:
-            return "unlit_texture_override";
-        }
+        const auto source = std::filesystem::path("resources/assets") / sourceModelPath;
+        const auto model  = expectedCookedModelAssetPath(source);
+        if (std::filesystem::is_regular_file(model))
+            return model.generic_string();
+
+        const auto mesh = expectedCookedMeshAssetPath(source);
+        if (std::filesystem::is_regular_file(mesh))
+            return mesh.generic_string();
+
+        throw std::runtime_error("Missing cooked asset '" + id + "' for " + source.generic_string());
     }
 
     bool loadAssetManifest(const std::string& path, AssetManifest& manifest, std::string* error)
@@ -145,15 +121,13 @@ namespace gts::tools
             return failManifest(path, "manifest field '$.version' must be an in-range integer", error);
         parsed.version = *versionNumber;
 
-        std::string modelValue;
-        std::string fallbackTextureValue;
+        std::string baseColorTextureValue;
         std::string sourceModelValue;
         std::string materialMode;
         if (!readManifestString(root, "id", parsed.id, &manifestError) ||
             !readManifestString(root, "displayName", parsed.displayName, &manifestError) ||
-            !readManifestString(root, "model", modelValue, &manifestError) ||
-            !readManifestString(root, "fallbackTexture", fallbackTextureValue, &manifestError, true) ||
-            !readManifestString(root, "sourceModel", sourceModelValue, &manifestError, true) ||
+            !readManifestString(root, "sourceModel", sourceModelValue, &manifestError) ||
+            !readManifestString(root, "baseColorTexture", baseColorTextureValue, &manifestError, true) ||
             !readManifestString(root, "materialMode", materialMode, &manifestError))
             return failManifest(path, manifestError, error);
         if (materialMode == "unlit_texture_override")
@@ -200,22 +174,31 @@ namespace gts::tools
                 const auto converted = distance->tryFloat();
                 if (!converted)
                     return failManifest(path, "manifest field '$.cameraDistance' must fit in a float", error);
+                if (*converted <= 0.0f)
+                    return failManifest(path, "manifest field '$.preview.cameraDistance' must be positive", error);
                 parsed.preview.cameraDistance = *converted;
             }
-            if (parsed.preview.cameraDistance <= 0.0f)
-                return failManifest(path, "manifest field '$.preview.cameraDistance' must be positive", error);
         }
-        if (parsed.version != 1)
+        if (parsed.version != 2)
             return failManifest(path, "unsupported asset manifest version " + std::to_string(parsed.version), error);
         const std::filesystem::path manifestPath(path);
-        if (!resolveManifestRelativeAssetPath(manifestPath, modelValue, true, parsed.modelPath, &manifestError) ||
-            !resolveManifestRelativeAssetPath(
-                manifestPath, fallbackTextureValue, false, parsed.fallbackTexturePath, &manifestError) ||
-            !resolveManifestRelativeAssetPath(
-                manifestPath, sourceModelValue, false, parsed.sourceModelPath, &manifestError))
-            return failManifest(path, manifestError, error);
-        if (parsed.modelPath.empty())
-            return failManifest(path, "manifest field '$.model' must not be empty", error);
+        if (root.find("model") || root.find("fallbackTexture"))
+            return failManifest(path, "use only 'sourceModel' and optional 'baseColorTexture' for asset files", error);
+        if (parsed.id.find_first_not_of(" \t\r\n") == std::string::npos)
+            return failManifest(path, "manifest id must not be blank", error);
+        if (!isRuntimeSourceMeshAssetPath(sourceModelValue) ||
+            std::filesystem::path(sourceModelValue).has_parent_path())
+            return failManifest(path, "sourceModel must name a model file beside the manifest", error);
+        if (parsed.materialMode == AssetMaterialMode::UnlitTextureOverride && baseColorTextureValue.empty())
+            return failManifest(path, "unlit_texture_override requires baseColorTexture", error);
+        if (!baseColorTextureValue.empty() && (!isRuntimeSourceTextureAssetPath(baseColorTextureValue) ||
+                                               std::filesystem::path(baseColorTextureValue).has_parent_path()))
+            return failManifest(path, "baseColorTexture must name an image beside the manifest", error);
+        const auto directory =
+            pathRelativeToResourceAssets(manifestPath.parent_path()).value_or(manifestPath.parent_path().filename());
+        parsed.sourceModelPath = (directory / sourceModelValue).generic_string();
+        if (!baseColorTextureValue.empty())
+            parsed.baseColorTexturePath = (directory / baseColorTextureValue).generic_string();
         manifest = std::move(parsed);
         return true;
     }
@@ -227,4 +210,4 @@ namespace gts::tools
             throw std::runtime_error(error);
         return manifest;
     }
-} // namespace gts::tools
+} // namespace gts::assets

@@ -132,9 +132,9 @@ namespace gts::tools
         installed        = false;
     }
 
-    void AssetPreviewWorld::syncAsset(const EcsControllerContext& context,
-                                      const std::string&          manifestPath,
-                                      const AssetManifest&        manifest)
+    void AssetPreviewWorld::syncAsset(const EcsControllerContext&  context,
+                                      const std::string&           manifestPath,
+                                      const assets::AssetManifest& manifest)
     {
         if (!installed || (manifestPath == currentManifestPath && manifest == currentManifest))
             return;
@@ -143,7 +143,10 @@ namespace gts::tools
         const rendering::VisualAsset asset(context, manifest);
         if (entityAlive(assetEntity))
             world.destroyEntity(assetEntity);
-        assetEntity         = asset.instantiate(world, assetTransform(manifest));
+        TransformComponent transform;
+        transform.scale     = manifest.scale;
+        transform.position  = framedBounds(manifest).offset;
+        assetEntity         = asset.instantiate(world, transform);
         currentManifest     = manifest;
         currentManifestPath = manifestPath;
         cameraState         = {};
@@ -161,8 +164,7 @@ namespace gts::tools
             createCamera();
 
         const FramedBounds bounds           = framedBounds(currentManifest);
-        const float        manifestDistance = std::max(0.0f, currentManifest.preview.cameraDistance);
-        const float        distance         = std::max(manifestDistance, bounds.radius * 2.35f + 0.35f);
+        const float distance = std::max(currentManifest.preview.cameraDistance, bounds.radius * 2.35f + 0.35f);
         const glm::vec3    viewDirection    = glm::normalize(glm::vec3(0.88f, 0.42f, 1.08f));
 
         if (!cameraState.initialized)
@@ -242,15 +244,7 @@ namespace gts::tools
         world.addComponent(cameraEntity, camera);
     }
 
-    TransformComponent AssetPreviewWorld::assetTransform(const AssetManifest& manifest)
-    {
-        TransformComponent transform;
-        transform.scale    = manifest.scale;
-        transform.position = framedBounds(manifest).offset;
-        return transform;
-    }
-
-    AssetPreviewWorld::FramedBounds AssetPreviewWorld::framedBounds(const AssetManifest& manifest)
+    AssetPreviewWorld::FramedBounds AssetPreviewWorld::framedBounds(const assets::AssetManifest& manifest)
     {
         const glm::vec3 scaledMin =
             glm::min(manifest.bounds.min * manifest.scale, manifest.bounds.max * manifest.scale);
@@ -258,17 +252,11 @@ namespace gts::tools
             glm::max(manifest.bounds.min * manifest.scale, manifest.bounds.max * manifest.scale);
         const glm::vec3 center = (scaledMin + scaledMax) * 0.5f;
 
-        glm::vec3 offset = {-center.x, -center.y, -center.z};
-        if (manifest.baseAtGround)
-            offset.y = -scaledMin.y;
-
         FramedBounds bounds;
-        bounds.offset             = offset;
-        const glm::vec3 framedMin = scaledMin + offset;
-        const glm::vec3 framedMax = scaledMax + offset;
-        bounds.center             = (framedMin + framedMax) * 0.5f;
+        bounds.offset = {-center.x, -scaledMin.y, -center.z};
+        bounds.center = center + bounds.offset;
 
-        const glm::vec3 size = glm::max(framedMax - framedMin, glm::vec3(0.10f, 0.10f, 0.10f));
+        const glm::vec3 size = glm::max(scaledMax - scaledMin, glm::vec3(0.10f, 0.10f, 0.10f));
         bounds.radius        = std::max(0.35f, glm::length(size) * 0.5f);
         return bounds;
     }

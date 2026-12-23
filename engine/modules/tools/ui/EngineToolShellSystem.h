@@ -92,11 +92,11 @@ namespace gts::tools
 
         bool applyPropertyEdit(const ToolCommand& command, std::string& status);
 
-        static std::string assetMaterialModeSummary(AssetMaterialMode mode);
+        static std::string assetMaterialModeSummary(assets::AssetMaterialMode mode);
 
         static std::string vec3Text(const glm::vec3& value);
 
-        static std::string boundsText(const AssetManifestBounds& bounds);
+        static std::string boundsText(const assets::AssetManifestBounds& bounds);
 
         static std::string parameterValueText(const gts::particles::ParticleModuleParameter&           parameter,
                                               const gts::particles::ParticleModuleParameterDefinition* definition);

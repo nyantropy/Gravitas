@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "AssetSerializers.h"
+#include "AssetManifest.h"
 #include "RuntimeAssetPolicy.h"
 #include "GtsObjModelImporter.h"
 #include "GtsModelImportResult.h"
@@ -13,6 +14,13 @@ namespace gts::rendering
 {
     std::filesystem::path resolveRuntimeMeshPath(const std::filesystem::path& path)
     {
+        if (path.filename() == "asset.json")
+        {
+            const auto mesh = assets::loadAssetManifestOrThrow(path.string()).runtimeModelPath();
+            if (!assets::isCookedMeshAssetPath(mesh))
+                throw std::invalid_argument("A flat mesh is required for " + path.string());
+            return mesh;
+        }
         if (gts::assets::isCookedMeshAssetPath(path))
             return path;
         const auto cookedPath = gts::assets::expectedCookedMeshAssetPath(path);

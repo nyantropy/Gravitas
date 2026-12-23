@@ -11,6 +11,7 @@
 #include "AnimatedModelSerializer.h"
 #include "ModelAssetSerializer.h"
 #include "AssetSerializers.h"
+#include "RuntimeAssetPolicy.h"
 #include "GtsScalarImagePacking.h"
 #include "GtsObjModelImporter.h"
 #include "GtsGltfModelImporter.h"
@@ -154,7 +155,7 @@ namespace gts::rendering
         }
 
         const auto       outputDirectory = outputDirectoryFor(sourcePath, options);
-        const auto       sourceStem      = sanitizedName(sourcePath.stem().string(), "asset");
+        const auto       sourceStem      = assets::cookedAssetName(sourcePath.stem().string(), "asset");
         TextureCookCache cache(outputDirectory, sourceStem, options, result);
         // Reuse the existing image decoder/mip machinery, never legacy model DTOs.
         const auto textureInputForImage = [&](uint32_t index)
@@ -276,7 +277,7 @@ namespace gts::rendering
         std::set<std::string>       materialNames;
         const auto                  cookMaterialAsset = [&](const GtsModelMaterial& imported, bool isDefault)
         {
-            std::string name = sanitizedName(imported.name, "material_" + std::to_string(materialReferences.size()));
+            std::string name = assets::cookedAssetName(imported.name, "material_" + std::to_string(materialReferences.size()));
             const auto  baseName = name;
             for (uint32_t i = 1; !materialNames.insert(name).second; ++i)
                 name = baseName + "_" + std::to_string(i);
@@ -370,7 +371,7 @@ namespace gts::rendering
             std::string name =
                 model.meshes.size() == 1
                     ? sourceStem
-                    : sourceStem + "_" + sanitizedName(model.meshes[i].name, "mesh_" + std::to_string(i));
+                    : sourceStem + "_" + assets::cookedAssetName(model.meshes[i].name, "mesh_" + std::to_string(i));
             const auto base = name;
             for (uint32_t suffix = 1; !meshNames.insert(name).second; ++suffix)
                 name = base + "_" + std::to_string(suffix);
@@ -486,7 +487,7 @@ namespace gts::rendering
         }
 
         const auto path =
-            outputDirectoryFor(sourcePath, options) / (sanitizedName(sourcePath.stem().string(), "asset") + ".gmodel");
+            outputDirectoryFor(sourcePath, options) / (assets::cookedAssetName(sourcePath.stem().string(), "asset") + ".gmodel");
         const auto reference = referenceForCookedOutput(path);
         try
         {

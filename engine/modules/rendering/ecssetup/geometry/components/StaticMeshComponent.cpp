@@ -1,18 +1,20 @@
 #include "StaticMeshComponent.h"
 
+#include <utility>
 #include "MeshBindingLifecycle.h"
 #include "MeshGpuComponent.h"
 #include "RenderingControllerContext.h"
 
 namespace gts::rendering
 {
-    void preloadStaticMesh(const EcsControllerContext& ctx, const StaticMeshComponent& mesh)
+    std::vector<MaterialInstanceHandle> preloadStaticMesh(const EcsControllerContext& ctx, const StaticMeshComponent& mesh)
     {
         auto* resources = controllerContext(ctx).resources;
         if (!resources)
-            return;
+            return {};
 
         MeshGpuComponent binding;
         loadStaticMeshBinding(ctx.world, *resources, mesh, binding);
+        return std::move(binding.submeshMaterials);
     }
 }

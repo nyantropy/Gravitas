@@ -179,13 +179,13 @@ namespace gts::tools
         }
     }
 
-    std::string EngineToolShellSystem::assetMaterialModeSummary(AssetMaterialMode mode)
+    std::string EngineToolShellSystem::assetMaterialModeSummary(assets::AssetMaterialMode mode)
     {
         switch (mode)
         {
-        case AssetMaterialMode::CookedMeshMaterials:
+        case assets::AssetMaterialMode::CookedMeshMaterials:
             return "lit cooked materials";
-        case AssetMaterialMode::UnlitTextureOverride:
+        case assets::AssetMaterialMode::UnlitTextureOverride:
         default:
             return "unlit texture override";
         }
@@ -196,7 +196,7 @@ namespace gts::tools
         return toolui::fixed(value.x, 2) + ", " + toolui::fixed(value.y, 2) + ", " + toolui::fixed(value.z, 2);
     }
 
-    std::string EngineToolShellSystem::boundsText(const AssetManifestBounds& bounds)
+    std::string EngineToolShellSystem::boundsText(const assets::AssetManifestBounds& bounds)
     {
         return "min " + vec3Text(bounds.min) + "\nmax " + vec3Text(bounds.max);
     }

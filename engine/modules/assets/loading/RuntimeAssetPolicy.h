@@ -11,6 +11,8 @@ namespace gts::assets
         CookedOnly
     };
 
+    std::string cookedAssetName(std::string name, std::string fallback);
+
     bool isCookedMeshAssetPath(const std::filesystem::path& path);
 
     bool isCookedTextureAssetPath(const std::filesystem::path& path);

@@ -18,7 +18,6 @@ namespace gts::rendering::cooking_detail
                                             const std::filesystem::path& sourcePath);
     std::filesystem::path outputDirectoryFor(const std::filesystem::path& sourcePath,
                                              const AssetCookerOptions&    options);
-    std::string           sanitizedName(std::string name, std::string fallback);
     AssetReference        referenceForCookedOutput(const std::filesystem::path& path);
     void                  addUniqueReference(std::vector<AssetReference>& references, const AssetReference& reference);
     TextureCookRole       cookRoleForMaterialRole(MaterialTextureRole role);

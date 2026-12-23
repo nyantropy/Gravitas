@@ -45,15 +45,11 @@ namespace gts::tools
             files.title       = "Files";
             files.collapseKey = "asset.files";
             files.labelWidth  = assetLabelWidth;
-            files.properties.push_back(readOnlyProperty("asset.model", "Model", asset->manifest.modelPath));
             files.properties.push_back(readOnlyProperty(
                 "asset.texture",
                 "Texture",
-                asset->manifest.fallbackTexturePath.empty() ? "none" : asset->manifest.fallbackTexturePath));
-            files.properties.push_back(
-                readOnlyProperty("asset.source",
-                                 "Source",
-                                 asset->manifest.sourceModelPath.empty() ? "none" : asset->manifest.sourceModelPath));
+                asset->manifest.baseColorTexturePath.empty() ? "none" : asset->manifest.baseColorTexturePath));
+            files.properties.push_back(readOnlyProperty("asset.source", "Source", asset->manifest.sourceModelPath));
             view.propertySections.push_back(std::move(files));
 
             ToolPropertySection render;
@@ -66,8 +62,11 @@ namespace gts::tools
             render.properties.push_back(readOnlyProperty("asset.bounds", "Bounds", boundsText(asset->manifest.bounds)));
             render.properties.push_back(
                 readOnlyProperty("asset.base", "Base", asset->manifest.baseAtGround ? "grounded" : "authored"));
-            render.properties.push_back(readOnlyProperty(
-                "asset.preview.camera", "Camera", toolui::fixed(asset->manifest.preview.cameraDistance, 2)));
+            render.properties.push_back(readOnlyProperty("asset.preview.camera",
+                                                         "Camera",
+                                                         asset->manifest.preview.cameraDistance > 0.0f
+                                                             ? toolui::fixed(asset->manifest.preview.cameraDistance, 2)
+                                                             : "auto"));
             view.propertySections.push_back(std::move(render));
             return;
         }

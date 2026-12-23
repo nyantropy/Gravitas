@@ -6,6 +6,7 @@
 
 #include "AssetCookingSupport.h"
 #include "AssetSerializers.h"
+#include "RuntimeAssetPolicy.h"
 
 namespace gts::rendering
 {
@@ -36,7 +37,7 @@ namespace gts::rendering
             (options.explicitImporter.empty() && (extension == ".png" || extension == ".jpg" || extension == ".jpeg")))
         {
             const auto       outputDirectory = outputDirectoryFor(sourcePath, options);
-            const auto       stem            = sanitizedName(sourcePath.stem().string(), "texture");
+            const auto       stem            = assets::cookedAssetName(sourcePath.stem().string(), "texture");
             TextureCookCache cache(outputDirectory, stem, options, result);
             auto             texture = textureInputForPath(sourcePath);
             cache.cookTexture(std::move(texture), options.textureRole, "", stem, sourcePath);

@@ -1,6 +1,6 @@
 #include "VisualAsset.h"
 
-#include <filesystem>
+#include <iostream>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -16,33 +16,42 @@ namespace gts::rendering
 {
     namespace
     {
-        std::string resourceAssetPath(const std::string& logicalPath)
+        GtsModelHandle requireModel(const EcsControllerContext& context, const GtsModelRequest& request)
         {
-            if (logicalPath.empty())
-                return {};
-
-            const auto path = std::filesystem::path(logicalPath).lexically_normal();
-            if (path.is_absolute() || *path.begin() == "resources" || *path.begin() == "..")
-                return path.generic_string();
-
-            return (std::filesystem::path("resources/assets") / path).generic_string();
+            const auto  result = requestGtsModel(context, request);
+            std::string diagnostics;
+            for (const auto& diagnostic : result.diagnostics())
+                diagnostics += diagnostic.location + ": " + diagnostic.message + "\n";
+            if (!result.succeeded())
+                throw std::runtime_error("Required model " + request.path.string() + ": " + diagnostics);
+            if (!diagnostics.empty())
+                std::clog << request.path << ": " << diagnostics;
+            return result.handle();
         }
     } // namespace
 
-    VisualAsset::VisualAsset(const EcsControllerContext& context,
-                             const tools::AssetManifest& manifest,
-                             const glm::vec4&            tint)
+    GtsModelHandle
+    loadAssetModel(const EcsControllerContext& context, const std::string& manifestPath, GtsModelCapabilities required)
+    {
+        const auto manifest = assets::loadAssetManifestOrThrow(manifestPath);
+        if (manifest.materialMode != assets::AssetMaterialMode::CookedMeshMaterials)
+            throw std::invalid_argument("Model handles require authored materials: " + manifestPath);
+        return requireModel(context, {manifest.runtimeModelPath(), required});
+    }
+
+    VisualAsset::VisualAsset(const EcsControllerContext&  context,
+                             const assets::AssetManifest& manifest,
+                             const glm::vec4&             tint)
         : bounds{manifest.bounds.min, manifest.bounds.max}
     {
-        const auto path = resourceAssetPath(manifest.modelPath);
-        if (path.empty())
-            throw std::runtime_error("Missing visual asset path for " + manifest.displayName);
+        const auto path = manifest.runtimeModelPath();
 
-        if (manifest.materialMode == tools::AssetMaterialMode::UnlitTextureOverride)
+        if (manifest.materialMode == assets::AssetMaterialMode::UnlitTextureOverride)
         {
             overrideMaterial.emplace();
-            overrideMaterial->texturePath = resourceAssetPath(manifest.fallbackTexturePath);
-            overrideMaterial->baseColor   = tint;
+            if (!manifest.baseColorTexturePath.empty())
+                overrideMaterial->texturePath = "resources/assets/" + manifest.baseColorTexturePath;
+            overrideMaterial->baseColor = tint;
         }
 
         if (assets::isCookedMeshAssetPath(path))
@@ -51,15 +60,7 @@ namespace gts::rendering
             return;
         }
 
-        const auto result = requestGtsModel(context, path);
-        if (!result.succeeded())
-        {
-            std::string message = "Failed to load model " + path;
-            for (const auto& diagnostic : result.diagnostics())
-                message += "\n" + diagnostic.message;
-            throw std::runtime_error(message);
-        }
-        model = result.handle();
+        model = requireModel(context, {path, {.geometry = true}});
     }
 
     MaterialReferenceComponent VisualAsset::materialReference(ECSWorld& world) const
@@ -92,6 +93,28 @@ namespace gts::rendering
         }
         applyModelMaterial(world, *created.instance);
         return world.createEntityWith(transform, ModelInstanceComponent{std::move(created.instance)}, bounds);
+    }
+
+    MaterialInstanceHandle VisualAsset::sharedMeshMaterial(const EcsControllerContext& context,
+                                                           std::string_view            sourceName) const
+    {
+        if (model || overrideMaterial || sourceName.empty())
+            throw std::invalid_argument("Named mesh materials require a static mesh with its own materials");
+
+        const auto&            materials = materialRuntime(context.world);
+        MaterialInstanceHandle match;
+        for (const auto handle : preloadStaticMesh(context, mesh))
+        {
+            const auto* instance = materials.getInstance(handle);
+            if (!instance || instance->sourceName != sourceName)
+                continue;
+            if (match.valid() && match != handle)
+                throw std::runtime_error("Ambiguous material '" + std::string(sourceName) + "' in " + mesh.meshPath);
+            match = handle;
+        }
+        if (!match.valid())
+            throw std::runtime_error("Missing material '" + std::string(sourceName) + "' in " + mesh.meshPath);
+        return match;
     }
 
     void VisualAsset::applyMaterial(ECSWorld& world, Entity entity) const

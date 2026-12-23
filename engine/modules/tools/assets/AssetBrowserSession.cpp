@@ -32,7 +32,7 @@ namespace gts::tools
                 auto            path = fs::weakly_canonical(file, error);
                 if (error)
                     path = file.lexically_normal();
-                const auto        relative = pathRelativeToResourceAssets(path);
+                const auto        relative = assets::pathRelativeToResourceAssets(path);
                 const std::string key      = relative ? relative->generic_string() : normalizedPathString(path);
                 if (seen.insert(key).second)
                     manifestPaths.emplace_back(std::move(path), key);
@@ -70,7 +70,7 @@ namespace gts::tools
             entry.size     = size;
             entry.error.clear();
             entry.manifest    = {};
-            entry.valid       = loadAssetManifest(entry.manifestPath, entry.manifest, &entry.error);
+            entry.valid       = assets::loadAssetManifest(entry.manifestPath, entry.manifest, &entry.error);
             entry.displayName = entry.valid ? entry.manifest.displayName : "";
             if (entry.displayName.empty())
                 entry.displayName = path.parent_path().filename().string();

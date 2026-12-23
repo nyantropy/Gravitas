@@ -4,7 +4,7 @@
 
 #include "GlmConfig.h"
 
-namespace gts::tools
+namespace gts::assets
 {
     enum class AssetMaterialMode
     {
@@ -14,7 +14,7 @@ namespace gts::tools
 
     struct AssetPreviewSettings
     {
-        float cameraDistance = 4.0f;
+        float cameraDistance = 0.0f;
 
         bool operator==(const AssetPreviewSettings&) const = default;
     };
@@ -29,23 +29,22 @@ namespace gts::tools
 
     struct AssetManifest
     {
-        int                  version = 1;
+        int                  version = 2;
         std::string          id;
         std::string          displayName;
         std::string          sourceModelPath;
-        std::string          modelPath;
-        std::string          fallbackTexturePath;
+        std::string          baseColorTexturePath;
         AssetMaterialMode    materialMode = AssetMaterialMode::UnlitTextureOverride;
         glm::vec3            scale        = {1.0f, 1.0f, 1.0f};
         AssetManifestBounds  bounds;
         bool                 baseAtGround = true;
         AssetPreviewSettings preview;
 
+        std::string runtimeModelPath() const;
+
         bool operator==(const AssetManifest&) const = default;
     };
 
-    const char* assetMaterialModeName(AssetMaterialMode mode);
-
     bool          loadAssetManifest(const std::string& path, AssetManifest& manifest, std::string* error = nullptr);
     AssetManifest loadAssetManifestOrThrow(const std::string& path);
-} // namespace gts::tools
+} // namespace gts::assets

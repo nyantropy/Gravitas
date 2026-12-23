@@ -3,7 +3,6 @@ file(GLOB_RECURSE TOOLS_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp"
 )
 
-list(FILTER TOOLS_SOURCES EXCLUDE REGEX "/assets/manifest/")
 list(FILTER TOOLS_SOURCES EXCLUDE REGEX "/contracts/")
 add_library(gravitas_tools STATIC ${TOOLS_SOURCES})
 
@@ -29,7 +28,7 @@ target_include_directories(gravitas_tools PRIVATE
 )
 
 target_link_libraries(gravitas_tools PUBLIC
-    gravitas_tool_asset_manifest
+    gravitas_asset_manifest
     gravitas_tool_contracts
     gravitas_core
     gravitas_transform
@@ -43,5 +42,3 @@ target_link_libraries(gravitas_tools PRIVATE gravitas_material_runtime_access)
 target_link_libraries(gravitas_tools PRIVATE gravitas_rendering_backend_access)
 
 target_link_libraries(gravitas_tools PRIVATE gravitas_debugdraw_access)
-
-target_link_libraries(gravitas_tools PRIVATE gravitas_tool_asset_manifest_access)

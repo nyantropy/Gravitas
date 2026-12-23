@@ -247,9 +247,9 @@ namespace gts::rendering
                                           const std::filesystem::path& assetsRoot) const
     {
         validatePath(manifest, Resource::Manifest);
-        auto definition = tools::loadAssetManifestOrThrow((assetsRoot / manifest).string());
+        auto definition = assets::loadAssetManifestOrThrow((assetsRoot / manifest).string());
         if (unlitTint)
-            definition.materialMode = tools::AssetMaterialMode::UnlitTextureOverride;
+            definition.materialMode = assets::AssetMaterialMode::UnlitTextureOverride;
         return VisualAsset(context, definition, glm::vec4(unlitTint.value_or(glm::vec3(1)), 1));
     }
 

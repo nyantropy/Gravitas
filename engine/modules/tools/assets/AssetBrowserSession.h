@@ -14,7 +14,7 @@ namespace gts::tools
         std::string   resourcePath;
         std::string   displayName;
         bool          matches = true;
-        AssetManifest manifest;
+        assets::AssetManifest manifest;
         std::string   error;
         bool          valid = false;
         std::filesystem::file_time_type modified = std::filesystem::file_time_type::min();

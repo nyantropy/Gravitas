@@ -12,5 +12,6 @@ target_link_libraries(gravitas_asset_contracts PUBLIC gravitas_core)
 
 add_subdirectory(importer)
 add_subdirectory(serialization)
+add_subdirectory(manifest)
 add_subdirectory(loading/mesh)
 add_subdirectory(cooking)

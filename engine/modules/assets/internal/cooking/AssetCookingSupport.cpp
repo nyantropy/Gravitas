@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <atomic>
-#include <cctype>
 #include <chrono>
 #include <fstream>
 #include <span>
@@ -10,6 +9,7 @@
 #include <utility>
 
 #include "AssetSerializers.h"
+#include "RuntimeAssetPolicy.h"
 #include "GtsImageDecode.h"
 
 namespace gts::rendering::cooking_detail
@@ -52,23 +52,6 @@ namespace gts::rendering::cooking_detail
         if (!sourcePath.parent_path().empty())
             return sourcePath.parent_path();
         return ".";
-    }
-
-    std::string sanitizedName(std::string name, std::string fallback)
-    {
-        if (name.empty())
-            name = std::move(fallback);
-
-        for (char& ch : name)
-        {
-            const unsigned char value = static_cast<unsigned char>(ch);
-            if (std::isalnum(value) == 0 && ch != '_' && ch != '-' && ch != '.')
-                ch = '_';
-        }
-
-        if (name.empty())
-            return "asset";
-        return name;
     }
 
     AssetReference referenceForCookedOutput(const std::filesystem::path& path)
@@ -114,7 +97,7 @@ namespace gts::rendering::cooking_detail
             stem = std::filesystem::path(texture.logicalPath).stem().string();
         if (stem.empty())
             stem = texture.debugName;
-        return sanitizedName(stem, fallback);
+        return assets::cookedAssetName(stem, fallback);
     }
 
     TextureCookInput textureInputForPath(const std::filesystem::path& path)

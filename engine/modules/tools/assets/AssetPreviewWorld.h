@@ -9,7 +9,6 @@
 #include <vector>
 struct EditorPreviewRenderData;
 struct RenderViewportRect;
-struct TransformComponent;
 struct EcsControllerContext;
 namespace gts::tools
 {
@@ -26,8 +25,9 @@ namespace gts::tools
 
         void destroy();
 
-        void
-        syncAsset(const EcsControllerContext& context, const std::string& manifestPath, const AssetManifest& manifest);
+        void syncAsset(const EcsControllerContext&  context,
+                       const std::string&           manifestPath,
+                       const assets::AssetManifest& manifest);
 
         EditorPreviewRenderData buildFrame(float                                  dt,
                                            const RenderViewportRect&              viewport,
@@ -36,22 +36,20 @@ namespace gts::tools
         private:
         struct FramedBounds;
 
-        ToolPreviewInputs                       inputs;
-        ECSWorld                                world;
-        RenderPipeline                          renderPipeline;
-        Entity                                  cameraEntity     = INVALID_ENTITY;
-        Entity                                  assetEntity      = INVALID_ENTITY;
-        AssetManifest                           currentManifest;
-        std::string                             currentManifestPath;
-        EngineToolOrbitCameraState              cameraState;
-        bool                                    installed = false;
-        uint64_t                                frame     = 0;
+        ToolPreviewInputs          inputs;
+        ECSWorld                   world;
+        RenderPipeline             renderPipeline;
+        Entity                     cameraEntity = INVALID_ENTITY;
+        Entity                     assetEntity  = INVALID_ENTITY;
+        assets::AssetManifest      currentManifest;
+        std::string                currentManifestPath;
+        EngineToolOrbitCameraState cameraState;
+        bool                       installed = false;
+        uint64_t                   frame     = 0;
 
         void createCamera();
 
-        static TransformComponent assetTransform(const AssetManifest& manifest);
-
-        static FramedBounds framedBounds(const AssetManifest& manifest);
+        static FramedBounds framedBounds(const assets::AssetManifest& manifest);
 
         bool entityAlive(Entity entity) const;
     };
