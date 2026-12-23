@@ -123,12 +123,12 @@ namespace gts::assets
 
         std::string baseColorTextureValue;
         std::string sourceModelValue;
-        std::string materialMode;
+        std::string materialMode = "cooked_mesh_materials";
         if (!readManifestString(root, "id", parsed.id, &manifestError) ||
             !readManifestString(root, "displayName", parsed.displayName, &manifestError) ||
             !readManifestString(root, "sourceModel", sourceModelValue, &manifestError) ||
             !readManifestString(root, "baseColorTexture", baseColorTextureValue, &manifestError, true) ||
-            !readManifestString(root, "materialMode", materialMode, &manifestError))
+            !readManifestString(root, "materialMode", materialMode, &manifestError, true))
             return failManifest(path, manifestError, error);
         if (materialMode == "unlit_texture_override")
             parsed.materialMode = AssetMaterialMode::UnlitTextureOverride;

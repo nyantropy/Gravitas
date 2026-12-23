@@ -86,6 +86,7 @@ namespace gts::tools
 
             gts::rendering::SurfaceMaterialDescriptor material;
             material.baseColor       = {1.0f, 1.0f, 1.0f, 0.72f};
+            material.shaderFamily    = MaterialShaderFamily::Unlit;
             material.vertexColorOnly = true;
             material.doubleSided     = true;
             material.depthWrite      = true;

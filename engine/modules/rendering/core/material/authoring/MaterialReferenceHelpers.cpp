@@ -24,7 +24,12 @@ namespace gts::rendering
             if (descriptor.shaderFamily == MaterialShaderFamily::Water)
                 throw std::invalid_argument("Water requires a flow texture, not a cooked material");
             std::string error;
-            const auto  handle = MaterialAssetRealization::loadIntoRuntime(descriptor.texturePath, runtime, &error);
+            const auto  handle =
+                MaterialAssetRealization::loadIntoRuntime(descriptor.texturePath,
+                                                          runtime,
+                                                          descriptor.baseColor,
+                                                          descriptor.shaderFamily == MaterialShaderFamily::Unlit,
+                                                          &error);
             if (!handle.valid())
                 throw std::runtime_error("Failed to load cooked material asset '" + descriptor.texturePath +
                                          "': " + error);
@@ -64,9 +69,15 @@ namespace gts::rendering
         return handle;
     }
 
-    MaterialInstanceHandle getOrCreateSharedCookedMaterial(ECSWorld& world, const std::string& path)
+    MaterialInstanceHandle
+    getOrCreateSharedCookedMaterial(ECSWorld& world, const std::string& path, const glm::vec4& tint, const bool unlit)
     {
-        return getOrCreateSharedSurfaceMaterial(world, SurfaceMaterialDescriptor{path});
+        SurfaceMaterialDescriptor material;
+        material.texturePath = path;
+        material.baseColor   = tint;
+        if (unlit)
+            material.shaderFamily = MaterialShaderFamily::Unlit;
+        return getOrCreateSharedSurfaceMaterial(world, material);
     }
 
     MaterialReferenceComponent sharedSurfaceMaterialReference(ECSWorld&                        world,

@@ -92,14 +92,17 @@ namespace gts::rendering
             part.manifest = entry.requireNonBlankString("manifest");
             validatePath(part.manifest, Resource::Manifest);
             part.local = readTransform(entry.requireObject("local"));
-            if (version == 1 && (entry.find("unlitTint") || entry.find("attachments")))
-                throw std::runtime_error("Prefab attachments and unlit tint require version 2");
-            if (entry.find("unlitTint"))
+            part.unlit = entry.find("unlitTint") != nullptr;
+            if (part.unlit && entry.find("tint"))
+                throw std::runtime_error("Specify either tint or unlitTint for a prefab part");
+            if (version == 1 && (part.unlit || entry.find("tint") || entry.find("attachments")))
+                throw std::runtime_error("Prefab attachments and tint require version 2");
+            if (part.unlit || entry.find("tint"))
             {
-                const auto tint = readVector(entry, "unlitTint");
-                if (glm::any(glm::lessThan(tint, glm::vec3(0))) || glm::any(glm::greaterThan(tint, glm::vec3(1))))
+                part.tint = readVector(entry, part.unlit ? "unlitTint" : "tint");
+                if (glm::any(glm::lessThan(part.tint, glm::vec3(0))) ||
+                    glm::any(glm::greaterThan(part.tint, glm::vec3(1))))
                     throw std::runtime_error("Prefab tint must be between zero and one");
-                part.unlitTint = tint;
             }
             if (!entry.find("attachments"))
                 continue;
@@ -150,10 +153,11 @@ namespace gts::rendering
         {
             GtsJsonValue::Object entry{
                 {"name", part.name}, {"manifest", part.manifest}, {"local", writeTransform(part.local)}};
-            if (part.unlitTint || !part.attachments.empty())
+            const bool tinted = part.unlit || part.tint != glm::vec3(1);
+            if (tinted || !part.attachments.empty())
                 version = 2;
-            if (part.unlitTint)
-                entry.emplace_back("unlitTint", writeVector(*part.unlitTint));
+            if (tinted)
+                entry.emplace_back(part.unlit ? "unlitTint" : "tint", writeVector(part.tint));
             GtsJsonValue::Array attachments;
             for (const auto& attachment : part.attachments)
             {
@@ -247,10 +251,8 @@ namespace gts::rendering
                                           const std::filesystem::path& assetsRoot) const
     {
         validatePath(manifest, Resource::Manifest);
-        auto definition = assets::loadAssetManifestOrThrow((assetsRoot / manifest).string());
-        if (unlitTint && definition.materialMode != assets::AssetMaterialMode::UnlitMeshMaterials)
-            definition.materialMode = assets::AssetMaterialMode::UnlitTextureOverride;
-        return VisualAsset(context, definition, glm::vec4(unlitTint.value_or(glm::vec3(1)), 1));
+        const auto definition = assets::loadAssetManifestOrThrow((assetsRoot / manifest).string());
+        return VisualAsset(context, definition, glm::vec4(tint, 1), unlit);
     }
 
     Entity VisualPrefabPart::instantiate(const EcsControllerContext&  context,

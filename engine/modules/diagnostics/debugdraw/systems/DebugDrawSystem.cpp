@@ -64,6 +64,7 @@ namespace gts::debugdraw
                 material.texturePath     = GraphicsConstants::ENGINE_RESOURCES + "/textures/engine_debug_neutral.png";
                 material.baseColor       = {1.0f, 1.0f, 1.0f, (color == DebugDrawColor::Grey ? 0.55f : 0.92f)};
                 material.doubleSided     = true;
+                material.shaderFamily    = MaterialShaderFamily::Unlit;
                 material.vertexColorOnly = true;
 
                 DebugDrawRenderableComponent renderable;

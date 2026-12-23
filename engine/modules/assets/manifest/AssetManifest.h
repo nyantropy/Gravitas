@@ -35,7 +35,7 @@ namespace gts::assets
         std::string          displayName;
         std::string          sourceModelPath;
         std::string          baseColorTexturePath;
-        AssetMaterialMode    materialMode = AssetMaterialMode::UnlitTextureOverride;
+        AssetMaterialMode    materialMode = AssetMaterialMode::CookedMeshMaterials;
         glm::vec3            scale        = {1.0f, 1.0f, 1.0f};
         AssetManifestBounds  bounds;
         bool                 baseAtGround = true;

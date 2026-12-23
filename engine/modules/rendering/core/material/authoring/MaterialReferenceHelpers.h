@@ -16,7 +16,7 @@ namespace gts::rendering
         bool                 doubleSided     = false;
         bool                 vertexColorOnly = false;
         bool                 depthWrite      = true;
-        MaterialShaderFamily shaderFamily    = MaterialShaderFamily::Unlit;
+        MaterialShaderFamily shaderFamily    = MaterialShaderFamily::StandardSurface;
         WaterSurface         water{};
     };
 
@@ -24,7 +24,10 @@ namespace gts::rendering
     MaterialInstanceHandle     createSurfaceMaterial(ECSWorld& world, const SurfaceMaterialDescriptor& descriptor);
     MaterialInstanceHandle     getOrCreateSharedSurfaceMaterial(ECSWorld&                        world,
                                                                 const SurfaceMaterialDescriptor& descriptor);
-    MaterialInstanceHandle     getOrCreateSharedCookedMaterial(ECSWorld& world, const std::string& path);
+    MaterialInstanceHandle     getOrCreateSharedCookedMaterial(ECSWorld&          world,
+                                                               const std::string& path,
+                                                               const glm::vec4&   tint  = glm::vec4(1.0f),
+                                                               bool               unlit = false);
     MaterialReferenceComponent sharedSurfaceMaterialReference(ECSWorld&                        world,
                                                               const SurfaceMaterialDescriptor& descriptor);
 } // namespace gts::rendering

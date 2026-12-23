@@ -1,7 +1,6 @@
 #pragma once
 
 #include <filesystem>
-#include <optional>
 #include <string>
 #include <variant>
 #include <vector>
@@ -38,7 +37,8 @@ namespace gts::rendering
         std::string        name;
         std::string        manifest;
         TransformComponent local;
-        std::optional<glm::vec3>            unlitTint;
+        glm::vec3                           tint{1.0f};
+        bool                                unlit = false;
         std::vector<VisualPrefabAttachment> attachments;
 
         VisualAsset prepare(const EcsControllerContext& context, const std::filesystem::path& assetsRoot) const;

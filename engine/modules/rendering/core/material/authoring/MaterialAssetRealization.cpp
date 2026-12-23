@@ -32,12 +32,17 @@ namespace gts::rendering
 
     MaterialInstanceHandle MaterialAssetRealization::loadIntoRuntime(const std::filesystem::path& path,
                                                                      MaterialRuntime&             runtime,
+                                                                     const glm::vec4&             tint,
+                                                                     const bool                   unlit,
                                                                      std::string*                 error)
     {
         MaterialAssetData asset;
         if (!MaterialAssetSerializer::readFile(path, asset, error))
             return {};
 
+        asset.baseColor *= tint;
+        if (unlit)
+            asset.shaderFamily = MaterialShaderFamily::Unlit;
         return createInstance(makeInstance(asset, {}, path.parent_path()), asset.shaderFamily, runtime);
     }
 

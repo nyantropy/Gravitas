@@ -73,9 +73,8 @@ namespace gts::tools
             if (visual.uintValue == assets.size())
                 visual.enumValues.push_back({visual.uintValue, "Missing visual"});
             fields.push_back(std::move(visual));
-            fields.push_back(boolProperty("unlit", "Unlit tint", part.unlitTint.has_value()));
-            if (part.unlitTint)
-                addColor(sections, *part.unlitTint);
+            fields.push_back(boolProperty("unlit", "Unlit", part.unlit));
+            addColor(sections, part.tint);
         }
         else if (const auto* light = std::get_if<PointLightComponent>(&attachment->source))
         {
@@ -170,14 +169,9 @@ namespace gts::tools
         if (command.value == "manifest")
             part.manifest = browser.assets().at(command.uintValue).resourcePath;
         else if (command.value == "unlit")
-        {
-            if (command.boolValue)
-                part.unlitTint = glm::vec3(1);
-            else
-                part.unlitTint.reset();
-        }
-        else if (command.value.starts_with("color") && command.index < 3 && part.unlitTint)
-            (*part.unlitTint)[command.index] = command.floatValue;
+            part.unlit = command.boolValue;
+        else if (command.value.starts_with("color") && command.index < 3)
+            part.tint[command.index] = command.floatValue;
         else
             throw std::runtime_error("Unknown part property");
     }

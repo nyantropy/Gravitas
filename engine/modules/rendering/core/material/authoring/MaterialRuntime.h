@@ -58,8 +58,6 @@ namespace gts::rendering
 
         MaterialInstanceHandle vertexColorOnlyMaterial() const;
 
-        MaterialInstanceHandle defaultStandardSurfaceMaterial() const;
-
         MaterialInstanceHandle resolveInstanceHandle(MaterialInstanceHandle handle) const;
 
         private:
@@ -102,11 +100,10 @@ namespace gts::rendering
         std::vector<MaterialInstanceHandle>        queuedMaterials;
         std::unordered_set<MaterialInstanceHandle> queuedMaterialSet;
         MaterialDefinitionHandle                   defaultDefinitionHandle;
-        MaterialDefinitionHandle                   standardSurfaceDefinitionHandle;
+        MaterialDefinitionHandle                   unlitDefinitionHandle;
         MaterialDefinitionHandle                   waterDefinitionHandle;
         MaterialInstanceHandle                     defaultMaterialHandle;
         MaterialInstanceHandle                     vertexColorOnlyMaterialHandle;
-        MaterialInstanceHandle                     defaultStandardSurfaceMaterialHandle;
 
         MaterialInstanceHandle createInstanceInternal(MaterialInstance instance, bool builtIn);
 

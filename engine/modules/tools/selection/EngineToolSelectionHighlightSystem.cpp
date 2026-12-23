@@ -55,6 +55,7 @@ namespace gts::tools
             material.texturePath     = GraphicsConstants::ENGINE_RESOURCES + "/textures/engine_debug_neutral.png";
             material.baseColor       = {1.0f, 1.0f, 1.0f, 0.92f};
             material.doubleSided     = true;
+            material.shaderFamily    = MaterialShaderFamily::Unlit;
             material.vertexColorOnly = true;
 
             ToolEntityLabelComponent label;

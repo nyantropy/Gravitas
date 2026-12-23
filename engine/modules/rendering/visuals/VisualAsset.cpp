@@ -41,37 +41,45 @@ namespace gts::rendering
 
     VisualAsset::VisualAsset(const EcsControllerContext&  context,
                              const assets::AssetManifest& manifest,
-                             const glm::vec4&             tint)
+                             const glm::vec4&             tint,
+                             const bool                   unlit)
         : bounds{manifest.bounds.min, manifest.bounds.max}
     {
         const auto path = manifest.runtimeModelPath();
+        const bool flat = assets::isCookedMeshAssetPath(path);
 
-        if (manifest.materialMode == assets::AssetMaterialMode::UnlitTextureOverride)
+        if (manifest.materialMode == assets::AssetMaterialMode::UnlitTextureOverride || (unlit && !flat))
         {
             overrideMaterial.emplace();
+            overrideMaterial->shaderFamily = MaterialShaderFamily::Unlit;
             if (!manifest.baseColorTexturePath.empty())
                 overrideMaterial->texturePath = "resources/assets/" + manifest.baseColorTexturePath;
             overrideMaterial->baseColor = tint;
         }
 
-        if (assets::isCookedMeshAssetPath(path))
+        if (flat)
         {
             mesh.meshPath         = path;
             mesh.useMeshMaterials = !overrideMaterial;
-            if (manifest.materialMode == assets::AssetMaterialMode::UnlitMeshMaterials)
-                mesh.unlitTint = tint;
+            if (mesh.useMeshMaterials)
+            {
+                mesh.tint  = tint;
+                mesh.unlit = unlit || manifest.materialMode == assets::AssetMaterialMode::UnlitMeshMaterials;
+            }
             return;
         }
 
         if (manifest.materialMode == assets::AssetMaterialMode::UnlitMeshMaterials)
             throw std::invalid_argument("Unlit mesh materials require a flat mesh: " + path);
+        if (!overrideMaterial && tint != glm::vec4(1.0f))
+            throw std::invalid_argument("Mesh tint requires a flat mesh: " + path);
         model = requireModel(context, {path, {.geometry = true}});
     }
 
     MaterialReferenceComponent VisualAsset::materialReference(ECSWorld& world) const
     {
         if (!overrideMaterial)
-            return {materialRuntime(world).defaultStandardSurfaceMaterial()};
+            return {materialRuntime(world).defaultMaterial()};
         return sharedSurfaceMaterialReference(world, *overrideMaterial);
     }
 
@@ -103,7 +111,7 @@ namespace gts::rendering
     MaterialInstanceHandle VisualAsset::sharedMeshMaterial(const EcsControllerContext& context,
                                                            std::string_view            sourceName) const
     {
-        if (model || overrideMaterial || mesh.unlitTint || sourceName.empty())
+        if (model || overrideMaterial || sourceName.empty())
             throw std::invalid_argument("Named mesh materials require a static mesh with its own materials");
 
         const auto&            materials = materialRuntime(context.world);
@@ -138,10 +146,11 @@ namespace gts::rendering
             throw std::invalid_argument("Expected a static mesh");
         auto       target    = world.getComponent<StaticMeshComponent>(entity);
         const auto reference = materialReference(world);
-        if (target.useMeshMaterials != mesh.useMeshMaterials || target.unlitTint != mesh.unlitTint)
+        if (target.useMeshMaterials != mesh.useMeshMaterials || target.tint != mesh.tint || target.unlit != mesh.unlit)
         {
             target.useMeshMaterials = mesh.useMeshMaterials;
-            target.unlitTint        = mesh.unlitTint;
+            target.tint             = mesh.tint;
+            target.unlit            = mesh.unlit;
             world.addComponent(entity, target);
         }
         world.addComponent(entity, reference);

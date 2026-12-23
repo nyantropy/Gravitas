@@ -72,7 +72,7 @@ enum class MaterialTextureSource
 
 struct MaterialDefinition
 {
-    MaterialShaderFamily shaderFamily = MaterialShaderFamily::Unlit;
+    MaterialShaderFamily shaderFamily = MaterialShaderFamily::StandardSurface;
 };
 
 struct MaterialTextureBinding
@@ -219,7 +219,7 @@ struct MaterialFrameState
     MaterialVariantKey     variantKey{};
     RenderQueue            renderQueue     = RenderQueue::Opaque;
     uint64_t               uploadedVersion = 0;
-    MaterialShaderFamily   shaderFamily    = MaterialShaderFamily::Unlit;
+    MaterialShaderFamily   shaderFamily    = MaterialShaderFamily::StandardSurface;
 
     // Backend frame data owned by material state; render commands and object
     // uploads must not duplicate it.

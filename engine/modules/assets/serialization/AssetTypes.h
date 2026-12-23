@@ -165,7 +165,7 @@ namespace gts::rendering
         AssetId     id = InvalidAssetId;
         std::string debugName;
 
-        MaterialShaderFamily shaderFamily = MaterialShaderFamily::Unlit;
+        MaterialShaderFamily shaderFamily = MaterialShaderFamily::StandardSurface;
 
         glm::vec4 baseColor                = {1.0f, 1.0f, 1.0f, 1.0f};
         float     metallic                 = 0.0f;

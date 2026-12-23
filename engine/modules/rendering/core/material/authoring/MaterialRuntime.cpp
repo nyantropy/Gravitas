@@ -20,39 +20,20 @@ namespace gts::rendering
     MaterialRuntime::MaterialRuntime()
         : lifetime(std::make_shared<const int>(0)), gpuCache(std::make_unique<GpuCache>())
     {
-        MaterialDefinition definition;
-        definition.shaderFamily = MaterialShaderFamily::Unlit;
-        defaultDefinitionHandle = createDefinition(definition);
-        if (!definitions.empty())
-            definitions.back().builtIn = true;
+        defaultDefinitionHandle    = createDefinition({MaterialShaderFamily::StandardSurface});
+        definitions.back().builtIn = true;
+        unlitDefinitionHandle      = createDefinition({MaterialShaderFamily::Unlit});
+        definitions.back().builtIn = true;
 
         MaterialInstance defaultInstance;
-        defaultInstance.definition             = defaultDefinitionHandle;
-        defaultInstance.baseColorTexture       = MaterialTextureBinding::assetPath({});
-        defaultInstance.renderState.alphaMode  = MaterialAlphaMode::Opaque;
-        defaultInstance.renderState.depthWrite = true;
-        defaultMaterialHandle                  = createInstanceInternal(defaultInstance, true);
+        defaultInstance.definition = defaultDefinitionHandle;
+        defaultMaterialHandle      = createInstanceInternal(defaultInstance, true);
 
         MaterialInstance vertexColorInstance        = defaultInstance;
+        vertexColorInstance.definition              = unlitDefinitionHandle;
         vertexColorInstance.vertexColorOnly         = true;
         vertexColorInstance.renderState.doubleSided = true;
         vertexColorOnlyMaterialHandle               = createInstanceInternal(vertexColorInstance, true);
-
-        MaterialDefinition standardDefinition;
-        standardDefinition.shaderFamily = MaterialShaderFamily::StandardSurface;
-        standardSurfaceDefinitionHandle = createDefinition(standardDefinition);
-        if (!definitions.empty())
-            definitions.back().builtIn = true;
-
-        MaterialInstance standardInstance;
-        standardInstance.definition             = standardSurfaceDefinitionHandle;
-        standardInstance.baseColorTexture       = MaterialTextureBinding::assetPath({});
-        standardInstance.baseColor              = {1.0f, 1.0f, 1.0f, 1.0f};
-        standardInstance.metallic               = 0.0f;
-        standardInstance.roughness              = 1.0f;
-        standardInstance.renderState.alphaMode  = MaterialAlphaMode::Opaque;
-        standardInstance.renderState.depthWrite = true;
-        defaultStandardSurfaceMaterialHandle    = createInstanceInternal(standardInstance, true);
 
         waterDefinitionHandle      = createDefinition({MaterialShaderFamily::Water});
         definitions.back().builtIn = true;
@@ -65,9 +46,9 @@ namespace gts::rendering
         case MaterialShaderFamily::Water:
             return waterDefinitionHandle;
         case MaterialShaderFamily::StandardSurface:
-            return standardSurfaceDefinitionHandle;
-        case MaterialShaderFamily::Unlit:
             return defaultDefinitionHandle;
+        case MaterialShaderFamily::Unlit:
+            return unlitDefinitionHandle;
         }
         throw std::invalid_argument("Unknown surface shader family");
     }
@@ -212,11 +193,6 @@ namespace gts::rendering
         return vertexColorOnlyMaterialHandle;
     }
 
-    MaterialInstanceHandle MaterialRuntime::defaultStandardSurfaceMaterial() const
-    {
-        return defaultStandardSurfaceMaterialHandle;
-    }
-
     MaterialInstanceHandle MaterialRuntime::resolveInstanceHandle(MaterialInstanceHandle handle) const
     {
         return isInstanceAlive(handle) ? handle : defaultMaterialHandle;
@@ -317,7 +293,7 @@ namespace gts::rendering
         const auto*                instance   = getInstance(handle);
         const MaterialDefinition*  definition = getDefinition(instance->definition);
         const MaterialShaderFamily shaderFamily =
-            definition != nullptr ? definition->shaderFamily : MaterialShaderFamily::Unlit;
+            definition != nullptr ? definition->shaderFamily : MaterialShaderFamily::StandardSurface;
 
         if (shaderFamily == MaterialShaderFamily::Water &&
             (!materialTextureBindingPresent(instance->normalTexture) || instance->vertexColorOnly ||

@@ -102,11 +102,12 @@ namespace gts::rendering
         if (!mesh.useMeshMaterials || meshGpu.meshID == 0)
             return;
 
+        const bool                           requiresMaterial = mesh.unlit || mesh.tint != glm::vec4(1.0f);
         const std::vector<SubmeshAssetData>* submeshes = resources.getMeshSubmeshes(meshGpu.meshID);
         if (submeshes == nullptr || submeshes->empty())
         {
-            if (mesh.unlitTint)
-                throw std::runtime_error("Missing mesh materials for unlit tint in " + mesh.meshPath);
+            if (requiresMaterial)
+                throw std::runtime_error("Expected submesh materials for tinted or unlit mesh " + mesh.meshPath);
             return;
         }
 
@@ -116,32 +117,21 @@ namespace gts::rendering
             const std::string materialPath = resolveSubmeshMaterialPath(mesh.meshPath, submesh.material);
             if (materialPath.empty())
             {
-                if (mesh.unlitTint)
-                    throw std::runtime_error("Missing submesh material for unlit tint in " + mesh.meshPath);
+                if (requiresMaterial)
+                    throw std::runtime_error("Missing material on tinted or unlit mesh " + mesh.meshPath);
                 meshGpu.submeshMaterials.push_back({});
                 continue;
             }
 
             try
             {
-                auto handle = getOrCreateSharedCookedMaterial(world, materialPath);
-                if (mesh.unlitTint)
-                {
-                    const auto* source = materialRuntime(world).getInstance(handle);
-                    if (!source)
-                        throw std::runtime_error("Missing cooked material for unlit tint in " + materialPath);
-
-                    SurfaceMaterialDescriptor unlit;
-                    unlit.texturePath = source->baseColorTexture.path;
-                    unlit.baseColor   = *mesh.unlitTint * source->baseColor;
-                    handle            = getOrCreateSharedSurfaceMaterial(world, unlit);
-                }
+                const auto handle = getOrCreateSharedCookedMaterial(world, materialPath, mesh.tint, mesh.unlit);
                 gts::rendering::MaterialRuntimeAccess::synchronizeGpuState(materialRuntime(world), handle, &resources);
                 meshGpu.submeshMaterials.push_back(handle);
             }
             catch (const std::exception& error)
             {
-                if (mesh.unlitTint)
+                if (requiresMaterial)
                     throw;
                 std::cerr << "[assets] Could not resolve cooked submesh material; "
                           << "falling back to the entity material.\n"

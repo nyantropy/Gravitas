@@ -24,7 +24,7 @@ struct MaterialGpuState
     MaterialGpuHandle         gpuHandle;
     MaterialInstanceHandle    instance;
     uint64_t                  uploadedVersion = 0;
-    MaterialShaderFamily      shaderFamily    = MaterialShaderFamily::Unlit;
+    MaterialShaderFamily      shaderFamily    = MaterialShaderFamily::StandardSurface;
     MaterialTextureIds        textures{};
     texture_id_type           baseColorTextureID = 0;
     MaterialTextureCacheState textureCache{};

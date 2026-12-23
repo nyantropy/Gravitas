@@ -582,10 +582,10 @@ Include `StaticMeshComponent.h` and call `gts::rendering::preloadStaticMesh(ctx,
 from a controller to warm the static geometry cache without creating an entity
 or allocating an object slot. With `useMeshMaterials`, this also resolves cooked
 submesh materials for the current world and returns their handles in draw order.
-Set `StaticMeshComponent::unlitTint` with `useMeshMaterials` to render each
-submesh unlit, multiplying its base color by the tint and retaining its base
-color texture. Changing the tint refreshes the binding. The authored materials
-remain available to other instances.
+With `useMeshMaterials`, `StaticMeshComponent::tint` multiplies each submesh's
+base color. It defaults to white. Set `unlit = true` to skip lighting while
+retaining the base color texture. Changing either value refreshes the binding
+without modifying materials used by other variants.
 The vector is empty without a provider or mesh materials. Entity-level material overrides remain
 separate. The call uses the ordinary binding path and can block on first use.
 Spread requests across frames when preparing future views. Without a resource
@@ -1062,15 +1062,17 @@ views after mutations/creation that can move storage.
 | `destroyInstance`, `destroyDefinition` | Reject stale/built-in identities; live instance references prevent definition destruction |
 | `createSurfaceMaterial(world, descriptor)` | Unique mutable surface with the descriptor’s shader family |
 | `sharedSurfaceMaterialReference`, `getOrCreateSharedSurfaceMaterial` | Share identical authored material within one world; mutations affect all its users |
-| `getOrCreateSharedCookedMaterial` | Share a cooked `.gmat` path within one world |
+| `getOrCreateSharedCookedMaterial(world, path, tint, unlit)` | Share a cooked `.gmat` variant within one world. The optional tint defaults to white and unlit defaults to false. |
 | `frameState`, `lifetimeToken` | Owned read-only snapshot / weak lifetime observation, not ownership of the world |
 
-Set `SurfaceMaterialDescriptor::shaderFamily` to `MaterialShaderFamily::StandardSurface`
-for lit textured geometry. Dynamic meshes can supply normals and tangents via
-`sourceAttributes` or let Gravitas derive them from triangle winding and UVs. The default is `MaterialShaderFamily::Unlit`.
-The shader family participates in the shared material key. Cooked materials retain
-their asset-defined shading. The surface descriptor and helpers replace the
-former unlit-only descriptor and helpers.
+Surface descriptors, material definitions and `defaultMaterial()` use
+`MaterialShaderFamily::StandardSurface` by default. To bypass lighting, set
+`SurfaceMaterialDescriptor::shaderFamily` to `MaterialShaderFamily::Unlit`.
+Dynamic meshes can supply normals and tangents via `sourceAttributes` or let
+Gravitas derive them from triangle winding and UVs. For a cooked material
+path, `baseColor` multiplies the authored color. The asset retains its
+shading unless explicitly set to unlit. Tint and shader family participate
+in the shared material key.
 
 Surface materials default to back-face culling. Counterclockwise triangles
 face the viewer. A `QuadMeshComponent` faces local +Z, and mirrored transforms
@@ -2103,8 +2105,8 @@ asset folder containing `arch.glb` can use this `asset.json`.
 ```
 
 `sourceModel` accepts GLB, glTF or OBJ. `baseColorTexture` names an adjacent
-image for the default static material. Choose `materialMode` according to
-how the model should render.
+image for the default static material. The optional `materialMode` defaults
+to `cooked_mesh_materials`.
 
 - `cooked_mesh_materials` uses the authored materials. Use this for animated
   models and static model packages.
@@ -2141,8 +2143,12 @@ const Entity prop = asset.instantiate(world, placement);
 
 Keep the prepared value for repeated placements. It retains no frame context,
 world or entity. Construction resolves paths under `resources/assets` and
-requests model packages. An optional third argument supplies an RGBA tint for
-either unlit mode. `asset.preload(ctx)` warms static mesh bindings and shared
+requests model packages. The optional third argument is an RGBA tint for
+flat meshes or texture overrides. Set the fourth argument to true to request
+unlit rendering. On a model package this selects a single unlit override
+using the manifest's base color texture or a solid color. Lit model packages
+require white tint and retain their authored per-part materials.
+`asset.preload(ctx)` warms static mesh bindings and shared
 materials in `ctx.world` without spawning a prop.
 
 For a flat mesh using its own materials, `asset.sharedMeshMaterial(ctx, name)`
@@ -2201,13 +2207,13 @@ parent directory. Save validates a temporary file beside the destination
 before replacing it. File and validation errors throw. Load reads the
 description without creating entities or requesting models.
 
-Version 2 adds two optional fields on each part.
+Version 2 supports optional tint and attachments on each part.
 
-- `unlitTint` is an RGB array in the range 0 to 1. With
-  `unlit_mesh_materials` it tints each submesh. Otherwise it selects a
-  single unlit material, using the manifest's `baseColorTexture` when
-  available and a solid color otherwise. Omit it to use the manifest's materials.
-  `part.prepare(ctx, assetsRoot)` returns the configured `VisualAsset`.
+- Use `tint` for an RGB multiplier that preserves the manifest's shading.
+  Use `unlitTint` to request unlit rendering explicitly. Specify at most one
+  RGB array, with each channel in the range 0 to 1. In C++ the part stores
+  `tint` (white by default) and `unlit` (false by default).
+  `part.prepare(ctx, assetsRoot)` applies the same rules as `VisualAsset`.
 - `attachments` is an array of named children. Each entry has a nonblank
   `name` unique within the part, a `local` transform relative to that part
   and a `type`. A `pointLight` requires an RGB `color` and accepts the other
@@ -2438,7 +2444,8 @@ Select an authored part and open **Details**. Choose **Visual** to replace
 its asset while retaining the part name, local transform, tint override and
 named children. The replacement gets a new entity identity. Undo and redo
 also replace the entity. The original stays in place if preparation fails.
-Toggle **Unlit tint** or attach a point light or a complete particle effect. Enter an optional
+Edit **Color** to tint a mesh. Toggle **Unlit** to bypass scene lighting.
+To attach a point light or a complete particle effect, enter an optional
 attachment name before choosing from **Attach**. An empty field generates
 a unique name. New attachments start at the top center of the part's
 local bounds. Select a child in **Hierarchy** to move it, remove it or

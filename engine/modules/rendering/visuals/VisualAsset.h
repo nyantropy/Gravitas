@@ -27,7 +27,8 @@ namespace gts::rendering
         public:
         VisualAsset(const EcsControllerContext&  context,
                     const assets::AssetManifest& manifest,
-                    const glm::vec4&             tint = glm::vec4{1.0f});
+                    const glm::vec4&             tint  = glm::vec4{1.0f},
+                    bool                         unlit = false);
 
         void   preload(const EcsControllerContext& context) const;
         Entity instantiate(ECSWorld& world, const TransformComponent& transform) const;

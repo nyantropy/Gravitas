@@ -17,8 +17,11 @@ namespace gts::rendering
                                              MaterialDefinitionHandle     definition,
                                              const std::filesystem::path& baseDirectory = {});
 
-        static MaterialInstanceHandle
-        loadIntoRuntime(const std::filesystem::path& path, MaterialRuntime& runtime, std::string* error = nullptr);
+        static MaterialInstanceHandle loadIntoRuntime(const std::filesystem::path& path,
+                                                      MaterialRuntime&             runtime,
+                                                      const glm::vec4&             tint,
+                                                      bool                         unlit,
+                                                      std::string*                 error);
 
         static MaterialInstanceHandle
         createInstance(MaterialInstance instance, MaterialShaderFamily family, MaterialRuntime& runtime);

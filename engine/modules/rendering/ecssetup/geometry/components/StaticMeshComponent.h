@@ -1,6 +1,5 @@
 #pragma once
 
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -20,7 +19,9 @@ struct StaticMeshComponent
     // The default preserves legacy entity-level material overrides for direct mesh usage.
     bool useMeshMaterials = false;
     // With mesh materials, tint each submesh's own base color texture without lighting.
-    std::optional<glm::vec4> unlitTint;
+    // Set unlit for that effect. Tint alone preserves the authored lighting.
+    glm::vec4 tint{1.0f};
+    bool      unlit = false;
 
     bool operator==(const StaticMeshComponent&) const = default;
 };

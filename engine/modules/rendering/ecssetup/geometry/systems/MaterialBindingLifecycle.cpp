@@ -7,9 +7,7 @@ namespace gts::rendering
                                                    texture_id_type           atlasTexture)
     {
         MaterialInstance instance;
-        instance.definition              = runtime.defaultMaterial().valid()
-                                               ? runtime.getInstance(runtime.defaultMaterial())->definition
-                                               : MaterialDefinitionHandle{};
+        instance.definition              = runtime.surfaceDefinition(MaterialShaderFamily::Unlit);
         instance.baseColor               = text.tint;
         instance.baseColorTexture        = MaterialTextureBinding::resolved(atlasTexture);
         instance.vertexColorOnly         = false;
