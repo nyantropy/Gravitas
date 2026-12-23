@@ -4,6 +4,7 @@
 #include "CameraDescriptionComponent.h"
 #include "CameraGpuComponent.h"
 #include "RenderCameraSelectionComponent.h"
+#include "RenderingControllerContext.h"
 #include "TransformMatrixHelpers.h"
 #include "WorldTransformComponent.h"
 
@@ -14,9 +15,13 @@ void CameraGpuSystem::update(const EcsControllerContext& ctx)
     const auto preferred = ctx.world.hasAny<RenderCameraSelectionComponent>()
                                ? ctx.world.getSingleton<RenderCameraSelectionComponent>().preferredCamera
                                : INVALID_ENTITY;
+    const float viewportAspect = gts::rendering::controllerContext(ctx).sceneViewportAspectRatio;
     ctx.world.forEach<CameraDescriptionComponent, CameraGpuComponent>(
         [&](Entity e, CameraDescriptionComponent& desc, CameraGpuComponent& gpu)
         {
+            if (desc.matchViewportAspect)
+                desc.aspectRatio = viewportAspect;
+
             // custom camera systems own this entity — do not overwrite their matrices
             // Rendering now finalizes the preferred view late. Initialize newly bound cameras here.
             if (e == preferred && gpu.active)

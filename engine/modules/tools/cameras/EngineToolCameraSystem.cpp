@@ -86,7 +86,7 @@ namespace gts::tools
             {
                 EngineToolCameraStateComponent& cameraState = ctx.world.getSingleton<EngineToolCameraStateComponent>();
                 if (cameraState.active)
-                    deactivate(ctx.world, cameraState, activeAspect);
+                    deactivate(ctx.world, cameraState);
             }
             return;
         }
@@ -157,17 +157,13 @@ namespace gts::tools
         }
     }
 
-    void EngineToolCameraSystem::deactivate(ECSWorld& world, EngineToolCameraStateComponent& state, float aspectRatio)
+    void EngineToolCameraSystem::deactivate(ECSWorld& world, EngineToolCameraStateComponent& state)
     {
         if (world.hasComponent<CameraDescriptionComponent>(state.toolCameraEntity))
             world.getComponent<CameraDescriptionComponent>(state.toolCameraEntity).active = false;
 
         if (world.hasComponent<CameraDescriptionComponent>(state.previousActiveCamera))
-        {
-            auto& camera       = world.getComponent<CameraDescriptionComponent>(state.previousActiveCamera);
-            camera.active      = true;
-            camera.aspectRatio = aspectRatio;
-        }
+            world.getComponent<CameraDescriptionComponent>(state.previousActiveCamera).active = true;
         gts::rendering::finalizeCameraView(world, INVALID_ENTITY);
         state.active               = false;
         state.previousActiveCamera = INVALID_ENTITY;

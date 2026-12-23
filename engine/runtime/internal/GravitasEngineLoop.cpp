@@ -18,6 +18,7 @@
 #include "PhysicsControllerContext.h"
 #include "RenderingControllerContext.h"
 #include "RenderingRuntime.h"
+#include "RenderViewport.h"
 #include "SceneExecutionPolicy.h"
 #include "ScenePhysics.h"
 #include "Timer.h"
@@ -27,7 +28,7 @@
 void GravitasEngine::Impl::refreshWindowMetrics()
 {
     platform.graphics().getViewportSize(windowPixelWidth, windowPixelHeight);
-    windowAspectRatio = platform.graphics().getAspectRatio();
+    windowAspectRatio = RenderViewportRect::full(windowPixelWidth, windowPixelHeight).aspect();
 }
 
 EcsControllerContext GravitasEngine::Impl::buildControllerContext(ECSWorld& world)

@@ -151,36 +151,10 @@ void SceneOutputStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint32_
     VkRect2D                   targetRect{};
     if (bloomPrefilter)
         targetRect = {{0, 0}, outputExtent};
-    else if (viewportFrame.constrained)
-    {
-        const auto rect = viewportFrame.outputViewport.clampedTo(static_cast<int>(outputExtent.width),
-                                                                 static_cast<int>(outputExtent.height));
-        targetRect      = {{rect.x, rect.y}, {static_cast<uint32_t>(rect.width), static_cast<uint32_t>(rect.height)}};
-    }
     else
     {
-        const uint32_t outputWidth  = std::max(1u, outputExtent.width);
-        const uint32_t outputHeight = std::max(1u, outputExtent.height);
-        const float    sourceAspect = static_cast<float>(std::max(1u, sourceExtent.width)) /
-                                      static_cast<float>(std::max(1u, sourceExtent.height));
-        const float    outputAspect = static_cast<float>(outputWidth) / static_cast<float>(outputHeight);
-
-        uint32_t targetWidth  = outputWidth;
-        uint32_t targetHeight = outputHeight;
-        if (outputAspect > sourceAspect)
-        {
-            targetWidth =
-                std::max(1u, static_cast<uint32_t>(std::round(static_cast<float>(outputHeight) * sourceAspect)));
-        }
-        else if (outputAspect < sourceAspect)
-        {
-            targetHeight =
-                std::max(1u, static_cast<uint32_t>(std::round(static_cast<float>(outputWidth) / sourceAspect)));
-        }
-
-        targetRect = VkRect2D{{static_cast<int32_t>((outputWidth - targetWidth) / 2u),
-                               static_cast<int32_t>((outputHeight - targetHeight) / 2u)},
-                              {targetWidth, targetHeight}};
+        const auto& rect = viewportFrame.outputViewport;
+        targetRect = {{rect.x, rect.y}, {static_cast<uint32_t>(rect.width), static_cast<uint32_t>(rect.height)}};
     }
 
     VkViewport viewport{};

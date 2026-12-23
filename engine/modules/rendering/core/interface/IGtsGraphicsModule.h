@@ -50,7 +50,9 @@ class IGtsGraphicsModule
     virtual glm::dvec2                       pollWindowEvents(bool relativeMouse)                                = 0;
     virtual void                             shutdown()                                                          = 0;
     virtual bool                             isWindowOpen() const                                                = 0;
-    virtual float                            getAspectRatio() const                                              = 0;
+
+    virtual RenderViewportRect sceneOutputViewport(RenderViewportRect viewport, int width, int height) const = 0;
+
     virtual void                             getViewportSize(int& width, int& height) const                      = 0;
     virtual GraphicsSettings                 getRequestedGraphicsSettings() const                                = 0;
     virtual GraphicsRuntimeState             getGraphicsRuntimeState() const                                     = 0;

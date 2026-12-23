@@ -52,7 +52,8 @@ namespace gts::rendering
                                                      int                   windowPixelWidth,
                                                      int                   windowPixelHeight) const
     {
-        const RenderViewportRect viewport = resolveSceneViewport(ctx.world, windowPixelWidth, windowPixelHeight);
+        const auto requested = resolveSceneViewport(ctx.world, windowPixelWidth, windowPixelHeight);
+        const auto viewport = graphics.sceneOutputViewport(requested, windowPixelWidth, windowPixelHeight);
 
         auto& rendering                    = controllerContext(ctx);
         rendering.sceneViewportPixelX      = static_cast<float>(viewport.x);

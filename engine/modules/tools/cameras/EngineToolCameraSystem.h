@@ -41,7 +41,7 @@ namespace gts::tools
 
         void activate(ECSWorld& world, EngineToolCameraStateComponent& state);
 
-        void deactivate(ECSWorld& world, EngineToolCameraStateComponent& state, float aspectRatio);
+        void deactivate(ECSWorld& world, EngineToolCameraStateComponent& state);
 
         void updateActiveToolCamera(const EcsControllerContext&     ctx,
                                     EngineToolCameraStateComponent& state,

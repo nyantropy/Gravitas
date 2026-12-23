@@ -338,8 +338,15 @@ WindowSettings GLFWOutputWindow::getRuntimeSettings() const
 void GLFWOutputWindow::framebufferResizeCallbackStatic(GLFWwindow* window, int width, int height)
 {
     auto* const app = static_cast<GLFWOutputWindow*>(glfwGetWindowUserPointer(window));
-    if (app)
-        app->eventBus.emit(GtsWindowResizeEvent{width, height});
+    if (!app)
+        return;
+
+    app->eventBus.emit(GtsWindowResizeEvent{width, height});
+
+    // A display scale change can move a stationary cursor in framebuffer pixels.
+    double x, y;
+    glfwGetCursorPos(window, &x, &y);
+    app->publishCursorPosition(x, y);
 }
 
 void GLFWOutputWindow::onKeyPressedCallbackStatic(GLFWwindow* window, int key, int scancode, int action, int mods)
@@ -365,25 +372,23 @@ void GLFWOutputWindow::onMouseButtonCallbackStatic(GLFWwindow* window, int butto
 void GLFWOutputWindow::onCursorPositionCallbackStatic(GLFWwindow* window, double xpos, double ypos)
 {
     auto* const app = static_cast<GLFWOutputWindow*>(glfwGetWindowUserPointer(window));
-    if (!app)
+    if (app)
+        app->publishCursorPosition(xpos, ypos);
+}
+
+void GLFWOutputWindow::publishCursorPosition(double x, double y)
+{
+    auto* const native = window.get();
+    if (glfwGetInputMode(native, GLFW_CURSOR) == GLFW_CURSOR_DISABLED)
         return;
 
-    if (glfwGetInputMode(window, GLFW_CURSOR) == GLFW_CURSOR_DISABLED)
+    int windowWidth, windowHeight, framebufferWidth, framebufferHeight;
+    glfwGetWindowSize(native, &windowWidth, &windowHeight);
+    glfwGetFramebufferSize(native, &framebufferWidth, &framebufferHeight);
+    if (windowWidth <= 0 || windowHeight <= 0 || framebufferWidth <= 0 || framebufferHeight <= 0)
         return;
 
-    int windowWidth       = 1;
-    int windowHeight      = 1;
-    int framebufferWidth  = 1;
-    int framebufferHeight = 1;
-    glfwGetWindowSize(window, &windowWidth, &windowHeight);
-    glfwGetFramebufferSize(window, &framebufferWidth, &framebufferHeight);
-
-    const double scaleX =
-        windowWidth > 0 ? static_cast<double>(framebufferWidth) / static_cast<double>(windowWidth) : 1.0;
-    const double scaleY =
-        windowHeight > 0 ? static_cast<double>(framebufferHeight) / static_cast<double>(windowHeight) : 1.0;
-
-    app->eventBus.emit(GtsCursorPositionEvent{xpos * scaleX, ypos * scaleY});
+    eventBus.emit(GtsCursorPositionEvent{x * framebufferWidth / windowWidth, y * framebufferHeight / windowHeight});
 }
 
 void GLFWOutputWindow::onScrollCallbackStatic(GLFWwindow* window, double xoffset, double yoffset)

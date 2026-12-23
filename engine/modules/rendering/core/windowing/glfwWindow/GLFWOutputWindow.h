@@ -55,5 +55,7 @@ class GLFWOutputWindow : public OutputWindow
 
     static void onCursorPositionCallbackStatic(GLFWwindow* window, double xpos, double ypos);
 
+    void publishCursorPosition(double x, double y);
+
     static void onScrollCallbackStatic(GLFWwindow* window, double xoffset, double yoffset);
 };

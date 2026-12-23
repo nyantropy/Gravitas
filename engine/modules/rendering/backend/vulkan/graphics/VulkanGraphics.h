@@ -76,7 +76,7 @@ class VulkanGraphics : public IGtsGraphicsModule
 
     bool isWindowOpen() const override;
 
-    float getAspectRatio() const override;
+    RenderViewportRect sceneOutputViewport(RenderViewportRect viewport, int width, int height) const override;
 
     void getViewportSize(int& width, int& height) const override;
 

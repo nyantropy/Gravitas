@@ -7,7 +7,6 @@
 #include "VulkanContext.h"
 #include <algorithm>
 #include <chrono>
-#include <cmath>
 #include <exception>
 #include <iostream>
 #include <memory>
@@ -40,22 +39,6 @@
 float ForwardRenderer::elapsedMs(std::chrono::steady_clock::time_point start, std::chrono::steady_clock::time_point end)
 {
     return std::chrono::duration<float, std::milli>(end - start).count();
-}
-
-RenderViewportRect
-ForwardRenderer::scaleViewportRect(const RenderViewportRect& viewport, VkExtent2D sourceExtent, VkExtent2D targetExtent)
-{
-    const float sourceWidth  = static_cast<float>(std::max(1u, sourceExtent.width));
-    const float sourceHeight = static_cast<float>(std::max(1u, sourceExtent.height));
-    const float targetWidth  = static_cast<float>(std::max(1u, targetExtent.width));
-    const float targetHeight = static_cast<float>(std::max(1u, targetExtent.height));
-
-    RenderViewportRect scaled{
-        static_cast<int>(std::round(static_cast<float>(viewport.x) * targetWidth / sourceWidth)),
-        static_cast<int>(std::round(static_cast<float>(viewport.y) * targetHeight / sourceHeight)),
-        static_cast<int>(std::round(static_cast<float>(viewport.width) * targetWidth / sourceWidth)),
-        static_cast<int>(std::round(static_cast<float>(viewport.height) * targetHeight / sourceHeight))};
-    return scaled.clampedTo(static_cast<int>(targetExtent.width), static_cast<int>(targetExtent.height));
 }
 
 bool ForwardRenderer::tryConsumeScreenshotRequest(float dt)
@@ -119,7 +102,7 @@ void ForwardRenderer::renderFrame(float                                   dt,
                                   const std::vector<ObjectUploadCommand>& objectUploads,
                                   const std::vector<CameraUploadCommand>& cameraUploads,
                                   const ParticleFrameData&                particleData,
-                                  const RenderViewportRect&               sceneViewport,
+                                  const RenderViewportFrame&              viewports,
                                   const UiCommandBuffer&                  uiBuffer,
                                   const EditorPreviewRenderData&          editorPreview,
                                   const GtsFrameStats&                    stats,
@@ -241,36 +224,12 @@ void ForwardRenderer::renderFrame(float                                   dt,
         if (timestampManager)
             timestampManager->beginFrame(frame.commandBuffer, currentFrame);
 
-        const VkExtent2D         outputExtent = frameOutputTarget->getExtent();
-        const RenderViewportRect fullOutput =
-            RenderViewportRect::full(static_cast<int>(outputExtent.width), static_cast<int>(outputExtent.height));
-        const RenderViewportRect outputViewport =
-            sceneViewport.valid()
-                ? sceneViewport.clampedTo(static_cast<int>(outputExtent.width), static_cast<int>(outputExtent.height))
-                : fullOutput;
-
-        RenderViewportFrame viewportFrame;
-        viewportFrame.outputViewport = outputViewport;
-        viewportFrame.constrained =
-            !(outputViewport.x == fullOutput.x && outputViewport.y == fullOutput.y &&
-              outputViewport.width == fullOutput.width && outputViewport.height == fullOutput.height);
-
-        if (useInternalScaling())
-        {
-            viewportFrame.sceneRenderViewport = scaleViewportRect(outputViewport, outputExtent, sceneRenderExtent);
-        }
-        else
-        {
-            viewportFrame.sceneRenderViewport = outputViewport.clampedTo(static_cast<int>(sceneRenderExtent.width),
-                                                                         static_cast<int>(sceneRenderExtent.height));
-        }
-
         frameGraph.provideData(cameraUploads);
         frameGraph.provideData(renderList);
         frameGraph.provideData(materialFrameData);
         frameGraph.provideData(modelData);
         frameGraph.provideData(particleData);
-        frameGraph.provideData(viewportFrame);
+        frameGraph.provideData(viewports);
         frameGraph.provideData(uiBuffer);
         frameGraph.provideData(editorPreview);
         frameGraph.provideData(frameStats);

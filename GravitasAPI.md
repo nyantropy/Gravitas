@@ -195,7 +195,6 @@ public:
 #include "ExampleScene.h"
 #include "CameraDescriptionComponent.h"
 #include "RendererSceneFeature.h"
-#include "RenderingControllerContext.h"
 #include "SceneExecutionPolicy.h"
 #include "TransformComponent.h"
 
@@ -209,9 +208,7 @@ void ExampleScene::onLoad(EcsControllerContext& ctx, const GtsSceneTransitionDat
     CameraDescriptionComponent camera;
     camera.active = true;
     camera.target = {0.0f, 0.0f, 0.0f};
-    const auto& view = gts::rendering::controllerContext(ctx);
-    camera.aspectRatio = view.sceneViewportAspectRatio > 0.0f
-        ? view.sceneViewportAspectRatio : view.windowAspectRatio;
+    camera.matchViewportAspect = true;
     ecsWorld.addComponent(cameraEntity, pose);
     ecsWorld.addComponent(cameraEntity, camera);
 }
@@ -587,8 +584,10 @@ Use the observed active-camera view for UI projection, not as a mutable camera.
 Tools author the camera pose and lens. Rendering finalizes late changes after
 ordinary controllers and publishes the active view before gizmos and picking.
 The renderer takes the eye position and matrices from the same pose. Observe
-takeover on a completed frame. Keep camera aspect synchronized with the actual
-scene viewport/window as the surface changes. The runtime reads the current
+takeover on a completed frame. With `CameraDescriptionComponent::matchViewportAspect`
+enabled, the camera system keeps `aspectRatio` synchronized with the displayed
+scene viewport before calculating the projection. The default is `false` for
+cameras with an application-authored aspect ratio. The runtime reads the current
 window size before preparing the viewport for every scene load, including
 the initial `onLoad` before the frame loop starts.
 
@@ -844,6 +843,15 @@ returns whether the point is inside its inclusive edges. Viewport clamps retain
 at least a one-pixel area. Use these values with the scene/window metrics supplied
 by `RenderingControllerContext`.
 
+`windowPixelWidth`, `windowPixelHeight` and `windowAspectRatio` describe the
+current framebuffer. `sceneViewportPixelX`, `sceneViewportPixelY`,
+`sceneViewportPixelWidth`, `sceneViewportPixelHeight` and `sceneViewportAspectRatio`
+describe the displayed scene in those same pixels. A fixed render resolution
+fits the scene into the window with centered bars when the aspect ratios differ.
+An explicit smaller viewport such as the World pane fills its assigned rectangle.
+`ScaleOutput` changes the scene's sampling resolution and keeps the full output
+area even when rounding the internal dimensions.
+
 Backend factories, broad resource allocation, native windows, shader paths, preview
 packets and CPU lighting math are engine-private. Their include directories are
 PRIVATE dependencies of the engine consumers; applications author descriptors and
@@ -997,7 +1005,9 @@ are compiled, with font acquisition retaining its original initialization order.
 GLFW owns its native window through an exclusive pointer with a destroy/terminate
 deleter; successful window creation is also cleaned up if later constructor work
 throws. Its event bus is borrowed and must outlive the window. Key mapping is built
-after GLFW initialization; cursor events retain framebuffer scaling. Monitor-name
+after GLFW initialization. Absolute pointer events use the current ratio of
+framebuffer to window dimensions on each axis. A framebuffer resize refreshes
+the cursor position even without a pointer motion event. Monitor-name
 matching precedes a clamped monitor index, with primary-monitor fallback when no
 monitor list is available. Windowed placement retains work-area/frame constraints;
 borderless uses monitor dimensions and exclusive fullscreen uses requested sizes.
@@ -1372,6 +1382,11 @@ Use `setSelected(context, selected)` to report selection independently
 of appearance, including on buttons styled through `UiTheme`.
 
 UI rectangles and pointer positions use normalized surface coordinates.
+The window UI is composed at output resolution after the 3D scene. Desktop
+scaling is reflected in the framebuffer size and in the conversion from window
+coordinates to framebuffer pixels. Normalized layouts need no additional DPI
+multiplier. Pixel lengths refer to framebuffer pixels, independent of the
+internal 3D resolution.
 Use `UiLayoutUnit::Pixels` in preferred, minimum and maximum lengths for
 fixed pixel dimensions. Horizontal and vertical lengths use the respective
 pixel dimensions of the surface, including surfaces covering only part of

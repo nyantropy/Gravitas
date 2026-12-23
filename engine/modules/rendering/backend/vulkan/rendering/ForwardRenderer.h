@@ -95,9 +95,6 @@ class ForwardRenderer
 
     bool useInternalScaling() const;
 
-    static RenderViewportRect
-    scaleViewportRect(const RenderViewportRect& viewport, VkExtent2D sourceExtent, VkExtent2D targetExtent);
-
     void uploadObjectData(std::span<const ObjectUploadCommand> uploads);
     void clearFrameGraph();
     void buildFrameGraph();
@@ -145,7 +142,7 @@ class ForwardRenderer
                      const std::vector<ObjectUploadCommand>& objectUploads,
                      const std::vector<CameraUploadCommand>& cameraUploads,
                      const ParticleFrameData&                particleData,
-                     const RenderViewportRect&               sceneViewport,
+                     const RenderViewportFrame&              viewports,
                      const UiCommandBuffer&                  uiBuffer,
                      const EditorPreviewRenderData&          editorPreview,
                      const GtsFrameStats&                    stats,

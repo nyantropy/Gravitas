@@ -31,6 +31,7 @@
 #include "IGtsGraphicsModule.h"
 
 #include <algorithm>
+#include <cmath>
 #include <iostream>
 #include <memory>
 #include <stdexcept>
@@ -158,13 +159,33 @@ void VulkanGraphics::renderFrame(float                                   dt,
     if (swapchainRecreatePending && !recreateSwapchainResourcesIfPossible())
         return;
 
+    const auto          output   = vContext->getFrameOutputExtent();
+    const auto          width    = static_cast<int>(output.width);
+    const auto          height   = static_cast<int>(output.height);
+    const auto          viewport = sceneViewport.clampedTo(width, height);
+    const auto          scene    = renderer->getSceneRenderExtent();
+    RenderViewportFrame viewports;
+    viewports.outputViewport      = sceneOutputViewport(viewport, width, height);
+    viewports.constrained         = viewport.width != width || viewport.height != height;
+    viewports.sceneRenderViewport = RenderViewportRect::full(scene.width, scene.height);
+    if (viewports.constrained)
+    {
+        const double             scaleX = static_cast<double>(scene.width) / width;
+        const double             scaleY = static_cast<double>(scene.height) / height;
+        const RenderViewportRect scaled{static_cast<int>(std::round(viewport.x * scaleX)),
+                                        static_cast<int>(std::round(viewport.y * scaleY)),
+                                        static_cast<int>(std::round(viewport.width * scaleX)),
+                                        static_cast<int>(std::round(viewport.height * scaleY))};
+        viewports.sceneRenderViewport = scaled.clampedTo(scene.width, scene.height);
+    }
+
     renderer->renderFrame(dt,
                           renderList,
                           materialFrameData,
                           objectUploads,
                           cameraUploads,
                           particleData,
-                          sceneViewport,
+                          viewports,
                           uiBuffer,
                           editorPreview,
                           stats,
@@ -244,10 +265,26 @@ bool VulkanGraphics::isWindowOpen() const
     return !windowManager->getOutputWindow()->shouldClose();
 }
 
-float VulkanGraphics::getAspectRatio() const
+RenderViewportRect VulkanGraphics::sceneOutputViewport(RenderViewportRect viewport, int width, int height) const
 {
-    const auto extent = renderer->getSceneRenderExtent();
-    return static_cast<float>(extent.width) / static_cast<float>(extent.height);
+    const auto& resolution = requested.rendering.resolution;
+    if (resolution.mode != RenderResolutionMode::Fixed || viewport.width != width || viewport.height != height)
+        return viewport;
+
+    // A fixed image is fitted to the window. An explicit editor viewport always fills its pane.
+    const auto   extent = resolution.fixedExtent;
+    const double aspect = static_cast<double>(extent.width) / extent.height;
+    if (width > height * aspect)
+    {
+        viewport.width = std::max(1, static_cast<int>(std::round(height * aspect)));
+        viewport.x     = (width - viewport.width) / 2;
+    }
+    else
+    {
+        viewport.height = std::max(1, static_cast<int>(std::round(width / aspect)));
+        viewport.y      = (height - viewport.height) / 2;
+    }
+    return viewport;
 }
 
 void VulkanGraphics::getViewportSize(int& width, int& height) const
