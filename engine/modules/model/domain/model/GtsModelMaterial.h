@@ -6,6 +6,7 @@
 #include <string>
 
 #include "GlmConfig.h"
+#include "TextureSampler.h"
 
 enum class GtsModelAlphaMode
 {
@@ -28,6 +29,7 @@ struct GtsModelImageBinding
 
     uint32_t imageIndex  = InvalidImageIndex;
     uint32_t texCoordSet = 0;
+    gts::rendering::TextureSamplerDesc sampler{};
 };
 
 struct GtsModelScalarImageBinding

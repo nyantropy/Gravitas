@@ -3,6 +3,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <tuple>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -11,6 +12,7 @@
 #include "MaterialTypes.h"
 #include "ResourceTypes.h"
 #include "TextureColorSpace.h"
+#include "TextureSampler.h"
 #include "VulkanTextureUpload.h"
 
 class VulkanBackendContext;
@@ -30,7 +32,9 @@ class TextureManager
     std::unordered_map<texture_id_type, std::unique_ptr<TextureResource>> idToTexture;
     std::unordered_map<std::string, std::vector<VkDescriptorSet>>         materialTextureSets;
     std::unordered_set<std::string>                                       sourceFallbackWarnings;
-    std::map<std::pair<std::shared_ptr<const GtsDecodedImage>, TextureColorSpace>, texture_id_type> memoryTextures;
+    using MemoryTextureKey =
+        std::tuple<std::shared_ptr<const GtsDecodedImage>, TextureColorSpace, bool, gts::rendering::TextureSamplerDesc>;
+    std::map<MemoryTextureKey, texture_id_type> memoryTextures;
     texture_id_type nextID = 1; // 0 = invalid
 
     public:
@@ -49,7 +53,9 @@ class TextureManager
                                 bool               clampToEdge   = false,
                                 TextureColorSpace  colorSpace    = TextureColorSpace::SRgb);
 
-    texture_id_type loadMemoryTexture(std::shared_ptr<const GtsDecodedImage> image, TextureColorSpace colorSpace);
+    texture_id_type loadMemoryTexture(std::shared_ptr<const GtsDecodedImage>    image,
+                                      MaterialTextureRole                       role,
+                                      const gts::rendering::TextureSamplerDesc& sampler);
 
     // Rebinding a key preserves its ID. The caller must finish GPU use of the previous image first.
     texture_id_type registerSampledImage(const std::string& key,

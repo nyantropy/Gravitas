@@ -10,6 +10,7 @@
 #include "GlmConfig.h"
 #include "AssetMaterialTypes.h"
 #include "TextureColorSpace.h"
+#include "TextureSampler.h"
 #include "GtsStaticVertex.h"
 #include "GtsGeometryMetadata.h"
 
@@ -66,24 +67,6 @@ namespace gts::rendering
         BC7_SRgb     = 106
     };
 
-    enum class TextureFilter : uint16_t
-    {
-        Nearest = 1,
-        Linear  = 2
-    };
-
-    enum class TextureMipmapMode : uint16_t
-    {
-        Nearest = 1,
-        Linear  = 2
-    };
-
-    enum class TextureAddressMode : uint16_t
-    {
-        Repeat      = 1,
-        ClampToEdge = 2
-    };
-
     enum class TextureCookRole : uint16_t
     {
         BaseColor         = 1,
@@ -106,17 +89,6 @@ namespace gts::rendering
         std::vector<uint8_t> bytes;
     };
 
-    struct TextureSamplerDesc
-    {
-        TextureFilter      minFilter     = TextureFilter::Linear;
-        TextureFilter      magFilter     = TextureFilter::Linear;
-        TextureMipmapMode  mipmapMode    = TextureMipmapMode::Linear;
-        TextureAddressMode addressU      = TextureAddressMode::Repeat;
-        TextureAddressMode addressV      = TextureAddressMode::Repeat;
-        TextureAddressMode addressW      = TextureAddressMode::Repeat;
-        float              maxAnisotropy = 1.0f;
-    };
-
     struct TextureAssetData
     {
         AssetId                     id = InvalidAssetId;
@@ -129,6 +101,8 @@ namespace gts::rendering
         TextureSamplerDesc          defaultSampler;
         std::vector<TextureMipData> mips;
         std::vector<AssetReference> dependencies;
+
+        void setRgba8Pixels(std::vector<uint8_t> basePixels, bool generateMipmaps, bool normalMap);
     };
 
     struct AssetBounds

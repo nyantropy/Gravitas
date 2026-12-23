@@ -123,10 +123,11 @@ texture_id_type RenderResourceManager::requestTexture(const std::string& path, T
     return textureManager->loadTexture(path, false, false, colorSpace);
 }
 
-texture_id_type RenderResourceManager::requestMemoryTexture(std::shared_ptr<const GtsDecodedImage> image,
-                                                            TextureColorSpace                      colorSpace)
+texture_id_type RenderResourceManager::requestMemoryTexture(std::shared_ptr<const GtsDecodedImage>    image,
+                                                            MaterialTextureRole                       role,
+                                                            const gts::rendering::TextureSamplerDesc& sampler)
 {
-    return textureManager->loadMemoryTexture(std::move(image), colorSpace);
+    return textureManager->loadMemoryTexture(std::move(image), role, sampler);
 }
 
 texture_id_type RenderResourceManager::requestMaterialFallbackTexture(MaterialTextureRole role)

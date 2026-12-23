@@ -16,7 +16,9 @@ ProceduralMeshUploadMetrics IResourceProvider::takeProceduralMeshUploadMetrics()
     return {};
 }
 
-texture_id_type IResourceProvider::requestMemoryTexture(std::shared_ptr<const GtsDecodedImage>, TextureColorSpace)
+texture_id_type IResourceProvider::requestMemoryTexture(std::shared_ptr<const GtsDecodedImage>,
+                                                        MaterialTextureRole,
+                                                        const gts::rendering::TextureSamplerDesc&)
 {
     return 0; // Explicitly unsupported by providers without memory texture realization.
 }

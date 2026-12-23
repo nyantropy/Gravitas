@@ -940,8 +940,9 @@ Later draws on that queue can sample the image without waiting on the CPU.
 The next upload waits for the transfer fence before reusing staging memory.
 Frame processing releases idle staging memory once the last transfer completes.
 File reads and decoding remain synchronous. Equivalent relative and absolute
-paths resolve to one file identity after cooked asset selection. Sampler
-and color-space rules and grayscale pixel-font alpha conversion still apply. Direct texture uploads
+paths resolve to one file identity after cooked asset selection. In-memory
+textures share a GPU resource when the decoded image, color space, normal-map
+treatment and sampler match. Direct texture uploads
 reject invalid dimensions, mip counts and tightly packed RGBA8 payloads. Staging,
 camera/object buffer setup and sampled-image construction clean up completed
 allocations when later creation or mapping fails. Map, flush and synchronization
@@ -2266,6 +2267,20 @@ Gravitas samples images from the top left. The glTF importer preserves UVs
 and tangent handedness as authored. The OBJ importer converts bottom-left
 texture coordinates on import.
 
+Each `GtsModelImageBinding::sampler` describes how that binding samples its
+image. glTF supports nearest and linear magnification, all six minification
+modes, and independent repeat, mirrored repeat or clamp-to-edge on U and V.
+Omitted fields use linear filtering, linear mip interpolation and repeat.
+An explicit non-mipmapped minification filter uses only the base level.
+Invalid sampler references and enum values fail import. Metallic and
+roughness channels packed together must use the same sampler.
+
+Static v1 cooking reuses a `.gtex` for matching image, role and sampler.
+Different samplers produce separate texture files using the existing
+`defaultSampler` field. Animated v2 bundles store the sampler on each
+binding and share the embedded image. Bundles without the sampler flag
+use the defaults. Recook older assets to pick up authored sampling.
+
 `GtsModelCooker` selects an encoding from the validated bundle,
 then prepares and encodes the complete package before publication. A static mesh
 with one identity root may omit `.gmodel`. Transformed or hierarchical models keep
@@ -2275,8 +2290,11 @@ successful read. Cooking failure clears the result's output entries while
 retaining owned diagnostics.
 
 `gravitas_asset_contracts` supplies the shared CPU vertex/geometry values,
-`MaterialInstanceHandle` and `MeshGeometryProcessor.h` operations. Link the target
-for their compiled implementations. `prepareMeshGeometry` fills missing normals
+`MaterialInstanceHandle`, `TextureSampler.h` and `MeshGeometryProcessor.h`.
+Link the target for their compiled implementations.
+`gts::rendering::TextureSamplerDesc::valid()` checks the filter, mip and address
+modes and requires finite maximum anisotropy of at least one.
+`prepareMeshGeometry` fills missing normals
 and UV-based tangents in the supplied vertices and returns attribute/count metadata;
 its normalization and accumulation helpers are private.
 
@@ -2288,8 +2306,12 @@ Use `MeshAssetSerializer`, `MaterialAssetSerializer` and `TextureAssetSerializer
 directly for `serialize`/`deserialize` and `readFile`/`writeFile`; the former loader
 forwarding headers are removed. Reads return false with an optional error string
 and replace the destination asset only on success. Texture serialization currently
-supports RGBA8 linear/sRGB payloads with matching color space. Byte encoding,
-dependency-table helpers and cooking caches are private engine support, excluded
+supports RGBA8 linear/sRGB payloads with matching color space.
+`TextureAssetData::setRgba8Pixels` replaces the mip chain using the assigned
+dimensions and sampler. Pass tightly packed RGBA8 bytes, whether to generate
+mipmaps, and whether to renormalize normals. Invalid dimensions or byte counts
+throw `std::invalid_argument`. Cooking and memory uploads use this same operation.
+Byte encoding, dependency-table helpers and cooking caches are private engine support, excluded
 from application include paths.
 
 Offline CPU callers can link `gravitas_asset_cooking` for `TextureCooker.h` and

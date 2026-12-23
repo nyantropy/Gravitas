@@ -9,6 +9,7 @@
 #include "GtsRealizedModel.h"
 #include "GtsModelDiagnostic.h"
 #include "MaterialRuntime.h"
+#include "TextureSampler.h"
 #include "GtsRealizedModelMaterials.h"
 
 struct GtsDecodedImage;
@@ -49,10 +50,11 @@ class GtsModelMaterialRealization
     std::map<std::filesystem::path, Image>                                externalImages;
 
     std::map<GtsModelHandle, PackedImages, std::owner_less<GtsModelHandle>> packedImages;
-    std::map<std::pair<Image, TextureColorSpace>, texture_id_type>          textures;
 
     std::shared_ptr<const GtsDecodedImage> loadImage(const GtsModelHandle& model, uint32_t index);
-    MaterialTextureBinding realizeTexture(std::shared_ptr<const GtsDecodedImage> image, TextureColorSpace space);
+    MaterialTextureBinding                 realizeTexture(std::shared_ptr<const GtsDecodedImage>    image,
+                                                          MaterialTextureRole                       role,
+                                                          const gts::rendering::TextureSamplerDesc& sampler);
 };
 
 // ECS owns the service; MaterialRuntime lifetime tokens invalidate associations on reset/destruction.

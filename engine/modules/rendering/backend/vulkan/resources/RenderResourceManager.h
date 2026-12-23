@@ -79,8 +79,9 @@ class RenderResourceManager : public IResourceProvider
 
     texture_id_type requestTexture(const std::string& path, TextureColorSpace colorSpace) override;
 
-    texture_id_type requestMemoryTexture(std::shared_ptr<const GtsDecodedImage> image,
-                                         TextureColorSpace                      colorSpace) override;
+    texture_id_type requestMemoryTexture(std::shared_ptr<const GtsDecodedImage>    image,
+                                         MaterialTextureRole                       role,
+                                         const gts::rendering::TextureSamplerDesc& sampler) override;
 
     texture_id_type requestMaterialFallbackTexture(MaterialTextureRole role) override;
 

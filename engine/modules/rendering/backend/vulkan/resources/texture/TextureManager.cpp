@@ -110,29 +110,26 @@ TextureManager::loadTexture(const std::string& path, bool nearestFilter, bool cl
     return registerTexture(std::move(resource));
 }
 
-texture_id_type TextureManager::loadMemoryTexture(std::shared_ptr<const GtsDecodedImage> image,
-                                                  TextureColorSpace                      colorSpace)
+texture_id_type TextureManager::loadMemoryTexture(std::shared_ptr<const GtsDecodedImage>    image,
+                                                  MaterialTextureRole                       role,
+                                                  const gts::rendering::TextureSamplerDesc& sampler)
 {
-    if (!image || !image->width || !image->height ||
-        uint64_t(image->width) * image->height * 4 != image->rgba8Pixels.size() ||
-        image->rgba8Pixels.size() > std::numeric_limits<uint32_t>::max())
-        throw std::runtime_error("Invalid memory texture image");
-    const auto key = std::make_pair(image, colorSpace);
+    if (!image || !sampler.valid())
+        throw std::runtime_error("Invalid memory texture image or sampler");
+    const auto             colorSpace = textureColorSpaceForRole(role);
+    const bool             normalMap  = role == MaterialTextureRole::Normal;
+    const MemoryTextureKey key{image, colorSpace, normalMap, sampler};
     if (auto it = memoryTextures.find(key); it != memoryTextures.end())
         return it->second;
     // Reuse the existing CPU texture upload description, without serialization or temporary files.
     gts::rendering::TextureAssetData asset;
     asset.width      = image->width;
     asset.height     = image->height;
-    asset.mipCount   = 1;
+    asset.defaultSampler = sampler;
     asset.colorSpace = colorSpace;
     asset.format     = colorSpace == TextureColorSpace::SRgb ? gts::rendering::TextureAssetFormat::RGBA8_SRgb
                                                              : gts::rendering::TextureAssetFormat::RGBA8_UNorm;
-    asset.mips.push_back({image->width,
-                          image->height,
-                          image->width * 4,
-                          static_cast<uint32_t>(image->rgba8Pixels.size()),
-                          image->rgba8Pixels});
+    asset.setRgba8Pixels(image->rgba8Pixels, true, normalMap);
     auto resource        = std::make_unique<TextureResource>();
     resource->texture    = std::make_unique<VulkanTexture>(backendContext, upload, asset);
     resource->colorSpace = colorSpace;

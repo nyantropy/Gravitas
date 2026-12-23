@@ -171,6 +171,11 @@ namespace
         visitMaterialImages(material,
                             [&](const GtsModelImageBinding& binding, const char* field)
                             {
+                                if (!binding.sampler.valid())
+                                    addError(result,
+                                             "MODEL_SAMPLER_INVALID",
+                                             "Invalid image sampler.",
+                                             location + "." + field);
                                 if (binding.imageIndex == GtsModelImageBinding::InvalidImageIndex)
                                 {
                                     addError(result,
@@ -235,6 +240,12 @@ namespace
             addError(
                 result, "MODEL_TEXTURE_CHANNEL_INVALID", "Unknown scalar texture channel.", location + "." + field);
         };
+        if (material.metallicImage && material.roughnessImage &&
+            material.metallicImage->image.sampler != material.roughnessImage->image.sampler)
+            addError(result,
+                     "MODEL_SAMPLER_CONFLICT",
+                     "Packed metallic and roughness channels require the same sampler.",
+                     location);
         checkChannel(material.metallicImage, "metallicImage");
         checkChannel(material.roughnessImage, "roughnessImage");
         checkChannel(material.ambientOcclusionImage, "ambientOcclusionImage");

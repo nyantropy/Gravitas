@@ -4,6 +4,7 @@
 #include <map>
 #include <set>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "AssetCooker.h"
@@ -34,21 +35,24 @@ namespace gts::rendering::cooking_detail
                          const std::string&           sourceStem,
                          const AssetCookerOptions&    options,
                          AssetCookResult&             result);
-        const AssetReference* findTexture(const std::string& identity, TextureCookRole role) const;
-        AssetReference        cookTexture(TextureCookInput             texture,
-                                          TextureCookRole              role,
-                                          const std::string&           outputSuffix,
-                                          const std::string&           fallbackName,
-                                          const std::filesystem::path& diagnosticSource,
-                                          const std::string&           identityOverride = {});
+        const AssetReference*
+        findTexture(const std::string& identity, TextureCookRole role, const TextureSamplerDesc& sampler) const;
+        AssetReference cookTexture(TextureCookInput             texture,
+                                   TextureCookRole              role,
+                                   const std::string&           outputSuffix,
+                                   const std::string&           fallbackName,
+                                   const std::filesystem::path& diagnosticSource,
+                                   const TextureSamplerDesc&    sampler,
+                                   const std::string&           identityOverride = {});
 
         private:
         const std::filesystem::path&           outputDirectory;
         const std::string&                     sourceStem;
         const AssetCookerOptions&              options;
         AssetCookResult&                       result;
-        std::map<std::string, AssetReference>  referencesByKey;
-        std::map<std::string, std::string>     outputOwners;
+        using TextureKey = std::tuple<std::string, TextureCookRole, TextureSamplerDesc>;
+        std::map<TextureKey, AssetReference>   referencesByKey;
+        std::set<std::string>                  outputNames;
         std::map<std::string, TextureCookRole> firstRoleByIdentity;
         std::set<std::string>                  reportedRoleConflicts;
     };

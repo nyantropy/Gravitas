@@ -14,14 +14,6 @@
 
 namespace gts::rendering::cooking_detail
 {
-    namespace
-    {
-        std::string textureCacheKey(const std::string& identity, TextureCookRole role)
-        {
-            return identity + "|role=" + std::to_string(static_cast<uint16_t>(role));
-        }
-    } // namespace
-
     TextureCookCache::TextureCookCache(const std::filesystem::path& outputDirectory,
                                        const std::string&           sourceStem,
                                        const AssetCookerOptions&    options,
@@ -30,9 +22,11 @@ namespace gts::rendering::cooking_detail
     {
     }
 
-    const AssetReference* TextureCookCache::findTexture(const std::string& identity, TextureCookRole role) const
+    const AssetReference* TextureCookCache::findTexture(const std::string&        identity,
+                                                        TextureCookRole           role,
+                                                        const TextureSamplerDesc& sampler) const
     {
-        const auto found = referencesByKey.find(textureCacheKey(identity, role));
+        const auto found = referencesByKey.find({identity, role, sampler});
         return found == referencesByKey.end() ? nullptr : &found->second;
     }
 
@@ -267,6 +261,7 @@ namespace gts::rendering::cooking_detail
                                                  const std::string&           outputSuffix,
                                                  const std::string&           fallbackName,
                                                  const std::filesystem::path& diagnosticSource,
+                                                 const TextureSamplerDesc&    sampler,
                                                  const std::string&           identityOverride)
     {
         std::string identity = identityOverride;
@@ -304,8 +299,7 @@ namespace gts::rendering::cooking_detail
                               diagnosticSource);
         }
 
-        const std::string key = textureCacheKey(identity, role);
-        if (const auto* cached = findTexture(identity, role))
+        if (const auto* cached = findTexture(identity, role, sampler))
             return *cached;
 
         std::string decodeError;
@@ -320,14 +314,8 @@ namespace gts::rendering::cooking_detail
         std::string       fileStem       = baseStem + outputSuffix;
         std::string       fileName       = fileStem + ".gtex";
         uint32_t          collisionIndex = 1;
-        while (true)
-        {
-            const auto ownerFound = outputOwners.find(fileName);
-            if (ownerFound == outputOwners.end() || ownerFound->second == key)
-                break;
+        while (!outputNames.insert(fileName).second)
             fileName = fileStem + "_" + std::to_string(collisionIndex++) + ".gtex";
-        }
-        outputOwners[fileName] = key;
 
         const std::filesystem::path outputPath = outputDirectory / fileName;
         const AssetReference        reference  = referenceForCookedOutput(outputPath);
@@ -335,7 +323,7 @@ namespace gts::rendering::cooking_detail
         TextureCookerOptions textureOptions;
         textureOptions.role            = role;
         textureOptions.generateMipmaps = options.generateTextureMipmaps;
-        textureOptions.sampler         = defaultSamplerForTextureCookRole(role, options.generateTextureMipmaps);
+        textureOptions.sampler         = sampler;
         textureOptions.debugName       = baseStem;
 
         TextureCookResult cookResult =
@@ -348,7 +336,7 @@ namespace gts::rendering::cooking_detail
         result.textures.push_back(std::move(cookResult.texture));
 
         result.outputs.push_back({CookedAssetOutputType::Texture, outputPath, reference});
-        referencesByKey.emplace(key, reference);
+        referencesByKey.emplace(TextureKey{std::move(identity), role, sampler}, reference);
         return reference;
     }
 

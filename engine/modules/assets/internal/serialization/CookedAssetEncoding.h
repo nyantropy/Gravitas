@@ -89,7 +89,8 @@ namespace gts::rendering::detail
 
     bool writeFileBytes(const std::filesystem::path& path, const std::vector<uint8_t>& bytes, std::string* error);
 
-    void writeHeader(ByteWriter& writer, uint16_t version, CookedAssetType assetType, AssetId assetId);
+    void
+    writeHeader(ByteWriter& writer, uint16_t version, CookedAssetType assetType, AssetId assetId, uint32_t flags = 0);
 
     void
     finalizeHeader(ByteWriter& writer, size_t payloadSize, size_t dependencyTableOffset, size_t dependencyTableSize);

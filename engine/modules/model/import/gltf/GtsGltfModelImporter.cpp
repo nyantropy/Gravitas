@@ -18,6 +18,7 @@
 #include "GltfHierarchyImporter.h"
 #include "GltfAnimationImporter.h"
 #include "GtsModelImportResult.h"
+#include "TextureSampler.h"
 
 namespace
 {
@@ -158,30 +159,64 @@ GtsModelImportResult GtsGltfModelImporter::importAsset(const GtsModelImportReque
 
         const auto& textures = readArray(data.root.find("textures"), "textures");
         const auto& samplers = readArray(data.root.find("samplers"), "samplers");
+        using gts::rendering::TextureAddressMode;
+        using gts::rendering::TextureFilter;
+        using gts::rendering::TextureMipmapMode;
+        std::vector<gts::rendering::TextureSamplerDesc> sampling(samplers.size());
         for (size_t i = 0; i < samplers.size(); ++i)
         {
             const auto loc = "samplers[" + std::to_string(i) + "]";
-            requireObject(samplers[i], loc);
-            for (const auto key : {"wrapS", "wrapT"})
+            const auto& source = samplers[i];
+            requireObject(source, loc);
+            auto&      sampler = sampling[i];
+            const auto wrap    = [&](const char* key)
             {
-                const auto value = readUnsignedField(samplers[i], key, loc, 10497);
-                if (value != 10497 && value != 33071 && value != 33648)
-                    throwDecodeError("GLTF_SAMPLER", "Invalid wrapping mode", loc);
-            }
-            if (samplers[i].find("magFilter"))
+                switch (readUnsignedField(source, key, loc, 10497))
+                {
+                case 10497:
+                    return TextureAddressMode::Repeat;
+                case 33071:
+                    return TextureAddressMode::ClampToEdge;
+                case 33648:
+                    return TextureAddressMode::MirroredRepeat;
+                default:
+                    throwDecodeError("GLTF_SAMPLER", "Invalid wrapping mode", loc + "." + key);
+                }
+            };
+            sampler.addressU = wrap("wrapS");
+            sampler.addressV = wrap("wrapT");
+            if (source.find("magFilter"))
             {
-                const auto value = readUnsignedField(samplers[i], "magFilter", loc);
-                if (value != 9728 && value != 9729)
+                const auto filter = readUnsignedField(source, "magFilter", loc);
+                if (filter != 9728 && filter != 9729)
                     throwDecodeError("GLTF_SAMPLER", "Invalid magnification filter", loc);
+                sampler.magFilter = filter == 9728 ? TextureFilter::Nearest : TextureFilter::Linear;
             }
-            if (samplers[i].find("minFilter"))
+            if (source.find("minFilter"))
             {
-                const auto value = readUnsignedField(samplers[i], "minFilter", loc);
-                if (value != 9728 && value != 9729 && (value < 9984 || value > 9987))
+                const auto filter = readUnsignedField(source, "minFilter", loc);
+                switch (filter)
+                {
+                case 9728:
+                case 9729:
+                    sampler.mipmapMode = TextureMipmapMode::Disabled;
+                    break;
+                case 9984:
+                case 9985:
+                    sampler.mipmapMode = TextureMipmapMode::Nearest;
+                    break;
+                case 9986:
+                case 9987:
+                    sampler.mipmapMode = TextureMipmapMode::Linear;
+                    break;
+                default:
                     throwDecodeError("GLTF_SAMPLER", "Invalid minification filter", loc);
+                }
+                sampler.minFilter =
+                    filter == 9728 || filter == 9984 || filter == 9986 ? TextureFilter::Nearest : TextureFilter::Linear;
             }
         }
-        std::vector<uint32_t> textureImages;
+        std::vector<GtsModelImageBinding> textureImages;
         for (const auto& texture : textures)
         {
             const auto loc = "textures[" + std::to_string(textureImages.size()) + "]";
@@ -189,15 +224,14 @@ GtsModelImportResult GtsGltfModelImporter::importAsset(const GtsModelImportReque
             const auto source = readUnsignedField(texture, "source", loc);
             if (source >= imageMapping.size())
                 throwDecodeError("GLTF_IMAGE_REFERENCE", "Texture source is not a valid image", loc);
-            textureImages.push_back(imageMapping[source]);
+            auto& image      = textureImages.emplace_back();
+            image.imageIndex = imageMapping[source];
             if (texture.find("sampler"))
             {
-                if (readUnsignedField(texture, "sampler", loc) >= samplers.size())
+                const auto index = readUnsignedField(texture, "sampler", loc);
+                if (index >= sampling.size())
                     throwDecodeError("GLTF_SAMPLER", "Invalid sampler index", loc);
-                diagnostics.push_back({Severity::Warning,
-                                       "GLTF_SAMPLER_UNSUPPORTED",
-                                       "Authored sampler state cannot be preserved by canonical image bindings",
-                                       loc});
+                image.sampler = sampling[index];
             }
         }
         const auto binding = [&](const GtsJsonValue* value,
@@ -209,7 +243,9 @@ GtsModelImportResult GtsGltfModelImporter::importAsset(const GtsModelImportReque
             const auto index = readUnsignedField(*value, "index", loc);
             if (index >= textureImages.size())
                 throwDecodeError("GLTF_TEXTURE_REFERENCE", "Invalid texture index", loc);
-            return GtsModelImageBinding{textureImages[index], readUnsignedField(*value, "texCoord", loc, 0)};
+            auto image        = textureImages[index];
+            image.texCoordSet = readUnsignedField(*value, "texCoord", loc, 0);
+            return image;
         };
         for (const auto& value : readArray(data.root.find("materials"), "materials"))
         {

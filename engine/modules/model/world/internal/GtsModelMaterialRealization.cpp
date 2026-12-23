@@ -48,19 +48,16 @@ std::shared_ptr<const GtsDecodedImage> GtsModelMaterialRealization::loadImage(co
     return cache[index] = std::move(decoded);
 }
 
-MaterialTextureBinding GtsModelMaterialRealization::realizeTexture(std::shared_ptr<const GtsDecodedImage> image,
-                                                                   TextureColorSpace                      space)
+MaterialTextureBinding GtsModelMaterialRealization::realizeTexture(std::shared_ptr<const GtsDecodedImage>    image,
+                                                                   MaterialTextureRole                       role,
+                                                                   const gts::rendering::TextureSamplerDesc& sampler)
 {
-    const auto key = std::make_pair(image, space);
-    if (auto found = textures.find(key); found != textures.end())
-        return MaterialTextureBinding::resolved(found->second, space);
     if (!resources)
         throw std::runtime_error("Texture realization requires a resource provider");
-    const auto id = resources->requestMemoryTexture(std::move(image), space);
+    const auto id = resources->requestMemoryTexture(std::move(image), role, sampler);
     if (!id)
         throw std::runtime_error("Resource provider failed to create a memory texture");
-    textures.emplace(key, id);
-    return MaterialTextureBinding::resolved(id, space);
+    return MaterialTextureBinding::resolved(id, textureColorSpaceForRole(role));
 }
 
 GtsModelMaterialResult GtsModelMaterialRealization::realize(std::shared_ptr<const GtsRealizedModel> model)
@@ -153,16 +150,16 @@ GtsModelMaterialResult GtsModelMaterialRealization::realize(std::shared_ptr<cons
                                                          std::to_string(binding.texCoordSet));
                         };
                         const auto direct =
-                            [&](const std::optional<GtsModelImageBinding>& binding, TextureColorSpace space)
+                            [&](const std::optional<GtsModelImageBinding>& binding, MaterialTextureRole role)
                         {
                             if (!binding)
-                                return MaterialTextureBinding::assetPath({}, space);
+                                return MaterialTextureBinding::assetPath({}, textureColorSpaceForRole(role));
                             check(*binding);
-                            return realizeTexture(loadImage(modelHandle, binding->imageIndex), space);
+                            return realizeTexture(loadImage(modelHandle, binding->imageIndex), role, binding->sampler);
                         };
-                        instance.baseColorTexture = direct(source.baseColorImage, TextureColorSpace::SRgb);
-                        instance.normalTexture    = direct(source.normalImage, TextureColorSpace::Linear);
-                        instance.emissiveTexture  = direct(source.emissiveImage, TextureColorSpace::SRgb);
+                        instance.baseColorTexture = direct(source.baseColorImage, MaterialTextureRole::BaseColor);
+                        instance.normalTexture    = direct(source.normalImage, MaterialTextureRole::Normal);
+                        instance.emissiveTexture  = direct(source.emissiveImage, MaterialTextureRole::Emissive);
                         const auto scalar = [&](const std::optional<GtsModelScalarImageBinding>& first,
                                                 const std::optional<GtsModelScalarImageBinding>& second,
                                                 bool                                             metallicRoughness)
@@ -179,9 +176,12 @@ GtsModelMaterialResult GtsModelMaterialRealization::realize(std::shared_ptr<cons
                             };
                             const auto key =
                                 std::string(metallicRoughness ? "mr:" : "ao:") + keyFor(first) + "/" + keyFor(second);
+                            const auto& sampler = (first ? *first : *second).image.sampler;
+                            const auto  role    = metallicRoughness ? MaterialTextureRole::MetallicRoughness
+                                                                    : MaterialTextureRole::AmbientOcclusion;
                             auto& cache = packedImages[modelHandle];
                             if (auto found = cache.find(key); found != cache.end())
-                                return realizeTexture(found->second, TextureColorSpace::Linear);
+                                return realizeTexture(found->second, role, sampler);
                             const auto a = first ? loadImage(modelHandle, first->image.imageIndex) : nullptr;
                             const auto b = second ? loadImage(modelHandle, second->image.imageIndex) : nullptr;
                             std::array<std::optional<GtsScalarImageChannel>, 4> channels;
@@ -196,7 +196,7 @@ GtsModelMaterialResult GtsModelMaterialRealization::realize(std::shared_ptr<cons
                             if (!packGtsScalarImages(channels, *packed, &error))
                                 throw std::runtime_error(error);
                             cache[key] = packed;
-                            return realizeTexture(std::move(packed), TextureColorSpace::Linear);
+                            return realizeTexture(std::move(packed), role, sampler);
                         };
                         instance.metallicRoughnessTexture = scalar(source.metallicImage, source.roughnessImage, true);
                         instance.ambientOcclusionTexture  = scalar(source.ambientOcclusionImage, {}, false);

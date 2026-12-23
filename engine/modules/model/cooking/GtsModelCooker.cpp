@@ -186,7 +186,8 @@ namespace gts::rendering
                                      cookRoleForMaterialRole(role),
                                      materialRoleSuffix(role),
                                      name,
-                                     sourcePath);
+                                     sourcePath,
+                                     binding->sampler);
         };
         const auto decodeScalarImage = [&](const GtsModelScalarImageBinding& binding) -> std::optional<TextureCookInput>
         {
@@ -221,7 +222,8 @@ namespace gts::rendering
                 metallicRoughness ? TextureCookRole::MetallicRoughness : TextureCookRole::AmbientOcclusion;
             const auto identity =
                 "scalar:" + scalarTextureIdentityPart(first) + ":" + scalarTextureIdentityPart(second);
-            if (const auto* cached = cache.findTexture(identity, role))
+            const auto& sampler = (first ? *first : *second).image.sampler;
+            if (const auto* cached = cache.findTexture(identity, role, sampler))
                 return *cached;
             const auto a = first ? decodeScalarImage(*first) : std::nullopt;
             const auto b = second ? decodeScalarImage(*second) : std::nullopt;
@@ -262,7 +264,8 @@ namespace gts::rendering
             }
             packed.rgba8Pixels   = std::move(pixels.rgba8Pixels);
             const auto suffix    = metallicRoughness ? "_metallic_roughness" : "_ao";
-            const auto reference = cache.cookTexture(std::move(packed), role, suffix, name, sourcePath, identity);
+            const auto reference =
+                cache.cookTexture(std::move(packed), role, suffix, name, sourcePath, sampler, identity);
             // Preserve external source provenance for each input of a derived scalar texture.
             for (auto& texture : result.textures)
                 if (texture.id == reference.id)
@@ -318,7 +321,8 @@ namespace gts::rendering
                                                               TextureCookRole::BaseColor,
                                                               "",
                                                               name,
-                                                              sourcePath);
+                                                              sourcePath,
+                                                              {});
             material.normalTexture   = cookTextureBinding(imported.normalImage, MaterialTextureRole::Normal, name);
             material.emissiveTexture = cookTextureBinding(imported.emissiveImage, MaterialTextureRole::Emissive, name);
             material.metallicRoughnessTexture =

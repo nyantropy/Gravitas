@@ -13,6 +13,7 @@
 #include "ResourceTypes.h"
 #include "IUiResourceProvider.h"
 #include "TextureColorSpace.h"
+#include "TextureSampler.h"
 #include "GtsStaticVertex.h"
 #include "GtsGeometryMetadata.h"
 
@@ -71,7 +72,10 @@ class IResourceProvider : public IUiResourceProvider
     virtual ProceduralMeshUploadMetrics takeProceduralMeshUploadMetrics();
 
     // Immutable CPU RGBA8 input. Providers cache by image ownership and color-space interpretation.
-    virtual texture_id_type requestMemoryTexture(std::shared_ptr<const GtsDecodedImage>, TextureColorSpace);
+    // The role also determines normal-map mip generation. Sampler state is part of texture identity.
+    virtual texture_id_type requestMemoryTexture(std::shared_ptr<const GtsDecodedImage>,
+                                                 MaterialTextureRole,
+                                                 const gts::rendering::TextureSamplerDesc&);
     virtual texture_id_type requestMaterialFallbackTexture(MaterialTextureRole role);
     // Camera / render-view buffer allocation.
     // Each call creates framesInFlight UBOs + descriptor sets for one render view.

@@ -59,26 +59,13 @@ namespace gts::rendering
 
         bool validateTextureAsset(const TextureAssetData& asset, std::string* error)
         {
-            const auto validFilter = [](TextureFilter filter)
-            {
-                return filter == TextureFilter::Nearest || filter == TextureFilter::Linear;
-            };
-            const auto validAddress = [](TextureAddressMode address)
-            {
-                return address == TextureAddressMode::Repeat || address == TextureAddressMode::ClampToEdge;
-            };
             const bool validFormat =
                 asset.format == TextureAssetFormat::RGBA8_UNorm || asset.format == TextureAssetFormat::RGBA8_SRgb;
             const bool validColorSpace =
                 asset.colorSpace == TextureColorSpace::SRgb || asset.colorSpace == TextureColorSpace::Linear;
             const bool matchingColorSpace =
                 (asset.format == TextureAssetFormat::RGBA8_SRgb) == (asset.colorSpace == TextureColorSpace::SRgb);
-            if (!validFormat || !validColorSpace || !matchingColorSpace ||
-                !validFilter(asset.defaultSampler.minFilter) || !validFilter(asset.defaultSampler.magFilter) ||
-                (asset.defaultSampler.mipmapMode != TextureMipmapMode::Nearest &&
-                 asset.defaultSampler.mipmapMode != TextureMipmapMode::Linear) ||
-                !validAddress(asset.defaultSampler.addressU) || !validAddress(asset.defaultSampler.addressV) ||
-                !validAddress(asset.defaultSampler.addressW) || !(asset.defaultSampler.maxAnisotropy >= 1.0f))
+            if (!validFormat || !validColorSpace || !matchingColorSpace || !asset.defaultSampler.valid())
             {
                 setError(error, "Cooked texture contains unsupported format, color space, or sampler values");
                 return false;

@@ -2,6 +2,7 @@
 add_library(gravitas_asset_contracts STATIC
     geometry/MeshGeometryProcessor.cpp
     material/MaterialInstanceHandle.cpp
+    material/TextureSampler.cpp
 )
 target_compile_features(gravitas_asset_contracts PUBLIC cxx_std_20)
 target_include_directories(gravitas_asset_contracts PUBLIC

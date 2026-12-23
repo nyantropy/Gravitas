@@ -20,6 +20,7 @@ namespace gts::rendering
     namespace
     {
         constexpr uint16_t AnimatedModelVersion = 2;
+        constexpr uint32_t ImageSamplers        = 1u;
 
         void validateBundle(const GtsModelImportBundle& bundle)
         {
@@ -34,7 +35,10 @@ namespace gts::rendering
         class ModelArchive
         {
             public:
-            explicit ModelArchive(detail::ByteReader& input) : reader(&input) {}
+            ModelArchive(detail::ByteReader& input, uint32_t flags)
+                : reader(&input), imageSamplers(flags & ImageSamplers)
+            {
+            }
             explicit ModelArchive(detail::ByteWriter& output) : writer(&output) {}
 
             void transfer(GtsModelImportBundle& bundle)
@@ -183,6 +187,7 @@ namespace gts::rendering
             private:
             detail::ByteReader* reader = nullptr;
             detail::ByteWriter* writer = nullptr;
+            bool                imageSamplers = true;
 
             static void require(bool valid)
             {
@@ -309,6 +314,11 @@ namespace gts::rendering
             void field(GtsModelImageBinding& image)
             {
                 fields(image.imageIndex, image.texCoordSet);
+                if (imageSamplers)
+                {
+                    auto& s = image.sampler;
+                    fields(s.minFilter, s.magFilter, s.mipmapMode, s.addressU, s.addressV, s.addressW, s.maxAnisotropy);
+                }
             }
             void field(GtsModelScalarImageBinding& image)
             {
@@ -328,7 +338,7 @@ namespace gts::rendering
         validateBundle(bundle);
         std::vector<uint8_t> bytes;
         detail::ByteWriter   writer(bytes);
-        detail::writeHeader(writer, AnimatedModelVersion, CookedAssetType::Model, id);
+        detail::writeHeader(writer, AnimatedModelVersion, CookedAssetType::Model, id, ImageSamplers);
         const auto start = writer.position();
         ModelArchive(writer).transfer(bundle);
         const auto end = writer.position();
@@ -348,10 +358,12 @@ namespace gts::rendering
         if (!detail::readHeader(bytes, CookedAssetType::Model, AnimatedModelVersion, header, &error) ||
             !detail::readDependencies(bytes, header, dependencies, &error))
             throw std::runtime_error(error);
+        if (header.flags & ~ImageSamplers)
+            throw std::runtime_error("Unsupported animated model flags");
         detail::ByteReader   reader(bytes, header.payloadOffset, header.payloadSize);
         GtsModelImportBundle bundle;
         bundle.model.emplace();
-        ModelArchive(reader).transfer(bundle);
+        ModelArchive(reader, header.flags).transfer(bundle);
         if (!reader.consumed() || !dependencies.empty())
             throw std::runtime_error("Unexpected animated model payload or dependencies");
         validateBundle(bundle);

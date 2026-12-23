@@ -288,12 +288,12 @@ namespace gts::rendering::detail
         return true;
     }
 
-    void writeHeader(ByteWriter& writer, uint16_t version, CookedAssetType assetType, AssetId assetId)
+    void writeHeader(ByteWriter& writer, uint16_t version, CookedAssetType assetType, AssetId assetId, uint32_t flags)
     {
         writer.writeU32(CookedAssetMagic);
         writer.writeU16(version);
         writer.writeU16(static_cast<uint16_t>(assetType));
-        writer.writeU32(0);
+        writer.writeU32(flags);
         writer.writeU32(CookedAssetHeaderSize);
         writer.writeU64(assetId);
         writer.writeU64(CookedAssetHeaderSize);

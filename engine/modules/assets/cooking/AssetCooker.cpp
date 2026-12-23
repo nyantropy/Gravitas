@@ -40,7 +40,12 @@ namespace gts::rendering
             const auto       stem            = assets::cookedAssetName(sourcePath.stem().string(), "texture");
             TextureCookCache cache(outputDirectory, stem, options, result);
             auto             texture = textureInputForPath(sourcePath);
-            cache.cookTexture(std::move(texture), options.textureRole, "", stem, sourcePath);
+            cache.cookTexture(std::move(texture),
+                              options.textureRole,
+                              "",
+                              stem,
+                              sourcePath,
+                              defaultSamplerForTextureCookRole(options.textureRole, options.generateTextureMipmaps));
             if (result.textures.empty() && !result.hasErrors())
                 addCookDiagnostic(result,
                                   AssetDiagnosticSeverity::Error,

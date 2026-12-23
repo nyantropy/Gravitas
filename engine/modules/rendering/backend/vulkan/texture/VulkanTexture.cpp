@@ -20,8 +20,16 @@ namespace
     }
     VkSamplerAddressMode vkAddressMode(gts::rendering::TextureAddressMode mode)
     {
-        return mode == gts::rendering::TextureAddressMode::ClampToEdge ? VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE
-                                                                       : VK_SAMPLER_ADDRESS_MODE_REPEAT;
+        switch (mode)
+        {
+        case gts::rendering::TextureAddressMode::Repeat:
+            return VK_SAMPLER_ADDRESS_MODE_REPEAT;
+        case gts::rendering::TextureAddressMode::ClampToEdge:
+            return VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+        case gts::rendering::TextureAddressMode::MirroredRepeat:
+            return VK_SAMPLER_ADDRESS_MODE_MIRRORED_REPEAT;
+        }
+        throw std::invalid_argument("Invalid texture address mode");
     }
 } // namespace
 
@@ -187,9 +195,9 @@ void VulkanTexture::createTextureSampler(const gts::rendering::TextureSamplerDes
 
     const VkFilter            magFilter = vkFilter(samplerDesc.magFilter);
     const VkFilter            minFilter = vkFilter(samplerDesc.minFilter);
-    const VkSamplerMipmapMode mipmapMode =
-        (samplerDesc.mipmapMode == gts::rendering::TextureMipmapMode::Nearest ? VK_SAMPLER_MIPMAP_MODE_NEAREST
-                                                                              : VK_SAMPLER_MIPMAP_MODE_LINEAR);
+    const VkSamplerMipmapMode  mipmapMode       = samplerDesc.mipmapMode == gts::rendering::TextureMipmapMode::Linear
+                                                      ? VK_SAMPLER_MIPMAP_MODE_LINEAR
+                                                      : VK_SAMPLER_MIPMAP_MODE_NEAREST;
     const VkSamplerAddressMode addressU         = vkAddressMode(samplerDesc.addressU);
     const VkSamplerAddressMode addressV         = vkAddressMode(samplerDesc.addressV);
     const VkSamplerAddressMode addressW         = vkAddressMode(samplerDesc.addressW);
@@ -213,7 +221,10 @@ void VulkanTexture::createTextureSampler(const gts::rendering::TextureSamplerDes
     samplerInfo.compareOp               = VK_COMPARE_OP_ALWAYS;
     samplerInfo.mipmapMode              = mipmapMode;
     samplerInfo.minLod                  = 0.0f;
-    samplerInfo.maxLod                  = mipLevels > 0 ? static_cast<float>(mipLevels - 1u) : 0.0f;
+    // Vulkan's non-mipmapped GL mapping keeps minification active while nearest mip selection rounds to level zero.
+    samplerInfo.maxLod = samplerDesc.mipmapMode == gts::rendering::TextureMipmapMode::Disabled
+                             ? 0.25f
+                             : static_cast<float>(mipLevels - 1u);
 
     requireVulkanSuccess(vkCreateSampler(backendContext.device(), &samplerInfo, nullptr, &textureSampler),
                          "failed to create texture sampler");
