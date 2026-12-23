@@ -13,7 +13,6 @@ struct TransformComponent;
 class UiSystem;
 namespace gts::tools
 {
-    struct EngineToolWorkspaceComponent;
     struct EngineToolPickRay;
 } // namespace gts::tools
 
@@ -45,7 +44,6 @@ namespace gts::tools
         void hideGizmo(UiSystem& ui);
 
         void drawGizmo(UiSystem&                           ui,
-                       const EngineToolWorkspaceComponent& viewport,
                        const glm::mat4&                    viewProjection,
                        const EngineGizmoStateComponent&    gizmo,
                        const glm::mat4&                    worldMatrix);

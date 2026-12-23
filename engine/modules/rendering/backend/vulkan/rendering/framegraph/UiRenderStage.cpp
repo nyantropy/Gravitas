@@ -174,10 +174,9 @@ void UiRenderStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint32_t i
     vp.maxDepth = 1.0f;
     vkCmdSetViewport(cmd, 0, 1, &vp);
 
-    VkRect2D scissor{};
-    scissor.offset = {0, 0};
-    scissor.extent = backendContext.frameOutputExtent();
-    vkCmdSetScissor(cmd, 0, 1, &scissor);
+    const auto         extent = backendContext.frameOutputExtent();
+    const auto         output = RenderViewportRect::full(extent.width, extent.height);
+    RenderViewportRect activeClip{0, 0, 0, 0};
 
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline->getPipeline());
 
@@ -195,6 +194,16 @@ void UiRenderStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint32_t i
     // by UiCommandBuffer, so this loop avoids redundant state updates.
     for (const auto& drawCmd : uiBuffer->commands)
     {
+        const auto& clip = drawCmd.clip.valid() ? drawCmd.clip : output;
+        if (clip != activeClip)
+        {
+            activeClip            = clip;
+            const auto     bounds = clip.clampedTo(output.width, output.height);
+            const VkRect2D scissor{{bounds.x, bounds.y},
+                                   {static_cast<uint32_t>(bounds.width), static_cast<uint32_t>(bounds.height)}};
+            vkCmdSetScissor(cmd, 0, 1, &scissor);
+        }
+
         // Resolve texture — fall back for ColoredQuad (useTexture=0 in shader).
         texture_id_type resolvedID = (drawCmd.type == UiDrawType::TexturedQuad) ? drawCmd.textureID : fallbackTextureID;
 

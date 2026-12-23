@@ -5,4 +5,5 @@
 struct RenderViewportComponent
 {
     RenderViewportRect sceneViewport;
+    bool               sceneVisible = true;
 };

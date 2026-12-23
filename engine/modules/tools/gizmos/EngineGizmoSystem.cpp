@@ -6,7 +6,6 @@
 #include <optional>
 #include "ActiveCameraViewStateComponent.h"
 #include "BoundsComponent.h"
-#include "EngineToolUiHelpers.h"
 #include "EngineToolWorkspaceComponent.h"
 #include "UiControllerContext.h"
 #include "UiNode.h"
@@ -175,7 +174,7 @@ namespace gts::tools
             }
         }
 
-        drawGizmo(*ui, workspace, camera.viewProjMatrix, gizmo, worldMatrix);
+        drawGizmo(*ui, camera.viewProjMatrix, gizmo, worldMatrix);
     }
 
     bool EngineGizmoSystem::isDragging(const EngineGizmoStateComponent& gizmo)
@@ -239,7 +238,6 @@ namespace gts::tools
     }
 
     void EngineGizmoSystem::drawGizmo(UiSystem&                           ui,
-                                      const EngineToolWorkspaceComponent& viewport,
                                       const glm::mat4&                    viewProjection,
                                       const EngineGizmoStateComponent&    gizmo,
                                       const glm::mat4&                    worldMatrix)
@@ -247,8 +245,7 @@ namespace gts::tools
         if (overlay == UI_INVALID_MOUNT)
             overlay = ui.createMount({.name = "Transform handles", .attachment = {}});
         const auto root = ui.mountRoot(overlay);
-        auto       layout =
-            toolui::rect(viewport.viewportX, viewport.viewportY, viewport.viewportWidth, viewport.viewportHeight);
+        auto       layout = gts::ui::fillLayout();
         layout.clipMode = UiClipMode::ClipChildren;
         ui.setLayout(root, layout);
 
@@ -270,7 +267,7 @@ namespace gts::tools
             const auto  axis       = handleAxes[i];
             const bool  emphasized = axis == gizmo.hoveredAxis || axis == gizmo.activeAxis;
             const auto  color      = emphasized ? UiColor{1, 0.83f, 0.16f} : colors[i];
-            const float thickness  = viewport.viewportHeight * (emphasized ? 0.006f : 0.004f);
+            const float thickness  = emphasized ? 0.006f : 0.004f;
             visitHandle(gizmo,
                         origin,
                         axes[i],

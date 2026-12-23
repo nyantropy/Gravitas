@@ -35,6 +35,7 @@
 #include "ToolStringUtils.h"
 #include "UiFocusManager.h"
 #include "UiSystem.h"
+#include "UiSurfaceMetrics.h"
 
 namespace gts::tools
 {
@@ -88,7 +89,8 @@ namespace gts::tools
         {
             UiMountDesc desc;
             desc.name        = "engine-tool-shell";
-            shellComposition = ui.mountComposition(std::make_unique<EngineToolShellComposition>(font), desc);
+            shellComposition =
+                ui.mountComposition(shellSurface, std::make_unique<EngineToolShellComposition>(font), desc);
             shell            = dynamic_cast<EngineToolShellComposition*>(ui.findComposition(shellComposition));
         }
         if (shell == nullptr)
@@ -97,13 +99,6 @@ namespace gts::tools
             return;
         }
 
-        const ToolWorkspace workspaceBeforeCommands = activeWorkspace;
-        processCommands(ctx, state, *shell);
-        if (activeWorkspace != workspaceBeforeCommands)
-        {
-            listingRefreshSeconds = 0.0f;
-            publishWorkspace(ctx, true);
-        }
         if (activeWorkspace == ToolWorkspace::Particles)
             previewCoordinator.syncParticle(particleSession);
 
@@ -114,22 +109,11 @@ namespace gts::tools
         const bool  worldActive = activeWorkspace == ToolWorkspace::World;
         const auto& dispatch    = ui.dispatchResult();
         const auto  capture     = inputCapture.update(ctx, dispatch, worldActive);
-        auto&       focus       = ui.focusManager();
-        auto&       document    = ui.getDocument();
-        const auto  root     = ui.mountRoot(ui.compositionMount(shellComposition));
-        if (worldActive && capture.pointerOverViewport && capture.primaryPressed && !dispatch.pointerConsumed &&
-            !dispatch.keyboardBlocked && !dispatch.navigationBlocked && !dispatch.textInputConsumed)
-        {
-            // A click in the scene has no widget target to take focus from the toolbar.
-            if (document.isDescendantOf(focus.focusedNode(), root))
-                focus.clearFocus(document, UiFocusReason::Pointer);
-            if (document.isDescendantOf(focus.navigationFocusedNode(), root))
-                focus.clearNavigationFocus(UI_PRIMARY_INPUT_DEVICE);
-        }
         if (ctx.input)
         {
             const auto navigation = gts::input::defaults::tools::NavigationContext;
-            const bool focused    = document.isDescendantOf(focus.focusedNode(), root);
+            const auto& focus      = ui.findSurface(shellSurface)->focusManager();
+            const bool  focused    = focus.focusedNode() != UI_INVALID_HANDLE;
             const bool active     = ctx.input->isContextActive(navigation);
             if (focused && !active)
                 ctx.input->pushContext(navigation);
@@ -207,7 +191,17 @@ namespace gts::tools
                 activeWorkspace = ToolWorkspace::World;
         }
 
-        if (!state.visible && shellActive)
+        auto& ui = *gts::ui::controllerContext(ctx).ui;
+        if (state.visible && shellSurface == UI_INVALID_SURFACE)
+        {
+            UiSurfaceDesc desc;
+            desc.name             = "editor";
+            desc.kind             = UiSurfaceKind::Window;
+            desc.order            = 1;
+            desc.passThroughEmpty = true;
+            shellSurface          = ui.createSurface(desc);
+        }
+        if (!state.visible && shellSurface != UI_INVALID_SURFACE)
         {
             if (ctx.input)
             {
@@ -219,8 +213,8 @@ namespace gts::tools
             inputCapture.clear(ctx.world);
             previewCoordinator.clear(ctx.world);
             previewCoordinator.destroy();
-            if (auto* ui = gts::ui::controllerContext(ctx).ui; ui && shellComposition != UI_INVALID_COMPOSITION)
-                ui->destroyComposition(shellComposition);
+            ui.destroySurface(shellSurface);
+            shellSurface     = UI_INVALID_SURFACE;
             shellComposition = UI_INVALID_COMPOSITION;
             shellActive      = false;
         }
@@ -229,8 +223,8 @@ namespace gts::tools
 
     void EngineToolShellSystem::publishWorkspace(const EcsControllerContext& ctx, bool active)
     {
-        const auto& metrics = gts::ui::controllerContext(ctx).ui->getDocument().surfaceMetrics();
-        publishEngineToolWorkspace(ctx.world, metrics, active, activeWorkspace);
+        const auto& window = gts::rendering::controllerContext(ctx).window;
+        publishEngineToolWorkspace(ctx.world, UiSurfaceMetrics(window.width, window.height), active, activeWorkspace);
     }
 
     bool EngineToolShellSystem::tryLoadFont(IUiResourceProvider& resources, const std::string& path)

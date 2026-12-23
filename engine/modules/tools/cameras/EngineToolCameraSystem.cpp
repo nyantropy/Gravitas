@@ -10,7 +10,7 @@
 #include "EngineToolStateComponent.h"
 #include "EngineToolViewportCameraControl.h"
 #include "RendererCameraSceneFeature.h"
-#include "RenderViewportComponent.h"
+#include "RenderingControllerContext.h"
 #include "ToolEntityLabelComponent.h"
 #include "TransformComponent.h"
 #include "TransformDirtyHelpers.h"
@@ -64,7 +64,7 @@ namespace gts::tools
 
     void EngineToolCameraSystem::update(const EcsControllerContext& ctx)
     {
-        const auto& viewport     = ctx.world.getSingleton<RenderViewportComponent>().sceneViewport;
+        const auto& viewport     = gts::rendering::controllerContext(ctx).sceneViewport;
         const float activeAspect = viewport.aspect();
         const bool toolsVisible =
             ctx.world.hasAny<EngineToolStateComponent>() && ctx.world.getSingleton<EngineToolStateComponent>().visible;

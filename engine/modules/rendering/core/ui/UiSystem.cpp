@@ -122,6 +122,8 @@ bool UiSystem::setSurfaceDesc(UiSurfaceId surfaceId, const UiSurfaceDesc& desc)
     if (!changed)
         return true;
 
+    if (!record->surface.participatesInInput())
+        record->lastPropagatedDispatchSequence = 0;
     record->commandCacheValid = false;
     commandCache.clear();
     if (oldOrder != record->surface.order())

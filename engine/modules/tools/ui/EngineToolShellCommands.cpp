@@ -36,12 +36,20 @@
 
 namespace gts::tools
 {
-    void EngineToolShellSystem::processCommands(const EcsControllerContext& ctx,
-                                                EngineToolStateComponent&   state,
-                                                EngineToolShellComposition& shell)
+    bool EngineToolShellSystem::applyCommands(const EcsControllerContext& ctx)
     {
+        if (shellSurface == UI_INVALID_SURFACE)
+            return false;
+
+        auto& state = ctx.world.getSingleton<EngineToolStateComponent>();
         worldEditor.syncScene(ctx.world, state);
-        for (const ToolCommand& command : shell.consumeCommands())
+        auto& ui    = *gts::ui::controllerContext(ctx).ui;
+        auto* shell = dynamic_cast<EngineToolShellComposition*>(ui.findComposition(shellComposition));
+        if (!shell)
+            return false;
+
+        const auto previous = activeWorkspace;
+        for (const ToolCommand& command : shell->consumeCommands())
         {
             switch (command.type)
             {
@@ -178,6 +186,13 @@ namespace gts::tools
                 break;
             }
         }
+
+        if (activeWorkspace == previous)
+            return false;
+
+        listingRefreshSeconds = 0.0f;
+        publishWorkspace(ctx, true);
+        return true;
     }
 
     bool EngineToolShellSystem::applyPropertyEdit(const ToolCommand& command, std::string& status)

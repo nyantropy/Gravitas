@@ -9,6 +9,7 @@
 #include "UiInteraction.h"
 #include "UiModalManager.h"
 #include "UiNavigationGraph.h"
+#include "UiTypes.h"
 
 class UiInputDispatcher
 {
@@ -22,6 +23,8 @@ class UiInputDispatcher
                                      bool                enabled,
                                      UiSurfaceId         surfaceId = UI_DEFAULT_SURFACE,
                                      uint64_t            frameId   = 0);
+
+    void leaveSurface(UiDocument& document, UiFocusManager& focus, UiVec2 pointer, bool clearFocus);
 
     const UiDispatchResult&     dispatchResult() const;
     UiInteractionResult         interactionResult() const;

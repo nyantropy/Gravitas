@@ -21,7 +21,6 @@ class ECSWorld;
 class IUiResourceProvider;
 namespace gts::tools
 {
-    class EngineToolShellComposition;
     struct EngineToolStateComponent;
     struct EngineToolWorkspaceComponent;
     struct ToolPreviewInputs;
@@ -40,6 +39,8 @@ namespace gts::tools
         void update(const EcsControllerContext& ctx) override;
 
         void prepare(const EcsControllerContext& ctx, EngineToolStateComponent& state);
+
+        bool applyCommands(const EcsControllerContext& ctx);
 
         void shutdown();
 
@@ -60,6 +61,7 @@ namespace gts::tools
         bool            fontReady                 = false;
         bool            shellActive               = false;
         uint64_t        lastVisibilityToggleFrame = std::numeric_limits<uint64_t>::max();
+        UiSurfaceId     shellSurface              = UI_INVALID_SURFACE;
         UiCompositionId shellComposition          = UI_INVALID_COMPOSITION;
         ToolWorkspace   activeWorkspace           = ToolWorkspace::World;
 
@@ -76,10 +78,6 @@ namespace gts::tools
         void publishWorkspace(const EcsControllerContext& ctx, bool active);
 
         bool tryLoadFont(IUiResourceProvider& resources, const std::string& path);
-
-        void processCommands(const EcsControllerContext& ctx,
-                             EngineToolStateComponent&   state,
-                             EngineToolShellComposition& shell);
 
         ToolShellView buildView(const EcsControllerContext&         ctx,
                                 const EngineToolStateComponent&     state,

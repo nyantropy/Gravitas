@@ -150,7 +150,7 @@ void VulkanGraphics::renderFrame(float                                   dt,
                                  const std::vector<ObjectUploadCommand>& objectUploads,
                                  const std::vector<CameraUploadCommand>& cameraUploads,
                                  const ParticleFrameData&                particleData,
-                                 const RenderViewportRect&               sceneViewport,
+                                 RenderViewportFrame                     viewports,
                                  const UiCommandBuffer&                  uiBuffer,
                                  const EditorPreviewRenderData&          editorPreview,
                                  const GtsFrameStats&                    stats,
@@ -162,11 +162,9 @@ void VulkanGraphics::renderFrame(float                                   dt,
     const auto          output   = vContext->getFrameOutputExtent();
     const auto          width    = static_cast<int>(output.width);
     const auto          height   = static_cast<int>(output.height);
-    const auto          viewport = sceneViewport.clampedTo(width, height);
-    const auto          scene    = renderer->getSceneRenderExtent();
-    RenderViewportFrame viewports;
-    viewports.outputViewport      = sceneOutputViewport(viewport, width, height);
-    viewports.constrained         = viewport.width != width || viewport.height != height;
+    const auto          scene     = renderer->getSceneRenderExtent();
+    viewports.outputViewport      = viewports.outputViewport.clampedTo(width, height);
+    const auto& viewport          = viewports.outputViewport;
     viewports.sceneRenderViewport = RenderViewportRect::full(scene.width, scene.height);
     if (viewports.constrained)
     {

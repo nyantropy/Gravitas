@@ -212,9 +212,11 @@ void UiSystem::appendSurfaceCommands(UiCommandBuffer&       destination,
         destination.indices.push_back(vertexBase + index);
 
     destination.commands.reserve(destination.commands.size() + source.commands.size());
+    const auto clip = surface.document().surfaceMetrics().toWindowPixels({0, 0, 1, 1});
     for (UiDrawCommand command : source.commands)
     {
         command.indexOffset += indexBase;
+        command.clip = clip;
         destination.commands.push_back(command);
     }
 }

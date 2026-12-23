@@ -6,7 +6,7 @@
 #include "ECSWorld.h"
 #include "EcsControllerContext.h"
 #include "EditorPreviewRenderData.h"
-#include "RenderViewportComponent.h"
+#include "RenderingControllerContext.h"
 #include "TimeContext.h"
 #include <stdexcept>
 #include <utility>
@@ -114,7 +114,7 @@ namespace gts::tools
             return;
         }
 
-        const auto&           pane     = ctx.world.getSingleton<RenderViewportComponent>().sceneViewport;
+        const auto&           pane     = gts::rendering::controllerContext(ctx).sceneViewport;
         const auto            viewport = RenderViewportRect::full(pane.width, pane.height);
         const texture_id_type previousTexture =
             ctx.world.hasAny<EditorPreviewRenderComponent>()

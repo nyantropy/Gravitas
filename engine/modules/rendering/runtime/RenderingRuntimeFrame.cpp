@@ -29,30 +29,41 @@
 #include "TransformSystem.h"
 #include "UiCommand.h"
 #include "UiSystem.h"
+#include "UiSurfaceMetrics.h"
 
 namespace gts::rendering
 {
-    namespace
+    bool RenderingRuntime::prepareViewport(EcsControllerContext& ctx)
     {
-        RenderViewportRect resolveSceneViewport(ECSWorld& world, const RenderViewportRect& window)
+        auto&       rendering  = controllerContext(ctx);
+        const auto& window     = rendering.window;
+        auto        requested  = window;
+        viewports.sceneVisible = true;
+        if (ctx.world.hasAny<RenderViewportComponent>())
         {
-            if (!world.hasAny<RenderViewportComponent>())
-                return window;
-
-            const RenderViewportComponent& viewport = world.getSingleton<RenderViewportComponent>();
-            if (!viewport.sceneViewport.valid())
-                return window;
-
-            return viewport.sceneViewport.clampedTo(window.width, window.height);
+            const auto& viewport = ctx.world.getSingleton<RenderViewportComponent>();
+            if (viewport.sceneViewport.valid())
+                requested = viewport.sceneViewport.clampedTo(window.width, window.height);
+            viewports.sceneVisible = viewport.sceneVisible;
         }
-    } // namespace
 
-    void RenderingRuntime::applySceneViewportMetrics(EcsControllerContext& ctx) const
-    {
-        auto&       rendering   = controllerContext(ctx);
-        const auto& window      = rendering.window;
-        const auto  requested   = resolveSceneViewport(ctx.world, window);
-        rendering.sceneViewport = graphics.sceneOutputViewport(requested, window.width, window.height);
+        viewports.constrained    = requested != window;
+        viewports.outputViewport = graphics.sceneOutputViewport(requested, window.width, window.height);
+        rendering.sceneViewport  = viewports.outputViewport;
+
+        const auto  surface = uiSystem->getDefaultSurface();
+        const auto& current = uiSystem->findSurface(surface)->desc();
+        const auto  bounds  = UiSurfaceMetrics(window.width, window.height).fromPixels(viewports.outputViewport);
+        if (current.rect != bounds || current.visible != viewports.sceneVisible ||
+            current.kind != UiSurfaceKind::Viewport)
+        {
+            auto desc    = current;
+            desc.kind    = UiSurfaceKind::Viewport;
+            desc.rect    = bounds;
+            desc.visible = viewports.sceneVisible;
+            uiSystem->setSurfaceDesc(surface, desc);
+        }
+        return viewports.sceneVisible;
     }
 
     void RenderingRuntime::renderFrame(float                     dt,
@@ -67,10 +78,10 @@ namespace gts::rendering
                                        ProfileAccumulator&       profiler)
     {
         ECSWorld&                world          = activeScene.getWorld();
-        const RenderViewportRect sceneViewport  = resolveSceneViewport(world, window);
         const FrameBuildMode     frameBuildMode = frameBuildModeSelector(world.getCurrentExecutionSelection());
-        const bool               buildWorld     = frameBuildMode == FrameBuildMode::FullWorld;
-        const bool               hasWorldFrame  = buildWorld || frameBuildMode == FrameBuildMode::CachedWorldFrame;
+        const bool               buildWorld     = viewports.sceneVisible && frameBuildMode == FrameBuildMode::FullWorld;
+        const bool               hasWorldFrame =
+            buildWorld || (viewports.sceneVisible && frameBuildMode == FrameBuildMode::CachedWorldFrame);
 
         GtsFrameStats stats;
         stats.fps         = (dt > 0.0f) ? 1.0f / dt : 0.0f;
@@ -306,7 +317,7 @@ namespace gts::rendering
                              snapshot.objectUploads,
                              snapshot.cameraUploads,
                              submittedParticleData,
-                             sceneViewport,
+                             viewports,
                              *uiBuffer,
                              editorPreview != nullptr && editorPreview->enabled ? *editorPreview : emptyEditorPreview,
                              stats,

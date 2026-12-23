@@ -34,7 +34,7 @@ class IGtsGraphicsModule
                                                          const std::vector<ObjectUploadCommand>& objectUploads,
                                                          const std::vector<CameraUploadCommand>& cameraUploads,
                                                          const ParticleFrameData&                particleData,
-                                                         const RenderViewportRect&               sceneViewport,
+                                                         RenderViewportFrame                     viewports,
                                                          const UiCommandBuffer&                  uiBuffer,
                                                          const EditorPreviewRenderData&          editorPreview,
                                                          const GtsFrameStats&                    stats,

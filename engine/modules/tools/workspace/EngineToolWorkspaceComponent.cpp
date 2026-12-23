@@ -59,6 +59,7 @@ namespace gts::tools
                                            ? world.getSingleton<RenderViewportComponent>()
                                            : world.createSingleton<RenderViewportComponent>();
         renderViewport.sceneViewport = sceneViewport;
+        renderViewport.sceneVisible  = !active || activeWorkspace == ToolWorkspace::World;
     }
 
 } // namespace gts::tools

@@ -391,6 +391,31 @@ const UiDispatchResult& UiInputDispatcher::dispatch(UiDocument&         document
     return lastDispatch;
 }
 
+void UiInputDispatcher::leaveSurface(UiDocument& document, UiFocusManager& focus, UiVec2 pointer, bool clearFocus)
+{
+    focus.setHovered(document, UI_PRIMARY_POINTER, UI_INVALID_HANDLE);
+    if (clearFocus)
+    {
+        // A click in the scene has no widget target to take focus from the toolbar.
+        focus.clearFocus(document, UiFocusReason::Pointer);
+        focus.clearNavigationFocus(UI_PRIMARY_INPUT_DEVICE);
+    }
+
+    UiDispatchResult result;
+    result.dispatchSequence = ++dispatchSequence;
+    result.surface          = lastDispatch.surface;
+    result.pointerX         = pointer.x;
+    result.pointerY         = pointer.y;
+    result.focused          = focus.focusedNode();
+    result.focusedLayer     = document.getNodeLayer(result.focused);
+    generatedEvents.clear();
+    if (lastDispatch.hovered != UI_INVALID_HANDLE)
+        generatedEvents.push_back(makeEvent(document, UiEventType::PointerLeave, lastDispatch.hovered, result));
+    if (clearFocus && lastDispatch.focused != UI_INVALID_HANDLE)
+        generatedEvents.push_back(makeEvent(document, UiEventType::FocusLost, lastDispatch.focused, result));
+    lastDispatch = result;
+}
+
 void UiInputDispatcher::clear()
 {
     lastDispatch = {};

@@ -110,6 +110,10 @@ void GravitasEngine::Impl::start()
         timeContext.simulationAlpha = gameLoop.alpha();
 
         ECSWorld& world = sceneManager.getActiveScene()->getWorld();
+        EcsControllerContext ctrlCtx = buildControllerContext(world);
+        if (toolRuntime)
+            toolRuntime->prepare(ctrlCtx);
+        bool sceneVisible = renderingRuntime->prepareViewport(ctrlCtx);
         renderingRuntime->dispatchUiInput(&input, window, timeContext.frame);
         // Escape is shared with UI cancel. Only an unconsumed close ends the loop.
         if (closeRequested && !renderingRuntime->ui()->dispatchResult().cancelConsumed)
@@ -119,7 +123,7 @@ void GravitasEngine::Impl::start()
             const auto simStart = std::chrono::steady_clock::now();
             for (int i = 0; i < ticks; ++i)
             {
-                EcsSimulationContext simCtx{world, gameLoop.simulationDt(), &input};
+                EcsSimulationContext simCtx{world, gameLoop.simulationDt(), sceneVisible ? &input : nullptr};
                 sceneManager.getActiveScene()->onUpdateSimulation(simCtx);
                 input.finishSimulationTick();
             }
@@ -130,14 +134,15 @@ void GravitasEngine::Impl::start()
         // Controller systems — timed for CPU profiling
         {
             const auto           ctrlStart = std::chrono::steady_clock::now();
-            EcsControllerContext ctrlCtx   = buildControllerContext(world);
-            if (toolRuntime != nullptr)
-                toolRuntime->prepare(ctrlCtx);
-            EcsControllerContext sceneCtx = buildControllerContext(world);
-            renderingRuntime->applySceneViewportMetrics(sceneCtx);
-            sceneManager.getActiveScene()->onUpdateControllers(sceneCtx);
-            if (toolRuntime != nullptr)
+            if (toolRuntime && toolRuntime->applyCommands(ctrlCtx))
+                sceneVisible = renderingRuntime->prepareViewport(ctrlCtx);
+            ctrlCtx.input = sceneVisible ? &input : nullptr;
+            sceneManager.getActiveScene()->onUpdateControllers(ctrlCtx);
+            if (toolRuntime)
+            {
+                ctrlCtx.input = &input;
                 toolRuntime->update(ctrlCtx);
+            }
             const auto ctrlEnd = std::chrono::steady_clock::now();
             lastCtrlCpuMs      = std::chrono::duration<float, std::milli>(ctrlEnd - ctrlStart).count();
         }
@@ -169,7 +174,6 @@ void GravitasEngine::Impl::start()
         {
 
             GtsScene* activeScene = sceneManager.getActiveScene();
-            refreshWindowMetrics();
             renderingRuntime->renderFrame(realDt,
                                           *activeScene,
                                           timeContext,

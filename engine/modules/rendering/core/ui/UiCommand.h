@@ -5,6 +5,7 @@
 
 #include "GlmConfig.h"
 #include "ResourceTypes.h"
+#include "RenderViewport.h"
 
 // Vertex format for UI primitives (colored quads, textured quads).
 struct UiVertex
@@ -26,6 +27,7 @@ struct UiDrawCommand
     texture_id_type textureID   = 0;
     uint32_t        indexOffset = 0;
     uint32_t        indexCount  = 0;
+    RenderViewportRect clip{0, 0, 0, 0};
 };
 
 // All renderer-facing UI draw data for one frame.

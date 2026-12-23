@@ -25,7 +25,8 @@ void UiCommandBuffer::addDrawCommand(UiDrawType      type,
     if (!commands.empty())
     {
         UiDrawCommand& last = commands.back();
-        if (last.type == type && last.textureID == textureID && last.indexOffset + last.indexCount == indexOffset)
+        if (!last.clip.valid() && last.type == type && last.textureID == textureID &&
+            last.indexOffset + last.indexCount == indexOffset)
         {
             last.indexCount += indexCount;
             return;

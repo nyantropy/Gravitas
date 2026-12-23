@@ -49,6 +49,7 @@ struct UiSurfaceDesc
     bool          enabled       = true;
     bool          inputEnabled  = true;
     bool          renderEnabled = true;
+    bool          passThroughEmpty = false;
 };
 
 class UiSurface

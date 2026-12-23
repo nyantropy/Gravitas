@@ -25,4 +25,5 @@ struct RenderViewportFrame
     RenderViewportRect sceneRenderViewport;
     RenderViewportRect outputViewport;
     bool               constrained = false;
+    bool               sceneVisible = true;
 };

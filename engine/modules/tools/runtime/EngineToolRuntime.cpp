@@ -218,6 +218,11 @@ namespace gts::tools
     {
         impl->prepare(ctx);
     }
+    bool EngineToolRuntime::applyCommands(const EcsControllerContext& ctx)
+    {
+        return impl->shellSystem.applyCommands(ctx);
+    }
+
     void EngineToolRuntime::update(const EcsControllerContext& ctx)
     {
         impl->runSystem(impl->shellSystem, ctx);

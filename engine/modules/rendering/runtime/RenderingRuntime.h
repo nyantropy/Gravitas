@@ -1,5 +1,6 @@
 #pragma once
 #include "FrameBuildMode.h"
+#include "RenderViewport.h"
 #include "GtsModelFrameData.h"
 
 #include <cstdint>
@@ -19,7 +20,6 @@ struct EcsControllerContext;
 struct GtsExtensionCommand;
 struct GraphicsSettings;
 struct GraphicsSettingsApplyResult;
-struct RenderViewportRect;
 struct TimeContext;
 struct EcsExecutionSelection;
 
@@ -59,7 +59,7 @@ namespace gts::rendering
         void setVisibilityFrozen(bool frozen);
         bool applyExtensionCommand(const GtsExtensionCommand& command);
 
-        void applySceneViewportMetrics(EcsControllerContext& ctx) const;
+        bool prepareViewport(EcsControllerContext& ctx);
         void dispatchUiInput(const InputBindingRegistry* input, const RenderViewportRect& window, uint64_t frameId);
 
         void renderFrame(float                     dt,
@@ -79,6 +79,7 @@ namespace gts::rendering
         GraphicsSettingsCallback                                   graphicsSettingsCallback;
         std::unique_ptr<RenderPipeline>                            renderPipeline;
         std::unique_ptr<UiSystem>                                  uiSystem;
+        RenderViewportFrame                                        viewports;
         bool                                                       uiEnabled = true;
         GtsModelFrameData                                          modelFrame;
         std::shared_ptr<detail::GraphicsSettingsRequestCompletion> pendingGraphicsRequest;

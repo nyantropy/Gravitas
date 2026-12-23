@@ -52,7 +52,8 @@ bool UiSurface::setDesc(const UiSurfaceDesc& desc)
 {
     if (surfaceDesc.name == desc.name && surfaceDesc.kind == desc.kind && surfaceDesc.order == desc.order &&
         surfaceDesc.rect == desc.rect && surfaceDesc.visible == desc.visible && surfaceDesc.enabled == desc.enabled &&
-        surfaceDesc.inputEnabled == desc.inputEnabled && surfaceDesc.renderEnabled == desc.renderEnabled)
+        surfaceDesc.inputEnabled == desc.inputEnabled && surfaceDesc.renderEnabled == desc.renderEnabled &&
+        surfaceDesc.passThroughEmpty == desc.passThroughEmpty)
     {
         return false;
     }
@@ -66,7 +67,14 @@ bool UiSurface::setDesc(const UiSurfaceDesc& desc)
     if (surfaceDesc.name.empty())
         surfaceDesc.name = surfaceId == UI_DEFAULT_SURFACE ? "default-screen" : "surface";
 
-    if (!participatesInInput())
+    if (!surfaceDesc.visible)
+    {
+        // A hidden viewport keeps its modal scopes until the scene becomes visible again.
+        focusState.clearPointer(documentState, UI_PRIMARY_POINTER);
+        dragDropState.clear();
+        dispatcher.clear();
+    }
+    else if (!participatesInInput())
         clearInteractionState();
 
     return true;

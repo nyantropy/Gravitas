@@ -310,8 +310,10 @@ flush boundaries; fixed timestep alone does not promise cross-engine/platform
 determinism. Queued ECS structural commands flush after the current system.
 
 The runtime polls raw input and derives actions before advancing fixed ticks.
-UI input dispatch precedes simulation; each completed simulation tick consumes its
-latched edges. Tool preparation then precedes scene controllers and tool updates.
+It prepares the workspace and resolves the viewport before UI input dispatch.
+Each completed simulation tick consumes its latched edges. The runtime applies
+editor commands before scene controllers and refreshes the viewport on a
+workspace change. Tool controllers run after scene controllers.
 After world events flush, rendering extensions and scheduled screenshot requests
 run before rendering. Pause/scene/quit commands run afterward; capture exit is
 honored after that render. Coordinated shutdown synchronizes graphics, unloads
@@ -596,9 +598,8 @@ takes a world-space `glm::vec3` and returns `std::optional<glm::vec2>`. An inval
 view, a point behind the camera or a point outside the clip volume returns
 `std::nullopt`. Visible points use the same normalized coordinates as picking,
 from (0, 0) at the top left to (1, 1) at the bottom right of the scene viewport.
-The projection matrix already accounts for Y inversion. For a window-sized UI
-surface, scale by the scene viewport's pixel size, add its pixel origin and
-divide by the window's pixel size from `RenderingControllerContext`.
+The projection matrix already accounts for Y inversion. Use the projected
+position directly on a full-size canvas on the default UI surface.
 
 Camera controls, matrix/binding/lifecycle systems, extraction/culling pipelines and
 light extraction are compiled renderer implementations. Their include directories
@@ -853,6 +854,15 @@ fits the scene into the window with centered bars when the aspect ratios differ.
 An explicit smaller viewport such as the World pane fills its assigned rectangle.
 `ScaleOutput` changes the scene's sampling resolution and keeps the full output
 area even when rounding the internal dimensions.
+
+The rendering runtime resolves the displayed rectangle at scene load and before
+input each frame. Its `RenderViewportFrame` supplies the output rectangle for
+camera aspect, picking, the default UI surface and final composition. The backend
+maps that rectangle to the internal render target. In the Assets and Particles
+workspaces the rectangle belongs to the active preview. The runtime skips
+game-world extraction and drawing, hides the game UI and supplies null `input`
+to game simulation and controller updates. The scene keeps its execution profile
+and mounted UI, including open modals.
 
 Backend factories, broad resource allocation, native windows, shader paths, preview
 packets and CPU lighting math are engine-private. Their include directories are
@@ -1384,6 +1394,15 @@ Use `setSelected(context, selected)` to report selection independently
 of appearance, including on buttons styled through `UiTheme`.
 
 UI rectangles and pointer positions use normalized surface coordinates.
+The runtime owns the default surface's viewport, bounds and visibility. Mount
+scene UI there and use `gts::ui::fillLayout()` to cover the displayed scene.
+The editor uses a separate window surface above the scene. The renderer clips
+each surface to its framebuffer rectangle, including floating widgets and shadows.
+With `UiSurfaceDesc::passThroughEmpty`, points without a widget hit can reach a
+lower surface unless the upper surface has a modal. Pointer capture stays with
+its surface across edges. `UiSystem` calls `UiInputDispatcher::leaveSurface`
+to send pointer-leave events on a crossing and clear focus on a press elsewhere.
+
 The window UI is composed at output resolution after the 3D scene. Desktop
 scaling is reflected in the framebuffer size and in the conversion from window
 coordinates to framebuffer pixels. Normalized layouts need no additional DPI
@@ -1403,9 +1422,8 @@ surface's rounded pixel extent, with at least one pixel per axis.
 - `toLocal(point)` and `toScreen(point)` map normalized positions between the
   window and the surface. They preserve positions outside the rectangle for
   captured drags.
-- `fromWindowPixels(rendering.sceneViewport)` places an overlay on the displayed
-  scene in local coordinates. `toWindowPixels(rect)` maps a local rectangle
-  back to framebuffer pixels. Both account for the surface offset and size.
+- `fromWindowPixels(rect)` and `toWindowPixels(rect)` convert between framebuffer
+  pixels and normalized local rectangles, including the surface offset and size.
 
 Use `UiLayoutUnit::Pixels` in preferred, minimum and maximum lengths for
 fixed pixel dimensions. Horizontal and vertical lengths use the respective
@@ -2434,8 +2452,8 @@ runtime include directory only to engine composition; applications use tool
 contracts and `GravitasEngine::applyToolLaunchPreset`. Ordinary string, browser,
 workspace and preview operations use paired headers/sources. After a scene reset,
 preparation applies pending startup options and supplies visibility and viewport
-state before scene loading. Each frame prepares that state once before scene
-controllers. A tab change also updates the viewport that frame. Update runs the
+state before scene loading. Each frame prepares that state before input
+dispatch. A tab change also updates the viewport that frame. Update runs the
 shell, camera, gizmo, debug-draw authoring, picker, selection highlight and
 debug-draw realization in order, flushes and times each controller, then captures
 persistent state. Closing the editor releases both previews.

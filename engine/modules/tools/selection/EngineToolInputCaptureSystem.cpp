@@ -3,7 +3,7 @@
 #include "EcsControllerContext.h"
 #include "EngineToolInputCaptureComponent.h"
 #include "InputBindingRegistry.h"
-#include "RenderViewportComponent.h"
+#include "RenderingControllerContext.h"
 #include "ToolDefaultBindings.h"
 #include "UiInteraction.h"
 
@@ -42,7 +42,7 @@ namespace gts::tools
             pointerReady          = true;
             capture.scrollY       = static_cast<float>(ctx.input->scrollY());
 
-            const auto& viewport = ctx.world.getSingleton<RenderViewportComponent>().sceneViewport;
+            const auto& viewport = gts::rendering::controllerContext(ctx).sceneViewport;
 
             capture.pointerOverViewport = viewport.remapPointer(static_cast<float>(mouseX),
                                                                 static_cast<float>(mouseY),

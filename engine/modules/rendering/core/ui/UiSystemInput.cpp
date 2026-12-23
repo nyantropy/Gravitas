@@ -28,11 +28,30 @@ UiSystem::dispatchInput(const UiInputFrame& input, uint64_t frameId, int viewpor
     {
         for (auto& [_, record] : surfaces)
             record.surface.clearInteractionState();
+    }
 
+    const UiSurfaceId surfaceId = enabled ? selectInputSurface(input) : UI_INVALID_SURFACE;
+    if (enabled && (lastDispatchResult.surface != surfaceId || input.primaryPressed))
+    {
+        for (auto& [id, other] : surfaces)
+        {
+            if (id == surfaceId || (id != lastDispatchResult.surface && !input.primaryPressed))
+                continue;
+            auto&      surface    = other.surface;
+            const auto pointer    = surface.document().surfaceMetrics().toLocal({input.pointerX, input.pointerY});
+            auto&      dispatcher = surface.inputDispatcher();
+            dispatcher.leaveSurface(surface.document(), surface.focusManager(), pointer, input.primaryPressed);
+            propagateDispatchEvents(other, dispatcher.dispatchResult().dispatchSequence);
+        }
+    }
+    SurfaceRecord* record = findSurfaceRecord(surfaceId);
+    if (record == nullptr)
+    {
+        tooltipState                       = {};
         lastDispatchResult                 = {};
         lastDispatchResult.dispatched      = true;
         lastDispatchResult.frameId         = frameId;
-        lastDispatchResult.surface         = defaultSurfaceId;
+        lastDispatchResult.surface         = enabled ? UI_INVALID_SURFACE : defaultSurfaceId;
         lastDispatchResult.pointerX        = input.pointerX;
         lastDispatchResult.pointerY        = input.pointerY;
         lastDispatchResult.scrollX         = input.scrollX;
@@ -41,29 +60,6 @@ UiSystem::dispatchInput(const UiInputFrame& input, uint64_t frameId, int viewpor
         lastDispatchResult.primaryPressed  = input.primaryPressed;
         lastDispatchResult.primaryReleased = input.primaryReleased;
         lastDispatchResult.cancelPressed   = input.cancelPressed;
-        return lastDispatchResult;
-    }
-
-    const UiSurfaceId surfaceId = selectInputSurface(input);
-    if (input.primaryPressed)
-    {
-        for (auto& [id, other] : surfaces)
-        {
-            auto& focus = other.surface.focusManager();
-            if (id != surfaceId && focus.textInputFocusedNode() != UI_INVALID_HANDLE)
-                focus.clearFocus(other.surface.document(), UiFocusReason::Pointer);
-        }
-    }
-    SurfaceRecord* record = findSurfaceRecord(surfaceId);
-    if (record == nullptr)
-    {
-        tooltipState                  = {};
-        lastDispatchResult            = {};
-        lastDispatchResult.dispatched = true;
-        lastDispatchResult.frameId    = frameId;
-        lastDispatchResult.surface    = UI_INVALID_SURFACE;
-        lastDispatchResult.pointerX   = input.pointerX;
-        lastDispatchResult.pointerY   = input.pointerY;
         return lastDispatchResult;
     }
 
@@ -268,7 +264,7 @@ bool UiSystem::hasTextInputFocus() const
     return false;
 }
 
-UiSurfaceId UiSystem::selectInputSurface(const UiInputFrame& input) const
+UiSurfaceId UiSystem::selectInputSurface(const UiInputFrame& input)
 {
     if (input.hasNavigationRequest() || (!input.keyboardEvents.empty() && hasTextInputFocus()))
     {
@@ -293,14 +289,23 @@ UiSurfaceId UiSystem::selectInputSurface(const UiInputFrame& input) const
 
     for (auto it = orderedSurfaces.rbegin(); it != orderedSurfaces.rend(); ++it)
     {
-        const SurfaceRecord* record = findSurfaceRecord(*it);
-        if (record == nullptr || !record->surface.participatesInInput())
+        auto* record = findSurfaceRecord(*it);
+        if (!record || !record->surface.participatesInInput())
             continue;
-        if (record->surface.containsScreenPoint(input.pointerX, input.pointerY))
-            return *it;
+        auto& surface = record->surface;
+        if (!surface.containsScreenPoint(input.pointerX, input.pointerY))
+            continue;
+        if (surface.desc().passThroughEmpty && !surface.modalManager().hasModal())
+        {
+            updateSurfaceLayout(*record);
+            const auto local = surface.document().surfaceMetrics().toLocal({input.pointerX, input.pointerY});
+            if (surface.document().hitTest(local.x, local.y) == UI_INVALID_HANDLE)
+                continue;
+        }
+        return *it;
     }
 
-    return surfaces.find(defaultSurfaceId) == surfaces.end() ? UI_INVALID_SURFACE : defaultSurfaceId;
+    return UI_INVALID_SURFACE;
 }
 
 void UiSystem::propagateDispatchEvents(SurfaceRecord& record, uint64_t dispatchSequence)
