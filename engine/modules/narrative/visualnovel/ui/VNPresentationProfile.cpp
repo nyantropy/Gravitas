@@ -282,7 +282,10 @@ namespace gts::vn
         UiStyleClass choiceButton;
         choiceButton.base.skin = profile.dialogueSkin.choice.normal;
         if (profile.dialogueSkin.choice.hover)
-            choiceButton.states[UiStyleState::Hover].skin = *profile.dialogueSkin.choice.hover;
+        {
+            choiceButton.states[UiStyleState::Hover].skin   = *profile.dialogueSkin.choice.hover;
+            choiceButton.states[UiStyleState::Focused].skin = *profile.dialogueSkin.choice.hover;
+        }
         if (profile.dialogueSkin.choice.pressed)
             choiceButton.states[UiStyleState::Pressed].skin = *profile.dialogueSkin.choice.pressed;
         if (profile.dialogueSkin.choice.disabled)
@@ -315,15 +318,8 @@ namespace gts::vn
         theme.setStyleClass(VNThemeClass::MerchantPlayerInventory, merchantPane);
         theme.setStyleClass(VNThemeClass::MerchantVendorInventory, merchantPane);
 
-        UiStyleClass merchantActionButton;
-        merchantActionButton.base.skin            = profile.dialogueSkin.choice.normal;
+        UiStyleClass merchantActionButton         = choiceButton;
         merchantActionButton.base.foregroundColor = {0.94f, 0.98f, 0.90f, 1.0f};
-        if (profile.dialogueSkin.choice.hover)
-            merchantActionButton.states[UiStyleState::Hover].skin = *profile.dialogueSkin.choice.hover;
-        if (profile.dialogueSkin.choice.pressed)
-            merchantActionButton.states[UiStyleState::Pressed].skin = *profile.dialogueSkin.choice.pressed;
-        if (profile.dialogueSkin.choice.disabled)
-            merchantActionButton.states[UiStyleState::Disabled].skin = *profile.dialogueSkin.choice.disabled;
         theme.setStyleClass(VNThemeClass::MerchantActionButton, merchantActionButton);
 
         UiStyleClass merchantDisabledItem;

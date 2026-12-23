@@ -91,7 +91,6 @@ namespace gts::vn
         panelDesc.styleClass = VNThemeClass::DialoguePanel;
         panelDesc.visible    = false;
         handles.panel.build(widgetContext, handles.dialogueLayer, panelDesc);
-        makeOverlayContent(widgetContext, handles.panel.content());
 
         gts::ui::UiPanelDesc nameplateDesc;
         nameplateDesc.layout     = overlaySlotLayout(layout.nameplateSlot);
@@ -122,7 +121,14 @@ namespace gts::vn
         continuePanelDesc.styleClass = VNThemeClass::ContinuePanel;
         continuePanelDesc.visible    = false;
         handles.continuePanel.build(widgetContext, handles.dialogueLayer, continuePanelDesc);
-        makeOverlayContent(widgetContext, handles.continuePanel.content());
+        // Measure the prompt from its label. The dialogue and nameplate use canvas anchors for their text insets.
+        const UiHandle promptContent = handles.continuePanel.content();
+        if (const UiNode* node = context.ui.findNode(context.surface, promptContent))
+        {
+            UiLayoutSpec promptLayout = node->layout;
+            promptLayout.layoutMode   = UiLayoutMode::Overlay;
+            context.ui.setLayout(context.surface, promptContent, promptLayout);
+        }
 
         gts::ui::UiLabelDesc continueDesc;
         continueDesc.layout          = gts::ui::fillLayout();
@@ -361,16 +367,6 @@ namespace gts::vn
         layout.fixedWidth   = width;
         layout.fixedHeight  = height;
         return layout;
-    }
-
-    void VNDialogueUi::makeOverlayContent(gts::ui::UiWidgetContext& context, UiHandle handle)
-    {
-        const UiNode* node   = context.ui.findNode(context.surface, handle);
-        UiLayoutSpec  layout = gts::ui::fillLayout();
-        layout.layoutMode    = UiLayoutMode::Overlay;
-        if (node != nullptr)
-            layout.padding = node->layout.padding;
-        context.ui.setLayout(context.surface, handle, layout);
     }
 
     void VNDialogueUi::setState(gts::ui::UiWidgetContext& context, UiHandle handle, bool visible, bool interactable)

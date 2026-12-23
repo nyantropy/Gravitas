@@ -55,7 +55,6 @@ namespace gts::vn
         static UiLayoutSpec contentSlotLayout(const VNContentSlotLayout& slot);
         static UiLayoutSpec anchored(float x, float y, float width, float height);
         static UiLayoutSpec absolute(float x, float y, float width, float height);
-        static void         makeOverlayContent(gts::ui::UiWidgetContext& context, UiHandle handle);
         static void setState(gts::ui::UiWidgetContext& context, UiHandle handle, bool visible, bool interactable);
     };
 } // namespace gts::vn

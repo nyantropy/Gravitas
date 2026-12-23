@@ -1789,6 +1789,11 @@ binding and caption; margins use normalized surface coordinates, so a negative
 bottom margin places the prompt below the dialogue area's edge. Leave enough
 screen space below the dialogue for that placement.
 
+`bodyTextSlot` and `speakerTextSlot` insets are fractions of the padded
+content area of the dialogue panel and nameplate respectively.
+When a profile supplies `dialogueSkin.choice.hover`, the VN theme uses it
+for both pointer hover and keyboard focus on choices and merchant action buttons.
+
 For example, during scene setup after preparing execution inputs and a font:
 
 ```cpp
