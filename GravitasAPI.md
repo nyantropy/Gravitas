@@ -2227,6 +2227,9 @@ types and format-specific helpers remain private. OBJ validates source indices a
 color presence before TinyOBJ triangulation. glTF keeps scene pruning, skin
 associations and animation membership at the source boundary. Neither importer
 exposes a partial bundle after failure.
+Gravitas samples images from the top left. The glTF importer preserves UVs
+and tangent handedness as authored. The OBJ importer converts bottom-left
+texture coordinates on import.
 
 `GtsModelCooker` selects an encoding from the validated bundle,
 then prepares and encodes the complete package before publication. A static mesh
@@ -2275,6 +2278,11 @@ fresh build copy. It validates all manifests before cooking. Duplicate IDs,
 missing models or declared textures, and source models without a matching
 manifest fail the command. Products go beside each copied manifest. A failed
 import stops the batch. The cooker publishes each model independently.
+
+Use `assetc cook-assets <assets-directory> --validate-only` to check the
+whole collection before scheduling individual asset directories for cooking.
+It checks the same manifests, IDs and input file presence without importing
+geometry, decoding images or writing products. It can run on a source tree.
 
 `assetc import <source> --output <directory>` supports OBJ/glTF/GLB/image input,
 `--importer obj|gltf|image`, `--base-color-texture`, `--vertex-color-only`,

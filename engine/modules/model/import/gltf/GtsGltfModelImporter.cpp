@@ -394,9 +394,10 @@ GtsModelImportResult GtsGltfModelImporter::importAsset(const GtsModelImportReque
                         }
                         else if (kind == GtsVertexSemantic::TexCoord)
                         {
+                            // glTF and the renderer both sample images from the top left.
                             std::vector<glm::vec2> values(accessor.count);
                             for (size_t i = 0; i < accessor.count; ++i)
-                                values[i] = {read(i, 0), 1 - read(i, 1)};
+                                values[i] = {read(i, 0), read(i, 1)};
                             result.values = std::move(values);
                         }
                         else
@@ -406,12 +407,8 @@ GtsModelImportResult GtsGltfModelImporter::importAsset(const GtsModelImportReque
                             {
                                 values[i] = {
                                     read(i, 0), read(i, 1), read(i, 2), accessor.components == 3 ? 1 : read(i, 3)};
-                                if (kind == GtsVertexSemantic::Tangent)
-                                {
-                                    if (values[i].w != 1 && values[i].w != -1)
-                                        throwDecodeError("GLTF_TANGENT_W", "Tangent handedness must be +1 or -1", aloc);
-                                    values[i].w *= -1;
-                                }
+                                if (kind == GtsVertexSemantic::Tangent && values[i].w != 1 && values[i].w != -1)
+                                    throwDecodeError("GLTF_TANGENT_W", "Tangent handedness must be +1 or -1", aloc);
                             }
                             result.values = std::move(values);
                         }

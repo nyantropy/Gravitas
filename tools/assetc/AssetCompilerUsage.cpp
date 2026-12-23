@@ -9,6 +9,6 @@ namespace gts::assetc
         std::cerr << "usage: assetc import <source> [--output <directory>] "
                   << "[--importer <name>] [--base-color-texture <path>] [--vertex-color-only] "
                   << "[--texture-role <role>] [--single-mip]\n"
-                  << "       assetc cook-assets <copied assets directory>\n";
+                  << "       assetc cook-assets <assets directory> [--validate-only]\n";
     }
 } // namespace gts::assetc

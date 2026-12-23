@@ -73,7 +73,7 @@ namespace
         return result.succeeded();
     }
 
-    int cookAssets(const fs::path& root)
+    int cookAssets(const fs::path& root, bool validateOnly)
     {
         std::set<fs::path> manifests;
         std::set<fs::path> sources;
@@ -117,6 +117,8 @@ namespace
         }
         if (!sources.empty())
             throw std::runtime_error("Model has no matching asset.json: " + sources.begin()->string());
+        if (validateOnly)
+            return 0;
 
         for (const auto& [source, texture] : inputs)
         {
@@ -133,11 +135,17 @@ namespace
 
 int main(int argc, char** argv)
 {
-    if (argc == 3 && std::string_view(argv[1]) == "cook-assets")
+    if (argc >= 3 && std::string_view(argv[1]) == "cook-assets")
     {
+        const bool validateOnly = argc == 4 && std::string_view(argv[3]) == "--validate-only";
+        if (argc != 3 && !validateOnly)
+        {
+            gts::assetc::printUsage();
+            return 1;
+        }
         try
         {
-            return cookAssets(argv[2]);
+            return cookAssets(argv[2], validateOnly);
         }
         catch (const std::exception& error)
         {
