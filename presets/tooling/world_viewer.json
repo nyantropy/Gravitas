@@ -1,8 +1,7 @@
 {
   "tools": {
     "visible": true,
-    "workspace": "world",
-    "scene": "room_visual_test"
+    "workspace": "world"
   },
   "screenshots": {
     "enabled": true,

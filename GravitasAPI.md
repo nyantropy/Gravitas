@@ -2326,7 +2326,9 @@ Read-only readiness/frame telemetry belongs to developer observation, not rules.
 Apply an owned preset with `GravitasEngine::applyToolLaunchPreset` during startup.
 The host handles CLI parsing/initial-scene selection; the preset is not a generic
 engine command-line parser. Maintained example presets live in
-[presets/tooling](presets/tooling). A preset has optional `tools` and `screenshots`
+[presets/tooling](presets/tooling). These presets keep the host's initial scene
+and use workspace discovery. Keep presets that target a specific scene, model
+or effect in the application. A preset has optional `tools` and `screenshots`
 objects. Tools fields include visible, workspace (world/particles/assets), scene,
 visualEvaluation, debugDraw, gizmos, particleEffect, assetManifest and selected
 emitter/module. Screenshot fields are enabled, afterSeconds, intervalSeconds,
@@ -2408,7 +2410,8 @@ the anchor ends the edit session and removes the assembly. Save before
 unloading or regenerating the scene.
 
 In **Assets**, scroll the list with the wheel or move focus with
-**Up/Down**. Click a row or press **Enter** to select it. A preset's
+**Up/Down**. The first manifest in path order supplies the initial preview.
+Click a row or press **Enter** to select it. An application preset's
 `assetManifest` selects the matching entry after discovery, including
 entries outside the initial viewport. Assets checks for `asset.json` files
 on entry and about once a second while active. It rereads a manifest when
@@ -2432,6 +2435,9 @@ Navigating a preview in **Assets** or **Particles** leaves the World
 camera and scene selection unchanged.
 
 Particles checks for effects on entry and about once a second while active.
+It opens the first listed effect on initial discovery unless an effect is
+already open or the application requested a specific `particleEffect`.
+An explicit open failure remains visible.
 **New effect** and **Save as** update the list immediately. Discovery leaves
 the open effect in memory. Use **Reload** to read external edits to that file.
 
@@ -2514,8 +2520,8 @@ the source tree are separate editing targets.
 
 The editor uses an [Open Sans SemiBold bitmap atlas](resources/fonts/open_sans_ui.font.json)
 with printable ASCII coverage. The [font license](resources/fonts/open_sans_ui.LICENSE.txt)
-ships alongside it. A project-provided `resources/fonts/editor_sans.font.json`
-still takes priority. Game and VN font selection remain independent.
+ships alongside it. The editor loads this font from the engine's resources.
+Game and VN font selection remain independent.
 
 Preset loading checks inspection/read/close failures and preserves the previous
 output on failure. Paths resolve from the working directory first, then the project
@@ -2564,11 +2570,11 @@ dirty-file protection, reload and playback policies remain unchanged.
 In a DungeonCrawler checkout, from its `build/src/`:
 
 ```sh
-./DungeonCrawler --tooling-preset=engine/presets/tooling/editor_eval_world.json --screenshot-directory=/tmp/gravitas-world-capture
+./DungeonCrawler --tooling-preset=engine/presets/tooling/world_viewer.json --screenshot-directory=/tmp/gravitas-world-capture
 ```
 
 That host resolves preset paths against its configured project root when needed.
-Its Yune presets live in the application `presets/` directory. Capture uses the
+Its scene-specific presets live in the application `presets/` directory. Capture uses the
 renderer-owned path and asynchronous PNG writer, with exit after writes drain;
 presets do not simulate UI clicks. Inspect the saved PNG to validate appearance,
 and use actual interaction/state tests for behavior. Preset capture success alone

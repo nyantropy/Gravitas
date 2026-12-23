@@ -22,14 +22,12 @@
 #include "EngineToolStateComponent.h"
 #include "EngineToolWorkspaceComponent.h"
 #include "GraphicsConstants.h"
-#include "GtsPaths.h"
 #include "InputBindingRegistry.h"
 #include "ParticleEditorSession.h"
 #include "ParticleEffectAsset.h"
 #include "ParticleEmitterComponent.h"
 #include "ParticleModuleAuthoring.h"
 #include "RegisteredSceneInfo.h"
-#include "TimeContext.h"
 #include "ToolLaunchPreset.h"
 #include "ToolStringUtils.h"
 #include "UiSystem.h"
@@ -79,20 +77,6 @@ namespace gts::tools
             }
             worldEditor.fillView(ctx, state, view);
             return view;
-        }
-
-        if (ctx.time)
-            listingRefreshSeconds -= ctx.time->unscaledDeltaTime;
-        if (listingRefreshSeconds <= 0.0f)
-        {
-            if (activeWorkspace == ToolWorkspace::Assets)
-                assetSession.refresh({GtsPaths::getProjectRoot() / "resources/assets",
-                                      "resources/assets",
-                                      "../resources/assets",
-                                      "../../resources/assets"});
-            else
-                refreshEffectRows(ctx.world);
-            listingRefreshSeconds = 1.0f;
         }
 
         if (activeWorkspace == ToolWorkspace::Assets)

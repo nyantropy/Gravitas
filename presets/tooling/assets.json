@@ -1,9 +1,7 @@
 {
   "tools": {
     "visible": true,
-    "workspace": "assets",
-    "scene": "dungeon_test",
-    "assetManifest": "resources/assets/shop_shelf/asset.json"
+    "workspace": "assets"
   },
   "screenshots": {
     "enabled": true,

@@ -18,7 +18,6 @@
 #include "ToolWorkspace.h"
 #include "UiComposition.h"
 class ECSWorld;
-class IUiResourceProvider;
 namespace gts::tools
 {
     struct EngineToolStateComponent;
@@ -67,6 +66,7 @@ namespace gts::tools
 
         DirectoryListing                   particleFiles{".json"};
         std::vector<ToolSelectableRowData> effectRows;
+        bool                               initialEffectPending = true;
 
         float                        listingRefreshSeconds = 0.0f;
         AssetBrowserSession          assetSession;
@@ -76,8 +76,6 @@ namespace gts::tools
         EngineToolPreviewCoordinator previewCoordinator;
 
         void publishWorkspace(const EcsControllerContext& ctx, bool active);
-
-        bool tryLoadFont(IUiResourceProvider& resources, const std::string& path);
 
         ToolShellView buildView(const EcsControllerContext&         ctx,
                                 const EngineToolStateComponent&     state,

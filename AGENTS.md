@@ -74,8 +74,10 @@ policies. Keep application-specific decisions out of engine capabilities.
   and implementation, including any capability-local runtime code.
 - `engine/runtime/`: `GravitasEngine`, startup/platform/loop and coordinated
   execution policy across installed capabilities.
-- `tools/assetc/` owns the offline C++ cooker; `presets/tooling/` owns maintained
-  launch inputs. `cmake/` holds platform dependency setup. The old test/benchmark
+- `tools/assetc/` owns the offline C++ cooker. Keep `presets/tooling/` independent
+  of application scenes and assets. Use discovery for initial previews and keep
+  targeted presets in the consuming application.
+  `cmake/` holds platform dependency setup. The old test/benchmark
   suites and validation applications are retired.
 - `external/` is vendor-owned. Assets and GLSL/SPIR-V live under `resources/` and
   `shaders/`; do not change them incidentally during cleanup.

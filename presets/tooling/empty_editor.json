@@ -1,8 +1,7 @@
 {
   "tools": {
     "visible": true,
-    "workspace": "world",
-    "scene": "dungeon_test"
+    "workspace": "world"
   },
   "screenshots": {
     "enabled": false,

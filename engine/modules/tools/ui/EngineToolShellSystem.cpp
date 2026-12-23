@@ -45,9 +45,10 @@ namespace gts::tools
     {
         // Only owned editor values can cross worlds. Rebuild the preview from the in-memory effect.
         EngineToolShellSystem next(preview);
-        next.activeWorkspace = activeWorkspace;
-        next.particleSession = std::move(particleSession);
-        *this                = std::move(next);
+        next.activeWorkspace      = activeWorkspace;
+        next.initialEffectPending = initialEffectPending;
+        next.particleSession      = std::move(particleSession);
+        *this                     = std::move(next);
     }
 
     void EngineToolShellSystem::update(const EcsControllerContext& ctx)
@@ -64,17 +65,18 @@ namespace gts::tools
             ctx.input->pushContext(gts::input::defaults::tools::Context);
         shellActive = true;
 
-        auto* resources = gts::rendering::controllerContext(ctx).uiResources;
-        if (!fontReady && resources)
-        {
-            if (!tryLoadFont(*resources, "resources/fonts/editor_sans.font.json"))
-                tryLoadFont(*resources,
-                            GraphicsConstants::ENGINE_RESOURCES + "/" + DefaultEditorTheme.typography.fontAsset);
-        }
         if (!fontReady)
         {
-            state.status = "TOOLS FONT NOT READY";
-            return;
+            auto*       resources = gts::rendering::controllerContext(ctx).uiResources;
+            const auto  path      = GraphicsConstants::ENGINE_RESOURCES + "/" + DefaultEditorTheme.typography.fontAsset;
+            const auto* loaded    = resources ? resources->getFont(resources->requestFont(path)) : nullptr;
+            if (!loaded)
+            {
+                state.status = "TOOLS FONT NOT READY";
+                return;
+            }
+            font      = *loaded;
+            fontReady = true;
         }
 
         UiSystem&                   ui    = *gts::ui::controllerContext(ctx).ui;
@@ -99,8 +101,30 @@ namespace gts::tools
             return;
         }
 
+        if (activeWorkspace != ToolWorkspace::World && ctx.time)
+            listingRefreshSeconds -= ctx.time->unscaledDeltaTime;
+        if (activeWorkspace != ToolWorkspace::World && listingRefreshSeconds <= 0.0f)
+        {
+            if (activeWorkspace == ToolWorkspace::Assets)
+                assetSession.refresh({GtsPaths::getProjectRoot() / "resources/assets",
+                                      "resources/assets",
+                                      "../resources/assets",
+                                      "../../resources/assets"});
+            else
+                refreshEffectRows(ctx.world);
+            listingRefreshSeconds = 1.0f;
+        }
+
         if (activeWorkspace == ToolWorkspace::Particles)
+        {
+            if (initialEffectPending && !effectRows.empty())
+            {
+                initialEffectPending = false;
+                if (!particleSession.hasAsset())
+                    particleSession.open(effectRows.front().id, state.status, true, false);
+            }
             previewCoordinator.syncParticle(particleSession);
+        }
 
         ToolShellView view = buildView(ctx, state, ctx.world.getSingleton<EngineToolWorkspaceComponent>());
         shell->setView(view);
@@ -147,6 +171,7 @@ namespace gts::tools
 
         if (!options.particleEffect.empty())
         {
+            initialEffectPending = false;
             if (!options.hasWorkspace)
                 activeWorkspace = ToolWorkspace::Particles;
             if (particleSession.open(options.particleEffect, status, true, false))
@@ -225,17 +250,6 @@ namespace gts::tools
     {
         const auto& window = gts::rendering::controllerContext(ctx).window;
         publishEngineToolWorkspace(ctx.world, UiSurfaceMetrics(window.width, window.height), active, activeWorkspace);
-    }
-
-    bool EngineToolShellSystem::tryLoadFont(IUiResourceProvider& resources, const std::string& path)
-    {
-        const auto* loadedFont = resources.getFont(resources.requestFont(path));
-        if (loadedFont == nullptr)
-            return false;
-
-        font      = *loadedFont;
-        fontReady = true;
-        return true;
     }
 
 } // namespace gts::tools

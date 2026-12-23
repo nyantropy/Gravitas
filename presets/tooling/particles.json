@@ -1,11 +1,7 @@
 {
   "tools": {
     "visible": true,
-    "workspace": "particles",
-    "scene": "dungeon_test",
-    "particleEffect": "resources/particles/ambient_brazier.json",
-    "selectedEmitter": 0,
-    "selectedModule": 0
+    "workspace": "particles"
   },
   "screenshots": {
     "enabled": true,
