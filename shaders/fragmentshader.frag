@@ -1,7 +1,7 @@
 #version 450
 
 layout(location = 0) in vec2 fragTexCoord;
-layout(location = 1) in vec3 fragColor;
+layout(location = 1) in vec4 fragColor;
 layout(location = 2) in vec3 fragWorldPosition;
 layout(location = 3) in vec3 fragWorldNormal;
 layout(location = 4) in vec4 fragWorldTangent;
@@ -23,7 +23,7 @@ pc;
 
 void main()
 {
-    vec4 color = pc.baseColor * vec4(fragColor, 1.0);
+    vec4 color = pc.baseColor * fragColor;
     if (pc.materialFlags.x == 0)
     {
         vec4 sampled = texture(texSampler, fragTexCoord);

@@ -236,10 +236,9 @@ void RenderResourceManager::releaseObjectSlot(ssbo_id_type slot)
 
 uint32_t RenderResourceManager::writeObjectDataForFrameAndMarkStale(uint32_t         frameIndex,
                                                                     ssbo_id_type     slot,
-                                                                    const glm::mat4& model,
-                                                                    const glm::vec4& uvTransform)
+                                                                    const ObjectUBO& data)
 {
-    return objectSSBOManager->writeSlotObjectDataForFrameAndMarkStale(frameIndex, slot, model, uvTransform);
+    return objectSSBOManager->writeSlotForFrameAndMarkStale(frameIndex, slot, data);
 }
 
 uint32_t RenderResourceManager::writePendingObjectDataForFrame(uint32_t frameIndex)

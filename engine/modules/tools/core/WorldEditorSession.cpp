@@ -25,6 +25,7 @@
 #include "TransformDirtyHelpers.h"
 #include "TransformHierarchyHelpers.h"
 #include "TransformMatrixHelpers.h"
+#include "VisualTint.h"
 
 namespace gts::tools
 {
@@ -221,7 +222,10 @@ namespace gts::tools
             }
             else if (edit.attachment.empty())
             {
-                updated.prepare(ctx, assetsRoot()).applyMaterial(world, owner);
+                if (edit.part.unlit != edit.updated.unlit)
+                    updated.prepare(ctx, assetsRoot()).applyMaterial(world, owner);
+                else
+                    rendering::setVisualTint(world, owner, glm::vec4(updated.tint, 1));
                 select(state, owner, "Material  |  " + updated.name);
             }
             else

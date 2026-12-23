@@ -20,6 +20,7 @@ struct GtsModelDraw
     uint32_t                                   primitiveIndex = 0;
     MaterialFrameState                         material;
     glm::mat4                                  worldFromGeometry{1};
+    glm::vec4                                  tint{1.0f};
     float                                      cameraDepth = 0;
 };
 

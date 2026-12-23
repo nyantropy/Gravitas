@@ -43,6 +43,7 @@ namespace gts::rendering
 
         StaticMeshComponent                      mesh;
         GtsModelHandle                           model;
+        glm::vec4                                modelTint{1.0f};
         BoundsComponent                          bounds;
         std::optional<SurfaceMaterialDescriptor> overrideMaterial;
     };

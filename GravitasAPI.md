@@ -582,10 +582,10 @@ Include `StaticMeshComponent.h` and call `gts::rendering::preloadStaticMesh(ctx,
 from a controller to warm the static geometry cache without creating an entity
 or allocating an object slot. With `useMeshMaterials`, this also resolves cooked
 submesh materials for the current world and returns their handles in draw order.
-With `useMeshMaterials`, `StaticMeshComponent::tint` multiplies each submesh's
-base color. It defaults to white. Set `unlit = true` to skip lighting while
-retaining the base color texture. Changing either value refreshes the binding
-without modifying materials used by other variants.
+With `useMeshMaterials`, set `unlit = true` to skip lighting while retaining
+the base color texture. `StaticMeshComponent::tint` defaults to white and
+multiplies the base color at draw time. Preloading returns shared material
+handles independent of the object tint.
 The vector is empty without a provider or mesh materials. Entity-level material overrides remain
 separate. The call uses the ordinary binding path and can block on first use.
 Spread requests across frames when preparing future views. Without a resource
@@ -1263,6 +1263,10 @@ materials and static, rigid animated or skinned occurrence state. The applicatio
 skin palettes nor uploads bone matrices. Material overrides are per slot or
 model-wide and must belong to the same live material runtime; teardown invalidates
 associations even if a shared instance object survives. Rebinding is explicit.
+
+`ModelInstanceComponent::tint` defaults to white. Rendering applies it to
+the base color of every rigid and skinned part after resolving material
+overrides. It leaves the material bindings and animation state intact.
 
 `instance.materialBindings()` returns an owned list of `GtsModelMaterialBinding`
 values (declared in `GtsModelInstance.h`), one entry per assigned
@@ -2143,13 +2147,24 @@ const Entity prop = asset.instantiate(world, placement);
 
 Keep the prepared value for repeated placements. It retains no frame context,
 world or entity. Construction resolves paths under `resources/assets` and
-requests model packages. The optional third argument is an RGBA tint for
-flat meshes or texture overrides. Set the fourth argument to true to request
+requests model packages. The optional third argument is an RGBA multiplier
+for the base color of every part, including animated models. It preserves
+textures, lighting and emission settings. Set the fourth argument to true to request
 unlit rendering. On a model package this selects a single unlit override
-using the manifest's base color texture or a solid color. Lit model packages
-require white tint and retain their authored per-part materials.
+using the manifest's base color texture or a solid color.
 `asset.preload(ctx)` warms static mesh bindings and shared
 materials in `ctx.world` without spawning a prop.
+
+For a live color change, include `VisualTint.h` from `gravitas_rendering`.
+Pass the entity carrying the `StaticMeshComponent` or `ModelInstanceComponent`.
+Other entities throw `std::invalid_argument`. Each call replaces the previous
+object tint. It preserves the material's blend mode and does not change
+other instances that use the same material.
+
+```cpp
+gts::rendering::setVisualTint(world, prop, {0.4f, 0.8f, 1.0f, 1.0f});
+gts::rendering::setVisualTint(world, prop, glm::vec4(1.0f)); // Restore authored colors.
+```
 
 For a flat mesh using its own materials, `asset.sharedMeshMaterial(ctx, name)`
 returns the shared world handle for a unique authored material name.
@@ -2444,7 +2459,7 @@ Select an authored part and open **Details**. Choose **Visual** to replace
 its asset while retaining the part name, local transform, tint override and
 named children. The replacement gets a new entity identity. Undo and redo
 also replace the entity. The original stays in place if preparation fails.
-Edit **Color** to tint a mesh. Toggle **Unlit** to bypass scene lighting.
+Edit **Color** to tint a static mesh or animated model. Toggle **Unlit** to bypass scene lighting.
 To attach a point light or a complete particle effect, enter an optional
 attachment name before choosing from **Attach**. An empty field generates
 a unique name. New attachments start at the top center of the part's

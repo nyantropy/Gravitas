@@ -8,7 +8,7 @@ layout(location = 4) in vec2 inTexCoord;
 layout(location = 5) in uint instanceObjectIndex;
 
 layout(location = 0) out vec2 fragTexCoord;
-layout(location = 1) out vec3 fragColor;
+layout(location = 1) out vec4 fragColor;
 layout(location = 2) out vec3 fragWorldPosition;
 layout(location = 3) out vec3 fragWorldNormal;
 layout(location = 4) out vec4 fragWorldTangent;
@@ -42,7 +42,7 @@ void main()
 
     gl_Position       = cam.proj * cam.view * worldPosition;
     fragTexCoord      = inTexCoord * objectData.uvTransform.xy + objectData.uvTransform.zw;
-    fragColor         = inColor.rgb;
+    fragColor         = vec4(inColor.rgb, 1.0) * objectData.tint;
     fragWorldPosition = worldPosition.xyz;
     fragWorldNormal   = safeNormalize(normalMatrix * inNormal, vec3(0.0, 0.0, 1.0));
 

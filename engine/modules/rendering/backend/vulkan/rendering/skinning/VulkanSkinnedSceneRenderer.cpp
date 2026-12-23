@@ -10,6 +10,7 @@
 #include "VulkanSkinnedMeshResource.h"
 #include "VulkanSkinPaletteBuffer.h"
 #include "VulkanSkinningBuffer.h"
+#include "ObjectUBO.h"
 #include "RenderResourceManager.h"
 #include "DescriptorSetManager.h"
 #include "VulkanBackendContext.h"
@@ -116,7 +117,7 @@ void VulkanSkinnedSceneRenderer::prepare(const GtsModelFrameData& data, uint32_t
         if (updatedPalettes.insert(paletteKey).second)
             palette->buffer->update(frame, *draw.palette);
         resources.writeObjectDataForFrameAndMarkStale(
-            frame, placement->objectSlot, draw.worldFromGeometry, glm::vec4(1, 1, 0, 0));
+            frame, placement->objectSlot, {.model = draw.worldFromGeometry, .tint = draw.tint});
         auto material = draw.material;
         auto fallback = [&](texture_id_type& texture, MaterialTextureRole role)
         {

@@ -22,6 +22,7 @@ struct MeshResource;
 struct TextureResource;
 struct CameraBufferResource;
 struct CameraUBO;
+struct ObjectUBO;
 namespace gts::vulkan
 {
     class EnvironmentResourceManager;
@@ -135,10 +136,7 @@ class RenderResourceManager : public IResourceProvider
 
     void releaseObjectSlot(ssbo_id_type slot) override;
 
-    uint32_t writeObjectDataForFrameAndMarkStale(uint32_t         frameIndex,
-                                                 ssbo_id_type     slot,
-                                                 const glm::mat4& model,
-                                                 const glm::vec4& uvTransform);
+    uint32_t writeObjectDataForFrameAndMarkStale(uint32_t frameIndex, ssbo_id_type slot, const ObjectUBO& data);
 
     uint32_t writePendingObjectDataForFrame(uint32_t frameIndex);
 

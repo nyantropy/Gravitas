@@ -47,6 +47,7 @@ struct ObjectUploadCommand
     ssbo_id_type objectSSBOSlot = 0;
     glm::mat4    modelMatrix    = glm::mat4(1.0f);
     glm::vec4    uvTransform    = {1.0f, 1.0f, 0.0f, 0.0f};
+    glm::vec4    tint{1.0f};
 };
 
 struct ShadowCaster

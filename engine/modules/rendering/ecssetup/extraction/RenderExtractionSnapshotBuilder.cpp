@@ -192,6 +192,7 @@ RenderExtractionSnapshot& RenderExtractionSnapshotBuilder::build(ECSWorld& world
                                        objectDataDirty,
                                        rc.modelMatrix,
                                        rc.uvTransform,
+                                       meshGpu.boundStaticMesh.tint,
                                        meshGpu.meshID,
                                        meshGpu.dynamicIndexUsedBytes / static_cast<uint32_t>(sizeof(uint32_t)),
                                        materialGpu->instance,
@@ -254,9 +255,11 @@ RenderExtractionSnapshot& RenderExtractionSnapshotBuilder::build(ECSWorld& world
             if (item.inserted || item.meshDirty || item.materialDirty)
                 renderable.submeshMaterials = item.submeshMaterials;
 
-            if (item.inserted || item.transformDirty || item.objectDataDirty)
+            if (item.inserted || item.transformDirty || item.objectDataDirty || renderable.tint != item.tint)
             {
-                snapshot.objectUploads.push_back({item.objectSlot, renderable.modelMatrix, renderable.uvTransform});
+                renderable.tint = item.tint;
+                snapshot.objectUploads.push_back(
+                    {item.objectSlot, renderable.modelMatrix, renderable.uvTransform, item.tint});
             }
 
             if (sortKeyNeedsUpdate)

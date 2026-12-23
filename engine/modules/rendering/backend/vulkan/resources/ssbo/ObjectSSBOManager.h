@@ -37,11 +37,6 @@ class ObjectSSBOManager
 
     uint32_t writeSlotForFrameAndMarkStale(uint32_t frameIndex, ssbo_id_type slot, const ObjectUBO& data);
 
-    uint32_t writeSlotObjectDataForFrameAndMarkStale(uint32_t         frameIndex,
-                                                     ssbo_id_type     slot,
-                                                     const glm::mat4& model,
-                                                     const glm::vec4& uvTransform);
-
     uint32_t writePendingSlotsForFrame(uint32_t frameIndex);
 
     void flushFrame(uint32_t frameIndex);

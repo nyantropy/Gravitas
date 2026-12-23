@@ -39,12 +39,16 @@ extractModelFrame(ECSWorld& world, view_id_type camera, IResourceProvider* resou
             }
             for (auto& draw : result.frame.staticDraws)
             {
+                draw.tint          = model.tint;
                 const auto& bounds = draw.geometry->bounds();
                 draw.cameraDepth = -(view * draw.worldFromGeometry * glm::vec4((bounds.min + bounds.max) * 0.5f, 1)).z;
                 frame.staticDraws.push_back(std::move(draw));
             }
             for (auto& draw : result.frame.skinnedDraws)
+            {
+                draw.tint = model.tint;
                 frame.skinnedDraws.push_back(std::move(draw));
+            }
         });
     return frame;
 }

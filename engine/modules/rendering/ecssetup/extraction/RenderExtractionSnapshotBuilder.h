@@ -91,6 +91,7 @@ class RenderExtractionSnapshotBuilder
         bool                                       objectDataDirty = false;
         glm::mat4                                  modelMatrix     = glm::mat4(1.0f);
         glm::vec4                                  uvTransform     = {1.0f, 1.0f, 0.0f, 0.0f};
+        glm::vec4                                  tint{1.0f};
         mesh_id_type                               meshID          = 0;
         uint32_t                                   indexCount      = 0;
         MaterialInstanceHandle                     material;

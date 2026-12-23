@@ -25,7 +25,7 @@ void main()
     tangent = vec4(normalize(basis * inTangent.xyz), inTangent.w * sign(determinant(basis)));
     position = (object.model * vec4(inPosition, 1.0)).xyz;
     texCoord = inTexCoord * object.uvTransform.xy + object.uvTransform.zw;
-    tint = inColor;
+    tint = inColor * object.tint;
 
     float time = water.refractionFoamTime.z;
     vec2 drift = texCoord - time * water.flowDisplacementTurbulence.xy;

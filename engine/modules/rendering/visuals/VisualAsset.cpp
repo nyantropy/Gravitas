@@ -54,26 +54,21 @@ namespace gts::rendering
             overrideMaterial->shaderFamily = MaterialShaderFamily::Unlit;
             if (!manifest.baseColorTexturePath.empty())
                 overrideMaterial->texturePath = "resources/assets/" + manifest.baseColorTexturePath;
-            overrideMaterial->baseColor = tint;
         }
 
         if (flat)
         {
             mesh.meshPath         = path;
             mesh.useMeshMaterials = !overrideMaterial;
-            if (mesh.useMeshMaterials)
-            {
-                mesh.tint  = tint;
-                mesh.unlit = unlit || manifest.materialMode == assets::AssetMaterialMode::UnlitMeshMaterials;
-            }
+            mesh.tint             = tint;
+            mesh.unlit            = unlit || manifest.materialMode == assets::AssetMaterialMode::UnlitMeshMaterials;
             return;
         }
 
         if (manifest.materialMode == assets::AssetMaterialMode::UnlitMeshMaterials)
             throw std::invalid_argument("Unlit mesh materials require a flat mesh: " + path);
-        if (!overrideMaterial && tint != glm::vec4(1.0f))
-            throw std::invalid_argument("Mesh tint requires a flat mesh: " + path);
-        model = requireModel(context, {path, {.geometry = true}});
+        modelTint = tint;
+        model     = requireModel(context, {path, {.geometry = true}});
     }
 
     MaterialReferenceComponent VisualAsset::materialReference(ECSWorld& world) const
@@ -105,7 +100,8 @@ namespace gts::rendering
             throw std::runtime_error(message);
         }
         applyModelMaterial(world, *created.instance);
-        return world.createEntityWith(transform, ModelInstanceComponent{std::move(created.instance)}, bounds);
+        return world.createEntityWith(
+            transform, ModelInstanceComponent{std::move(created.instance), modelTint}, bounds);
     }
 
     MaterialInstanceHandle VisualAsset::sharedMeshMaterial(const EcsControllerContext& context,
@@ -140,6 +136,7 @@ namespace gts::rendering
             if (!target.instance)
                 throw std::invalid_argument("Missing model instance");
             applyModelMaterial(world, *target.instance);
+            target.tint = modelTint;
             return;
         }
         if (!world.hasComponent<StaticMeshComponent>(entity))

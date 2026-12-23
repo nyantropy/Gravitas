@@ -102,12 +102,11 @@ namespace gts::rendering
         if (!mesh.useMeshMaterials || meshGpu.meshID == 0)
             return;
 
-        const bool                           requiresMaterial = mesh.unlit || mesh.tint != glm::vec4(1.0f);
         const std::vector<SubmeshAssetData>* submeshes = resources.getMeshSubmeshes(meshGpu.meshID);
         if (submeshes == nullptr || submeshes->empty())
         {
-            if (requiresMaterial)
-                throw std::runtime_error("Expected submesh materials for tinted or unlit mesh " + mesh.meshPath);
+            if (mesh.unlit)
+                throw std::runtime_error("Expected submesh materials for unlit mesh " + mesh.meshPath);
             return;
         }
 
@@ -117,21 +116,21 @@ namespace gts::rendering
             const std::string materialPath = resolveSubmeshMaterialPath(mesh.meshPath, submesh.material);
             if (materialPath.empty())
             {
-                if (requiresMaterial)
-                    throw std::runtime_error("Missing material on tinted or unlit mesh " + mesh.meshPath);
+                if (mesh.unlit)
+                    throw std::runtime_error("Missing material on unlit mesh " + mesh.meshPath);
                 meshGpu.submeshMaterials.push_back({});
                 continue;
             }
 
             try
             {
-                const auto handle = getOrCreateSharedCookedMaterial(world, materialPath, mesh.tint, mesh.unlit);
+                const auto handle = getOrCreateSharedCookedMaterial(world, materialPath, glm::vec4(1.0f), mesh.unlit);
                 gts::rendering::MaterialRuntimeAccess::synchronizeGpuState(materialRuntime(world), handle, &resources);
                 meshGpu.submeshMaterials.push_back(handle);
             }
             catch (const std::exception& error)
             {
-                if (requiresMaterial)
+                if (mesh.unlit)
                     throw;
                 std::cerr << "[assets] Could not resolve cooked submesh material; "
                           << "falling back to the entity material.\n"
@@ -172,29 +171,26 @@ namespace gts::rendering
         if (resources == nullptr || !world.hasComponent<StaticMeshComponent>(entity))
             return;
 
-        const StaticMeshComponent& mesh    = world.getComponent<StaticMeshComponent>(entity);
-        MeshGpuComponent           meshGpu = world.hasComponent<MeshGpuComponent>(entity)
-                                                 ? world.getComponent<MeshGpuComponent>(entity)
-                                                 : MeshGpuComponent{};
-
-        if (mesh == meshGpu.boundStaticMesh && meshGpu.meshID != 0 && !meshGpu.ownsProceduralMeshResource)
+        const auto&      mesh = world.getComponent<StaticMeshComponent>(entity);
+        MeshGpuComponent meshGpu;
+        if (world.hasComponent<MeshGpuComponent>(entity))
         {
-            return;
+            auto& current = world.getComponent<MeshGpuComponent>(entity);
+            auto& bound   = current.boundStaticMesh;
+            if (current.meshID != 0 && !current.ownsProceduralMeshResource && bound.meshPath == mesh.meshPath &&
+                bound.useMeshMaterials == mesh.useMeshMaterials && bound.unlit == mesh.unlit)
+            {
+                if (bound.tint != mesh.tint)
+                {
+                    bound.tint = mesh.tint;
+                    markObjectDataDirty(world, entity);
+                }
+                return;
+            }
+            releaseOwnedProceduralMesh(resources, current);
         }
-
-        releaseOwnedProceduralMesh(resources, meshGpu);
         loadStaticMeshBinding(world, *resources, mesh, meshGpu);
-        meshGpu.ownsProceduralMeshResource      = false;
-        meshGpu.boundStaticMesh                 = mesh;
-        meshGpu.boundQuadWidth                  = 0.0f;
-        meshGpu.boundQuadHeight                 = 0.0f;
-        meshGpu.boundDynamicGeometryVersion     = 0;
-        meshGpu.attemptedDynamicGeometryVersion = 0;
-        meshGpu.dynamicVertexCapacityBytes      = 0;
-        meshGpu.dynamicIndexCapacityBytes       = 0;
-        meshGpu.dynamicVertexUsedBytes          = 0;
-        meshGpu.dynamicIndexUsedBytes           = 0;
-
+        meshGpu.boundStaticMesh = mesh;
         writeMeshGpu(world, commands, entity, meshGpu);
         markMeshRepresentationDirty(world, entity);
         queueRenderObjectRefresh(world, entity);

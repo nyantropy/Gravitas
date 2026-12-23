@@ -1,7 +1,7 @@
 #version 450
 
 layout(location = 0) in vec2 fragTexCoord;
-layout(location = 1) in vec3 fragColor;
+layout(location = 1) in vec4 fragColor;
 layout(location = 2) in vec3 fragWorldPosition;
 layout(location = 3) in vec3 fragWorldNormal;
 layout(location = 4) in vec4 fragWorldTangent;
@@ -300,7 +300,7 @@ void main()
 {
     if (pc.materialFlags.x != 0)
     {
-        outColor = applyDistanceFog(pc.baseColor * vec4(fragColor, 1.0), fragWorldPosition);
+        outColor = applyDistanceFog(pc.baseColor * fragColor, fragWorldPosition);
         return;
     }
 
@@ -308,7 +308,7 @@ void main()
     if (textureColor.a < 0.1)
         discard;
 
-    vec4  base                    = pc.baseColor * textureColor * vec4(fragColor, 1.0);
+    vec4  base                    = pc.baseColor * textureColor * fragColor;
     vec4  metallicRoughnessSample = texture(metallicRoughnessSampler, fragTexCoord);
     float metallicSample          = hasFeature(FEATURE_METALLIC_ROUGHNESS_TEXTURE) ? metallicRoughnessSample.b : 1.0;
     float roughnessSample         = hasFeature(FEATURE_METALLIC_ROUGHNESS_TEXTURE) ? metallicRoughnessSample.g : 1.0;

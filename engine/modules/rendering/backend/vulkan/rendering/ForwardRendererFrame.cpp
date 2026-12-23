@@ -385,7 +385,7 @@ void ForwardRenderer::uploadObjectData(std::span<const ObjectUploadCommand> uplo
         first                 = false;
         previous              = upload.objectSSBOSlot;
         const uint32_t writes = resourceSystem->writeObjectDataForFrameAndMarkStale(
-            currentFrame, upload.objectSSBOSlot, upload.modelMatrix, upload.uvTransform);
+            currentFrame, upload.objectSSBOSlot, {upload.modelMatrix, upload.uvTransform, upload.tint});
         frameStats.backendObjectWrites += writes;
         if (writes == 0)
             ++frameStats.backendObjectWritesSkipped;

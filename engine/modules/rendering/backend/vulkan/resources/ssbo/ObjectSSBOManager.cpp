@@ -125,17 +125,6 @@ uint32_t ObjectSSBOManager::writeSlotForFrameAndMarkStale(uint32_t frameIndex, s
     return wrote ? 1u : 0u;
 }
 
-uint32_t ObjectSSBOManager::writeSlotObjectDataForFrameAndMarkStale(uint32_t         frameIndex,
-                                                                    ssbo_id_type     slot,
-                                                                    const glm::mat4& model,
-                                                                    const glm::vec4& uvTransform)
-{
-    ObjectUBO data   = latestObjectData[slot];
-    data.model       = model;
-    data.uvTransform = uvTransform;
-    return writeSlotForFrameAndMarkStale(frameIndex, slot, data);
-}
-
 uint32_t ObjectSSBOManager::writePendingSlotsForFrame(uint32_t frameIndex)
 {
     uint32_t                   writes = 0;
@@ -200,7 +189,7 @@ ObjectUBO ObjectSSBOManager::emptyObjectData()
 
 bool ObjectSSBOManager::sameObjectData(const ObjectUBO& lhs, const ObjectUBO& rhs)
 {
-    return lhs.model == rhs.model && lhs.uvTransform == rhs.uvTransform;
+    return lhs.model == rhs.model && lhs.uvTransform == rhs.uvTransform && lhs.tint == rhs.tint;
 }
 
 void ObjectSSBOManager::releaseBuffers()
