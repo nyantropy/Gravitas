@@ -54,6 +54,7 @@ class UiSystem
     bool isEnabled() const;
     bool hasTextInputFocus() const;
 
+    void                     setOutputSize(int width, int height);
     UiSurfaceId              createSurface(const UiSurfaceDesc& desc = {});
     bool                     destroySurface(UiSurfaceId surfaceId);
     bool                     setSurfaceDesc(UiSurfaceId surfaceId, const UiSurfaceDesc& desc);
@@ -287,8 +288,6 @@ class UiSystem
     struct SurfaceRecord
     {
         UiSurface                                 surface;
-        int                                       pixelWidth    = 1;
-        int                                       pixelHeight   = 1;
         UiLayerId                                 floatingLayer = UI_INVALID_LAYER;
         std::unordered_map<UiHandle, BitmapFont*> textBindings;
         uint64_t                                  textBindingRevision = 1;
@@ -314,7 +313,10 @@ class UiSystem
     SurfaceRecord&       defaultSurfaceRecord();
     const SurfaceRecord& defaultSurfaceRecord() const;
     UiSurfaceId          selectInputSurface(const UiInputFrame& input) const;
-    static void          updateSurfaceLayout(SurfaceRecord& record, int viewportWidth, int viewportHeight);
+
+    const UiCommandBuffer& surfaceCommands(SurfaceRecord& record);
+
+    static void          updateSurfaceLayout(SurfaceRecord& record);
     static bool          measureBoundText(const SurfaceRecord& record,
                                           UiHandle             handle,
                                           const UiTextData&    data,
@@ -335,12 +337,13 @@ class UiSystem
     void                 resolveEventTarget(UiEvent& event) const;
     void                 assignCurrentEventTarget(UiEvent& event, UiHandle currentTarget) const;
     void
-    appendSurfaceCommands(UiCommandBuffer& destination, const UiCommandBuffer& source, const UiRect& surfaceRect) const;
+    appendSurfaceCommands(UiCommandBuffer& destination, const UiCommandBuffer& source, const UiSurface& surface) const;
 
     // Optional engine/host-owned borrow; must outlive this UiSystem.
     IUiResourceProvider*                                    resources = nullptr;
     ITextClipboard*                                         clipboard = nullptr;
     bool                                                    enabled   = true;
+    RenderViewportRect                                      output;
     std::unordered_map<UiSurfaceId, SurfaceRecord>          surfaces;
     std::vector<UiSurfaceId>                                orderedSurfaces;
     std::unordered_map<UiCompositionId, MountedComposition> compositions;

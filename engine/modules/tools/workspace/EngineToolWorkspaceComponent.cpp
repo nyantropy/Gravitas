@@ -1,47 +1,39 @@
 #include "EngineToolWorkspaceComponent.h"
 #include "ECSWorld.h"
 #include "RenderViewportComponent.h"
+#include "UiSurfaceMetrics.h"
+
 #include <algorithm>
-#include <cmath>
+
 namespace gts::tools
 {
 
-    void publishEngineToolWorkspace(
-        ECSWorld& world, int windowWidth, int windowHeight, bool active, ToolWorkspace activeWorkspace)
+    void publishEngineToolWorkspace(ECSWorld&               world,
+                                    const UiSurfaceMetrics& metrics,
+                                    bool                    active,
+                                    ToolWorkspace           activeWorkspace)
     {
         EngineToolWorkspaceComponent workspace;
-        workspace.active = active;
+        workspace.active          = active;
         workspace.activeWorkspace = activeWorkspace;
 
-        const int safeWidth  = std::max(1, windowWidth);
-        const int safeHeight = std::max(1, windowHeight);
-
-        if (!active)
+        auto sceneViewport = metrics.output();
+        if (active)
         {
-            workspace.viewportX      = 0.0f;
-            workspace.viewportY      = 0.0f;
-            workspace.viewportWidth  = 1.0f;
-            workspace.viewportHeight = 1.0f;
-            workspace.sceneViewport  = RenderViewportRect::full(safeWidth, safeHeight);
-        }
-        else
-        {
-
+            const int  width                 = metrics.pixelWidth();
+            const int  height                = metrics.pixelHeight();
             const bool worldWorkspace        = activeWorkspace == ToolWorkspace::World;
-            const int  topBarPixels          = std::clamp(40, 28, std::max(28, safeHeight / 12));
-            const int  viewportToolbarPixels = std::clamp(44, 34, std::max(34, safeHeight / 13));
-            const int  leftRailPixels        = std::clamp(300, 220, std::max(220, safeWidth / 3));
-            const int  rightPanePixels       = worldWorkspace ? 0 : std::clamp(360, 280, std::max(280, safeWidth / 3));
-            const int  bottomDockPixels  = 0;
-            const int  bottomBarPixels   = worldWorkspace ? 0 : std::clamp(28, 22, std::max(22, safeHeight / 16));
+            const int  topBarPixels          = std::clamp(40, 28, std::max(28, height / 12));
+            const int  viewportToolbarPixels = std::clamp(44, 34, std::max(34, height / 13));
+            const int  leftRailPixels        = std::clamp(300, 220, std::max(220, width / 3));
+            const int  rightPanePixels       = worldWorkspace ? 0 : std::clamp(360, 280, std::max(280, width / 3));
+            const int  bottomBarPixels       = worldWorkspace ? 0 : std::clamp(28, 22, std::max(22, height / 16));
 
-            workspace.topBarHeight = static_cast<float>(topBarPixels) / static_cast<float>(safeHeight);
-            workspace.viewportToolbarHeight =
-                static_cast<float>(viewportToolbarPixels) / static_cast<float>(safeHeight);
-            workspace.leftRailWidth    = static_cast<float>(leftRailPixels) / static_cast<float>(safeWidth);
-            workspace.rightPaneWidth   = static_cast<float>(rightPanePixels) / static_cast<float>(safeWidth);
-            workspace.bottomDockHeight = static_cast<float>(bottomDockPixels) / static_cast<float>(safeHeight);
-            workspace.bottomBarHeight  = static_cast<float>(bottomBarPixels) / static_cast<float>(safeHeight);
+            workspace.topBarHeight          = metrics.normalizedHeight(topBarPixels);
+            workspace.viewportToolbarHeight = metrics.normalizedHeight(viewportToolbarPixels);
+            workspace.leftRailWidth         = metrics.normalizedWidth(leftRailPixels);
+            workspace.rightPaneWidth        = metrics.normalizedWidth(rightPanePixels);
+            workspace.bottomBarHeight       = metrics.normalizedHeight(bottomBarPixels);
 
             workspace.viewportX     = workspace.leftRailWidth;
             workspace.viewportY     = workspace.topBarHeight + workspace.viewportToolbarHeight;
@@ -53,13 +45,11 @@ namespace gts::tools
             // runtime scene viewport remains a stable render context behind opaque
             // tool panes; the visible center is owned by each workspace preview.
             // World now exposes the scene directly, with no UI pane over the viewport.
-            workspace.sceneViewport =
-                RenderViewportRect{
-                    static_cast<int>(std::round(workspace.viewportX * static_cast<float>(safeWidth))),
-                    static_cast<int>(std::round(workspace.viewportY * static_cast<float>(safeHeight))),
-                    static_cast<int>(std::round(workspace.viewportWidth * static_cast<float>(safeWidth))),
-                    static_cast<int>(std::round(workspace.viewportHeight * static_cast<float>(safeHeight)))}
-                    .clampedTo(safeWidth, safeHeight);
+            sceneViewport =
+                metrics
+                    .toWindowPixels(
+                        {workspace.viewportX, workspace.viewportY, workspace.viewportWidth, workspace.viewportHeight})
+                    .clampedTo(metrics.output().width, metrics.output().height);
         }
         auto& storedWorkspace        = world.hasAny<EngineToolWorkspaceComponent>()
                                            ? world.getSingleton<EngineToolWorkspaceComponent>()
@@ -68,7 +58,7 @@ namespace gts::tools
         auto& renderViewport         = world.hasAny<RenderViewportComponent>()
                                            ? world.getSingleton<RenderViewportComponent>()
                                            : world.createSingleton<RenderViewportComponent>();
-        renderViewport.sceneViewport = workspace.sceneViewport;
+        renderViewport.sceneViewport = sceneViewport;
     }
 
 } // namespace gts::tools

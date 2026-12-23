@@ -1,7 +1,4 @@
 #include "EngineToolInputCaptureSystem.h"
-#include "RenderingControllerContext.h"
-#include <algorithm>
-#include <cmath>
 #include "ECSWorld.h"
 #include "EcsControllerContext.h"
 #include "EngineToolInputCaptureComponent.h"
@@ -45,11 +42,7 @@ namespace gts::tools
             pointerReady          = true;
             capture.scrollY       = static_cast<float>(ctx.input->scrollY());
 
-            RenderViewportRect viewport = RenderViewportRect::full(
-                std::max(1, static_cast<int>(std::round(gts::rendering::controllerContext(ctx).windowPixelWidth))),
-                std::max(1, static_cast<int>(std::round(gts::rendering::controllerContext(ctx).windowPixelHeight))));
-            if (ctx.world.hasAny<RenderViewportComponent>())
-                viewport = ctx.world.getSingleton<RenderViewportComponent>().sceneViewport;
+            const auto& viewport = ctx.world.getSingleton<RenderViewportComponent>().sceneViewport;
 
             capture.pointerOverViewport = viewport.remapPointer(static_cast<float>(mouseX),
                                                                 static_cast<float>(mouseY),

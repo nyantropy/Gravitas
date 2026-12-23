@@ -1,7 +1,7 @@
 #pragma once
-#include "RenderViewport.h"
 #include "ToolWorkspace.h"
 class ECSWorld;
+class UiSurfaceMetrics;
 namespace gts::tools
 {
     struct EngineToolWorkspaceComponent
@@ -20,10 +20,10 @@ namespace gts::tools
         float viewportY      = 0.0f;
         float viewportWidth  = 1.0f;
         float viewportHeight = 1.0f;
-
-        RenderViewportRect sceneViewport;
     };
 
-    void publishEngineToolWorkspace(
-        ECSWorld& world, int windowWidth, int windowHeight, bool active, ToolWorkspace activeWorkspace);
+    void publishEngineToolWorkspace(ECSWorld&               world,
+                                    const UiSurfaceMetrics& metrics,
+                                    bool                    active,
+                                    ToolWorkspace           activeWorkspace);
 } // namespace gts::tools

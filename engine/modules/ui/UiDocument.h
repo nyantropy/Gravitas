@@ -9,6 +9,7 @@
 
 #include "UiLayer.h"
 #include "UiNode.h"
+#include "UiSurfaceMetrics.h"
 #include "UiTheme.h"
 #include "UiVisualPrimitives.h"
 
@@ -52,7 +53,8 @@ class UiDocument
     void markAllDirty(UiDirtyFlags flags);
 
     void setViewportSize(float viewportWidth, float viewportHeight);
-    void       setSurfacePixelSize(int width, int height);
+    void                    setSurfaceMetrics(const UiSurfaceMetrics& metrics);
+    const UiSurfaceMetrics& surfaceMetrics() const;
     UiTextData resolveTextData(const UiNode& node, const UiTheme* theme) const;
     UiVec2     textScale(const UiTextData& data) const;
     void updateLayout(float viewportWidth, float viewportHeight);
@@ -107,6 +109,6 @@ class UiDocument
     UiVisualList                           visualList;
     float                                  viewportWidth  = 0.0f;
     float                                  viewportHeight = 0.0f;
-    UiVec2                                 unitsPerPixel  = {1.0f, 1.0f};
+    UiSurfaceMetrics                       metrics;
     bool                                   needsWrap      = false;
 };

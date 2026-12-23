@@ -27,8 +27,13 @@
 
 void GravitasEngine::Impl::refreshWindowMetrics()
 {
-    platform.graphics().getViewportSize(windowPixelWidth, windowPixelHeight);
-    windowAspectRatio = RenderViewportRect::full(windowPixelWidth, windowPixelHeight).aspect();
+    int width, height;
+    platform.graphics().getViewportSize(width, height);
+    if (width > 0 && height > 0)
+    {
+        window = RenderViewportRect::full(width, height);
+        renderingRuntime->ui()->setOutputSize(width, height);
+    }
 }
 
 EcsControllerContext GravitasEngine::Impl::buildControllerContext(ECSWorld& world)
@@ -50,14 +55,8 @@ EcsControllerContext GravitasEngine::Impl::buildControllerContext(ECSWorld& worl
         activeScene == nullptr ? nullptr : gts::physics::findScenePhysics(*activeScene);
     ctx.registeredScenes               = &sceneManager.getRegisteredScenes();
     ctx.activeSceneName                = &sceneManager.getActiveSceneName();
-    rendering.windowAspectRatio        = windowAspectRatio;
-    rendering.windowPixelWidth         = static_cast<float>(windowPixelWidth);
-    rendering.windowPixelHeight        = static_cast<float>(windowPixelHeight);
-    rendering.sceneViewportPixelX      = 0.0f;
-    rendering.sceneViewportPixelY      = 0.0f;
-    rendering.sceneViewportPixelWidth  = static_cast<float>(windowPixelWidth);
-    rendering.sceneViewportPixelHeight = static_cast<float>(windowPixelHeight);
-    rendering.sceneViewportAspectRatio = windowAspectRatio;
+    rendering.window                   = window;
+    rendering.sceneViewport            = rendering.window;
     return ctx;
 }
 
@@ -111,7 +110,7 @@ void GravitasEngine::Impl::start()
         timeContext.simulationAlpha = gameLoop.alpha();
 
         ECSWorld& world = sceneManager.getActiveScene()->getWorld();
-        renderingRuntime->dispatchUiInput(&input, windowPixelWidth, windowPixelHeight, timeContext.frame);
+        renderingRuntime->dispatchUiInput(&input, window, timeContext.frame);
         // Escape is shared with UI cancel. Only an unconsumed close ends the loop.
         if (closeRequested && !renderingRuntime->ui()->dispatchResult().cancelConsumed)
             break;
@@ -135,7 +134,7 @@ void GravitasEngine::Impl::start()
             if (toolRuntime != nullptr)
                 toolRuntime->prepare(ctrlCtx);
             EcsControllerContext sceneCtx = buildControllerContext(world);
-            renderingRuntime->applySceneViewportMetrics(sceneCtx, windowPixelWidth, windowPixelHeight);
+            renderingRuntime->applySceneViewportMetrics(sceneCtx);
             sceneManager.getActiveScene()->onUpdateControllers(sceneCtx);
             if (toolRuntime != nullptr)
                 toolRuntime->update(ctrlCtx);
@@ -179,8 +178,7 @@ void GravitasEngine::Impl::start()
                                           lastCtrlCpuMs,
                                           lastFrameCpuMs,
                                           toolRuntime == nullptr ? 0u : toolRuntime->controllerSystemCount(),
-                                          windowPixelWidth,
-                                          windowPixelHeight,
+                                          window,
                                           profiler);
         }
         for (auto& cmd : GtsCommandConsumer::takePendingCommands(engineCommands))

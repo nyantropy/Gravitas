@@ -12,10 +12,8 @@
 struct EditorPreviewRenderData
 {
     bool                             enabled        = false;
-    uint32_t                         width          = 1;
-    uint32_t                         height         = 1;
     texture_id_type                  colorTextureID = 0;
-    RenderViewportRect               viewport       = RenderViewportRect::full(1, 1);
+    RenderViewportRect               viewport;
     std::vector<RenderCommand>       renderList;
     MaterialFrameData                materialFrameData;
     std::vector<ObjectUploadCommand> objectUploads;

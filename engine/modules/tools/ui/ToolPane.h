@@ -133,8 +133,6 @@ namespace gts::tools
 
         virtual const PaneDescriptor& descriptor() const = 0;
         virtual UiHandle              root() const       = 0;
-        virtual UiHandle              previewImageHandle() const;
-
         virtual void
         build(gts::ui::UiWidgetContext& context, UiHandle parent, BitmapFont* font, const UiLayoutSpec& layout) = 0;
         virtual void update(gts::ui::UiWidgetContext& context,

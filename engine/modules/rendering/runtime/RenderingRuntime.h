@@ -19,6 +19,7 @@ struct EcsControllerContext;
 struct GtsExtensionCommand;
 struct GraphicsSettings;
 struct GraphicsSettingsApplyResult;
+struct RenderViewportRect;
 struct TimeContext;
 struct EcsExecutionSelection;
 
@@ -58,23 +59,19 @@ namespace gts::rendering
         void setVisibilityFrozen(bool frozen);
         bool applyExtensionCommand(const GtsExtensionCommand& command);
 
-        void applySceneViewportMetrics(EcsControllerContext& ctx, int windowPixelWidth, int windowPixelHeight) const;
-        void dispatchUiInput(const InputBindingRegistry* input,
-                             int                         windowPixelWidth,
-                             int                         windowPixelHeight,
-                             uint64_t                    frameId);
+        void applySceneViewportMetrics(EcsControllerContext& ctx) const;
+        void dispatchUiInput(const InputBindingRegistry* input, const RenderViewportRect& window, uint64_t frameId);
 
-        void renderFrame(float               dt,
-                         GtsScene&           activeScene,
-                         const TimeContext&  time,
-                         uint32_t            simulationTickCount,
-                         float               simulationCpuMs,
-                         float               controllerCpuMs,
-                         float               frameCpuMs,
-                         uint32_t            extraControllerSystemCount,
-                         int                 windowPixelWidth,
-                         int                 windowPixelHeight,
-                         ProfileAccumulator& profiler);
+        void renderFrame(float                     dt,
+                         GtsScene&                 activeScene,
+                         const TimeContext&        time,
+                         uint32_t                  simulationTickCount,
+                         float                     simulationCpuMs,
+                         float                     controllerCpuMs,
+                         float                     frameCpuMs,
+                         uint32_t                  extraControllerSystemCount,
+                         const RenderViewportRect& window,
+                         ProfileAccumulator&       profiler);
 
         private:
         IGtsGraphicsModule&                                        graphics;

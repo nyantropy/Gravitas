@@ -26,32 +26,19 @@ namespace
         return static_cast<int>(std::floor(normalizedValue * static_cast<float>(pixelSpan) + PixelEpsilon));
     }
 
-    float snapToPixel(float normalizedValue, int pixelSpan)
+    UiRect snapRectToPixels(const UiRect& rect, const UiSurfaceMetrics& metrics)
     {
-        if (pixelSpan <= 0)
-            return normalizedValue;
-        return static_cast<float>(floorPixelBoundary(normalizedValue, pixelSpan)) / static_cast<float>(pixelSpan);
+        const int left   = floorPixelBoundary(rect.x, metrics.pixelWidth());
+        const int top    = floorPixelBoundary(rect.y, metrics.pixelHeight());
+        const int right  = floorPixelBoundary(rect.x + rect.width, metrics.pixelWidth());
+        const int bottom = floorPixelBoundary(rect.y + rect.height, metrics.pixelHeight());
+        return metrics.fromPixels({left, top, std::max(0, right - left), std::max(0, bottom - top)});
     }
 
-    UiRect snapRectToPixels(const UiRect& rect, int viewportWidth, int viewportHeight)
+    glm::vec2 snapPointToPixels(glm::vec2 point, const UiSurfaceMetrics& metrics)
     {
-        if (viewportWidth <= 0 || viewportHeight <= 0)
-            return rect;
-
-        const int leftPixels   = floorPixelBoundary(rect.x, viewportWidth);
-        const int topPixels    = floorPixelBoundary(rect.y, viewportHeight);
-        const int rightPixels  = floorPixelBoundary(rect.x + rect.width, viewportWidth);
-        const int bottomPixels = floorPixelBoundary(rect.y + rect.height, viewportHeight);
-
-        return {static_cast<float>(leftPixels) / static_cast<float>(viewportWidth),
-                static_cast<float>(topPixels) / static_cast<float>(viewportHeight),
-                static_cast<float>(std::max(0, rightPixels - leftPixels)) / static_cast<float>(viewportWidth),
-                static_cast<float>(std::max(0, bottomPixels - topPixels)) / static_cast<float>(viewportHeight)};
-    }
-
-    glm::vec2 snapPointToPixels(glm::vec2 point, int viewportWidth, int viewportHeight)
-    {
-        return {snapToPixel(point.x, viewportWidth), snapToPixel(point.y, viewportHeight)};
+        return {metrics.normalizedWidth(floorPixelBoundary(point.x, metrics.pixelWidth())),
+                metrics.normalizedHeight(floorPixelBoundary(point.y, metrics.pixelHeight()))};
     }
 
     glm::vec2 mixVec2(glm::vec2 from, glm::vec2 to, float t)
@@ -59,15 +46,14 @@ namespace
         return from + (to - from) * t;
     }
 
-    void emitTexturedQuadClipped(UiCommandBuffer& buffer,
-                                 const UiRect&    bounds,
-                                 const UiRect&    clip,
-                                 texture_id_type  textureId,
-                                 glm::vec2        uvMin,
-                                 glm::vec2        uvMax,
-                                 glm::vec4        tint,
-                                 int              viewportWidth,
-                                 int              viewportHeight)
+    void emitTexturedQuadClipped(UiCommandBuffer&        buffer,
+                                 const UiRect&           bounds,
+                                 const UiRect&           clip,
+                                 texture_id_type         textureId,
+                                 glm::vec2               uvMin,
+                                 glm::vec2               uvMax,
+                                 glm::vec4               tint,
+                                 const UiSurfaceMetrics& metrics)
     {
         if (bounds.width <= 0.0f || bounds.height <= 0.0f)
             return;
@@ -84,7 +70,7 @@ namespace
         const glm::vec2 clippedUvMin = {mixVec2(uvMin, uvMax, leftT).x, mixVec2(uvMin, uvMax, topT).y};
         const glm::vec2 clippedUvMax = {mixVec2(uvMin, uvMax, rightT).x, mixVec2(uvMin, uvMax, bottomT).y};
 
-        const UiRect snapped = snapRectToPixels(clipped, viewportWidth, viewportHeight);
+        const UiRect snapped = snapRectToPixels(clipped, metrics);
         buffer.addTexturedQuadUv(
             snapped.x, snapped.y, snapped.width, snapped.height, textureId, clippedUvMin, clippedUvMax, tint);
     }
@@ -101,16 +87,6 @@ namespace
         float leading  = 0.0f;
         float trailing = 0.0f;
     };
-
-    int floorToPixels(float normalizedValue, int pixelSpan)
-    {
-        return floorPixelBoundary(normalizedValue, pixelSpan);
-    }
-
-    float pixelsToNormalized(int pixels, int pixelSpan)
-    {
-        return static_cast<float>(pixels) / static_cast<float>(pixelSpan);
-    }
 
     int roundToPixels(float normalizedValue, int pixelSpan)
     {
@@ -145,8 +121,8 @@ namespace
             std::clamp(roundToPixels(ratios.trailing, sourcePixelSpan), 0, sourcePixelSpan - leadingPixels);
         const int sourcePixels[4] = {0, leadingPixels, sourcePixelSpan - trailingPixels, sourcePixelSpan};
 
-        ratios.leading  = pixelsToNormalized(leadingPixels, sourcePixelSpan);
-        ratios.trailing = pixelsToNormalized(trailingPixels, sourcePixelSpan);
+        ratios.leading  = static_cast<float>(leadingPixels) / sourcePixelSpan;
+        ratios.trailing = static_cast<float>(trailingPixels) / sourcePixelSpan;
 
         for (int i = 0; i < 3; ++i)
         {
@@ -154,7 +130,7 @@ namespace
             const int end   = sourcePixels[i + 1];
             if (end <= start)
             {
-                axis.uvMin[i] = pixelsToNormalized(start, sourcePixelSpan);
+                axis.uvMin[i] = static_cast<float>(start) / sourcePixelSpan;
                 axis.uvMax[i] = axis.uvMin[i];
                 continue;
             }
@@ -185,8 +161,8 @@ namespace
         else
             makeNormalizedUvSlices(axis, ratios);
 
-        const int originPixels = floorToPixels(origin, pixelSpan);
-        const int endPixels    = floorToPixels(origin + size, pixelSpan);
+        const int originPixels = floorPixelBoundary(origin, pixelSpan);
+        const int endPixels    = floorPixelBoundary(origin + size, pixelSpan);
         const int sizePixels   = std::max(0, endPixels - originPixels);
         const int leadingPixels =
             std::clamp(static_cast<int>(std::floor(static_cast<float>(sizePixels) * ratios.leading)), 0, sizePixels);
@@ -206,12 +182,9 @@ namespace
                        const UiNineSlicePrimitive& value,
                        texture_id_type             textureId,
                        TextureDimensions           textureDimensions,
-                       int                         viewportWidth,
-                       int                         viewportHeight)
+                       const UiSurfaceMetrics&     metrics)
     {
         if (value.bounds.width <= 0.0f || value.bounds.height <= 0.0f)
-            return;
-        if (viewportWidth <= 0 || viewportHeight <= 0)
             return;
 
         const UiRect clipped = intersectRect(value.bounds, value.clipRect);
@@ -222,13 +195,13 @@ namespace
                                                    value.bounds.width,
                                                    value.slice.left,
                                                    value.slice.right,
-                                                   viewportWidth,
+                                                   metrics.pixelWidth(),
                                                    textureDimensions.width);
         const UiAxisNineSlice y    = makeAxisSlice(value.bounds.y,
                                                    value.bounds.height,
                                                    value.slice.top,
                                                    value.slice.bottom,
-                                                   viewportHeight,
+                                                   metrics.pixelHeight(),
                                                    textureDimensions.height);
         const glm::vec4       tint = toGlm(value.tint);
 
@@ -241,10 +214,10 @@ namespace
                 const int topPixels    = y.dstPixels[row];
                 const int bottomPixels = y.dstPixels[row + 1];
 
-                const UiRect segment = {pixelsToNormalized(leftPixels, viewportWidth),
-                                        pixelsToNormalized(topPixels, viewportHeight),
-                                        pixelsToNormalized(std::max(0, rightPixels - leftPixels), viewportWidth),
-                                        pixelsToNormalized(std::max(0, bottomPixels - topPixels), viewportHeight)};
+                const UiRect segment = metrics.fromPixels({leftPixels,
+                                                           topPixels,
+                                                           std::max(0, rightPixels - leftPixels),
+                                                           std::max(0, bottomPixels - topPixels)});
 
                 emitTexturedQuadClipped(buffer,
                                         segment,
@@ -253,8 +226,7 @@ namespace
                                         {x.uvMin[column], y.uvMin[row]},
                                         {x.uvMax[column], y.uvMax[row]},
                                         tint,
-                                        viewportWidth,
-                                        viewportHeight);
+                                        metrics);
             }
         }
     }
@@ -405,8 +377,7 @@ namespace
         return polygon;
     }
 
-    void
-    emitClippedCircle(UiCommandBuffer& buffer, const UiCirclePrimitive& value, int viewportWidth, int viewportHeight)
+    void emitClippedCircle(UiCommandBuffer& buffer, const UiCirclePrimitive& value, const UiSurfaceMetrics& metrics)
     {
         const UiRect clippedBounds = intersectRect(value.bounds, value.clipRect);
         if (isEmptyRect(clippedBounds))
@@ -435,7 +406,7 @@ namespace
             return;
 
         for (glm::vec2& point : clipped)
-            point = snapPointToPixels(point, viewportWidth, viewportHeight);
+            point = snapPointToPixels(point, metrics);
 
         buffer.addColoredPolygon(clipped, toGlm(value.color));
     }
@@ -474,17 +445,17 @@ namespace
         return points;
     }
 
-    void emitRoundedRect(UiCommandBuffer& buffer, const UiRectPrimitive& value, int viewportWidth, int viewportHeight)
+    void emitRoundedRect(UiCommandBuffer& buffer, const UiRectPrimitive& value, const UiSurfaceMetrics& metrics)
     {
-        const glm::vec2 unit =
-            value.radiusInPixels ? glm::vec2{1.0f / viewportWidth, 1.0f / viewportHeight} : glm::vec2{1.0f};
+        const UiVec2    pixel  = metrics.unitsPerPixel();
+        const glm::vec2 unit   = value.radiusInPixels ? glm::vec2{pixel.x, pixel.y} : glm::vec2{1.0f};
         UiRect bounds = value.bounds;
         UiRect clip   = value.clipRect;
         if (value.radiusInPixels)
         {
             // A fractional self-clip can cut a one-pixel border off the snapped rectangle.
-            bounds = snapRectToPixels(bounds, viewportWidth, viewportHeight);
-            clip   = snapRectToPixels(clip, viewportWidth, viewportHeight);
+            bounds = snapRectToPixels(bounds, metrics);
+            clip   = snapRectToPixels(clip, metrics);
         }
         std::vector<glm::vec2> points = roundedRectPoints(bounds, value.cornerRadius, unit);
         if (points.size() < 3)
@@ -497,7 +468,7 @@ namespace
         if (!value.radiusInPixels)
         {
             for (glm::vec2& point : clipped)
-                point = snapPointToPixels(point, viewportWidth, viewportHeight);
+                point = snapPointToPixels(point, metrics);
         }
 
         buffer.addColoredPolygon(clipped, toGlm(value.color));
@@ -508,8 +479,7 @@ void gts::ui::detail::buildUiCommandBuffer(UiCommandBuffer&                     
                                            const UiVisualList&                              visualList,
                                            IUiResourceProvider*                             resources,
                                            const std::unordered_map<UiHandle, BitmapFont*>& textBindings,
-                                           int                                              viewportWidth,
-                                           int                                              viewportHeight)
+                                           const UiSurfaceMetrics&                          metrics)
 {
     buffer.clear();
 
@@ -528,11 +498,11 @@ void gts::ui::detail::buildUiCommandBuffer(UiCommandBuffer&                     
 
                     if (value.cornerRadius > 0.0f)
                     {
-                        emitRoundedRect(buffer, value, viewportWidth, viewportHeight);
+                        emitRoundedRect(buffer, value, metrics);
                         return;
                     }
 
-                    const UiRect snapped = snapRectToPixels(clipped, viewportWidth, viewportHeight);
+                    const UiRect snapped = snapRectToPixels(clipped, metrics);
                     buffer.addColoredQuad(snapped.x, snapped.y, snapped.width, snapped.height, toGlm(value.color));
                 }
                 else if constexpr (std::is_same_v<T, UiImagePrimitive>)
@@ -548,7 +518,7 @@ void gts::ui::detail::buildUiCommandBuffer(UiCommandBuffer&                     
                         return;
 
                     UiRect      bounds = value.bounds;
-                    const float aspect = static_cast<float>(std::max(1, viewportWidth)) / std::max(1, viewportHeight);
+                    const float aspect = metrics.aspect();
                     if (value.fitInside && value.imageAspect > 0.0f)
                     {
                         const float c      = std::abs(std::cos(value.rotation));
@@ -566,7 +536,7 @@ void gts::ui::detail::buildUiCommandBuffer(UiCommandBuffer&                     
                     {
                         if (isEmptyRect(intersectRect(value.bounds, value.clipRect)))
                             return;
-                        const UiRect snapped = snapRectToPixels(bounds, viewportWidth, viewportHeight);
+                        const UiRect snapped = snapRectToPixels(bounds, metrics);
                         buffer.addTexturedQuadUvRotated(snapped.x,
                                                         snapped.y,
                                                         snapped.width,
@@ -587,8 +557,7 @@ void gts::ui::detail::buildUiCommandBuffer(UiCommandBuffer&                     
                                             {0.0f, 0.0f},
                                             {1.0f, 1.0f},
                                             toGlm(value.tint),
-                                            viewportWidth,
-                                            viewportHeight);
+                                            metrics);
                 }
                 else if constexpr (std::is_same_v<T, UiNineSlicePrimitive>)
                 {
@@ -599,12 +568,7 @@ void gts::ui::detail::buildUiCommandBuffer(UiCommandBuffer&                     
                     if (textureId == 0)
                         return;
 
-                    emitNineSlice(buffer,
-                                  value,
-                                  textureId,
-                                  resources->getTextureDimensions(textureId),
-                                  viewportWidth,
-                                  viewportHeight);
+                    emitNineSlice(buffer, value, textureId, resources->getTextureDimensions(textureId), metrics);
                 }
                 else if constexpr (std::is_same_v<T, UiTextPrimitive>)
                 {
@@ -612,8 +576,8 @@ void gts::ui::detail::buildUiCommandBuffer(UiCommandBuffer&                     
                     if (it == textBindings.end() || !it->second)
                         return;
 
-                    const UiRect snappedBounds = snapRectToPixels(value.bounds, viewportWidth, viewportHeight);
-                    const UiRect snappedClip   = snapRectToPixels(value.clipRect, viewportWidth, viewportHeight);
+                    const UiRect snappedBounds = snapRectToPixels(value.bounds, metrics);
+                    const UiRect snappedClip   = snapRectToPixels(value.clipRect, metrics);
 
                     GlyphLayoutEngine::appendUiTextInRect(buffer,
                                                           *it->second,
@@ -637,13 +601,13 @@ void gts::ui::detail::buildUiCommandBuffer(UiCommandBuffer&                     
                     if (!clipLineToRect(start, end, value.clipRect))
                         return;
 
-                    start = snapPointToPixels(start, viewportWidth, viewportHeight);
-                    end   = snapPointToPixels(end, viewportWidth, viewportHeight);
+                    start = snapPointToPixels(start, metrics);
+                    end   = snapPointToPixels(end, metrics);
                     buffer.addColoredLine(start, end, value.thickness, toGlm(value.color));
                 }
                 else if constexpr (std::is_same_v<T, UiCirclePrimitive>)
                 {
-                    emitClippedCircle(buffer, value, viewportWidth, viewportHeight);
+                    emitClippedCircle(buffer, value, metrics);
                 }
             },
             primitive);

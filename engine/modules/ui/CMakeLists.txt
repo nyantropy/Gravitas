@@ -23,6 +23,7 @@ add_library(gravitas_ui STATIC
     UiNode.cpp
     UiPanelSkin.cpp
     UiSurface.cpp
+    UiSurfaceMetrics.cpp
     UiTheme.cpp
     UiTypes.cpp
     input/UiDefaultBindings.cpp

@@ -9,8 +9,6 @@ namespace gts::tools
         public:
         PreviewPane();
 
-        UiHandle previewImageHandle() const override;
-
         void build(gts::ui::UiWidgetContext& context,
                    UiHandle                  parent,
                    BitmapFont*               font,

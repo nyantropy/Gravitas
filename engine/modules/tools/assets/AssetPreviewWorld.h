@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 struct EditorPreviewRenderData;
+struct RenderViewportRect;
 struct TransformComponent;
 struct EcsControllerContext;
 namespace gts::tools
@@ -29,8 +30,7 @@ namespace gts::tools
         syncAsset(const EcsControllerContext& context, const std::string& manifestPath, const AssetManifest& manifest);
 
         EditorPreviewRenderData buildFrame(float                                  dt,
-                                           uint32_t                               width,
-                                           uint32_t                               height,
+                                           const RenderViewportRect&              viewport,
                                            const EngineToolInputCaptureComponent* inputCapture = nullptr);
 
         private:

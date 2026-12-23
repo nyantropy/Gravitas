@@ -1,5 +1,4 @@
 #include "EngineToolCameraSystem.h"
-#include "RenderingControllerContext.h"
 #include <cmath>
 #include "GlmConfig.h"
 #include "CameraControlOverrideComponent.h"
@@ -65,18 +64,8 @@ namespace gts::tools
 
     void EngineToolCameraSystem::update(const EcsControllerContext& ctx)
     {
-        float activeAspect = 0.0f;
-        if (ctx.world.hasAny<RenderViewportComponent>())
-        {
-            const auto& viewport = ctx.world.getSingleton<RenderViewportComponent>();
-            if (viewport.sceneViewport.valid())
-                activeAspect = viewport.sceneViewport.aspect();
-        }
-        if (activeAspect <= 0.0f)
-        {
-            const float windowAspect = gts::rendering::controllerContext(ctx).windowAspectRatio;
-            activeAspect             = windowAspect > 0.0f ? windowAspect : 1.0f;
-        }
+        const auto& viewport     = ctx.world.getSingleton<RenderViewportComponent>().sceneViewport;
+        const float activeAspect = viewport.aspect();
         const bool toolsVisible =
             ctx.world.hasAny<EngineToolStateComponent>() && ctx.world.getSingleton<EngineToolStateComponent>().visible;
 

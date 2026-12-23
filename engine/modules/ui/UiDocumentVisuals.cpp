@@ -179,7 +179,7 @@ void UiDocument::rebuildVisualRecursive(UiHandle       handle,
             const float  cornerRadius = style.hasBorderRadius ? style.borderRadius : std::max(0.0f, data.cornerRadius);
             UiColor      borderColor  = style.hasBorderColor ? style.borderColor : data.borderColor;
             UiColor      shadowColor  = style.hasShadowColor ? style.shadowColor : data.shadowColor;
-            const UiVec2 unit         = data.usePixelMetrics ? unitsPerPixel : UiVec2{1.0f, 1.0f};
+            const UiVec2 unit         = data.usePixelMetrics ? metrics.unitsPerPixel() : UiVec2{1.0f, 1.0f};
             const UiVec2 offset       = style.hasShadowOffset ? style.shadowOffset : data.shadowOffset;
             const UiVec2 shadowOffset{offset.x * unit.x, offset.y * unit.y};
             const float  shadowBlur   = style.hasShadowBlur ? style.shadowBlur : data.shadowBlur;
@@ -406,7 +406,7 @@ void UiDocument::rebuildVisualRecursive(UiHandle       handle,
         if (scroll.indicatorColor.a > 0.0f && scroll.contentHeight > viewport.height)
         {
             const float  ratio = viewport.height / scroll.contentHeight;
-            const float  width = UiVerticalScroll::indicatorWidthPixels * unitsPerPixel.x;
+            const float  width = UiVerticalScroll::indicatorWidthPixels * metrics.unitsPerPixel().x;
             const UiRect thumb{viewport.x + viewport.width - width,
                                viewport.y - node.layout.contentOffset.y * ratio,
                                width,

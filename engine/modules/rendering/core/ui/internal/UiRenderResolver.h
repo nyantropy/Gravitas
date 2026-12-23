@@ -14,6 +14,5 @@ namespace gts::ui::detail
                               const UiVisualList&                              visualList,
                               IUiResourceProvider*                             resources,
                               const std::unordered_map<UiHandle, BitmapFont*>& textBindings,
-                              int                                              viewportWidth,
-                              int                                              viewportHeight);
+                              const UiSurfaceMetrics&                          metrics);
 }

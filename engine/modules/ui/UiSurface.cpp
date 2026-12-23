@@ -16,6 +16,8 @@ UiSurface::UiSurface(UiSurfaceId inSurfaceId, const UiSurfaceDesc& desc)
 void UiSurface::reset(UiSurfaceId inSurfaceId, const UiSurfaceDesc& desc)
 {
     surfaceId   = inSurfaceId;
+    const auto& output = documentState.surfaceMetrics().output();
+    documentState.setSurfaceMetrics(UiSurfaceMetrics(output.width, output.height, desc.rect));
     surfaceDesc = desc;
     if (surfaceDesc.name.empty())
         surfaceDesc.name = surfaceId == UI_DEFAULT_SURFACE ? "default-screen" : "surface";
@@ -55,6 +57,11 @@ bool UiSurface::setDesc(const UiSurfaceDesc& desc)
         return false;
     }
 
+    if (surfaceDesc.rect != desc.rect)
+    {
+        const auto& output = documentState.surfaceMetrics().output();
+        documentState.setSurfaceMetrics(UiSurfaceMetrics(output.width, output.height, desc.rect));
+    }
     surfaceDesc = desc;
     if (surfaceDesc.name.empty())
         surfaceDesc.name = surfaceId == UI_DEFAULT_SURFACE ? "default-screen" : "surface";
@@ -98,12 +105,10 @@ bool UiSurface::hasKeyboardOwnership() const
 
 UiInputFrame UiSurface::toLocalInput(const UiInputFrame& input) const
 {
-    UiInputFrame  local = input;
-    const UiRect& r     = surfaceDesc.rect;
-    if (r.width > 0.0f)
-        local.pointerX = (input.pointerX - r.x) / r.width;
-    if (r.height > 0.0f)
-        local.pointerY = (input.pointerY - r.y) / r.height;
+    UiInputFrame local   = input;
+    const auto   pointer = documentState.surfaceMetrics().toLocal({input.pointerX, input.pointerY});
+    local.pointerX       = pointer.x;
+    local.pointerY       = pointer.y;
     return local;
 }
 

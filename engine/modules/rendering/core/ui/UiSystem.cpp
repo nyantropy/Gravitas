@@ -56,6 +56,19 @@ bool UiSystem::isEnabled() const
     return enabled;
 }
 
+void UiSystem::setOutputSize(int width, int height)
+{
+    if (width <= 0 || height <= 0 || (width == output.width && height == output.height))
+        return;
+
+    output = RenderViewportRect::full(width, height);
+    for (auto& [_, record] : surfaces)
+    {
+        auto& surface = record.surface;
+        surface.document().setSurfaceMetrics(UiSurfaceMetrics(width, height, surface.rect()));
+    }
+}
+
 UiSurfaceId UiSystem::createSurface(const UiSurfaceDesc& desc)
 {
     UiSurfaceDesc     resolved  = desc;
@@ -65,6 +78,7 @@ UiSurfaceId UiSystem::createSurface(const UiSurfaceDesc& desc)
 
     SurfaceRecord record;
     record.surface.reset(surfaceId, resolved);
+    record.surface.document().setSurfaceMetrics(UiSurfaceMetrics(output.width, output.height, record.surface.rect()));
     surfaces.emplace(surfaceId, std::move(record));
     orderedSurfaces.push_back(surfaceId);
     sortSurfaces();
@@ -657,6 +671,7 @@ void UiSystem::recreateDefaultSurface()
 
     SurfaceRecord record;
     record.surface.reset(defaultSurfaceId, desc);
+    record.surface.document().setSurfaceMetrics(UiSurfaceMetrics(output.width, output.height, record.surface.rect()));
     surfaces.emplace(defaultSurfaceId, std::move(record));
     orderedSurfaces.push_back(defaultSurfaceId);
     sortSurfaces();

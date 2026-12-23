@@ -34,49 +34,40 @@ namespace gts::rendering
 {
     namespace
     {
-        RenderViewportRect resolveSceneViewport(ECSWorld& world, int windowPixelWidth, int windowPixelHeight)
+        RenderViewportRect resolveSceneViewport(ECSWorld& world, const RenderViewportRect& window)
         {
-            const RenderViewportRect fullViewport = RenderViewportRect::full(windowPixelWidth, windowPixelHeight);
             if (!world.hasAny<RenderViewportComponent>())
-                return fullViewport;
+                return window;
 
             const RenderViewportComponent& viewport = world.getSingleton<RenderViewportComponent>();
             if (!viewport.sceneViewport.valid())
-                return fullViewport;
+                return window;
 
-            return viewport.sceneViewport.clampedTo(windowPixelWidth, windowPixelHeight);
+            return viewport.sceneViewport.clampedTo(window.width, window.height);
         }
     } // namespace
 
-    void RenderingRuntime::applySceneViewportMetrics(EcsControllerContext& ctx,
-                                                     int                   windowPixelWidth,
-                                                     int                   windowPixelHeight) const
+    void RenderingRuntime::applySceneViewportMetrics(EcsControllerContext& ctx) const
     {
-        const auto requested = resolveSceneViewport(ctx.world, windowPixelWidth, windowPixelHeight);
-        const auto viewport = graphics.sceneOutputViewport(requested, windowPixelWidth, windowPixelHeight);
-
-        auto& rendering                    = controllerContext(ctx);
-        rendering.sceneViewportPixelX      = static_cast<float>(viewport.x);
-        rendering.sceneViewportPixelY      = static_cast<float>(viewport.y);
-        rendering.sceneViewportPixelWidth  = static_cast<float>(viewport.width);
-        rendering.sceneViewportPixelHeight = static_cast<float>(viewport.height);
-        rendering.sceneViewportAspectRatio = viewport.aspect();
+        auto&       rendering   = controllerContext(ctx);
+        const auto& window      = rendering.window;
+        const auto  requested   = resolveSceneViewport(ctx.world, window);
+        rendering.sceneViewport = graphics.sceneOutputViewport(requested, window.width, window.height);
     }
 
-    void RenderingRuntime::renderFrame(float               dt,
-                                       GtsScene&           activeScene,
-                                       const TimeContext&  time,
-                                       uint32_t            simulationTickCount,
-                                       float               simulationCpuMs,
-                                       float               controllerCpuMs,
-                                       float               frameCpuMs,
-                                       uint32_t            extraControllerSystemCount,
-                                       int                 windowPixelWidth,
-                                       int                 windowPixelHeight,
-                                       ProfileAccumulator& profiler)
+    void RenderingRuntime::renderFrame(float                     dt,
+                                       GtsScene&                 activeScene,
+                                       const TimeContext&        time,
+                                       uint32_t                  simulationTickCount,
+                                       float                     simulationCpuMs,
+                                       float                     controllerCpuMs,
+                                       float                     frameCpuMs,
+                                       uint32_t                  extraControllerSystemCount,
+                                       const RenderViewportRect& window,
+                                       ProfileAccumulator&       profiler)
     {
         ECSWorld&                world          = activeScene.getWorld();
-        const RenderViewportRect sceneViewport  = resolveSceneViewport(world, windowPixelWidth, windowPixelHeight);
+        const RenderViewportRect sceneViewport  = resolveSceneViewport(world, window);
         const FrameBuildMode     frameBuildMode = frameBuildModeSelector(world.getCurrentExecutionSelection());
         const bool               buildWorld     = frameBuildMode == FrameBuildMode::FullWorld;
         const bool               hasWorldFrame  = buildWorld || frameBuildMode == FrameBuildMode::CachedWorldFrame;
@@ -212,12 +203,8 @@ namespace gts::rendering
             editorPreview = &world.getSingleton<EditorPreviewRenderComponent>().data;
             if (editorPreview->enabled)
             {
-                editorPreview->width    = std::max(1u, editorPreview->width);
-                editorPreview->height   = std::max(1u, editorPreview->height);
-                editorPreview->viewport = RenderViewportRect::full(static_cast<int>(editorPreview->width),
-                                                                   static_cast<int>(editorPreview->height));
-                editorPreview->colorTextureID =
-                    graphics.ensureEditorPreviewTarget(editorPreview->width, editorPreview->height);
+                const auto& viewport          = editorPreview->viewport;
+                editorPreview->colorTextureID = graphics.ensureEditorPreviewTarget(viewport.width, viewport.height);
             }
             else
             {
@@ -235,7 +222,7 @@ namespace gts::rendering
             uiSystem->setEnabled(true);
             uiSystem->updateBindings();
             uiSystem->updateAnimations(dt);
-            uiBuffer = &uiSystem->extractCommandsRef(windowPixelWidth, windowPixelHeight);
+            uiBuffer = &uiSystem->extractCommandsRef(window.width, window.height);
         }
         else
         {

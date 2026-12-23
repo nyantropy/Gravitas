@@ -7,6 +7,8 @@ struct RenderViewportRect
     int width  = 1;
     int height = 1;
 
+    bool operator==(const RenderViewportRect&) const = default;
+
     static RenderViewportRect full(int windowWidth, int windowHeight);
 
     bool valid() const;

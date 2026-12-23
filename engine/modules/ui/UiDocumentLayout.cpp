@@ -103,18 +103,22 @@ namespace
 
 } // namespace
 
-void UiDocument::setSurfacePixelSize(int width, int height)
+void UiDocument::setSurfaceMetrics(const UiSurfaceMetrics& value)
 {
-    const UiVec2 pixel = {1.0f / std::max(1, width), 1.0f / std::max(1, height)};
-    if (unitsPerPixel == pixel)
-        return;
+    const bool resized = metrics.pixelWidth() != value.pixelWidth() || metrics.pixelHeight() != value.pixelHeight();
+    metrics            = value;
+    if (resized)
+        markDirty(rootHandle, UiDirtyFlags::Layout | UiDirtyFlags::Visual);
+}
 
-    unitsPerPixel = pixel;
-    markDirty(rootHandle, UiDirtyFlags::Layout | UiDirtyFlags::Visual);
+const UiSurfaceMetrics& UiDocument::surfaceMetrics() const
+{
+    return metrics;
 }
 
 UiVec2 UiDocument::textScale(const UiTextData& data) const
 {
+    const UiVec2 unitsPerPixel = metrics.unitsPerPixel();
     if (data.fontSizePixels > 0.0f)
         return {data.fontSizePixels * unitsPerPixel.x, data.fontSizePixels * unitsPerPixel.y};
     return {data.scale, data.scale};
@@ -181,6 +185,7 @@ UiVec2 UiDocument::measureLayoutRecursive(UiHandle                     handle,
                                           const UiTextMeasureCallback& measureWrapped,
                                           const UiTheme*               theme)
 {
+    const UiVec2 unitsPerPixel = metrics.unitsPerPixel();
     UiNode& node        = nodes[handle];
     UiVec2  contentSize = {};
 
@@ -349,6 +354,7 @@ void UiDocument::arrangeLayoutRecursive(UiHandle      handle,
                                         const UiRect& inheritedClip,
                                         const UiVec2& surfaceSize)
 {
+    const UiVec2 unitsPerPixel = metrics.unitsPerPixel();
     UiNode&    node      = nodes[handle];
     const bool forceClip = node.layout.layoutMode == UiLayoutMode::Scroll;
 
@@ -625,6 +631,7 @@ void UiDocument::arrangeLayoutRecursive(UiHandle      handle,
 
 void UiDocument::arrangeCanvasChildren(UiHandle handle, const UiVec2& surfaceSize, bool forceClip)
 {
+    const UiVec2 unitsPerPixel = metrics.unitsPerPixel();
     UiNode& node       = nodes[handle];
     UiRect  parentRect = node.computedLayout.contentRect;
     if (auto* container = std::get_if<UiContainerData>(&node.payload); container && container->verticalScroll)

@@ -1,7 +1,6 @@
 #pragma once
 #include "ResourceTypes.h"
 #include "ToolWorkspace.h"
-#include "UiHandle.h"
 #include <memory>
 #include <string>
 class ECSWorld;
@@ -30,7 +29,6 @@ namespace gts::tools
         void                          syncParticle(const ParticleEditorSession& session);
         void publish(const EcsControllerContext&            ctx,
                      ToolWorkspace                          activeWorkspace,
-                     UiHandle                               image,
                      const EngineToolInputCaptureComponent& inputCapture,
                      const ParticleEditorSession&           particleSession,
                      const AssetBrowserSession&             assetSession);

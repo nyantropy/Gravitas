@@ -8,7 +8,7 @@
 #include "InputBindingRegistry.h"
 #include "RenderPipeline.h"
 #include "UiSystem.h"
-#include <algorithm>
+#include "RenderViewport.h"
 #include <stdexcept>
 #include <utility>
 
@@ -99,17 +99,16 @@ namespace gts::rendering
     }
 
     void RenderingRuntime::dispatchUiInput(const InputBindingRegistry* input,
-                                           int                         windowPixelWidth,
-                                           int                         windowPixelHeight,
+                                           const RenderViewportRect&   window,
                                            uint64_t                    frameId)
     {
         UiInputFrame frame;
         if (input != nullptr)
         {
-            const float width  = std::max(1.0f, static_cast<float>(windowPixelWidth));
-            const float height = std::max(1.0f, static_cast<float>(windowPixelHeight));
-            frame.pointerX     = std::clamp(static_cast<float>(input->mouseX()) / width, 0.0f, 1.0f);
-            frame.pointerY     = std::clamp(static_cast<float>(input->mouseY()) / height, 0.0f, 1.0f);
+            window.remapPointer(static_cast<float>(input->mouseX()),
+                                static_cast<float>(input->mouseY()),
+                                frame.pointerX,
+                                frame.pointerY);
             using gts::input::defaults::ui::PrimaryAction;
             frame.primaryDown               = input->isHeld(PrimaryAction);
             frame.primaryPressed            = input->isPressed(PrimaryAction);
@@ -127,7 +126,7 @@ namespace gts::rendering
             frame.scrollY                   = static_cast<float>(input->scrollY());
         }
 
-        uiSystem->dispatchInput(frame, frameId, windowPixelWidth, windowPixelHeight);
+        uiSystem->dispatchInput(frame, frameId);
     }
 
 } // namespace gts::rendering

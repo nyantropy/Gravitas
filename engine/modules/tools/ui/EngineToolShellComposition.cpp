@@ -34,17 +34,6 @@ namespace gts::tools
         return commands.consume();
     }
 
-    UiHandle EngineToolShellComposition::previewImageHandle() const
-    {
-        for (const auto& pane : panes)
-        {
-            const UiHandle previewHandle = pane->previewImageHandle();
-            if (previewHandle != UI_INVALID_HANDLE)
-                return previewHandle;
-        }
-        return UI_INVALID_HANDLE;
-    }
-
     void EngineToolShellComposition::build(UiCompositionContext& context)
     {
         gts::ui::UiWidgetContext widgetContext(context);

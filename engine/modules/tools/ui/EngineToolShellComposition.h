@@ -20,8 +20,6 @@ namespace gts::tools
 
         std::vector<ToolCommand> consumeCommands();
 
-        UiHandle previewImageHandle() const;
-
         void build(UiCompositionContext& context) override;
 
         void update(UiCompositionContext& context) override;

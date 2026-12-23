@@ -144,12 +144,19 @@ texture_id_type TextureManager::loadMemoryTexture(std::shared_ptr<const GtsDecod
 texture_id_type TextureManager::registerSampledImage(
     const std::string& key, VkImageView imageView, VkSampler sampler, VkImageLayout imageLayout, int width, int height)
 {
-    auto existing = pathToID.find(key);
-    if (existing != pathToID.end())
-        return existing->second;
+    auto sets = descriptorSetManager.allocateForSampledImage(imageView, sampler, imageLayout);
+    if (const auto existing = pathToID.find(key); existing != pathToID.end())
+    {
+        auto& resource = *idToTexture.at(existing->second);
+        descriptorSetManager.freeSampledImageSets(resource.descriptorSets);
+        resource.descriptorSets = std::move(sets);
+        resource.width          = width;
+        resource.height         = height;
+        return resource.id;
+    }
 
     auto resource            = std::make_unique<TextureResource>();
-    resource->descriptorSets = descriptorSetManager.allocateForSampledImage(imageView, sampler, imageLayout);
+    resource->descriptorSets = std::move(sets);
     resource->width          = width;
     resource->height         = height;
     resource->cacheKey       = key;

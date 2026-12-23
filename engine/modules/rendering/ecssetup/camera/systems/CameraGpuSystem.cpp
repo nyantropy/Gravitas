@@ -15,7 +15,7 @@ void CameraGpuSystem::update(const EcsControllerContext& ctx)
     const auto preferred = ctx.world.hasAny<RenderCameraSelectionComponent>()
                                ? ctx.world.getSingleton<RenderCameraSelectionComponent>().preferredCamera
                                : INVALID_ENTITY;
-    const float viewportAspect = gts::rendering::controllerContext(ctx).sceneViewportAspectRatio;
+    const float viewportAspect = gts::rendering::controllerContext(ctx).sceneViewport.aspect();
     ctx.world.forEach<CameraDescriptionComponent, CameraGpuComponent>(
         [&](Entity e, CameraDescriptionComponent& desc, CameraGpuComponent& gpu)
         {

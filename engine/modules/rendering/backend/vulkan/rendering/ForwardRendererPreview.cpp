@@ -63,11 +63,9 @@ texture_id_type ForwardRenderer::ensureEditorPreviewTarget(uint32_t width, uint3
 
     requireVulkanSuccess(vkDeviceWaitIdle(backendContext.device()), "failed to wait before changing preview output");
     clearFrameGraph();
-    destroyEditorPreviewTarget();
     try
     {
-
-        editorPreviewExtent = {std::max(1u, width), std::max(1u, height)};
+        editorPreviewExtent = {width, height};
 
         AttachmentConfig colorConfig;
         colorConfig.width               = editorPreviewExtent.width;
@@ -89,6 +87,7 @@ texture_id_type ForwardRenderer::ensureEditorPreviewTarget(uint32_t width, uint3
         depthConfig.imageAspectFlags    = VK_IMAGE_ASPECT_DEPTH_BIT;
         editorPreviewDepthAttachment    = std::make_unique<Attachment>(backendContext, depthConfig);
 
+        if (editorPreviewSampler == VK_NULL_HANDLE)
         {
             VkSamplerCreateInfo samplerInfo{};
             samplerInfo.sType                   = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
@@ -110,14 +109,14 @@ texture_id_type ForwardRenderer::ensureEditorPreviewTarget(uint32_t width, uint3
             requireVulkanSuccess(vkCreateSampler(backendContext.device(), &samplerInfo, nullptr, &editorPreviewSampler),
                                  "failed to create editor preview sampler");
         }
-        editorPreviewTextureID = resourceSystem->registerSampledImageTexture(
-            "editor_preview_color_" + std::to_string(editorPreviewExtent.width) + "x" +
-                std::to_string(editorPreviewExtent.height),
-            editorPreviewColorAttachment->getImageView(),
-            editorPreviewSampler,
-            VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
-            static_cast<int>(editorPreviewExtent.width),
-            static_cast<int>(editorPreviewExtent.height));
+        // Retained UI commands already reference this texture when the target changes size.
+        editorPreviewTextureID =
+            resourceSystem->registerSampledImageTexture("editor_preview_color",
+                                                        editorPreviewColorAttachment->getImageView(),
+                                                        editorPreviewSampler,
+                                                        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                                                        static_cast<int>(editorPreviewExtent.width),
+                                                        static_cast<int>(editorPreviewExtent.height));
     }
     catch (...)
     {

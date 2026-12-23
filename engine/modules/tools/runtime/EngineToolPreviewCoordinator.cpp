@@ -6,13 +6,8 @@
 #include "ECSWorld.h"
 #include "EcsControllerContext.h"
 #include "EditorPreviewRenderData.h"
-#include "RenderingControllerContext.h"
-#include "UiControllerContext.h"
-#include "UiNode.h"
-#include "UiSystem.h"
+#include "RenderViewportComponent.h"
 #include "TimeContext.h"
-#include <algorithm>
-#include <cmath>
 #include <stdexcept>
 #include <utility>
 
@@ -81,7 +76,6 @@ namespace gts::tools
 
     void EngineToolPreviewCoordinator::publish(const EcsControllerContext&            ctx,
                                                ToolWorkspace                          activeWorkspace,
-                                               UiHandle                               image,
                                                const EngineToolInputCaptureComponent& inputCapture,
                                                const ParticleEditorSession&           particleSession,
                                                const AssetBrowserSession&             assetSession)
@@ -120,21 +114,8 @@ namespace gts::tools
             return;
         }
 
-        uint32_t width  = 320;
-        uint32_t height = 240;
-        if (const auto* ui = gts::ui::controllerContext(ctx).ui)
-        {
-            if (const UiNode* node = ui->findNode(image))
-            {
-                const auto& rendering = gts::rendering::controllerContext(ctx);
-                width  = std::max(1u,
-                                  static_cast<uint32_t>(std::round(node->computedLayout.bounds.width *
-                                                                   std::max(1.0f, rendering.windowPixelWidth))));
-                height = std::max(1u,
-                                  static_cast<uint32_t>(std::round(node->computedLayout.bounds.height *
-                                                                   std::max(1.0f, rendering.windowPixelHeight))));
-            }
-        }
+        const auto&           pane     = ctx.world.getSingleton<RenderViewportComponent>().sceneViewport;
+        const auto            viewport = RenderViewportRect::full(pane.width, pane.height);
         const texture_id_type previousTexture =
             ctx.world.hasAny<EditorPreviewRenderComponent>()
                 ? ctx.world.getSingleton<EditorPreviewRenderComponent>().data.colorTextureID
@@ -146,7 +127,7 @@ namespace gts::tools
             try
             {
                 assetPreviewWorld->syncAsset(ctx, asset->manifestPath, asset->manifest);
-                data = assetPreviewWorld->buildFrame(deltaSeconds, width, height, &inputCapture);
+                data = assetPreviewWorld->buildFrame(deltaSeconds, viewport, &inputCapture);
             }
             catch (const std::runtime_error& error)
             {
@@ -165,8 +146,7 @@ namespace gts::tools
                                                     deltaSeconds,
                                                     particleSession.isPlaying(),
                                                     particleSession.timeScale(),
-                                                    width,
-                                                    height,
+                                                    viewport,
                                                     &inputCapture);
         data.colorTextureID = previousTexture;
         auto& component     = ctx.world.hasAny<EditorPreviewRenderComponent>()

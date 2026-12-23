@@ -2,7 +2,6 @@
 #include "ParticleEffectRegistry.h"
 #include "RenderingControllerContext.h"
 #include "UiControllerContext.h"
-#include <cmath>
 #include <cstdint>
 #include <filesystem>
 #include <limits>
@@ -138,8 +137,7 @@ namespace gts::tools
                 ctx.input->popContext(navigation);
         }
 
-        previewCoordinator.publish(
-            ctx, activeWorkspace, shell->previewImageHandle(), capture, particleSession, assetSession);
+        previewCoordinator.publish(ctx, activeWorkspace, capture, particleSession, assetSession);
         if (view.previewTexture != previewCoordinator.texture())
         {
             view.previewTexture = previewCoordinator.texture();
@@ -231,12 +229,8 @@ namespace gts::tools
 
     void EngineToolShellSystem::publishWorkspace(const EcsControllerContext& ctx, bool active)
     {
-        const auto& rendering = gts::rendering::controllerContext(ctx);
-        publishEngineToolWorkspace(ctx.world,
-                                   static_cast<int>(std::round(rendering.windowPixelWidth)),
-                                   static_cast<int>(std::round(rendering.windowPixelHeight)),
-                                   active,
-                                   activeWorkspace);
+        const auto& metrics = gts::ui::controllerContext(ctx).ui->getDocument().surfaceMetrics();
+        publishEngineToolWorkspace(ctx.world, metrics, active, activeWorkspace);
     }
 
     bool EngineToolShellSystem::tryLoadFont(IUiResourceProvider& resources, const std::string& path)

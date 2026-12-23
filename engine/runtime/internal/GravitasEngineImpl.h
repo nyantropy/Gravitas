@@ -13,6 +13,7 @@
 #include "GtsModelRealizationCache.h"
 #include "SceneManager.h"
 #include "ProfileAccumulator.h"
+#include "RenderViewport.h"
 #include "ToolLaunchPreset.h"
 struct EcsControllerContext;
 class ECSWorld;
@@ -59,9 +60,7 @@ struct GravitasEngine::Impl
     // Per-frame state — persistent fields for building EcsControllerContext
     TimeContext      timeContext;
     GtsCommandBuffer engineCommands;
-    float            windowAspectRatio = 1.0f;
-    int              windowPixelWidth  = 1;
-    int              windowPixelHeight = 1;
+    RenderViewportRect window;
     bool             uiEnabled         = true;
     int              maxFrameRate      = 0;
 

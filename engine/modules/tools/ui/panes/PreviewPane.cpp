@@ -6,10 +6,6 @@ namespace gts::tools
     {
     }
 
-    UiHandle PreviewPane::previewImageHandle() const
-    {
-        return previewImage.root();
-    }
 
     void
     PreviewPane::build(gts::ui::UiWidgetContext& context, UiHandle parent, BitmapFont* font, const UiLayoutSpec& layout)

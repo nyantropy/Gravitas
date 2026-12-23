@@ -7,6 +7,7 @@
 #include <string>
 struct ParticleEffectAsset;
 struct EditorPreviewRenderData;
+struct RenderViewportRect;
 namespace gts::tools
 {
     class ParticlePreviewWorld
@@ -28,8 +29,7 @@ namespace gts::tools
                                            float                                  dt,
                                            bool                                   playing,
                                            float                                  playbackTimeScale,
-                                           uint32_t                               width,
-                                           uint32_t                               height,
+                                           const RenderViewportRect&              viewport,
                                            const EngineToolInputCaptureComponent* inputCapture = nullptr);
 
         private:

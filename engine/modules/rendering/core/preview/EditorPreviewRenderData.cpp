@@ -2,5 +2,5 @@
 
 bool EditorPreviewRenderData::valid() const
 {
-    return enabled && width > 0 && height > 0 && colorTextureID != 0;
+    return enabled && viewport.valid() && colorTextureID != 0;
 }

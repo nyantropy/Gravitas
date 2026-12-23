@@ -63,7 +63,7 @@ bool GravitasEngine::Impl::switchScene(std::string name, const GtsSceneTransitio
 
     if (toolRuntime != nullptr)
         toolRuntime->prepare(loadCtx);
-    renderingRuntime->applySceneViewportMetrics(loadCtx, windowPixelWidth, windowPixelHeight);
+    renderingRuntime->applySceneViewportMetrics(loadCtx);
     activeScene->onLoad(loadCtx, data);
 
     for (IEngineModule* module : engineModules)

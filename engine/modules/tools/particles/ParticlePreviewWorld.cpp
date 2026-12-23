@@ -136,8 +136,7 @@ namespace gts::tools
                                                              float                                  dt,
                                                              bool                                   playing,
                                                              float                                  playbackTimeScale,
-                                                             uint32_t                               width,
-                                                             uint32_t                               height,
+                                                             const RenderViewportRect&              viewport,
                                                              const EngineToolInputCaptureComponent* inputCapture)
     {
         EditorPreviewRenderData data;
@@ -172,8 +171,7 @@ namespace gts::tools
         CameraDescriptionComponent& camera = world.getComponent<CameraDescriptionComponent>(cameraEntity);
         camera.target                      = cameraState.target;
         camera.up                          = {0.0f, 1.0f, 0.0f};
-        camera.aspectRatio        = static_cast<float>(std::max(1u, width)) / static_cast<float>(std::max(1u, height));
-        camera.active             = true;
+        camera.active                      = true;
         const bool playbackPaused = !playing;
         for (auto& layer : world.getComponent<ParticleEffectRuntimeComponent>(effectEntity).layers)
         {
@@ -191,21 +189,14 @@ namespace gts::tools
         auto&                rendering = gts::rendering::controllerContext(previewCtx);
         rendering.resources            = inputs.resources;
         previewCtx.time                = &previewTime;
-        rendering.windowPixelWidth     = static_cast<float>(std::max(1u, width));
-        rendering.windowPixelHeight    = static_cast<float>(std::max(1u, height));
-        rendering.windowAspectRatio =
-            static_cast<float>(std::max(1u, width)) / static_cast<float>(std::max(1u, height));
-        rendering.sceneViewportPixelWidth  = rendering.windowPixelWidth;
-        rendering.sceneViewportPixelHeight = rendering.windowPixelHeight;
-        rendering.sceneViewportAspectRatio = rendering.windowAspectRatio;
+        rendering.window               = viewport;
+        rendering.sceneViewport        = rendering.window;
 
         world.updateControllers(previewCtx);
 
         const std::vector<RenderCommand>& commands = renderPipeline.build(world);
         data.enabled                               = true;
-        data.width                                 = std::max(1u, width);
-        data.height                                = std::max(1u, height);
-        data.viewport          = RenderViewportRect::full(static_cast<int>(data.width), static_cast<int>(data.height));
+        data.viewport                              = viewport;
         data.renderList        = commands;
         data.materialFrameData = renderPipeline.getLatestSnapshot().materialFrameData;
         data.objectUploads     = renderPipeline.getLatestSnapshot().objectUploads;
@@ -228,7 +219,7 @@ namespace gts::tools
         camera.fov         = glm::radians(48.0f);
         camera.nearClip    = 0.05f;
         camera.farClip     = 250.0f;
-        camera.aspectRatio = 1.0f;
+        camera.matchViewportAspect = true;
         camera.active      = true;
 
         world.addComponent(cameraEntity, transform);

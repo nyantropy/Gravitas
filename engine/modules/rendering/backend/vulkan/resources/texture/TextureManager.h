@@ -51,6 +51,7 @@ class TextureManager
 
     texture_id_type loadMemoryTexture(std::shared_ptr<const GtsDecodedImage> image, TextureColorSpace colorSpace);
 
+    // Rebinding a key preserves its ID. The caller must finish GPU use of the previous image first.
     texture_id_type registerSampledImage(const std::string& key,
                                          VkImageView        imageView,
                                          VkSampler          sampler,

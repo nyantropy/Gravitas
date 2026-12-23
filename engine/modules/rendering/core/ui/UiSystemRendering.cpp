@@ -1,7 +1,6 @@
 #include "UiSystem.h"
 
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <utility>
@@ -60,18 +59,11 @@ bool UiSystem::measureBoundText(const SurfaceRecord& record,
     return true;
 }
 
-void UiSystem::updateSurfaceLayout(SurfaceRecord& record, int viewportWidth, int viewportHeight)
+void UiSystem::updateSurfaceLayout(SurfaceRecord& record)
 {
     UiSurface&  surface  = record.surface;
     UiDocument& document = surface.document();
-    if (viewportWidth > 0 && viewportHeight > 0)
-    {
-        const UiRect& rect = surface.rect();
-        record.pixelWidth  = std::max(1, static_cast<int>(std::lround(viewportWidth * rect.width)));
-        record.pixelHeight = std::max(1, static_cast<int>(std::lround(viewportHeight * rect.height)));
-    }
     document.setViewportSize(1.0f, 1.0f);
-    document.setSurfacePixelSize(record.pixelWidth, record.pixelHeight);
     if (!hasFlag(document.getDirtyFlags(), UiDirtyFlags::Layout))
         return;
 
@@ -98,6 +90,7 @@ UiCommandBuffer UiSystem::extractCommands(int viewportWidth, int viewportHeight)
 
 const UiCommandBuffer& UiSystem::extractCommandsRef(int viewportWidth, int viewportHeight)
 {
+    setOutputSize(viewportWidth, viewportHeight);
     commandCache.clear();
     lastMetrics = {};
     if (!enabled)
@@ -109,8 +102,8 @@ const UiCommandBuffer& UiSystem::extractCommandsRef(int viewportWidth, int viewp
         if (record == nullptr || !record->surface.participatesInRendering())
             continue;
 
-        const UiCommandBuffer& surfaceBuffer = extractSurfaceCommandsRef(surfaceId, viewportWidth, viewportHeight);
-        appendSurfaceCommands(commandCache, surfaceBuffer, record->surface.rect());
+        const UiCommandBuffer& surfaceBuffer = surfaceCommands(*record);
+        appendSurfaceCommands(commandCache, surfaceBuffer, record->surface);
 
         lastMetrics.layoutMs += record->lastMetrics.layoutMs;
         lastMetrics.visualMs += record->lastMetrics.visualMs;
@@ -128,68 +121,69 @@ const UiCommandBuffer& UiSystem::extractCommandsRef(int viewportWidth, int viewp
 
 const UiCommandBuffer& UiSystem::extractSurfaceCommandsRef(UiSurfaceId surfaceId, int viewportWidth, int viewportHeight)
 {
+    setOutputSize(viewportWidth, viewportHeight);
     SurfaceRecord* record = findSurfaceRecord(surfaceId);
     if (record == nullptr)
         return emptyCommandBuffer;
 
-    UiSurface&  surface  = record->surface;
-    UiDocument& document = surface.document();
-    if (!enabled || !surface.participatesInRendering())
+    if (!enabled || !record->surface.participatesInRendering())
     {
         record->lastMetrics           = {};
-        record->lastMetrics.nodeCount = static_cast<uint32_t>(document.getNodeCount());
+        record->lastMetrics.nodeCount = static_cast<uint32_t>(record->surface.document().getNodeCount());
         return emptyCommandBuffer;
     }
+    return surfaceCommands(*record);
+}
 
-    record->lastMetrics           = {};
-    record->lastMetrics.nodeCount = static_cast<uint32_t>(document.getNodeCount());
-    updateSurfaceLayout(*record, viewportWidth, viewportHeight);
-    record->lastMetrics.layoutMs = std::exchange(record->pendingLayoutMs, 0.0f);
+const UiCommandBuffer& UiSystem::surfaceCommands(SurfaceRecord& record)
+{
+    UiSurface&  surface          = record.surface;
+    UiDocument& document         = surface.document();
+    record.lastMetrics           = {};
+    record.lastMetrics.nodeCount = static_cast<uint32_t>(document.getNodeCount());
+    updateSurfaceLayout(record);
+    record.lastMetrics.layoutMs = std::exchange(record.pendingLayoutMs, 0.0f);
 
     if (hasFlag(document.getDirtyFlags(), UiDirtyFlags::Visual))
     {
         const auto start = std::chrono::steady_clock::now();
         document.rebuildVisualList(&surface.theme());
-        const auto end               = std::chrono::steady_clock::now();
-        record->lastMetrics.visualMs = std::chrono::duration<float, std::milli>(end - start).count();
+        const auto end              = std::chrono::steady_clock::now();
+        record.lastMetrics.visualMs = std::chrono::duration<float, std::milli>(end - start).count();
     }
 
-    record->lastMetrics.primitiveCount = static_cast<uint32_t>(document.getVisualList().primitives.size());
+    record.lastMetrics.primitiveCount = static_cast<uint32_t>(document.getVisualList().primitives.size());
 
     const uint64_t documentRevision = document.getVisualRevision();
-    if (record->commandCacheValid && record->cachedDocumentRevision == documentRevision &&
-        record->cachedTextBindingRevision == record->textBindingRevision)
+    if (record.commandCacheValid && record.cachedDocumentRevision == documentRevision &&
+        record.cachedTextBindingRevision == record.textBindingRevision)
     {
-        record->lastMetrics.commandCacheHit = 1;
-        record->lastMetrics.commandCount    = static_cast<uint32_t>(record->commandCache.commands.size());
-        record->lastMetrics.vertexCount     = static_cast<uint32_t>(record->commandCache.vertices.size());
-        record->lastMetrics.indexCount      = static_cast<uint32_t>(record->commandCache.indices.size());
-        return record->commandCache;
+        record.lastMetrics.commandCacheHit = 1;
+        record.lastMetrics.commandCount    = static_cast<uint32_t>(record.commandCache.commands.size());
+        record.lastMetrics.vertexCount     = static_cast<uint32_t>(record.commandCache.vertices.size());
+        record.lastMetrics.indexCount      = static_cast<uint32_t>(record.commandCache.indices.size());
+        return record.commandCache;
     }
 
     const auto commandStart = std::chrono::steady_clock::now();
-    gts::ui::detail::buildUiCommandBuffer(record->commandCache,
-                                          document.getVisualList(),
-                                          resources,
-                                          record->textBindings,
-                                          record->pixelWidth,
-                                          record->pixelHeight);
-    const auto commandEnd              = std::chrono::steady_clock::now();
-    record->lastMetrics.commandBuildMs = std::chrono::duration<float, std::milli>(commandEnd - commandStart).count();
-    record->lastMetrics.commandCount   = static_cast<uint32_t>(record->commandCache.commands.size());
-    record->lastMetrics.vertexCount    = static_cast<uint32_t>(record->commandCache.vertices.size());
-    record->lastMetrics.indexCount     = static_cast<uint32_t>(record->commandCache.indices.size());
+    gts::ui::detail::buildUiCommandBuffer(
+        record.commandCache, document.getVisualList(), resources, record.textBindings, document.surfaceMetrics());
+    const auto commandEnd             = std::chrono::steady_clock::now();
+    record.lastMetrics.commandBuildMs = std::chrono::duration<float, std::milli>(commandEnd - commandStart).count();
+    record.lastMetrics.commandCount   = static_cast<uint32_t>(record.commandCache.commands.size());
+    record.lastMetrics.vertexCount    = static_cast<uint32_t>(record.commandCache.vertices.size());
+    record.lastMetrics.indexCount     = static_cast<uint32_t>(record.commandCache.indices.size());
 
-    record->commandCacheValid         = true;
-    record->cachedDocumentRevision    = documentRevision;
-    record->cachedTextBindingRevision = record->textBindingRevision;
+    record.commandCacheValid         = true;
+    record.cachedDocumentRevision    = documentRevision;
+    record.cachedTextBindingRevision = record.textBindingRevision;
 
-    return record->commandCache;
+    return record.commandCache;
 }
 
 void UiSystem::appendSurfaceCommands(UiCommandBuffer&       destination,
                                      const UiCommandBuffer& source,
-                                     const UiRect&          surfaceRect) const
+                                     const UiSurface&       surface) const
 {
     if (source.empty())
         return;
@@ -197,12 +191,20 @@ void UiSystem::appendSurfaceCommands(UiCommandBuffer&       destination,
     const uint32_t vertexBase = static_cast<uint32_t>(destination.vertices.size());
     const uint32_t indexBase  = static_cast<uint32_t>(destination.indices.size());
 
-    destination.vertices.reserve(destination.vertices.size() + source.vertices.size());
-    for (UiVertex vertex : source.vertices)
+    if (surface.rect() == UiRect{0, 0, 1, 1})
     {
-        vertex.pos.x = surfaceRect.x + vertex.pos.x * surfaceRect.width;
-        vertex.pos.y = surfaceRect.y + vertex.pos.y * surfaceRect.height;
-        destination.vertices.push_back(vertex);
+        destination.vertices.insert(destination.vertices.end(), source.vertices.begin(), source.vertices.end());
+    }
+    else
+    {
+        const auto& metrics = surface.document().surfaceMetrics();
+        destination.vertices.reserve(destination.vertices.size() + source.vertices.size());
+        for (UiVertex vertex : source.vertices)
+        {
+            const auto point = metrics.toScreen({vertex.pos.x, vertex.pos.y});
+            vertex.pos       = {point.x, point.y};
+            destination.vertices.push_back(vertex);
+        }
     }
 
     destination.indices.reserve(destination.indices.size() + source.indices.size());

@@ -836,17 +836,19 @@ mode requires a finite positive scale and rejects results beyond 32-bit extents.
 Scaled dimensions round to the nearest integer and are at least one pixel.
 `GraphicsSettingsApplyResult::accepted` accepts both Applied and Pending results.
 
-`RenderViewportRect` operations and `RenderPassVisibilityComponent::allVisible`
-are compiled in `gravitas_rendering`. Pointer remapping accepts framebuffer-pixel
+`gravitas_rendering_contracts` provides `RenderViewportRect` in `RenderViewport.h`.
+`gravitas_rendering` provides `RenderPassVisibilityComponent::allVisible`.
+`RenderViewportRect::remapPointer` accepts framebuffer-pixel
 coordinates, writes clamped normalized coordinates even outside the viewport, and
 returns whether the point is inside its inclusive edges. Viewport clamps retain
 at least a one-pixel area. Use these values with the scene/window metrics supplied
 by `RenderingControllerContext`.
 
-`windowPixelWidth`, `windowPixelHeight` and `windowAspectRatio` describe the
-current framebuffer. `sceneViewportPixelX`, `sceneViewportPixelY`,
-`sceneViewportPixelWidth`, `sceneViewportPixelHeight` and `sceneViewportAspectRatio`
-describe the displayed scene in those same pixels. A fixed render resolution
+`RenderingControllerContext::window` covers the current framebuffer.
+`sceneViewport` is the displayed scene rectangle in those same pixels.
+Both are `RenderViewportRect` values with integer `x`, `y`, `width` and
+`height`. Use `sceneViewport.aspect()` for projection and
+`sceneViewport.remapPointer(...)` for scene picking. A fixed render resolution
 fits the scene into the window with centered bars when the aspect ratios differ.
 An explicit smaller viewport such as the World pane fills its assigned rectangle.
 `ScaleOutput` changes the scene's sampling resolution and keeps the full output
@@ -1387,6 +1389,24 @@ scaling is reflected in the framebuffer size and in the conversion from window
 coordinates to framebuffer pixels. Normalized layouts need no additional DPI
 multiplier. Pixel lengths refer to framebuffer pixels, independent of the
 internal 3D resolution.
+
+Read `context.document.surfaceMetrics()` in a composition or widget. The
+document owns this `UiSurfaceMetrics` value. Its `output()` covers the entire
+framebuffer. `pixelWidth()`, `pixelHeight()` and `aspect()` describe the
+surface's rounded pixel extent, with at least one pixel per axis.
+
+- Use `normalizedWidth(px)` and `normalizedHeight(px)` for lengths or
+  `unitsPerPixel()` for the two axis scales.
+- `fromPixels(rect)` and `toPixels(rect)` convert between surface-local pixel
+  rectangles and normalized local rectangles. Integer results round to the
+  nearest pixel.
+- `toLocal(point)` and `toScreen(point)` map normalized positions between the
+  window and the surface. They preserve positions outside the rectangle for
+  captured drags.
+- `fromWindowPixels(rendering.sceneViewport)` places an overlay on the displayed
+  scene in local coordinates. `toWindowPixels(rect)` maps a local rectangle
+  back to framebuffer pixels. Both account for the surface offset and size.
+
 Use `UiLayoutUnit::Pixels` in preferred, minimum and maximum lengths for
 fixed pixel dimensions. Horizontal and vertical lengths use the respective
 pixel dimensions of the surface, including surfaces covering only part of
@@ -1539,12 +1559,14 @@ It offsets the glyph image relative to the cursor without changing the
 advance. For instance, `-0.125` compensates for two pixels of left padding
 in a 16-pixel cell. The default is zero.
 
-The runtime supplies window pixel dimensions for both input and rendering.
-Custom hosts can call `UiSystem::dispatchInput(input, frameId, width, height)`
-before the first draw and after resizing. Omitting dimensions reuses the
-last known size of the selected surface. For direct normalized document
-layout, call `UiDocument::setSurfacePixelSize(width, height)` with the surface
-dimensions before `updateLayout`. Pixel sizing does not apply OS display scaling.
+The runtime sets the output size before scene loading and input dispatch.
+Custom hosts call `UiSystem::setOutputSize(width, height)` with framebuffer
+dimensions before composing UI and whenever the output changes. This updates
+all surfaces, including those with input disabled. Supplying dimensions to
+`dispatchInput` or command extraction updates the same metrics. Omitting
+dimensions during dispatch reuses the last output size. For a standalone
+document use `document.setSurfaceMetrics(UiSurfaceMetrics(width, height))`
+before `updateLayout`. Pixel sizing does not apply OS display scaling.
 Direct callers can supply a final `measureWrapped` callback to
 `UiDocument::updateLayout` to remeasure content-height text at its arranged
 width. Scrolling uses the final measured height. `UiSystem` supplies both
@@ -2428,8 +2450,9 @@ world. Retained property rows own their accepted descriptors for subsequent even
 the shell composition borrows its owner's font until it is destroyed.
 
 Asset and particle previews use the scene renderer's camera installation.
-Their independent worlds share grid-line geometry, publication, viewport
-sizing and the prior renderer-provided texture identity. The runtime lends
+Their independent worlds share grid-line geometry and publication. The
+current center pane sets the preview target size and camera aspect. The
+renderer keeps the preview texture ID stable across resizes. The runtime lends
 the graphics resource provider to the previews at startup. Shutdown clears
 both worlds before rendering teardown. Asset framing and placement share the
 same scaled bounds while preserving grounding, orbit defaults, grid/material rules
