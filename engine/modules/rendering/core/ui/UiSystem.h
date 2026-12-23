@@ -312,7 +312,9 @@ class UiSystem
     const SurfaceRecord* findSurfaceRecord(UiSurfaceId surfaceId) const;
     SurfaceRecord&       defaultSurfaceRecord();
     const SurfaceRecord& defaultSurfaceRecord() const;
-    UiSurfaceId          selectInputSurface(const UiInputFrame& input);
+    UiSurfaceId             selectPointerSurface(const UiInputFrame& input);
+    UiSurfaceId             selectKeyboardSurface(UiSurfaceId pointerSurface) const;
+    const UiDispatchResult& dispatchSurfaceInput(SurfaceRecord& record, const UiInputFrame& input, uint64_t frameId);
 
     const UiCommandBuffer& surfaceCommands(SurfaceRecord& record);
 

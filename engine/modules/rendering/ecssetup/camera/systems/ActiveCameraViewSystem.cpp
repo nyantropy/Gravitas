@@ -8,11 +8,7 @@
 
 void ActiveCameraViewSystem::update(const EcsControllerContext& ctx)
 {
-    publish(ctx.world);
-}
-
-void ActiveCameraViewSystem::publish(ECSWorld& world)
-{
+    auto& world       = ctx.world;
     auto& state       = world.hasAny<ActiveCameraViewStateComponent>()
                             ? world.getSingleton<ActiveCameraViewStateComponent>()
                             : world.createSingleton<ActiveCameraViewStateComponent>();

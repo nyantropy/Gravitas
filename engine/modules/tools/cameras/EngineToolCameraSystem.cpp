@@ -10,7 +10,6 @@
 #include "EngineToolStateComponent.h"
 #include "EngineToolViewportCameraControl.h"
 #include "RendererCameraSceneFeature.h"
-#include "RenderingControllerContext.h"
 #include "ToolEntityLabelComponent.h"
 #include "TransformComponent.h"
 #include "TransformDirtyHelpers.h"
@@ -20,14 +19,14 @@
 namespace gts::tools
 {
 
-    Entity EngineToolCameraSystem::createToolCameraEntity(ECSWorld& world, float aspectRatio)
+    Entity EngineToolCameraSystem::createToolCameraEntity(ECSWorld& world)
     {
         Entity entity = world.createEntity();
 
         CameraDescriptionComponent camera;
         camera.active      = false;
         camera.fov         = glm::radians(70.0f);
-        camera.aspectRatio = aspectRatio;
+        camera.matchViewportAspect = true;
         camera.nearClip    = 0.05f;
         camera.farClip     = 500.0f;
         camera.target      = {0.0f, 0.0f, -1.0f};
@@ -44,7 +43,7 @@ namespace gts::tools
         return entity;
     }
 
-    void EngineToolCameraSystem::ensureToolCameraState(ECSWorld& world, float aspectRatio)
+    void EngineToolCameraSystem::ensureToolCameraState(ECSWorld& world)
     {
         if (world.hasAny<EngineToolCameraStateComponent>())
         {
@@ -52,20 +51,18 @@ namespace gts::tools
             if (isValidCameraEntity(world, state.toolCameraEntity))
                 return;
 
-            state.toolCameraEntity     = createToolCameraEntity(world, aspectRatio);
+            state.toolCameraEntity     = createToolCameraEntity(world);
             state.active               = false;
             state.previousActiveCamera = INVALID_ENTITY;
             return;
         }
 
         EngineToolCameraStateComponent& state = world.createSingleton<EngineToolCameraStateComponent>();
-        state.toolCameraEntity                = createToolCameraEntity(world, aspectRatio);
+        state.toolCameraEntity                = createToolCameraEntity(world);
     }
 
     void EngineToolCameraSystem::update(const EcsControllerContext& ctx)
     {
-        const auto& viewport     = gts::rendering::controllerContext(ctx).sceneViewport;
-        const float activeAspect = viewport.aspect();
         const bool toolsVisible =
             ctx.world.hasAny<EngineToolStateComponent>() && ctx.world.getSingleton<EngineToolStateComponent>().visible;
 
@@ -80,13 +77,13 @@ namespace gts::tools
             return;
         }
 
-        ensureToolCameraState(ctx.world, activeAspect);
+        ensureToolCameraState(ctx.world);
         EngineToolCameraStateComponent& cameraState = ctx.world.getSingleton<EngineToolCameraStateComponent>();
 
         if (!cameraState.active)
             activate(ctx.world, cameraState);
 
-        updateActiveToolCamera(ctx, cameraState, activeAspect);
+        updateActiveToolCamera(ctx, cameraState);
     }
 
     bool EngineToolCameraSystem::isValidCameraEntity(ECSWorld& world, Entity entity)
@@ -119,6 +116,7 @@ namespace gts::tools
             });
 
         state.previousActiveCamera = currentCamera;
+        gts::rendering::selectCamera(world, toolCamera);
         state.active               = true;
         mouseLookReady             = false;
         orbitDragActive            = false;
@@ -153,7 +151,7 @@ namespace gts::tools
 
         if (world.hasComponent<CameraDescriptionComponent>(state.previousActiveCamera))
             world.getComponent<CameraDescriptionComponent>(state.previousActiveCamera).active = true;
-        gts::rendering::finalizeCameraView(world, INVALID_ENTITY);
+        gts::rendering::selectCamera(world, INVALID_ENTITY);
         state.active               = false;
         state.previousActiveCamera = INVALID_ENTITY;
         mouseLookReady             = false;
@@ -162,8 +160,7 @@ namespace gts::tools
     }
 
     void EngineToolCameraSystem::updateActiveToolCamera(const EcsControllerContext&     ctx,
-                                                        EngineToolCameraStateComponent& state,
-                                                        float                           aspectRatio)
+                                                        EngineToolCameraStateComponent& state)
     {
         if (!isValidCameraEntity(ctx.world, state.toolCameraEntity))
             return;
@@ -237,10 +234,7 @@ namespace gts::tools
             gts::transform::markDirty(ctx.world, state.toolCameraEntity);
 
         camera.active      = true;
-        camera.aspectRatio = aspectRatio;
         camera.target      = transform.position + forward;
-
-        gts::rendering::finalizeCameraView(ctx.world, state.toolCameraEntity);
     }
 
     void EngineToolCameraSystem::updateViewportDragState(const EngineToolInputCaptureComponent* capture)

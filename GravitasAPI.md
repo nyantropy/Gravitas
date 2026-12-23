@@ -313,7 +313,8 @@ The runtime polls raw input and derives actions before advancing fixed ticks.
 It prepares the workspace and resolves the viewport before UI input dispatch.
 Each completed simulation tick consumes its latched edges. The runtime applies
 editor commands before scene controllers and refreshes the viewport on a
-workspace change. Tool controllers run after scene controllers.
+workspace change. The tool shell and camera run before scene controllers.
+Gizmos, picking and debug drawing run after the scene has published its view.
 After world events flush, rendering extensions and scheduled screenshot requests
 run before rendering. Pause/scene/quit commands run afterward; capture exit is
 honored after that render. Coordinated shutdown synchronizes graphics, unloads
@@ -583,10 +584,12 @@ companions/buffers and uploads after the appropriate frame fence. Do not allocat
 camera/object slots, write GPU components or manually reproduce that pipeline.
 Editing camera active/target/lens values requires no private GPU dirty flag.
 Use the observed active-camera view for UI projection, not as a mutable camera.
-Tools author the camera pose and lens. Rendering finalizes late changes after
-ordinary controllers and publishes the active view before gizmos and picking.
-The renderer takes the eye position and matrices from the same pose. Observe
-takeover on a completed frame. With `CameraDescriptionComponent::matchViewportAspect`
+Tools author the camera pose and lens before scene controllers. Rendering
+resolves transforms, updates camera matrices and publishes the selected view
+in the scene camera pass. Register camera-dependent UI after the renderer
+feature so it sees the same view as gizmos, picking and drawing. The renderer
+takes the eye position and matrices from the same pose.
+With `CameraDescriptionComponent::matchViewportAspect`
 enabled, the camera system keeps `aspectRatio` synchronized with the displayed
 scene viewport before calculating the projection. The default is `false` for
 cameras with an application-authored aspect ratio. The runtime reads the current
@@ -598,8 +601,11 @@ takes a world-space `glm::vec3` and returns `std::optional<glm::vec2>`. An inval
 view, a point behind the camera or a point outside the clip volume returns
 `std::nullopt`. Visible points use the same normalized coordinates as picking,
 from (0, 0) at the top left to (1, 1) at the bottom right of the scene viewport.
-The projection matrix already accounts for Y inversion. Use the projected
-position directly on a full-size canvas on the default UI surface.
+The default `ViewportClip::Frustum` checks all clip planes. For a line whose
+ends may lie outside the viewport, pass `ViewportClip::DepthOnly` to retain
+offscreen X and Y coordinates for clipping by the UI. Both modes reject points
+outside the depth range. The projection matrix already accounts for Y inversion.
+Use the projected position directly on a full-size canvas on the default UI surface.
 
 Camera controls, matrix/binding/lifecycle systems, extraction/culling pipelines and
 light extraction are compiled renderer implementations. Their include directories
@@ -856,7 +862,9 @@ An explicit smaller viewport such as the World pane fills its assigned rectangle
 area even when rounding the internal dimensions.
 
 The rendering runtime resolves the displayed rectangle at scene load and before
-input each frame. Its `RenderViewportFrame` supplies the output rectangle for
+input each frame. Workspace requests are internal. Scene code reads the resolved
+`RenderingControllerContext::sceneViewport`. The runtime's `RenderViewportFrame`
+supplies the output rectangle for
 camera aspect, picking, the default UI surface and final composition. The backend
 maps that rectangle to the internal render target. In the Assets and Particles
 workspaces the rectangle belongs to the active preview. The runtime skips
@@ -1402,6 +1410,12 @@ With `UiSurfaceDesc::passThroughEmpty`, points without a widget hit can reach a
 lower surface unless the upper surface has a modal. Pointer capture stays with
 its surface across edges. `UiSystem` calls `UiInputDispatcher::leaveSurface`
 to send pointer-leave events on a crossing and clear focus on a press elsewhere.
+Keyboard and pointer routing are independent. If a click and navigation arrive
+together, the current keyboard owner receives the keys before focus moves.
+`UiDispatchResult::surface` identifies the pointer surface and `keyboardSurface`
+identifies the keyboard owner. Inspect each event's surface before using its
+handles. Keyboard consumption and cancellation reflect the keyboard dispatch.
+Set `UiInputFrame::pointerPresent` to false for a keyboard-only frame.
 
 The window UI is composed at output resolution after the 3D scene. Desktop
 scaling is reflected in the framebuffer size and in the conversion from window
@@ -1608,6 +1622,9 @@ For controls that drag without transferring a payload, set
 `UiDragSourceDesc::allowDrop` to `false`. This retains pointer capture
 and drag events, skips drop targets and suppresses wheel events during
 the drag. Ordinary drag sources allow drops by default.
+Hiding a surface ends its active drag and releases pointer capture. Mounted
+sources and targets stay registered. `UiDragDropManager::clearContext` releases
+the current drag, while `clear()` also removes the registrations.
 
 Set `UiStateFlags::suppressVisuals` on a drag source to skip drawing its entire
 subtree while retaining layout, input, focus and drag ownership. Clear the flag
@@ -2234,8 +2251,8 @@ rules or enable physics profiling by itself.
 | `ToolLaunchPreset`, `loadToolLaunchPreset(path, output, error)` | Owned startup/capture values; load failure preserves prior output, with no runtime effects |
 
 Camera identities must belong to the same live world, and a replacement must
-remain live until restoration. Visibility updates before scene controllers.
-Camera takeover and restoration run afterward. Use `isToolCameraActive` to
+remain live until restoration. Visibility, camera takeover and restoration
+update before scene controllers. Use `isToolCameraActive` to
 decide when to retire a camera whose view the editor should inherit.
 
 The editor reserves the primary mouse button in its input context using
@@ -2453,9 +2470,10 @@ contracts and `GravitasEngine::applyToolLaunchPreset`. Ordinary string, browser,
 workspace and preview operations use paired headers/sources. After a scene reset,
 preparation applies pending startup options and supplies visibility and viewport
 state before scene loading. Each frame prepares that state before input
-dispatch. A tab change also updates the viewport that frame. Update runs the
-shell, camera, gizmo, debug-draw authoring, picker, selection highlight and
-debug-draw realization in order, flushes and times each controller, then captures
+dispatch. A tab change also updates the viewport that frame. The shell and
+camera run before scene controllers. Gizmos, debug-draw authoring, picking,
+selection highlighting and debug-draw realization follow scene controllers.
+The runtime flushes and times each tool controller, then captures
 persistent state. Closing the editor releases both previews.
 
 Camera control, input capture, picking, gizmos, debug drawing, particle editing and
@@ -2477,8 +2495,7 @@ same scaled bounds while preserving grounding, orbit defaults, grid/material rul
 and signature-based refresh behavior. Resource, entity and UI identities remain
 local to their owning world/session.
 
-Tool visibility edges remain latched per frame; camera takeover/restoration and
-viewport input gating retain their ordering. Particle changes pass through named
+Tool visibility edges remain latched per frame. Particle changes pass through named
 session operations. Saving recompiles an owned copy, clears external effect
 references and publishes the saved copy only after a successful write. Existing
 dirty-file protection, reload and playback policies remain unchanged.

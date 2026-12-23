@@ -174,7 +174,7 @@ namespace gts::tools
             }
         }
 
-        drawGizmo(*ui, camera.viewProjMatrix, gizmo, worldMatrix);
+        drawGizmo(*ui, camera, gizmo, worldMatrix);
     }
 
     bool EngineGizmoSystem::isDragging(const EngineGizmoStateComponent& gizmo)
@@ -237,10 +237,10 @@ namespace gts::tools
         lines.clear();
     }
 
-    void EngineGizmoSystem::drawGizmo(UiSystem&                           ui,
-                                      const glm::mat4&                    viewProjection,
-                                      const EngineGizmoStateComponent&    gizmo,
-                                      const glm::mat4&                    worldMatrix)
+    void EngineGizmoSystem::drawGizmo(UiSystem&                             ui,
+                                      const ActiveCameraViewStateComponent& camera,
+                                      const EngineGizmoStateComponent&      gizmo,
+                                      const glm::mat4&                      worldMatrix)
     {
         if (overlay == UI_INVALID_MOUNT)
             overlay = ui.createMount({.name = "Transform handles", .attachment = {}});
@@ -253,11 +253,6 @@ namespace gts::tools
         // cannot hide its own pivot. Picking and dragging stay at the real depth.
         // The viewport overlay now does this directly. A camera-relative debug mesh
         // reaches geometry upload one frame after the camera that positioned it.
-        const auto project = [&](const glm::vec3& point)
-        {
-            const auto clip = viewProjection * glm::vec4(point, 1);
-            return UiVec2{0.5f + 0.5f * clip.x / clip.w, 0.5f + 0.5f * clip.y / clip.w};
-        };
         constexpr std::array colors{UiColor{1, 0.18f, 0.14f}, UiColor{0.12f, 0.94f, 0.35f}, UiColor{0.18f, 0.52f, 1}};
         const auto           axes   = axisDirections(gizmo, worldMatrix);
         const auto           origin = gts::transform::worldPositionFromMatrix(worldMatrix);
@@ -273,13 +268,19 @@ namespace gts::tools
                         axes[i],
                         [&](const glm::vec3& a, const glm::vec3& b)
                         {
+                            // The overlay clips segments crossing the viewport edges.
+                            const auto start = camera.projectToViewport(a, ViewportClip::DepthOnly);
+                            const auto end   = camera.projectToViewport(b, ViewportClip::DepthOnly);
+                            if (!start || !end)
+                                return;
                             if (used == lines.size())
                             {
                                 const auto line = ui.createNode(UiNodeType::Line, root);
                                 ui.setLayout(line, gts::ui::fillLayout());
                                 lines.push_back(line);
                             }
-                            ui.setPayload(lines[used++], UiLineData{project(a), project(b), color, thickness});
+                            ui.setPayload(lines[used++],
+                                          UiLineData{{start->x, start->y}, {end->x, end->y}, color, thickness});
                         });
         }
         while (lines.size() > used)

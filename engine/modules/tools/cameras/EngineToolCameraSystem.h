@@ -21,9 +21,9 @@ namespace gts::tools
         static constexpr float MIN_PITCH          = glm::radians(-89.0f);
         static constexpr float MAX_PITCH          = glm::radians(89.0f);
 
-        static Entity createToolCameraEntity(ECSWorld& world, float aspectRatio);
+        static Entity createToolCameraEntity(ECSWorld& world);
 
-        static void ensureToolCameraState(ECSWorld& world, float aspectRatio);
+        static void ensureToolCameraState(ECSWorld& world);
 
         public:
         void update(const EcsControllerContext& ctx) override;
@@ -43,9 +43,7 @@ namespace gts::tools
 
         void deactivate(ECSWorld& world, EngineToolCameraStateComponent& state);
 
-        void updateActiveToolCamera(const EcsControllerContext&     ctx,
-                                    EngineToolCameraStateComponent& state,
-                                    float                           aspectRatio);
+        void updateActiveToolCamera(const EcsControllerContext& ctx, EngineToolCameraStateComponent& state);
 
         void updateViewportDragState(const EngineToolInputCaptureComponent* capture);
 

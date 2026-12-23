@@ -134,14 +134,19 @@ void GravitasEngine::Impl::start()
         // Controller systems — timed for CPU profiling
         {
             const auto           ctrlStart = std::chrono::steady_clock::now();
-            if (toolRuntime && toolRuntime->applyCommands(ctrlCtx))
-                sceneVisible = renderingRuntime->prepareViewport(ctrlCtx);
+            if (toolRuntime)
+            {
+                if (toolRuntime->applyCommands(ctrlCtx))
+                    sceneVisible = renderingRuntime->prepareViewport(ctrlCtx);
+                // Author the tool camera before the scene resolves transforms and publishes the view.
+                toolRuntime->updateBeforeScene(ctrlCtx);
+            }
             ctrlCtx.input = sceneVisible ? &input : nullptr;
             sceneManager.getActiveScene()->onUpdateControllers(ctrlCtx);
             if (toolRuntime)
             {
                 ctrlCtx.input = &input;
-                toolRuntime->update(ctrlCtx);
+                toolRuntime->updateAfterScene(ctrlCtx);
             }
             const auto ctrlEnd = std::chrono::steady_clock::now();
             lastCtrlCpuMs      = std::chrono::duration<float, std::milli>(ctrlEnd - ctrlStart).count();

@@ -21,6 +21,7 @@
 //
 //   The separate override path above has been retired. Rendering uses CameraGpuSystem::sync
 //   for both ordinary and late camera updates, including the matching eye position.
+//   The shared synchronization now runs once in CameraGpuSystem::update after all pose writers.
 //
 //   CameraBindingSystem (controller):
 //     Allocates viewID on first encounter. The renderer uploads active camera

@@ -44,7 +44,7 @@ void UiSurface::clearInteractionState()
 {
     modalState.clear(documentState, focusState);
     focusState.clear(documentState);
-    dragDropState.clear();
+    dragDropState.clearContext(focusState);
     dispatcher.clear();
 }
 
@@ -71,7 +71,7 @@ bool UiSurface::setDesc(const UiSurfaceDesc& desc)
     {
         // A hidden viewport keeps its modal scopes until the scene becomes visible again.
         focusState.clearPointer(documentState, UI_PRIMARY_POINTER);
-        dragDropState.clear();
+        dragDropState.clearContext(focusState);
         dispatcher.clear();
     }
     else if (!participatesInInput())

@@ -60,6 +60,7 @@ struct UiInputFrame
     float scrollY                   = 0.0f;
 
     std::span<const GtsKeyEvent> keyboardEvents{};
+    bool                         pointerPresent = true;
 
     bool hasNavigationMove() const;
 
@@ -86,6 +87,7 @@ struct UiDispatchResult
     uint64_t    frameId          = 0;
     uint64_t    dispatchSequence = 0;
     UiSurfaceId surface          = UI_DEFAULT_SURFACE;
+    UiSurfaceId keyboardSurface  = UI_INVALID_SURFACE;
 
     UiHandle  hovered           = UI_INVALID_HANDLE;
     UiHandle  focused           = UI_INVALID_HANDLE;

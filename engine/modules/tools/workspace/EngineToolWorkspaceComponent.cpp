@@ -1,6 +1,6 @@
 #include "EngineToolWorkspaceComponent.h"
 #include "ECSWorld.h"
-#include "RenderViewportComponent.h"
+#include "RenderViewportRequestComponent.h"
 #include "UiSurfaceMetrics.h"
 
 #include <algorithm>
@@ -55,10 +55,10 @@ namespace gts::tools
                                            ? world.getSingleton<EngineToolWorkspaceComponent>()
                                            : world.createSingleton<EngineToolWorkspaceComponent>();
         storedWorkspace              = workspace;
-        auto& renderViewport         = world.hasAny<RenderViewportComponent>()
-                                           ? world.getSingleton<RenderViewportComponent>()
-                                           : world.createSingleton<RenderViewportComponent>();
-        renderViewport.sceneViewport = sceneViewport;
+        auto& renderViewport         = world.hasAny<RenderViewportRequestComponent>()
+                                           ? world.getSingleton<RenderViewportRequestComponent>()
+                                           : world.createSingleton<RenderViewportRequestComponent>();
+        renderViewport.bounds        = sceneViewport;
         renderViewport.sceneVisible  = !active || activeWorkspace == ToolWorkspace::World;
     }
 

@@ -8,6 +8,7 @@
 #include "Entity.h"
 #include "EngineGizmoStateComponent.h"
 #include "GlmConfig.h"
+struct ActiveCameraViewStateComponent;
 class ECSWorld;
 struct TransformComponent;
 class UiSystem;
@@ -43,10 +44,10 @@ namespace gts::tools
 
         void hideGizmo(UiSystem& ui);
 
-        void drawGizmo(UiSystem&                           ui,
-                       const glm::mat4&                    viewProjection,
-                       const EngineGizmoStateComponent&    gizmo,
-                       const glm::mat4&                    worldMatrix);
+        void drawGizmo(UiSystem&                             ui,
+                       const ActiveCameraViewStateComponent& camera,
+                       const EngineGizmoStateComponent&      gizmo,
+                       const glm::mat4&                      worldMatrix);
 
         static EngineGizmoAxis
         pickAxis(const EngineGizmoStateComponent& gizmo, const glm::mat4& worldMatrix, const EngineToolPickRay& ray);

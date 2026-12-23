@@ -2,8 +2,8 @@
 
 #include "RenderViewport.h"
 
-struct RenderViewportComponent
+struct RenderViewportRequestComponent
 {
-    RenderViewportRect sceneViewport;
+    RenderViewportRect bounds{0, 0, 0, 0};
     bool               sceneVisible = true;
 };

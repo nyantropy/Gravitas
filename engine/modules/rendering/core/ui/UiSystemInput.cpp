@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <utility>
 #include <variant>
 
@@ -30,7 +31,27 @@ UiSystem::dispatchInput(const UiInputFrame& input, uint64_t frameId, int viewpor
             record.surface.clearInteractionState();
     }
 
-    const UiSurfaceId surfaceId = enabled ? selectInputSurface(input) : UI_INVALID_SURFACE;
+    const UiSurfaceId surfaceId = enabled && input.pointerPresent ? selectPointerSurface(input) : UI_INVALID_SURFACE;
+    const auto        keyboardSurface = enabled ? selectKeyboardSurface(surfaceId) : UI_INVALID_SURFACE;
+    UiInputFrame      pointerInput    = input;
+    std::optional<UiDispatchResult> keyboard;
+    if (keyboardSurface != surfaceId && (input.hasNavigationRequest() || !input.keyboardEvents.empty()))
+    {
+        // Deliver keys to the current owner before a simultaneous press transfers focus.
+        UiInputFrame keys   = input;
+        keys.pointerPresent = false;
+        keys.primaryDown = keys.primaryPressed = keys.primaryReleased = false;
+        keys.scrollX = keys.scrollY = 0.0f;
+        keyboard                    = dispatchSurfaceInput(*findSurfaceRecord(keyboardSurface), keys, frameId);
+        pointerInput                = {.pointerX        = input.pointerX,
+                                       .pointerY        = input.pointerY,
+                                       .primaryDown     = input.primaryDown,
+                                       .primaryPressed  = input.primaryPressed,
+                                       .primaryReleased = input.primaryReleased,
+                                       .scrollX         = input.scrollX,
+                                       .scrollY         = input.scrollY};
+    }
+
     if (enabled && (lastDispatchResult.surface != surfaceId || input.primaryPressed))
     {
         for (auto& [id, other] : surfaces)
@@ -44,37 +65,35 @@ UiSystem::dispatchInput(const UiInputFrame& input, uint64_t frameId, int viewpor
             propagateDispatchEvents(other, dispatcher.dispatchResult().dispatchSequence);
         }
     }
-    SurfaceRecord* record = findSurfaceRecord(surfaceId);
-    if (record == nullptr)
+
+    UiDispatchResult result;
+    if (auto* pointerRecord = findSurfaceRecord(surfaceId))
+        result = dispatchSurfaceInput(*pointerRecord, pointerInput, frameId);
+    else
     {
-        tooltipState                       = {};
-        lastDispatchResult                 = {};
-        lastDispatchResult.dispatched      = true;
-        lastDispatchResult.frameId         = frameId;
-        lastDispatchResult.surface         = enabled ? UI_INVALID_SURFACE : defaultSurfaceId;
-        lastDispatchResult.pointerX        = input.pointerX;
-        lastDispatchResult.pointerY        = input.pointerY;
-        lastDispatchResult.scrollX         = input.scrollX;
-        lastDispatchResult.scrollY         = input.scrollY;
-        lastDispatchResult.primaryDown     = input.primaryDown;
-        lastDispatchResult.primaryPressed  = input.primaryPressed;
-        lastDispatchResult.primaryReleased = input.primaryReleased;
-        lastDispatchResult.cancelPressed   = input.cancelPressed;
-        return lastDispatchResult;
+        tooltipState           = {};
+        result.dispatched      = true;
+        result.frameId         = frameId;
+        result.surface         = enabled ? UI_INVALID_SURFACE : defaultSurfaceId;
+        result.pointerX        = input.pointerX;
+        result.pointerY        = input.pointerY;
+        result.scrollX         = input.scrollX;
+        result.scrollY         = input.scrollY;
+        result.primaryDown     = input.primaryDown;
+        result.primaryPressed  = input.primaryPressed;
+        result.primaryReleased = input.primaryReleased;
+        result.cancelPressed   = input.cancelPressed;
     }
 
-    updateSurfaceLayout(*record);
-    UiSurface&              surface    = record->surface;
-    const UiInputFrame      localInput = surface.toLocalInput(input);
-    const UiDispatchResult& result     = surface.inputDispatcher().dispatch(surface.document(),
-                                                                            surface.focusManager(),
-                                                                            surface.modalManager(),
-                                                                            surface.navigationGraph(),
-                                                                            surface.dragDropManager(),
-                                                                            localInput,
-                                                                            surface.isEnabled(),
-                                                                            surface.id(),
-                                                                            frameId);
+    result.keyboardSurface = keyboardSurface;
+    if (keyboard)
+    {
+        result.cancelPressed      = keyboard->cancelPressed;
+        result.cancelConsumed     = keyboard->cancelConsumed;
+        result.keyboardConsumed   = keyboard->keyboardConsumed;
+        result.navigationConsumed = keyboard->navigationConsumed;
+        result.textInputConsumed  = keyboard->textInputConsumed;
+    }
     const bool              surfaceChanged = lastDispatchResult.surface != surfaceId;
     if (surfaceChanged || result.pointerX != lastDispatchResult.pointerX ||
         result.pointerY != lastDispatchResult.pointerY || result.primaryPressed)
@@ -92,10 +111,28 @@ UiSystem::dispatchInput(const UiInputFrame& input, uint64_t frameId, int viewpor
         tooltipState.elapsed = 0.0f;
     }
 
-    lastDispatchResult                 = result;
-    propagateDispatchEvents(*record, result.dispatchSequence);
-    surface.accessibilityManager().update(surface.document());
+    lastDispatchResult = std::move(result);
     return lastDispatchResult;
+}
+
+const UiDispatchResult&
+UiSystem::dispatchSurfaceInput(SurfaceRecord& record, const UiInputFrame& input, uint64_t frameId)
+{
+    updateSurfaceLayout(record);
+    UiSurface&              surface    = record.surface;
+    const UiInputFrame      localInput = surface.toLocalInput(input);
+    const UiDispatchResult& result     = surface.inputDispatcher().dispatch(surface.document(),
+                                                                            surface.focusManager(),
+                                                                            surface.modalManager(),
+                                                                            surface.navigationGraph(),
+                                                                            surface.dragDropManager(),
+                                                                            localInput,
+                                                                            surface.isEnabled(),
+                                                                            surface.id(),
+                                                                            frameId);
+    propagateDispatchEvents(record, result.dispatchSequence);
+    surface.accessibilityManager().update(surface.document());
+    return result;
 }
 
 UiHandle UiSystem::syncTooltip(UiSurfaceId surfaceId, UiHandle tooltip, UiVec2 size, float delaySeconds)
@@ -264,20 +301,19 @@ bool UiSystem::hasTextInputFocus() const
     return false;
 }
 
-UiSurfaceId UiSystem::selectInputSurface(const UiInputFrame& input)
+UiSurfaceId UiSystem::selectKeyboardSurface(UiSurfaceId pointerSurface) const
 {
-    if (input.hasNavigationRequest() || (!input.keyboardEvents.empty() && hasTextInputFocus()))
+    for (auto it = orderedSurfaces.rbegin(); it != orderedSurfaces.rend(); ++it)
     {
-        for (auto it = orderedSurfaces.rbegin(); it != orderedSurfaces.rend(); ++it)
-        {
-            const SurfaceRecord* record = findSurfaceRecord(*it);
-            if (record == nullptr || !record->surface.participatesInInput())
-                continue;
-            if (record->surface.hasKeyboardOwnership())
-                return *it;
-        }
+        const auto& surface = surfaces.at(*it).surface;
+        if (surface.participatesInInput() && surface.hasKeyboardOwnership())
+            return *it;
     }
+    return pointerSurface;
+}
 
+UiSurfaceId UiSystem::selectPointerSurface(const UiInputFrame& input)
+{
     for (auto it = orderedSurfaces.rbegin(); it != orderedSurfaces.rend(); ++it)
     {
         const SurfaceRecord* record = findSurfaceRecord(*it);

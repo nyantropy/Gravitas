@@ -37,6 +37,7 @@ class UiDragDropManager
 {
     public:
     void clear();
+    void clearContext(UiFocusManager& focusManager, UiPointerId pointerId = UI_PRIMARY_POINTER);
 
     bool registerSource(UiHandle handle, const UiDragSourceDesc& desc);
     bool unregisterSource(UiHandle handle);
@@ -71,7 +72,6 @@ class UiDragDropManager
     UiDragFrameResult snapshotResult() const;
     UiDragFrameResult
          cancel(UiDocument& document, UiFocusManager& focusManager, bool markCancelled, UiPointerId pointerId);
-    void clearContext(UiFocusManager& focusManager, UiPointerId pointerId);
 
     std::unordered_map<UiHandle, UiDragSource> sources;
     std::unordered_map<UiHandle, UiDropTarget> targets;

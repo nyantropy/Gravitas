@@ -223,10 +223,14 @@ namespace gts::tools
         return impl->shellSystem.applyCommands(ctx);
     }
 
-    void EngineToolRuntime::update(const EcsControllerContext& ctx)
+    void EngineToolRuntime::updateBeforeScene(const EcsControllerContext& ctx)
     {
         impl->runSystem(impl->shellSystem, ctx);
         impl->runSystem(impl->cameraSystem, ctx);
+    }
+
+    void EngineToolRuntime::updateAfterScene(const EcsControllerContext& ctx)
+    {
         impl->runSystem(impl->gizmoSystem, ctx);
         impl->runSystem(impl->toolDebugDrawSystem, ctx);
         impl->runSystem(impl->worldPickerSystem, ctx);

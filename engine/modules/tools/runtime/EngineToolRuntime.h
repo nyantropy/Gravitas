@@ -24,7 +24,8 @@ namespace gts::tools
         void        beforeSceneLoad(GtsScene&, EcsControllerContext&) override;
         void        prepare(const EcsControllerContext& ctx);
         bool        applyCommands(const EcsControllerContext& ctx);
-        void        update(const EcsControllerContext& ctx);
+        void        updateBeforeScene(const EcsControllerContext& ctx);
+        void        updateAfterScene(const EcsControllerContext& ctx);
         uint32_t    controllerSystemCount() const;
         void        shutdown();
         void        setStartupOptions(ToolStartupOptions options);

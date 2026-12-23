@@ -24,7 +24,7 @@
 #include "RenderGpuSystem.h"
 #include "RenderPassVisibilityComponent.h"
 #include "RenderPipeline.h"
-#include "RenderViewportComponent.h"
+#include "RenderViewportRequestComponent.h"
 #include "TimeContext.h"
 #include "TransformSystem.h"
 #include "UiCommand.h"
@@ -39,11 +39,11 @@ namespace gts::rendering
         const auto& window     = rendering.window;
         auto        requested  = window;
         viewports.sceneVisible = true;
-        if (ctx.world.hasAny<RenderViewportComponent>())
+        if (ctx.world.hasAny<RenderViewportRequestComponent>())
         {
-            const auto& viewport = ctx.world.getSingleton<RenderViewportComponent>();
-            if (viewport.sceneViewport.valid())
-                requested = viewport.sceneViewport.clampedTo(window.width, window.height);
+            const auto& viewport = ctx.world.getSingleton<RenderViewportRequestComponent>();
+            if (viewport.bounds.valid())
+                requested = viewport.bounds.clampedTo(window.width, window.height);
             viewports.sceneVisible = viewport.sceneVisible;
         }
 

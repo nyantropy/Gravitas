@@ -28,7 +28,7 @@ const UiDispatchResult& UiInputDispatcher::dispatch(UiDocument&         document
 
     if (!enabled)
     {
-        dragDropManager.clear();
+        dragDropManager.clearContext(focusManager);
 
         modalManager.clear(document, focusManager);
         focusManager.clear(document);
@@ -86,10 +86,13 @@ const UiDispatchResult& UiInputDispatcher::dispatch(UiDocument&         document
     modalManager.pruneInvalidModals(document, focusManager);
 
     UiHandle hovered = UI_INVALID_HANDLE;
-    if (modalManager.restrictsPointerToTopLayer())
-        hovered = document.hitTestLayer(modalManager.topLayer(), input.pointerX, input.pointerY);
-    else
-        hovered = document.hitTest(input.pointerX, input.pointerY);
+    if (input.pointerPresent)
+    {
+        if (modalManager.restrictsPointerToTopLayer())
+            hovered = document.hitTestLayer(modalManager.topLayer(), input.pointerX, input.pointerY);
+        else
+            hovered = document.hitTest(input.pointerX, input.pointerY);
+    }
 
     const UiLayerId hoveredLayer = document.getNodeLayer(hovered);
     if (modalManager.isLayerBlockedForPointer(document, hoveredLayer))
@@ -176,6 +179,7 @@ const UiDispatchResult& UiInputDispatcher::dispatch(UiDocument&         document
     result.frameId                  = frameId;
     result.dispatchSequence         = ++dispatchSequence;
     result.surface                  = surfaceId;
+    result.keyboardSurface          = surfaceId;
     result.hovered                  = focusManager.hoveredNode(UI_PRIMARY_POINTER);
     result.focused                  = focusManager.focusedNode();
     result.pressed                  = pressed;

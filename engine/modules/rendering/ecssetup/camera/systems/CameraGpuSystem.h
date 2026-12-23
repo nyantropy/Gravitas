@@ -1,10 +1,6 @@
 #pragma once
 
 #include "ECSControllerSystem.h"
-#include "GlmConfig.h"
-
-struct CameraDescriptionComponent;
-struct CameraGpuComponent;
 
 // Controller system — pure CPU math, no GPU resources.
 // Runs every frame regardless of pause state so camera matrices stay current.
@@ -14,6 +10,7 @@ struct CameraGpuComponent;
 //   - Skips the entity if CameraOverrideComponent is present (owned by a custom
 //     camera system that already wrote its matrices this frame)
 //     The preferred camera now uses the same matrix calculation during late finalization.
+//     Tool authoring now precedes this pass, including preferred cameras.
 //   - Reads WorldTransformComponent position (falls back to origin if absent)
 //   - Computes view matrix via glm::lookAt
 //   - Computes projection matrix via glm::perspective with renderer clip-space Y-flip
@@ -26,6 +23,4 @@ class CameraGpuSystem : public ECSControllerSystem
 {
     public:
     void update(const EcsControllerContext& ctx) override;
-
-    static void sync(const CameraDescriptionComponent& desc, const glm::vec3& position, CameraGpuComponent& gpu);
 };
