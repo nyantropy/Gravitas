@@ -54,6 +54,7 @@ bool GravitasEngine::Impl::switchScene(std::string name, const GtsSceneTransitio
     sceneManager.setActiveScene(std::move(name));
     renderingRuntime->setUiEnabled(uiEnabled);
 
+    refreshWindowMetrics();
     GtsScene*            activeScene = sceneManager.getActiveScene();
     ECSWorld&            world       = activeScene->getWorld();
     EcsControllerContext loadCtx     = buildControllerContext(world);

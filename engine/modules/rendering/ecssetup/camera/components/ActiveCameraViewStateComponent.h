@@ -1,6 +1,7 @@
 #pragma once
 
 #include <limits>
+#include <optional>
 
 #include "Entity.h"
 #include "GlmConfig.h"
@@ -15,4 +16,7 @@ struct ActiveCameraViewStateComponent
     glm::mat4 projMatrix     = glm::mat4(1.0f);
     glm::mat4 viewProjMatrix = glm::mat4(1.0f);
     bool      valid          = false;
+
+    // Normalized viewport coordinates, with (0, 0) at the top left.
+    std::optional<glm::vec2> projectToViewport(const glm::vec3& worldPosition) const;
 };

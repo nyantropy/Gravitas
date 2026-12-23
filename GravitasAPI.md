@@ -588,7 +588,18 @@ Tools author the camera pose and lens. Rendering finalizes late changes after
 ordinary controllers and publishes the active view before gizmos and picking.
 The renderer takes the eye position and matrices from the same pose. Observe
 takeover on a completed frame. Keep camera aspect synchronized with the actual
-scene viewport/window as the surface changes.
+scene viewport/window as the surface changes. The runtime reads the current
+window size before preparing the viewport for every scene load, including
+the initial `onLoad` before the frame loop starts.
+
+[`ActiveCameraViewStateComponent::projectToViewport`](engine/modules/rendering/ecssetup/camera/components/ActiveCameraViewStateComponent.h)
+takes a world-space `glm::vec3` and returns `std::optional<glm::vec2>`. An invalid
+view, a point behind the camera or a point outside the clip volume returns
+`std::nullopt`. Visible points use the same normalized coordinates as picking,
+from (0, 0) at the top left to (1, 1) at the bottom right of the scene viewport.
+The projection matrix already accounts for Y inversion. For a window-sized UI
+surface, scale by the scene viewport's pixel size, add its pixel origin and
+divide by the window's pixel size from `RenderingControllerContext`.
 
 Camera controls, matrix/binding/lifecycle systems, extraction/culling pipelines and
 light extraction are compiled renderer implementations. Their include directories
