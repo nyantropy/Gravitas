@@ -73,6 +73,7 @@ class ForwardRenderer
     // misc variables we need for the draw loop
     const double frameInterval = 1.0 / 30.0;
     double       lastFrameTime = 0.0;
+    double       sceneSeconds  = 0.0;
 
     uint32_t             currentFrame                 = 0;
     bool                 frameOutputRecreateRequested = false;

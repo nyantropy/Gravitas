@@ -14,6 +14,12 @@
 #include "RenderViewport.h"
 #include "VulkanSceneMaterialPushConstants.h"
 
+struct SceneAnimationTime
+{
+    float seconds;
+};
+
+class WaterPass;
 class PointLightGrid;
 class VulkanRenderPass;
 class VulkanPipeline;
@@ -133,6 +139,13 @@ class SceneRenderStage : public GtsRenderStage
 
     static constexpr uint32_t PARALLEL_RECORDING_THRESHOLD = 64;
 
+    std::unique_ptr<WaterPass> waterPass;
+    VkFormat                   sceneFormat;
+    VkFormat                   sceneDepthFormat;
+    // The first pass ends before water. Transparent batches follow it in the load pass.
+    uint32_t firstWater = 0;
+    uint32_t waterEnd   = 0;
+
     std::unique_ptr<PointLightGrid>             pointLightGrid;
     std::unique_ptr<VulkanRenderPass>           renderPass;
     std::unique_ptr<VulkanSkinnedSceneRenderer> skinnedRenderer;
@@ -217,7 +230,7 @@ class SceneRenderStage : public GtsRenderStage
 
     void aggregateChunkStats(uint32_t chunkCount);
 
-    uint32_t buildChunkRanges(const std::vector<RenderCommand>& renderList);
+    uint32_t buildChunkRanges();
 
     void beginSecondaryCommandBuffer(VkCommandBuffer cmd, uint32_t imageIndex) const;
 

@@ -15,6 +15,9 @@ class GraphicsConstants
     static constexpr const char* F_SHADER_PATH_CSTR     = GRAVITAS_ENGINE_ROOT "/shaders/frag.spv";
     static constexpr const char* PBR_F_SHADER_PATH_CSTR = GRAVITAS_ENGINE_ROOT "/shaders/frag_pbr.spv";
 
+    static constexpr const char* WATER_V_SHADER_PATH = GRAVITAS_ENGINE_ROOT "/shaders/water_vert.spv";
+    static constexpr const char* WATER_F_SHADER_PATH = GRAVITAS_ENGINE_ROOT "/shaders/water_frag.spv";
+
     static const std::string V_SHADER_PATH;
     static const std::string F_SHADER_PATH;
     static const std::string PBR_F_SHADER_PATH;

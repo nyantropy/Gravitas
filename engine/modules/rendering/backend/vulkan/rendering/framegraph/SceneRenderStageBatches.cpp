@@ -67,6 +67,7 @@ void SceneRenderStage::prepareBatches(const std::vector<RenderCommand>& renderLi
     if (renderList.empty())
     {
         preparedBatches.clear();
+        firstWater = waterEnd = 0;
         cachedInstanceSlots.clear();
         batchCacheValid = false;
         return;
@@ -123,6 +124,13 @@ void SceneRenderStage::prepareBatches(const std::vector<RenderCommand>& renderLi
         hashVec4(nextKey.materialHash, material.parameters.emissiveFactorStrength);
         hashVec4(nextKey.materialHash, material.parameters.toonRim);
         hashVec4(nextKey.materialHash, material.parameters.toonHighlights);
+        if (material.shaderFamily == MaterialShaderFamily::Water)
+        {
+            const auto& water = material.water;
+            hashVec4(nextKey.materialHash, {water.flowVelocity, water.displacement, water.turbulence});
+            hashVec4(nextKey.materialHash, {water.deepColor, water.absorption});
+            hashVec4(nextKey.materialHash, {water.refraction, water.foam, 0, 0});
+        }
         hashCombine(nextKey.materialHash, static_cast<uint64_t>(material.renderState.alphaMode));
         hashCombine(nextKey.materialHash, std::bit_cast<uint32_t>(material.renderState.alphaCutoff));
         hashCombine(nextKey.materialHash, material.renderState.doubleSided ? 1u : 0u);
@@ -259,6 +267,27 @@ void SceneRenderStage::prepareBatches(const std::vector<RenderCommand>& renderLi
         {
             appendBatch(0, static_cast<uint32_t>(mesh->indices.size()), nullptr);
         }
+    }
+
+    const auto isWater = [](const PreparedBatch& batch)
+    {
+        return batch.material.shaderFamily == MaterialShaderFamily::Water;
+    };
+    firstWater = waterEnd = static_cast<uint32_t>(preparedBatches.size());
+    if (std::ranges::any_of(preparedBatches, isWater))
+    {
+        // Keep the relative order of both opaque and depth-sorted transparent draws.
+        const auto begin = preparedBatches.begin();
+        const auto end   = preparedBatches.end();
+        const auto water =
+            std::stable_partition(begin,
+                                  end,
+                                  [&](const PreparedBatch& batch)
+                                  {
+                                      return !isWater(batch) && batch.renderQueue != RenderQueue::Transparent;
+                                  });
+        firstWater = static_cast<uint32_t>(water - begin);
+        waterEnd   = static_cast<uint32_t>(std::stable_partition(water, end, isWater) - begin);
     }
 
     cachedBatchKey         = nextKey;

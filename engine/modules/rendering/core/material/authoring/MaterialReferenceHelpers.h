@@ -2,6 +2,7 @@
 
 #include <string>
 #include "MaterialReferenceComponent.h"
+#include "MaterialTypes.h"
 
 class ECSWorld;
 
@@ -16,6 +17,7 @@ namespace gts::rendering
         bool                 vertexColorOnly = false;
         bool                 depthWrite      = true;
         MaterialShaderFamily shaderFamily    = MaterialShaderFamily::Unlit;
+        WaterSurface         water{};
     };
 
     bool                       operator==(const SurfaceMaterialDescriptor& lhs, const SurfaceMaterialDescriptor& rhs);

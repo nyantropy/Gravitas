@@ -88,6 +88,8 @@ class GtsFrameGraph
 
     // ── Resource accessors (call from GtsRenderStage::record) ────────────
 
+    VkImage image(GtsResourceHandle handle, uint32_t imageIndex) const;
+
     // ── Compile ───────────────────────────────────────────────────────────
 
     // Frees transient resources and destroys all stages.

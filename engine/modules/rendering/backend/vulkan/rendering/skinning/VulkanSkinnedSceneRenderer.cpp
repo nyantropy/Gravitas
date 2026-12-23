@@ -166,6 +166,8 @@ void VulkanSkinnedSceneRenderer::record(VkCommandBuffer command, uint32_t frame)
         // static/skinned sorting; reject them explicitly until that policy is added.
         if (material.renderState.alphaMode != MaterialAlphaMode::Opaque || !material.renderState.depthWrite)
             throw std::runtime_error("Skinned scene submission currently requires opaque depth-writing materials");
+        if (material.shaderFamily == MaterialShaderFamily::Water)
+            throw std::runtime_error("Water surfaces require rigid geometry");
         const auto key    = std::make_pair(material.shaderFamily, material.renderState.doubleSided);
         auto&      result = pipelines[key];
         if (!result)

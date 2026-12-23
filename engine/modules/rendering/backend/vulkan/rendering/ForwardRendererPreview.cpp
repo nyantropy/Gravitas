@@ -72,7 +72,8 @@ texture_id_type ForwardRenderer::ensureEditorPreviewTarget(uint32_t width, uint3
         colorConfig.height              = editorPreviewExtent.height;
         colorConfig.format              = frameOutputTarget->getFormat();
         colorConfig.tiling              = VK_IMAGE_TILING_OPTIMAL;
-        colorConfig.imageUsageFlags     = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+        colorConfig.imageUsageFlags =
+            VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
         colorConfig.memoryPropertyFlags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
         colorConfig.imageAspectFlags    = VK_IMAGE_ASPECT_COLOR_BIT;
         editorPreviewColorAttachment    = std::make_unique<Attachment>(backendContext, colorConfig);
@@ -82,7 +83,8 @@ texture_id_type ForwardRenderer::ensureEditorPreviewTarget(uint32_t width, uint3
         depthConfig.height              = editorPreviewExtent.height;
         depthConfig.format              = depthFormat;
         depthConfig.tiling              = VK_IMAGE_TILING_OPTIMAL;
-        depthConfig.imageUsageFlags     = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+        depthConfig.imageUsageFlags =
+            VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
         depthConfig.memoryPropertyFlags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
         depthConfig.imageAspectFlags    = VK_IMAGE_ASPECT_DEPTH_BIT;
         editorPreviewDepthAttachment    = std::make_unique<Attachment>(backendContext, depthConfig);

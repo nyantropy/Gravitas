@@ -193,7 +193,7 @@ mesh_id_type MeshManager::getOrCreateQuadMesh(float width, float height)
         {{hw, -hh, 0.0f}, normal, tangent, color, {1.0f, 1.0f}},
         {{-hw, -hh, 0.0f}, normal, tangent, color, {0.0f, 1.0f}},
     };
-    std::vector<uint32_t> idxs = {0, 1, 2, 0, 2, 3};
+    std::vector<uint32_t> idxs = {0, 2, 1, 0, 3, 2};
 
     auto mesh      = std::make_unique<MeshResource>();
     mesh->vertices = verts;

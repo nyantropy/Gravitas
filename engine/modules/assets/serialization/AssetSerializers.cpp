@@ -44,6 +44,11 @@ namespace gts::rendering
 
         bool validateMaterialAsset(const MaterialAssetData& asset, std::string* error)
         {
+            if (asset.shaderFamily == MaterialShaderFamily::Water)
+            {
+                setError(error, "Water surfaces require runtime material authoring");
+                return false;
+            }
             if (asset.dependencies.size() > MaxCookedAssetDependencies)
             {
                 setError(error, "Cooked material dependency count exceeds the supported limit");

@@ -120,6 +120,7 @@ void ForwardRenderer::renderFrame(float                                   dt,
     frameStats.backendPresentMode  = static_cast<uint32_t>(frameOutputTarget->getPresentMode());
 
     lastFrameTime += dt;
+    sceneSeconds += dt;
 
     // Wait for this frame's fence
     const auto            fenceWaitStart = std::chrono::steady_clock::now();
@@ -224,6 +225,8 @@ void ForwardRenderer::renderFrame(float                                   dt,
         if (timestampManager)
             timestampManager->beginFrame(frame.commandBuffer, currentFrame);
 
+        const SceneAnimationTime animation{static_cast<float>(sceneSeconds)};
+        frameGraph.provideData(animation);
         frameGraph.provideData(cameraUploads);
         frameGraph.provideData(renderList);
         frameGraph.provideData(materialFrameData);

@@ -1,4 +1,5 @@
 #include "SceneRenderStage.h"
+#include "WaterPass.h"
 #include <bit>
 #include "VulkanResult.h"
 #include "CameraBufferResource.h"
@@ -54,9 +55,10 @@ SceneRenderStage::SceneRenderStage(RenderResourceManager&          resources,
                                    VkImageLayout                   colorFinalLayout,
                                    DataSource                      dataSource)
     : GtsRenderStage(dataSource == DataSource::EditorPreview ? "EditorPreviewSceneRenderStage" : "SceneRenderStage"),
-      resources(resources), threadPool(threadPool), backendContext(backendContext),
-      descriptorSetManager(descriptorSetManager), renderExtent(renderExtent), outputHandle(outputHandle),
-      depthHandle(depthHandle), shadowHandles(shadowHandles), colorFinalLayout(colorFinalLayout), dataSource(dataSource)
+      sceneFormat(colorFormat), sceneDepthFormat(depthFormat), resources(resources), threadPool(threadPool),
+      backendContext(backendContext), descriptorSetManager(descriptorSetManager), renderExtent(renderExtent),
+      outputHandle(outputHandle), depthHandle(depthHandle), shadowHandles(shadowHandles),
+      colorFinalLayout(colorFinalLayout), dataSource(dataSource)
 {
     try
     {
@@ -230,7 +232,7 @@ void SceneRenderStage::declareResources(GtsFrameGraph& graph)
     graph.declareWrite(*this,
                        outputHandle,
                        VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
-                       VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
+                       VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
                        colorFinalLayout);
 
     graph.declareWrite(*this,
@@ -314,8 +316,7 @@ void SceneRenderStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint32_
     }
 
     if ((!skinnedRenderer || !skinnedRenderer->hasDraws(currentFrame)) &&
-        (threadPool.threadCount() > 0 && renderList.size() >= PARALLEL_RECORDING_THRESHOLD &&
-         preparedBatches.size() > 1))
+        (threadPool.threadCount() > 0 && renderList.size() >= PARALLEL_RECORDING_THRESHOLD && firstWater > 1))
     {
 
         for (uint32_t slot = 0; slot < maxRecordingSlots; ++slot)
@@ -331,6 +332,35 @@ void SceneRenderStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint32_
     {
         recordInline(cmd, imageIndex, currentFrame, renderList, viewport);
     }
+
+    if (firstWater == waterEnd)
+        return;
+
+    if (!waterPass)
+        waterPass = std::make_unique<WaterPass>(
+            backendContext, descriptorSetManager, renderExtent, sceneFormat, sceneDepthFormat, colorFinalLayout);
+
+    const auto                  globals = resolveGlobalDescriptorSets(currentFrame, renderList.front().cameraViewID);
+    std::array<VkClearValue, 2> clear{};
+    waterPass->begin(cmd,
+                     makeRenderPassBeginInfo(imageIndex, clear),
+                     graph.image(outputHandle, imageIndex),
+                     graph.image(depthHandle, imageIndex),
+                     viewport);
+    setViewportAndScissor(cmd, viewport);
+    const auto seconds = graph.getData<SceneAnimationTime>().seconds;
+    waterPass->bindView(cmd, currentFrame, globals.camera, globals.object, viewport, seconds);
+    chunkStats[0]         = {};
+    auto& stats           = chunkStats[0];
+    stats.descriptorBinds = 2;
+    recordBatchRange(cmd, currentFrame, firstWater, waterEnd, stats);
+    if (waterEnd < preparedBatches.size())
+    {
+        bindGlobalDescriptorSets(cmd, globals, stats);
+        recordBatchRange(cmd, currentFrame, waterEnd, static_cast<uint32_t>(preparedBatches.size()), stats);
+    }
+    aggregateChunkStats(1);
+    vkCmdEndRenderPass(cmd);
 }
 
 uint32_t SceneRenderStage::getLastTriangleCount() const

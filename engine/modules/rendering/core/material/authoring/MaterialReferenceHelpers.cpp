@@ -12,7 +12,8 @@ namespace gts::rendering
     {
         return lhs.texturePath == rhs.texturePath && lhs.baseColor == rhs.baseColor && lhs.blendMode == rhs.blendMode &&
                lhs.doubleSided == rhs.doubleSided && lhs.vertexColorOnly == rhs.vertexColorOnly &&
-               lhs.depthWrite == rhs.depthWrite && lhs.shaderFamily == rhs.shaderFamily;
+               lhs.depthWrite == rhs.depthWrite && lhs.shaderFamily == rhs.shaderFamily &&
+               (lhs.shaderFamily != MaterialShaderFamily::Water || lhs.water == rhs.water);
     }
 
     MaterialInstanceHandle createSurfaceMaterial(ECSWorld& world, const SurfaceMaterialDescriptor& descriptor)
@@ -20,6 +21,8 @@ namespace gts::rendering
         auto& runtime = materialRuntime(world);
         if (std::filesystem::path(descriptor.texturePath).extension() == ".gmat")
         {
+            if (descriptor.shaderFamily == MaterialShaderFamily::Water)
+                throw std::invalid_argument("Water requires a flow texture, not a cooked material");
             std::string error;
             const auto  handle = MaterialAssetRealization::loadIntoRuntime(descriptor.texturePath, runtime, &error);
             if (!handle.valid())
@@ -28,14 +31,15 @@ namespace gts::rendering
             return handle;
         }
 
-        const auto       base = descriptor.shaderFamily == MaterialShaderFamily::StandardSurface
-                                    ? runtime.defaultStandardSurfaceMaterial()
-                                    : runtime.defaultMaterial();
         MaterialInstance instance;
-        if (const auto* defaultMaterial = runtime.getInstance(base))
-            instance.definition = defaultMaterial->definition;
+        instance.definition = runtime.surfaceDefinition(descriptor.shaderFamily);
         instance.baseColor = descriptor.baseColor;
-        if (!descriptor.texturePath.empty())
+        if (descriptor.shaderFamily == MaterialShaderFamily::Water)
+        {
+            instance.water         = descriptor.water;
+            instance.normalTexture = MaterialTextureBinding::dataAssetPath(descriptor.texturePath);
+        }
+        else if (!descriptor.texturePath.empty())
             instance.baseColorTexture = MaterialTextureBinding::assetPath(descriptor.texturePath);
         instance.vertexColorOnly         = descriptor.vertexColorOnly;
         instance.renderState.doubleSided = descriptor.doubleSided;

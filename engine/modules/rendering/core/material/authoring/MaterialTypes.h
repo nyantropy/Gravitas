@@ -137,6 +137,19 @@ struct ToonShading
     float                  highlightStrength  = 0.0f;
 };
 
+struct WaterSurface
+{
+    glm::vec2 flowVelocity{0.0f};
+    float     displacement = 0.0f;
+    float     turbulence   = 0.2f;
+    glm::vec3 deepColor{0.01f, 0.08f, 0.12f};
+    float     absorption = 1.0f;
+    float     refraction = 0.012f;
+    float     foam       = 0.0f;
+
+    bool operator==(const WaterSurface&) const = default;
+};
+
 struct MaterialGpuParameters
 {
     // StandardSurface base-color factor. The final base color multiplies this
@@ -186,6 +199,7 @@ struct MaterialInstance
     bool                     vertexColorOnly = false;
     uint64_t                 version         = 1;
     ToonShading              toon{};
+    WaterSurface             water{};
 };
 
 struct MaterialVariantKey
@@ -214,6 +228,7 @@ struct MaterialFrameState
     MaterialGpuParameters parameters{};
     MaterialRenderState   renderState{};
     bool                  vertexColorOnly = false;
+    WaterSurface          water{};
 };
 
 struct MaterialGpuHandleHash

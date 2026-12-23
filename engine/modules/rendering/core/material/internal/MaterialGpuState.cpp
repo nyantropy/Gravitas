@@ -30,5 +30,6 @@ MaterialFrameState makeMaterialFrameState(const MaterialGpuState& state)
                               state.featureFlags,
                               state.parameters,
                               state.renderState,
-                              state.vertexColorOnly};
+                              state.vertexColorOnly,
+                              state.water};
 }

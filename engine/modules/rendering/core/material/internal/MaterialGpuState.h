@@ -33,6 +33,7 @@ struct MaterialGpuState
     MaterialRenderState       renderState{};
     bool                      vertexColorOnly = false;
     MaterialVariantKey        variantKey{};
+    WaterSurface              water{};
 };
 
 struct MaterialSyncResult

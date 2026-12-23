@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <stdexcept>
 #include <unordered_map>
 #include <utility>
 #include "IResourceProvider.h"
@@ -52,6 +53,23 @@ namespace gts::rendering
         standardInstance.renderState.alphaMode  = MaterialAlphaMode::Opaque;
         standardInstance.renderState.depthWrite = true;
         defaultStandardSurfaceMaterialHandle    = createInstanceInternal(standardInstance, true);
+
+        waterDefinitionHandle      = createDefinition({MaterialShaderFamily::Water});
+        definitions.back().builtIn = true;
+    }
+
+    MaterialDefinitionHandle MaterialRuntime::surfaceDefinition(const MaterialShaderFamily family) const
+    {
+        switch (family)
+        {
+        case MaterialShaderFamily::Water:
+            return waterDefinitionHandle;
+        case MaterialShaderFamily::StandardSurface:
+            return standardSurfaceDefinitionHandle;
+        case MaterialShaderFamily::Unlit:
+            return defaultDefinitionHandle;
+        }
+        throw std::invalid_argument("Unknown surface shader family");
     }
 
     MaterialRuntime::~MaterialRuntime() = default;
@@ -238,7 +256,7 @@ namespace gts::rendering
 
         const bool textureChanged = inserted || state.textures != next.textures ||
                                     state.textureCache != next.textureCache || state.featureFlags != next.featureFlags;
-        const bool parameterDataChanged = inserted || state.parameters != next.parameters;
+        const bool parameterDataChanged = inserted || state.parameters != next.parameters || state.water != next.water;
         const bool topologyChanged =
             state.shaderFamily != next.shaderFamily || state.renderState.alphaMode != next.renderState.alphaMode ||
             state.renderState.blendMode != next.renderState.blendMode ||
@@ -301,6 +319,11 @@ namespace gts::rendering
         const MaterialShaderFamily shaderFamily =
             definition != nullptr ? definition->shaderFamily : MaterialShaderFamily::Unlit;
 
+        if (shaderFamily == MaterialShaderFamily::Water &&
+            (!materialTextureBindingPresent(instance->normalTexture) || instance->vertexColorOnly ||
+             !instance->renderState.depthWrite || instance->renderState.blendMode != MaterialBlendMode::Alpha))
+            throw std::invalid_argument("Water requires a flow texture, depth writes and alpha blending");
+
         MaterialFeatureFlags flags = MaterialFeatureFlags::None;
         if (materialTextureBindingPresent(instance->baseColorTexture))
             flags |= MaterialFeatureFlags::HasBaseColorTexture;
@@ -319,6 +342,7 @@ namespace gts::rendering
         next.instance                     = handle;
         next.uploadedVersion              = instance->version;
         next.shaderFamily                 = shaderFamily;
+        next.water                        = instance->water;
         next.textures                     = textureIDs;
         next.baseColorTextureID           = textureIDs.baseColor;
         next.parameters.baseColor         = instance->baseColor;
@@ -389,6 +413,15 @@ namespace gts::rendering
         {
             return std::isfinite(value) ? std::clamp(value, minimum, maximum) : fallback;
         };
+        auto& water             = instance.water;
+        water.flowVelocity.x    = clampFinite(water.flowVelocity.x, -1000.0f, 1000.0f, 0.0f);
+        water.flowVelocity.y    = clampFinite(water.flowVelocity.y, -1000.0f, 1000.0f, 0.0f);
+        water.displacement      = clampFinite(water.displacement, 0.0f, 100.0f, 0.0f);
+        water.turbulence        = clampFinite(water.turbulence, 0.0f, 1.0f, 0.2f);
+        water.deepColor         = sanitizeMaterialEmissiveFactor(water.deepColor);
+        water.absorption        = clampFinite(water.absorption, 0.0f, 1000.0f, 1.0f);
+        water.refraction        = clampFinite(water.refraction, 0.0f, 0.1f, 0.012f);
+        water.foam              = clampFinite(water.foam, 0.0f, 1.0f, 0.0f);
         auto& toon              = instance.toon;
         toon.rimColor           = sanitizeMaterialEmissiveFactor(toon.rimColor);
         toon.rimPower           = clampFinite(toon.rimPower, 0.1f, 64.0f, 4.0f);

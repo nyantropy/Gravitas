@@ -49,6 +49,11 @@ GtsResourceHandle GtsFrameGraph::getSwapchainHandle(uint32_t imageIndex) const
     return swapchainHandles[imageIndex];
 }
 
+VkImage GtsFrameGraph::image(const GtsResourceHandle handle, const uint32_t imageIndex) const
+{
+    return resources.at(resolveHandle(handle, imageIndex)).image;
+}
+
 GtsResourceHandle GtsFrameGraph::resolveHandle(GtsResourceHandle handle, uint32_t imageIndex) const
 {
     return std::find(swapchainHandles.begin(), swapchainHandles.end(), handle) != swapchainHandles.end()

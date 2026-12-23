@@ -9,7 +9,8 @@ enum class MaterialBlendMode
 enum class MaterialShaderFamily
 {
     Unlit,
-    StandardSurface
+    StandardSurface,
+    Water // Authored at runtime. The cooked material schema is unchanged.
 };
 
 enum class MaterialAlphaMode

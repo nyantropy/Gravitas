@@ -278,15 +278,8 @@ GtsModelMaterialResult GtsModelMaterialRealization::realize(std::shared_ptr<cons
     }
     catch (const std::exception& error)
     {
-        for (auto handle : allocated)
-        {
-            if (const auto* instance = runtime.getInstance(handle))
-            {
-                const auto definition = instance->definition;
-                runtime.destroyInstance(handle);
-                runtime.destroyDefinition(definition);
-            }
-        }
+        for (const auto handle : allocated)
+            runtime.destroyInstance(handle);
         return {nullptr, {{GtsModelDiagnosticSeverity::Error, "model.material.realization", error.what(), context}}};
     }
 }

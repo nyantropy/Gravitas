@@ -32,6 +32,8 @@ namespace gts::rendering
         // CPU presentation snapshot using the same semantic description as GPU synchronization.
         MaterialFrameState frameState(MaterialInstanceHandle handle) const;
 
+        MaterialDefinitionHandle surfaceDefinition(MaterialShaderFamily family) const;
+
         MaterialDefinitionHandle createDefinition(const MaterialDefinition& definition);
 
         bool destroyDefinition(MaterialDefinitionHandle handle);
@@ -101,6 +103,7 @@ namespace gts::rendering
         std::unordered_set<MaterialInstanceHandle> queuedMaterialSet;
         MaterialDefinitionHandle                   defaultDefinitionHandle;
         MaterialDefinitionHandle                   standardSurfaceDefinitionHandle;
+        MaterialDefinitionHandle                   waterDefinitionHandle;
         MaterialInstanceHandle                     defaultMaterialHandle;
         MaterialInstanceHandle                     vertexColorOnlyMaterialHandle;
         MaterialInstanceHandle                     defaultStandardSurfaceMaterialHandle;

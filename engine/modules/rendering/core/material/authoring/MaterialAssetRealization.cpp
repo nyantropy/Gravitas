@@ -44,18 +44,8 @@ namespace gts::rendering
                                                                     MaterialShaderFamily family,
                                                                     MaterialRuntime&     runtime)
     {
-        MaterialDefinition definition;
-        definition.shaderFamily = family;
-        instance.definition     = runtime.createDefinition(definition);
-        try
-        {
-            return runtime.createInstance(instance);
-        }
-        catch (...)
-        {
-            runtime.destroyDefinition(instance.definition);
-            throw;
-        }
+        instance.definition = runtime.surfaceDefinition(family);
+        return runtime.createInstance(instance);
     }
 
     MaterialTextureBinding MaterialAssetRealization::textureBinding(const AssetReference&        reference,

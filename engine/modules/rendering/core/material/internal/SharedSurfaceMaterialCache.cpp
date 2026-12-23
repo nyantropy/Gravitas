@@ -16,6 +16,21 @@ namespace gts::rendering
         combine(seed, std::hash<bool>{}(descriptor.vertexColorOnly));
         combine(seed, std::hash<bool>{}(descriptor.depthWrite));
         combine(seed, std::hash<MaterialShaderFamily>{}(descriptor.shaderFamily));
+        if (descriptor.shaderFamily == MaterialShaderFamily::Water)
+        {
+            const auto& water = descriptor.water;
+            for (float value : {water.flowVelocity.x,
+                                water.flowVelocity.y,
+                                water.displacement,
+                                water.turbulence,
+                                water.deepColor.r,
+                                water.deepColor.g,
+                                water.deepColor.b,
+                                water.absorption,
+                                water.refraction,
+                                water.foam})
+                combine(seed, std::hash<float>{}(value));
+        }
         return seed;
     }
     void SurfaceMaterialDescriptorHash::combine(std::size_t& seed, std::size_t value) noexcept

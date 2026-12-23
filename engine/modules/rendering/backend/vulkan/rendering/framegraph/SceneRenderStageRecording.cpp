@@ -1,4 +1,5 @@
 #include "SceneRenderStage.h"
+#include "WaterPass.h"
 #include <bit>
 #include "VulkanResult.h"
 #include "CameraBufferResource.h"
@@ -72,6 +73,9 @@ void SceneRenderStage::setViewportAndScissor(VkCommandBuffer cmd, const RenderVi
 
 VulkanPipeline* SceneRenderStage::selectPipeline(const PreparedBatch& batch) const
 {
+    if (batch.material.shaderFamily == MaterialShaderFamily::Water)
+        return &waterPass->pipeline(batch.material.renderState.doubleSided);
+
     const bool lit = batch.material.shaderFamily == MaterialShaderFamily::StandardSurface &&
                      !batch.material.vertexColorOnly && batch.litCompatible;
 
@@ -191,21 +195,26 @@ void SceneRenderStage::recordBatchRange(
             stats.textureSwitches += 1;
         }
 
-        ScenePushConstants pushConstants;
-        pushConstants.materialFlags = {
-            batch.material.vertexColorOnly ? 1 : 0, static_cast<int32_t>(batch.effectiveFeatureFlags), 0, 0};
-        pushConstants.parameters = batch.material.parameters;
-
-        if (!hasBoundPushConstants || pushConstants != boundPushConstants)
+        if (batch.material.shaderFamily == MaterialShaderFamily::Water)
+            waterPass->bindMaterial(cmd, batch.material);
+        else
         {
-            vkCmdPushConstants(cmd,
-                               activePipeline->getPipelineLayout(),
-                               VK_SHADER_STAGE_FRAGMENT_BIT,
-                               0,
-                               sizeof(ScenePushConstants),
-                               &pushConstants);
-            boundPushConstants    = pushConstants;
-            hasBoundPushConstants = true;
+            ScenePushConstants pushConstants;
+            pushConstants.materialFlags = {
+                batch.material.vertexColorOnly ? 1 : 0, static_cast<int32_t>(batch.effectiveFeatureFlags), 0, 0};
+            pushConstants.parameters = batch.material.parameters;
+
+            if (!hasBoundPushConstants || pushConstants != boundPushConstants)
+            {
+                vkCmdPushConstants(cmd,
+                                   activePipeline->getPipelineLayout(),
+                                   VK_SHADER_STAGE_FRAGMENT_BIT,
+                                   0,
+                                   sizeof(ScenePushConstants),
+                                   &pushConstants);
+                boundPushConstants    = pushConstants;
+                hasBoundPushConstants = true;
+            }
         }
 
         VkDeviceSize instanceOffset = static_cast<VkDeviceSize>(batch.instanceOffset) * sizeof(uint32_t);
@@ -231,19 +240,19 @@ void SceneRenderStage::aggregateChunkStats(uint32_t chunkCount)
     }
 }
 
-uint32_t SceneRenderStage::buildChunkRanges(const std::vector<RenderCommand>& renderList)
+uint32_t SceneRenderStage::buildChunkRanges()
 {
     chunkRanges.clear();
 
-    const uint32_t batchCount = static_cast<uint32_t>(preparedBatches.size());
+    const uint32_t batchCount = firstWater;
     if (batchCount == 0)
         return 0;
 
     const uint32_t desiredChunks     = std::min(maxRecordingSlots, batchCount);
     uint32_t       nextBatch         = 0;
     uint32_t       remainingCommands = 0;
-    for (const PreparedBatch& batch : preparedBatches)
-        remainingCommands += batch.instanceCount;
+    for (uint32_t i = 0; i < batchCount; ++i)
+        remainingCommands += preparedBatches[i].instanceCount;
     uint32_t remainingChunks = desiredChunks;
 
     while (nextBatch < batchCount && remainingChunks > 0)
@@ -309,12 +318,12 @@ void SceneRenderStage::recordInline(VkCommandBuffer                   cmd,
     // Opaque skinned draws precede the existing static queues, including transparency.
     if (skinnedRenderer)
         skinnedRenderer->record(cmd, currentFrame);
-    if (!preparedBatches.empty() && !renderList.empty() && renderList[0].cameraViewID != 0)
+    if (firstWater != 0 && !renderList.empty() && renderList[0].cameraViewID != 0)
     {
         const GlobalDescriptorSets globalSets = resolveGlobalDescriptorSets(currentFrame, renderList[0].cameraViewID);
         ChunkStats                 inlineStats{};
         bindGlobalDescriptorSets(cmd, globalSets, inlineStats);
-        recordBatchRange(cmd, currentFrame, 0, static_cast<uint32_t>(preparedBatches.size()), inlineStats);
+        recordBatchRange(cmd, currentFrame, 0, firstWater, inlineStats);
         chunkStats[0] = inlineStats;
         aggregateChunkStats(1);
     }
@@ -332,7 +341,7 @@ void SceneRenderStage::recordParallel(VkCommandBuffer                   cmd,
                                       const std::vector<RenderCommand>& renderList,
                                       const RenderViewportRect&         viewport)
 {
-    const uint32_t chunkCount = buildChunkRanges(renderList);
+    const uint32_t chunkCount = buildChunkRanges();
     if (chunkCount == 0)
     {
         recordInline(cmd, imageIndex, currentFrame, renderList, viewport);

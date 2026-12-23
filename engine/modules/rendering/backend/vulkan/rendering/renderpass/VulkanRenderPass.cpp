@@ -36,7 +36,8 @@ VulkanRenderPass::VulkanRenderPass(VulkanBackendContext& backendContext, const V
     // Offscreen color may still be sampled by the preceding frame during reuse.
     if (config.hasDepthAttachment || config.colorFinalLayout == VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL)
         dependency.srcStageMask |= VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
-    if (config.colorLoadOp == VK_ATTACHMENT_LOAD_OP_LOAD)
+    // Clear and continuation passes use the same framebuffers and compatible dependencies.
+    if (config.hasDepthAttachment || config.colorLoadOp == VK_ATTACHMENT_LOAD_OP_LOAD)
         dependency.dstAccessMask |= VK_ACCESS_COLOR_ATTACHMENT_READ_BIT;
 
     std::vector<VkAttachmentDescription> attachments;

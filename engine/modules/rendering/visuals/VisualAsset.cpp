@@ -43,7 +43,6 @@ namespace gts::rendering
             overrideMaterial.emplace();
             overrideMaterial->texturePath = resourceAssetPath(manifest.fallbackTexturePath);
             overrideMaterial->baseColor   = tint;
-            overrideMaterial->doubleSided = true;
         }
 
         if (assets::isCookedMeshAssetPath(path))

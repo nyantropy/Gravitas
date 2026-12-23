@@ -1050,6 +1050,7 @@ views after mutations/creation that can move storage.
 
 | API | Effect |
 | --- | --- |
+| `surfaceDefinition(family)` | Get the world's built-in definition handle for a shader family |
 | `createDefinition`, `createInstance`, `cloneInstance` | Create world-local material identities; cloning provides independent instance state |
 | `getDefinition`, `getInstance` | Const borrowed views |
 | `setInstance`, `modifyInstance` | Sanitize/update CPU values, advance versions and enqueue synchronization; callback is immediate and must not retain its mutable reference |
@@ -1065,6 +1066,55 @@ for lit textured geometry. Dynamic meshes can supply normals and tangents via
 The shader family participates in the shared material key. Cooked materials retain
 their asset-defined shading. The surface descriptor and helpers replace the
 former unlit-only descriptor and helpers.
+
+Surface materials default to back-face culling. Counterclockwise triangles
+face the viewer. A `QuadMeshComponent` faces local +Z, and mirrored transforms
+reverse winding. Orient interior walls toward the occupied space. Set
+`doubleSided` explicitly for thin surfaces that need both faces. Imported glTF
+materials retain their sidedness. A visual asset's unlit texture override
+uses the single-sided surface default.
+
+### Water surfaces
+
+For a rigid mesh, author a `SurfaceMaterialDescriptor` with
+`MaterialShaderFamily::Water`. Use a repeating linear tangent-space normal map
+with wave height in alpha. Cook it with `--texture-role normal`. Supply UVs,
+consistent winding and vertex color. RGB tints the water and vertex alpha
+controls edge coverage. Include the maximum displacement in the world bounds.
+Gravitas can derive missing normals and tangents for dynamic meshes.
+
+```cpp
+gts::rendering::SurfaceMaterialDescriptor material;
+material.shaderFamily = MaterialShaderFamily::Water;
+material.texturePath = flowTexturePath;
+material.baseColor = {0.05f, 0.34f, 0.37f, 0.75f};
+material.water.flowVelocity = {0.0f, 0.15f};
+material.water.displacement = 0.04f;
+material.water.turbulence = 0.3f;
+material.water.deepColor = {0.01f, 0.07f, 0.11f};
+material.water.absorption = 0.8f;
+material.water.refraction = 0.015f;
+material.water.foam = 0.12f;
+world.addComponent(entity, gts::rendering::sharedSurfaceMaterialReference(world, material));
+```
+
+`WaterSurface` uses UV units per second for velocity, world units for
+displacement and inverse view-space distance for absorption. Turbulence
+and foam range from 0 to 1. Refraction scales the projected normal offset
+by a fraction of viewport height, clamped to 0 through 0.1. Base color alpha
+sets shallow opacity. Depth, grazing angles and foam increase opacity.
+For independent edits use a unique surface and modify `MaterialInstance::water`.
+The corresponding low-level texture binding is `normalTexture`.
+
+Water requires depth writes and alpha blending. Use runtime authoring for
+water. Skinned draws and cooked material files do not support this family.
+The world and preview render paths sample their own opaque and masked color
+and depth before drawing water, then draw remaining transparency and particles.
+Refraction is limited to the active viewport and cannot show offscreen geometry
+or refract other water surfaces. The renderer reuses a color and depth copy
+per view after first use and skips the copies when no water is submitted.
+
+### Toon shading
 
 For toon shading, include `MaterialTypes.h` and `MaterialRuntime.h`. Assign a
 horizontal sRGB texture to `MaterialInstance::toon.ramp`
