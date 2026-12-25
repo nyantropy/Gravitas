@@ -134,7 +134,8 @@ namespace gts::tools
         shell->setView(buildView(ctx, state, ctx.world.getSingleton<EngineToolWorkspaceComponent>()));
         ui.updateComposition(shellComposition);
 
-        if (ctx.input)
+        // Context changes reset held actions. Let the original press reach its release first.
+        if (ctx.input && !dispatch.primaryDown)
         {
             const auto navigation = gts::input::defaults::tools::NavigationContext;
             const auto& focus      = ui.findSurface(shellSurface)->focusManager();

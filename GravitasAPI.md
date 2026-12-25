@@ -2528,9 +2528,11 @@ World lists all registered scenes and highlights the loaded one. Use the
 wheel over the list, or focus the tools with **Tab** and move with
 **Up/Down**. Click a scene or press **Enter** to load it. The tool shell
 reserves **Up/Down** for navigation while it has keyboard focus. Clicking
-the viewport returns keyboard control to the camera. Changing scenes preserves the selected
-workspace and clears the previous scene's selection and camera guides. With debug drawing
-enabled, **Show cameras** toggles markers and frustums for other cameras. Guides
+the viewport returns keyboard control to the camera. When a click changes
+focus, **Up/Down** routing switches on release so the click or drag can
+finish. Changing scenes preserves the selected workspace and clears the
+previous scene's selection and camera guides. With debug drawing enabled,
+**Show cameras** toggles markers and frustums for other cameras. Guides
 start off, hide near the viewer and reset when the tools close. Setting
 `debugDraw` to `false` hides the control. Gizmos remain independently configurable.
 
