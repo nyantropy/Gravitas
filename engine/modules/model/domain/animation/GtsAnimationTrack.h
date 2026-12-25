@@ -12,7 +12,8 @@ enum class GtsAnimationTarget
 {
     Translation,
     Rotation,
-    Scale
+    Scale,
+    MorphWeights
 };
 
 enum class GtsAnimationInterpolation
@@ -37,10 +38,13 @@ struct GtsAnimationCubicRotationKey
     glm::vec4 outTangent = glm::vec4(0.0f);
 };
 
+// Morph keys are packed in target order, with one block per time or three
+// (incoming derivative, value, outgoing derivative) for cubic interpolation.
 using GtsAnimationKeyValues = std::variant<std::vector<glm::vec3>,
                                            std::vector<glm::quat>,
                                            std::vector<GtsAnimationCubicVec3Key>,
-                                           std::vector<GtsAnimationCubicRotationKey>>;
+                                           std::vector<GtsAnimationCubicRotationKey>,
+                                           std::vector<float>>;
 
 struct GtsAnimationTrack
 {

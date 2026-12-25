@@ -7,7 +7,9 @@
 #include <map>
 #include <numeric>
 #include <set>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "GlmConfig.h"
 
@@ -17,6 +19,7 @@
 #include "GltfSourceReader.h"
 #include "GltfHierarchyImporter.h"
 #include "GltfAnimationImporter.h"
+#include "GtsAnimationHierarchy.h"
 #include "GtsModelImportResult.h"
 #include "TextureSampler.h"
 
@@ -24,6 +27,25 @@ namespace
 {
     using namespace gts::gltf;
     using Severity = GtsModelDiagnosticSeverity;
+
+    std::vector<glm::vec3>
+    readVertexVectors(const SourceDocument& data, const Accessor& accessor, const std::string& location)
+    {
+        if (accessor.type != "VEC3" || accessor.componentType != 5126 || accessor.normalized)
+            throwDecodeError("GLTF_ATTRIBUTE_TYPE", "Expected a VEC3 FLOAT vertex stream", location);
+        std::vector<glm::vec3> values(accessor.count);
+        for (size_t i = 0; i < accessor.count; ++i)
+        {
+            for (size_t c = 0; c < 3; ++c)
+            {
+                const float value = data.readFloatComponent(accessor, i, c);
+                if (!std::isfinite(value))
+                    throwDecodeError("GLTF_ATTRIBUTE_VALUE", "Attribute contains non-finite data", location);
+                values[i][c] = value;
+            }
+        }
+        return values;
+    }
 
 } // namespace
 
@@ -301,13 +323,11 @@ GtsModelImportResult GtsGltfModelImporter::importAsset(const GtsModelImportReque
             model.materials.push_back(std::move(material));
         }
 
+        std::vector<std::vector<float>> meshWeights;
         for (const auto& value : readArray(data.root.find("meshes"), "meshes"))
         {
             const auto loc = "meshes[" + std::to_string(model.meshes.size()) + "]";
             requireObject(value, loc);
-            if (value.find("weights"))
-                throwDecodeError(
-                    "GLTF_MORPH_UNSUPPORTED", "Morph weights require a future canonical morph domain", loc);
             GtsModelMesh mesh;
             mesh.name              = readStringField(value, "name", loc);
             const auto& primitives = readArray(value.find("primitives"), loc + ".primitives");
@@ -317,10 +337,6 @@ GtsModelImportResult GtsGltfModelImporter::importAsset(const GtsModelImportReque
             {
                 const auto ploc = loc + ".primitives[" + std::to_string(mesh.primitives.size()) + "]";
                 requireObject(source, ploc);
-                if (source.find("targets"))
-                    throwDecodeError("GLTF_MORPH_UNSUPPORTED",
-                                     "Morph targets cannot be discarded; canonical morph storage is not yet supported",
-                                     ploc);
                 if (readUnsignedField(source, "mode", ploc, 4) != 4)
                     throwDecodeError("GLTF_TOPOLOGY_UNSUPPORTED", "This importer supports TRIANGLES only", ploc);
                 const auto* attributes = source.find("attributes");
@@ -332,6 +348,19 @@ GtsModelImportResult GtsGltfModelImporter::importAsset(const GtsModelImportReque
                 GtsModelPrimitive primitive;
                 const auto   positionIndex = readUnsignedInteger(*attributes->find("POSITION"), ploc + ".POSITION");
                 const size_t count         = data.requireAccessor(positionIndex).count;
+                const auto vertexAccessor = [&](const GtsJsonValue& index, const std::string& field) -> const Accessor&
+                {
+                    const auto& accessor = data.requireAccessor(readUnsignedInteger(index, field));
+                    if (accessor.count != count)
+                        throwDecodeError("GLTF_ATTRIBUTE_COUNT", "All attribute counts must match POSITION", field);
+                    const auto& view = data.views[accessor.view];
+                    if ((view.offset + accessor.offset) % 4 || accessor.offset % 4 ||
+                        (accessor.count > 1 && accessor.stride % 4))
+                        throwDecodeError("GLTF_ATTRIBUTE_ALIGNMENT",
+                                         "Vertex attributes must have four-byte element alignment",
+                                         field);
+                    return accessor;
+                };
                 std::map<GtsVertexSemantic, std::set<uint32_t>> sets;
                 for (const auto& [name, index] : attributes->asObject())
                 {
@@ -373,32 +402,26 @@ GtsModelImportResult GtsGltfModelImporter::importAsset(const GtsModelImportReque
                     }
                     if (!sets[kind].insert(set).second)
                         throwDecodeError("GLTF_DUPLICATE_ATTRIBUTE", "Duplicate attribute", aloc);
-                    const auto& accessor = data.requireAccessor(readUnsignedInteger(index, aloc));
-                    if (accessor.count != count)
-                        throwDecodeError("GLTF_ATTRIBUTE_COUNT", "All attribute counts must match POSITION", aloc);
-
+                    const auto& accessor = vertexAccessor(index, aloc);
+                    if (kind == GtsVertexSemantic::Position || kind == GtsVertexSemantic::Normal)
+                    {
+                        primitive.attributes.push_back({kind, set, readVertexVectors(data, accessor, aloc)});
+                        continue;
+                    }
                     const bool floating = accessor.componentType == 5126 && !accessor.normalized;
                     const bool normalizedUnsigned =
                         (accessor.componentType == 5121 || accessor.componentType == 5123) && accessor.normalized;
                     const bool   joints     = kind == GtsVertexSemantic::Joints;
-                    const bool   vec3       = kind == GtsVertexSemantic::Position || kind == GtsVertexSemantic::Normal;
                     const bool   color      = kind == GtsVertexSemantic::Color;
-                    const size_t components = vec3 ? 3 : kind == GtsVertexSemantic::TexCoord ? 2 : 4;
+                    const size_t components = kind == GtsVertexSemantic::TexCoord ? 2 : 4;
                     if ((accessor.components != components && !(color && accessor.type == "VEC3")) ||
                         (accessor.type != "VEC2" && accessor.type != "VEC3" && accessor.type != "VEC4"))
                         throwDecodeError("GLTF_ATTRIBUTE_TYPE", "Wrong accessor vector type", aloc);
                     if (joints ? (accessor.normalized ||
                                   (accessor.componentType != 5121 && accessor.componentType != 5123))
-                               : ((vec3 || kind == GtsVertexSemantic::Tangent) ? !floating
-                                                                               : !(floating || normalizedUnsigned)))
+                               : (kind == GtsVertexSemantic::Tangent ? !floating : !(floating || normalizedUnsigned)))
                         throwDecodeError(
                             "GLTF_ATTRIBUTE_ENCODING", "Unsupported component type/normalization for semantic", aloc);
-                    const auto& view = data.views[accessor.view];
-                    if ((view.offset + accessor.offset) % 4 || accessor.offset % 4 ||
-                        (accessor.count > 1 && accessor.stride % 4))
-                        throwDecodeError("GLTF_ATTRIBUTE_ALIGNMENT",
-                                         "Vertex attributes must have four-byte element alignment",
-                                         aloc);
                     GtsVertexAttribute result;
                     result.semantic = kind;
                     result.setIndex = set;
@@ -421,14 +444,7 @@ GtsModelImportResult GtsGltfModelImporter::importAsset(const GtsModelImportReque
                                 throwDecodeError("GLTF_ATTRIBUTE_VALUE", "Colors/weights must be in [0,1]", aloc);
                             return value;
                         };
-                        if (vec3)
-                        {
-                            std::vector<glm::vec3> values(accessor.count);
-                            for (size_t i = 0; i < accessor.count; ++i)
-                                values[i] = {read(i, 0), read(i, 1), read(i, 2)};
-                            result.values = std::move(values);
-                        }
-                        else if (kind == GtsVertexSemantic::TexCoord)
+                        if (kind == GtsVertexSemantic::TexCoord)
                         {
                             // glTF and the renderer both sample images from the top left.
                             std::vector<glm::vec2> values(accessor.count);
@@ -501,8 +517,35 @@ GtsModelImportResult GtsGltfModelImporter::importAsset(const GtsModelImportReque
                     if (*primitive.materialIndex >= model.materials.size())
                         throwDecodeError("GLTF_MATERIAL_REFERENCE", "Invalid primitive material index", ploc);
                 }
+                const auto& targets = readArray(source.find("targets"), ploc + ".targets");
+                if (source.find("targets") && targets.empty())
+                    throwDecodeError("GLTF_MORPH_EMPTY", "Expected at least one morph target", ploc + ".targets");
+                for (const auto& target : targets)
+                {
+                    const auto field = ploc + ".targets[" + std::to_string(primitive.morphTargets.size()) + "]";
+                    requireObject(target, field);
+                    auto& morph = primitive.morphTargets.emplace_back();
+                    for (const auto& [name, index] : target.asObject())
+                    {
+                        const auto stream = field + "." + name;
+                        if (name != "POSITION" && name != "NORMAL")
+                            throwDecodeError(
+                                "GLTF_MORPH_ATTRIBUTE_UNSUPPORTED", "Unsupported morph attribute: " + name, stream);
+                        auto& deltas = name == "POSITION" ? morph.positionDeltas : morph.normalDeltas;
+                        deltas       = readVertexVectors(data, vertexAccessor(index, stream), stream);
+                    }
+                }
                 mesh.primitives.push_back(std::move(primitive));
             }
+            const auto targetCount = mesh.primitives.front().morphTargets.size();
+            if (const auto* weights = value.find("weights"))
+            {
+                if (!targetCount)
+                    throwDecodeError("GLTF_MORPH_TARGET_REQUIRED", "Mesh weights require morph targets", loc);
+                meshWeights.push_back(readFloatVector(*weights, targetCount, loc + ".weights"));
+            }
+            else
+                meshWeights.emplace_back(targetCount, 0.0f);
             model.meshes.push_back(std::move(mesh));
         }
         // resolve the source default here; downstream defaults are not glTF defaults
@@ -525,7 +568,7 @@ GtsModelImportResult GtsGltfModelImporter::importAsset(const GtsModelImportReque
         const auto&                            sourceNodes = readArray(data.root.find("nodes"), "nodes");
         std::vector<uint32_t>                  parents(sourceNodes.size(), 0);
         std::vector<uint32_t>                  nodeSkins(sourceNodes.size(), UINT32_MAX);
-        std::vector<GtsNodeLocalTransform>     localTransforms(sourceNodes.size());
+        std::vector<GtsAnimationNode>          animationNodes(sourceNodes.size());
         for (size_t i = 0; i < sourceNodes.size(); ++i)
         {
             const auto  loc   = "nodes[" + std::to_string(i) + "]";
@@ -540,8 +583,6 @@ GtsModelImportResult GtsGltfModelImporter::importAsset(const GtsModelImportReque
                     throwDecodeError("GLTF_SKIN_MESH_REQUIRED", "A node selecting a skin must also select a mesh", loc);
                 nodeSkins[i] = index;
             }
-            if (value.find("weights"))
-                throwDecodeError("GLTF_MORPH_UNSUPPORTED", "Node morph weights are not representable", loc);
             if (value.find("camera"))
             {
                 if (readUnsignedField(value, "camera", loc) >= readArray(data.root.find("cameras"), "cameras").size())
@@ -555,6 +596,17 @@ GtsModelImportResult GtsGltfModelImporter::importAsset(const GtsModelImportReque
                 if (*node.meshIndex >= model.meshes.size())
                     throwDecodeError("GLTF_MESH_REFERENCE", "Invalid node mesh index", loc);
             }
+            auto& animated = animationNodes[i];
+            if (const auto* weights = value.find("weights"))
+            {
+                if (!node.meshIndex || meshWeights[*node.meshIndex].empty())
+                    throwDecodeError(
+                        "GLTF_MORPH_TARGET_REQUIRED", "Node weights require a mesh with morph targets", loc);
+                animated.defaultMorphWeights =
+                    readFloatVector(*weights, meshWeights[*node.meshIndex].size(), loc + ".weights");
+            }
+            else if (node.meshIndex)
+                animated.defaultMorphWeights = meshWeights[*node.meshIndex];
             if (const auto* matrix = value.find("matrix"))
             {
                 if (value.find("translation") || value.find("rotation") || value.find("scale"))
@@ -566,7 +618,7 @@ GtsModelImportResult GtsGltfModelImporter::importAsset(const GtsModelImportReque
                 if (node.localTransform[0][3] != 0 || node.localTransform[1][3] != 0 ||
                     node.localTransform[2][3] != 0 || node.localTransform[3][3] != 1)
                     throwDecodeError("GLTF_NODE_TRANSFORM", "Node matrix must be affine", loc);
-                localTransforms[i] = node.localTransform;
+                animated.defaultLocalTransform = node.localTransform;
             }
             else
             {
@@ -589,7 +641,7 @@ GtsModelImportResult GtsGltfModelImporter::importAsset(const GtsModelImportReque
                     if (std::abs(glm::dot(rotation, rotation) - 1) > 0.0001f)
                         throwDecodeError("GLTF_NODE_TRANSFORM", "Rotation quaternion must have unit length", loc);
                 }
-                localTransforms[i] =
+                animated.defaultLocalTransform =
                     GtsNodeTrs{translation, glm::quat(rotation.w, rotation.x, rotation.y, rotation.z), scale};
                 node.localTransform = glm::translate(glm::mat4(1), translation) *
                                       glm::mat4_cast(glm::quat(rotation.w, rotation.x, rotation.y, rotation.z)) *
@@ -666,7 +718,7 @@ GtsModelImportResult GtsGltfModelImporter::importAsset(const GtsModelImportReque
                                    "No scenes; preserving all node trees as a model library",
                                    "nodes"});
         const auto                active = reachable(roots);
-        auto extracted = importHierarchiesAndSkins(data, model, localTransforms, nodeSkins, active, diagnostics);
+        auto extracted = importHierarchiesAndSkins(data, model, animationNodes, nodeSkins, active, diagnostics);
         std::vector<uint32_t>     mapping(model.nodes.size(), UINT32_MAX);
         std::vector<GtsModelNode> selected;
         for (uint32_t i = 0; i < model.nodes.size(); ++i)

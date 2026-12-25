@@ -37,16 +37,19 @@ namespace gts::gltf
         }
     } // namespace
 
-    GltfHierarchyImportResult importHierarchiesAndSkins(const SourceDocument&                     data,
-                                                        GtsModelAsset&                            model,
-                                                        const std::vector<GtsNodeLocalTransform>& localTransforms,
-                                                        const std::vector<uint32_t>&              nodeSkins,
-                                                        const std::vector<bool>&                  active,
-                                                        std::vector<GtsModelDiagnostic>&          diagnostics)
+    GltfHierarchyImportResult importHierarchiesAndSkins(const SourceDocument&                data,
+                                                        GtsModelAsset&                       model,
+                                                        const std::vector<GtsAnimationNode>& animationNodes,
+                                                        const std::vector<uint32_t>&         nodeSkins,
+                                                        const std::vector<bool>&             active,
+                                                        std::vector<GtsModelDiagnostic>&     diagnostics)
     {
         const auto& sources  = readArray(data.root.find("skins"), "skins");
-        const bool  animated = !readArray(data.root.find("animations"), "animations").empty();
-        if (sources.empty() && !animated)
+        bool        needsPose = !readArray(data.root.find("animations"), "animations").empty();
+        for (size_t i = 0; i < animationNodes.size(); ++i)
+            if (active[i] && !animationNodes[i].defaultMorphWeights.empty())
+                needsPose = true;
+        if (sources.empty() && !needsPose)
             return {};
         // the caller has already checked all parent references and cycles
         std::vector<uint32_t> parents(model.nodes.size(), UINT32_MAX);
@@ -220,7 +223,7 @@ namespace gts::gltf
         // Keep ordinary children with their animated parents, including pivots without meshes.
         // Independent rigs can share fixed ancestors. A shared node cannot drive a rigid mesh twice.
         const size_t sceneGroup = skins.size();
-        if (animated)
+        if (needsPose)
         {
             std::vector<std::optional<size_t>> owners(model.nodes.size());
             std::vector<bool>                  shared(model.nodes.size());
@@ -258,10 +261,9 @@ namespace gts::gltf
             {
                 if (!required.contains(sourceNode))
                     continue;
-                GtsAnimationNode node;
+                GtsAnimationNode node      = animationNodes[sourceNode];
                 node.id                    = {paths[sourceNode]};
                 node.name                  = model.nodes[sourceNode].name;
-                node.defaultLocalTransform = localTransforms[sourceNode];
                 if (parents[sourceNode] != UINT32_MAX)
                     node.parentIndex = mapping.at(parents[sourceNode]);
                 mapping.emplace(sourceNode, static_cast<uint32_t>(hierarchy.nodes.size()));

@@ -20,6 +20,13 @@ enum class GtsModelPrimitiveTopology
     Triangles
 };
 
+struct GtsMorphTarget
+{
+    // Omitted streams contribute zero. Each present stream follows the base vertex order.
+    std::vector<glm::vec3> positionDeltas;
+    std::vector<glm::vec3> normalDeltas;
+};
+
 struct GtsModelPrimitive
 {
     // what topo does this primitive have? spoiler its gonna be triangles everytime
@@ -34,6 +41,7 @@ struct GtsModelPrimitive
 
     // index for the material this primitive uses
     std::optional<uint32_t> materialIndex;
+    std::vector<GtsMorphTarget> morphTargets;
 };
 
 struct GtsModelMesh

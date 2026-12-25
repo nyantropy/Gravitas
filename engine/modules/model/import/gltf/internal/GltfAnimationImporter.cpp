@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <limits>
 #include <map>
 #include <set>
 #include <string>
@@ -58,7 +57,7 @@ namespace gts::gltf
             clip.name            = readStringField(source, "name", location, "animation_" + std::to_string(i));
             const auto& channels = readArray(source.find("channels"), location + ".channels");
             if (channels.empty())
-                throwDecodeError("GLTF_ANIMATION_EMPTY", "Animation contains no supported transform tracks", location);
+                throwDecodeError("GLTF_ANIMATION_EMPTY", "Animation contains no tracks", location);
             std::vector<AnimationChannel>                     decodedChannels;
             std::set<size_t>                                  candidates;
             std::set<std::pair<uint32_t, GtsAnimationTarget>> targets;
@@ -79,10 +78,11 @@ namespace gts::gltf
                     property = GtsAnimationTarget::Rotation;
                 else if (path == "scale")
                     property = GtsAnimationTarget::Scale;
+                else if (path == "weights")
+                    property = GtsAnimationTarget::MorphWeights;
                 else
-                    throwDecodeError("GLTF_ANIMATION_TARGET_UNSUPPORTED",
-                                     "Unsupported animation path: " + path + "; only node TRS is represented",
-                                     channelLocation);
+                    throwDecodeError(
+                        "GLTF_ANIMATION_TARGET_UNSUPPORTED", "Unsupported animation path: " + path, channelLocation);
                 if (!target->find("node"))
                     throwDecodeError(
                         "GLTF_ANIMATION_TARGET_UNSUPPORTED",
@@ -208,7 +208,9 @@ namespace gts::gltf
                 const auto&       sampler = samplers[channel.sampler];
                 GtsAnimationTrack track;
                 track.nodeIndex = memberships[channel.node].at(definition);
-                if (!std::holds_alternative<GtsNodeTrs>(hierarchy.nodes[track.nodeIndex].defaultLocalTransform))
+                const auto& node  = hierarchy.nodes[track.nodeIndex];
+                const bool  morph = channel.target == GtsAnimationTarget::MorphWeights;
+                if (!morph && !std::holds_alternative<GtsNodeTrs>(node.defaultLocalTransform))
                     throwDecodeError("GLTF_ANIMATION_MATRIX_NODE",
                                      "Source node " + std::to_string(channel.node) +
                                          " has an exact matrix default; TRS animation cannot decompose it",
@@ -227,20 +229,19 @@ namespace gts::gltf
                     const bool  normalizedRotation = rotation && output.normalized &&
                                                      (output.componentType == 5120 || output.componentType == 5121 ||
                                                       output.componentType == 5122 || output.componentType == 5123);
-                    if (output.type != (rotation ? "VEC4" : "VEC3") ||
+                    const auto expectedType = morph ? "SCALAR" : rotation ? "VEC4" : "VEC3";
+                    if (output.type != expectedType ||
                         !((output.componentType == 5126 && !output.normalized) || normalizedRotation) ||
                         data.views[output.view].stride)
                         throwDecodeError("GLTF_ANIMATION_OUTPUT_TYPE",
-                                         "Animation output requires tightly packed VEC3 FLOAT, or VEC4 "
-                                         "FLOAT/normalized 8/16-bit rotation "
-                                         "data",
+                                         "Animation output requires tightly packed SCALAR FLOAT weights, VEC3 FLOAT "
+                                         "transforms or VEC4 FLOAT/normalized 8/16-bit rotations",
                                          location);
-                    const size_t factor = cubic ? 3 : 1;
-                    if (sampler.times.size() > std::numeric_limits<size_t>::max() / factor ||
-                        output.count != sampler.times.size() * factor)
+                    const size_t blocks = cubic ? 3 : 1;
+                    // Packed weight counts are checked with the target width by clip validation.
+                    if (!morph && (output.count % blocks || output.count / blocks != sampler.times.size()))
                         throwDecodeError("GLTF_ANIMATION_OUTPUT_COUNT",
-                                         "Output count must be key count times " + std::to_string(factor) +
-                                             (cubic ? " (incoming/value/outgoing CUBICSPLINE triples)" : ""),
+                                         "Output count must match the key count and interpolation",
                                          location);
                     const auto components = [&](size_t element)
                     {
@@ -259,7 +260,14 @@ namespace gts::gltf
                     {
                         return glm::quat(xyzw.w, xyzw.x, xyzw.y, xyzw.z);
                     };
-                    if (cubic && rotation)
+                    if (morph)
+                    {
+                        std::vector<float> weights(output.count);
+                        for (size_t k = 0; k < output.count; ++k)
+                            weights[k] = components(k).x;
+                        track.values = std::move(weights);
+                    }
+                    else if (cubic && rotation)
                     {
                         std::vector<GtsAnimationCubicRotationKey> keys;
                         for (size_t k = 0; k < sampler.times.size(); ++k)

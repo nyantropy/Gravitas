@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <set>
+#include <type_traits>
 #include <utility>
 
 #include "GtsAnimationClipAsset.h"
@@ -76,11 +77,14 @@ GtsAnimationClipValidationResult validateGtsAnimationClip(const GtsAnimationClip
         {
             result.diagnostics.push_back({code, message, location + "." + field});
         };
+        const bool morph = track.target == GtsAnimationTarget::MorphWeights;
         if (track.nodeIndex == GtsAnimationTrack::InvalidNodeIndex)
             error("ANIMATION_NODE_UNASSIGNED", "A track requires an explicit hierarchy node target.", "nodeIndex");
         else if (track.nodeIndex >= nodes.size())
             error("ANIMATION_NODE_OUT_OF_RANGE", "Track target is outside the compatibility contract.", "nodeIndex");
-        else if (!std::holds_alternative<GtsNodeTrs>(nodes[track.nodeIndex].defaultLocalTransform))
+        else if (morph && nodes[track.nodeIndex].defaultMorphWeights.empty())
+            error("ANIMATION_MORPH_TARGET_REQUIRED", "Weight tracks require a node with morph targets.", "nodeIndex");
+        else if (!morph && !std::holds_alternative<GtsNodeTrs>(nodes[track.nodeIndex].defaultLocalTransform))
             error("ANIMATION_NODE_NOT_TRS",
                   "TRS tracks require a TRS default transform; matrices are not decomposed.",
                   "nodeIndex");
@@ -91,6 +95,7 @@ GtsAnimationClipValidationResult validateGtsAnimationClip(const GtsAnimationClip
         case GtsAnimationTarget::Translation:
         case GtsAnimationTarget::Rotation:
         case GtsAnimationTarget::Scale:
+        case GtsAnimationTarget::MorphWeights:
             if (!targets.emplace(track.nodeIndex, track.target).second)
                 error("ANIMATION_TRACK_DUPLICATE", "A node/property pair may have only one track.", "target");
             break;
@@ -130,15 +135,18 @@ GtsAnimationClipValidationResult validateGtsAnimationClip(const GtsAnimationClip
             error("ANIMATION_VALUES_INVALID", "Track must contain typed key data.", "values");
             continue;
         }
+        const bool cubic = track.interpolation == GtsAnimationInterpolation::CubicSpline;
         if (validTarget && validInterpolation)
         {
-            const bool rotation = track.target == GtsAnimationTarget::Rotation;
-            const bool cubic    = track.interpolation == GtsAnimationInterpolation::CubicSpline;
-            const bool matches =
-                cubic ? (rotation ? std::holds_alternative<std::vector<GtsAnimationCubicRotationKey>>(track.values)
-                                  : std::holds_alternative<std::vector<GtsAnimationCubicVec3Key>>(track.values))
-                      : (rotation ? std::holds_alternative<std::vector<glm::quat>>(track.values)
-                                  : std::holds_alternative<std::vector<glm::vec3>>(track.values));
+            bool matches;
+            if (morph)
+                matches = std::holds_alternative<std::vector<float>>(track.values);
+            else if (track.target == GtsAnimationTarget::Rotation)
+                matches = cubic ? std::holds_alternative<std::vector<GtsAnimationCubicRotationKey>>(track.values)
+                                : std::holds_alternative<std::vector<glm::quat>>(track.values);
+            else
+                matches = cubic ? std::holds_alternative<std::vector<GtsAnimationCubicVec3Key>>(track.values)
+                                : std::holds_alternative<std::vector<glm::vec3>>(track.values);
             if (!matches)
                 error("ANIMATION_VALUES_TYPE",
                       "Key data must match the animated property and interpolation mode.",
@@ -147,10 +155,27 @@ GtsAnimationClipValidationResult validateGtsAnimationClip(const GtsAnimationClip
         std::visit(
             [&](const auto& values)
             {
-                if (values.size() != track.timesSeconds.size())
-                    error("ANIMATION_KEY_COUNT", "Each key time requires exactly one value or cubic triple.", "values");
-                for (size_t k = 0; k < values.size(); ++k)
-                    validateAnimationKey(values[k], location + ".values[" + std::to_string(k) + "]", result);
+                if constexpr (std::is_same_v<std::decay_t<decltype(values)>, std::vector<float>>)
+                {
+                    if (morph && track.nodeIndex < nodes.size())
+                    {
+                        const size_t width  = nodes[track.nodeIndex].defaultMorphWeights.size();
+                        const size_t stride = cubic ? 3 * width : width;
+                        if (stride && (values.size() % stride || values.size() / stride != track.timesSeconds.size()))
+                            error("ANIMATION_KEY_COUNT", "Morph key count or target width does not match.", "values");
+                    }
+                    if (!hasFiniteValues(values))
+                        error("ANIMATION_VALUE_NONFINITE", "Morph values and derivatives must be finite.", "values");
+                }
+                else
+                {
+                    if (values.size() != track.timesSeconds.size())
+                        error("ANIMATION_KEY_COUNT",
+                              "Each key time requires exactly one value or cubic triple.",
+                              "values");
+                    for (size_t k = 0; k < values.size(); ++k)
+                        validateAnimationKey(values[k], location + ".values[" + std::to_string(k) + "]", result);
+                }
             },
             track.values);
     }
@@ -180,7 +205,8 @@ GtsAnimationClipValidationResult validateGtsAnimationClip(const GtsAnimationClip
         if (index >= hierarchy.nodes.size())
             result.diagnostics.push_back(
                 {"ANIMATION_CONTEXT_NODE_OUT_OF_RANGE", "Track does not target a supplied hierarchy node.", location});
-        else if (!std::holds_alternative<GtsNodeTrs>(hierarchy.nodes[index].defaultLocalTransform))
+        else if (clip.tracks[i].target != GtsAnimationTarget::MorphWeights &&
+                 !std::holds_alternative<GtsNodeTrs>(hierarchy.nodes[index].defaultLocalTransform))
             result.diagnostics.push_back({"ANIMATION_CONTEXT_NODE_NOT_TRS",
                                           "Supplied target node must have a TRS default transform.",
                                           location});

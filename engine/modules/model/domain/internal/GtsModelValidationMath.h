@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cmath>
+#include <span>
 #include "GlmConfig.h"
 #include <gtc/quaternion.hpp>
 
@@ -16,6 +17,7 @@ namespace gts::model::validation_detail
         return true;
     }
 
+    bool hasFiniteValues(std::span<const float> values);
     bool hasFiniteElements(const glm::mat4& matrix);
     bool hasAffineBottomRow(const glm::mat4& matrix);
     bool hasUnitQuaternionMagnitude(const glm::quat& rotation);

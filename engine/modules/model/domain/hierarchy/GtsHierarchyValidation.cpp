@@ -1,6 +1,5 @@
 #include "GtsHierarchyValidation.h"
 
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -84,6 +83,9 @@ namespace
                 error("SKELETON_TRANSFORM_INVALID",
                       "Local transform must contain TRS or a matrix.",
                       "defaultLocalTransform");
+
+            if (!hasFiniteValues(node.defaultMorphWeights))
+                error("MORPH_WEIGHT_NONFINITE", "Default morph weights must be finite.", "defaultMorphWeights");
         }
         return result;
     }

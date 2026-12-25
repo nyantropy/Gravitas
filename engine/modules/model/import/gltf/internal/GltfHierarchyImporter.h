@@ -5,10 +5,9 @@
 #include <vector>
 
 #include "GtsModelDiagnostic.h"
-#include "GtsNodeTransform.h"
+#include "GtsAnimationHierarchy.h"
 
 struct GtsModelAsset;
-struct GtsAnimationHierarchy;
 
 namespace gts::gltf
 {
@@ -24,10 +23,10 @@ namespace gts::gltf
 
     // source-node indices remain intact here; caller remaps correspondence
     // together with model nodes after selected-scene pruning
-    GltfHierarchyImportResult importHierarchiesAndSkins(const SourceDocument&                     data,
-                                                        GtsModelAsset&                            model,
-                                                        const std::vector<GtsNodeLocalTransform>& localTransforms,
-                                                        const std::vector<uint32_t>&              nodeSkins,
-                                                        const std::vector<bool>&                  active,
-                                                        std::vector<GtsModelDiagnostic>&          diagnostics);
+    GltfHierarchyImportResult importHierarchiesAndSkins(const SourceDocument&                data,
+                                                        GtsModelAsset&                       model,
+                                                        const std::vector<GtsAnimationNode>& animationNodes,
+                                                        const std::vector<uint32_t>&         nodeSkins,
+                                                        const std::vector<bool>&             active,
+                                                        std::vector<GtsModelDiagnostic>&     diagnostics);
 } // namespace gts::gltf

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -14,6 +15,7 @@ struct GtsHierarchyCompatibilityNode
     GtsAnimationNodeId      id;
     std::optional<uint32_t> parentIndex;
     GtsNodeLocalTransform   defaultLocalTransform;
+    std::vector<float>      defaultMorphWeights;
 };
 
 // self-contained structural requirement - records have no asset identity, names,
@@ -30,7 +32,8 @@ class GtsHierarchyCompatibility
     const std::vector<GtsHierarchyCompatibilityNode>& nodes() const;
 
     private:
-    std::vector<GtsHierarchyCompatibilityNode> nodeContracts;
+    // Sampled poses retain the clip's immutable contract without copying every node and weight per frame.
+    std::shared_ptr<const std::vector<GtsHierarchyCompatibilityNode>> nodeContracts;
 };
 
 class GtsHierarchyCompatibilityResult

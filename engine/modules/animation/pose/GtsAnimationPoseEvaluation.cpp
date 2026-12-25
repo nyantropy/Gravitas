@@ -10,6 +10,7 @@
 #include "GtsModelValidationMath.h"
 
 #include <gtc/matrix_transform.hpp>
+#include <ext/vec1.hpp>
 #include <gtx/spline.hpp>
 
 #include "GtsAnimationTrack.h"
@@ -83,8 +84,17 @@ namespace
         // Both entry points validate the skeleton before constructing its pose.
         pose.hierarchyCompatibility = compatibility;
         pose.localTransforms.reserve(hierarchy.nodes.size());
-        for (const auto& node : hierarchy.nodes)
+        for (size_t i = 0; i < hierarchy.nodes.size(); ++i)
+        {
+            const auto& node = hierarchy.nodes[i];
             pose.localTransforms.push_back(node.defaultLocalTransform);
+            if (!node.defaultMorphWeights.empty())
+            {
+                if (pose.morphWeights.empty())
+                    pose.morphWeights.resize(hierarchy.nodes.size());
+                pose.morphWeights[i] = node.defaultMorphWeights;
+            }
+        }
         return pose;
     }
 
@@ -153,66 +163,90 @@ GtsAnimationPoseEvaluationResult GtsAnimationPoseEvaluationResult::sample(const 
         // internal: caller has validated the complete clip and time domain
         // null means interpolation cannot produce a finite value/valid rotation
         // Clip and time validation above fulfills this precondition.
-        std::optional<SampledValue> sampled;
-        if (next == times.end())
-            sampled = storedKeyValue(track, times.size() - 1);
-        else if (next == times.begin() || *next == timeSeconds)
-            sampled = storedKeyValue(track, static_cast<size_t>(next - times.begin()));
-        else
+        size_t right = next == times.end() ? times.size() - 1 : static_cast<size_t>(next - times.begin());
+        size_t left  = right;
+        if (right > 0 && times[right] > timeSeconds)
         {
-            const size_t right = static_cast<size_t>(next - times.begin());
-            const size_t left  = right - 1;
+            --left;
             if (track.interpolation == GtsAnimationInterpolation::Step)
-                sampled = storedKeyValue(track, left);
+                right = left;
+        }
+        // double intermediates avoid overflow in dt and in finite authored derivatives
+        const double dt = static_cast<double>(times[right]) - times[left];
+        const double u  = left == right ? 0.0 : (static_cast<double>(timeSeconds) - times[left]) / dt;
+
+        if (track.target == GtsAnimationTarget::MorphWeights)
+        {
+            auto&        weights = pose.morphWeights[track.nodeIndex];
+            const auto&  values  = std::get<std::vector<float>>(track.values);
+            const bool   cubic   = track.interpolation == GtsAnimationInterpolation::CubicSpline;
+            const size_t width   = weights.size();
+            const size_t stride  = cubic ? 3 * width : width;
+            const size_t a       = left * stride + (cubic ? width : 0);
+            const size_t b       = right * stride + (cubic ? width : 0);
+            for (size_t j = 0; j < width; ++j)
+            {
+                double value = values[a + j];
+                if (left != right && cubic)
+                    value = interpolateHermite(glm::dvec1(value),
+                                               glm::dvec1(values[a + width + j]),
+                                               glm::dvec1(values[b + j]),
+                                               glm::dvec1(values[b - width + j]),
+                                               u,
+                                               dt)
+                                .x;
+                else if (left != right)
+                    value = std::lerp(value, static_cast<double>(values[b + j]), u);
+                if (!std::isfinite(value) || std::abs(value) > std::numeric_limits<float>::max())
+                    return {std::nullopt,
+                            {{"POSE_SAMPLE_INVALID",
+                              "Morph interpolation exceeded finite storage.",
+                              "tracks[" + std::to_string(i) + "]"}}};
+                weights[j] = static_cast<float>(value);
+            }
+            continue;
+        }
+
+        std::optional<SampledValue> sampled;
+        if (left == right)
+            sampled = storedKeyValue(track, left);
+        else if (track.interpolation == GtsAnimationInterpolation::Linear)
+        {
+            if (track.target == GtsAnimationTarget::Rotation)
+            {
+                const auto& values = std::get<std::vector<glm::quat>>(track.values);
+                const auto  a      = glm::normalize(glm::dquat(values[left]));
+                const auto  b      = glm::normalize(glm::dquat(values[right]));
+                // GLM slerp adjusts a temporary endpoint sign for the shortest arc
+                const auto rotation = glm::slerp(a, b, u);
+                sampled             = normalizedRotationSample({rotation.x, rotation.y, rotation.z, rotation.w});
+            }
             else
             {
-                // double intermediates avoid overflow in dt and in finite authored derivatives
-                const double dt = static_cast<double>(times[right]) - times[left];
-                const double u  = (static_cast<double>(timeSeconds) - times[left]) / dt;
-                if (track.interpolation == GtsAnimationInterpolation::Linear)
-                {
-                    if (track.target == GtsAnimationTarget::Rotation)
-                    {
-                        const auto& values = std::get<std::vector<glm::quat>>(track.values);
-                        const auto  a      = glm::normalize(glm::dquat(values[left]));
-                        const auto  b      = glm::normalize(glm::dquat(values[right]));
-                        // GLM slerp adjusts a temporary endpoint sign for the shortest arc
-                        const auto rotation = glm::slerp(a, b, u);
-                        sampled = normalizedRotationSample({rotation.x, rotation.y, rotation.z, rotation.w});
-                    }
-                    else
-                    {
-                        const auto& values = std::get<std::vector<glm::vec3>>(track.values);
-                        sampled =
-                            finiteVectorSample((1 - u) * glm::dvec3(values[left]) + u * glm::dvec3(values[right]));
-                    }
-                }
-                else if (track.target == GtsAnimationTarget::Rotation)
-                {
-                    const auto& values = std::get<std::vector<GtsAnimationCubicRotationKey>>(track.values);
-                    const auto& a      = values[left];
-                    const auto& b      = values[right];
-                    // cubic signs and derivatives remain authored; only the result is normalized
-                    sampled = normalizedRotationSample(interpolateHermite(quaternionXyzwComponents(a.value),
-                                                                          glm::dvec4(a.outTangent),
-                                                                          quaternionXyzwComponents(b.value),
-                                                                          glm::dvec4(b.inTangent),
-                                                                          u,
-                                                                          dt));
-                }
-                else
-                {
-                    const auto& values = std::get<std::vector<GtsAnimationCubicVec3Key>>(track.values);
-                    const auto& a      = values[left];
-                    const auto& b      = values[right];
-                    sampled            = finiteVectorSample(interpolateHermite(glm::dvec3(a.value),
-                                                                               glm::dvec3(a.outTangent),
-                                                                               glm::dvec3(b.value),
-                                                                               glm::dvec3(b.inTangent),
-                                                                               u,
-                                                                               dt));
-                }
+                const auto& values = std::get<std::vector<glm::vec3>>(track.values);
+                sampled = finiteVectorSample((1 - u) * glm::dvec3(values[left]) + u * glm::dvec3(values[right]));
             }
+        }
+        else if (track.target == GtsAnimationTarget::Rotation)
+        {
+            const auto& values = std::get<std::vector<GtsAnimationCubicRotationKey>>(track.values);
+            const auto& a      = values[left];
+            const auto& b      = values[right];
+            // cubic signs and derivatives remain authored; only the result is normalized
+            sampled = normalizedRotationSample(interpolateHermite(quaternionXyzwComponents(a.value),
+                                                                  glm::dvec4(a.outTangent),
+                                                                  quaternionXyzwComponents(b.value),
+                                                                  glm::dvec4(b.inTangent),
+                                                                  u,
+                                                                  dt));
+        }
+        else
+        {
+            const auto& values = std::get<std::vector<GtsAnimationCubicVec3Key>>(track.values);
+            const auto& a      = values[left];
+            const auto& b      = values[right];
+            sampled            = finiteVectorSample(interpolateHermite(
+                glm::dvec3(a.value), glm::dvec3(a.outTangent), glm::dvec3(b.value), glm::dvec3(b.inTangent), u, dt));
         }
         if (!sampled)
             return {std::nullopt,
@@ -220,18 +254,12 @@ GtsAnimationPoseEvaluationResult GtsAnimationPoseEvaluationResult::sample(const 
                       "Interpolation produced a nonfinite value or zero-length rotation.",
                       "tracks[" + std::to_string(i) + "]"}}};
         auto& local = std::get<GtsNodeTrs>(pose.localTransforms[track.nodeIndex]);
-        switch (track.target)
-        {
-        case GtsAnimationTarget::Translation:
-            local.translation = std::get<glm::vec3>(*sampled);
-            break;
-        case GtsAnimationTarget::Rotation:
+        if (track.target == GtsAnimationTarget::Rotation)
             local.rotation = std::get<glm::quat>(*sampled);
-            break;
-        case GtsAnimationTarget::Scale:
+        else if (track.target == GtsAnimationTarget::Translation)
+            local.translation = std::get<glm::vec3>(*sampled);
+        else
             local.scale = std::get<glm::vec3>(*sampled);
-            break;
-        }
     }
     if (const auto error = composePoseHierarchy(hierarchy, pose))
         return {std::nullopt, {*error}};

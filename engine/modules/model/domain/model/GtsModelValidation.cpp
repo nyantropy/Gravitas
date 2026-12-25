@@ -334,6 +334,33 @@ namespace
                 attribute.values);
         }
 
+        const auto validateDeltas = [&](const std::vector<glm::vec3>& deltas, const std::string& field)
+        {
+            if (deltas.empty())
+                return;
+            if (deltas.size() != vertexCount)
+                addError(result, "MODEL_MORPH_VERTEX_COUNT", "Morph deltas must match Position[0].", field);
+            for (const auto& delta : deltas)
+            {
+                if (!hasFiniteComponents(delta))
+                {
+                    addError(result, "MODEL_MORPH_NONFINITE", "Morph deltas must be finite.", field);
+                    break;
+                }
+            }
+        };
+        for (size_t i = 0; i < primitive.morphTargets.size(); ++i)
+        {
+            const auto& target = primitive.morphTargets[i];
+            const auto  field  = location + ".morphTargets[" + std::to_string(i) + "]";
+            if (target.positionDeltas.empty() && target.normalDeltas.empty())
+                addError(result, "MODEL_MORPH_EMPTY", "A morph target requires position or normal deltas.", field);
+            if (!target.normalDeltas.empty() && !keys.contains({GtsVertexSemantic::Normal, 0}))
+                addError(result, "MODEL_MORPH_NORMAL_REQUIRED", "Normal deltas require Normal[0].", field);
+            validateDeltas(target.positionDeltas, field + ".positionDeltas");
+            validateDeltas(target.normalDeltas, field + ".normalDeltas");
+        }
+
         for (uint32_t index : primitive.indices)
         {
             if (index >= vertexCount)
@@ -428,6 +455,11 @@ GtsModelValidationResult validateGtsModelAsset(const GtsModelAsset& asset)
             const std::string        location =
                 "meshes[" + std::to_string(meshIndex) + "].primitives[" + std::to_string(primitiveIndex) + "]";
             validatePrimitive(primitive, location, result);
+            if (primitive.morphTargets.size() != mesh.primitives.front().morphTargets.size())
+                addError(result,
+                         "MODEL_MORPH_TARGET_COUNT",
+                         "All primitives in a mesh must share the same morph target count.",
+                         location + ".morphTargets");
             if (primitive.materialIndex && *primitive.materialIndex >= asset.materials.size())
             {
                 addError(result,
@@ -463,6 +495,14 @@ GtsModelValidationResult validateGtsModelAsset(const GtsModelAsset& asset)
 
     // internal phase of validateGtsModelAsset; generic primitive validation runs first
     std::vector<bool> validUses(asset.hierarchyUses.size(), false);
+    std::vector<bool> mappedMorphs(asset.nodes.size(), false);
+    const auto        morphCount = [&](const GtsModelNode& node) -> size_t
+    {
+        if (!node.meshIndex || *node.meshIndex >= asset.meshes.size())
+            return 0;
+        const auto& primitives = asset.meshes[*node.meshIndex].primitives;
+        return primitives.empty() ? 0 : primitives.front().morphTargets.size();
+    };
     for (size_t i = 0; i < asset.hierarchyUses.size(); ++i)
     {
         const auto& use      = asset.hierarchyUses[i];
@@ -475,10 +515,19 @@ GtsModelValidationResult validateGtsModelAsset(const GtsModelAsset& asset)
         const auto validation = validateGtsAnimationHierarchy(*use.hierarchy);
         validUses[i]          = validation.isValid();
         appendErrors(validation, location, result);
-        if (use.modelNodeIndices.empty())
-            continue;
-
         const auto mappingLocation = "hierarchyUses[" + std::to_string(i) + "].modelNodeIndices";
+        if (use.modelNodeIndices.empty())
+        {
+            if (std::ranges::any_of(use.hierarchy->nodes,
+                                    [](const auto& node)
+                                    {
+                                        return !node.defaultMorphWeights.empty();
+                                    }))
+                addError(
+                    result, "MODEL_MORPH_UNMAPPED", "Morph weights require a model node mapping.", mappingLocation);
+            continue;
+        }
+
         if (use.modelNodeIndices.size() != use.hierarchy->nodes.size())
             addError(result,
                      "MODEL_SKELETON_NODE_COUNT",
@@ -496,9 +545,24 @@ GtsModelValidationResult validateGtsModelAsset(const GtsModelAsset& asset)
                          "MODEL_SKELETON_NODE_DUPLICATE",
                          "Evaluation nodes must map to distinct model nodes within a use.",
                          entry);
-            if (j >= use.hierarchy->nodes.size() || !use.hierarchy->nodes[j].parentIndex)
+            if (j >= use.hierarchy->nodes.size() || index >= asset.nodes.size())
                 continue;
-            const auto parent = *use.hierarchy->nodes[j].parentIndex;
+            const auto& evaluationNode = use.hierarchy->nodes[j];
+            const auto  count          = morphCount(asset.nodes[index]);
+            if (evaluationNode.defaultMorphWeights.size() != count)
+                addError(result, "MODEL_MORPH_WEIGHT_COUNT", "Morph weights must match the mapped mesh.", entry);
+            if (count != 0)
+            {
+                if (mappedMorphs[index])
+                    addError(result, "MODEL_MORPH_AMBIGUOUS", "A morph mesh node must have one pose owner.", entry);
+                mappedMorphs[index] = true;
+                const auto skin     = asset.nodes[index].skinBindingIndex;
+                if (skin && *skin < asset.skinBindings.size() && asset.skinBindings[*skin].hierarchyUseIndex != i)
+                    addError(result, "MODEL_MORPH_SKIN_MISMATCH", "Morphs and skin must use the same pose.", entry);
+            }
+            if (!evaluationNode.parentIndex)
+                continue;
+            const auto parent = *evaluationNode.parentIndex;
             if (parent >= use.modelNodeIndices.size() || use.modelNodeIndices[parent] >= asset.nodes.size())
                 continue;
             const auto& children = asset.nodes[use.modelNodeIndices[parent]].children;
@@ -570,6 +634,8 @@ GtsModelValidationResult validateGtsModelAsset(const GtsModelAsset& asset)
         {
             addError(result, "MODEL_MESH_OUT_OF_RANGE", "Mesh index does not reference a model mesh.", location);
         }
+        if (morphCount(node) && !mappedMorphs[nodeIndex])
+            addError(result, "MODEL_MORPH_UNMAPPED", "A morph mesh node requires a mapped pose node.", location);
         if (!hasFiniteElements(node.localTransform))
         {
             addError(result, "MODEL_TRANSFORM_NONFINITE", "Local transform contains a nonfinite value.", location);

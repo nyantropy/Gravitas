@@ -13,4 +13,6 @@ struct GtsAnimationPose
     std::vector<GtsNodeLocalTransform> localTransforms;
     // node-local coordinates -> skeleton reference space; no world placement or inverse binds
     std::vector<glm::mat4> modelTransforms;
+    // Indexed by pose node. Empty for hierarchies without morph targets.
+    std::vector<std::vector<float>> morphWeights;
 };

@@ -2,6 +2,14 @@
 
 namespace gts::model::validation_detail
 {
+    bool hasFiniteValues(std::span<const float> values)
+    {
+        for (const float value : values)
+            if (!std::isfinite(value))
+                return false;
+        return true;
+    }
+
     bool hasFiniteElements(const glm::mat4& matrix)
     {
         for (glm::length_t column = 0; column < 4; ++column)

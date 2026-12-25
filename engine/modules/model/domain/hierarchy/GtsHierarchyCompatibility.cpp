@@ -1,6 +1,7 @@
 #include "GtsHierarchyCompatibility.h"
 
 #include <cstddef>
+#include <memory>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -35,7 +36,7 @@ bool areGtsHierarchyCompatibilitiesEqual(const GtsHierarchyCompatibility& left, 
     {
         const auto& a = left.nodes()[i];
         const auto& b = right.nodes()[i];
-        if (a.id != b.id || a.parentIndex != b.parentIndex ||
+        if (a.id != b.id || a.parentIndex != b.parentIndex || a.defaultMorphWeights != b.defaultMorphWeights ||
             a.defaultLocalTransform.index() != b.defaultLocalTransform.index())
             return false;
         if (const auto* trs = std::get_if<GtsNodeTrs>(&a.defaultLocalTransform))
@@ -68,7 +69,7 @@ GtsHierarchyCompatibilityResult makeGtsHierarchyCompatibility(const GtsAnimation
     std::vector<GtsHierarchyCompatibilityNode> nodes;
     nodes.reserve(hierarchy.nodes.size());
     for (const auto& node : hierarchy.nodes)
-        nodes.push_back({node.id, node.parentIndex, node.defaultLocalTransform});
+        nodes.push_back({node.id, node.parentIndex, node.defaultLocalTransform, node.defaultMorphWeights});
     result.value.emplace(std::move(nodes));
     return result;
 }
@@ -81,7 +82,8 @@ bool isGtsHierarchyCompatible(const GtsAnimationHierarchy& hierarchy, const GtsH
 
 const std::vector<GtsHierarchyCompatibilityNode>& GtsHierarchyCompatibility::nodes() const
 {
-    return nodeContracts;
+    static const std::vector<GtsHierarchyCompatibilityNode> empty;
+    return nodeContracts ? *nodeContracts : empty;
 }
 
 bool GtsHierarchyCompatibilityResult::succeeded() const
@@ -100,6 +102,6 @@ const std::vector<GtsHierarchyValidationError>& GtsHierarchyCompatibilityResult:
 }
 
 GtsHierarchyCompatibility::GtsHierarchyCompatibility(std::vector<GtsHierarchyCompatibilityNode> nodes)
-    : nodeContracts(std::move(nodes))
+    : nodeContracts(std::make_shared<const std::vector<GtsHierarchyCompatibilityNode>>(std::move(nodes)))
 {
 }

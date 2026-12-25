@@ -72,6 +72,8 @@ GtsSkinnedMeshPreparationResult prepareGtsSkinnedMesh(const GtsModelMesh& mesh, 
             diagnostic.location.replace(0, std::string("primitive").size(), location);
             diagnostics.push_back(std::move(diagnostic));
         }
+        if (!primitive.morphTargets.empty())
+            error("SKINNED_MORPH_UNSUPPORTED", "Skinned mesh preparation cannot discard morph targets.", location);
         if (primitive.topology != GtsModelPrimitiveTopology::Triangles)
             error("SKINNED_TOPOLOGY_UNSUPPORTED", "Skinned preparation requires triangle lists.", location);
         size_t vertexCount = 0;

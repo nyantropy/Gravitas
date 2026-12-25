@@ -13,6 +13,8 @@ struct GtsAnimationNode
     std::string             name;
     std::optional<uint32_t> parentIndex;
     GtsNodeLocalTransform   defaultLocalTransform;
+    // Effective node weights after resolving mesh defaults and any node override.
+    std::vector<float> defaultMorphWeights;
 };
 
 // reusable asset definition

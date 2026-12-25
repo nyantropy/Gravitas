@@ -13,6 +13,7 @@
 using gts::model::validation_detail::hasAffineBottomRow;
 using gts::model::validation_detail::hasFiniteComponents;
 using gts::model::validation_detail::hasFiniteElements;
+using gts::model::validation_detail::hasFiniteValues;
 using gts::model::validation_detail::hasUnitQuaternionMagnitude;
 
 namespace
@@ -52,6 +53,22 @@ GtsAnimationPoseValidationResult validateGtsAnimationPose(const GtsAnimationPose
     if (pose.modelTransforms.size() != hierarchy.nodes.size())
         result.diagnostics.push_back(
             {"POSE_MODEL_COUNT", "Model transform count must equal hierarchy node count.", "pose.modelTransforms"});
+
+    if (!pose.morphWeights.empty() && pose.morphWeights.size() != hierarchy.nodes.size())
+        result.diagnostics.push_back(
+            {"POSE_MORPH_NODE_COUNT", "Morph weights must follow hierarchy node order.", "pose.morphWeights"});
+    for (size_t i = 0; i < hierarchy.nodes.size(); ++i)
+    {
+        const auto count = i < pose.morphWeights.size() ? pose.morphWeights[i].size() : 0;
+        if (count != hierarchy.nodes[i].defaultMorphWeights.size())
+            result.diagnostics.push_back({"POSE_MORPH_WEIGHT_COUNT",
+                                          "Morph weights must match the node's target count.",
+                                          "pose.morphWeights[" + std::to_string(i) + "]"});
+        if (count && !hasFiniteValues(pose.morphWeights[i]))
+            result.diagnostics.push_back({"POSE_MORPH_NONFINITE",
+                                          "Morph weights must be finite.",
+                                          "pose.morphWeights[" + std::to_string(i) + "]"});
+    }
 
     for (size_t i = 0; i < pose.localTransforms.size(); ++i)
     {

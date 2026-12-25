@@ -1310,6 +1310,15 @@ signs remain authored; only the interpolated result is normalized. Interpolation
 uses double intermediates and reports nonfinite/invalid results without a partial
 pose. Sampling types and helpers are private to the capability.
 
+`GtsAnimationTarget::MorphWeights` uses a packed `std::vector<float>` in
+`GtsAnimationTrack::values`. Each key stores one weight per target in mesh
+order. Cubic keys store three consecutive blocks in that order, first the
+incoming derivatives, then the values and finally the outgoing derivatives.
+Weights are finite and signed. Sampling preserves values outside [0, 1].
+`GtsAnimationPose::morphWeights` is empty for hierarchies without morphs.
+Otherwise it has one entry per pose node. Each entry starts with the node's
+`defaultMorphWeights` and keeps them when the clip has no weight track there.
+
 `advanceGtsAnimationPlayback` requires a selected clip and finite, nonnegative
 time, speed and delta. Zero-duration clips evaluate at zero. Loops wrap and
 one-shots clamp to the endpoint for the selected direction. Pose, time and
@@ -1363,12 +1372,21 @@ results report validity through an empty diagnostic list.
 `GtsModelAsset::hierarchyUses` lists `GtsModelHierarchyUse` occurrences. Each retains
 a shared immutable `GtsAnimationHierarchy`. A populated `modelNodeIndices` maps each
 pose index to its model node. Each `GtsAnimationTrack::nodeIndex` selects a pose
-node. Only TRS nodes can receive channels. Fixed matrices retain their exact form.
+node. Transform channels require TRS defaults. Morph weights can also animate
+on nodes with fixed matrices, which retain their exact form.
 
-Hierarchy compatibility owns a structural snapshot of ordered node IDs, parents
-and exact stored transforms. Names are ignored; quaternion signs and TRS/matrix
-alternatives remain significant. `nodes()` and a compatibility result's accessors
-return borrowed const views. Invalid compatibility descriptors never match.
+`GtsModelPrimitive::morphTargets` stores ordered `GtsMorphTarget` records.
+Each supplies `positionDeltas`, `normalDeltas` or both. Present streams contain
+one finite vector per base vertex. Omitted streams contribute zero. Normal
+deltas require base normals. All primitives in a mesh share a target count.
+Each model node with morph targets maps to one pose node with the same number
+of default weights. A skinned mesh uses the same pose for weights and joints.
+
+Hierarchy compatibility retains an immutable snapshot of ordered node IDs,
+parents, exact stored transforms and default morph weights. Names are ignored.
+Quaternion signs and TRS/matrix alternatives remain significant. `nodes()` and
+a compatibility result's accessors return borrowed const views. Invalid
+compatibility descriptors never match.
 Model skin associations select a hierarchy use explicitly. Finite-value,
 affine-matrix and unit-quaternion checks are shared private implementation details.
 
@@ -1383,8 +1401,11 @@ Static/skinned preparation consumes validated triangle lists. Both retain author
 normals while generating missing geometry attributes. Skinned preparation requires
 a binding and reduces more than four positive influences to the strongest four,
 preserving numeric-set/component order for ties before renormalizing. Preparation
-results report reductions and ignored streams through diagnostics. Parser records,
-TinyOBJ adapters and primitive preparation helpers are private to the engine.
+results report reductions and ignored streams through diagnostics. Geometry
+preparation currently rejects morph targets with `STATIC_MORPH_UNSUPPORTED`
+or `SKINNED_MORPH_UNSUPPORTED`. Morphs support CPU playback and cooking only.
+Parser records, TinyOBJ adapters and primitive preparation helpers are private
+to the engine.
 
 Rendering owns model frame extraction. Its compiled extraction operations validate
 instance/material lifetimes and publish an entire instance or diagnostics, without
@@ -2054,8 +2075,15 @@ translation, rotation and scale on nodes, including meshless parents. Export
 related channels as one named clip. Request the GLB with `requestGtsModel`. The
 importer keeps parent order and maps animation nodes to the selected model scene.
 Ordinary props require no skin. Independent rigs remain separate. Targets outside
-the selected scene, ambiguous shared targets, tracks spanning independent rigs
-and morph weights are unsupported. Keep the editable `.blend` and stable clip names.
+the selected scene, ambiguous shared targets and tracks spanning independent
+rigs are unsupported. Keep the editable `.blend` and stable clip names.
+
+Export shape keys as dense `VEC3 FLOAT` deltas for `POSITION` and/or `NORMAL`.
+Sparse accessors and other target attributes are unsupported. The importer
+resolves each node's weights from its override, the mesh defaults or zero
+when both are absent. A mesh with morph targets gets a pose even without
+animation clips. A glTF `weights` channel uses tightly packed `SCALAR FLOAT`
+output with the key layout described under [Models, instances and animation](#models-instances-and-animation).
 
 [GtsJsonParser](engine/core/json/GtsJsonParser.h) reads and writes owned
 [GtsJsonValue](engine/core/json/GtsJsonValue.h) trees. Use `parse(source, output,
@@ -2251,10 +2279,11 @@ Models follow **source → canonical import → optional cooking → model
 resource → world realization → per-entity instance → extraction**. Right-handed,
 Y-up, -Z-forward coordinates and authoritative entity placement are the common
 convention. Static cooked-v1 products are `.gmesh`, `.gmodel`, `.gmat` and `.gtex`.
-Animated and skin-bound bundles use a self-contained v2 `.gmodel`. It stores
-typed mesh streams, material and image data, nodes, hierarchy mappings, joint
-bindings and clip tracks. External images are embedded when cooking. Runtime
-loading rebuilds compatibility contracts and validates the canonical bundle
+Bundles with animation, morph targets or skin bindings use a self-contained
+v2 `.gmodel`. It stores typed mesh streams, morph deltas, resolved node weights,
+material and image data, nodes, hierarchy mappings, joint bindings and clip
+tracks. Cooking embeds external images. Runtime loading rebuilds
+compatibility contracts and validates the canonical bundle
 before publication. The static vertex-color and texture override options do
 not apply to animated packages.
 
@@ -2278,8 +2307,9 @@ roughness channels packed together must use the same sampler.
 Static v1 cooking reuses a `.gtex` for matching image, role and sampler.
 Different samplers produce separate texture files using the existing
 `defaultSampler` field. Animated v2 bundles store the sampler on each
-binding and share the embedded image. Bundles without the sampler flag
-use the defaults. Recook older assets to pick up authored sampling.
+binding and share the embedded image. The loader requires the current v2
+layout with both sampler and morph fields. Recook older animated assets
+from their source models before loading them.
 
 `GtsModelCooker` selects an encoding from the validated bundle,
 then prepares and encodes the complete package before publication. A static mesh
