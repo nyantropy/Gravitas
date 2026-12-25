@@ -223,7 +223,7 @@ namespace gts::tools
         const auto previousUse = clips[selectedClip].use;
         if (previousUse != choice->use)
             requirePlayback(animatedModel->stop(previousUse));
-        requirePlayback(animatedModel->play(choice->use, choice->reference, {.looping = false, .restart = true}));
+        requirePlayback(animatedModel->play(choice->use, choice->reference, {.restart = true}));
         selectedClip = static_cast<std::size_t>(choice - clips.begin());
         playing      = false;
     }
@@ -245,12 +245,10 @@ namespace gts::tools
         {
             // Changing direction starts a new traversal. Preserve an interior pose.
             const double time = state.timeSeconds;
-            requirePlayback(animatedModel->play(clip.use, clip.reference, {.looping = false, .reverse = reverse}));
+            requirePlayback(animatedModel->play(clip.use, clip.reference, {.reverse = reverse}));
             if (time > 0 && time < clip.reference.durationSeconds())
                 requirePlayback(animatedModel->seek(clip.use, time));
         }
-        else if (state.completed)
-            requirePlayback(animatedModel->seek(clip.use, reverse ? clip.reference.durationSeconds() : 0));
         playing = true;
     }
 
@@ -322,10 +320,7 @@ namespace gts::tools
         previewTime.frame             = ++frame;
 
         if (playing)
-        {
             requirePlayback(animatedModel->updateAnimations(previewTime.deltaTime));
-            playing = !animatedModel->animationOccurrences()[clips[selectedClip].use].playback().completed;
-        }
 
         EcsControllerContext previewCtx{.world = world, .frameData = {}};
         auto&                rendering = gts::rendering::controllerContext(previewCtx);

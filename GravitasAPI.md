@@ -2637,8 +2637,8 @@ zero duration shows its pose and time without a slider or playback buttons.
 The six buttons below **Time** are **Jump to start**, **Previous sample**,
 **Play backwards**, **Play forwards**, **Next sample** and **Jump to end**.
 Jumps and sample steps pause on the chosen pose. The two play buttons let
-you change direction from the current pose. The active button becomes
-**Pause**. Playback holds at the destination until you press play again.
+you change direction from the current pose. Playback loops in either
+direction until paused. The active button becomes **Pause**.
 Playing backwards from zero starts at the end, and playing forwards from
 the end starts at zero. Hover or focus a button for its tooltip. Use
 **Left/Right** to move between buttons and **Enter** to activate one.
