@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <optional>
+#include <vector>
 class ECSWorld;
 struct EcsControllerContext;
 
@@ -17,5 +18,7 @@ GtsModelRequestResult    requestGtsModel(const EcsControllerContext& context, co
 GtsModelRequestResult    requestGtsModel(const EcsControllerContext& context, const std::filesystem::path& path);
 GtsModelInstanceRuntime& modelInstances(ECSWorld& world, const EcsControllerContext& context);
 std::size_t              gtsModelHierarchyUseCount(const GtsModelHandle& model);
+
+std::vector<GtsModelClipInfo> listGtsModelClips(const GtsModelHandle& model);
 GtsModelClipLookupResult
 findGtsModelClip(const GtsModelHandle& model, std::string_view name, std::optional<uint32_t> hierarchyUse = {});

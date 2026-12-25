@@ -1250,8 +1250,18 @@ resource. `GtsModelClipReference::durationSeconds()` returns the authored durati
 at normal speed. Applications choose semantic names and query `gtsModelHierarchyUseCount(handle)`.
 An ordinary animated prop has one hierarchy use at index zero.
 
-`play(use, clip, options = {})`, `stop(use)` and `updateAnimations(deltaSeconds)`
-return status and diagnostics. `GtsPlaybackOptions` defaults to speed 1, looping,
+`listGtsModelClips(handle)` returns one `GtsModelClipInfo` per playable clip
+in resource order. Each entry owns its authored `name` and the indices of
+its `compatibleUses` in ascending order. Pass any one of these indices and
+the entry's `reference` to `play`. Keep the model alive while using references.
+Use `reference.index()` to distinguish empty or duplicate names within the
+model and `reference.durationSeconds()` for the timeline. An empty handle or
+a model without compatible clips gives an empty list. Discovery validates
+compatibility, so list clips when the model changes.
+
+`play(use, clip, options = {})`, `seek(use, timeSeconds)`, `stop(use)` and
+`updateAnimations(deltaSeconds)` return status and diagnostics.
+`GtsPlaybackOptions` defaults to speed 1, looping,
 forward playback and no restart. Select a one-shot with
 `instance.play(use, clip, {.looping = false})`. Advance the instance once per
 frame with elapsed seconds. Check `instance.animationOccurrences()[use].playback().completed`
@@ -1259,7 +1269,16 @@ for a valid use. One-shots hold the endpoint until stopped or replaced. Reverse
 playback starts at the end and finishes at zero. Selecting the same clip and
 policy preserves progress, including a held endpoint. Changing the clip or policy
 or passing `.restart = true` starts a fresh traversal. Speed must be finite and
-nonnegative. Zero speed holds the initial sample.
+nonnegative. Zero speed holds the current sample during updates.
+
+`seek` samples the active clip on one hierarchy use at an absolute time in
+seconds. Supply a finite value in the inclusive range from zero to the clip
+duration. A zero-duration clip accepts only zero. Seeking preserves speed,
+direction and looping. Both endpoints are accessible even on a loop. A
+one-shot completes at its directional endpoint and seeking away from that
+endpoint clears completion. Further updates advance from the sampled time.
+Invalid uses, missing active clips, invalid times and evaluation failures
+leave the instance unchanged.
 
 Entity `TransformComponent` remains authoritative placement; an instance has no
 second world transform. Generic extraction combines it with model hierarchy,
@@ -1336,6 +1355,9 @@ an empty optional on failure. The binding borrows both definitions. Keep them
 alive at stable addresses and unchanged for the lifetime of every binding copy.
 `binding->advance(playback, deltaSeconds)` uses the same timing, sampling and
 error rules as `advanceGtsAnimationPlayback` and reuses the initial validation.
+`binding->seek(playback, timeSeconds)` applies the absolute time and completion
+rules of instance seeking. It requires a selected clip and finite nonnegative
+speed. Invalid requests and evaluation errors throw before publication.
 The caller still owns playback state and selects the corresponding clip index.
 
 `gravitas_skin_palette` evaluates skin-local matrices as the model-space

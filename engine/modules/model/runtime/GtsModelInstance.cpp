@@ -309,17 +309,31 @@ GtsModelInstanceStatus GtsModelInstance::play(uint32_t use, GtsModelClipReferenc
                 {GtsModelDiagnosticSeverity::Error, error.code, error.message, error.location});
         return result;
     }
-    auto next = occurrences[use];
-    next.clip              = reference;
-    next.clipBinding       = binding;
-    next.state.activeClip  = reference.index();
-    next.state.timeSeconds = options.reverse ? clip->durationSeconds : 0;
-    next.state.speed       = options.speed;
-    next.state.looping     = options.looping;
-    next.state.reverse     = options.reverse;
+    auto next             = occurrences[use];
+    next.clip             = reference;
+    next.clipBinding      = binding;
+    next.state.activeClip = reference.index();
+    next.state.speed      = options.speed;
+    next.state.looping    = options.looping;
+    next.state.reverse    = options.reverse;
+    return sampleClip(std::move(next), options.reverse ? clip->durationSeconds : 0.0);
+}
+
+GtsModelInstanceStatus GtsModelInstance::seek(uint32_t use, double timeSeconds)
+{
+    if (use >= occurrences.size())
+        return failure("model.instance.hierarchy_use", "Invalid hierarchy use", use);
+    if (!occurrences[use].clipBinding)
+        return failure("model.instance.clip", "Seeking requires an active clip", use);
+    return sampleClip(occurrences[use], timeSeconds);
+}
+
+GtsModelInstanceStatus GtsModelInstance::sampleClip(GtsAnimationOccurrence next, double timeSeconds)
+{
+    const auto use = next.useIndex;
     try
     {
-        next.clipBinding->advance(next.state, 0);
+        next.clipBinding->seek(next.state, timeSeconds);
     }
     catch (const std::exception& error)
     {

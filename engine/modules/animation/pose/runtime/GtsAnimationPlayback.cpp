@@ -9,12 +9,19 @@
 
 namespace
 {
+    void validatePlayback(const GtsAnimationPlayback& playback, double timeSeconds)
+    {
+        if (!playback.activeClip || !std::isfinite(playback.speed) || playback.speed < 0 ||
+            !std::isfinite(timeSeconds) || timeSeconds < 0)
+            throw std::invalid_argument("Invalid animation playback time, speed or unselected clip");
+    }
+
     double playbackTime(const GtsAnimationPlayback& playback, const GtsAnimationClipAsset& clip, double deltaSeconds)
     {
-        if (!playback.activeClip || !std::isfinite(deltaSeconds) || deltaSeconds < 0 ||
-            !std::isfinite(playback.speed) || playback.speed < 0 || !std::isfinite(playback.timeSeconds) ||
-            playback.timeSeconds < 0 || !std::isfinite(clip.durationSeconds) || clip.durationSeconds < 0)
-            throw std::invalid_argument("Invalid animation playback time, speed, duration or unselected clip");
+        validatePlayback(playback, playback.timeSeconds);
+        if (!std::isfinite(deltaSeconds) || deltaSeconds < 0 || !std::isfinite(clip.durationSeconds) ||
+            clip.durationSeconds < 0)
+            throw std::invalid_argument("Invalid animation playback delta or duration");
         double nextTimeSeconds =
             playback.timeSeconds + deltaSeconds * (playback.reverse ? -playback.speed : playback.speed);
         if (!std::isfinite(nextTimeSeconds))
@@ -77,7 +84,19 @@ GtsAnimationClipBinding::bind(std::reference_wrapper<const GtsAnimationHierarchy
 
 void GtsAnimationClipBinding::advance(GtsAnimationPlayback& playback, double deltaSeconds) const
 {
-    const auto time = playbackTime(playback, clip, deltaSeconds);
-    publishPlayback(
-        playback, clip, time, GtsAnimationPoseEvaluationResult::sample(hierarchy, clip, static_cast<float>(time)));
+    sample(playback, playbackTime(playback, clip, deltaSeconds));
+}
+
+void GtsAnimationClipBinding::seek(GtsAnimationPlayback& playback, double timeSeconds) const
+{
+    validatePlayback(playback, timeSeconds);
+    if (timeSeconds > clip.get().durationSeconds)
+        throw std::invalid_argument("Animation seek time exceeds clip duration");
+    sample(playback, timeSeconds);
+}
+
+void GtsAnimationClipBinding::sample(GtsAnimationPlayback& playback, double timeSeconds) const
+{
+    const auto result = GtsAnimationPoseEvaluationResult::sample(hierarchy, clip, static_cast<float>(timeSeconds));
+    publishPlayback(playback, clip, timeSeconds, result);
 }

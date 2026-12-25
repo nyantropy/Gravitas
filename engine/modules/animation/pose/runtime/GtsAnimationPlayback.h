@@ -44,9 +44,11 @@ class GtsAnimationClipBinding
               std::reference_wrapper<const GtsAnimationClipAsset> clip,
               GtsAnimationClipValidationResult&                   validation);
     void advance(GtsAnimationPlayback& playback, double deltaSeconds) const;
+    void seek(GtsAnimationPlayback& playback, double timeSeconds) const;
 
     private:
     GtsAnimationClipBinding(const GtsAnimationHierarchy& hierarchy, const GtsAnimationClipAsset& clip);
+    void sample(GtsAnimationPlayback& playback, double timeSeconds) const;
     std::reference_wrapper<const GtsAnimationHierarchy> hierarchy;
     std::reference_wrapper<const GtsAnimationClipAsset> clip;
 };

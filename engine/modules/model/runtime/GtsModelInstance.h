@@ -63,6 +63,7 @@ class GtsModelInstance
 
     [[nodiscard]] GtsModelInstanceStatus
     play(uint32_t use, GtsModelClipReference reference, GtsPlaybackOptions options = {});
+    [[nodiscard]] GtsModelInstanceStatus seek(uint32_t use, double timeSeconds);
     [[nodiscard]] GtsModelInstanceStatus stop(uint32_t use);
     [[nodiscard]] GtsModelInstanceStatus updateAnimations(double deltaSeconds);
 
@@ -98,6 +99,7 @@ class GtsModelInstance
                                                         uint32_t                    primitiveIndex) const;
     bool                   validOverride(const MaterialOverride& replacement) const;
     GtsModelInstanceStatus initialize();
+    GtsModelInstanceStatus sampleClip(GtsAnimationOccurrence next, double timeSeconds);
     GtsModelInstanceStatus evaluatePalettes(GtsAnimationOccurrence& occurrence) const;
     GtsModelInstanceStatus
     failure(const std::string& code, const std::string& message, std::optional<uint32_t> use = {}) const;

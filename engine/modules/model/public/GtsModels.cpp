@@ -29,6 +29,12 @@ std::size_t gtsModelHierarchyUseCount(const GtsModelHandle& model)
 {
     return model ? model->hierarchyUses().size() : 0;
 }
+std::vector<GtsModelClipInfo> listGtsModelClips(const GtsModelHandle& model)
+{
+    if (!model)
+        return {};
+    return model->listClips();
+}
 GtsModelClipLookupResult
 findGtsModelClip(const GtsModelHandle& model, std::string_view name, std::optional<uint32_t> hierarchyUse)
 {

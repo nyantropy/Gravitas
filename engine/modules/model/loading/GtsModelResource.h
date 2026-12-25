@@ -42,6 +42,7 @@ class GtsModelResource
     const GtsModelAsset*                   canonicalModel() const;
     const GtsPreparedModelDefinition*      preparedModel() const;
     std::span<const GtsAnimationClipAsset> clips() const;
+    std::vector<GtsModelClipInfo>          listClips() const;
     GtsModelClipLookupResult findClip(std::string_view name, std::optional<uint32_t> hierarchyUseIndex = {}) const;
     // foreign-resource references are rejected, even if their numeric index exists here
     const GtsAnimationClipAsset* clip(GtsModelClipReference reference) const;

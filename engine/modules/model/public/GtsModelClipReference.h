@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <vector>
 #include "GtsModelDiagnostic.h"
 class GtsModelResource;
@@ -19,6 +20,13 @@ class GtsModelClipReference
     const GtsModelResource* owner;
     uint32_t                clipIndex;
     float                   duration;
+};
+
+struct GtsModelClipInfo
+{
+    GtsModelClipReference reference;
+    std::string           name;
+    std::vector<uint32_t> compatibleUses;
 };
 
 struct GtsModelClipLookupResult

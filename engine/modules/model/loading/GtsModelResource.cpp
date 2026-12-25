@@ -50,6 +50,28 @@ std::span<const GtsAnimationClipAsset> GtsModelResource::clips() const
                        : std::span<const GtsAnimationClipAsset>{};
 }
 
+std::vector<GtsModelClipInfo> GtsModelResource::listClips() const
+{
+    const auto                    animations = clips();
+    const auto                    uses       = hierarchyUses();
+    std::vector<GtsModelClipInfo> result;
+    result.reserve(animations.size());
+    for (uint32_t index = 0; index < animations.size(); ++index)
+    {
+        const auto&           clip = animations[index];
+        std::vector<uint32_t> compatibleUses;
+        for (uint32_t use = 0; use < uses.size(); ++use)
+        {
+            if (validateGtsAnimationClip(clip, *uses[use].hierarchy).isValid())
+                compatibleUses.push_back(use);
+        }
+        if (!compatibleUses.empty())
+            result.push_back(
+                {GtsModelClipReference(this, index, clip.durationSeconds), clip.name, std::move(compatibleUses)});
+    }
+    return result;
+}
+
 GtsModelClipLookupResult GtsModelResource::findClip(std::string_view        name,
                                                     std::optional<uint32_t> hierarchyUseIndex) const
 {
