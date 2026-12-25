@@ -25,8 +25,7 @@ namespace gts::tools
                                        bool                      visible)
     {
         updateRoot(context, layout, visible);
-        if (visible)
-            inspector.sync(context, font, view.propertySections);
+        inspector.sync(context, font, view.propertySections, visible);
     }
 
     void PropertyInspectorPane::onEvent(gts::ui::UiWidgetContext& context,

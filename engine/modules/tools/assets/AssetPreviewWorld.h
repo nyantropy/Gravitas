@@ -32,6 +32,7 @@ namespace gts::tools
         double                            timeSeconds     = 0;
         float                             durationSeconds = 0;
         bool                              playing         = false;
+        bool                              reverse         = false;
     };
 
     class AssetPreviewWorld
@@ -55,8 +56,8 @@ namespace gts::tools
 
         AssetPreviewPlayback playback() const;
         void                 selectClip(uint32_t id);
-        void                 togglePlayback();
-        void                 restart();
+        void                 togglePlayback(bool reverse);
+        void                 stepSample(bool reverse);
         void                 seek(double timeSeconds);
 
         EditorPreviewRenderData buildFrame(float                                  dt,

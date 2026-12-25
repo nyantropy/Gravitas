@@ -130,7 +130,7 @@ namespace gts::tools
 
             case ToolCommandType::SelectAssetClip:
             case ToolCommandType::ToggleAssetPlayback:
-            case ToolCommandType::RestartAssetPreview:
+            case ToolCommandType::StepAssetPreview:
             case ToolCommandType::SeekAssetPreview:
                 if (activeWorkspace == ToolWorkspace::Assets)
                     previewCoordinator.applyAssetCommand(ctx.world, assetSession.selected(), command);

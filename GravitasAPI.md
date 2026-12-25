@@ -1259,8 +1259,8 @@ model and `reference.durationSeconds()` for the timeline. An empty handle or
 a model without compatible clips gives an empty list. Discovery validates
 compatibility, so list clips when the model changes.
 
-`play(use, clip, options = {})`, `seek(use, timeSeconds)`, `stop(use)` and
-`updateAnimations(deltaSeconds)` return status and diagnostics.
+`play(use, clip, options = {})`, `seek(use, timeSeconds)`, `stepSample(use, reverse)`,
+`stop(use)` and `updateAnimations(deltaSeconds)` return status and diagnostics.
 `GtsPlaybackOptions` defaults to speed 1, looping,
 forward playback and no restart. Select a one-shot with
 `instance.play(use, clip, {.looping = false})`. Advance the instance once per
@@ -1279,6 +1279,12 @@ one-shot completes at its directional endpoint and seeking away from that
 endpoint clears completion. Further updates advance from the sampled time.
 Invalid uses, missing active clips, invalid times and evaluation failures
 leave the instance unchanged.
+
+`stepSample` seeks to the nearest distinct key time across all tracks of the
+active clip. Pass `true` for the preceding time or `false` for the following
+time. It compares times at pose sampling precision and stops at zero or the
+clip duration even when looping. Like `seek`, it preserves playback direction,
+speed and looping. The caller decides when to resume advancing the instance.
 
 Entity `TransformComponent` remains authoritative placement; an instance has no
 second world transform. Generic extraction combines it with model hierarchy,
@@ -2622,15 +2628,20 @@ resets the preview to its first pose and preserves orbit and zoom. The
 preview has its own instance, independent of actors in the scene. Switching
 tabs freezes the preview until you return to Assets.
 
-**Play** runs to the end and holds the last pose. Press **Play** again to
-replay. **Pause** holds the current pose. **Restart** returns to zero and
-keeps the current playing or paused state.
-
 **Time** shows elapsed and total seconds. Drag the slider to pause and
 preview poses as you move. Release anywhere to keep the pose or press
 **Esc** during the drag to restore the starting time and stay paused.
 With the slider focused, **Left/Right** step by 0.01 seconds. A clip with
 zero duration shows its pose and time without a slider or playback buttons.
+
+The six buttons below **Time** are **Jump to start**, **Previous sample**,
+**Play backwards**, **Play forwards**, **Next sample** and **Jump to end**.
+Jumps and sample steps pause on the chosen pose. The two play buttons let
+you change direction from the current pose. The active button becomes
+**Pause**. Playback holds at the destination until you press play again.
+Playing backwards from zero starts at the end, and playing forwards from
+the end starts at zero. Hover or focus a button for its tooltip. Use
+**Left/Right** to move between buttons and **Enter** to activate one.
 
 Navigating a preview in **Assets** or **Particles** leaves the World
 camera and scene selection unchanged.

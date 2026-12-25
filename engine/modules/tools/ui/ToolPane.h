@@ -110,12 +110,11 @@ namespace gts::tools
         std::vector<ToolSelectableRowData> assets;
         std::string                        assetTitle;
         std::string                        assetSearch;
-        uint32_t                           assetClipId = 0;
         std::string                        previewMessage;
 
         bool            particleLoaded         = false;
         bool            particleDirty          = false;
-        bool            previewPlaying         = false;
+        bool            particlePlaying        = false;
         std::string     particleTitle          = "No Effect";
         std::string     particlePath;
         texture_id_type previewTexture           = 0;

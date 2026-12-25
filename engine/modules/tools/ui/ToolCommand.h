@@ -36,7 +36,7 @@ namespace gts::tools
         SelectAsset,
         SelectAssetClip,
         ToggleAssetPlayback,
-        RestartAssetPreview,
+        StepAssetPreview,
         SeekAssetPreview,
         NewParticleEffect,
         SaveParticleEffectAs,

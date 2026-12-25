@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <limits>
+#include <memory>
 #include <string>
 #include <vector>
 #include "EngineToolUiHelpers.h"
@@ -108,6 +109,13 @@ namespace gts::tools
         else if (slider.valid())
             slider.destroy(context);
 
+        if (timeline && editable)
+        {
+            if (!animation)
+                animation = std::make_unique<ToolAnimationControls>(context, rowPanel.root(), font);
+            animation->sync(context, property.playback);
+        }
+
         const bool showNumber =
             editable && (property.kind == ToolPropertyKind::Float || property.kind == ToolPropertyKind::UInt);
         if (showNumber)
@@ -203,6 +211,12 @@ namespace gts::tools
             return;
         }
 
+        if (animation)
+        {
+            animation->onEvent(context, event, property.command.index, property.maxFloat, commands);
+            return;
+        }
+
         if (number.valid() && number.contains(event))
         {
             number.onEvent(context, event);
@@ -230,8 +244,18 @@ namespace gts::tools
             emitStepped(commands, 1);
     }
 
+    void ToolPropertyRow::hideAnimationControls(gts::ui::UiWidgetContext& context)
+    {
+        if (animation)
+        {
+            animation->destroy(context);
+            animation.reset();
+        }
+    }
+
     void ToolPropertyRow::destroyEditors(gts::ui::UiWidgetContext& context)
     {
+        hideAnimationControls(context);
         if (number.valid())
             number.destroy(context);
         if (slider.valid())
@@ -365,8 +389,19 @@ namespace gts::tools
 
     void ToolPropertyInspector::sync(gts::ui::UiWidgetContext&               context,
                                      BitmapFont*                             font,
-                                     const std::vector<ToolPropertySection>& properties)
+                                     const std::vector<ToolPropertySection>& properties,
+                                     bool                                    visible)
     {
+        // The tooltip floats outside the inspector. Preserve the other editors and scroll position.
+        for (auto& section : sections)
+        {
+            if (!visible || collapsed.contains(section.collapseKey))
+                for (auto& row : section.rows)
+                    row.hideAnimationControls(context);
+        }
+        if (!visible)
+            return;
+
         // Keep the unchanged prefix in place. New headers and their rows register in visual order.
         size_t retained = 0;
         while (retained < sections.size() && retained < properties.size() &&

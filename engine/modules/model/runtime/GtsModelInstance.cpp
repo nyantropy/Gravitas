@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <exception>
+#include <iterator>
 #include "GtsModelAsset.h"
 #include "GtsModelSkin.h"
 #include "GtsAnimationClipValidation.h"
@@ -326,6 +327,37 @@ GtsModelInstanceStatus GtsModelInstance::seek(uint32_t use, double timeSeconds)
     if (!occurrences[use].clipBinding)
         return failure("model.instance.clip", "Seeking requires an active clip", use);
     return sampleClip(occurrences[use], timeSeconds);
+}
+
+GtsModelInstanceStatus GtsModelInstance::stepSample(uint32_t use, bool reverse)
+{
+    if (use >= occurrences.size())
+        return failure("model.instance.hierarchy_use", "Invalid hierarchy use", use);
+    const auto& occurrence = occurrences[use];
+    if (!occurrence.clip)
+        return failure("model.instance.clip", "Stepping requires an active clip", use);
+
+    // Compare at pose sampling precision. Tracks may have different key times.
+    const auto& clip    = *resource->clip(*occurrence.clip);
+    const float current = static_cast<float>(occurrence.state.timeSeconds);
+    float       target  = reverse ? 0.0f : clip.durationSeconds;
+    for (const auto& track : clip.tracks)
+    {
+        const auto& times = track.timesSeconds;
+        if (reverse)
+        {
+            const auto key = std::ranges::lower_bound(times, current);
+            if (key != times.begin())
+                target = std::max(target, *std::prev(key));
+        }
+        else
+        {
+            const auto key = std::ranges::upper_bound(times, current);
+            if (key != times.end())
+                target = std::min(target, *key);
+        }
+    }
+    return sampleClip(occurrence, target);
 }
 
 GtsModelInstanceStatus GtsModelInstance::sampleClip(GtsAnimationOccurrence next, double timeSeconds)

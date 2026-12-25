@@ -91,10 +91,10 @@ namespace gts::tools
                 assetPreviewWorld->selectClip(command.uintValue);
                 break;
             case ToolCommandType::ToggleAssetPlayback:
-                assetPreviewWorld->togglePlayback();
+                assetPreviewWorld->togglePlayback(command.boolValue);
                 break;
-            case ToolCommandType::RestartAssetPreview:
-                assetPreviewWorld->restart();
+            case ToolCommandType::StepAssetPreview:
+                assetPreviewWorld->stepSample(command.boolValue);
                 break;
             case ToolCommandType::SeekAssetPreview:
                 assetPreviewWorld->seek(command.floatValue);

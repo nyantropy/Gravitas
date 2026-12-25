@@ -64,6 +64,7 @@ class GtsModelInstance
     [[nodiscard]] GtsModelInstanceStatus
     play(uint32_t use, GtsModelClipReference reference, GtsPlaybackOptions options = {});
     [[nodiscard]] GtsModelInstanceStatus seek(uint32_t use, double timeSeconds);
+    [[nodiscard]] GtsModelInstanceStatus stepSample(uint32_t use, bool reverse);
     [[nodiscard]] GtsModelInstanceStatus stop(uint32_t use);
     [[nodiscard]] GtsModelInstanceStatus updateAnimations(double deltaSeconds);
 

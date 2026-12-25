@@ -1,10 +1,12 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <unordered_set>
 #include <vector>
 
+#include "ToolAnimationControls.h"
 #include "ToolPropertyTypes.h"
 #include "UiColorSwatchWidget.h"
 #include "UiDisclosureButtonWidget.h"
@@ -25,6 +27,7 @@ namespace gts::tools
 
         void onEvent(gts::ui::UiWidgetContext& context, UiEvent& event, ToolCommandQueue& commands);
 
+        void hideAnimationControls(gts::ui::UiWidgetContext& context);
         void destroy(gts::ui::UiWidgetContext& context);
 
         private:
@@ -44,6 +47,7 @@ namespace gts::tools
         gts::ui::UiLabelWidget value;
         gts::ui::UiNumberFieldWidget number;
         gts::ui::UiSliderWidget      slider;
+        std::unique_ptr<ToolAnimationControls> animation;
         gts::ui::UiButtonWidget toggle;
         gts::ui::UiDropdownWidget    dropdown;
         gts::ui::UiButtonWidget decrement;
@@ -54,8 +58,10 @@ namespace gts::tools
     {
         public:
         void build(gts::ui::UiWidgetContext& context, UiHandle parent, const UiLayoutSpec& layout);
-        void
-        sync(gts::ui::UiWidgetContext& context, BitmapFont* font, const std::vector<ToolPropertySection>& sections);
+        void sync(gts::ui::UiWidgetContext&               context,
+                  BitmapFont*                             font,
+                  const std::vector<ToolPropertySection>& sections,
+                  bool                                    visible = true);
         void onEvent(gts::ui::UiWidgetContext& context, UiEvent& event, ToolCommandQueue& commands);
         void destroy(gts::ui::UiWidgetContext& context);
 

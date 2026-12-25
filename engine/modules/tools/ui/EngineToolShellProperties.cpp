@@ -45,7 +45,6 @@ namespace gts::tools
                     selector.enumValues.push_back({clip.id, clip.name});
                 animation.properties.push_back(std::move(selector));
 
-                const bool canPlay = playback.durationSeconds > 0;
                 ToolPropertyDescriptor timeline;
                 timeline.id            = "asset.time." + std::to_string(playback.selected);
                 timeline.displayName   = "Time";
@@ -53,13 +52,13 @@ namespace gts::tools
                 timeline.floatValue    = static_cast<float>(playback.timeSeconds);
                 timeline.maxFloat      = playback.durationSeconds;
                 timeline.floatStep     = 0.01f;
-                timeline.enabled       = canPlay;
+                timeline.enabled       = playback.durationSeconds > 0;
+                if (playback.playing)
+                    timeline.playback = playback.reverse ? TimelinePlayback::Reverse : TimelinePlayback::Forward;
                 timeline.command.type  = ToolCommandType::SeekAssetPreview;
                 timeline.command.index = playback.selected;
                 animation.properties.push_back(std::move(timeline));
                 view.propertySections.push_back(std::move(animation));
-                view.assetClipId    = canPlay ? playback.selected : 0;
-                view.previewPlaying = playback.playing;
             }
 
             ToolPropertySection manifest;

@@ -211,7 +211,7 @@ namespace gts::tools
             return {};
         const auto& clip  = clips[selectedClip];
         const auto& state = animatedModel->animationOccurrences()[clip.use].playback();
-        return {clips, clip.id, state.timeSeconds, clip.reference.durationSeconds(), playing};
+        return {clips, clip.id, state.timeSeconds, clip.reference.durationSeconds(), playing, state.reverse};
     }
 
     void AssetPreviewWorld::selectClip(uint32_t id)
@@ -228,20 +228,38 @@ namespace gts::tools
         playing      = false;
     }
 
-    void AssetPreviewWorld::togglePlayback()
+    void AssetPreviewWorld::togglePlayback(bool reverse)
     {
         if (clips.empty() || clips[selectedClip].reference.durationSeconds() == 0)
             return;
-        if (animatedModel->animationOccurrences()[clips[selectedClip].use].playback().completed)
-            restart();
-        playing = !playing;
+
+        const auto& clip  = clips[selectedClip];
+        const auto& state = animatedModel->animationOccurrences()[clip.use].playback();
+        if (playing && state.reverse == reverse)
+        {
+            playing = false;
+            return;
+        }
+
+        if (state.reverse != reverse)
+        {
+            // Changing direction starts a new traversal. Preserve an interior pose.
+            const double time = state.timeSeconds;
+            requirePlayback(animatedModel->play(clip.use, clip.reference, {.looping = false, .reverse = reverse}));
+            if (time > 0 && time < clip.reference.durationSeconds())
+                requirePlayback(animatedModel->seek(clip.use, time));
+        }
+        else if (state.completed)
+            requirePlayback(animatedModel->seek(clip.use, reverse ? clip.reference.durationSeconds() : 0));
+        playing = true;
     }
 
-    void AssetPreviewWorld::restart()
+    void AssetPreviewWorld::stepSample(bool reverse)
     {
         if (clips.empty())
             return;
-        requirePlayback(animatedModel->seek(clips[selectedClip].use, 0));
+        requirePlayback(animatedModel->stepSample(clips[selectedClip].use, reverse));
+        playing = false;
     }
 
     void AssetPreviewWorld::seek(double timeSeconds)

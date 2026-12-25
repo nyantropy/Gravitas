@@ -24,6 +24,13 @@ namespace gts::tools
         Enum
     };
 
+    enum class TimelinePlayback
+    {
+        Paused,
+        Reverse,
+        Forward
+    };
+
     struct ToolColorChannel
     {
         float UiColor::* component;
@@ -49,6 +56,7 @@ namespace gts::tools
         float    maxFloat  = 1.0f;
         float    floatStep = 0.1f;
         bool     showSlider = false;
+        TimelinePlayback playback = TimelinePlayback::Paused;
         std::optional<ToolColorChannel> colorChannel;
         int32_t  minInt    = 0;
         int32_t  maxInt    = 100;
