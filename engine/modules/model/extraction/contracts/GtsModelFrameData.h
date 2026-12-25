@@ -22,6 +22,8 @@ struct GtsModelDraw
     glm::mat4                                  worldFromGeometry{1};
     glm::vec4                                  tint{1.0f};
     float                                      cameraDepth = 0;
+    // All primitives of a single mesh occurrence share this frame's immutable sample.
+    std::shared_ptr<const std::vector<float>> morphWeights;
 };
 
 struct GtsSkinnedDraw : GtsModelDraw

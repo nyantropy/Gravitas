@@ -10,6 +10,8 @@
 #include "MeshResource.h"
 #include "ShadowMaps.h"
 #include "ObjectSSBOManager.h"
+#include "GtsModelFrameData.h"
+#include "VulkanMorphBuffers.h"
 #include "TextureManager.h"
 
 RenderResourceManager::RenderResourceManager(VulkanBackendContext& backendContext)
@@ -26,12 +28,14 @@ RenderResourceManager::RenderResourceManager(VulkanBackendContext& backendContex
     fontManager = std::make_unique<FontManager>(*textureManager);
 
     objectSSBOManager = std::make_unique<ObjectSSBOManager>(backendContext, *descriptorSetManager);
+    morphBuffers      = std::make_unique<VulkanMorphBuffers>(backendContext);
 }
 
 RenderResourceManager::~RenderResourceManager()
 {
     // Destroy in reverse-construction order; descriptorSetManager last
     // so the pool stays alive while other managers free their sets.
+    morphBuffers.reset();
     objectSSBOManager.reset();
     fontManager.reset();
     environmentResourceManager.reset();
@@ -91,11 +95,12 @@ void RenderResourceManager::releaseProceduralMesh(mesh_id_type id)
     meshManager->destroyProceduralMesh(id);
 }
 
-void RenderResourceManager::beginFrame(uint32_t frame)
+void RenderResourceManager::beginFrame(uint32_t frame, const GtsModelFrameData& scene, const GtsModelFrameData* preview)
 {
     meshManager->beginFrame(frame);
     cameraBufferManager->beginFrame(frame);
     textureManager->releaseCompletedUpload();
+    morphBuffers->prepare(frame, objectSSBOManager->getDescriptorSet(frame), scene, preview);
 }
 
 void RenderResourceManager::beginProceduralMeshUpdateBatch(uint32_t meshCount)
@@ -242,13 +247,23 @@ uint32_t RenderResourceManager::writeObjectDataForFrameAndMarkStale(uint32_t    
     return objectSSBOManager->writeSlotForFrameAndMarkStale(frameIndex, slot, data);
 }
 
+void RenderResourceManager::writeModelObject(uint32_t frame, ssbo_id_type slot, const GtsModelDraw& draw)
+{
+    if (draw.primitiveIndex == 0)
+        objectSSBOManager->writeSlot(
+            frame,
+            slot,
+            {.model = draw.worldFromGeometry, .tint = draw.tint, .morphRange = morphBuffers->append(draw)});
+}
+
 uint32_t RenderResourceManager::writePendingObjectDataForFrame(uint32_t frameIndex)
 {
     return objectSSBOManager->writePendingSlotsForFrame(frameIndex);
 }
 
-void RenderResourceManager::flushObjectSSBO(uint32_t frameIndex)
+void RenderResourceManager::flushObjectBuffers(uint32_t frameIndex)
 {
+    morphBuffers->uploadWeights(frameIndex);
     objectSSBOManager->flushFrame(frameIndex);
 }
 

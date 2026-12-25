@@ -35,13 +35,16 @@ GtsModelRealizationResult realizeGtsModel(GtsModelHandle model)
         for (uint32_t index = 0; index < mapping.size(); ++index)
         {
             const auto node = mapping[index];
-            if (!model->nodes()[node].meshIndex || model->nodes()[node].skinBindingIndex)
+            const auto& source = model->nodes()[node];
+            if (!source.meshIndex)
+                continue;
+            if (source.skinBindingIndex && canonical->skinBindings[*source.skinBindingIndex].hierarchyUseIndex != use)
                 continue;
             if (!poseNodes.emplace(node, std::pair{use, index}).second)
                 return {nullptr,
                         {{GtsModelDiagnosticSeverity::Error,
                           "model.realization.ambiguous_pose",
-                          "Rigid mesh belongs to multiple animation hierarchies",
+                          "Mesh belongs to multiple animation hierarchies",
                           model->identityPath().string()}}};
         }
     }
@@ -97,13 +100,13 @@ GtsModelRealizationResult realizeGtsModel(GtsModelHandle model)
             found = definitions.emplace(key, static_cast<uint32_t>(result->geometry.size() - 1)).first;
         }
         GtsRealizedModelOccurrence occurrence{nodeIndex, found->second, node.skinBindingIndex, {}, {}};
-        if (node.skinBindingIndex)
-            occurrence.hierarchyUseIndex = canonical->skinBindings[*node.skinBindingIndex].hierarchyUseIndex;
-        else if (const auto pose = poseNodes.find(nodeIndex); pose != poseNodes.end())
+        if (const auto pose = poseNodes.find(nodeIndex); pose != poseNodes.end())
         {
             occurrence.hierarchyUseIndex = pose->second.first;
             occurrence.poseNodeIndex     = pose->second.second;
         }
+        else if (node.skinBindingIndex)
+            occurrence.hierarchyUseIndex = canonical->skinBindings[*node.skinBindingIndex].hierarchyUseIndex;
         result->occurrences.push_back(occurrence);
     }
     if (result->occurrences.empty())

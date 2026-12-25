@@ -48,7 +48,10 @@ class GtsRealizedGeometry
     std::span<const uint32_t>          indices() const;
     MeshGeometryMetadata               metadata() const;
     const gts::rendering::AssetBounds& bounds() const;
-    gts::rendering::AssetBounds worldBounds(const glm::mat4& placement, std::span<const glm::mat4> palette) const;
+    std::span<const GtsMorphTarget>       morphTargets() const;
+    gts::rendering::AssetBounds           worldBounds(const glm::mat4&           placement,
+                                                      std::span<const glm::mat4> palette,
+                                                      std::span<const float>     morphWeights) const;
     std::span<const GtsRealizedPrimitive> primitives() const;
     // Typed prepared profile access for renderer resource realization.
     const GtsPreparedSkinnedMesh* skinnedMesh() const;
@@ -62,4 +65,5 @@ class GtsRealizedGeometry
     std::vector<GtsRealizedPrimitive>        ranges;
     gts::rendering::AssetBounds              meshBounds;
     std::vector<gts::rendering::AssetBounds> jointBounds;
+    std::vector<gts::rendering::AssetBounds> deltaBounds;
 };

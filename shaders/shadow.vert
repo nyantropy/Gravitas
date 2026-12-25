@@ -11,5 +11,9 @@ light;
 
 void main()
 {
-    gl_Position = light.viewProjection * objects[gl_InstanceIndex].model * vec4(inPosition, 1.0);
+    ObjectData object = objects[gl_InstanceIndex];
+    vec3 localPosition = inPosition;
+    vec3 unusedNormal = vec3(0);
+    applyMorphs(object.morphRange, localPosition, unusedNormal);
+    gl_Position = light.viewProjection * object.model * vec4(localPosition, 1.0);
 }

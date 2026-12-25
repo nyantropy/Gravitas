@@ -45,7 +45,7 @@ bool GtsSkinnedMeshPreparationResult::hasWarnings() const
 
 GtsSkinnedMeshPreparationResult prepareGtsSkinnedMesh(const GtsModelMesh& mesh, const GtsSkinBinding& binding)
 {
-    std::vector<GtsModelDiagnostic> diagnostics;
+    auto                            diagnostics = validateGtsModelMorphLayout(mesh).diagnostics;
     const auto                      error = [&](const char* code, std::string message, std::string location)
     {
         diagnostics.push_back({GtsModelDiagnosticSeverity::Error, code, std::move(message), std::move(location)});
@@ -72,8 +72,6 @@ GtsSkinnedMeshPreparationResult prepareGtsSkinnedMesh(const GtsModelMesh& mesh, 
             diagnostic.location.replace(0, std::string("primitive").size(), location);
             diagnostics.push_back(std::move(diagnostic));
         }
-        if (!primitive.morphTargets.empty())
-            error("SKINNED_MORPH_UNSUPPORTED", "Skinned mesh preparation cannot discard morph targets.", location);
         if (primitive.topology != GtsModelPrimitiveTopology::Triangles)
             error("SKINNED_TOPOLOGY_UNSUPPORTED", "Skinned preparation requires triangle lists.", location);
         size_t vertexCount = 0;
@@ -104,6 +102,7 @@ GtsSkinnedMeshPreparationResult prepareGtsSkinnedMesh(const GtsModelMesh& mesh, 
         return {std::nullopt, std::move(diagnostics)};
 
     GtsPreparedSkinnedMesh prepared;
+    prepared.morphTargets = gtsGeometryPreparationDetail::prepareMorphTargets(mesh);
     prepared.name = mesh.name;
     prepared.vertices.reserve(totalVertices);
     prepared.indices.reserve(totalIndices);

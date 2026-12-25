@@ -169,7 +169,7 @@ void ForwardRenderer::renderFrame(float                                   dt,
             std::chrono::duration<float, std::milli>(imageWaitEnd - imageWaitStart).count();
     }
 
-    resourceSystem->beginFrame(currentFrame);
+    resourceSystem->beginFrame(currentFrame, modelData, editorPreview.enabled ? &editorPreview.modelFrame : nullptr);
 
     // Object data is buffered per frame. Upload commands write the
     // active frame immediately and mark other frame slots stale; stale
@@ -184,7 +184,6 @@ void ForwardRenderer::renderFrame(float                                   dt,
     if (editorPreview.enabled)
         uploadObjectData(editorPreview.objectUploads);
     frameStats.backendObjectWrites += resourceSystem->writePendingObjectDataForFrame(currentFrame);
-    resourceSystem->flushObjectSSBO(currentFrame);
     frameStats.backendObjectWriteBytes = static_cast<uint32_t>(frameStats.backendObjectWrites * sizeof(ObjectUBO));
     const auto objectWriteEnd          = std::chrono::steady_clock::now();
     frameStats.backendObjectWriteCpuMs =
@@ -237,6 +236,8 @@ void ForwardRenderer::renderFrame(float                                   dt,
         frameGraph.provideData(editorPreview);
         frameGraph.provideData(frameStats);
         frameGraph.execute(frame.commandBuffer, imageIndex, currentFrame);
+        // Scene recording also writes model slots. Flush all host writes before queue submission.
+        resourceSystem->flushObjectBuffers(currentFrame);
         const GtsFrameGraphCpuMetrics& frameGraphMetrics   = frameGraph.getLastCpuMetrics();
         frameStats.backendFrameGraphCpuMs                  = frameGraphMetrics.totalCpuMs;
         frameStats.backendFrameGraphBarrierCpuMs           = frameGraphMetrics.barrierCpuMs;

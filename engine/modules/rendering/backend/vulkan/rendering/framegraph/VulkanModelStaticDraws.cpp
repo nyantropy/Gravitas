@@ -15,7 +15,6 @@ struct VulkanModelStaticDraws::Placement
 #include <map>
 #include "GtsModelFrameData.h"
 #include "RenderCommand.h"
-#include "ObjectUBO.h"
 #include "RenderResourceManager.h"
 
 void VulkanModelStaticDraws::append(const GtsModelFrameData&    frame,
@@ -41,8 +40,7 @@ void VulkanModelStaticDraws::append(const GtsModelFrameData&    frame,
             created->allocated = true;
             placement          = std::move(created);
         }
-        resources.writeObjectDataForFrameAndMarkStale(
-            frameIndex, placement->slot, {.model = draw.worldFromGeometry, .tint = draw.tint});
+        resources.writeModelObject(frameIndex, placement->slot, draw);
         const auto&   range = draw.geometry->primitives()[draw.primitiveIndex];
         RenderCommand command;
         command.meshID         = resources.realizeStaticGeometry(draw.geometry);

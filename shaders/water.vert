@@ -20,10 +20,13 @@ layout(location = 4) out vec4 tangent;
 void main()
 {
     ObjectData object = objects[instanceObjectIndex];
+    vec3 localPosition = inPosition;
+    vec3 localNormal = inNormal;
+    applyMorphs(object.morphRange, localPosition, localNormal);
     mat3 basis = mat3(object.model);
-    normal = normalize(transpose(inverse(basis)) * inNormal);
+    normal = normalize(transpose(inverse(basis)) * localNormal);
     tangent = vec4(normalize(basis * inTangent.xyz), inTangent.w * sign(determinant(basis)));
-    position = (object.model * vec4(inPosition, 1.0)).xyz;
+    position = (object.model * vec4(localPosition, 1.0)).xyz;
     texCoord = inTexCoord * object.uvTransform.xy + object.uvTransform.zw;
     tint = inColor * object.tint;
 

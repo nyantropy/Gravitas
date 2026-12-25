@@ -8,6 +8,7 @@
 
 #include "GtsSkinnedVertex.h"
 #include "GtsGeometryMetadata.h"
+#include "GtsModelAsset.h"
 
 struct GtsSkinnedInfluenceMetadata
 {
@@ -30,6 +31,7 @@ struct GtsPreparedSkinnedMesh
     std::vector<GtsSkinnedVertex>            vertices;
     std::vector<uint32_t>                    indices;
     std::vector<GtsPreparedSkinnedPrimitive> primitives;
+    std::vector<GtsMorphTarget>              morphTargets;
     // geometry flags intersect, generation flags OR; influence counts sum/max respectively
     MeshGeometryMetadata        metadata;
     GtsSkinnedInfluenceMetadata influences;

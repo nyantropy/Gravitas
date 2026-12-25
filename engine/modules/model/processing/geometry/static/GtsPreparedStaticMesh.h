@@ -7,6 +7,7 @@
 
 #include "GtsStaticVertex.h"
 #include "GtsGeometryMetadata.h"
+#include "GtsModelAsset.h"
 
 struct GtsPreparedStaticPrimitive
 {
@@ -23,6 +24,7 @@ struct GtsPreparedStaticMesh
     std::vector<GtsStaticVertex>            vertices;
     std::vector<uint32_t>                   indices;
     std::vector<GtsPreparedStaticPrimitive> primitives;
+    std::vector<GtsMorphTarget>             morphTargets;
 
     // attribute intersection across primitives; generated flags are any-of
     // counts describe the combined buffers

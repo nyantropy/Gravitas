@@ -981,8 +981,10 @@ are required borrows; billboard/mesh variants share alpha configuration and
 additive-blend setup. Depth sampler/descriptor setup cleans up on failure. Skinned
 geometry, palette and placement records stay in the implementation; caches and
 in-flight frame records share their ownership until the corresponding fence permits
-reuse. Draw counters are read-only observations. Existing opaque, depth-writing
-skinned-material restrictions, vertex layouts, shader bindings and draw order remain.
+reuse. Draw counters are read-only observations. Skinned draws require opaque,
+depth-writing materials. The object descriptor set also binds shared morph
+deltas and a per-frame list of nonzero weights and target offsets. Each
+storage buffer must fit the device's `maxStorageBufferRange`.
 
 Rendering runtime lifecycle/input, command dispatch and frame submission have
 separate implementation sources. Its header directory is engine-private through
@@ -1378,7 +1380,9 @@ on nodes with fixed matrices, which retain their exact form.
 `GtsModelPrimitive::morphTargets` stores ordered `GtsMorphTarget` records.
 Each supplies `positionDeltas`, `normalDeltas` or both. Present streams contain
 one finite vector per base vertex. Omitted streams contribute zero. Normal
-deltas require base normals. All primitives in a mesh share a target count.
+deltas require base normals. `validateGtsModelMorphLayout(mesh)` checks that
+all primitives in a mesh share a target count. Complete asset validation and
+both geometry preparation profiles include this check.
 Each model node with morph targets maps to one pose node with the same number
 of default weights. A skinned mesh uses the same pose for weights and joints.
 
@@ -1401,9 +1405,12 @@ Static/skinned preparation consumes validated triangle lists. Both retain author
 normals while generating missing geometry attributes. Skinned preparation requires
 a binding and reduces more than four positive influences to the strongest four,
 preserving numeric-set/component order for ties before renormalizing. Preparation
-results report reductions and ignored streams through diagnostics. Geometry
-preparation currently rejects morph targets with `STATIC_MORPH_UNSUPPORTED`
-or `SKINNED_MORPH_UNSUPPORTED`. Morphs support CPU playback and cooking only.
+results report reductions and ignored streams through diagnostics.
+`GtsPreparedStaticMesh::morphTargets` and `GtsPreparedSkinnedMesh::morphTargets`
+use the combined vertex order across primitives. Preparation fills omitted
+deltas with zero. Use a model instance for morph geometry, including rigid
+meshes with default weights. Flat mesh loading and static v1 cooking reject
+assets that require a pose.
 Parser records, TinyOBJ adapters and primitive preparation helpers are private
 to the engine.
 
@@ -1411,13 +1418,19 @@ Rendering owns model frame extraction. Its compiled extraction operations valida
 instance/material lifetimes and publish an entire instance or diagnostics, without
 evaluating animation. A rigid occurrence uses the evaluated model-space transform
 for its mapped node, including parent motion. Static geometry retains its authored
-transform. Skinned meshes consume the palette without a second node transform.
+transform. Each occurrence snapshots its current morph weights once for all
+its primitives. Instances share immutable target geometry. The vertex shader
+adds the weighted position and normal deltas in local space before applying
+the rigid transform or skinning. Skinned meshes consume the palette without
+a second node transform.
 Main-view frustum culling tests each model occurrence using its current placement.
-Skinned bounds enclose the transformed bounds of all contributing joints. Disabling
-or freezing frustum culling applies to models too. Culling only affects submission.
+Signed morph weights expand the local bounds using each target's displacement
+range. Skinned bounds enclose the transformed bounds of all contributing
+joints after this adjustment. Disabling or freezing frustum culling applies
+to models too. Culling only affects submission.
 Continue advancing off-screen instances that need to progress through their clips.
-Frame values retain immutable geometry, material observations
-and skin-palette snapshots; they do not retain frame services. Applications author
+Frame values retain immutable geometry, material observations, morph weights
+and skin-palette snapshots. Frame services stay with the caller. Applications author
 instances through the model API rather than invoking extraction themselves.
 
 ## Physics contacts

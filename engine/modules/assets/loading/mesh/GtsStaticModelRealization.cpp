@@ -25,6 +25,8 @@ namespace gts::rendering
             diagnostics.push_back({GtsModelDiagnosticSeverity::Error, code, message, {}});
             return std::nullopt;
         };
+        if (!model.hierarchyUses.empty())
+            return rejectStaticModel("STATIC_MODEL_ANIMATED", "Animated geometry requires model realization");
         if (model.meshes.empty() || model.nodes.size() != model.meshes.size())
             return rejectStaticModel("STATIC_MODEL_NOT_FLAT",
                                      "Single-mesh realization requires one identity root per mesh");

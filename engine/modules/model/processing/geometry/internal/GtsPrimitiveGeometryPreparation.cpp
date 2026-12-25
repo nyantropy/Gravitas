@@ -33,6 +33,32 @@ const std::vector<glm::vec3>& gtsGeometryPreparationDetail::primitivePositions(c
     return std::get<std::vector<glm::vec3>>(found->values);
 }
 
+std::vector<GtsMorphTarget> gtsGeometryPreparationDetail::prepareMorphTargets(const GtsModelMesh& mesh)
+{
+    if (mesh.primitives.empty() || mesh.primitives.front().morphTargets.empty())
+        return {};
+    // Both vertex profiles concatenate primitives in source order. Each target
+    // must use the same vertex indices, even when a primitive omits a stream.
+    std::vector<GtsMorphTarget> targets(mesh.primitives.front().morphTargets.size());
+    for (const auto& primitive : mesh.primitives)
+    {
+        const auto count  = primitivePositions(primitive).size();
+        const auto append = [count](auto& stream, const auto& deltas)
+        {
+            if (deltas.empty())
+                stream.insert(stream.end(), count, glm::vec3(0));
+            else
+                stream.insert(stream.end(), deltas.begin(), deltas.end());
+        };
+        for (size_t i = 0; i < targets.size(); ++i)
+        {
+            append(targets[i].positionDeltas, primitive.morphTargets[i].positionDeltas);
+            append(targets[i].normalDeltas, primitive.morphTargets[i].normalDeltas);
+        }
+    }
+    return targets;
+}
+
 gtsGeometryPreparationDetail::PrimitiveGeometry
 gtsGeometryPreparationDetail::preparePrimitiveGeometry(const GtsModelPrimitive& primitive)
 {

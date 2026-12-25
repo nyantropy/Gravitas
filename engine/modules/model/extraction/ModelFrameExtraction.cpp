@@ -1,5 +1,6 @@
 #include "ModelFrameExtraction.h"
 
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -11,14 +12,22 @@
 #include "GtsRealizedGeometry.h"
 #include "GtsSkinPalette.h"
 
+namespace
+{
+    std::span<const float> morphWeights(const GtsModelDraw& draw)
+    {
+        return draw.morphWeights ? std::span<const float>(*draw.morphWeights) : std::span<const float>{};
+    }
+} // namespace
+
 gts::rendering::AssetBounds modelWorldBounds(const GtsModelDraw& draw)
 {
-    return draw.geometry->worldBounds(draw.worldFromGeometry, {});
+    return draw.geometry->worldBounds(draw.worldFromGeometry, {}, morphWeights(draw));
 }
 
 gts::rendering::AssetBounds modelWorldBounds(const GtsSkinnedDraw& draw)
 {
-    return draw.geometry->worldBounds(draw.worldFromGeometry, draw.palette->matrices);
+    return draw.geometry->worldBounds(draw.worldFromGeometry, draw.palette->matrices, morphWeights(draw));
 }
 
 GtsModelFrameData

@@ -5,6 +5,7 @@
 #include "GtsModelDiagnostic.h"
 
 struct GtsModelAsset;
+struct GtsModelMesh;
 struct GtsModelPrimitive;
 struct GtsModelMaterial;
 struct GtsSkinBinding;
@@ -24,6 +25,7 @@ struct GtsModelValidationResult
 // primitive validation checks geometry; asset validation also checks references
 // and requires every node to belong to exactly one rooted, acyclic tree
 [[nodiscard]] GtsModelValidationResult validateGtsModelPrimitive(const GtsModelPrimitive& primitive);
+[[nodiscard]] GtsModelValidationResult validateGtsModelMorphLayout(const GtsModelMesh& mesh);
 // checks appearance values and enums; image bounds and UV availability need the asset
 [[nodiscard]] GtsModelValidationResult validateGtsModelMaterial(const GtsModelMaterial& material);
 [[nodiscard]] GtsModelValidationResult validateGtsModelAsset(const GtsModelAsset& asset);

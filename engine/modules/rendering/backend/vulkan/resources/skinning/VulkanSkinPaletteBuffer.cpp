@@ -24,25 +24,28 @@ VulkanSkinPaletteBuffer::VulkanSkinPaletteBuffer(VkDevice device, VkPhysicalDevi
     vkGetPhysicalDeviceProperties(physicalDevice, &properties);
     maxBytes = properties.limits.maxStorageBufferRange;
     if (properties.limits.maxBoundDescriptorSets <= DescriptorSet ||
-        properties.limits.maxPerStageDescriptorStorageBuffers < 2)
-        throw std::runtime_error("Skinned scene requires five descriptor sets and two vertex storage buffers");
+        properties.limits.maxPerStageDescriptorStorageBuffers < 4)
+        throw std::runtime_error("Skinned scene requires five descriptor sets and four vertex storage buffers");
     try
     {
         const auto                      binding = layoutBinding();
-        VkDescriptorSetLayoutCreateInfo layoutInfo{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
+        VkDescriptorSetLayoutCreateInfo layoutInfo{};
+        layoutInfo.sType        = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
         layoutInfo.bindingCount = 1;
         layoutInfo.pBindings    = &binding;
         requireVulkanSuccess(vkCreateDescriptorSetLayout(device, &layoutInfo, nullptr, &descriptorLayout),
                              "Cannot create skin palette descriptor layout");
         VkDescriptorPoolSize       size{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, frameCount};
-        VkDescriptorPoolCreateInfo poolInfo{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
+        VkDescriptorPoolCreateInfo poolInfo{};
+        poolInfo.sType         = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
         poolInfo.maxSets       = frameCount;
         poolInfo.poolSizeCount = 1;
         poolInfo.pPoolSizes    = &size;
         requireVulkanSuccess(vkCreateDescriptorPool(device, &poolInfo, nullptr, &pool),
                              "Cannot create skin palette descriptor pool");
         std::vector<VkDescriptorSetLayout> layouts(frameCount, descriptorLayout);
-        VkDescriptorSetAllocateInfo        allocation{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
+        VkDescriptorSetAllocateInfo        allocation{};
+        allocation.sType              = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
         allocation.descriptorPool     = pool;
         allocation.descriptorSetCount = frameCount;
         allocation.pSetLayouts        = layouts.data();
@@ -94,7 +97,8 @@ void VulkanSkinPaletteBuffer::update(uint32_t frame, const GtsSkinPalette& palet
             std::make_unique<VulkanSkinningBuffer>(device, physicalDevice, bytes, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
     buffer->write(palette.matrices.data(), bytes);
     VkDescriptorBufferInfo info{buffer->handle(), 0, bytes};
-    VkWriteDescriptorSet   write{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+    VkWriteDescriptorSet   write{};
+    write.sType           = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
     write.dstSet          = sets.at(frame);
     write.dstBinding      = DescriptorBinding;
     write.descriptorCount = 1;

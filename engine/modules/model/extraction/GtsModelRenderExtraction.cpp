@@ -4,6 +4,7 @@
 #include "GtsRealizedModel.h"
 #include "GtsRealizedModelMaterials.h"
 #include "GtsSkinPalette.h"
+#include "GtsAnimationPose.h"
 #include "GtsModelValidationMath.h"
 #include <unordered_map>
 #include <stdexcept>
@@ -42,6 +43,20 @@ GtsModelExtractionResult extractModelRenderState(std::shared_ptr<const GtsModelI
             auto geometry =
                 std::shared_ptr<const GtsRealizedGeometry>(model, &model->geometry[occurrence.geometryIndex]);
             const bool                            skinned = geometry->profile() == GtsGeometryProfile::Skinned;
+            const auto* pose = occurrence.poseNodeIndex
+                                   ? &instance->occurrences.at(occurrence.hierarchyUseIndex.value()).pose()
+                                   : nullptr;
+            std::shared_ptr<const std::vector<float>> weights;
+            const auto                                targets = geometry->morphTargets();
+            if (!targets.empty())
+            {
+                if (!pose)
+                    throw std::runtime_error("Morph geometry requires a mapped pose node");
+                const auto& sample = pose->morphWeights.at(*occurrence.poseNodeIndex);
+                if (sample.size() != targets.size())
+                    throw std::runtime_error("Pose weight count does not match mesh targets");
+                weights = std::make_shared<const std::vector<float>>(sample);
+            }
             std::shared_ptr<const GtsSkinPalette> palette;
             auto                                  worldFromGeometry = worldTransform;
             if (skinned)
@@ -59,11 +74,8 @@ GtsModelExtractionResult extractModelRenderState(std::shared_ptr<const GtsModelI
             }
             else if (occurrence.skinBindingIndex)
                 throw std::runtime_error("Rigid geometry has an unexpected skin binding");
-            else if (occurrence.poseNodeIndex)
-            {
-                const auto& pose = instance->occurrences.at(occurrence.hierarchyUseIndex.value()).pose();
-                worldFromGeometry *= pose.modelTransforms.at(*occurrence.poseNodeIndex);
-            }
+            else if (pose)
+                worldFromGeometry *= pose->modelTransforms.at(*occurrence.poseNodeIndex);
             else
                 worldFromGeometry *= transforms[occurrence.modelNodeIndex];
             for (uint32_t primitive = 0; primitive < geometry->primitives().size(); ++primitive)
@@ -84,7 +96,13 @@ GtsModelExtractionResult extractModelRenderState(std::shared_ptr<const GtsModelI
                     const auto state = resources ? makeMaterialFrameState(*gpuState) : materials.frameState(handle);
                     found            = materialStates.emplace(handle, state).first;
                 }
-                GtsModelDraw draw{instance, index, geometry, primitive, found->second, worldFromGeometry};
+                GtsModelDraw draw{.occurrenceOwner   = instance,
+                                  .occurrenceIndex   = index,
+                                  .geometry          = geometry,
+                                  .primitiveIndex    = primitive,
+                                  .material          = found->second,
+                                  .worldFromGeometry = worldFromGeometry,
+                                  .morphWeights      = weights};
                 if (!gts::model::validation_detail::hasFiniteElements(draw.worldFromGeometry))
                     throw std::runtime_error("Non-finite object placement");
                 if (skinned)

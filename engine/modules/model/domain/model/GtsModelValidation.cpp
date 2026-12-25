@@ -401,6 +401,18 @@ GtsModelValidationResult validateGtsModelPrimitive(const GtsModelPrimitive& prim
     return result;
 }
 
+GtsModelValidationResult validateGtsModelMorphLayout(const GtsModelMesh& mesh)
+{
+    GtsModelValidationResult result;
+    for (size_t i = 1; i < mesh.primitives.size(); ++i)
+        if (mesh.primitives[i].morphTargets.size() != mesh.primitives.front().morphTargets.size())
+            addError(result,
+                     "MODEL_MORPH_TARGET_COUNT",
+                     "All primitives in a mesh must share the same morph target count.",
+                     "primitives[" + std::to_string(i) + "].morphTargets");
+    return result;
+}
+
 GtsModelValidationResult validateGtsModelAsset(const GtsModelAsset& asset)
 {
     GtsModelValidationResult result;
@@ -449,17 +461,13 @@ GtsModelValidationResult validateGtsModelAsset(const GtsModelAsset& asset)
     for (size_t meshIndex = 0; meshIndex < asset.meshes.size(); ++meshIndex)
     {
         const GtsModelMesh& mesh = asset.meshes[meshIndex];
+        const auto          meshLocation = "meshes[" + std::to_string(meshIndex) + "]";
+        appendErrors(validateGtsModelMorphLayout(mesh), meshLocation, result);
         for (size_t primitiveIndex = 0; primitiveIndex < mesh.primitives.size(); ++primitiveIndex)
         {
             const GtsModelPrimitive& primitive = mesh.primitives[primitiveIndex];
-            const std::string        location =
-                "meshes[" + std::to_string(meshIndex) + "].primitives[" + std::to_string(primitiveIndex) + "]";
+            const auto               location  = meshLocation + ".primitives[" + std::to_string(primitiveIndex) + "]";
             validatePrimitive(primitive, location, result);
-            if (primitive.morphTargets.size() != mesh.primitives.front().morphTargets.size())
-                addError(result,
-                         "MODEL_MORPH_TARGET_COUNT",
-                         "All primitives in a mesh must share the same morph target count.",
-                         location + ".morphTargets");
             if (primitive.materialIndex && *primitive.materialIndex >= asset.materials.size())
             {
                 addError(result,

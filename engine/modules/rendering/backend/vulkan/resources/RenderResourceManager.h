@@ -17,6 +17,9 @@ class CameraBufferManager;
 class TextureManager;
 class FontManager;
 class ObjectSSBOManager;
+class VulkanMorphBuffers;
+struct GtsModelDraw;
+struct GtsModelFrameData;
 struct ShadowMaps;
 struct MeshResource;
 struct TextureResource;
@@ -39,6 +42,7 @@ class RenderResourceManager : public IResourceProvider
     std::unique_ptr<gts::vulkan::EnvironmentResourceManager> environmentResourceManager;
     std::unique_ptr<FontManager>                             fontManager;
     std::unique_ptr<ObjectSSBOManager>                       objectSSBOManager;
+    std::unique_ptr<VulkanMorphBuffers>                      morphBuffers;
 
     public:
     explicit RenderResourceManager(VulkanBackendContext& backendContext);
@@ -66,7 +70,7 @@ class RenderResourceManager : public IResourceProvider
 
     void releaseProceduralMesh(mesh_id_type id) override;
 
-    void beginFrame(uint32_t frame);
+    void beginFrame(uint32_t frame, const GtsModelFrameData& scene, const GtsModelFrameData* preview);
 
     void beginProceduralMeshUpdateBatch(uint32_t meshCount) override;
 
@@ -138,10 +142,11 @@ class RenderResourceManager : public IResourceProvider
     void releaseObjectSlot(ssbo_id_type slot) override;
 
     uint32_t writeObjectDataForFrameAndMarkStale(uint32_t frameIndex, ssbo_id_type slot, const ObjectUBO& data);
+    void     writeModelObject(uint32_t frame, ssbo_id_type slot, const GtsModelDraw& draw);
 
     uint32_t writePendingObjectDataForFrame(uint32_t frameIndex);
 
-    void flushObjectSSBO(uint32_t frameIndex);
+    void flushObjectBuffers(uint32_t frameIndex);
 
     VkDescriptorSet getObjectSSBODescriptorSet(uint32_t frameIndex);
 };

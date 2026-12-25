@@ -16,7 +16,8 @@ DescriptorSetManager::DescriptorSetManager(VulkanBackendContext& backendContext,
             {1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, lightingStages, nullptr}};
         descriptorSetLayouts[0] = createLayout(cameraBindings);
         // set 1: object SSBO (storage buffer — replaces the old per-object UBO)
-        descriptorSetLayouts[1] = createLayout(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, VK_SHADER_STAGE_VERTEX_BIT, 1);
+        // Object transforms, immutable morph deltas and frame-local weighted target offsets.
+        descriptorSetLayouts[1] = createLayout(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, VK_SHADER_STAGE_VERTEX_BIT, 3);
         // set 2: material texture samplers. Binding 0 is the base-color
         // sampler used by unlit, UI, and particle shaders.
         descriptorSetLayouts[2] = createLayout(
@@ -35,7 +36,7 @@ DescriptorSetManager::DescriptorSetManager(VulkanBackendContext& backendContext,
                        viewSets,
                        VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT);
         // Object SSBO pool — fixed: one set per frame in flight, shared for all objects
-        ssboDescriptorPool = createPool({{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, framesInFlight}}, framesInFlight, 0);
+        ssboDescriptorPool = createPool({{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 3 * framesInFlight}}, framesInFlight, 0);
         // Sampler pool — scales with unique texture/material/environment
         // descriptor sets, not object count.
         constexpr uint32_t MAX_TEXTURE_DESCRIPTOR_SETS = 512;
@@ -85,7 +86,10 @@ std::vector<VkDescriptorSet> DescriptorSetManager::allocateForCamera(std::span<c
 std::vector<VkDescriptorSet> DescriptorSetManager::allocateForObjectSSBO(const std::vector<VkBuffer>& buffers,
                                                                          VkDeviceSize                 range)
 {
-    return allocateBufferSets(1, ssboDescriptorPool, {{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, buffers, range}});
+    // Vulkan requires valid descriptors even for zero iterations of the vertex shader's morph loop.
+    // The first nonempty sample replaces bindings 1 and 2 for that fenced frame.
+    const BufferBinding storage{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, buffers, range};
+    return allocateBufferSets(1, ssboDescriptorPool, {storage, storage, storage});
 }
 
 std::vector<VkDescriptorSet>

@@ -12,6 +12,15 @@ namespace
         bounds.valid = true;
     }
 
+    std::vector<gts::rendering::AssetBounds> morphBounds(std::span<const GtsMorphTarget> targets)
+    {
+        std::vector<gts::rendering::AssetBounds> bounds(targets.size());
+        for (size_t i = 0; i < targets.size(); ++i)
+            for (const auto& delta : targets[i].positionDeltas)
+                includePoint(bounds[i], delta);
+        return bounds;
+    }
+
     template <class Mesh> std::vector<GtsRealizedPrimitive> canonicalRanges(const Mesh& mesh)
     {
         std::vector<GtsRealizedPrimitive> result;
@@ -27,12 +36,13 @@ namespace
 } // namespace
 
 GtsRealizedGeometry::GtsRealizedGeometry(std::shared_ptr<const GtsPreparedStaticMesh> mesh)
-    : storage(mesh), ranges(canonicalRanges(*mesh)), meshBounds(gts::rendering::computeAssetBounds(mesh->vertices))
+    : storage(mesh), ranges(canonicalRanges(*mesh)), meshBounds(gts::rendering::computeAssetBounds(mesh->vertices)),
+      deltaBounds(morphBounds(mesh->morphTargets))
 {
 }
 
 GtsRealizedGeometry::GtsRealizedGeometry(std::shared_ptr<const GtsPreparedSkinnedMesh> mesh)
-    : storage(mesh), ranges(canonicalRanges(*mesh))
+    : storage(mesh), ranges(canonicalRanges(*mesh)), deltaBounds(morphBounds(mesh->morphTargets))
 {
     // Stored/bind-space bounds only; animated/conservative bounds are not evaluated here.
     // Store bounds for the vertices influenced by each joint. Each frame only transforms the boxes.
@@ -51,16 +61,40 @@ GtsRealizedGeometry::GtsRealizedGeometry(std::shared_ptr<const GtsPreparedSkinne
     }
 }
 
-gts::rendering::AssetBounds GtsRealizedGeometry::worldBounds(const glm::mat4&           placement,
-                                                             std::span<const glm::mat4> palette) const
+std::span<const GtsMorphTarget> GtsRealizedGeometry::morphTargets() const
 {
+    if (const auto* mesh = staticMesh())
+        return mesh->morphTargets;
+    if (const auto* mesh = skinnedMesh())
+        return mesh->morphTargets;
+    return {};
+}
+
+gts::rendering::AssetBounds GtsRealizedGeometry::worldBounds(const glm::mat4&           placement,
+                                                             std::span<const glm::mat4> palette,
+                                                             std::span<const float>     morphWeights) const
+{
+    if (morphWeights.size() != deltaBounds.size())
+        throw std::runtime_error("Morph weights must cover the mesh targets");
+    // Signed weights may reverse each interval. Expand in bind space before
+    // transforming each joint box so skinning cannot move a visible morph outside it.
+    glm::vec3 deltaMin(0), deltaMax(0);
+    for (size_t i = 0; i < morphWeights.size(); ++i)
+    {
+        const auto a = morphWeights[i] * deltaBounds[i].min;
+        const auto b = morphWeights[i] * deltaBounds[i].max;
+        deltaMin += glm::min(a, b);
+        deltaMax += glm::max(a, b);
+    }
     gts::rendering::AssetBounds result;
     const auto                  includeBox = [&](const gts::rendering::AssetBounds& box, const glm::mat4& transform)
     {
-        const glm::vec3 center = transform * glm::vec4((box.min + box.max) * 0.5f, 1);
+        const auto      min    = box.min + deltaMin;
+        const auto      max    = box.max + deltaMax;
+        const glm::vec3 center = transform * glm::vec4((min + max) * 0.5f, 1);
         const glm::mat3 linear(transform);
         const glm::mat3 absolute{glm::abs(linear[0]), glm::abs(linear[1]), glm::abs(linear[2])};
-        const glm::vec3 extent = absolute * ((box.max - box.min) * 0.5f);
+        const glm::vec3 extent = absolute * ((max - min) * 0.5f);
         includePoint(result, center - extent);
         includePoint(result, center + extent);
     };

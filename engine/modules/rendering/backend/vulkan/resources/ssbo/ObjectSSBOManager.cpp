@@ -189,7 +189,8 @@ ObjectUBO ObjectSSBOManager::emptyObjectData()
 
 bool ObjectSSBOManager::sameObjectData(const ObjectUBO& lhs, const ObjectUBO& rhs)
 {
-    return lhs.model == rhs.model && lhs.uvTransform == rhs.uvTransform && lhs.tint == rhs.tint;
+    return lhs.model == rhs.model && lhs.uvTransform == rhs.uvTransform && lhs.tint == rhs.tint &&
+           lhs.morphRange == rhs.morphRange;
 }
 
 void ObjectSSBOManager::releaseBuffers()

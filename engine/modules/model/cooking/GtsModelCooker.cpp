@@ -51,6 +51,13 @@ namespace gts::rendering
                               sourcePath);
         for (const auto& mesh : model.meshes)
             for (const auto& primitive : mesh.primitives)
+            {
+                if (!primitive.morphTargets.empty())
+                    addCookDiagnostic(result,
+                                      AssetDiagnosticSeverity::Error,
+                                      "ASSET_COOK_V1_CAPABILITY",
+                                      "Cooked-v1 cannot preserve morph targets in mesh " + mesh.name,
+                                      sourcePath);
                 for (const auto& attribute : primitive.attributes)
                     if (attribute.semantic == GtsVertexSemantic::Joints ||
                         attribute.semantic == GtsVertexSemantic::Weights)
@@ -59,6 +66,7 @@ namespace gts::rendering
                                           "ASSET_COOK_V1_CAPABILITY",
                                           "Cooked-v1 cannot preserve weighted geometry in mesh " + mesh.name,
                                           sourcePath);
+            }
         if (model.meshes.empty())
             addCookDiagnostic(result,
                               AssetDiagnosticSeverity::Error,

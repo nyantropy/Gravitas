@@ -22,7 +22,7 @@ bool GtsStaticMeshPreparationResult::hasWarnings() const
 
 GtsStaticMeshPreparationResult prepareGtsStaticMesh(const GtsModelMesh& mesh)
 {
-    std::vector<GtsModelDiagnostic> diagnostics;
+    auto                            diagnostics   = validateGtsModelMorphLayout(mesh).diagnostics;
     size_t                          totalVertices = 0;
     size_t                          totalIndices  = 0;
     const size_t                    maximumCount  = std::numeric_limits<uint32_t>::max();
@@ -37,11 +37,6 @@ GtsStaticMeshPreparationResult prepareGtsStaticMesh(const GtsModelMesh& mesh)
             diagnostic.location.replace(0, std::string("primitive").size(), location);
             diagnostics.push_back(std::move(diagnostic));
         }
-        if (!primitive.morphTargets.empty())
-            diagnostics.push_back({GtsModelDiagnosticSeverity::Error,
-                                   "STATIC_MORPH_UNSUPPORTED",
-                                   "Static mesh preparation cannot discard morph targets.",
-                                   location});
         if (primitive.topology != GtsModelPrimitiveTopology::Triangles)
         {
             diagnostics.push_back({GtsModelDiagnosticSeverity::Error,
@@ -92,6 +87,7 @@ GtsStaticMeshPreparationResult prepareGtsStaticMesh(const GtsModelMesh& mesh)
     }
 
     GtsPreparedStaticMesh prepared;
+    prepared.morphTargets = gtsGeometryPreparationDetail::prepareMorphTargets(mesh);
     prepared.name = mesh.name;
     prepared.vertices.reserve(totalVertices);
     prepared.indices.reserve(totalIndices);
