@@ -9,14 +9,16 @@ class GtsModelClipReference
 {
     public:
     uint32_t                index() const;
+    float                   durationSeconds() const;
     const GtsModelResource* model() const;
     bool                    operator==(const GtsModelClipReference&) const = default;
 
     private:
     friend class GtsModelResource;
-    GtsModelClipReference(const GtsModelResource* owner, uint32_t index);
+    GtsModelClipReference(const GtsModelResource* owner, uint32_t index, float durationSeconds);
     const GtsModelResource* owner;
     uint32_t                clipIndex;
+    float                   duration;
 };
 
 struct GtsModelClipLookupResult

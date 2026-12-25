@@ -21,6 +21,9 @@ namespace gts::rendering
 {
     GtsModelHandle
     loadAssetModel(const EcsControllerContext& context, const std::string& manifestPath, GtsModelCapabilities required);
+    GtsModelHandle loadAssetModel(const EcsControllerContext&  context,
+                                  const assets::AssetManifest& manifest,
+                                  GtsModelCapabilities         required);
 
     class VisualAsset
     {

@@ -1246,7 +1246,8 @@ Sharing a model handle shares content/geometry, not independent playback state.
 
 `findGtsModelClip(handle, name, optionalHierarchyUse)` resolves a unique name and
 checks compatibility with the specified use. References belong to one model
-resource. Applications choose semantic names and query `gtsModelHierarchyUseCount(handle)`.
+resource. `GtsModelClipReference::durationSeconds()` returns the authored duration
+at normal speed. Applications choose semantic names and query `gtsModelHierarchyUseCount(handle)`.
 An ordinary animated prop has one hierarchy use at index zero.
 
 `play(use, clip, options = {})`, `stop(use)` and `updateAnimations(deltaSeconds)`
@@ -2215,7 +2216,9 @@ The name comes from `MaterialInstance::sourceName` on cooked materials.
 
 When a caller needs to select clips or own playback, use
 `gts::rendering::loadAssetModel(ctx, manifestPath, requiredCapabilities)`
-from `VisualAsset.h`. It requires `cooked_mesh_materials` and returns a
+from `VisualAsset.h`. If placement also needs the manifest's bounds or scale,
+load it once and pass the `AssetManifest` in place of `manifestPath`.
+Both overloads require `cooked_mesh_materials` and return a
 `GtsModelHandle` through the same cooked resolution and model request.
 Create independent instances with `modelInstances(world).create(handle)`.
 

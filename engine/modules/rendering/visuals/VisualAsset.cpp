@@ -33,9 +33,15 @@ namespace gts::rendering
     GtsModelHandle
     loadAssetModel(const EcsControllerContext& context, const std::string& manifestPath, GtsModelCapabilities required)
     {
-        const auto manifest = assets::loadAssetManifestOrThrow(manifestPath);
+        return loadAssetModel(context, assets::loadAssetManifestOrThrow(manifestPath), required);
+    }
+
+    GtsModelHandle loadAssetModel(const EcsControllerContext&  context,
+                                  const assets::AssetManifest& manifest,
+                                  GtsModelCapabilities         required)
+    {
         if (manifest.materialMode != assets::AssetMaterialMode::CookedMeshMaterials)
-            throw std::invalid_argument("Model handles require authored materials: " + manifestPath);
+            throw std::invalid_argument("Model handles require authored materials: " + manifest.id);
         return requireModel(context, {manifest.runtimeModelPath(), required});
     }
 

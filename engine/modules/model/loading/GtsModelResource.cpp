@@ -98,7 +98,7 @@ GtsModelClipLookupResult GtsModelResource::findClip(std::string_view        name
             return result;
         }
     }
-    return {GtsModelClipReference(this, *found), {}};
+    return {GtsModelClipReference(this, *found, clips()[*found].durationSeconds), {}};
 }
 
 const GtsAnimationClipAsset* GtsModelResource::clip(GtsModelClipReference reference) const
