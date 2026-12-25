@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -21,6 +22,7 @@
 #include "FrustumCullingStrategy.h"
 #include "GlmConfig.h"
 #include "MaterialReferenceHelpers.h"
+#include "ModelInstanceComponent.h"
 #include "PointLightComponent.h"
 #include "RenderPipeline.h"
 #include "TimeContext.h"
@@ -30,6 +32,15 @@
 
 namespace gts::tools
 {
+    namespace
+    {
+        void requirePlayback(const GtsModelInstanceStatus& status)
+        {
+            if (!status.succeeded())
+                throw std::runtime_error("Asset animation: " + status.diagnostics.front().message);
+        }
+    } // namespace
+
     struct AssetPreviewWorld::FramedBounds
     {
         glm::vec3 offset{0.0f};
@@ -123,34 +134,112 @@ namespace gts::tools
 
     void AssetPreviewWorld::destroy()
     {
+        clearAsset();
         cameraEntity = INVALID_ENTITY;
-        assetEntity  = INVALID_ENTITY;
+        world.clear();
+        renderPipeline.resetSceneState();
+        installed = false;
+    }
+
+    void AssetPreviewWorld::clearAsset()
+    {
+        if (assetEntity == INVALID_ENTITY)
+            return;
+
+        playing       = false;
+        selectedClip  = 0;
+        animatedModel = nullptr;
+        clips.clear();
+        if (entityAlive(assetEntity))
+            world.destroyEntity(assetEntity);
+        assetEntity = INVALID_ENTITY;
         currentManifestPath.clear();
         currentManifest = {};
         cameraState     = {};
-        world.clear();
-        renderPipeline.resetSceneState();
-        installed        = false;
+    }
+
+    bool AssetPreviewWorld::matches(const std::string& manifestPath, const assets::AssetManifest& manifest) const
+    {
+        return manifestPath == currentManifestPath && manifest == currentManifest;
     }
 
     void AssetPreviewWorld::syncAsset(const EcsControllerContext&  context,
                                       const std::string&           manifestPath,
                                       const assets::AssetManifest& manifest)
     {
-        if (!installed || (manifestPath == currentManifestPath && manifest == currentManifest))
+        if (!installed || matches(manifestPath, manifest))
             return;
 
         modelInstances(world, context);
         const rendering::VisualAsset asset(context, manifest);
-        if (entityAlive(assetEntity))
-            world.destroyEntity(assetEntity);
+        clearAsset();
         TransformComponent transform;
         transform.scale     = manifest.scale;
         transform.position  = framedBounds(manifest).offset;
         assetEntity         = asset.instantiate(world, transform);
         currentManifest     = manifest;
         currentManifestPath = manifestPath;
-        cameraState         = {};
+
+        if (!world.hasComponent<ModelInstanceComponent>(assetEntity))
+            return;
+
+        const auto& instance = world.getComponent<ModelInstanceComponent>(assetEntity).instance;
+        for (const auto& clip : listGtsModelClips(instance->model()))
+        {
+            for (const auto use : clip.compatibleUses)
+                clips.push_back({nextClipId++, clip.name, clip.reference, use});
+        }
+        if (clips.empty())
+            return;
+        animatedModel = instance.get();
+        selectClip(clips.front().id);
+    }
+
+    AssetPreviewPlayback AssetPreviewWorld::playback() const
+    {
+        if (clips.empty())
+            return {};
+        const auto& clip  = clips[selectedClip];
+        const auto& state = animatedModel->animationOccurrences()[clip.use].playback();
+        return {clips, clip.id, state.timeSeconds, playing};
+    }
+
+    void AssetPreviewWorld::selectClip(uint32_t id)
+    {
+        const auto choice = std::ranges::find(clips, id, &AssetPreviewClip::id);
+        if (choice == clips.end())
+            return;
+
+        const auto previousUse = clips[selectedClip].use;
+        if (previousUse != choice->use)
+            requirePlayback(animatedModel->stop(previousUse));
+        requirePlayback(animatedModel->play(choice->use, choice->reference, {.looping = false, .restart = true}));
+        selectedClip = static_cast<std::size_t>(choice - clips.begin());
+        playing      = false;
+    }
+
+    void AssetPreviewWorld::togglePlayback()
+    {
+        if (clips.empty() || clips[selectedClip].reference.durationSeconds() == 0)
+            return;
+        if (animatedModel->animationOccurrences()[clips[selectedClip].use].playback().completed)
+            restart();
+        playing = !playing;
+    }
+
+    void AssetPreviewWorld::restart()
+    {
+        if (clips.empty())
+            return;
+        requirePlayback(animatedModel->seek(clips[selectedClip].use, 0));
+    }
+
+    void AssetPreviewWorld::seek(double timeSeconds)
+    {
+        if (clips.empty())
+            return;
+        requirePlayback(animatedModel->seek(clips[selectedClip].use, timeSeconds));
+        playing = false;
     }
 
     EditorPreviewRenderData AssetPreviewWorld::buildFrame(float                                  dt,
@@ -203,6 +292,12 @@ namespace gts::tools
         previewTime.deltaTime         = previewTime.unscaledDeltaTime;
         previewTime.timeScale         = 1.0f;
         previewTime.frame             = ++frame;
+
+        if (playing)
+        {
+            requirePlayback(animatedModel->updateAnimations(previewTime.deltaTime));
+            playing = !animatedModel->animationOccurrences()[clips[selectedClip].use].playback().completed;
+        }
 
         EcsControllerContext previewCtx{.world = world, .frameData = {}};
         auto&                rendering = gts::rendering::controllerContext(previewCtx);

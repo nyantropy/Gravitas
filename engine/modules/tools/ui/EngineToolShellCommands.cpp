@@ -128,6 +128,14 @@ namespace gts::tools
                 previewCoordinator.resetAssetPreview();
                 break;
 
+            case ToolCommandType::SelectAssetClip:
+            case ToolCommandType::ToggleAssetPlayback:
+            case ToolCommandType::RestartAssetPreview:
+            case ToolCommandType::SeekAssetPreview:
+                if (activeWorkspace == ToolWorkspace::Assets)
+                    previewCoordinator.applyAssetCommand(ctx.world, assetSession.selected(), command);
+                break;
+
             case ToolCommandType::NewParticleEffect:
             case ToolCommandType::SaveParticleEffectAs:
                 if (particleSession.create(

@@ -8,6 +8,7 @@
 #include "EditorPreviewRenderData.h"
 #include "RenderingControllerContext.h"
 #include "TimeContext.h"
+#include "ToolCommand.h"
 #include <stdexcept>
 #include <utility>
 
@@ -66,6 +67,60 @@ namespace gts::tools
         return manifestPath == failedManifest ? previewError : std::string{};
     }
 
+    AssetPreviewPlayback EngineToolPreviewCoordinator::assetPlayback(const AssetBrowserEntry* asset) const
+    {
+        if (!asset || !asset->valid || !assetPreviewWorld->matches(asset->manifestPath, asset->manifest))
+            return {};
+        return assetPreviewWorld->playback();
+    }
+
+    void EngineToolPreviewCoordinator::applyAssetCommand(ECSWorld&                world,
+                                                         const AssetBrowserEntry* asset,
+                                                         const ToolCommand&       command)
+    {
+        // A queued edit belongs to the clip shown when the control received input.
+        const auto playback = assetPlayback(asset);
+        if (playback.clips.empty() || command.index != playback.selected)
+            return;
+
+        try
+        {
+            switch (command.type)
+            {
+            case ToolCommandType::SelectAssetClip:
+                assetPreviewWorld->selectClip(command.uintValue);
+                break;
+            case ToolCommandType::ToggleAssetPlayback:
+                assetPreviewWorld->togglePlayback();
+                break;
+            case ToolCommandType::RestartAssetPreview:
+                assetPreviewWorld->restart();
+                break;
+            case ToolCommandType::SeekAssetPreview:
+                assetPreviewWorld->seek(command.floatValue);
+                break;
+            default:
+                break;
+            }
+        }
+        catch (const std::runtime_error& error)
+        {
+            failAsset(world, asset->manifestPath, error.what());
+        }
+    }
+
+    void EngineToolPreviewCoordinator::failAsset(ECSWorld&          world,
+                                                 const std::string& manifestPath,
+                                                 const std::string& message)
+    {
+        // A failed load may leave a partially installed entity. Retry on explicit selection.
+        assetPreviewWorld->destroy();
+        clearPreviewRender(world);
+        previewTexture = 0;
+        failedManifest = manifestPath;
+        previewError   = "Preview unavailable\n" + message + "\nSelect the asset again to retry.";
+    }
+
     void EngineToolPreviewCoordinator::syncParticle(const ParticleEditorSession& session)
     {
         if (!session.hasAsset() || session.path().empty())
@@ -95,6 +150,7 @@ namespace gts::tools
             asset = assetSession.selected();
             if (!asset || !asset->valid)
             {
+                assetPreviewWorld->clearAsset();
                 clear(ctx.world);
                 return;
             }
@@ -131,13 +187,7 @@ namespace gts::tools
             }
             catch (const std::runtime_error& error)
             {
-                // A failed load may leave a partially installed entity. Retry on explicit selection.
-                assetPreviewWorld->destroy();
-                clearPreviewRender(ctx.world);
-                previewTexture = 0;
-                failedManifest = asset->manifestPath;
-                previewError =
-                    std::string("Preview unavailable\n") + error.what() + "\nSelect the asset again to retry.";
+                failAsset(ctx.world, asset->manifestPath, error.what());
                 return;
             }
         }

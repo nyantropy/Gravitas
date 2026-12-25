@@ -2604,6 +2604,9 @@ inspector groups the manifest, files and render settings under collapsible
 headings. File paths are relative to `resources/assets`. The status bar
 shows the selected manifest's location on disk. The browser uses
 `VisualAsset` and the same model extraction and culling as a runtime scene.
+An animated preview starts paused at the first sample of its first playable
+clip. The preview has its own instance, independent of any actors in the
+scene. Switching tabs freezes the preview until you return to Assets.
 A valid manifest can reference a missing mesh or model. The preview shows the load
 error. After fixing the asset, select the row again to retry.
 

@@ -2,16 +2,37 @@
 #include "ToolExecutionInputs.h"
 #include "AssetManifest.h"
 #include "ECSWorld.h"
+#include "GtsModelClipReference.h"
 #include "RenderPipeline.h"
 #include "EngineToolViewportCameraControl.h"
+#include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <vector>
 struct EditorPreviewRenderData;
 struct RenderViewportRect;
 struct EcsControllerContext;
+class GtsModelInstance;
 namespace gts::tools
 {
+    struct AssetPreviewClip
+    {
+        uint32_t              id;
+        std::string           name;
+        GtsModelClipReference reference;
+        uint32_t              use;
+    };
+
+    struct AssetPreviewPlayback
+    {
+        // The preview owns these choices until the displayed asset changes.
+        std::span<const AssetPreviewClip> clips;
+        uint32_t                          selected    = 0;
+        double                            timeSeconds = 0;
+        bool                              playing     = false;
+    };
+
     class AssetPreviewWorld
     {
         public:
@@ -24,10 +45,18 @@ namespace gts::tools
         void ensure();
 
         void destroy();
+        void clearAsset();
 
+        bool matches(const std::string& manifestPath, const assets::AssetManifest& manifest) const;
         void syncAsset(const EcsControllerContext&  context,
                        const std::string&           manifestPath,
                        const assets::AssetManifest& manifest);
+
+        AssetPreviewPlayback playback() const;
+        void                 selectClip(uint32_t id);
+        void                 togglePlayback();
+        void                 restart();
+        void                 seek(double timeSeconds);
 
         EditorPreviewRenderData buildFrame(float                                  dt,
                                            const RenderViewportRect&              viewport,
@@ -46,6 +75,14 @@ namespace gts::tools
         EngineToolOrbitCameraState cameraState;
         bool                       installed = false;
         uint64_t                   frame     = 0;
+
+        // The entity owns the instance. Its address survives component relocation.
+        GtsModelInstance*             animatedModel = nullptr;
+        std::vector<AssetPreviewClip> clips;
+        std::size_t                   selectedClip = 0;
+        // IDs stay unique across replacements and retries in the same tool session.
+        uint32_t nextClipId = 1;
+        bool     playing    = false;
 
         void createCamera();
 

@@ -9,6 +9,9 @@ namespace gts::tools
 {
     struct EngineToolInputCaptureComponent;
     struct ToolPreviewInputs;
+    struct ToolCommand;
+    struct AssetBrowserEntry;
+    struct AssetPreviewPlayback;
     class AssetBrowserSession;
     class AssetPreviewWorld;
     class ParticleEditorSession;
@@ -26,7 +29,9 @@ namespace gts::tools
         void                          resetAssetPreview();
         texture_id_type               texture() const;
         std::string                   assetError(const std::string& manifestPath) const;
-        void                          syncParticle(const ParticleEditorSession& session);
+        AssetPreviewPlayback          assetPlayback(const AssetBrowserEntry* asset) const;
+        void applyAssetCommand(ECSWorld& world, const AssetBrowserEntry* asset, const ToolCommand& command);
+        void syncParticle(const ParticleEditorSession& session);
         void publish(const EcsControllerContext&            ctx,
                      ToolWorkspace                          activeWorkspace,
                      const EngineToolInputCaptureComponent& inputCapture,
@@ -34,6 +39,8 @@ namespace gts::tools
                      const AssetBrowserSession&             assetSession);
 
         private:
+        void failAsset(ECSWorld& world, const std::string& manifestPath, const std::string& message);
+
         std::unique_ptr<ParticlePreviewWorld> particlePreviewWorld;
         std::unique_ptr<AssetPreviewWorld>    assetPreviewWorld;
         texture_id_type                       previewTexture = 0;
