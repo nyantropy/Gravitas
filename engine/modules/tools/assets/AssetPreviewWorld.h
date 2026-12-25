@@ -28,9 +28,10 @@ namespace gts::tools
     {
         // The preview owns these choices until the displayed asset changes.
         std::span<const AssetPreviewClip> clips;
-        uint32_t                          selected    = 0;
-        double                            timeSeconds = 0;
-        bool                              playing     = false;
+        uint32_t                          selected        = 0;
+        double                            timeSeconds     = 0;
+        float                             durationSeconds = 0;
+        bool                              playing         = false;
     };
 
     class AssetPreviewWorld

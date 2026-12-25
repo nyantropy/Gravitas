@@ -1668,8 +1668,15 @@ and an increasing range. It returns the displayed float, so an adjacent
 field can show the draft during a drag. Pass the committed model value
 back to `sync` each frame. Forward events through `onEvent` and take
 `consumeCommittedValue()` in the same handler. A track press steps from
-the minimum. Dragging the thumb steps from the original value. Release
-commits once, including outside the track. Cancel discards the draft.
+the minimum. Dragging the thumb steps from the original value. By default,
+release commits once, including outside the track. Cancel discards the draft.
+
+Set `UiSliderDesc::liveUpdate` to `true` for live previews.
+`consumeCommittedValue()` then reports the first drag sample, even if the
+thumb hasn't moved, and each subsequent change. Release keeps the last
+sample without reporting it twice. Cancel reports the value from the start
+of the drag so the owner can restore it.
+
 Focused `UiNavigationRole::Slider` nodes receive `UiEventType::NavigationAdjust`
 for **Left/Right**. The widget commits one step per adjustment.
 Use `gts::ui::stepValue(value, step, stepCount)` from the same header for
@@ -2604,11 +2611,24 @@ inspector groups the manifest, files and render settings under collapsible
 headings. File paths are relative to `resources/assets`. The status bar
 shows the selected manifest's location on disk. The browser uses
 `VisualAsset` and the same model extraction and culling as a runtime scene.
-An animated preview starts paused at the first sample of its first playable
-clip. The preview has its own instance, independent of any actors in the
-scene. Switching tabs freezes the preview until you return to Assets.
 A valid manifest can reference a missing mesh or model. The preview shows the load
 error. After fixing the asset, select the row again to retry.
+
+For assets with playable clips, expand **Animation** at the top of the
+inspector. The first clip starts paused at zero. Choosing another **Clip**
+resets the preview to its first pose and preserves orbit and zoom. The
+preview has its own instance, independent of actors in the scene. Switching
+tabs freezes the preview until you return to Assets.
+
+**Play** runs to the end and holds the last pose. Press **Play** again to
+replay. **Pause** holds the current pose. **Restart** returns to zero and
+keeps the current playing or paused state.
+
+**Time** shows elapsed and total seconds. Drag the slider to pause and
+preview poses as you move. Release anywhere to keep the pose or press
+**Esc** during the drag to restore the starting time and stay paused.
+With the slider focused, **Left/Right** step by 0.01 seconds. A clip with
+zero duration shows its pose and time without a slider or playback buttons.
 
 Navigating a preview in **Assets** or **Particles** leaves the World
 camera and scene selection unchanged.

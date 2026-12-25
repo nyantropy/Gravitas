@@ -7,6 +7,7 @@
 #include <string>
 #include <utility>
 #include "AssetBrowserSession.h"
+#include "AssetPreviewWorld.h"
 #include "ParticleEditorSession.h"
 #include "ParticleEffectAsset.h"
 #include "ParticleModuleAuthoring.h"
@@ -24,7 +25,43 @@ namespace gts::tools
             if (!asset)
                 return;
 
-            constexpr float     assetLabelWidth = 0.21f;
+            constexpr float assetLabelWidth = 0.21f;
+            const auto      playback        = previewCoordinator.assetPlayback(asset);
+            if (!playback.clips.empty())
+            {
+                ToolPropertySection animation;
+                animation.title       = "Animation";
+                animation.collapseKey = "asset.animation";
+                animation.labelWidth  = assetLabelWidth;
+
+                ToolPropertyDescriptor selector;
+                selector.id            = "asset.clip";
+                selector.displayName   = "Clip";
+                selector.kind          = ToolPropertyKind::Enum;
+                selector.uintValue     = playback.selected;
+                selector.command.type  = ToolCommandType::SelectAssetClip;
+                selector.command.index = playback.selected;
+                for (const auto& clip : playback.clips)
+                    selector.enumValues.push_back({clip.id, clip.name});
+                animation.properties.push_back(std::move(selector));
+
+                const bool canPlay = playback.durationSeconds > 0;
+                ToolPropertyDescriptor timeline;
+                timeline.id            = "asset.time." + std::to_string(playback.selected);
+                timeline.displayName   = "Time";
+                timeline.kind          = ToolPropertyKind::Timeline;
+                timeline.floatValue    = static_cast<float>(playback.timeSeconds);
+                timeline.maxFloat      = playback.durationSeconds;
+                timeline.floatStep     = 0.01f;
+                timeline.enabled       = canPlay;
+                timeline.command.type  = ToolCommandType::SeekAssetPreview;
+                timeline.command.index = playback.selected;
+                animation.properties.push_back(std::move(timeline));
+                view.propertySections.push_back(std::move(animation));
+                view.assetClipId    = canPlay ? playback.selected : 0;
+                view.previewPlaying = playback.playing;
+            }
+
             ToolPropertySection manifest;
             manifest.collapseKey = "asset.manifest";
             manifest.labelWidth  = assetLabelWidth;

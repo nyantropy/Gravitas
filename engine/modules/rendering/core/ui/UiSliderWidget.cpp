@@ -124,6 +124,7 @@ namespace gts::ui
         case UiEventType::DragStart:
         {
             const UiRect& bounds = context.document.findNode(thumb)->computedLayout.bounds;
+            dragStartValue       = current;
             thumbPressX.reset();
             if (event.pointerX >= bounds.x && event.pointerX <= bounds.x + bounds.width)
                 thumbPressX = event.pointerX;
@@ -136,22 +137,29 @@ namespace gts::ui
                 return;
 
             // A thumb grab preserves the pointer offset and any exact typed value.
-            const float origin = thumbPressX ? current : minimum;
-            const float delta  = (event.pointerX - thumbPressX.value_or(bounds.x)) / bounds.width;
-            const float change = delta * (maximum - minimum);
+            const float origin   = thumbPressX ? dragStartValue : minimum;
+            const float delta    = (event.pointerX - thumbPressX.value_or(bounds.x)) / bounds.width;
+            const float change   = delta * (maximum - minimum);
+            const auto  previous = draft;
             if (origin + change >= maximum)
                 draft = maximum;
             else if (origin + change <= minimum)
                 draft = minimum;
             else
                 draft = std::clamp(stepValue(origin, step, std::round(change / step)), minimum, maximum);
+            if (style.liveUpdate && draft != previous)
+                committed = draft;
             break;
         }
         case UiEventType::DragCancel:
+            if (style.liveUpdate)
+                committed = dragStartValue;
             draft.reset();
             break;
         case UiEventType::DragEnd:
-            committed = std::exchange(draft, std::nullopt);
+            if (!style.liveUpdate)
+                committed = draft;
+            draft.reset();
             break;
         case UiEventType::NavigationAdjust:
         {

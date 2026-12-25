@@ -18,6 +18,7 @@ namespace gts::tools
         ReadOnlyText,
         Bool,
         Float,
+        Timeline,
         Int,
         UInt,
         Enum

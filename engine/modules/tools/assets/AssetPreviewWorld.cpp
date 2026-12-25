@@ -184,10 +184,20 @@ namespace gts::tools
             return;
 
         const auto& instance = world.getComponent<ModelInstanceComponent>(assetEntity).instance;
-        for (const auto& clip : listGtsModelClips(instance->model()))
+        const auto available = listGtsModelClips(instance->model());
+        for (const auto& clip : available)
         {
+            std::string label = clip.name;
+            if (label.empty())
+                label = "Clip " + std::to_string(clip.reference.index());
+            else if (std::ranges::count(available, label, &GtsModelClipInfo::name) > 1)
+                label += " [" + std::to_string(clip.reference.index()) + "]";
             for (const auto use : clip.compatibleUses)
-                clips.push_back({nextClipId++, clip.name, clip.reference, use});
+            {
+                auto& choice = clips.emplace_back(nextClipId++, label, clip.reference, use);
+                if (clip.compatibleUses.size() > 1)
+                    choice.name += " / hierarchy " + std::to_string(use);
+            }
         }
         if (clips.empty())
             return;
@@ -201,7 +211,7 @@ namespace gts::tools
             return {};
         const auto& clip  = clips[selectedClip];
         const auto& state = animatedModel->animationOccurrences()[clip.use].playback();
-        return {clips, clip.id, state.timeSeconds, playing};
+        return {clips, clip.id, state.timeSeconds, clip.reference.durationSeconds(), playing};
     }
 
     void AssetPreviewWorld::selectClip(uint32_t id)

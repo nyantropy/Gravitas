@@ -51,6 +51,7 @@ namespace gts::tools
         const bool editable = property.enabled && !property.readOnly;
         const bool showToggle   = editable && property.kind == ToolPropertyKind::Bool;
         const bool showDropdown = editable && property.kind == ToolPropertyKind::Enum;
+        const bool  timeline     = property.kind == ToolPropertyKind::Timeline;
         const bool  channel      = property.colorChannel.has_value();
         const bool  showStepper = editable && !channel &&
                                   (property.kind == ToolPropertyKind::Float || property.kind == ToolPropertyKind::Int ||
@@ -84,7 +85,7 @@ namespace gts::tools
             dropdown.destroy(context);
 
         float displayed = property.floatValue;
-        if (editable && property.kind == ToolPropertyKind::Float && (property.showSlider || channel))
+        if (editable && (timeline || property.showSlider || channel))
         {
             if (!slider.valid())
             {
@@ -94,6 +95,7 @@ namespace gts::tools
                 else
                     desc.layout.constraints.preferredHeight = {UiLayoutUnit::Pixels, 22.0f};
                 desc.accessibilityName                  = caption;
+                desc.liveUpdate                         = timeline;
                 desc.trackColor                         = ToolTheme::border;
                 desc.fillColor                          = channel ? property.colorChannel->fill : ToolTheme::accent;
                 desc.thumbColor                         = channel ? ToolTheme::text : ToolTheme::focus;
@@ -260,6 +262,8 @@ namespace gts::tools
             return descriptor.boolValue ? "true" : "false";
         case ToolPropertyKind::Float:
             return toolui::fixed(descriptor.floatValue);
+        case ToolPropertyKind::Timeline:
+            return toolui::fixed(descriptor.floatValue) + " / " + toolui::fixed(descriptor.maxFloat) + " s";
         case ToolPropertyKind::Int:
             return std::to_string(descriptor.intValue);
         case ToolPropertyKind::UInt:
@@ -285,7 +289,8 @@ namespace gts::tools
 
     void ToolPropertyRow::commitFloat(ToolCommandQueue& commands, float value) const
     {
-        if (value == property.floatValue)
+        // Grabbing the current time still pauses playback.
+        if (value == property.floatValue && property.kind != ToolPropertyKind::Timeline)
             return;
         ToolCommand command = baseCommand();
         command.floatValue  = value;

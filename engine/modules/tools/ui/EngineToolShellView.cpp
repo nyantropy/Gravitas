@@ -128,7 +128,7 @@ namespace gts::tools
     {
         view.particleLoaded   = particleSession.hasAsset();
         view.particleDirty    = particleSession.isDirty();
-        view.particlePlaying  = particleSession.isPlaying();
+        view.previewPlaying   = particleSession.isPlaying();
         view.particlePath     = particleSession.path();
         view.particleTitle    = particleSession.title();
         view.previewTimeScale = particleSession.timeScale();

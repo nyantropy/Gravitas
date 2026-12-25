@@ -126,13 +126,14 @@ namespace gts::tools
             previewCoordinator.syncParticle(particleSession);
         }
 
-        ToolShellView view = buildView(ctx, state, ctx.world.getSingleton<EngineToolWorkspaceComponent>());
-        shell->setView(view);
-        ui.updateComposition(shellComposition);
-
         const bool  worldActive = activeWorkspace == ToolWorkspace::World;
         const auto& dispatch    = ui.dispatchResult();
         const auto  capture     = inputCapture.update(ctx, dispatch, worldActive);
+        // Read the timeline and texture from the same frame as the preview pose.
+        previewCoordinator.publish(ctx, activeWorkspace, capture, particleSession, assetSession);
+        shell->setView(buildView(ctx, state, ctx.world.getSingleton<EngineToolWorkspaceComponent>()));
+        ui.updateComposition(shellComposition);
+
         if (ctx.input)
         {
             const auto navigation = gts::input::defaults::tools::NavigationContext;
@@ -143,14 +144,6 @@ namespace gts::tools
                 ctx.input->pushContext(navigation);
             else if (!focused && active)
                 ctx.input->popContext(navigation);
-        }
-
-        previewCoordinator.publish(ctx, activeWorkspace, capture, particleSession, assetSession);
-        if (view.previewTexture != previewCoordinator.texture())
-        {
-            view.previewTexture = previewCoordinator.texture();
-            shell->setView(view);
-            ui.updateComposition(shellComposition);
         }
     }
 

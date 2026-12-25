@@ -17,6 +17,8 @@ namespace gts::ui
         UiColor      fillColor{0.2f, 0.6f, 1.0f, 1.0f};
         UiColor      thumbColor{};
         UiColor      focusColor{0.5f, 0.8f, 1.0f, 1.0f};
+        // Report drag samples as they change and restore the starting value on cancel.
+        bool liveUpdate = false;
     };
 
     class UiSliderWidget final : public UiWidget
@@ -31,13 +33,14 @@ namespace gts::ui
 
         private:
         UiSliderDesc         style;
-        UiHandle             track   = UI_INVALID_HANDLE;
-        UiHandle             fill    = UI_INVALID_HANDLE;
-        UiHandle             thumb   = UI_INVALID_HANDLE;
-        float                minimum = 0.0f;
-        float                maximum = 1.0f;
-        float                step    = 0.0f;
-        float                current = 0.0f;
+        UiHandle             track          = UI_INVALID_HANDLE;
+        UiHandle             fill           = UI_INVALID_HANDLE;
+        UiHandle             thumb          = UI_INVALID_HANDLE;
+        float                minimum        = 0.0f;
+        float                maximum        = 1.0f;
+        float                step           = 0.0f;
+        float                current        = 0.0f;
+        float                dragStartValue = 0.0f;
         std::optional<float> thumbPressX;
         std::optional<float> draft;
         std::optional<float> committed;
