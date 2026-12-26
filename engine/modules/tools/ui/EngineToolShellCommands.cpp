@@ -29,6 +29,7 @@
 #include "ParticleEmitterComponent.h"
 #include "ParticleModuleAuthoring.h"
 #include "RegisteredSceneInfo.h"
+#include "SceneComposition.h"
 #include "TimeContext.h"
 #include "ToolLaunchPreset.h"
 #include "ToolStringUtils.h"
@@ -63,13 +64,29 @@ namespace gts::tools
             case ToolCommandType::PlaceAsset:
                 if (const auto* asset = assetSession.selected(); asset && asset->valid)
                 {
-                    worldEditor.place(ctx, *asset, state);
+                    scene::Node node;
+                    node.name        = asset->displayName;
+                    node.source      = scene::Visual{asset->resourcePath};
+                    node.local.scale = asset->manifest.scale;
+                    worldEditor.place(ctx, state, std::move(node), &asset->manifest.bounds);
                     activeWorkspace = ToolWorkspace::World;
                 }
                 break;
 
+            case ToolCommandType::Playtest:
+                if (activeWorkspace == ToolWorkspace::World)
+                    startPlaytest = true;
+                break;
+
+            case ToolCommandType::CreateGroup:
+            case ToolCommandType::DuplicateNode:
+            case ToolCommandType::RenameNode:
+            case ToolCommandType::ReparentNode:
+            case ToolCommandType::SetLocalTransform:
+            case ToolCommandType::PlacePrefab:
+            case ToolCommandType::SwitchDocument:
             case ToolCommandType::NameAttachment:
-            case ToolCommandType::EditPrefab:
+            case ToolCommandType::EditSource:
             case ToolCommandType::ShowHierarchy:
             case ToolCommandType::SelectEntity:
             case ToolCommandType::FilterHierarchy:
@@ -78,11 +95,11 @@ namespace gts::tools
             case ToolCommandType::ToggleSnap:
             case ToolCommandType::Undo:
             case ToolCommandType::Redo:
-            case ToolCommandType::NewPrefab:
-            case ToolCommandType::NamePrefab:
-            case ToolCommandType::RemovePart:
-            case ToolCommandType::SavePrefab:
-            case ToolCommandType::LoadPrefab:
+            case ToolCommandType::NewDocument:
+            case ToolCommandType::NameDocument:
+            case ToolCommandType::RemoveNode:
+            case ToolCommandType::SaveDocument:
+            case ToolCommandType::LoadDocument:
                 worldEditor.execute(ctx, command, state);
                 break;
 

@@ -7,18 +7,20 @@
 
 #include "AssetBrowserSession.h"
 #include "DirectoryListing.h"
-#include "ToolPropertyTypes.h"
 #include "SceneComposition.h"
+#include "ToolCommand.h"
+#include "ToolPropertyTypes.h"
+#include "UiDropdownWidget.h"
 
 namespace gts::tools
 {
-    class PrefabInspector
+    class NodeInspector
     {
         public:
-        void                             refreshChoices(const std::filesystem::path& assetsRoot);
-        static bool                      canAttach(const scene::Node& node);
-        std::vector<ToolPropertySection> describe(const scene::Node& node) const;
-        scene::Node createAttachment(std::size_t option, std::string name, const scene::Node& parent) const;
+        void        refreshChoices(const std::filesystem::path& assetsRoot);
+        static bool canAttach(const scene::Node& node);
+        void        describe(const scene::Node& node, std::vector<ToolPropertySection>& sections) const;
+        scene::Node createAttachment(std::size_t option) const;
         void        editSource(scene::NodeSource& source, const ToolCommand& command) const;
 
         private:

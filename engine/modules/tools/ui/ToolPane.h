@@ -8,6 +8,7 @@
 #include "EngineGizmoStateComponent.h"
 #include "ToolPropertyTypes.h"
 #include "ResourceTypes.h"
+#include "UiDropdownWidget.h"
 #include "UiWidget.h"
 
 namespace gts::tools
@@ -80,30 +81,33 @@ namespace gts::tools
         float viewportWidth         = 0.480f;
         float viewportHeight        = 0.768f;
 
-        std::string               activeSceneName;
-        bool                      cameraGuidesAvailable = false;
-        bool                      cameraGuidesVisible   = false;
-        std::string               status;
-        std::vector<ToolSelectableRowData> scenes;
-        bool                               hierarchy = false;
-        bool                               details   = false;
-        bool                               canAttach = false;
-        std::string                        attachmentName;
-        std::string                        hierarchySearch;
-        std::vector<ToolSelectableRowData> objects;
-        std::size_t                        objectCount = 0;
-        size_t                             page        = 0;
-        size_t                             pages       = 0;
-        bool                               canUndo     = false;
-        bool                               canRedo     = false;
-        bool                               canRemove   = false;
-        bool                               canPlace    = false;
-        bool                               prefabDirty = false;
-        bool                               hasPrefab   = false;
-        std::string                        prefabName;
-        EngineGizmoMode                    gizmoMode = EngineGizmoMode::Move;
-        bool                               snap      = false;
-        bool                               gizmos    = false;
+        std::string                            activeSceneName;
+        bool                                   cameraGuidesAvailable = false;
+        bool                                   cameraGuidesVisible   = false;
+        std::string                            status;
+        std::vector<ToolSelectableRowData>     scenes;
+        bool                                   hierarchy    = false;
+        bool                                   details      = false;
+        bool                                   editingScene = false;
+        std::string                            nodeName;
+        std::vector<gts::ui::UiDropdownOption> prefabChoices;
+        bool                                   canAttach = false;
+        std::string                            attachmentName;
+        std::string                            hierarchySearch;
+        std::vector<ToolSelectableRowData>     objects;
+        std::size_t                            objectCount   = 0;
+        size_t                                 page          = 0;
+        size_t                                 pages         = 0;
+        bool                                   canUndo       = false;
+        bool                                   canRedo       = false;
+        bool                                   canRemove     = false;
+        bool                                   canPlace      = false;
+        bool                                   documentDirty = false;
+        bool                                   hasDocument   = false;
+        std::string                            documentName;
+        EngineGizmoMode                        gizmoMode = EngineGizmoMode::Move;
+        bool                                   snap      = false;
+        bool                                   gizmos    = false;
 
         std::vector<ToolSelectableRowData> effects;
 

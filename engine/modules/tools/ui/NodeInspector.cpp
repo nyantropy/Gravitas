@@ -1,6 +1,7 @@
-#include "PrefabInspector.h"
+#include "NodeInspector.h"
 
 #include <algorithm>
+#include <array>
 #include <stdexcept>
 #include <utility>
 #include <variant>
@@ -23,7 +24,7 @@ namespace gts::tools
         }
     } // namespace
 
-    void PrefabInspector::refreshChoices(const std::filesystem::path& assetsRoot)
+    void NodeInspector::refreshChoices(const std::filesystem::path& assetsRoot)
     {
         browser.refresh({assetsRoot});
         const auto directory = (assetsRoot / ".." / "particles").lexically_normal();
@@ -39,18 +40,18 @@ namespace gts::tools
                                "FX  /  " + std::filesystem::path(path).replace_extension().generic_string()});
     }
 
-    bool PrefabInspector::canAttach(const scene::Node& node)
+    bool NodeInspector::canAttach(const scene::Node& node)
     {
         return std::holds_alternative<scene::Visual>(node.source) ||
                std::holds_alternative<std::monostate>(node.source);
     }
 
-    std::vector<ToolPropertySection> PrefabInspector::describe(const scene::Node& node) const
+    void NodeInspector::describe(const scene::Node& node, std::vector<ToolPropertySection>& sections) const
     {
-        std::vector<ToolPropertySection> sections;
-        auto&                            section = sections.emplace_back();
-        auto&                            fields  = section.properties;
-        section.title                            = node.name;
+        const auto first   = sections.size();
+        auto&      section = sections.emplace_back();
+        auto&      fields  = section.properties;
+        section.title      = node.name;
         if (canAttach(node))
         {
             section.labelWidth = 0.35f;
@@ -101,43 +102,56 @@ namespace gts::tools
             fields.push_back(floatProperty("intensity", "Intensity", effect->intensityScale, 0, 100, 0.1f));
             fields.push_back(floatProperty("emission", "Brightness", effect->emissionStrength, 0, 100, 0.1f));
         }
+        else if (const auto* prefab = std::get_if<scene::PrefabReference>(&node.source))
+        {
+            section.title = "Linked placement";
+            fields.push_back(readOnlyProperty("prefab", "Prefab", prefab->name));
+        }
+        for (auto i = first; i < sections.size(); ++i)
+            for (auto& field : sections[i].properties)
+                field.command.type = ToolCommandType::EditSource;
 
-        for (auto& group : sections)
-            for (auto& field : group.properties)
-                field.command.type = ToolCommandType::EditPrefab;
-        return sections;
+        constexpr std::array titles{"Position (m)", "Rotation (deg)", "Scale"};
+        constexpr std::array axes{"X", "Y", "Z"};
+        constexpr std::array steps{0.25f, 15.0f, 0.1f};
+        const std::array     vectors{node.local.position, glm::degrees(node.local.rotation), node.local.scale};
+        for (std::size_t i = 0; i < vectors.size(); ++i)
+        {
+            auto& transform       = sections.emplace_back();
+            transform.title       = titles[i];
+            transform.labelWidth  = 0.16f;
+            transform.collapseKey = "local." + std::to_string(i);
+            for (std::size_t axis = 0; axis < axes.size(); ++axis)
+            {
+                auto field = floatProperty(
+                    transform.collapseKey + axes[axis], axes[axis], vectors[i][axis], -100000, 100000, steps[i]);
+                field.command.type  = ToolCommandType::SetLocalTransform;
+                field.command.index = i * 3 + axis;
+                transform.properties.push_back(std::move(field));
+            }
+        }
     }
 
-    scene::Node PrefabInspector::createAttachment(std::size_t option, std::string name, const scene::Node& parent) const
+    scene::Node NodeInspector::createAttachment(std::size_t option) const
     {
         scene::Node attachment;
-        const bool  light = option == 1;
-        if (light)
+        if (option == 1)
+        {
+            attachment.name   = "light";
             attachment.source = PointLightComponent{};
+        }
         else
         {
             if (option < 2 || option - 2 >= effects.size())
                 throw std::runtime_error("Select an available particle effect");
-            attachment.source = scene::Effect{effects[option - 2]};
+            const auto& path  = effects[option - 2];
+            attachment.name   = std::filesystem::path(path).stem().string();
+            attachment.source = scene::Effect{path};
         }
-        const auto taken = [&](const std::string& value)
-        {
-            return std::ranges::find(parent.children, value, &scene::Node::name) != parent.children.end();
-        };
-        if (name.empty())
-        {
-            const std::string base = light ? "light" : std::filesystem::path(effects[option - 2]).stem().string();
-            name                   = base;
-            for (int suffix = 2; taken(name); ++suffix)
-                name = base + " " + std::to_string(suffix);
-        }
-        if (name.find_first_not_of(" \t\r\n") == std::string::npos || taken(name))
-            throw std::runtime_error("Choose a unique, nonblank attachment name");
-        attachment.name = std::move(name);
         return attachment;
     }
 
-    void PrefabInspector::editSource(scene::NodeSource& source, const ToolCommand& command) const
+    void NodeInspector::editSource(scene::NodeSource& source, const ToolCommand& command) const
     {
         if (auto* visual = std::get_if<scene::Visual>(&source))
         {
@@ -170,8 +184,8 @@ namespace gts::tools
             return;
         }
 
-        if (std::holds_alternative<std::monostate>(source))
-            throw std::runtime_error("Groups have no source properties");
+        if (!std::holds_alternative<scene::Effect>(source))
+            throw std::runtime_error("This node has no editable source properties");
         auto& effect = std::get<scene::Effect>(source);
         if (command.value == "enabled")
             effect.enabled = command.boolValue;

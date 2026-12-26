@@ -77,7 +77,7 @@ namespace gts::tools
             return;
         }
 
-        const auto   hit          = pickToolEntity(ctx.world, *ray);
+        const auto   hit          = pickToolEntity(ctx.world, *ray, state.editingRoot);
         const Entity pickedEntity = hit ? hit->entity : invalidToolEntity();
 
         state.hoveredEntity  = pickedEntity;
@@ -87,12 +87,12 @@ namespace gts::tools
         cachedViewProjMatrix = camera.viewProjMatrix;
         cacheValid           = true;
 
-        if (capture.primaryPressed && isValidToolEntity(pickedEntity))
+        if (capture.primaryPressed && hit)
         {
-            state.selectedEntity  = pickedEntity;
+            state.selectedEntity  = hit->selection;
             state.selectionSource = EngineToolSelectionSource::WorldPick;
 
-            state.status = "SELECTED " + entityDisplayName(ctx.world, pickedEntity);
+            state.status = "SELECTED " + entityDisplayName(ctx.world, hit->selection);
         }
     }
 

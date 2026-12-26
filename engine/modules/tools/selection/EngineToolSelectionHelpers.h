@@ -8,6 +8,11 @@ namespace gts::tools
 {
     inline constexpr EntityId InvalidToolEntityId = std::numeric_limits<EntityId>::max();
 
+    // Viewport picks inside a linked definition select its placement.
+    struct ToolPrefabInstanceComponent
+    {
+    };
+
     Entity invalidToolEntity();
 
     bool isValidToolEntity(Entity entity);

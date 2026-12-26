@@ -3,6 +3,7 @@
 #include <cmath>
 #include <stdexcept>
 #include <system_error>
+#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 
@@ -128,6 +129,13 @@ namespace gts::scene
                     effect.emissionStrength = entry.floatOr("emissionStrength", effect.emissionStrength, {0});
                     effect.enabled          = entry.boolOr("enabled", effect.enabled);
                 }
+                else if (type == "prefab")
+                {
+                    const auto& name = entry.requireNonBlankString("prefab");
+                    if (!validCompositionName(name) || entry.find("children"))
+                        throw std::runtime_error("Invalid prefab placement: " + node.name);
+                    node.source = PrefabReference{name};
+                }
                 else if (type != "group")
                     throw std::runtime_error("Unknown composition node type: " + type);
 
@@ -170,6 +178,11 @@ namespace gts::scene
                     entry.emplace_back("emissionStrength", effect->emissionStrength);
                     entry.emplace_back("enabled", effect->enabled);
                 }
+                else if (const auto* prefab = std::get_if<PrefabReference>(&node.source))
+                {
+                    entry.emplace_back("type", "prefab");
+                    entry.emplace_back("prefab", prefab->name);
+                }
                 else
                     entry.emplace_back("type", "group");
                 if (!node.children.empty())
@@ -178,7 +191,70 @@ namespace gts::scene
             }
             return entries;
         }
+
+        // One instantiation reads each definition once. Later loads pick up saved editor changes.
+        struct PrefabDefinitions
+        {
+            std::unordered_map<std::string, Composition> loaded;
+            std::unordered_set<std::string>              active;
+        };
+
+        Entity instantiateNode(const Node&                  node,
+                               const EcsControllerContext&  context,
+                               Entity                       parent,
+                               const std::filesystem::path& assetsRoot,
+                               PrefabDefinitions&           definitions)
+        {
+            auto&  world = context.world;
+            Entity entity;
+            if (const auto* visual = std::get_if<Visual>(&node.source))
+                entity = visual->instantiate(context, node.local, assetsRoot);
+            else
+                entity = world.createEntityWith(node.local);
+
+            try
+            {
+                if (const auto* light = std::get_if<PointLightComponent>(&node.source))
+                    world.addComponent(entity, *light);
+                else if (const auto* effect = std::get_if<Effect>(&node.source))
+                    effect->apply(world, entity, assetsRoot);
+                transform::attachOwnedChild(world, entity, parent, node.name);
+                if (const auto* prefab = std::get_if<PrefabReference>(&node.source))
+                {
+                    if (!validCompositionName(prefab->name) || !node.children.empty())
+                        throw std::runtime_error("Invalid prefab placement: " + node.name);
+                    if (!definitions.active.insert(prefab->name).second)
+                        throw std::runtime_error("Circular prefab reference: " + prefab->name);
+                    const auto [entry, inserted] = definitions.loaded.try_emplace(prefab->name);
+                    if (inserted)
+                    {
+                        const auto path = (assetsRoot / ".." / "prefabs" / (prefab->name + ".json")).lexically_normal();
+                        entry->second   = Composition::load(path);
+                    }
+                    // The instance's local transform replaces the definition's authoring placement.
+                    for (const auto& child : entry->second.children)
+                        instantiateNode(child, context, entity, assetsRoot, definitions);
+                    definitions.active.erase(prefab->name);
+                }
+                else
+                    for (const auto& child : node.children)
+                        instantiateNode(child, context, entity, assetsRoot, definitions);
+            }
+            catch (...)
+            {
+                world.destroyEntity(entity);
+                throw;
+            }
+            return entity;
+        }
+
     } // namespace
+
+    bool validCompositionName(std::string_view name)
+    {
+        constexpr auto allowed = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-";
+        return !name.empty() && name.find_first_not_of(allowed) == std::string_view::npos;
+    }
 
     Composition Composition::load(const std::filesystem::path& path)
     {
@@ -245,29 +321,8 @@ namespace gts::scene
     Entity
     Node::instantiate(const EcsControllerContext& context, Entity parent, const std::filesystem::path& assetsRoot) const
     {
-        auto&  world = context.world;
-        Entity entity;
-        if (const auto* visual = std::get_if<Visual>(&source))
-            entity = visual->instantiate(context, local, assetsRoot);
-        else
-            entity = world.createEntityWith(local);
-
-        try
-        {
-            if (const auto* light = std::get_if<PointLightComponent>(&source))
-                world.addComponent(entity, *light);
-            else if (const auto* effect = std::get_if<Effect>(&source))
-                effect->apply(world, entity, assetsRoot);
-            transform::attachOwnedChild(world, entity, parent, name);
-            for (const auto& child : children)
-                child.instantiate(context, entity, assetsRoot);
-        }
-        catch (...)
-        {
-            world.destroyEntity(entity);
-            throw;
-        }
-        return entity;
+        PrefabDefinitions definitions;
+        return instantiateNode(*this, context, parent, assetsRoot, definitions);
     }
 
     Entity Composition::instantiate(const EcsControllerContext& context, const std::filesystem::path& assetsRoot) const
@@ -276,8 +331,9 @@ namespace gts::scene
         const Entity root  = world.createEntityWith(placement);
         try
         {
+            PrefabDefinitions definitions;
             for (const auto& child : children)
-                child.instantiate(context, root, assetsRoot);
+                instantiateNode(child, context, root, assetsRoot, definitions);
         }
         catch (...)
         {

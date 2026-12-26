@@ -8,6 +8,7 @@
 #include "GlmConfig.h"
 #include "ECSWorld.h"
 #include "EngineToolSelectionHelpers.h"
+#include "HierarchyComponent.h"
 #include "WorldTransformComponent.h"
 
 namespace gts::tools
@@ -73,9 +74,10 @@ namespace gts::tools
         return tMin;
     }
 
-    std::optional<EngineToolHit> pickToolEntity(ECSWorld& world, const EngineToolPickRay& ray, float minimumDistance)
+    std::optional<EngineToolHit> pickToolEntity(ECSWorld& world, const EngineToolPickRay& ray, Entity preferredRoot)
     {
         std::optional<EngineToolHit> hit;
+        bool                         inDocument = false;
         world.forEach<WorldTransformComponent, BoundsComponent>(
             [&](Entity entity, WorldTransformComponent& worldTransform, BoundsComponent& bounds)
             {
@@ -83,10 +85,32 @@ namespace gts::tools
                     return;
 
                 const std::optional<float> distance = intersectLocalBounds(ray, worldTransform.matrix, bounds);
-                if (!distance || *distance < minimumDistance || (hit && *distance >= hit->distance))
+                if (!distance || *distance < 0.0001f)
                     return;
 
-                hit = EngineToolHit{entity, *distance};
+                // Large host bounds can enclose an entire room. Prefer objects being edited.
+                Entity selection = entity;
+                bool   authored  = false;
+                if (preferredRoot != INVALID_ENTITY)
+                {
+                    for (Entity current = entity; world.hasComponent<HierarchyComponent>(current);)
+                    {
+                        current = world.getComponent<HierarchyComponent>(current).parent;
+                        if (world.hasComponent<ToolPrefabInstanceComponent>(current))
+                            selection = current;
+                        if (current == preferredRoot)
+                        {
+                            authored = true;
+                            break;
+                        }
+                    }
+                }
+                if (inDocument && !authored)
+                    return;
+                if (hit && authored == inDocument && *distance >= hit->distance)
+                    return;
+                hit        = EngineToolHit{entity, selection, *distance};
+                inDocument = authored;
             });
         return hit;
     }

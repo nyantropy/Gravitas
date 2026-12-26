@@ -30,21 +30,33 @@ namespace gts::tools
                                                          {"Hierarchy", toolui::rect(0.30f, 0.16f, 0.38f, 0.72f)},
                                                          {"Details", toolui::rect(0.70f, 0.16f, 0.30f, 0.72f)}}});
         search.build(context, content(), font, "Search name or category");
-        prefab = dockRow(context, content(), UiDockEdge::Bottom, 122);
-        prefabLabel.build(context,
-                          prefab,
-                          label("Prefab", toolui::rect(0, 0, 1, 0.26f), ToolTheme::text, ToolTheme::headerTextScale));
-        newPrefab.build(
-            context, prefab, button("New", toolui::rect(0.75f, 0.28f, 0.25f, 0.28f), ToolTheme::bodyTextScale));
-        auto field              = button("Prefab name", toolui::rect(0, 0.28f, 0.72f, 0.28f), ToolTheme::bodyTextScale);
-        field.accessibilityName = "Prefab name";
-        name.build(context, prefab, field);
+        actionRow = dockRow(context, content(), UiDockEdge::Top, 42);
+        nodeActions.build(
+            context,
+            actionRow,
+            font,
+            std::array<ToolToolbarButtonSlot, 3>{{{"+ Group", toolui::rect(0, 0.08f, 0.29f, 0.8f)},
+                                                  {"Rename", toolui::rect(0.31f, 0.08f, 0.30f, 0.8f)},
+                                                  {"Duplicate", toolui::rect(0.63f, 0.08f, 0.37f, 0.8f)}}});
+        placementRow = dockRow(context, content(), UiDockEdge::Top, 42);
+        document     = dockRow(context, content(), UiDockEdge::Bottom, 128);
+        modes.build(context,
+                    document,
+                    font,
+                    std::array<ToolToolbarButtonSlot, 3>{{{"Prefab", toolui::rect(0, 0, 0.29f, 0.26f)},
+                                                          {"Scene", toolui::rect(0.315f, 0, 0.29f, 0.26f)},
+                                                          {"Playtest", toolui::rect(0.63f, 0, 0.37f, 0.26f)}}});
+        newDocument.build(
+            context, document, button("New", toolui::rect(0.75f, 0.32f, 0.25f, 0.26f), ToolTheme::bodyTextScale));
+        auto field              = button("File name", toolui::rect(0, 0.32f, 0.72f, 0.26f), ToolTheme::bodyTextScale);
+        field.accessibilityName = "File name";
+        name.build(context, document, field);
         actions.build(context,
-                      prefab,
+                      document,
                       font,
-                      std::array<ToolToolbarButtonSlot, 3>{{{"Save", toolui::rect(0, 0.63f, 0.29f, 0.28f)},
-                                                            {"Load", toolui::rect(0.315f, 0.63f, 0.29f, 0.28f)},
-                                                            {"Remove", toolui::rect(0.63f, 0.63f, 0.37f, 0.28f)}}});
+                      std::array<ToolToolbarButtonSlot, 3>{{{"Save", toolui::rect(0, 0.64f, 0.29f, 0.26f)},
+                                                            {"Load", toolui::rect(0.315f, 0.64f, 0.29f, 0.26f)},
+                                                            {"Remove", toolui::rect(0.63f, 0.64f, 0.37f, 0.26f)}}});
         pager = dockRow(context, content(), UiDockEdge::Bottom, 46);
         pageButtons.build(context,
                           pager,
@@ -77,14 +89,36 @@ namespace gts::tools
                                   bool                      visible)
     {
         updateRoot(context, layout, visible);
+        const bool showActions = visible && view.hierarchy && !view.details;
+        if (!showActions)
+            dialog.close(context);
+        const bool canPlace = showActions && view.editingScene && view.prefabChoices.size() > 1;
+        if (!canPlace && placement.valid())
+            placement.destroy(context);
         if (!visible)
             return;
 
         const bool tree = view.hierarchy;
         tabs.sync(context, 0, true, "Scenes", true, !tree);
-        tabs.sync(context, 1, true, view.prefabDirty ? "Hierarchy *" : "Hierarchy", true, tree && !view.details);
+        tabs.sync(context, 1, true, view.documentDirty ? "Hierarchy *" : "Hierarchy", true, tree && !view.details);
         tabs.sync(context, 2, true, "Details", view.canRemove, view.details);
-        search.sync(context, view.hierarchySearch, tree && !view.details);
+        search.sync(context, view.hierarchySearch, showActions);
+        gts::ui::setWidgetState(context, actionRow, showActions, showActions, false);
+        if (showActions)
+        {
+            nodeActions.sync(context, 0, true, "+ Group", true, false);
+            nodeActions.sync(context, 1, true, "Rename", view.canRemove, false);
+            nodeActions.sync(context, 2, true, "Duplicate", view.canRemove, false);
+            dialog.sync(context);
+        }
+        gts::ui::setWidgetState(context, placementRow, canPlace, canPlace, false);
+        if (canPlace)
+        {
+            if (!placement.valid())
+                placement.build(
+                    context, placementRow, toolDropdown(font, "Place prefab", toolui::rect(0, 0.08f, 1, 0.8f)));
+            placement.sync(context, view.prefabChoices, 0);
+        }
         gts::ui::setWidgetState(context, listPanel, !view.details, !view.details, false);
         gts::ui::setWidgetState(context, detailPanel, view.details, view.details, false);
         gts::ui::setWidgetState(context, attachmentRow, view.canAttach, view.canAttach, false);
@@ -93,19 +127,21 @@ namespace gts::tools
             attachmentName.sync(context, view.attachmentName);
             styleToolField(context, attachmentName);
         }
-        gts::ui::setWidgetState(context, prefab, tree, tree, false);
+        gts::ui::setWidgetState(context, document, tree, tree, false);
         gts::ui::setWidgetState(context, pager, tree && !view.details && view.pages > 1, tree, false);
         if (tree)
         {
             pageButtons.sync(context, 0, true, "Prev", view.page > 0, false);
             pageButtons.sync(context, 1, true, "Next", view.page + 1 < view.pages, false);
             page.setText(context, std::to_string(view.page + 1) + " / " + std::to_string(view.pages));
-            prefabLabel.setText(context, view.prefabDirty ? "Prefab  /  Unsaved" : "Prefab");
-            name.sync(context, view.prefabName);
+            modes.sync(context, 0, true, "Prefab", true, !view.editingScene);
+            modes.sync(context, 1, true, "Scene", true, view.editingScene);
+            modes.sync(context, 2, true, "Playtest", view.hasDocument, false);
+            name.sync(context, view.documentName);
             styleToolField(context, name);
-            syncToolButton(context, newPrefab, true, "New", true, false);
-            actions.sync(context, 0, true, "Save", view.hasPrefab && !view.prefabName.empty(), false);
-            actions.sync(context, 1, true, "Load", !view.prefabName.empty(), false);
+            syncToolButton(context, newDocument, true, "New", true, false);
+            actions.sync(context, 0, true, "Save", view.hasDocument && !view.documentName.empty(), false);
+            actions.sync(context, 1, true, "Load", !view.documentName.empty(), false);
             actions.sync(context, 2, true, "Remove", view.canRemove, false);
         }
         if (view.details)
@@ -122,6 +158,8 @@ namespace gts::tools
                                    ToolCommandQueue&         commands,
                                    const ToolShellView&      view)
     {
+        if (dialog.onEvent(context, event, commands))
+            return;
         tabs.onEvent(context, event);
         for (size_t i = 0; i < 3; ++i)
         {
@@ -136,6 +174,39 @@ namespace gts::tools
         if (view.hierarchy)
         {
             search.onEvent(context, event, commands, ToolCommandType::FilterHierarchy);
+            nodeActions.onEvent(context, event);
+            const bool group = nodeActions.consumePressed(0);
+            if (group || nodeActions.consumePressed(1))
+            {
+                ToolCommand command(group ? ToolCommandType::CreateGroup : ToolCommandType::RenameNode);
+                command.value = group ? "Group" : view.nodeName;
+                dialog.open(context,
+                            font,
+                            std::move(command),
+                            {group ? "Create group" : "Rename object",
+                             "Object name",
+                             "Object name",
+                             group ? "Create" : "Rename"});
+                return;
+            }
+            if (nodeActions.consumePressed(2))
+                commands.push(ToolCommandType::DuplicateNode);
+            if (placement.valid())
+            {
+                placement.onEvent(context, event);
+                if (const auto choice = placement.consumeSelection();
+                    choice && *choice && *choice < view.prefabChoices.size())
+                {
+                    ToolCommand command(ToolCommandType::PlacePrefab);
+                    command.value = view.prefabChoices[*choice].label;
+                    commands.push(std::move(command));
+                }
+            }
+            modes.onEvent(context, event);
+            if ((modes.consumePressed(0) && view.editingScene) || (modes.consumePressed(1) && !view.editingScene))
+                commands.push(ToolCommandType::SwitchDocument);
+            if (modes.consumePressed(2))
+                commands.push(ToolCommandType::Playtest);
             pageButtons.onEvent(context, event);
             const bool previous = pageButtons.consumePressed(0);
             if (previous || pageButtons.consumePressed(1))
@@ -145,23 +216,23 @@ namespace gts::tools
                 commands.push(std::move(command));
                 return;
             }
-            newPrefab.onEvent(context, event);
-            if (newPrefab.consumePressed())
-                commands.push(ToolCommandType::NewPrefab);
+            newDocument.onEvent(context, event);
+            if (newDocument.consumePressed())
+                commands.push(ToolCommandType::NewDocument);
             name.onEvent(context, event);
             if (name.consumeTextChanged())
             {
-                ToolCommand command(ToolCommandType::NamePrefab);
+                ToolCommand command(ToolCommandType::NameDocument);
                 command.value = name.text();
                 commands.push(std::move(command));
             }
             actions.onEvent(context, event);
             if (actions.consumePressed(0))
-                commands.push(ToolCommandType::SavePrefab);
+                commands.push(ToolCommandType::SaveDocument);
             if (actions.consumePressed(1))
-                commands.push(ToolCommandType::LoadPrefab);
+                commands.push(ToolCommandType::LoadDocument);
             if (actions.consumePressed(2))
-                commands.push(ToolCommandType::RemovePart);
+                commands.push(ToolCommandType::RemoveNode);
         }
 
         if (view.details)
@@ -200,8 +271,12 @@ namespace gts::tools
         attachmentName.destroy(context);
         pageButtons.destroy(context);
         page.destroy(context);
-        prefabLabel.destroy(context);
-        newPrefab.destroy(context);
+        dialog.close(context);
+        if (placement.valid())
+            placement.destroy(context);
+        modes.destroy(context);
+        nodeActions.destroy(context);
+        newDocument.destroy(context);
         name.destroy(context);
         actions.destroy(context);
         destroyRoot(context);

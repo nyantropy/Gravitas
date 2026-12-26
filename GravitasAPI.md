@@ -510,7 +510,8 @@ without publishing or mutating world state. Reparenting defaults to `PreserveLoc
 `attachToParentPreserveWorld` requests local-pose decomposition against the new
 parent. A decomposition failure leaves the local pose unchanged; attachment itself
 is not rolled back. `decomposeMatrixToTransform` returns false without changing
-its output when decomposition fails.
+its output when decomposition fails. The returned Euler angles follow the
+same X, Y, Z multiplication order as `TransformComponent::getModelMatrix()`.
 
 ### Named attachments and lifetime
 
@@ -529,6 +530,7 @@ const Entity flame = gts::transform::findAttachment(world, root, "flame");
 
 Names are case-sensitive and unique among direct attachments of one parent.
 Lookup returns `INVALID_ENTITY` on a miss. Repeating the same link is harmless.
+Giving the same child a new name under its current parent preserves sibling order.
 An empty name, missing transform, duplicate name on another child or cycle
 throws `std::invalid_argument` before changing the previous link.
 
@@ -2323,6 +2325,24 @@ and nonzero scale. The node's `source` selects its contents.
 | `visual` | `gts::scene::Visual` | A `manifest` path to an `asset.json` relative to the assets root. Use either `tint` or `unlitTint` for RGB values in [0, 1]. The default is white with manifest shading. |
 | `pointLight` | `PointLightComponent` | RGB `color` and optional `range`, `intensity`, `falloff`, `enabled`, `priority` and `castsShadows`. Light range and intensity are independent of parent scale. |
 | `effect` | `gts::scene::Effect` | A JSON `path` relative to the particles directory beside the assets root, plus optional `enabled`, `intensityScale` and `emissionStrength`. |
+| `prefab` | `gts::scene::PrefabReference` | Set `prefab` to the definition's file stem. Omit `children`. The placement owns its name and local transform. |
+
+For example, this child places a copy of the gate at the south exit.
+
+```json
+{
+  "name": "South exit", "type": "prefab", "prefab": "Gate",
+  "local": { "position": [0, 0, 4], "rotation": [0, 0, 0], "scale": [1, 1, 1] }
+}
+```
+
+`gts::scene::validCompositionName` accepts a nonempty stem containing ASCII
+letters, digits, hyphens and underscores. With `resources/assets` as the
+assets root, the example resolves to `resources/prefabs/Gate.json`. Its
+`local` replaces the definition's root `placement`. The gate's children keep
+their own local transforms. Each instantiation reads a referenced definition
+once and creates independent entities for every placement. Missing files and
+circular references fail during instantiation. Saving preserves the references.
 
 `Composition::instantiate(ctx, assetsRoot)` creates a fresh root in
 `ctx.world`. `Node::instantiate(ctx, parent, assetsRoot)` adds one named
@@ -2555,21 +2575,38 @@ start off, hide near the viewer and reset when the tools close. Setting
 
 In **World → Hierarchy**, search selectable labelled objects by name or
 category. The list groups children under parents and pages large scenes.
-Select a row or pick a visible object by its bounds. The handles stay centered
-on the object's bounds as you move the camera. For a root without bounds,
-the editor averages the centers of its directly owned parts with bounds.
-If there are none, it uses the object's origin. **Move** uses world axes.
+Select a row or pick an object by its bounds. Picking ignores bounds enclosing
+the camera ray's origin and gives the active document priority over the host
+scene. The handles stay centered on the object's bounds as you move the
+camera. For a group without bounds, the editor follows owned branches to
+the first bounded parts and averages their centers. For an empty group it
+uses the origin. **Move** uses world axes.
 **Rotate** and **Scale** use local axes and keep the handle center fixed.
 **Snap** quantizes each drag
 by 0.25 world units, 15 degrees or 0.1 scale. **Undo** and **Redo** cover
-completed drags, part and attachment changes, and material edits, up to 128 edits.
+completed drags, hierarchy changes, attachments and property edits, up to 128 edits.
+
+Choose **Prefab** to author a reusable definition or **Scene** to assemble
+a room. Both use the same [composition](#scene-composition). In **Scene**,
+choose **Place prefab** to insert a linked placement from the project.
+Picking any of its meshes selects the placement. **Details** shows the
+referenced definition. To change the contents for all instances, save
+the scene, switch to **Prefab**, load and edit that definition, then save
+it and reopen the scene. The **Scenes** tab lists registered host scenes.
+
+Use **+ Group** for an empty transform or named marker. **Rename** changes
+one sibling name. **Duplicate** copies the selected subtree at its current
+pose, keeping any prefab links. Use **Details → Parent** to move an object
+under a group or back to **Root**. This preserves the world pose and rejects
+duplicate sibling names, cycles and transforms that require shear. Edit
+local position, rotation in degrees and nonzero scale in **Details**.
 
 **Assets → Add to World** places a visual three units along the camera's
 center ray. It aligns the base to the nearest selectable bounds below the
-drop point when available. Further additions join the same prefab. Use
+drop point when available. Further additions join the active document. Use
 the root to move the group and **Remove** to detach and destroy a part.
 Edits to other live scene entities stay in that scene. **Save** records
-only the active [composition](#scene-composition). World records completed
+only the active composition. World records completed
 editor changes in its document. Transient simulation changes are excluded.
 
 Select an authored visual and open **Details**. Choose **Visual** to replace
@@ -2586,12 +2623,19 @@ its settings in **Details**. Effect controls change that instance
 only. Edit the file itself in **Particles**.
 
 Enter a name using ASCII letters, digits, hyphens or underscores in
-**Hierarchy**. **Save** writes `resources/prefabs/<name>.json` under the
-project root. To update an existing file, load it first. **Load** builds
-the replacement before removing the current group. **New** clears the
-group for the next placement. New, Load and scene changes through the
-browser require a second click to discard unsaved prefab edits. Closing
-the tools keeps the editing session in the current scene.
+**Hierarchy**. **Save** writes `resources/prefabs/<name>.json` or
+`resources/scenes/<name>.json` under the project root. To update an existing
+file, load it first. **Load** builds the replacement before removing the
+current document. **New** clears the document for the next placement.
+New, Load, switching document types and changing host scenes through the
+browser require a second click to discard unsaved edits.
+
+**Playtest** returns control to the running host scene. Reopen World with
+the tools toggle (default **F6**) to rebuild the active composition from
+the in-memory edits and keep its undo history. Its entities receive fresh
+identities. The host's player, simulation and other live objects continue
+from their current state. Closing the tools normally preserves the live
+layout. Save before changing host scenes.
 
 To edit a placement supplied by the scene, give a transformed anchor a
 `gts::tools::ToolPrefabAnchorComponent` and attach the instantiated prefab

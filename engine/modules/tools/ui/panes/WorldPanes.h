@@ -2,7 +2,9 @@
 
 #include <cstddef>
 
+#include "ToolCommandDialog.h"
 #include "ToolPaneBase.h"
+#include "UiDropdownWidget.h"
 #include "ToolPropertyInspector.h"
 
 namespace gts::tools
@@ -32,6 +34,11 @@ namespace gts::tools
         private:
         ToolToolbarRow             tabs;
         ToolSearchField            search;
+        UiHandle                   actionRow = UI_INVALID_HANDLE;
+        ToolToolbarRow             nodeActions;
+        ToolCommandDialog          dialog;
+        UiHandle                   placementRow = UI_INVALID_HANDLE;
+        gts::ui::UiDropdownWidget  placement;
         UiHandle                   listPanel = UI_INVALID_HANDLE;
         ToolListSection            list;
         UiHandle                   detailPanel   = UI_INVALID_HANDLE;
@@ -41,9 +48,9 @@ namespace gts::tools
         UiHandle                   pager = UI_INVALID_HANDLE;
         ToolToolbarRow             pageButtons;
         gts::ui::UiLabelWidget     page;
-        UiHandle                   prefab = UI_INVALID_HANDLE;
-        gts::ui::UiLabelWidget     prefabLabel;
-        gts::ui::UiButtonWidget    newPrefab;
+        UiHandle                   document = UI_INVALID_HANDLE;
+        ToolToolbarRow             modes;
+        gts::ui::UiButtonWidget    newDocument;
         gts::ui::UiTextFieldWidget name;
         ToolToolbarRow             actions;
     };

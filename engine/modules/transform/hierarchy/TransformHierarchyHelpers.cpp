@@ -152,7 +152,10 @@ namespace gts::transform
             return;
         if (existing != INVALID_ENTITY)
             throw std::invalid_argument("Duplicate attachment name: " + name);
-        if (!attachToParent(world, child, parent))
+
+        const bool sameParent = world.hasComponent<HierarchyComponent>(child) &&
+                                world.getComponent<HierarchyComponent>(child).parent == parent;
+        if (!sameParent && !attachToParent(world, child, parent))
             throw std::invalid_argument("Attachment would create a transform cycle: " + name);
 
         world.getComponent<HierarchyComponent>(child).ownedAttachmentName = std::move(name);

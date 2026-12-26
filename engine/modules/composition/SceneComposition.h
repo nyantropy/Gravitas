@@ -2,6 +2,7 @@
 
 #include <filesystem>
 #include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -38,7 +39,14 @@ namespace gts::scene
         void apply(ECSWorld& world, Entity entity, const std::filesystem::path& assetsRoot) const;
     };
 
-    using NodeSource = std::variant<std::monostate, Visual, PointLightComponent, Effect>;
+    bool validCompositionName(std::string_view name);
+
+    struct PrefabReference
+    {
+        std::string name;
+    };
+
+    using NodeSource = std::variant<std::monostate, Visual, PointLightComponent, Effect, PrefabReference>;
 
     struct Node
     {

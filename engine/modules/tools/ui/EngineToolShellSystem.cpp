@@ -199,15 +199,21 @@ namespace gts::tools
 
     void EngineToolShellSystem::prepare(const EcsControllerContext& ctx, EngineToolStateComponent& state)
     {
-        const uint64_t frame = ctx.time == nullptr ? 0u : ctx.time->frame;
-        if (ctx.input && ctx.input->isPressed(gts::input::defaults::tools::ToggleAction) &&
-            lastVisibilityToggleFrame != frame)
+        const uint64_t frame  = ctx.time == nullptr ? 0u : ctx.time->frame;
+        const bool     toggle = ctx.input && ctx.input->isPressed(gts::input::defaults::tools::ToggleAction);
+        if ((toggle || startPlaytest) && lastVisibilityToggleFrame != frame)
         {
             lastVisibilityToggleFrame = frame;
             state.visible             = !state.visible;
             state.status.clear();
             if (state.visible)
+            {
                 activeWorkspace = ToolWorkspace::World;
+                if (playtesting)
+                    worldEditor.restoreLayout(ctx, state);
+            }
+            playtesting   = !state.visible && startPlaytest;
+            startPlaytest = false;
         }
 
         auto& ui = *gts::ui::controllerContext(ctx).ui;

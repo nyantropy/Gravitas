@@ -29,7 +29,7 @@ namespace gts::tools
         context.ui.setLayout(context.surface, rowPanel.content(), controls);
         toolui::setRectPayload(context.ui, context.surface, rowPanel.root(), {0, 0, 0, 0});
 
-        dropdownStart                        = labelWidth + 0.005f;
+        fieldStart                           = labelWidth + 0.005f;
         auto layout                          = toolui::rect(0, 0, labelWidth, 1);
         layout.constraints.preferredHeight   = {UiLayoutUnit::Content, 0};
         layout.constraints.verticalAlignment = UiLayoutAlignment::Center;
@@ -63,22 +63,9 @@ namespace gts::tools
         {
             if (!dropdown.valid())
             {
-                gts::ui::UiDropdownDesc desc;
-                desc.button = toolButton(font,
-                                         "",
-                                         toolui::rect(dropdownStart, 0.08f, 0.98f - dropdownStart, 0.84f),
-                                         ToolTheme::bodyTextScale,
-                                         UiHorizontalAlign::Left);
-                desc.button.accessibilityName       = caption;
-                desc.button.labelLayout.anchorMin.x = 0.07f;
-                desc.background.color               = ToolTheme::inputBackground;
-                desc.background.borderColor         = ToolTheme::border;
-                desc.background.borderThickness     = ToolTheme::panelBorderWidth;
-                desc.background.cornerRadius        = ToolTheme::controlRadius;
-                desc.hover                          = ToolTheme::buttonHover;
-                desc.selected                       = ToolTheme::rowSelected;
-                desc.focus                          = ToolTheme::focus;
-                dropdown.build(context, rowPanel.content(), desc);
+                dropdown.build(context,
+                               rowPanel.content(),
+                               toolDropdown(font, caption, toolui::rect(fieldStart, 0.08f, 0.98f - fieldStart, 0.84f)));
             }
             dropdown.sync(context, property.enumValues, property.uintValue);
         }
@@ -122,8 +109,9 @@ namespace gts::tools
         {
             if (!number.valid())
             {
-                auto desc = toolButton(
-                    font, "", toolui::rect(channel ? 0.725f : 0.465f, 0.08f, 0.255f, 0.84f), ToolTheme::bodyTextScale);
+                const auto layout      = channel ? toolui::rect(0.725f, 0.08f, 0.255f, 0.84f)
+                                                 : toolui::rect(fieldStart, 0.08f, 0.72f - fieldStart, 0.84f);
+                auto       desc        = toolButton(font, "", layout, ToolTheme::bodyTextScale);
                 desc.accessibilityName = property.displayName;
                 number.build(context, rowPanel.content(), desc);
             }

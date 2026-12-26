@@ -9,6 +9,7 @@
 #include "EngineToolUiHelpers.h"
 #include "ToolPane.h"
 #include "ToolTheme.h"
+#include "UiDropdownWidget.h"
 #include "UiTextFieldWidget.h"
 #include "UiWidget.h"
 
@@ -27,6 +28,8 @@ namespace gts::tools
                                      const UiLayoutSpec& layout,
                                      float               fontSizePixels,
                                      UiHorizontalAlign   align = UiHorizontalAlign::Center);
+
+    gts::ui::UiDropdownDesc toolDropdown(BitmapFont* font, const std::string& caption, const UiLayoutSpec& layout);
 
     void
     styleToolField(gts::ui::UiWidgetContext& context, const gts::ui::UiTextFieldWidget& field, bool invalid = false);

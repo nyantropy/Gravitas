@@ -3,9 +3,7 @@
 #include <array>
 #include <string>
 #include <utility>
-#include "GtsKey.h"
 #include "ToolStringUtils.h"
-#include "UiModalManager.h"
 
 namespace gts::tools
 {
@@ -87,7 +85,7 @@ namespace gts::tools
         updateRoot(context, layout, visible);
         if (!visible)
         {
-            closeDialog(context);
+            dialog.close(context);
             return;
         }
 
@@ -103,17 +101,7 @@ namespace gts::tools
                 enabled = view.emitters.size() > 1;
             syncToolButton(context, actions[i], true, action.label, enabled, false);
         }
-        if (modal != UI_INVALID_MODAL)
-        {
-            if (name.valid())
-            {
-                name.sync(context, pending.value);
-                styleToolField(context, name);
-            }
-            const bool ready = !name.valid() || pending.value.find_first_not_of(' ') != std::string::npos;
-            syncToolButton(context, confirm, true, confirmText, ready, ready);
-            syncToolButton(context, cancel, true, "Cancel", true, false);
-        }
+        dialog.sync(context);
     }
 
     void EffectHierarchyPane::onEvent(gts::ui::UiWidgetContext& context,
@@ -121,40 +109,8 @@ namespace gts::tools
                                       ToolCommandQueue&         commands,
                                       const ToolShellView&      view)
     {
-        if (event.consumed || event.phase != UiEventPhase::Target)
+        if (event.consumed || event.phase != UiEventPhase::Target || dialog.onEvent(context, event, commands))
             return;
-        if (modal != UI_INVALID_MODAL)
-        {
-            const bool fieldKey = name.valid() && event.target == name.root() && event.type == UiEventType::KeyDown;
-            const auto key      = static_cast<GtsKey>(event.keyCode);
-            if (name.valid())
-            {
-                name.onEvent(context, event);
-                if (name.consumeTextChanged())
-                    pending.value = name.text();
-            }
-            confirm.onEvent(context, event);
-            cancel.onEvent(context, event);
-            if (cancel.consumePressed() || event.type == UiEventType::NavigationCancel ||
-                (fieldKey && key == GtsKey::Escape) ||
-                (event.type == UiEventType::PointerClick && event.target == overlay))
-            {
-                closeDialog(context);
-                event.consume();
-            }
-            else if (confirm.consumePressed() || (fieldKey && key == GtsKey::Enter))
-            {
-                if (name.valid() && pending.value.find_first_not_of(' ') == std::string::npos)
-                {
-                    name.beginEditing(context);
-                    return;
-                }
-                commands.push(std::move(pending));
-                closeDialog(context);
-                event.consume();
-            }
-            return;
-        }
 
         effects.onEvent(context, event);
         emitters.onEvent(context, event);
@@ -182,12 +138,12 @@ namespace gts::tools
             if (!actions[i].consumePressed())
                 continue;
 
-            const auto& action  = particleActions[i];
-            pending             = ToolCommand(action.command);
-            confirmText         = action.command == ToolCommandType::NewParticleEffect ? "Create" : action.label;
-            const bool remove   = action.command == ToolCommandType::RemoveEmitter;
-            const bool file     = isFileAction(action.command);
-            const auto selected = std::ranges::find(view.emitters, true, &ToolSelectableRowData::selected);
+            const auto& action = particleActions[i];
+            ToolCommand pending(action.command);
+            const auto  confirmText = action.command == ToolCommandType::NewParticleEffect ? "Create" : action.label;
+            const bool  remove      = action.command == ToolCommandType::RemoveEmitter;
+            const bool  file        = isFileAction(action.command);
+            const auto  selected    = std::ranges::find(view.emitters, true, &ToolSelectableRowData::selected);
             if (action.command == ToolCommandType::SaveParticleEffectAs)
                 pending.value = toolui::stemName(view.particlePath) + "_copy";
             else if (selected != view.emitters.end() && action.command == ToolCommandType::RenameEmitter)
@@ -195,81 +151,28 @@ namespace gts::tools
             else if (selected != view.emitters.end() && action.command == ToolCommandType::DuplicateEmitter)
                 pending.value = selected->primary + " copy";
 
-            overlay = context.ui.createNode(context.surface, UiNodeType::Rect, context.compositionRoot);
-            context.ui.setLayout(context.surface, overlay, gts::ui::fillLayout());
-            toolui::setRectPayload(context.ui, context.surface, overlay, {0, 0, 0, 0.48f});
-            gts::ui::setWidgetState(context, overlay, true, true, true);
-            const auto panel                    = context.ui.createNode(context.surface, UiNodeType::Rect, overlay);
-            auto       box                      = gts::ui::fillLayout();
-            box.constraints.horizontalAlignment = UiLayoutAlignment::Center;
-            box.constraints.verticalAlignment   = UiLayoutAlignment::Center;
-            box.constraints.preferredWidth      = {UiLayoutUnit::Pixels, 400};
-            box.constraints.preferredHeight     = {UiLayoutUnit::Pixels, 180};
-            context.ui.setLayout(context.surface, panel, box);
-            toolui::setSurfacePayload(context.ui, context.surface, panel, toolui::SurfaceRole::Overlay);
-            gts::ui::setWidgetState(context, panel, true, true, true);
-
-            gts::ui::UiLabelWidget title;
-            title.build(context,
-                        panel,
-                        label(action.title,
-                              toolui::rect(0.06f, 0.06f, 0.88f, 0.18f),
-                              ToolTheme::text,
-                              ToolTheme::headerTextScale));
-            gts::ui::UiLabelWidget hint;
-            std::string            prompt = file ? "Project file   /   resources/particles/*.json" : "Emitter name";
-            if (remove && selected != view.emitters.end())
-                prompt = selected->primary;
-            hint.build(context,
-                       panel,
-                       label(prompt,
-                             toolui::rect(0.06f, 0.26f, 0.88f, remove ? 0.36f : 0.14f),
-                             ToolTheme::mutedText,
-                             ToolTheme::bodyTextScale));
-            if (!remove)
+            ToolCommandDialogDesc desc{action.title, "Emitter name", "Emitter name", confirmText};
+            if (file)
             {
-                auto desc              = button(file ? "File name" : "Emitter name",
-                                                toolui::rect(0.06f, 0.43f, 0.88f, 0.19f),
-                                                ToolTheme::bodyTextScale);
-                desc.accessibilityName = desc.text;
-                name.build(context, panel, desc);
-                name.sync(context, pending.value);
+                desc.prompt = "Project file   /   resources/particles/*.json";
+                desc.field  = "File name";
             }
-            cancel.build(
-                context, panel, button("Cancel", toolui::rect(0.38f, 0.72f, 0.26f, 0.18f), ToolTheme::buttonTextScale));
-            confirm.build(context,
-                          panel,
-                          button(confirmText, toolui::rect(0.66f, 0.72f, 0.28f, 0.18f), ToolTheme::buttonTextScale));
-            UiModalDesc dialog;
-            dialog.owner           = overlay;
-            dialog.initialFocus    = remove ? cancel.root() : name.root();
-            dialog.dismissOnCancel = false;
-            modal                  = context.ui.pushModal(context.surface, dialog);
-            if (!remove)
-                name.beginEditing(context);
+            else if (remove)
+            {
+                if (selected != view.emitters.end())
+                    desc.prompt = selected->primary;
+                desc.field.clear();
+            }
+            dialog.open(context, font, std::move(pending), desc);
             return;
         }
-    }
-
-    void EffectHierarchyPane::closeDialog(gts::ui::UiWidgetContext& context)
-    {
-        if (modal == UI_INVALID_MODAL)
-            return;
-        context.ui.popModal(context.surface, modal);
-        if (name.valid())
-            name.destroy(context);
-        confirm.destroy(context);
-        cancel.destroy(context);
-        context.ui.removeNode(context.surface, overlay);
-        modal   = UI_INVALID_MODAL;
-        overlay = UI_INVALID_HANDLE;
     }
 
     void EffectHierarchyPane::destroy(gts::ui::UiWidgetContext& context)
     {
         effects.destroy(context);
         emitters.destroy(context);
-        closeDialog(context);
+        dialog.close(context);
         for (auto& action : actions)
             action.destroy(context);
         destroyRoot(context);

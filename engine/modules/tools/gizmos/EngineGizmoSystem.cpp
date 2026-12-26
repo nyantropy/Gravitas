@@ -126,18 +126,26 @@ namespace gts::tools
         else if (ctx.world.hasComponent<HierarchyComponent>(selected))
         {
             // A prefab root can be far from the parts it owns.
-            size_t count = 0;
-            for (const auto child : ctx.world.getComponent<HierarchyComponent>(selected).children)
+            size_t     count          = 0;
+            const auto collectCenters = [&](const auto& self, Entity parent, const glm::mat4& relative) -> void
             {
-                if (!ctx.world.hasComponent<BoundsComponent>(child) ||
-                    !ctx.world.hasComponent<TransformComponent>(child) ||
-                    ctx.world.getComponent<HierarchyComponent>(child).ownedAttachmentName.empty())
-                    continue;
+                for (const Entity child : ctx.world.getComponent<HierarchyComponent>(parent).children)
+                {
+                    if (ctx.world.getComponent<HierarchyComponent>(child).ownedAttachmentName.empty() ||
+                        !ctx.world.hasComponent<TransformComponent>(child))
+                        continue;
 
-                const auto local = ctx.world.getComponent<TransformComponent>(child).getModelMatrix();
-                localPivot += glm::vec3(local * glm::vec4(boundsCenter(child), 1));
-                ++count;
-            }
+                    const auto local = relative * ctx.world.getComponent<TransformComponent>(child).getModelMatrix();
+                    if (ctx.world.hasComponent<BoundsComponent>(child))
+                    {
+                        localPivot += glm::vec3(local * glm::vec4(boundsCenter(child), 1));
+                        ++count;
+                    }
+                    else
+                        self(self, child, local);
+                }
+            };
+            collectCenters(collectCenters, selected, glm::mat4(1));
             if (count > 0)
                 localPivot /= static_cast<float>(count);
         }

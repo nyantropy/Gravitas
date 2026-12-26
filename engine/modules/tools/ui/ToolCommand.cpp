@@ -19,7 +19,7 @@ namespace gts::tools
         // A single dispatch can deliver several committed characters.
         const bool textChange =
             command.type == ToolCommandType::FilterAssets || command.type == ToolCommandType::FilterHierarchy ||
-            command.type == ToolCommandType::NameAttachment || command.type == ToolCommandType::NamePrefab;
+            command.type == ToolCommandType::NameAttachment || command.type == ToolCommandType::NameDocument;
         if (textChange && !commands.empty() && commands.back().type == command.type)
             commands.back() = std::move(command);
         else

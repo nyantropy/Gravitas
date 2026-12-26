@@ -17,11 +17,12 @@ namespace gts::tools
     struct EngineToolHit
     {
         Entity entity;
+        Entity selection;
         float  distance;
     };
 
     std::optional<EngineToolHit>
-    pickToolEntity(ECSWorld& world, const EngineToolPickRay& ray, float minimumDistance = 0.0f);
+    pickToolEntity(ECSWorld& world, const EngineToolPickRay& ray, Entity preferredRoot = INVALID_ENTITY);
 
     std::optional<EngineToolPickRay>
     buildToolPickRay(const ActiveCameraViewStateComponent& camera, float pointerX, float pointerY);

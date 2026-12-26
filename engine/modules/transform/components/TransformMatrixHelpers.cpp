@@ -2,7 +2,7 @@
 
 #include <gtc/quaternion.hpp>
 #include <gtx/matrix_decompose.hpp>
-#include <gtx/quaternion.hpp>
+#include <gtx/euler_angles.hpp>
 
 namespace gts::transform
 {
@@ -23,8 +23,10 @@ namespace gts::transform
             return false;
 
         outTransform.position = translation;
-        outTransform.rotation = glm::eulerAngles(orientation);
-        outTransform.scale    = scale;
+        // TransformComponent composes Rx * Ry * Rz.
+        auto& rotation = outTransform.rotation;
+        glm::extractEulerAngleXYZ(glm::mat4_cast(orientation), rotation.x, rotation.y, rotation.z);
+        outTransform.scale = scale;
         return true;
     }
 

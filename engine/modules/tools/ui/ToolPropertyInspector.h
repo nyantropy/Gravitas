@@ -40,18 +40,18 @@ namespace gts::tools
         void commitFloat(ToolCommandQueue& commands, float value) const;
         void commitUnsigned(ToolCommandQueue& commands, uint32_t value) const;
 
-        float                        dropdownStart = 0;
-        ToolPropertyDescriptor property;
-        gts::ui::UiPanelWidget rowPanel;
-        gts::ui::UiLabelWidget name;
-        gts::ui::UiLabelWidget value;
-        gts::ui::UiNumberFieldWidget number;
-        gts::ui::UiSliderWidget      slider;
+        float                                  fieldStart = 0;
+        ToolPropertyDescriptor                 property;
+        gts::ui::UiPanelWidget                 rowPanel;
+        gts::ui::UiLabelWidget                 name;
+        gts::ui::UiLabelWidget                 value;
+        gts::ui::UiNumberFieldWidget           number;
+        gts::ui::UiSliderWidget                slider;
         std::unique_ptr<ToolAnimationControls> animation;
-        gts::ui::UiButtonWidget toggle;
-        gts::ui::UiDropdownWidget    dropdown;
-        gts::ui::UiButtonWidget decrement;
-        gts::ui::UiButtonWidget increment;
+        gts::ui::UiButtonWidget                toggle;
+        gts::ui::UiDropdownWidget              dropdown;
+        gts::ui::UiButtonWidget                decrement;
+        gts::ui::UiButtonWidget                increment;
     };
 
     class ToolPropertyInspector

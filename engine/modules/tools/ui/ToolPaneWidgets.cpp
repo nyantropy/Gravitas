@@ -12,6 +12,22 @@
 
 namespace gts::tools
 {
+    gts::ui::UiDropdownDesc toolDropdown(BitmapFont* font, const std::string& caption, const UiLayoutSpec& layout)
+    {
+        gts::ui::UiDropdownDesc desc;
+        desc.button                   = toolButton(font, "", layout, ToolTheme::bodyTextScale, UiHorizontalAlign::Left);
+        desc.button.accessibilityName = caption;
+        desc.button.labelLayout.anchorMin.x = 0.07f;
+        desc.background.color               = ToolTheme::inputBackground;
+        desc.background.borderColor         = ToolTheme::border;
+        desc.background.borderThickness     = ToolTheme::panelBorderWidth;
+        desc.background.cornerRadius        = ToolTheme::controlRadius;
+        desc.hover                          = ToolTheme::buttonHover;
+        desc.selected                       = ToolTheme::rowSelected;
+        desc.focus                          = ToolTheme::focus;
+        return desc;
+    }
+
     gts::ui::UiLabelDesc toolLabel(BitmapFont*         font,
                                    const std::string&  text,
                                    const UiLayoutSpec& layout,
