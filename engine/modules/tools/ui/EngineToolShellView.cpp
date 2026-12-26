@@ -108,7 +108,10 @@ namespace gts::tools
 
         std::span<const physics::ColliderShape> shapes;
         if (asset)
-            shapes = asset->colliders();
+        {
+            shapes              = asset->colliders();
+            view.colliderSource = asset->editable ? ColliderSource::Asset : ColliderSource::ReadOnly;
+        }
         else if (ctx.world.hasComponent<ColliderComponent>(state.selectedEntity))
             shapes = ctx.world.getComponent<ColliderComponent>(state.selectedEntity).shapes;
 
@@ -123,8 +126,9 @@ namespace gts::tools
             select.value = asset->manifestPath;
         else
             select.index = state.selectedEntity.id;
-        view.propertySections.insert(view.propertySections.begin(),
-            ColliderInspector::describe(shapes, highlight.shape, std::move(select), asset && asset->editable));
+        view.propertySections.insert(
+            view.propertySections.begin(),
+            ColliderInspector::describe(shapes, highlight.shape, std::move(select), view.colliderSource));
         return view;
     }
 

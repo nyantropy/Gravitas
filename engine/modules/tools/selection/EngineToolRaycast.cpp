@@ -5,6 +5,9 @@
 #include <optional>
 #include "ActiveCameraViewStateComponent.h"
 #include "BoundsComponent.h"
+#include "ColliderComponent.h"
+#include "DebugDrawSettingsComponent.h"
+#include "TransformComponent.h"
 #include "GlmConfig.h"
 #include "ECSWorld.h"
 #include "EngineToolSelectionHelpers.h"
@@ -78,40 +81,60 @@ namespace gts::tools
     {
         std::optional<EngineToolHit> hit;
         bool                         inDocument = false;
-        world.forEach<WorldTransformComponent, BoundsComponent>(
-            [&](Entity entity, WorldTransformComponent& worldTransform, BoundsComponent& bounds)
+        const auto consider = [&](Entity entity, const glm::mat4& matrix, const BoundsComponent& bounds, bool volume)
+        {
+            if (isToolInternalEntity(world, entity) || !entitySelectable(world, entity))
+                return;
+
+            const std::optional<float> distance = intersectLocalBounds(ray, matrix, bounds);
+            if (!distance || *distance < 0.0001f)
+                return;
+
+            // Large host bounds can enclose an entire room. Prefer objects being edited.
+            Entity selection = entity;
+            bool   authored  = false;
+            if (preferredRoot != INVALID_ENTITY)
             {
-                if (isToolInternalEntity(world, entity) || !entitySelectable(world, entity))
-                    return;
-
-                const std::optional<float> distance = intersectLocalBounds(ray, worldTransform.matrix, bounds);
-                if (!distance || *distance < 0.0001f)
-                    return;
-
-                // Large host bounds can enclose an entire room. Prefer objects being edited.
-                Entity selection = entity;
-                bool   authored  = false;
-                if (preferredRoot != INVALID_ENTITY)
+                for (Entity current = entity; world.hasComponent<HierarchyComponent>(current);)
                 {
-                    for (Entity current = entity; world.hasComponent<HierarchyComponent>(current);)
+                    current = world.getComponent<HierarchyComponent>(current).parent;
+                    if (world.hasComponent<ToolPrefabInstanceComponent>(current))
+                        selection = current;
+                    if (current == preferredRoot)
                     {
-                        current = world.getComponent<HierarchyComponent>(current).parent;
-                        if (world.hasComponent<ToolPrefabInstanceComponent>(current))
-                            selection = current;
-                        if (current == preferredRoot)
-                        {
-                            authored = true;
-                            break;
-                        }
+                        authored = true;
+                        break;
                     }
                 }
-                if (inDocument && !authored)
-                    return;
-                if (hit && authored == inDocument && *distance >= hit->distance)
-                    return;
-                hit        = EngineToolHit{entity, selection, *distance};
-                inDocument = authored;
+            }
+            if ((volume || inDocument) && !authored)
+                return;
+            if (hit && authored == inDocument && *distance >= hit->distance)
+                return;
+            hit        = EngineToolHit{entity, selection, *distance};
+            inDocument = authored;
+        };
+        world.forEachNonstructural<const WorldTransformComponent, const BoundsComponent>(
+            [&](Entity entity, const WorldTransformComponent& transform, const BoundsComponent& bounds)
+            {
+                consider(entity, transform.matrix, bounds, false);
             });
+
+        // Volume guides are pickable in the active document, never a floor for placing new objects.
+        if (preferredRoot == INVALID_ENTITY || !world.hasAny<debugdraw::DebugDrawSettingsComponent>())
+            return hit;
+        const auto& settings = world.getSingleton<debugdraw::DebugDrawSettingsComponent>();
+        if (settings.enabled && settings.showColliders)
+        {
+            world.forEachNonstructural<const WorldTransformComponent, const ColliderComponent>(
+                [&](Entity entity, const WorldTransformComponent& transform, const ColliderComponent& colliders)
+                {
+                    if (world.hasComponent<BoundsComponent>(entity))
+                        return;
+                    for (const auto& shape : colliders.shapes)
+                        consider(entity, transform.matrix * shape.localBoundsTransform().getModelMatrix(), {}, true);
+                });
+        }
         return hit;
     }
 

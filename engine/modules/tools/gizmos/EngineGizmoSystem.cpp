@@ -2,12 +2,15 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <limits>
 #include <optional>
 #include <stdexcept>
 #include "ActiveCameraViewStateComponent.h"
 #include "BoundsComponent.h"
 #include "ColliderComponent.h"
+#include "ColliderShape.h"
+#include "DebugDrawSettingsComponent.h"
 #include "EngineToolWorkspaceComponent.h"
 #include "UiControllerContext.h"
 #include "UiNode.h"
@@ -96,16 +99,33 @@ namespace gts::tools
         EngineToolInputCaptureComponent&      capture   = ctx.world.getSingleton<EngineToolInputCaptureComponent>();
         const ActiveCameraViewStateComponent& camera    = ctx.world.getSingleton<ActiveCameraViewStateComponent>();
 
-        if (isDragging(gizmo) && (!toolState.visible || !capture.primaryDown || capture.primaryReleased ||
-                                  gizmo.activeEntity != toolState.selectedEntity))
+        const auto              selected  = toolState.selectedEntity;
+        physics::ColliderShape* shape     = nullptr;
+        uint32_t                selection = 0;
+        if (isValidToolEntity(selected) && ctx.world.hasAny<debugdraw::DebugDrawSettingsComponent>())
         {
-            gizmo.completedEntity = gizmo.activeEntity;
+            const auto& settings  = ctx.world.getSingleton<debugdraw::DebugDrawSettingsComponent>();
+            const auto& highlight = settings.colliderHighlight;
+            if (settings.enabled && settings.showColliders && highlight.entity == selected && highlight.shape &&
+                ctx.world.hasComponent<ColliderComponent>(selected))
+            {
+                auto& shapes = ctx.world.getComponent<ColliderComponent>(selected).shapes;
+                if (highlight.shape <= shapes.size())
+                {
+                    selection = highlight.shape;
+                    shape     = &shapes[selection - 1];
+                }
+            }
+        }
+
+        if (isDragging(gizmo) && (!toolState.visible || !capture.primaryDown || capture.primaryReleased ||
+                                  gizmo.activeEntity != selected || gizmo.dragShape != selection))
+        {
             clearDrag(gizmo);
             capture.worldConsumed = true;
         }
 
         const auto& workspace = ctx.world.getSingleton<EngineToolWorkspaceComponent>();
-        const auto  selected  = toolState.selectedEntity;
         if (!toolState.visible || !gizmo.enabled || !camera.valid ||
             workspace.activeWorkspace != ToolWorkspace::World || !isValidToolEntity(selected) ||
             isToolInternalEntity(ctx.world, selected) || !ctx.world.hasComponent<TransformComponent>(selected) ||
@@ -123,7 +143,9 @@ namespace gts::tools
             return (bounds.min + bounds.max) * 0.5f;
         };
         glm::vec3 localPivot{0};
-        if (ctx.world.hasComponent<BoundsComponent>(selected))
+        if (shape)
+            worldMatrix *= shape->localBoundsTransform().getModelMatrix();
+        else if (ctx.world.hasComponent<BoundsComponent>(selected))
             localPivot = boundsCenter(selected);
         else if (ctx.world.hasComponent<HierarchyComponent>(selected))
         {
@@ -169,10 +191,9 @@ namespace gts::tools
         if (ray && isDragging(gizmo))
         {
             capture.worldConsumed = true;
-            auto& transform       = ctx.world.getComponent<TransformComponent>(selected);
             try
             {
-                updateDrag(ctx.world, gizmo, selected, transform, localPivot, *ray);
+                updateDrag(ctx.world, gizmo, selected, shape, localPivot, *ray);
             }
             catch (const std::invalid_argument& error)
             {
@@ -186,7 +207,9 @@ namespace gts::tools
                 capture.worldConsumed = true;
             if (capture.primaryPressed && gizmo.hoveredAxis != EngineGizmoAxis::None)
             {
-                gizmo.dragStart = ctx.world.getComponent<TransformComponent>(selected);
+                gizmo.dragShape = selection;
+                gizmo.dragStart =
+                    shape ? shape->localBoundsTransform() : ctx.world.getComponent<TransformComponent>(selected);
                 beginDrag(gizmo, worldMatrix, *ray, selected);
             }
         }
@@ -201,6 +224,8 @@ namespace gts::tools
 
     void EngineGizmoSystem::clearDrag(EngineGizmoStateComponent& gizmo)
     {
+        if (isDragging(gizmo))
+            gizmo.completedEntity = gizmo.activeEntity;
         gizmo.hoveredAxis  = EngineGizmoAxis::None;
         gizmo.activeAxis   = EngineGizmoAxis::None;
         gizmo.activeEntity = Entity{InvalidEntityId};
@@ -371,7 +396,7 @@ namespace gts::tools
     void EngineGizmoSystem::updateDrag(ECSWorld&                  world,
                                        EngineGizmoStateComponent& gizmo,
                                        Entity                     entity,
-                                       TransformComponent&        target,
+                                       physics::ColliderShape*    shape,
                                        const glm::vec3&           localPivot,
                                        const EngineToolPickRay&   ray)
     {
@@ -384,11 +409,14 @@ namespace gts::tools
         {
             return gizmo.snapEnabled && step > 0 ? std::round(amount / step) * step : amount;
         };
-        const float  distance  = glm::dot(*hit - gizmo.dragStartHit, gizmo.dragAxisWorld);
-        const Entity parent    = world.hasComponent<HierarchyComponent>(entity)
-                                     ? world.getComponent<HierarchyComponent>(entity).parent
-                                     : INVALID_ENTITY;
-        auto         transform = target;
+        const float distance = glm::dot(*hit - gizmo.dragStartHit, gizmo.dragAxisWorld);
+        // A shape's local space is its owner's frame. A node's is its parent's.
+        Entity parent = entity;
+        if (!shape)
+            parent = world.hasComponent<HierarchyComponent>(entity)
+                         ? world.getComponent<HierarchyComponent>(entity).parent
+                         : INVALID_ENTITY;
+        auto transform = shape ? shape->localBoundsTransform() : world.getComponent<TransformComponent>(entity);
         switch (gizmo.mode)
         {
         case EngineGizmoMode::Move:
@@ -428,8 +456,19 @@ namespace gts::tools
             const auto after   = glm::mat3(transform.getModelMatrix());
             transform.position = gizmo.dragStart.position + (before - after) * localPivot;
         }
+        if (shape)
+        {
+            auto proposed     = *shape;
+            proposed.position = transform.position;
+            proposed.rotation = transform.rotation;
+            if (gizmo.mode == EngineGizmoMode::Scale)
+                proposed.resizeAxis(axis, transform.scale[axis]);
+            proposed.validatePlacement(gts::transform::resolvedWorldMatrix(world, entity));
+            *shape = proposed;
+            return;
+        }
         physics::validateColliderHierarchy(world, entity, parent, transform);
-        target = transform;
+        world.getComponent<TransformComponent>(entity) = transform;
         gts::transform::markDirty(world, entity);
     }
 } // namespace gts::tools

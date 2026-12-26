@@ -44,7 +44,7 @@ namespace gts::tools
         {
             const auto& before   = colliders();
             auto        after    = before;
-            const auto  selected = ColliderInspector::edit(after, selection, command, manifest.bounds);
+            const auto  selected = ColliderInspector::edit(after, selection, command, &manifest.bounds);
             if (before == after)
                 return selection;
             if (selected)

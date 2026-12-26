@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <limits>
 
 #include "Entity.h"
@@ -33,7 +34,8 @@ namespace gts::tools
     {
         EngineGizmoMode    mode = EngineGizmoMode::Move;
         TransformComponent dragStart;
-        Entity             completedEntity = INVALID_ENTITY;
+        uint32_t dragShape       = 0; // Zero edits the entity. Retain the target until the completed drag is recorded.
+        Entity   completedEntity = INVALID_ENTITY;
         bool             enabled      = true;
         EngineGizmoSpace space        = EngineGizmoSpace::World;
         bool             snapEnabled  = false;

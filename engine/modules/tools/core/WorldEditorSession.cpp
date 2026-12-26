@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 #include <variant>
@@ -10,6 +11,8 @@
 #include "AssetManifest.h"
 #include "BoundsComponent.h"
 #include "ColliderComponent.h"
+#include "ColliderInspector.h"
+#include "DebugDrawSettingsComponent.h"
 #include "ECSWorld.h"
 #include "EcsControllerContext.h"
 #include "EngineGizmoStateComponent.h"
@@ -177,9 +180,33 @@ namespace gts::tools
         const Entity entity = std::exchange(gizmo.completedEntity, INVALID_ENTITY);
         if (entity == INVALID_ENTITY || !world.hasComponent<TransformComponent>(entity))
             return;
-        const auto& before = gizmo.dragStart;
-        const auto& after  = world.getComponent<TransformComponent>(entity);
-        if (before.position == after.position && before.rotation == after.rotation && before.scale == after.scale)
+        const auto& before    = gizmo.dragStart;
+        const auto  unchanged = [&](const TransformComponent& after)
+        {
+            return before.position == after.position && before.rotation == after.rotation &&
+                   before.scale == after.scale;
+        };
+        if (gizmo.dragShape)
+        {
+            const auto selection = std::exchange(gizmo.dragShape, 0u);
+            Edit       edit;
+            auto*      node = findNode(world, entity, &edit.path);
+            if (!node || !world.hasComponent<ColliderComponent>(entity))
+                return;
+            const auto& shapes = world.getComponent<ColliderComponent>(entity).shapes;
+            if (selection > shapes.size())
+                return;
+            const auto after = shapes[selection - 1].localBoundsTransform();
+            if (unchanged(after))
+                return;
+            edit.change     = ColliderEdit{node->colliders, shapes, selection, selection};
+            node->colliders = shapes;
+            record(std::move(edit));
+            state.status = "Edited collider  |  " + node->name;
+            return;
+        }
+        const auto& after = world.getComponent<TransformComponent>(entity);
+        if (unchanged(after))
             return;
 
         Edit edit;
@@ -299,6 +326,15 @@ namespace gts::tools
             target.scale    = pose.scale;
             transform::markDirty(world, entity);
             select(state, entity, entityDisplayName(world, entity));
+            return;
+        }
+
+        if (const auto* collision = std::get_if<ColliderEdit>(&edit.change))
+        {
+            node->setColliders(world, entity, assetsRoot(), forward ? collision->after : collision->before);
+            const auto selection = forward ? collision->selection : collision->previousSelection;
+            debugdraw::ensureSettings(world).colliderHighlight = {selection, entity, {}};
+            select(state, entity, "Edited colliders  |  " + node->name);
             return;
         }
 
@@ -516,6 +552,63 @@ namespace gts::tools
                     node.source = scene::PrefabReference{command.value};
                 }
                 place(ctx, state, std::move(node));
+                break;
+            }
+            case ToolCommandType::SetColliderSource:
+            case ToolCommandType::EditCollider:
+            {
+                Edit         edit;
+                const Entity entity = state.selectedEntity;
+                const auto*  node   = findNode(world, entity, &edit.path);
+                if (!node)
+                    break;
+
+                const auto&  highlight = debugdraw::ensureSettings(world).colliderHighlight;
+                const auto   selection = highlight.entity == entity ? highlight.shape : 0;
+                ColliderEdit change{node->colliders, std::nullopt, selection, selection};
+                const bool   visual = std::holds_alternative<scene::Visual>(node->source);
+                const auto*  active = world.hasComponent<ColliderComponent>(entity)
+                                          ? &world.getComponent<ColliderComponent>(entity)
+                                          : nullptr;
+                if (command.type == ToolCommandType::SetColliderSource)
+                {
+                    if (!visual)
+                        break;
+                    const auto source = static_cast<ColliderSource>(command.uintValue);
+                    if (source == ColliderSource::Disabled)
+                        change.after.emplace();
+                    else if (source == ColliderSource::Override)
+                    {
+                        if (!active)
+                            throw std::invalid_argument("Add a shape to create an override");
+                        change.after = active->shapes;
+                    }
+                    else if (source != ColliderSource::Inherit)
+                        throw std::invalid_argument("Unknown collider source");
+                    if (source != ColliderSource::Override)
+                        change.selection = 0;
+                }
+                else
+                {
+                    // Start with the effective shapes so editing an inherited part preserves its siblings.
+                    auto& shapes = change.after.emplace();
+                    if (active)
+                        shapes = active->shapes;
+                    std::optional<assets::AssetManifestBounds> bounds;
+                    if (visual)
+                    {
+                        const auto& local = world.getComponent<BoundsComponent>(entity);
+                        bounds.emplace(local.min, local.max);
+                    }
+                    change.selection = ColliderInspector::edit(shapes, selection, command, bounds ? &*bounds : nullptr);
+                    if (!visual && shapes.empty())
+                        change.after.reset();
+                }
+                if (change.before == change.after)
+                    break;
+                edit.change = std::move(change);
+                apply(ctx, edit, true, state);
+                record(std::move(edit));
                 break;
             }
             case ToolCommandType::RenameNode:
@@ -748,6 +841,14 @@ namespace gts::tools
             view.nodeName = selected->name;
         if (details)
         {
+            if (std::holds_alternative<scene::Visual>(selected->source))
+            {
+                if (!selected->colliders)
+                    view.colliderSource = ColliderSource::Inherit;
+                else
+                    view.colliderSource =
+                        selected->colliders->empty() ? ColliderSource::Disabled : ColliderSource::Override;
+            }
             view.canAttach       = NodeInspector::canAttach(*selected);
             view.attachmentName  = attachmentName;
             auto& hierarchy      = view.propertySections.emplace_back();

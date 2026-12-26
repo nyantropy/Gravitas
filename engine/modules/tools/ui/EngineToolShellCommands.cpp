@@ -90,6 +90,7 @@ namespace gts::tools
             case ToolCommandType::SwitchDocument:
             case ToolCommandType::NameAttachment:
             case ToolCommandType::EditSource:
+            case ToolCommandType::SetColliderSource:
             case ToolCommandType::ShowHierarchy:
             case ToolCommandType::SelectEntity:
             case ToolCommandType::FilterHierarchy:
@@ -104,6 +105,7 @@ namespace gts::tools
                 worldEditor.execute(ctx, command, state);
                 break;
 
+            case ToolCommandType::EditCollider:
             case ToolCommandType::Undo:
             case ToolCommandType::Redo:
                 if (previous == ToolWorkspace::World)
@@ -112,7 +114,6 @@ namespace gts::tools
                     break;
                 }
                 [[fallthrough]];
-            case ToolCommandType::EditCollider:
             case ToolCommandType::SaveAssetColliders:
             case ToolCommandType::RevertAssetColliders:
             {

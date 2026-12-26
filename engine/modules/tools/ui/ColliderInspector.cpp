@@ -33,7 +33,7 @@ namespace gts::tools
     ToolPropertySection ColliderInspector::describe(std::span<const physics::ColliderShape> shapes,
                                                     uint32_t                                selection,
                                                     ToolCommand                             select,
-                                                    bool                                    editable)
+                                                    ColliderSource                          source)
     {
         ToolPropertySection section;
         section.title       = "Colliders";
@@ -58,6 +58,17 @@ namespace gts::tools
                 field.enumValues.push_back({static_cast<uint32_t>(choice.geometry.index() + 1), choice.name});
         };
 
+        if (source == ColliderSource::Inherit || source == ColliderSource::Override ||
+            source == ColliderSource::Disabled)
+        {
+            auto& mode        = dropdown("collider.source", "Source", static_cast<uint32_t>(source));
+            mode.command.type = ToolCommandType::SetColliderSource;
+            mode.enumValues.push_back({static_cast<uint32_t>(ColliderSource::Inherit), "Inherit"});
+            if (!shapes.empty())
+                mode.enumValues.push_back({static_cast<uint32_t>(ColliderSource::Override), "Override"});
+            mode.enumValues.push_back({static_cast<uint32_t>(ColliderSource::Disabled), "Disabled"});
+        }
+
         if (shapes.empty())
             fields.push_back(readOnlyProperty("collider.shapes", "Shapes", "None"));
         else
@@ -73,7 +84,7 @@ namespace gts::tools
                 selector.enumValues.push_back({number, std::to_string(number) + "  " + type + " / " + role});
             }
         }
-        if (!editable)
+        if (source == ColliderSource::ReadOnly)
             return section;
 
         auto& add = dropdown("collider.add", "Add", 0);
@@ -84,8 +95,12 @@ namespace gts::tools
 
         const auto& shape = shapes[selection - 1];
 
-        dropdown("collider.action", "Edit", 0).enumValues = {
-            {0, "Choose action..."}, {Fit, "Fit to bounds"}, {Duplicate, "Duplicate"}, {Remove, "Remove"}};
+        auto& actions = dropdown("collider.action", "Edit", 0).enumValues;
+        actions.push_back({0, "Choose action..."});
+        if (source != ColliderSource::Volume)
+            actions.push_back({Fit, "Fit to bounds"});
+        actions.push_back({Duplicate, "Duplicate"});
+        actions.push_back({Remove, "Remove"});
         shapeOptions(dropdown("collider.type", "Type", static_cast<uint32_t>(shape.geometry.index() + 1)));
         dropdown("collider.role", "Role", static_cast<uint32_t>(shape.role)).enumValues = {
             {static_cast<uint32_t>(physics::ColliderRole::Solid), "Solid"},
@@ -123,7 +138,7 @@ namespace gts::tools
     uint32_t ColliderInspector::edit(std::vector<physics::ColliderShape>& shapes,
                                      uint32_t                             selection,
                                      const ToolCommand&                   command,
-                                     const assets::AssetManifestBounds&   bounds)
+                                     const assets::AssetManifestBounds*   bounds)
     {
         const auto& field = command.value;
         if (field == "collider.add")
@@ -138,7 +153,9 @@ namespace gts::tools
             switch (command.uintValue)
             {
             case Fit:
-                shape.fitToBounds(bounds.min, bounds.max);
+                if (!bounds)
+                    throw std::invalid_argument("Fitting requires visual bounds");
+                shape.fitToBounds(bounds->min, bounds->max);
                 break;
             case Duplicate:
                 shapes.push_back(shape);

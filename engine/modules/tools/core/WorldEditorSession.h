@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <variant>
 #include <vector>
@@ -47,6 +48,13 @@ namespace gts::tools
             scene::NodeSource before;
             scene::NodeSource after;
         };
+        struct ColliderEdit
+        {
+            scene::ColliderOverride before;
+            scene::ColliderOverride after;
+            uint32_t                previousSelection = 0;
+            uint32_t                selection         = 0;
+        };
         struct SubtreeEdit
         {
             scene::Node node;
@@ -63,10 +71,10 @@ namespace gts::tools
         };
         struct Edit
         {
-            NodePath                                                             path;
-            Entity                                                               liveTarget = INVALID_ENTITY;
-            std::variant<TransformEdit, SourceEdit, SubtreeEdit, RelocationEdit> change;
-            std::size_t                                                          siblingIndex = 0;
+            NodePath path;
+            Entity   liveTarget = INVALID_ENTITY;
+            std::variant<TransformEdit, SourceEdit, ColliderEdit, SubtreeEdit, RelocationEdit> change;
+            std::size_t                                                                        siblingIndex = 0;
         };
 
         scene::Node* findNode(const ECSWorld& world, Entity entity, NodePath* path = nullptr);

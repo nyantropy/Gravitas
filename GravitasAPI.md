@@ -1495,9 +1495,14 @@ collider.shapes.push_back({gts::physics::Box{{1.2f, 0.9f, 0.6f}},
                            gts::physics::ColliderRole::Solid, {0.0f, 0.45f, 0.0f}});
 collider.shapes.push_back({gts::physics::Capsule{0.3f, 1.8f},
                            gts::physics::ColliderRole::Trigger, {0.0f, 0.9f, 0.7f}});
-world.addComponent(entity, PhysicsBodyComponent{.dynamic = false});
-world.addComponent(entity, collider);
+gts::physics::setStaticColliders(world, entity, INVALID_ENTITY, collider.shapes);
 ```
+
+`gts::physics::setStaticColliders(world, entity, parent, shapes)` installs or
+replaces static collision on an entity with a local transform. Pass its current
+or intended parent, or `INVALID_ENTITY` at the world root. The operation checks
+all shapes against the composed transform before changing the entity. An empty
+list removes both components. A dynamic body rejects the operation.
 
 [gts::physics::ColliderShape](engine/modules/physics/contracts/ColliderShape.h)
 stores `geometry`, `role` (default `Solid`), a local center `position` and XYZ
@@ -1515,6 +1520,14 @@ of X and Z as its diameter and the larger of that diameter and Y as its
 height. These fits match axis extents and can leave corners outside a round
 shape. Invalid bounds or an invalid result throw `std::invalid_argument`
 and leave the shape unchanged.
+
+`shape.localBoundsTransform()` returns the local pose with full dimensions
+as scale. Include `TransformComponent.h` from `gravitas_transform` to use
+the result. `shape.resizeAxis(axis, length)` sets one full length along
+X, Y or Z (0, 1 or 2). A box changes one side. A sphere changes diameter
+on all axes. A capsule changes height along Y or diameter along X and Z.
+Invalid axes or dimensions throw `std::invalid_argument` without changing
+the shape.
 
 Each fixed tick clears the previous contacts and resolves the shapes against
 their entity's `WorldTransformComponent`, including inherited scale and rotation.
@@ -2365,6 +2378,13 @@ and one `ColliderComponent` per entity. Each instance owns its shapes.
 Scene placement applies the actual transform once. A direct rendering
 `VisualAsset` remains visual-only.
 
+For an attached node, call `node.setColliders(world, entity, assetsRoot, shapes)`
+with its live entity and a `gts::scene::ColliderOverride` from the table above.
+Passing `std::nullopt` reloads the visual's manifest defaults or clears a
+nonvisual node's shapes. The operation updates the node and its live collision
+in place, preserving the entity and its children. A load or validation failure
+leaves the previous settings in effect.
+
 The manifest loader and both `assetc cook-assets` modes validate defaults at
 `AssetManifest::scale`. Shapes stay in JSON. To change only the defaults,
 call `gts::assets::saveAssetColliders(path, shapes)` with a span of
@@ -2693,6 +2713,21 @@ for an authored node to highlight it in yellow. **All shapes** restores the
 role colors. Changing the selection clears the highlight. The guides start
 off and reset when the scene changes or the tools close. Inspecting shapes
 leaves the document, preview camera and animation playback unchanged.
+
+In **World → Details**, a visual's **Source** starts at **Inherit**.
+Choose **Override** to copy the current shapes into the placement. Editing
+an inherited shape does this automatically and keeps the other shapes.
+**Disabled** or removing the last shape suppresses the asset defaults.
+Use **Add** to start a new list or **Inherit** to restore the defaults.
+These changes belong to the active composition and leave the asset untouched.
+
+For a standalone volume, create a **+ Group**, open **Details** and **Add**
+a shape. Keep **Solid** for a blocker or choose **Trigger** for a doorway.
+With guides visible, pick a volume in the active document by its oriented
+bounds. Volumes without visuals do not provide a surface for placing assets.
+Select a numbered shape to **Move**, **Rotate** or **Scale** it independently.
+Each completed drag is one undo step. **All shapes** returns the handles
+to the node. **Fit to bounds** requires a visual.
 
 In **World → Hierarchy**, search selectable labelled objects by name or
 category. The list groups children under parents and pages large scenes.

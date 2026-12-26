@@ -10,6 +10,16 @@
 
 namespace gts::tools
 {
+    enum class ColliderSource : uint32_t
+    {
+        Asset,
+        ReadOnly,
+        Inherit,
+        Override,
+        Disabled,
+        Volume
+    };
+
     enum class ToolCommandType
     {
         SetWorkspace,
@@ -17,6 +27,7 @@ namespace gts::tools
         ToggleColliderGuides,
         HighlightCollider,
         EditCollider,
+        SetColliderSource,
         SaveAssetColliders,
         RevertAssetColliders,
         LoadScene,

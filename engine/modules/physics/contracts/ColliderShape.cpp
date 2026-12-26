@@ -7,9 +7,47 @@
 #include <variant>
 
 #include "ColliderBasis.h"
+#include "TransformComponent.h"
 
 namespace gts::physics
 {
+    TransformComponent ColliderShape::localBoundsTransform() const
+    {
+        TransformComponent bounds{.position = position, .rotation = rotation};
+        if (const auto* box = std::get_if<Box>(&geometry))
+            bounds.scale = box->size;
+        else if (const auto* sphere = std::get_if<Sphere>(&geometry))
+            bounds.scale = glm::vec3(2 * sphere->radius);
+        else
+        {
+            const auto& capsule = std::get<Capsule>(geometry);
+            bounds.scale        = {2 * capsule.radius, capsule.height, 2 * capsule.radius};
+        }
+        return bounds;
+    }
+
+    void ColliderShape::resizeAxis(int axis, float length)
+    {
+        if (axis < 0 || axis >= 3)
+            throw std::invalid_argument("Invalid collider axis");
+
+        auto resized = *this;
+        if (auto* box = std::get_if<Box>(&resized.geometry))
+            box->size[axis] = length;
+        else if (auto* sphere = std::get_if<Sphere>(&resized.geometry))
+            sphere->radius = length * 0.5f;
+        else
+        {
+            auto& capsule = std::get<Capsule>(resized.geometry);
+            if (axis == 1)
+                capsule.height = length;
+            else
+                capsule.radius = length * 0.5f;
+        }
+        resized.validate();
+        *this = resized;
+    }
+
     void ColliderShape::fitToBounds(const glm::vec3& minimum, const glm::vec3& maximum)
     {
         const auto size = maximum - minimum;

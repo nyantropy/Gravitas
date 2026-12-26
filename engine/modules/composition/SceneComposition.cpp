@@ -13,7 +13,7 @@
 #include "GtsJsonParser.h"
 #include "GtsModels.h"
 #include "ParticleEffectComponent.h"
-#include "PhysicsBodyComponent.h"
+#include "HierarchyComponent.h"
 #include "TransformHierarchyHelpers.h"
 #include "VisualAsset.h"
 
@@ -192,17 +192,10 @@ namespace gts::scene
             return entries;
         }
 
-        void attachColliders(ECSWorld&                                  world,
-                             Entity                                     entity,
-                             Entity                                     parent,
-                             const std::vector<physics::ColliderShape>& shapes)
+        assets::AssetManifest loadVisualManifest(const std::filesystem::path& assetsRoot, const std::string& path)
         {
-            if (shapes.empty())
-                return;
-
-            world.addComponent(entity, PhysicsBodyComponent{.dynamic = false});
-            world.addComponent(entity, ColliderComponent{shapes});
-            physics::validateColliderHierarchy(world, entity, parent, world.getComponent<TransformComponent>(entity));
+            validatePath(path, Resource::Manifest);
+            return assets::loadAssetManifestOrThrow((assetsRoot / path).string());
         }
 
         // One instantiation reads each definition once. Later loads pick up saved editor changes.
@@ -225,7 +218,7 @@ namespace gts::scene
             try
             {
                 if (!visual && node.colliders)
-                    attachColliders(world, entity, parent, *node.colliders);
+                    physics::setStaticColliders(world, entity, parent, *node.colliders);
                 if (const auto* light = std::get_if<PointLightComponent>(&node.source))
                     world.addComponent(entity, *light);
                 else if (const auto* effect = std::get_if<Effect>(&node.source))
@@ -283,12 +276,25 @@ namespace gts::scene
         GtsJsonParser::replaceFile(path, document);
     }
 
+    void
+    Node::setColliders(ECSWorld& world, Entity entity, const std::filesystem::path& assetsRoot, ColliderOverride shapes)
+    {
+        std::vector<physics::ColliderShape> defaults;
+        if (!shapes)
+        {
+            if (const auto* visual = std::get_if<Visual>(&source))
+                defaults = loadVisualManifest(assetsRoot, visual->manifest).colliders;
+        }
+        const Entity parent = world.getComponent<HierarchyComponent>(entity).parent;
+        physics::setStaticColliders(world, entity, parent, shapes ? *shapes : defaults);
+        colliders = std::move(shapes);
+    }
+
     rendering::VisualAsset Visual::prepare(const EcsControllerContext&          context,
                                            const std::filesystem::path&         assetsRoot,
                                            std::vector<physics::ColliderShape>* defaults) const
     {
-        validatePath(manifest, Resource::Manifest);
-        auto                   definition = assets::loadAssetManifestOrThrow((assetsRoot / manifest).string());
+        auto                   definition = loadVisualManifest(assetsRoot, manifest);
         rendering::VisualAsset asset(context, definition, glm::vec4(tint, 1), unlit);
         if (defaults)
             *defaults = std::move(definition.colliders);
@@ -308,7 +314,7 @@ namespace gts::scene
         const Entity entity = asset.instantiate(context.world, local);
         try
         {
-            attachColliders(context.world, entity, parent, colliders ? *colliders : defaults);
+            physics::setStaticColliders(context.world, entity, parent, colliders ? *colliders : defaults);
         }
         catch (...)
         {

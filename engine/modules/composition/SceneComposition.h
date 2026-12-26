@@ -63,6 +63,9 @@ namespace gts::scene
         std::vector<Node>  children;
         ColliderOverride   colliders;
 
+        void
+        setColliders(ECSWorld& world, Entity entity, const std::filesystem::path& assetsRoot, ColliderOverride shapes);
+
         Entity
         instantiate(const EcsControllerContext& context, Entity parent, const std::filesystem::path& assetsRoot) const;
     };

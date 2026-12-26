@@ -10,7 +10,10 @@
 #include "GlmConfig.h"
 struct ActiveCameraViewStateComponent;
 class ECSWorld;
-struct TransformComponent;
+namespace gts::physics
+{
+    struct ColliderShape;
+}
 class UiSystem;
 namespace gts::tools
 {
@@ -60,7 +63,7 @@ namespace gts::tools
         static void updateDrag(ECSWorld&                  world,
                                EngineGizmoStateComponent& gizmo,
                                Entity                     entity,
-                               TransformComponent&        target,
+                               physics::ColliderShape*    shape,
                                const glm::vec3&           localPivot,
                                const EngineToolPickRay&   ray);
     };
