@@ -1,8 +1,9 @@
 #include "PhysicsSystem.h"
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
-#include <limits>
 #include <stdexcept>
 #include <variant>
 
@@ -13,9 +14,14 @@
 #include "EcsSimulationContext.h"
 #include "Entity.h"
 #include "GlmConfig.h"
+#include "HierarchyComponent.h"
+#include "KinematicWalkerComponent.h"
+#include "KinematicWalking.h"
 #include "PhysicsBodyComponent.h"
 #include "PhysicsWorld.h"
 #include "ResolvedColliderShape.h"
+#include "TransformComponent.h"
+#include "TransformDirtyHelpers.h"
 #include "TransformWorldResolver.h"
 #include "WorldTransformComponent.h"
 
@@ -51,19 +57,66 @@ void PhysicsSystem::update(const EcsSimulationContext& ctx)
                     if (collider.shapes.empty())
                         return;
 
-                    const auto first = shapes.size();
-                    glm::dvec3 minimum(std::numeric_limits<double>::max());
-                    glm::dvec3 maximum(std::numeric_limits<double>::lowest());
-                    for (const auto& shape : collider.shapes)
-                    {
-                        if (body.dynamic && std::holds_alternative<gts::physics::TriangleMesh>(shape.geometry))
-                            throw std::invalid_argument("Triangle mesh colliders require static bodies");
-                        const auto& resolved = shapes.emplace_back(shape, transform.matrix);
-                        minimum              = glm::min(minimum, resolved.center - resolved.halfBounds);
-                        maximum              = glm::max(maximum, resolved.center + resolved.halfBounds);
-                    }
-                    bodies.push_back({entity, body.dynamic, first, shapes.size(), minimum, maximum});
+                    auto& resolved   = bodies.emplace_back();
+                    resolved.entity  = entity;
+                    resolved.dynamic = body.dynamic;
+                    resolved.first   = shapes.size();
+                    physicsWorld.resolveBody(resolved, transform, collider);
                 });
+
+        Entity walker = INVALID_ENTITY;
+        ctx.world.forEachNonstructural<const KinematicWalkerComponent>(
+            [&](Entity entity, const KinematicWalkerComponent&)
+            {
+                if (walker != INVALID_ENTITY)
+                    throw std::invalid_argument("Physics supports one kinematic walker per scene");
+                walker = entity;
+            });
+        if (walker != INVALID_ENTITY)
+        {
+            using namespace gts::physics;
+            const auto body = std::ranges::find(bodies, walker, &PhysicsWorld::Body::entity);
+            if (body == bodies.end() || !body->dynamic || body->end != body->first + 1 ||
+                !ctx.world.hasComponent<TransformComponent>(walker))
+                throw std::invalid_argument("A walker requires a transform and one dynamic capsule");
+            if (ctx.world.hasComponent<HierarchyComponent>(walker) &&
+                ctx.world.getComponent<HierarchyComponent>(walker).parent != INVALID_ENTITY)
+                throw std::invalid_argument("A walker requires a root transform");
+
+            const auto& capsule = shapes[body->first];
+            const auto& shape   = ctx.world.getComponent<ColliderComponent>(walker).shapes.front();
+            if (capsule.role != ColliderRole::Solid || !std::holds_alternative<Capsule>(shape.geometry))
+                throw std::invalid_argument("A walker requires a solid capsule");
+
+            if (!std::isfinite(ctx.dt) || ctx.dt <= 0.0f)
+                throw std::invalid_argument("Walking requires a finite positive timestep");
+            auto&      motion       = ctx.world.getComponent<KinematicWalkerComponent>(walker);
+            auto&      transform    = ctx.world.getComponent<TransformComponent>(walker);
+            const auto desired      = motion.desiredVelocity;
+            const auto displacement = glm::dvec3(desired.x, 0.0, desired.y) * static_cast<double>(ctx.dt);
+            const auto position     = walkCapsule(physicsWorld, walker, capsule, transform.position, displacement);
+            const auto velocity     = position ? (*position - transform.position) / ctx.dt : glm::vec3(0.0f);
+            if (glm::any(glm::isnan(velocity)) || glm::any(glm::isinf(velocity)))
+                throw std::overflow_error("Walker movement exceeds the transform or velocity range");
+
+            motion.stuck          = !position;
+            motion.actualVelocity = velocity;
+            if (position && *position != transform.position)
+            {
+                transform.position = *position;
+                gts::transform::markDirty(ctx.world, walker);
+                transformResolver.resolve(ctx.world);
+
+                // Reuse the collected shapes except where the walker or its
+                // descendants just published a new world transform.
+                for (auto& moved : bodies)
+                {
+                    const auto& pose = ctx.world.getComponent<WorldTransformComponent>(moved.entity);
+                    if (pose.version != moved.transformVersion)
+                        physicsWorld.resolveBody(moved, pose, ctx.world.getComponent<ColliderComponent>(moved.entity));
+                }
+            }
+        }
     }
     catch (...)
     {

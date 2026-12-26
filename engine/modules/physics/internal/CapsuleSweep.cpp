@@ -12,12 +12,10 @@
 
 namespace gts::physics
 {
-    CapsuleSweep::CapsuleSweep(const ColliderShape& capsule, const glm::mat4& world, const glm::dvec3& displacement)
-        : start(capsule, world), displacement(displacement), length(glm::length(displacement)),
+    CapsuleSweep::CapsuleSweep(const ResolvedColliderShape& capsule, const glm::dvec3& displacement)
+        : start(capsule), displacement(displacement), length(glm::length(displacement)),
           positionScale(glm::length(start.center) + glm::length(start.halfBounds))
     {
-        if (!std::holds_alternative<Capsule>(capsule.geometry))
-            throw std::invalid_argument("A capsule sweep requires a capsule");
         if (!std::isfinite(length))
             throw std::invalid_argument("Capsule displacement must be finite");
 

@@ -13,6 +13,9 @@
 #include "PhysicsDiagnostics.h"
 #include "ResolvedColliderShape.h"
 
+struct ColliderComponent;
+struct WorldTransformComponent;
+
 class PhysicsWorld final : public IGtsPhysicsModule
 {
     public:
@@ -21,6 +24,10 @@ class PhysicsWorld final : public IGtsPhysicsModule
                                                               const glm::mat4&                   world,
                                                               const glm::dvec3&                  displacement,
                                                               Entity                             ignore) const override;
+
+    std::optional<gts::physics::CapsuleSweepHit> sweepCapsule(const gts::physics::ResolvedColliderShape& capsule,
+                                                              const glm::dvec3&                          displacement,
+                                                              Entity                                     ignore) const;
 
     private:
     friend class PhysicsSystem;
@@ -32,6 +39,7 @@ class PhysicsWorld final : public IGtsPhysicsModule
         bool        dynamic;
         std::size_t first;
         std::size_t end;
+        uint32_t    transformVersion;
         glm::dvec3  minimum;
         glm::dvec3  maximum;
     };
@@ -55,6 +63,7 @@ class PhysicsWorld final : public IGtsPhysicsModule
         double   debugRenderMs        = 0.0;
     };
 
+    void resolveBody(Body& body, const WorldTransformComponent& transform, const ColliderComponent& collider);
     void printProfileAtInterval() const;
 
     std::vector<Body>                                bodies;

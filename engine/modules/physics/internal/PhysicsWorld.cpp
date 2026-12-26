@@ -1,11 +1,38 @@
 #include "PhysicsWorld.h"
 
-#include <cstdio>
 #include <cstddef>
+#include <cstdio>
+#include <limits>
+#include <stdexcept>
+#include <utility>
+#include <variant>
 
 #include "CapsuleSweep.h"
+#include "ColliderComponent.h"
 #include "ColliderShape.h"
 #include "PhysicsRaycast.h"
+#include "WorldTransformComponent.h"
+
+void PhysicsWorld::resolveBody(Body& body, const WorldTransformComponent& transform, const ColliderComponent& collider)
+{
+    body.transformVersion = transform.version;
+    body.minimum          = glm::dvec3(std::numeric_limits<double>::max());
+    body.maximum          = glm::dvec3(std::numeric_limits<double>::lowest());
+    body.end              = body.first;
+    for (const auto& shape : collider.shapes)
+    {
+        if (body.dynamic && std::holds_alternative<gts::physics::TriangleMesh>(shape.geometry))
+            throw std::invalid_argument("Triangle mesh colliders require static bodies");
+        gts::physics::ResolvedColliderShape resolved(shape, transform.matrix);
+        body.minimum = glm::min(body.minimum, resolved.center - resolved.halfBounds);
+        body.maximum = glm::max(body.maximum, resolved.center + resolved.halfBounds);
+        if (body.end == shapes.size())
+            shapes.push_back(std::move(resolved));
+        else
+            shapes[body.end] = std::move(resolved);
+        ++body.end;
+    }
+}
 
 const std::vector<CollisionEvent>& PhysicsWorld::getCollisions() const
 {
@@ -18,7 +45,16 @@ std::optional<gts::physics::CapsuleSweepHit> PhysicsWorld::sweepCapsule(const gt
                                                                         Entity                             ignore) const
 {
     using namespace gts::physics;
-    CapsuleSweep sweep(capsule, world, displacement);
+    if (!std::holds_alternative<Capsule>(capsule.geometry))
+        throw std::invalid_argument("A capsule sweep requires a capsule");
+    return sweepCapsule(ResolvedColliderShape(capsule, world), displacement, ignore);
+}
+
+std::optional<gts::physics::CapsuleSweepHit> PhysicsWorld::sweepCapsule(
+    const gts::physics::ResolvedColliderShape& capsule, const glm::dvec3& displacement, Entity ignore) const
+{
+    using namespace gts::physics;
+    CapsuleSweep sweep(capsule, displacement);
     if (capsule.role == ColliderRole::Trigger)
         return std::nullopt;
 

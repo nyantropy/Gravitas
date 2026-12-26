@@ -3,7 +3,6 @@
 #include <optional>
 
 #include "ColliderContact.h"
-#include "ColliderShape.h"
 #include "GlmConfig.h"
 #include "ResolvedColliderShape.h"
 
@@ -13,13 +12,13 @@ namespace gts::physics
 
     struct CapsuleSweep
     {
-        CapsuleSweep(const ColliderShape& capsule, const glm::mat4& world, const glm::dvec3& displacement);
+        CapsuleSweep(const ResolvedColliderShape& capsule, const glm::dvec3& displacement);
 
         // A successful test replaces the current best contact and shortens the remaining search.
         bool test(const ResolvedColliderShape& obstacle);
         bool testTriangle(const MeshPlacement& mesh, const glm::uvec3& indices);
 
-        const ResolvedColliderShape    start;
+        const ResolvedColliderShape&   start;
         const glm::dvec3               displacement;
         double                         fraction = 1.0;
         std::optional<ColliderContact> contact;

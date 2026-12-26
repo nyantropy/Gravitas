@@ -2,6 +2,7 @@ add_library(gravitas_physics STATIC
     diagnostics/PhysicsDiagnostics.cpp
     internal/CapsuleSweep.cpp
     internal/ClosestPoints.cpp
+    internal/KinematicWalking.cpp
     internal/MeshPlacement.cpp
     internal/MeshTriangle.cpp
     internal/PhysicsSystem.cpp

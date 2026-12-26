@@ -90,6 +90,7 @@ GPU state, resource caches or engine command consumers.
 | Collider authoring and placement | `gravitas_physics_contracts` | `ColliderShape.h`, `ColliderJson.h`, `ColliderComponent.h`, `PhysicsBodyComponent.h` |
 | Point contact with a horizontal plane | `gravitas_physics_contracts` | `GroundPlane.h` |
 | Contact observations and scene capsule sweeps | `gravitas_physics_contracts` | `IGtsPhysicsModule.h`, `CollisionEvent.h`, `CapsuleSweepHit.h`, `ScenePhysics.h` |
+| Kinematic walking | `gravitas_physics_contracts` for component values, `gravitas_physics` for simulation | `KinematicWalkerComponent.h` |
 | Closest points and penetration between two shapes | `gravitas_physics` | `ColliderContact.h` |
 | Static triangle surfaces and ray queries | `gravitas_physics_contracts` for geometry, `gravitas_physics` for queries | `TriangleMesh.h`, `PhysicsRaycast.h` |
 | Collision feature installation | `gravitas_physics` | `PhysicsSceneFeature.h` |
@@ -1560,8 +1561,8 @@ reports each overlapping entity pair once in ECS traversal order. On each
 Both flags can be true. Overlaps persist in the results on every tick they occur.
 Contacts are world-local and valid until the next physics update or scene reset.
 Check entity liveness and deduplicate gameplay effects before retaining work.
-Physics dispatches no ECS events and applies no movement
-or collision response.
+Physics dispatches no ECS events. Bodies keep their authored poses unless
+they opt into [kinematic walking](#kinematic-walking).
 
 For geometry on a specific pair, call
 [`gts::physics::queryColliderContact(a, worldA, b, worldB)`](engine/modules/physics/queries/ColliderContact.h)
@@ -1607,6 +1608,38 @@ treats penetration within float roundoff as touching. A touching start
 blocks only inward motion and has zero depth. Tangential motion is clear.
 Invalid capsule geometry, placement or displacement throws `std::invalid_argument`.
 Failure to converge within the iteration limit throws `std::runtime_error`.
+
+### Kinematic walking
+
+Attach [`KinematicWalkerComponent`](engine/modules/physics/contracts/KinematicWalkerComponent.h)
+to one root entity with a `TransformComponent`, a dynamic `PhysicsBodyComponent`
+and a `ColliderComponent` containing one upright solid capsule. The existing
+collider defines the radius, height and local offset. Removing the walker
+component stops walking and leaves the collider in place.
+
+Before Physics, set `desiredVelocity` to a finite pair of world X and Z
+velocities in metres per second. It persists across fixed ticks. Set it
+to zero to stop walking. Physics still corrects initial overlaps at rest.
+Obstacles stay at their resolved poses during the move. The walker ignores
+its own body and passes through triggers.
+
+Each tick uses [capsule sweeps](#capsule-sweeps) to recover from penetration,
+advance to the first solid impact and slide the remaining displacement along
+the surface. Physics stops at the sixth sliding impact and allows up to
+12 sweeps in total, including the final position check. If it cannot find
+a clear pose within that budget, it keeps the starting pose, reports
+`stuck == true` and sets `actualVelocity` to zero. A wall stopping movement
+at a clear pose leaves `stuck` false. Gravity and ground tracking are absent.
+
+Read `actualVelocity` after Physics for the world-space change in position
+divided by the fixed timestep, including recovery. Physics publishes the
+transform and updates affected colliders before reporting contacts.
+Trigger contacts describe the final pose. A trigger crossed entirely in one
+tick can have no contact at that pose.
+
+Multiple walkers, invalid body or transform setup, non-finite input and
+nonpositive or non-finite timesteps throw `std::invalid_argument`. A result
+outside the transform or velocity range throws `std::overflow_error`.
 
 ### Static triangle surfaces
 
