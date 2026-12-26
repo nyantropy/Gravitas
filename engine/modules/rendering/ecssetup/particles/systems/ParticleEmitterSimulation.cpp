@@ -1,23 +1,22 @@
 #include "ParticleEmitterSystem.h"
 
-#include "IResourceProvider.h"
-#include "RenderingControllerContext.h"
 #include <algorithm>
-#include <chrono>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <limits>
-#include <vector>
-#include "CameraGpuComponent.h"
-#include "ECSWorld.h"
-#include "FrustumCuller.h"
+#include <optional>
+#include <string>
+
+#include "GlmConfig.h"
 #include "GraphicsConstants.h"
+#include "GroundPlane.h"
+#include "IResourceProvider.h"
 #include "ParticleEmitterComponent.h"
 #include "ParticleEmitterMath.h"
 #include "ParticleEmitterRuntimeComponent.h"
-#include "ParticleFrameData.h"
-#include "RenderCameraSelectionComponent.h"
-#include "TransformMatrixHelpers.h"
-#include "WorldTransformComponent.h"
+#include "ParticleTypes.h"
+#include "RenderingControllerContext.h"
 
 void ParticleEmitterSystem::updateEmitter(const EcsControllerContext&      ctx,
                                           const ParticleEmitterComponent&  emitter,
@@ -75,6 +74,11 @@ void ParticleEmitterSystem::updateEmitter(const EcsControllerContext&      ctx,
     if (runtime.burstRepeatCounts.size() != emitter.bursts.size())
         runtime.burstRepeatCounts.assign(emitter.bursts.size(), 0u);
 
+    std::optional<gts::physics::GroundPlane> ground;
+    const auto&                              collision = emitter.collision;
+    if (collision.mode == ParticleCollisionMode::GroundPlane)
+        ground.emplace(collision.groundY, collision.bounce, collision.damping);
+
     for (size_t i = 0; i < runtime.particles.size();)
     {
         ParticleState& particle = runtime.particles[i];
@@ -84,8 +88,7 @@ void ParticleEmitterSystem::updateEmitter(const EcsControllerContext&      ctx,
             const glm::vec3 eventPosition = particle.position;
             runtime.diedThisFrame += 1u;
             removeParticleAt(runtime, i);
-            spawnEventParticles(
-                emitter, runtime, transform, eventPosition, emitter.collision.spawnOnDeathCount, maxParticles);
+            spawnEventParticles(emitter, runtime, transform, eventPosition, collision.spawnOnDeathCount, maxParticles);
             continue;
         }
 
@@ -95,30 +98,24 @@ void ParticleEmitterSystem::updateEmitter(const EcsControllerContext&      ctx,
         particle.position += particle.velocity * dt;
         particle.rotation += particle.spin * dt;
         particle.meshRotation += particle.meshSpin * dt;
-        glm::vec3  collisionEventPosition = particle.position;
-        bool       killedByCollision      = false;
-        const bool collided = applyCollision(emitter, runtime, particle, collisionEventPosition, killedByCollision);
-        if (killedByCollision)
+
+        // Event particles start at the integrated position, before contact correction.
+        const glm::vec3 eventPosition = particle.position;
+        if (!ground || !ground->resolvePoint(particle.position, particle.velocity))
         {
-            removeParticleAt(runtime, i);
-            spawnEventParticles(emitter,
-                                runtime,
-                                transform,
-                                collisionEventPosition,
-                                emitter.collision.spawnOnCollisionCount,
-                                maxParticles);
+            ++i;
             continue;
         }
-        if (collided && emitter.collision.spawnOnCollisionCount > 0u)
+
+        ++runtime.collisionEventsThisFrame;
+        if (collision.killOnCollision)
         {
-            spawnEventParticles(emitter,
-                                runtime,
-                                transform,
-                                collisionEventPosition,
-                                emitter.collision.spawnOnCollisionCount,
-                                maxParticles);
+            ++runtime.diedThisFrame;
+            removeParticleAt(runtime, i);
         }
-        ++i;
+        else
+            ++i;
+        spawnEventParticles(emitter, runtime, transform, eventPosition, collision.spawnOnCollisionCount, maxParticles);
     }
 
     if (!emitter.enabled || emitter.intensity <= 0.0f)
@@ -250,39 +247,6 @@ void ParticleEmitterSystem::removeParticleAt(ParticleEmitterRuntimeComponent& ru
     if (index + 1u < runtime.particles.size())
         runtime.particles[index] = runtime.particles.back();
     runtime.particles.pop_back();
-}
-
-bool ParticleEmitterSystem::applyCollision(const ParticleEmitterComponent&  emitter,
-                                           ParticleEmitterRuntimeComponent& runtime,
-                                           ParticleState&                   particle,
-                                           glm::vec3&                       eventPosition,
-                                           bool&                            killed)
-{
-    if (emitter.collision.mode != ParticleCollisionMode::GroundPlane)
-        return false;
-
-    const float groundY   = emitter.collision.groundY;
-    const float particleY = particle.position.y;
-
-    if (particleY >= groundY)
-        return false;
-
-    eventPosition = particle.position;
-    runtime.collisionEventsThisFrame += 1u;
-
-    if (emitter.collision.killOnCollision)
-    {
-        runtime.diedThisFrame += 1u;
-        killed = true;
-        return true;
-    }
-
-    particle.position.y = groundY;
-    particle.velocity.y = std::abs(particle.velocity.y) * std::max(0.0f, emitter.collision.bounce);
-    particle.velocity.x *= glm::clamp(emitter.collision.damping, 0.0f, 1.0f);
-    particle.velocity.z *= glm::clamp(emitter.collision.damping, 0.0f, 1.0f);
-    killed = false;
-    return true;
 }
 
 void ParticleEmitterSystem::spawnEventParticles(const ParticleEmitterComponent&  emitter,

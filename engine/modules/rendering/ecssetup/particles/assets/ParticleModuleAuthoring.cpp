@@ -1,4 +1,5 @@
 #include "ParticleModuleAuthoring.h"
+#include "GroundPlane.h"
 #include "ParticleGraphDiagnostics.h"
 
 #include <algorithm>
@@ -237,14 +238,16 @@ namespace gts::particles
                     std::max(0.0f, floatParameter(module, "noiseStrength", emitter.forces.noiseStrength));
                 emitter.forces.noiseScale =
                     std::max(0.001f, floatParameter(module, "noiseScale", emitter.forces.noiseScale));
-                emitter.collision.mode    = static_cast<ParticleCollisionMode>(std::min<uint32_t>(
+                emitter.collision.mode = static_cast<ParticleCollisionMode>(std::min<uint32_t>(
                     uintParameter(module, "collisionMode", static_cast<uint32_t>(emitter.collision.mode)),
                     static_cast<uint32_t>(ParticleCollisionMode::GroundPlane)));
-                emitter.collision.groundY = floatParameter(module, "collisionGroundY", emitter.collision.groundY);
-                emitter.collision.bounce =
-                    std::max(0.0f, floatParameter(module, "collisionBounce", emitter.collision.bounce));
-                emitter.collision.damping =
-                    glm::clamp(floatParameter(module, "collisionDamping", emitter.collision.damping), 0.0f, 1.0f);
+                const physics::GroundPlane ground{
+                    floatParameter(module, "collisionGroundY", emitter.collision.groundY),
+                    floatParameter(module, "collisionBounce", emitter.collision.bounce),
+                    floatParameter(module, "collisionDamping", emitter.collision.damping)};
+                emitter.collision.groundY = ground.height;
+                emitter.collision.bounce  = ground.bounce;
+                emitter.collision.damping = ground.damping;
                 emitter.collision.killOnCollision =
                     boolParameter(module, "killOnCollision", emitter.collision.killOnCollision);
                 emitter.collision.spawnOnDeathCount =

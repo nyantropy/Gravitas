@@ -4,6 +4,7 @@ add_library(gravitas_physics_contracts STATIC
     ColliderComponent.cpp
     ColliderJson.cpp
     ColliderShape.cpp
+    GroundPlane.cpp
     internal/ColliderBasis.cpp
     IGtsPhysicsModule.cpp
     PhysicsControllerContext.cpp

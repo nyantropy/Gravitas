@@ -88,6 +88,7 @@ GPU state, resource caches or engine command consumers.
 | Transform animation authoring/installation | `gravitas_transform_animation` | `TransformAnimationComponent.h`, `TransformAnimationMode.h`, `AnimationSceneFeature.h` |
 | CPU model pose/playback and skin palettes | `gravitas_model_animation`, `gravitas_skin_palette` | `GtsAnimationPoseEvaluation.h`, `GtsAnimationPoseValidation.h`, `GtsAnimationPlayback.h`, `GtsSkinPaletteEvaluation.h` |
 | Collider authoring and placement | `gravitas_physics_contracts` | `ColliderShape.h`, `ColliderJson.h`, `ColliderComponent.h`, `PhysicsBodyComponent.h` |
+| Point contact with a horizontal plane | `gravitas_physics_contracts` | `GroundPlane.h` |
 | Contact observations | `gravitas_physics_contracts` | `IGtsPhysicsModule.h`, `CollisionEvent.h`, `ScenePhysics.h` |
 | Collision feature installation | `gravitas_physics` | `PhysicsSceneFeature.h` |
 | Collider outlines and debug profiling | `gravitas_physics` | `PhysicsDiagnostics.h` |
@@ -840,8 +841,14 @@ random state. Whole effects restart from their binding seeds. Frame services
 remain current-call borrows.
 
 Simulation retains random sampling order, emission/burst timing, swap removal,
-event-spawn limits, distance LOD and culling policy. Ground-plane collision uses
-the particle's simulation coordinates (local or world according to `localSpace`).
+event-spawn limits, distance LOD and culling policy. With
+`ParticleCollisionMode::GroundPlane`, Physics resolves each integrated point
+against [the ground plane](#ground-plane-response) in the particle's simulation
+coordinates (local or world according to `localSpace`). On a hit, the emitter
+removes the particle if `killOnCollision` is set and spawns any collision
+particles at the position before correction. Collision deaths use the hit
+spawn count only. Lifetime expiry uses the death spawn count.
+
 Disabling emission does not remove existing particles. Render-budget clipping
 retains billboard-alpha, billboard-additive, mesh-alpha, mesh-additive bucket
 order and importance/depth priority within each bucket. Alpha draws sort by depth;
@@ -1565,6 +1572,18 @@ segmentCount, debugRenderMs)` to record the latest drawing counts and timing for
 the periodic simulation log. This operation leaves contacts unchanged and ignores
 other `IGtsPhysicsModule` implementations. Controller-context physics is an
 optional borrow for the current call.
+
+### Ground plane response
+
+Construct [`gts::physics::GroundPlane`](engine/modules/physics/contracts/GroundPlane.h)
+with `height`, `bounce` and `damping`. Call `plane.resolvePoint(position, velocity)`
+with two `glm::vec3` values in the same coordinate system as the plane.
+At or above the plane the call returns false and leaves both values unchanged.
+Below it the call returns true and moves the point up to the plane. Vertical
+velocity becomes `abs(velocity.y) * bounce`. The X and Z velocities retain
+the fraction specified by `damping`. Construction clamps negative bounce to
+zero and limits damping to the range [0, 1].
+This operation needs no scene physics installation and creates no ECS contacts.
 
 ## Retained UI and narrative
 

@@ -148,12 +148,6 @@ class ParticleEmitterSystem : public ECSControllerSystem
 
     static void removeParticleAt(ParticleEmitterRuntimeComponent& runtime, size_t index);
 
-    static bool applyCollision(const ParticleEmitterComponent&  emitter,
-                               ParticleEmitterRuntimeComponent& runtime,
-                               ParticleState&                   particle,
-                               glm::vec3&                       eventPosition,
-                               bool&                            killed);
-
     static void spawnEventParticles(const ParticleEmitterComponent&  emitter,
                                     ParticleEmitterRuntimeComponent& runtime,
                                     const EmitterTransform&          transform,

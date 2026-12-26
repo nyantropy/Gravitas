@@ -106,6 +106,7 @@ target_link_libraries(gravitas_rendering PUBLIC
     gravitas_profiling
     gravitas_transform
     PUBLIC gravitas_model_domain gravitas_cooked_assets gravitas_image_decode
+    PRIVATE gravitas_physics_contracts
 )
 
 if(TARGET gravitas_vulkan_backend)
