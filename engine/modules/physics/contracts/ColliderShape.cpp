@@ -4,6 +4,8 @@
 #include <stdexcept>
 #include <variant>
 
+#include "ColliderBasis.h"
+
 namespace gts::physics
 {
     void ColliderShape::validate() const
@@ -12,6 +14,8 @@ namespace gts::physics
         {
             return std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z);
         };
+        if (role != ColliderRole::Solid && role != ColliderRole::Trigger)
+            throw std::invalid_argument("Invalid collider role");
         if (!finite(position) || !finite(rotation))
             throw std::invalid_argument("Collider position and rotation must be finite");
 
@@ -28,5 +32,10 @@ namespace gts::physics
             throw std::invalid_argument("Collider radius must be finite and positive");
         if (capsule && (!std::isfinite(capsule->height) || capsule->height < 2.0f * radius))
             throw std::invalid_argument("Capsule height must be finite and at least twice its radius");
+    }
+
+    void ColliderShape::validatePlacement(const glm::mat4& world) const
+    {
+        ColliderBasis{*this, world};
     }
 } // namespace gts::physics

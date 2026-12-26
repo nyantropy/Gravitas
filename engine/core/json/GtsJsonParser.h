@@ -19,6 +19,7 @@ class GtsJsonParser
     public:
     static GtsJsonValue loadFile(const std::filesystem::path& path);
     static void         saveFile(const std::filesystem::path& path, const GtsJsonValue& value);
-    static bool        parse(std::string_view source, GtsJsonValue& output, std::string* error = nullptr);
-    static std::string serialize(const GtsJsonValue& value, int indent = 0);
+    static void         replaceFile(const std::filesystem::path& path, const GtsJsonValue& value);
+    static bool         parse(std::string_view source, GtsJsonValue& output, std::string* error = nullptr);
+    static std::string  serialize(const GtsJsonValue& value, int indent = 0);
 };

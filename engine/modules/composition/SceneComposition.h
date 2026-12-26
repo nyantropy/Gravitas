@@ -1,11 +1,13 @@
 #pragma once
 
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <variant>
 #include <vector>
 
+#include "ColliderShape.h"
 #include "Entity.h"
 #include "PointLightComponent.h"
 #include "TransformComponent.h"
@@ -16,17 +18,22 @@ struct EcsControllerContext;
 
 namespace gts::scene
 {
+    using ColliderOverride = std::optional<std::vector<physics::ColliderShape>>;
+
     struct Visual
     {
         std::string manifest;
         glm::vec3   tint{1.0f};
         bool        unlit = false;
 
-        rendering::VisualAsset prepare(const EcsControllerContext&  context,
-                                       const std::filesystem::path& assetsRoot) const;
+        rendering::VisualAsset prepare(const EcsControllerContext&          context,
+                                       const std::filesystem::path&         assetsRoot,
+                                       std::vector<physics::ColliderShape>* defaults = nullptr) const;
         Entity                 instantiate(const EcsControllerContext&  context,
                                            const TransformComponent&    local,
-                                           const std::filesystem::path& assetsRoot) const;
+                                           const std::filesystem::path& assetsRoot,
+                                           const ColliderOverride&      colliders = std::nullopt,
+                                           Entity                       parent    = INVALID_ENTITY) const;
     };
 
     struct Effect
@@ -54,6 +61,7 @@ namespace gts::scene
         TransformComponent local;
         NodeSource         source;
         std::vector<Node>  children;
+        ColliderOverride   colliders;
 
         Entity
         instantiate(const EcsControllerContext& context, Entity parent, const std::filesystem::path& assetsRoot) const;

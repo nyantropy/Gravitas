@@ -10,7 +10,6 @@ target_compile_features(gravitas_physics PUBLIC cxx_std_20)
 gravitas_enable_warnings(gravitas_physics)
 
 target_include_directories(gravitas_physics PUBLIC
-    "${CMAKE_CURRENT_SOURCE_DIR}/components"
     "${CMAKE_CURRENT_SOURCE_DIR}/diagnostics"
     "${CMAKE_CURRENT_SOURCE_DIR}/scene"
     PRIVATE

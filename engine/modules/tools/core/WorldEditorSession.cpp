@@ -9,6 +9,7 @@
 #include "ActiveCameraViewStateComponent.h"
 #include "AssetManifest.h"
 #include "BoundsComponent.h"
+#include "ColliderComponent.h"
 #include "ECSWorld.h"
 #include "EcsControllerContext.h"
 #include "EngineGizmoStateComponent.h"
@@ -87,14 +88,26 @@ namespace gts::tools
             return count == 1 ? result : INVALID_ENTITY;
         }
 
-        Entity
-        spawnDocument(const EcsControllerContext& ctx, const scene::Composition& document, const std::string& name)
+        Entity spawnDocument(const EcsControllerContext& ctx,
+                             const scene::Composition&   document,
+                             const std::string&          name,
+                             Entity                      anchor)
         {
             auto&        world = ctx.world;
             const Entity root  = document.instantiate(ctx, assetsRoot());
-            world.addComponent(root, ToolEntityLabelComponent{name, "Composition"});
-            for (const auto& child : document.children)
-                labelNode(world, transform::findAttachment(world, root, child.name), child);
+            try
+            {
+                if (anchor != INVALID_ENTITY)
+                    physics::validateColliderHierarchy(world, root, anchor, document.placement);
+                world.addComponent(root, ToolEntityLabelComponent{name, "Composition"});
+                for (const auto& child : document.children)
+                    labelNode(world, transform::findAttachment(world, root, child.name), child);
+            }
+            catch (...)
+            {
+                world.destroyEntity(root);
+                throw;
+            }
             return root;
         }
 
@@ -256,33 +269,34 @@ namespace gts::tools
         if (!world.hasComponent<TransformComponent>(entity))
             throw std::runtime_error("The edited object no longer exists");
 
-        auto* node = findNode(world, entity);
-        if (relocation)
-        {
-            const auto&  destination = forward ? relocation->destination : edit.path;
-            const Entity newParent   = parentFor(destination);
-            const auto&  name        = destination.back();
-            auto&        siblings    = childrenOf(parent);
-            const auto   index       = node - siblings.data();
-            transform::attachOwnedChild(world, entity, newParent, name);
-            node->name                                                = name;
-            world.getComponent<ToolEntityLabelComponent>(entity).name = name;
-            if (parent != newParent)
-            {
-                auto moved = std::move(*node);
-                siblings.erase(siblings.begin() + index);
-                // Removing a sibling may have moved the new parent's storage.
-                auto&      children = childrenOf(newParent);
-                const auto position = forward ? children.end() : children.begin() + edit.siblingIndex;
-                node                = &*children.insert(position, std::move(moved));
-            }
-        }
-
+        auto*       node     = findNode(world, entity);
         const auto* movement = relocation ? &relocation->transform : std::get_if<TransformEdit>(&edit.change);
         if (movement)
         {
-            auto&       target = world.getComponent<TransformComponent>(entity);
-            const auto& pose   = forward ? movement->after : movement->before;
+            const auto&  pose        = forward ? movement->after : movement->before;
+            const auto&  destination = relocation && forward ? relocation->destination : edit.path;
+            const Entity newParent   = relocation ? parentFor(destination) : parentOf(world, entity);
+            physics::validateColliderHierarchy(world, entity, newParent, pose);
+            if (relocation)
+            {
+                const auto& name     = destination.back();
+                auto&       siblings = childrenOf(parent);
+                const auto  index    = node - siblings.data();
+                transform::attachOwnedChild(world, entity, newParent, name);
+                node->name                                                = name;
+                world.getComponent<ToolEntityLabelComponent>(entity).name = name;
+                if (parent != newParent)
+                {
+                    auto moved = std::move(*node);
+                    siblings.erase(siblings.begin() + index);
+                    // Removing a sibling may have moved the new parent's storage.
+                    auto&      children = childrenOf(newParent);
+                    const auto position = forward ? children.end() : children.begin() + edit.siblingIndex;
+                    node                = &*children.insert(position, std::move(moved));
+                }
+            }
+
+            auto& target = world.getComponent<TransformComponent>(entity);
             if (node)
                 node->local = pose;
             else if (entity == root)
@@ -302,7 +316,7 @@ namespace gts::tools
             const auto& previous = std::get<scene::Visual>(node->source);
             if (visual->manifest != previous.manifest)
             {
-                const Entity replacement = visual->instantiate(ctx, node->local, assetsRoot());
+                const Entity replacement = visual->instantiate(ctx, node->local, assetsRoot(), node->colliders, parent);
                 for (const auto& child : node->children)
                 {
                     const Entity attached = transform::findAttachment(world, entity, child.name);
@@ -364,7 +378,7 @@ namespace gts::tools
             if (first)
             {
                 document.placement.position = position;
-                root                        = spawnDocument(ctx, document, editingScene ? "Scene" : "Prefab");
+                root = spawnDocument(ctx, document, editingScene ? "Scene" : "Prefab", INVALID_ENTITY);
             }
 
             Edit edit;
@@ -396,7 +410,7 @@ namespace gts::tools
         try
         {
             const auto   title       = openedName.empty() ? (editingScene ? "Scene" : "Prefab") : openedName;
-            const Entity replacement = spawnDocument(ctx, document, title);
+            const Entity replacement = spawnDocument(ctx, document, title, sceneAnchor);
             if (sceneAnchor != INVALID_ENTITY)
                 replaceChild(world, sceneAnchor, openedName, replacement);
             else if (world.hasComponent<TransformComponent>(root))
@@ -652,7 +666,7 @@ namespace gts::tools
                     if (!create)
                     {
                         loaded      = scene::Composition::load(path);
-                        replacement = spawnDocument(ctx, loaded, fileName);
+                        replacement = spawnDocument(ctx, loaded, fileName, nextAnchor);
                     }
 
                     // A scene placement outlives this editing session. Restore discarded edits
@@ -662,7 +676,7 @@ namespace gts::tools
                         try
                         {
                             const auto saved = scene::Composition::load(path.parent_path() / (openedName + ".json"));
-                            replaceChild(world, sceneAnchor, openedName, spawnDocument(ctx, saved, openedName));
+                            replaceChild(world, sceneAnchor, openedName, spawnDocument(ctx, saved, openedName, sceneAnchor));
                         }
                         catch (...)
                         {

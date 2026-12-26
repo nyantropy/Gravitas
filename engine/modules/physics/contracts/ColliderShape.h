@@ -9,17 +9,23 @@ namespace gts::physics
     struct Box
     {
         glm::vec3 size{1.0f};
+
+        bool operator==(const Box&) const = default;
     };
 
     struct Sphere
     {
         float radius = 0.5f;
+
+        bool operator==(const Sphere&) const = default;
     };
 
     struct Capsule
     {
         float radius = 0.5f;
         float height = 2.0f; // Tip to tip along local Y, including both caps.
+
+        bool operator==(const Capsule&) const = default;
     };
 
     enum class ColliderRole
@@ -36,5 +42,8 @@ namespace gts::physics
         glm::vec3                          rotation{0.0f};
 
         void validate() const;
+        void validatePlacement(const glm::mat4& world) const;
+
+        bool operator==(const ColliderShape&) const = default;
     };
 } // namespace gts::physics

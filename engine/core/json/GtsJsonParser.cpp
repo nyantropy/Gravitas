@@ -524,3 +524,23 @@ void GtsJsonParser::saveFile(const std::filesystem::path& path, const GtsJsonVal
     if (output.fail())
         throw GtsJsonFileError(path, "close");
 }
+
+void GtsJsonParser::replaceFile(const std::filesystem::path& path, const GtsJsonValue& value)
+{
+    auto temporary = path;
+    temporary += ".tmp";
+    if (std::filesystem::symlink_status(temporary).type() != std::filesystem::file_type::not_found)
+        throw std::runtime_error("JSON temporary file already exists: " + temporary.string());
+
+    try
+    {
+        saveFile(temporary, value);
+        std::filesystem::rename(temporary, path);
+    }
+    catch (...)
+    {
+        std::error_code ignored;
+        std::filesystem::remove(temporary, ignored);
+        throw;
+    }
+}

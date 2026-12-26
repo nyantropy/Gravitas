@@ -4,8 +4,10 @@
 #include <cmath>
 #include <limits>
 #include <optional>
+#include <stdexcept>
 #include "ActiveCameraViewStateComponent.h"
 #include "BoundsComponent.h"
+#include "ColliderComponent.h"
 #include "EngineToolWorkspaceComponent.h"
 #include "UiControllerContext.h"
 #include "UiNode.h"
@@ -90,7 +92,7 @@ namespace gts::tools
             return;
         }
 
-        const EngineToolStateComponent&       toolState = ctx.world.getSingleton<EngineToolStateComponent>();
+        EngineToolStateComponent&             toolState = ctx.world.getSingleton<EngineToolStateComponent>();
         EngineToolInputCaptureComponent&      capture   = ctx.world.getSingleton<EngineToolInputCaptureComponent>();
         const ActiveCameraViewStateComponent& camera    = ctx.world.getSingleton<ActiveCameraViewStateComponent>();
 
@@ -168,7 +170,14 @@ namespace gts::tools
         {
             capture.worldConsumed = true;
             auto& transform       = ctx.world.getComponent<TransformComponent>(selected);
-            updateDrag(ctx.world, gizmo, selected, transform, localPivot, *ray);
+            try
+            {
+                updateDrag(ctx.world, gizmo, selected, transform, localPivot, *ray);
+            }
+            catch (const std::invalid_argument& error)
+            {
+                toolState.status = error.what();
+            }
         }
         else if (ray)
         {
@@ -362,7 +371,7 @@ namespace gts::tools
     void EngineGizmoSystem::updateDrag(ECSWorld&                  world,
                                        EngineGizmoStateComponent& gizmo,
                                        Entity                     entity,
-                                       TransformComponent&        transform,
+                                       TransformComponent&        target,
                                        const glm::vec3&           localPivot,
                                        const EngineToolPickRay&   ray)
     {
@@ -375,15 +384,16 @@ namespace gts::tools
         {
             return gizmo.snapEnabled && step > 0 ? std::round(amount / step) * step : amount;
         };
-        const float distance = glm::dot(*hit - gizmo.dragStartHit, gizmo.dragAxisWorld);
+        const float  distance  = glm::dot(*hit - gizmo.dragStartHit, gizmo.dragAxisWorld);
+        const Entity parent    = world.hasComponent<HierarchyComponent>(entity)
+                                     ? world.getComponent<HierarchyComponent>(entity).parent
+                                     : INVALID_ENTITY;
+        auto         transform = target;
         switch (gizmo.mode)
         {
         case EngineGizmoMode::Move:
         {
-            const glm::vec3 delta    = gizmo.dragAxisWorld * snap(distance, gizmo.snapStep);
-            const Entity    parent   = world.hasComponent<HierarchyComponent>(entity)
-                                           ? world.getComponent<HierarchyComponent>(entity).parent
-                                           : INVALID_ENTITY;
+            const glm::vec3 delta = gizmo.dragAxisWorld * snap(distance, gizmo.snapStep);
             transform.position =
                 gizmo.dragStart.position +
                 (parent == INVALID_ENTITY
@@ -418,6 +428,8 @@ namespace gts::tools
             const auto after   = glm::mat3(transform.getModelMatrix());
             transform.position = gizmo.dragStart.position + (before - after) * localPivot;
         }
+        physics::validateColliderHierarchy(world, entity, parent, transform);
+        target = transform;
         gts::transform::markDirty(world, entity);
     }
 } // namespace gts::tools

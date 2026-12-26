@@ -1,5 +1,6 @@
 #include "GtsJsonValue.h"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <stdexcept>
@@ -13,6 +14,8 @@ GtsJsonValue::GtsJsonValue(double data) : value(data) {}
 GtsJsonValue::GtsJsonValue(const char* data) : value(std::string(data)) {}
 
 GtsJsonValue::GtsJsonValue(std::string data) : value(std::move(data)) {}
+
+GtsJsonValue::GtsJsonValue(const glm::vec3& data) : value(Array{data.x, data.y, data.z}) {}
 
 GtsJsonValue::GtsJsonValue(Array data) : value(std::move(data)) {}
 
@@ -325,6 +328,31 @@ namespace
     }
 } // namespace
 
+void GtsJsonValue::set(std::string_view key, GtsJsonValue member)
+{
+    if (!isObject())
+        throw std::invalid_argument("Expected an object when setting '" + std::string(key) + "'");
+    auto& object = std::get<Object>(value);
+    for (auto& [name, current] : object)
+    {
+        if (name == key)
+        {
+            current = std::move(member);
+            return;
+        }
+    }
+    object.emplace_back(std::string(key), std::move(member));
+}
+
+void GtsJsonValue::requireOnlyKeys(std::initializer_list<std::string_view> keys) const
+{
+    if (!isObject())
+        throw std::invalid_argument("Expected an object");
+    for (const auto& member : asObject())
+        if (std::ranges::find(keys, member.first) == keys.end())
+            throw std::invalid_argument("Unknown field '" + member.first + "'");
+}
+
 const GtsJsonValue& GtsJsonValue::requireObject(std::string_view key) const
 {
     return checkedObject(*this, key, true);
@@ -373,6 +401,22 @@ int32_t GtsJsonValue::int32Or(std::string_view key, int32_t fallback, GtsJsonRan
 {
     const auto* member = checkedMember(*this, key, false);
     return checkedNumber(key, member ? member->tryInt32() : std::optional{fallback}, range);
+}
+
+glm::vec3 GtsJsonValue::requireVec3(std::string_view key) const
+{
+    const auto& items = requireArray(key);
+    if (items.size() != 3)
+        throw std::invalid_argument("'" + std::string(key) + "' requires exactly three numbers");
+    glm::vec3 result;
+    for (int i = 0; i < 3; ++i)
+        result[i] = checkedNumber(key, items[i].tryFloat(), {});
+    return result;
+}
+
+float GtsJsonValue::requireFloat(std::string_view key, GtsJsonRange<float> range) const
+{
+    return checkedNumber(key, checkedMember(*this, key, true)->tryFloat(), range);
 }
 
 float GtsJsonValue::floatOr(std::string_view key, float fallback, GtsJsonRange<float> range) const

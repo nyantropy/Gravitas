@@ -5,10 +5,9 @@
 #include <cmath>
 #include <cstddef>
 #include <limits>
-#include <stdexcept>
 #include <variant>
 
-#include "TransformComponent.h"
+#include "ColliderBasis.h"
 
 namespace gts::physics
 {
@@ -18,41 +17,10 @@ namespace gts::physics
 
     ResolvedColliderShape::ResolvedColliderShape(const ColliderShape& shape, const glm::mat4& world) : role(shape.role)
     {
-        shape.validate();
-        for (int i = 0; i < 4; ++i)
-        {
-            if (glm::any(glm::isnan(world[i])) || glm::any(glm::isinf(world[i])) ||
-                world[i].w != (i == 3 ? 1.0f : 0.0f))
-                throw std::invalid_argument("A collider needs a finite affine world transform");
-        }
+        const auto [axes, scale] = ColliderBasis(shape, world);
+        center                   = glm::dmat3(world) * glm::dvec3(shape.position) + glm::dvec3(world[3]);
 
-        const auto* box     = std::get_if<Box>(&shape.geometry);
-        const auto* capsule = std::get_if<Capsule>(&shape.geometry);
-        center              = glm::dmat3(world) * glm::dvec3(shape.position) + glm::dvec3(world[3]);
-
-        // Only boxes can scale independently along local axes. Measure uniform scale
-        // before applying local rotation so it cannot change the radius.
-        const TransformComponent local{.rotation = shape.rotation};
-        glm::dmat3               axes(world);
-        if (box)
-            axes *= glm::dmat3(local.getModelMatrix());
-
-        glm::dvec3 scale;
-        for (int i = 0; i < 3; ++i)
-        {
-            scale[i] = glm::length(axes[i]);
-            if (scale[i] == 0.0)
-                throw std::invalid_argument("Collider scale cannot be zero");
-            axes[i] /= scale[i];
-        }
-
-        // Test the composed basis. Even locally valid rotations can shear under a scaled parent.
-        constexpr double tolerance = 1.0e-5;
-        if (std::abs(glm::dot(axes[0], axes[1])) > tolerance || std::abs(glm::dot(axes[0], axes[2])) > tolerance ||
-            std::abs(glm::dot(axes[1], axes[2])) > tolerance)
-            throw std::invalid_argument("Collider transform contains shear");
-
-        if (box)
+        if (const auto* box = std::get_if<Box>(&shape.geometry))
         {
             const auto halfSize = glm::dvec3(box->size) * scale * 0.5;
             geometry            = OrientedBox{axes, halfSize};
@@ -61,13 +29,12 @@ namespace gts::physics
             return;
         }
 
-        if (std::abs(scale.x - scale.y) > tolerance * scale.y || std::abs(scale.z - scale.y) > tolerance * scale.y)
-            throw std::invalid_argument("Sphere and capsule colliders require uniform scale");
-        const double radius = (capsule ? capsule->radius : std::get<Sphere>(shape.geometry).radius) * scale.y;
+        const auto*  capsule = std::get_if<Capsule>(&shape.geometry);
+        const double radius  = (capsule ? capsule->radius : std::get<Sphere>(shape.geometry).radius) * scale.y;
         glm::dvec3   halfAxis(0);
         if (capsule)
         {
-            const auto direction = glm::normalize(axes * glm::dvec3(local.getModelMatrix()[1]));
+            const auto direction = glm::normalize(axes[1]);
             halfAxis             = direction * (0.5 * capsule->height * scale.y - radius);
         }
         geometry   = RoundedSegment{halfAxis, radius};

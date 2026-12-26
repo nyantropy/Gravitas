@@ -87,8 +87,9 @@ GPU state, resource caches or engine command consumers.
 | Transform/hierarchy | `gravitas_transform` | `TransformComponent.h`, `TransformDirtyHelpers.h`, `TransformHierarchyHelpers.h`, `WorldTransformComponent.h`, `TransformSceneFeature.h` |
 | Transform animation authoring/installation | `gravitas_transform_animation` | `TransformAnimationComponent.h`, `TransformAnimationMode.h`, `AnimationSceneFeature.h` |
 | CPU model pose/playback and skin palettes | `gravitas_model_animation`, `gravitas_skin_palette` | `GtsAnimationPoseEvaluation.h`, `GtsAnimationPoseValidation.h`, `GtsAnimationPlayback.h`, `GtsSkinPaletteEvaluation.h` |
-| Collider definitions and contact observations | `gravitas_physics_contracts` | `ColliderShape.h`, `IGtsPhysicsModule.h`, `CollisionEvent.h`, `ScenePhysics.h` |
-| Collision feature installation | `gravitas_physics` | `PhysicsSceneFeature.h`, `PhysicsBodyComponent.h`, `ColliderComponent.h` |
+| Collider authoring and placement | `gravitas_physics_contracts` | `ColliderShape.h`, `ColliderJson.h`, `ColliderComponent.h`, `PhysicsBodyComponent.h` |
+| Contact observations | `gravitas_physics_contracts` | `IGtsPhysicsModule.h`, `CollisionEvent.h`, `ScenePhysics.h` |
+| Collision feature installation | `gravitas_physics` | `PhysicsSceneFeature.h` |
 | Collider outlines and debug profiling | `gravitas_physics` | `PhysicsDiagnostics.h` |
 | Model requests, world occurrences and animation | `gravitas_model_frontend` | `GtsModels.h`, `ModelInstanceComponent.h`, `GtsModelHandle.h`, `GtsModelClipReference.h` |
 | Model request/result values | `gravitas_model_contracts` | `GtsModelRequest.h`, `GtsModelRequestResult.h`, `GtsModelHandle.h`, `GtsModelClipReference.h` |
@@ -1484,7 +1485,7 @@ target compiles scene/context access and remains available without the physics
 implementation. The concrete world, simulation system, scene binding and profiling
 state are private; install the feature instead of including their headers.
 
-Attach `PhysicsBodyComponent` and [ColliderComponent](engine/modules/physics/components/ColliderComponent.h)
+Attach `PhysicsBodyComponent` and [ColliderComponent](engine/modules/physics/contracts/ColliderComponent.h)
 to an entity with a transform. Each entry in `shapes` has its own local pose and
 role. For example, a static counter can have a solid box and a trigger in front.
 
@@ -1512,6 +1513,13 @@ Boxes allow independent scales along their axes. Spheres and capsules require
 uniform scale. Reflections are supported. Invalid shape values, non-finite or
 non-affine transforms, zero scale, shear and unsupported scaling throw
 `std::invalid_argument` during resolution.
+
+Use `shape.validatePlacement(worldMatrix)` to check a proposed pose ahead of
+simulation. For a live subtree, `gts::physics::validateColliderHierarchy(world,
+root, parent, local)` checks the root at the proposed local transform under
+`parent` and follows its descendants. Pass `INVALID_ENTITY` for a world-space
+root. Neither check mutates the world. The contracts target supports both
+operations with simulation disabled.
 
 `PhysicsBodyComponent::dynamic` defaults to true. Physics skips empty shape lists,
 pairs of static bodies and shapes on the same entity. It checks aggregate bounds
@@ -2174,18 +2182,26 @@ for files. Saving serializes before opening the file, then overwrites it with
 compact JSON and a trailing newline. File operations throw `GtsJsonFileError`
 with the path in the message and the failed `operation` (open, read, write or
 close). Invalid JSON on load or an unserializable value throws
-`std::invalid_argument`. Callers own paths, directory creation, atomic replacement
-when needed, schema versions, migrations and domain validation.
+`std::invalid_argument`. Use `replaceFile(path, value)` to write a sibling
+`.tmp` file and rename it over the destination only after a successful close.
+An existing temporary path causes an error. Callers own directory creation,
+schema versions and domain validation.
 
 Use `try*` and `find*` for tolerant lookups. Strict object reads throw
 `std::invalid_argument` naming the field for a missing required key, wrong type
 (including null) or failed constraint. `requireObject`, `requireArray`,
 `requireString` and `requireNonBlankString` borrow from the document. Arrays allow
 zero elements by default. `requireNonBlankString` rejects empty strings and strings
-containing only spaces, tabs or line breaks. `requireInt32` and `requireBool`
-return values. `int32Or`, `floatOr`, `boolOr` and `objectOrEmpty` use a default
+containing only spaces, tabs or line breaks. `requireInt32`, `requireFloat`
+and `requireBool` return values. `int32Or`, `floatOr`, `boolOr` and `objectOrEmpty` use a default
 only when the key is absent. Numeric reads accept inclusive `GtsJsonRange<T>`
 bounds that also apply to a default when used.
+
+`requireVec3(key)` reads exactly three finite floats. Constructing a JSON value
+from a `glm::vec3` writes the same XYZ array. `requireOnlyKeys({"x", "y"})`
+rejects unknown object members. Use the typed reads to require individual keys.
+`set(key, value)` replaces an object member in place or appends a new one.
+Reacquire borrowed fields after mutation.
 
 ```cpp
 const auto document = GtsJsonParser::loadFile(path);
@@ -2232,7 +2248,8 @@ to `cooked_mesh_materials`.
 
 `preview.cameraDistance` optionally sets a positive minimum orbit distance.
 The viewer frames the scaled bounds above the grid. The host owns placement,
-grounding and gameplay collision.
+grounding and gameplay rules. The optional [colliders](#authored-colliders)
+array defines the asset's default shapes for scene placement.
 
 Parsing does not require the source model on disk. At setup,
 `AssetManifest::runtimeModelPath()` resolves a cooked model package or a
@@ -2304,6 +2321,54 @@ binding or the model-wide override in place. Applying the original
 prepared asset restores its manifest settings. The transform, model
 playback and owned children survive the change.
 
+#### Authored colliders
+
+Version 2 asset manifests and version 3 scene or prefab nodes use the same
+optional `colliders` array. The following object shows a solid counter with
+a trigger in front of it. Add the field to the manifest or to a node.
+
+```json
+{
+  "colliders": [
+    { "type": "box", "size": [1.2, 0.9, 0.6], "position": [0, 0.45, 0] },
+    { "type": "capsule", "role": "trigger", "radius": 0.3, "height": 1.8,
+      "position": [0, 0.9, 0.7] }
+  ]
+}
+```
+
+Use `box` with full XYZ `size`, `sphere` with `radius`, or `capsule` with
+`radius` and full `height`. The optional `role` is `solid` by default or
+`trigger`. Local `position` and XYZ `rotation` in radians default to zero.
+Each must be a three-number array when supplied. Unknown shape fields, nulls
+and invalid dimensions or transforms fail validation. See [physics contacts](#physics-contacts)
+for scale and contact rules.
+
+| Node field | `Node::colliders` | Result on this entity |
+|---|---|---|
+| Omitted | `std::nullopt` | Inherit the visual's manifest defaults. Other node types have no defaults. |
+| `"colliders": []` | Engaged empty vector | Disable collision even if the asset defines shapes. |
+| Nonempty array | Engaged vector | Use exactly those shapes. A group can define an independent volume without a visual. |
+
+These settings affect only the node itself. Children of a linked prefab keep
+their own settings. A nonempty result creates one static `PhysicsBodyComponent`
+and one `ColliderComponent` per entity. Each instance owns its shapes.
+Scene placement applies the actual transform once. A direct rendering
+`VisualAsset` remains visual-only.
+
+The manifest loader and both `assetc cook-assets` modes validate defaults at
+`AssetManifest::scale`. Shapes stay in JSON. To change only the defaults,
+call `gts::assets::saveAssetColliders(path, shapes)` with a span of
+`gts::physics::ColliderShape` values. It reads the existing manifest, updates
+`colliders`, validates the resulting document and replaces the file. Other
+fields retain their values. Formatting follows the compact JSON writer.
+
+For in-memory documents, [ColliderJson.h](engine/modules/physics/contracts/ColliderJson.h)
+exposes `gts::physics::readColliders(owner, placement)` and
+`gts::physics::writeColliders(shapes)`. The reader requires the array on
+the owning object and checks each shape against the supplied matrix. The
+writer returns the array value. Shape errors throw `std::invalid_argument`.
+
 #### Scene composition
 
 Use [`gts::scene::Composition`](engine/modules/composition/SceneComposition.h)
@@ -2319,8 +2384,10 @@ const Entity arch = gts::transform::findAttachment(ctx.world, root, "Arch");
 ```
 
 `load` reads a description without creating entities or opening referenced
-assets. `save(path)` validates a temporary file beside the destination before
-replacing it. Supply an existing parent directory. File and validation
+assets. `save(path)` checks the document with the same reader before replacing
+the file. Both validate explicit [colliders](#authored-colliders) under their
+ancestors. Instantiation validates inherited shapes and linked placements with
+their actual transforms. Supply an existing parent directory. File and validation
 errors throw. Both operations use version 3 JSON exclusively.
 
 ```json
@@ -2381,8 +2448,12 @@ removes its partial hierarchy and throws. The same names can occur under
 different parents. Resolve one level at a time with `findAttachment`.
 
 `Visual::prepare(ctx, assetsRoot)` resolves the manifest to a `VisualAsset`.
-`Visual::instantiate(ctx, local, assetsRoot)` also sets up the model service,
-preloads the asset and creates a visual with the supplied transform.
+Pass an optional pointer to a shape vector to receive the same manifest's defaults.
+`Visual::instantiate(ctx, local, assetsRoot)` sets up the model service,
+preloads the asset and creates a visual with its default colliders.
+The optional fourth argument supplies a `gts::scene::ColliderOverride`.
+The fifth identifies the intended parent for placement validation. The caller
+owns attachment when instantiating a visual directly.
 `Effect::apply(world, entity, assetsRoot)` preloads and assigns the particle
 effect to an existing entity.
 
@@ -2638,9 +2709,12 @@ only the active composition. World records completed
 editor changes in its document. Transient simulation changes are excluded.
 
 Select an authored visual and open **Details**. Choose **Visual** to replace
-its asset while retaining the part name, local transform, tint override and
-named children. The replacement gets a new entity identity. Undo and redo
-also replace the entity. The original stays in place if preparation fails.
+its asset while retaining the part name, local transform, tint override,
+collider override and named children. Inherited shapes follow the new asset.
+The replacement gets a new entity identity. Undo and redo also replace the entity.
+The original stays in place if preparation fails. The inspector and gizmo keep
+the last valid pose if a transform would invalidate a collider on the selected
+object or a descendant.
 Edit **Color** to tint a static mesh or animated model. Toggle **Unlit** to bypass scene lighting.
 To attach a point light or a complete particle effect to a visual or group,
 enter an optional attachment name before choosing from **Attach**. An empty

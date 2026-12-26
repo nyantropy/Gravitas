@@ -60,7 +60,7 @@ namespace gts::tools
         static void updateDrag(ECSWorld&                  world,
                                EngineGizmoStateComponent& gizmo,
                                Entity                     entity,
-                               TransformComponent&        transform,
+                               TransformComponent&        target,
                                const glm::vec3&           localPivot,
                                const EngineToolPickRay&   ray);
     };

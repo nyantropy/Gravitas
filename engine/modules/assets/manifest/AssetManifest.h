@@ -1,7 +1,11 @@
 #pragma once
 
+#include <filesystem>
+#include <span>
 #include <string>
+#include <vector>
 
+#include "ColliderShape.h"
 #include "GlmConfig.h"
 
 namespace gts::assets
@@ -30,16 +34,17 @@ namespace gts::assets
 
     struct AssetManifest
     {
-        int                  version = 2;
-        std::string          id;
-        std::string          displayName;
-        std::string          sourceModelPath;
-        std::string          baseColorTexturePath;
-        AssetMaterialMode    materialMode = AssetMaterialMode::CookedMeshMaterials;
-        glm::vec3            scale        = {1.0f, 1.0f, 1.0f};
-        AssetManifestBounds  bounds;
-        bool                 baseAtGround = true;
-        AssetPreviewSettings preview;
+        int                                 version = 2;
+        std::string                         id;
+        std::string                         displayName;
+        std::string                         sourceModelPath;
+        std::string                         baseColorTexturePath;
+        AssetMaterialMode                   materialMode = AssetMaterialMode::CookedMeshMaterials;
+        glm::vec3                           scale        = {1.0f, 1.0f, 1.0f};
+        AssetManifestBounds                 bounds;
+        bool                                baseAtGround = true;
+        AssetPreviewSettings                preview;
+        std::vector<physics::ColliderShape> colliders;
 
         std::string runtimeModelPath() const;
 
@@ -48,4 +53,5 @@ namespace gts::assets
 
     bool          loadAssetManifest(const std::string& path, AssetManifest& manifest, std::string* error = nullptr);
     AssetManifest loadAssetManifestOrThrow(const std::string& path);
+    void          saveAssetColliders(const std::filesystem::path& path, std::span<const physics::ColliderShape> shapes);
 } // namespace gts::assets

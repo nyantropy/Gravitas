@@ -1,18 +1,19 @@
 #include "SceneComposition.h"
 
-#include <cmath>
 #include <stdexcept>
-#include <system_error>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
 
 #include "AssetManifest.h"
+#include "ColliderComponent.h"
+#include "ColliderJson.h"
 #include "ECSWorld.h"
 #include "EcsControllerContext.h"
 #include "GtsJsonParser.h"
 #include "GtsModels.h"
 #include "ParticleEffectComponent.h"
+#include "PhysicsBodyComponent.h"
 #include "TransformHierarchyHelpers.h"
 #include "VisualAsset.h"
 
@@ -22,43 +23,21 @@ namespace gts::scene
     {
         constexpr int CompositionVersion = 3;
 
-        glm::vec3 readVector(const GtsJsonValue& value, const char* field)
-        {
-            const auto& items = value.requireArray(field, 3);
-            if (items.size() != 3)
-                throw std::runtime_error(std::string(field) + " requires three numbers");
-            glm::vec3 vector;
-            for (int i = 0; i < 3; ++i)
-            {
-                const auto number = items[i].tryFloat();
-                if (!number || !std::isfinite(*number))
-                    throw std::runtime_error(std::string("Invalid number in ") + field);
-                vector[i] = *number;
-            }
-            return vector;
-        }
-
         TransformComponent readTransform(const GtsJsonValue& value)
         {
             TransformComponent transform;
-            transform.position = readVector(value, "position");
-            transform.rotation = readVector(value, "rotation");
-            transform.scale    = readVector(value, "scale");
+            transform.position = value.requireVec3("position");
+            transform.rotation = value.requireVec3("rotation");
+            transform.scale    = value.requireVec3("scale");
             if (glm::any(glm::equal(transform.scale, glm::vec3(0))))
                 throw std::runtime_error("Composition scale cannot be zero");
             return transform;
         }
 
-        GtsJsonValue writeVector(const glm::vec3& vector)
-        {
-            return GtsJsonValue::Array{vector.x, vector.y, vector.z};
-        }
-
         GtsJsonValue writeTransform(const TransformComponent& transform)
         {
-            return GtsJsonValue::Object{{"position", writeVector(transform.position)},
-                                        {"rotation", writeVector(transform.rotation)},
-                                        {"scale", writeVector(transform.scale)}};
+            return GtsJsonValue::Object{
+                {"position", transform.position}, {"rotation", transform.rotation}, {"scale", transform.scale}};
         }
 
         enum class Resource
@@ -78,7 +57,7 @@ namespace gts::scene
                                                   : "Expected an asset.json path relative to the assets directory");
         }
 
-        std::vector<Node> readChildren(const GtsJsonValue& parent)
+        std::vector<Node> readChildren(const GtsJsonValue& parent, const glm::mat4& parentWorld)
         {
             std::vector<Node>               nodes;
             std::unordered_set<std::string> names;
@@ -101,7 +80,7 @@ namespace gts::scene
                         throw std::runtime_error("Specify either tint or unlitTint for a visual");
                     if (visual.unlit || entry.find("tint"))
                     {
-                        visual.tint = readVector(entry, visual.unlit ? "unlitTint" : "tint");
+                        visual.tint = entry.requireVec3(visual.unlit ? "unlitTint" : "tint");
                         if (glm::any(glm::lessThan(visual.tint, glm::vec3(0))) ||
                             glm::any(glm::greaterThan(visual.tint, glm::vec3(1))))
                             throw std::runtime_error("Visual tint must be between zero and one");
@@ -110,7 +89,7 @@ namespace gts::scene
                 else if (type == "pointLight")
                 {
                     auto& light = node.source.emplace<PointLightComponent>();
-                    light.color = readVector(entry, "color");
+                    light.color = entry.requireVec3("color");
                     if (glm::any(glm::lessThan(light.color, glm::vec3(0))))
                         throw std::runtime_error("Negative light color");
                     light.intensity    = entry.floatOr("intensity", light.intensity, {0});
@@ -139,10 +118,29 @@ namespace gts::scene
                 else if (type != "group")
                     throw std::runtime_error("Unknown composition node type: " + type);
 
+                const auto world = parentWorld * node.local.getModelMatrix();
+                if (entry.find("colliders"))
+                {
+                    try
+                    {
+                        node.colliders = physics::readColliders(entry, world);
+                    }
+                    catch (const std::invalid_argument& error)
+                    {
+                        throw std::invalid_argument(node.name + ": " + error.what());
+                    }
+                }
                 if (entry.find("children"))
-                    node.children = readChildren(entry);
+                    node.children = readChildren(entry, world);
             }
             return nodes;
+        }
+
+        Composition readComposition(const GtsJsonValue& json)
+        {
+            json.requireInt32("version", {CompositionVersion, CompositionVersion});
+            const auto placement = readTransform(json.requireObject("placement"));
+            return {placement, readChildren(json, placement.getModelMatrix())};
         }
 
         GtsJsonValue::Array writeChildren(const std::vector<Node>& nodes)
@@ -157,12 +155,12 @@ namespace gts::scene
                     entry.emplace_back("type", "visual");
                     entry.emplace_back("manifest", visual->manifest);
                     if (visual->unlit || visual->tint != glm::vec3(1))
-                        entry.emplace_back(visual->unlit ? "unlitTint" : "tint", writeVector(visual->tint));
+                        entry.emplace_back(visual->unlit ? "unlitTint" : "tint", visual->tint);
                 }
                 else if (const auto* light = std::get_if<PointLightComponent>(&node.source))
                 {
                     entry.emplace_back("type", "pointLight");
-                    entry.emplace_back("color", writeVector(light->color));
+                    entry.emplace_back("color", light->color);
                     entry.emplace_back("intensity", light->intensity);
                     entry.emplace_back("range", light->range);
                     entry.emplace_back("falloff", light->falloff);
@@ -185,11 +183,26 @@ namespace gts::scene
                 }
                 else
                     entry.emplace_back("type", "group");
+                if (node.colliders)
+                    entry.emplace_back("colliders", physics::writeColliders(*node.colliders));
                 if (!node.children.empty())
                     entry.emplace_back("children", writeChildren(node.children));
                 entries.emplace_back(std::move(entry));
             }
             return entries;
+        }
+
+        void attachColliders(ECSWorld&                                  world,
+                             Entity                                     entity,
+                             Entity                                     parent,
+                             const std::vector<physics::ColliderShape>& shapes)
+        {
+            if (shapes.empty())
+                return;
+
+            world.addComponent(entity, PhysicsBodyComponent{.dynamic = false});
+            world.addComponent(entity, ColliderComponent{shapes});
+            physics::validateColliderHierarchy(world, entity, parent, world.getComponent<TransformComponent>(entity));
         }
 
         // One instantiation reads each definition once. Later loads pick up saved editor changes.
@@ -205,15 +218,14 @@ namespace gts::scene
                                const std::filesystem::path& assetsRoot,
                                PrefabDefinitions&           definitions)
         {
-            auto&  world = context.world;
-            Entity entity;
-            if (const auto* visual = std::get_if<Visual>(&node.source))
-                entity = visual->instantiate(context, node.local, assetsRoot);
-            else
-                entity = world.createEntityWith(node.local);
-
+            auto&        world  = context.world;
+            const auto*  visual = std::get_if<Visual>(&node.source);
+            const Entity entity = visual ? visual->instantiate(context, node.local, assetsRoot, node.colliders, parent)
+                                         : world.createEntityWith(node.local);
             try
             {
+                if (!visual && node.colliders)
+                    attachColliders(world, entity, parent, *node.colliders);
                 if (const auto* light = std::get_if<PointLightComponent>(&node.source))
                     world.addComponent(entity, *light);
                 else if (const auto* effect = std::get_if<Effect>(&node.source))
@@ -258,52 +270,52 @@ namespace gts::scene
 
     Composition Composition::load(const std::filesystem::path& path)
     {
-        const auto json = GtsJsonParser::loadFile(path);
-        json.requireInt32("version", {CompositionVersion, CompositionVersion});
-        return {readTransform(json.requireObject("placement")), readChildren(json)};
+        return readComposition(GtsJsonParser::loadFile(path));
     }
 
     void Composition::save(const std::filesystem::path& path) const
     {
-        auto temporary = path;
-        temporary += ".tmp";
-        if (std::filesystem::symlink_status(temporary).type() != std::filesystem::file_type::not_found)
-            throw std::runtime_error("Composition temporary file already exists: " + temporary.string());
-
-        try
-        {
-            GtsJsonParser::saveFile(temporary,
-                                    GtsJsonValue::Object{{"version", CompositionVersion},
-                                                         {"placement", writeTransform(placement)},
-                                                         {"children", writeChildren(children)}});
-            // Only replace the previous file with a document that passes the loader's checks.
-            Composition::load(temporary);
-            std::filesystem::rename(temporary, path);
-        }
-        catch (...)
-        {
-            std::error_code ignored;
-            std::filesystem::remove(temporary, ignored);
-            throw;
-        }
+        const GtsJsonValue document = GtsJsonValue::Object{{"version", CompositionVersion},
+                                                           {"placement", writeTransform(placement)},
+                                                           {"children", writeChildren(children)}};
+        // Only replace the previous file with a document that passes the loader's checks.
+        readComposition(document);
+        GtsJsonParser::replaceFile(path, document);
     }
 
-    rendering::VisualAsset Visual::prepare(const EcsControllerContext&  context,
-                                           const std::filesystem::path& assetsRoot) const
+    rendering::VisualAsset Visual::prepare(const EcsControllerContext&          context,
+                                           const std::filesystem::path&         assetsRoot,
+                                           std::vector<physics::ColliderShape>* defaults) const
     {
         validatePath(manifest, Resource::Manifest);
-        const auto definition = assets::loadAssetManifestOrThrow((assetsRoot / manifest).string());
-        return rendering::VisualAsset(context, definition, glm::vec4(tint, 1), unlit);
+        auto                   definition = assets::loadAssetManifestOrThrow((assetsRoot / manifest).string());
+        rendering::VisualAsset asset(context, definition, glm::vec4(tint, 1), unlit);
+        if (defaults)
+            *defaults = std::move(definition.colliders);
+        return asset;
     }
 
     Entity Visual::instantiate(const EcsControllerContext&  context,
                                const TransformComponent&    local,
-                               const std::filesystem::path& assetsRoot) const
+                               const std::filesystem::path& assetsRoot,
+                               const ColliderOverride&      colliders,
+                               Entity                       parent) const
     {
         modelInstances(context.world, context);
-        const auto asset = prepare(context, assetsRoot);
+        std::vector<physics::ColliderShape> defaults;
+        const auto                          asset = prepare(context, assetsRoot, &defaults);
         asset.preload(context);
-        return asset.instantiate(context.world, local);
+        const Entity entity = asset.instantiate(context.world, local);
+        try
+        {
+            attachColliders(context.world, entity, parent, colliders ? *colliders : defaults);
+        }
+        catch (...)
+        {
+            context.world.destroyEntity(entity);
+            throw;
+        }
+        return entity;
     }
 
     void Effect::apply(ECSWorld& world, Entity entity, const std::filesystem::path& assetsRoot) const
