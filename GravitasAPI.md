@@ -540,6 +540,13 @@ Giving the same child a new name under its current parent preserves sibling orde
 An empty name, missing transform, duplicate name on another child or cycle
 throws `std::invalid_argument` before changing the previous link.
 
+To enumerate a marker group, read the parent's
+[`HierarchyComponent`](engine/modules/transform/hierarchy/HierarchyComponent.h)
+and visit its `children` in order. A child's nonempty `ownedAttachmentName`
+identifies a named attachment. Treat both fields as read-only and use
+the hierarchy operations for all edits. Reacquire the list after structural
+changes, including an editor reload.
+
 Destroying a parent or removing its hierarchy destroys its owned descendants
 synchronously. Ordinary children become roots. Destroying a part removes its
 name. `detachFromParent` or ordinary reparenting releases ownership and the
