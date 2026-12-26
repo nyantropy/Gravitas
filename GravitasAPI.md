@@ -1618,18 +1618,37 @@ collider defines the radius, height and local offset. Removing the walker
 component stops walking and leaves the collider in place.
 
 Before Physics, set `desiredVelocity` to a finite pair of world X and Z
-velocities in metres per second. It persists across fixed ticks. Set it
-to zero to stop walking. Physics still corrects initial overlaps at rest.
-Obstacles stay at their resolved poses during the move. The walker ignores
-its own body and passes through triggers.
+velocities in metres per second. It persists across fixed ticks. Zero input
+still allows gravity, ground tracking and overlap recovery. Obstacles stay
+at their resolved poses during the move. The walker ignores its own body
+and passes through triggers.
+
+The capsule foot supplies the height reference. Set `maxSlope` in radians
+above horizontal (default 45°, valid from zero up to but excluding 90°).
+`maxStepHeight` is a nonnegative distance in metres (default 0.25).
+Physics checks overhead and forward clearance with the full capsule and
+compares the old and proposed support heights before accepting a step.
+It follows walkable ground downhill and can step down by the same limit.
+
+After Physics, `support` is a `gts::physics::WalkerSupport` value.
+
+- `Walkable` means the walker can stand still or follow the surface.
+- `Steep` allows sliding downhill and movement across the slope. Input
+  into the slope cannot drive the walker up it.
+- `Unsupported` means the walker is clear of the ground.
+
+Gravity accelerates the walker downwards at 9.81 m/s² on steep surfaces
+and in the air. Physics maintains `fallSpeed` in metres per second and
+clears it on walkable ground. Preserve it between ticks. Reset it to zero
+when placing a walker that should start from rest.
 
 Each tick uses [capsule sweeps](#capsule-sweeps) to recover from penetration,
 advance to the first solid impact and slide the remaining displacement along
-the surface. Physics stops at the sixth sliding impact and allows up to
-12 sweeps in total, including the final position check. If it cannot find
-a clear pose within that budget, it keeps the starting pose, reports
-`stuck == true` and sets `actualVelocity` to zero. A wall stopping movement
-at a clear pose leaves `stuck` false. Gravity and ground tracking are absent.
+the surface. Physics stops at the sixth sliding impact. It allows up to
+eight penetration corrections each for the starting and final poses.
+If recovery fails, it keeps the starting pose, reports `stuck == true`
+and clears velocity, support and fall speed. A wall stopping movement
+at a clear pose leaves `stuck` false.
 
 Read `actualVelocity` after Physics for the world-space change in position
 divided by the fixed timestep, including recovery. Physics publishes the
@@ -1637,7 +1656,8 @@ transform and updates affected colliders before reporting contacts.
 Trigger contacts describe the final pose. A trigger crossed entirely in one
 tick can have no contact at that pose.
 
-Multiple walkers, invalid body or transform setup, non-finite input and
+Multiple walkers, invalid body or transform setup, invalid terrain settings,
+negative fall speed, non-finite input and
 nonpositive or non-finite timesteps throw `std::invalid_argument`. A result
 outside the transform or velocity range throws `std::overflow_error`.
 

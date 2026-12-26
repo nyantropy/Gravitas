@@ -6,6 +6,7 @@
 #include "GlmConfig.h"
 
 class PhysicsWorld;
+struct KinematicWalkerComponent;
 
 namespace gts::physics
 {
@@ -15,5 +16,6 @@ namespace gts::physics
                                          Entity                       entity,
                                          const ResolvedColliderShape& capsule,
                                          const glm::vec3&             origin,
-                                         const glm::dvec3&            displacement);
+                                         KinematicWalkerComponent&    motion,
+                                         float                        dt);
 } // namespace gts::physics

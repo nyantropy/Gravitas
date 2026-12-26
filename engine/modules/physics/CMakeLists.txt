@@ -8,6 +8,7 @@ add_library(gravitas_physics STATIC
     internal/PhysicsSystem.cpp
     internal/PhysicsWorld.cpp
     internal/ResolvedColliderShape.cpp
+    internal/WalkerTerrain.cpp
     queries/ColliderContact.cpp
     queries/PhysicsRaycast.cpp
     scene/PhysicsSceneFeature.cpp

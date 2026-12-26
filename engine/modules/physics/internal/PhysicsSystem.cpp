@@ -90,12 +90,10 @@ void PhysicsSystem::update(const EcsSimulationContext& ctx)
 
             if (!std::isfinite(ctx.dt) || ctx.dt <= 0.0f)
                 throw std::invalid_argument("Walking requires a finite positive timestep");
-            auto&      motion       = ctx.world.getComponent<KinematicWalkerComponent>(walker);
-            auto&      transform    = ctx.world.getComponent<TransformComponent>(walker);
-            const auto desired      = motion.desiredVelocity;
-            const auto displacement = glm::dvec3(desired.x, 0.0, desired.y) * static_cast<double>(ctx.dt);
-            const auto position     = walkCapsule(physicsWorld, walker, capsule, transform.position, displacement);
-            const auto velocity     = position ? (*position - transform.position) / ctx.dt : glm::vec3(0.0f);
+            auto&      motion    = ctx.world.getComponent<KinematicWalkerComponent>(walker);
+            auto&      transform = ctx.world.getComponent<TransformComponent>(walker);
+            const auto position  = walkCapsule(physicsWorld, walker, capsule, transform.position, motion, ctx.dt);
+            const auto velocity  = position ? (*position - transform.position) / ctx.dt : glm::vec3(0.0f);
             if (glm::any(glm::isnan(velocity)) || glm::any(glm::isinf(velocity)))
                 throw std::overflow_error("Walker movement exceeds the transform or velocity range");
 
