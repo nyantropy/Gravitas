@@ -110,6 +110,7 @@ namespace gts::tools
         if (asset)
         {
             shapes              = asset->colliders();
+            view.collisionNode  = asset->manifest.collisionNode;
             view.colliderSource = asset->editable ? ColliderSource::Asset : ColliderSource::ReadOnly;
         }
         else if (ctx.world.hasComponent<ColliderComponent>(state.selectedEntity))
@@ -128,7 +129,8 @@ namespace gts::tools
             select.index = state.selectedEntity.id;
         view.propertySections.insert(
             view.propertySections.begin(),
-            ColliderInspector::describe(shapes, highlight.shape, std::move(select), view.colliderSource));
+            ColliderInspector::describe(
+                shapes, highlight.shape, std::move(select), view.colliderSource, view.collisionNode));
         return view;
     }
 

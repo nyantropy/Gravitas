@@ -91,6 +91,7 @@ GPU state, resource caches or engine command consumers.
 | Point contact with a horizontal plane | `gravitas_physics_contracts` | `GroundPlane.h` |
 | Contact observations | `gravitas_physics_contracts` | `IGtsPhysicsModule.h`, `CollisionEvent.h`, `ScenePhysics.h` |
 | Closest points and penetration between two shapes | `gravitas_physics` | `ColliderContact.h` |
+| Static triangle surfaces and ray queries | `gravitas_physics_contracts` for geometry, `gravitas_physics` for queries | `TriangleMesh.h`, `PhysicsRaycast.h` |
 | Collision feature installation | `gravitas_physics` | `PhysicsSceneFeature.h` |
 | Collider outlines and debug profiling | `gravitas_physics` | `PhysicsDiagnostics.h` |
 | Model requests, world occurrences and animation | `gravitas_model_frontend` | `GtsModels.h`, `ModelInstanceComponent.h`, `GtsModelHandle.h`, `GtsModelClipReference.h` |
@@ -1513,7 +1514,7 @@ all shapes against the composed transform before changing the entity. An empty
 list removes both components. A dynamic body rejects the operation.
 
 [gts::physics::ColliderShape](engine/modules/physics/contracts/ColliderShape.h)
-stores `geometry`, `role` (default `Solid`), a local center `position` and XYZ
+stores `geometry`, `role` (default `Solid`), a local offset `position` and XYZ
 `rotation` in radians following `TransformComponent`. Both pose vectors default
 to zero. `Box::size` gives full side lengths. `Sphere` takes a radius. `Capsule`
 takes a radius and a tip-to-tip height along local Y. The height must be at least
@@ -1539,7 +1540,7 @@ the shape.
 
 Each fixed tick clears the previous contacts and resolves the shapes against
 their entity's `WorldTransformComponent`, including inherited scale and rotation.
-Boxes allow independent scales along their axes. Spheres and capsules require
+Boxes and triangle meshes allow independent scales along their axes. Spheres and capsules require
 uniform scale. Reflections are supported. Invalid shape values, non-finite or
 non-affine transforms, zero scale, shear and unsupported scaling throw
 `std::invalid_argument` during resolution.
@@ -1579,6 +1580,37 @@ even when the shapes are apart. Invalid placements throw `std::invalid_argument`
   translating B by `normal * penetrationDepth()` brings the points together.
   `penetrationDepth()` is zero for touching or separated shapes. Where several
   directions or point pairs are equally valid, the query returns one of them.
+
+### Static triangle surfaces
+
+Use [`gts::physics::TriangleMesh`](engine/modules/physics/contracts/TriangleMesh.h)
+for a two-sided surface. A mesh can be part of a static solid or trigger.
+It can contact boxes, spheres and capsules. An opening remains passable even
+when the mesh bounds cover it. The query returns the closest triangle when
+separated and the deepest individual contact when overlapping. The depth
+describes that triangle alone. A corner may have several constraints.
+Dynamic mesh bodies and mesh-to-mesh queries throw `std::invalid_argument`.
+
+For [authored meshes](#authored-colliders), composition binds the geometry.
+For an in-memory shape, construct `TriangleMesh(positions, indices)` with
+a vector of finite `glm::vec3` positions and a span of `uint32_t` triangle
+indices. Empty, incomplete, out-of-range or zero-area triangles throw
+`std::invalid_argument`. Construction builds an immutable local bounding
+volume hierarchy (BVH). Copies share it and compare by shared identity.
+`triangleCount()` returns zero for an unbound mesh. Installation, queries
+and outlines require bound geometry. The local pose moves the mesh origin.
+`localBoundsTransform()` returns that pose at unit scale. `fitToBounds` and
+`resizeAxis` reject meshes. Scale the placement instead.
+
+[`gts::physics::raycastTriangleMesh(shape, world, origin, direction, maxDistance)`](engine/modules/physics/queries/PhysicsRaycast.h)
+returns the nearest `MeshRayHit` within the inclusive range or `std::nullopt`.
+The world-space `point` and `distance` use the normalized ray. The unit
+`normal` faces against it. Supply a bound mesh, finite world-space origin,
+finite nonzero direction and finite nonnegative range. Invalid inputs throw
+`std::invalid_argument`. Coplanar rays have no crossing.
+`rayBoundsEntry(origin, direction, minimum, maximum)` returns the first
+nonnegative parameter in an axis-aligned box or `std::nullopt`. It preserves
+direction length so a transformed ray retains its original parameter.
 
 `gts::physics::appendColliderOutline(shape, worldMatrix, lines)` in
 [PhysicsDiagnostics.h](engine/modules/physics/diagnostics/PhysicsDiagnostics.h)
@@ -2403,6 +2435,32 @@ Each must be a three-number array when supplied. Unknown shape fields, nulls
 and invalid dimensions or transforms fail validation. See [physics contacts](#physics-contacts)
 for scale and contact rules.
 
+For an uneven surface, export a separate low-detail mesh object in the same
+static GLB as the artwork. Use the object's node name in the manifest.
+
+```json
+{
+  "collisionNode": "WalkingSurface",
+  "colliders": [{ "type": "mesh" }]
+}
+```
+
+`collisionNode` names one unique node with its own mesh. At least one other
+node must provide visible geometry. The cook bakes the node and ancestor
+transforms into the collision positions, excludes the mesh from the visual
+model and writes a separate cooked-v1 mesh in the same package. A declaration
+alone makes the surface available. Add a `mesh` entry to enable it by default
+or in a visual node override. It accepts the same role and pose fields as the
+primitives. A mesh always uses its visual's declared surface. Groups and
+other nodes without a visual can use primitive colliders.
+
+The JSON codec stores an unbound mesh reference. When using the codec
+directly, call `AssetManifest::bindColliderMeshes(world, shapes)` on a mutable
+shape span before installation or queries. The first binding loads the
+cooked surface. Placements in that world share the geometry and BVH until
+world clear. A missing declaration, missing product, wrong node or invalid
+geometry fails binding. The renderer never supplies collision triangles.
+
 | Node field | `Node::colliders` | Result on this entity |
 |---|---|---|
 | Omitted | `std::nullopt` | Inherit the visual's manifest defaults. Other node types have no defaults. |
@@ -2616,8 +2674,12 @@ import stops the batch. The cooker publishes each model independently.
 
 Use `assetc cook-assets <assets-directory> --validate-only` to check the
 whole collection before scheduling individual asset directories for cooking.
-It checks the same manifests, IDs and input file presence without importing
-geometry, decoding images or writing products. It can run on a source tree.
+It checks the same manifests, IDs and input file presence. For assets declaring
+`collisionNode`, it also runs the model cook in memory to validate the named
+surface. It writes no products and can run on a source tree. Offline callers
+can set `GtsModelCookerOptions::collisionNode` and `validateOnly` directly.
+`gts::assets::expectedCookedCollisionAssetPath(sourcePath)` resolves the
+collision product for a staged source.
 
 `assetc import <source> --output <directory>` supports OBJ/glTF/GLB/image input,
 `--importer obj|gltf|image`, `--base-color-texture`, `--vertex-color-only`,
@@ -2758,6 +2820,13 @@ an inherited shape does this automatically and keeps the other shapes.
 Use **Add** to start a new list or **Inherit** to restore the defaults.
 These changes belong to the active composition and leave the asset untouched.
 
+For a visual with a declared [collision node](#authored-colliders), **Add**
+and **Type** offer **Mesh** in both inspectors. The guides trace triangle
+edges. World shows the GLB node and triangle count and uses Physics to pick
+the surface with guides enabled. Edit the role, offset and rotation as
+usual. Meshes support **Move** and **Rotate**. To resize the surface with
+its visual, select **All shapes** and scale the node.
+
 For a standalone volume, create a **+ Group**, open **Details** and **Add**
 a shape. Keep **Solid** for a blocker or choose **Trigger** for a doorway.
 With guides visible, pick a volume in the active document by its oriented
@@ -2878,7 +2947,7 @@ error. After fixing the asset, select the row again to retry.
 
 Enable **Colliders** in Assets to edit [default shapes](#authored-colliders)
 in a project manifest. Staged copies are read-only. Use **Add** for a box,
-sphere or capsule. Select a numbered **Shape** to edit its type, role,
+sphere, capsule or declared mesh. Select a numbered **Shape** to edit its type, role,
 dimensions, local offset and rotation. Distances use model units and
 rotation fields use degrees. Changing **Type** starts with the new shape's
 default dimensions. **Edit** offers **Fit to bounds**, **Duplicate** and

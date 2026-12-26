@@ -71,17 +71,18 @@ namespace gts::tools
         private:
         struct FramedBounds;
 
-        ToolPreviewInputs          inputs;
-        ECSWorld                   world;
-        RenderPipeline             renderPipeline;
-        ColliderGuides             colliderGuides;
-        Entity                     cameraEntity = INVALID_ENTITY;
-        Entity                     assetEntity  = INVALID_ENTITY;
-        assets::AssetManifest      currentManifest;
-        std::string                currentManifestPath;
-        EngineToolOrbitCameraState cameraState;
-        bool                       installed = false;
-        uint64_t                   frame     = 0;
+        ToolPreviewInputs                   inputs;
+        ECSWorld                            world;
+        RenderPipeline                      renderPipeline;
+        ColliderGuides                      colliderGuides;
+        Entity                              cameraEntity = INVALID_ENTITY;
+        Entity                              assetEntity  = INVALID_ENTITY;
+        assets::AssetManifest               currentManifest;
+        std::vector<physics::ColliderShape> previewColliders;
+        std::string                         currentManifestPath;
+        EngineToolOrbitCameraState          cameraState;
+        bool                                installed = false;
+        uint64_t                            frame     = 0;
 
         // The entity owns the instance. Its address survives component relocation.
         GtsModelInstance*             animatedModel = nullptr;

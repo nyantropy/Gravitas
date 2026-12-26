@@ -5,7 +5,9 @@ add_library(gravitas_physics_contracts STATIC
     ColliderJson.cpp
     ColliderShape.cpp
     GroundPlane.cpp
+    TriangleMesh.cpp
     internal/ColliderBasis.cpp
+    internal/TriangleMeshData.cpp
     IGtsPhysicsModule.cpp
     PhysicsControllerContext.cpp
     ScenePhysics.cpp

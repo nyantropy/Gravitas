@@ -46,7 +46,9 @@ namespace gts::tools
                std::holds_alternative<std::monostate>(node.source);
     }
 
-    void NodeInspector::describe(const scene::Node& node, std::vector<ToolPropertySection>& sections) const
+    void NodeInspector::describe(const scene::Node&                node,
+                                 std::vector<ToolPropertySection>& sections,
+                                 std::string&                      collisionNode) const
     {
         const auto first   = sections.size();
         auto&      section = sections.emplace_back();
@@ -76,7 +78,10 @@ namespace gts::tools
                     continue;
                 visual.enumValues.push_back({i, assets[i].displayName});
                 if (assets[i].resourcePath == part->manifest)
+                {
                     visual.uintValue = i;
+                    collisionNode    = assets[i].manifest.collisionNode;
+                }
             }
             if (visual.uintValue == assets.size())
                 visual.enumValues.push_back({visual.uintValue, "Missing visual"});

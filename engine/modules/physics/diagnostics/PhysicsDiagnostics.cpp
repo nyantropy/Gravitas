@@ -5,6 +5,7 @@
 #include <variant>
 
 #include "PhysicsWorld.h"
+#include "TriangleMeshData.h"
 #include "ResolvedColliderShape.h"
 
 namespace gts::physics
@@ -16,6 +17,18 @@ namespace gts::physics
         {
             lines.push_back({glm::vec3(start), glm::vec3(end)});
         };
+        if (const auto* mesh = std::get_if<MeshPlacement>(&resolved.geometry))
+        {
+            for (const auto& face : mesh->data->triangles)
+            {
+                glm::dvec3 corners[3];
+                for (int i = 0; i < 3; ++i)
+                    corners[i] = mesh->vertex(face[i]);
+                for (int i = 0; i < 3; ++i)
+                    line(corners[i], corners[(i + 1) % 3]);
+            }
+            return;
+        }
         if (const auto* box = std::get_if<OrientedBox>(&resolved.geometry))
         {
             for (int axis = 0; axis < 3; ++axis)

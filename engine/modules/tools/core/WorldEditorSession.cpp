@@ -881,7 +881,7 @@ namespace gts::tools
                 revealed = state.selectedEntity;
             }
             parent.enumValues = parentChoices;
-            inspector.describe(*selected, view.propertySections);
+            inspector.describe(*selected, view.propertySections, view.collisionNode);
             return;
         }
 

@@ -1,35 +1,42 @@
 #include "ResolvedColliderShape.h"
 
 #include <algorithm>
-#include <array>
+#include <stdexcept>
 #include <cmath>
-#include <cstddef>
 #include <limits>
 #include <variant>
 
+#include "ClosestPoints.h"
+#include "TriangleMeshData.h"
 #include "ColliderBasis.h"
 #include "ColliderContact.h"
 
 namespace gts::physics
 {
-    // World transforms are floats. Allow half a float epsilon on projected extents
-    // so roundoff at tangency is treated consistently in both phases.
-    static constexpr double ContactScale = 1.0 + 0.5 * std::numeric_limits<float>::epsilon();
-
-    // Only collapse directions indistinguishable from zero in the double-precision geometry.
-    static constexpr double DirectionTolerance = 8.0 * std::numeric_limits<double>::epsilon();
-
     ResolvedColliderShape::ResolvedColliderShape(const ColliderShape& shape, const glm::mat4& world) : role(shape.role)
     {
         const auto [axes, scale] = ColliderBasis(shape, world);
         center                   = glm::dmat3(world) * glm::dvec3(shape.position) + glm::dvec3(world[3]);
 
+        if (const auto* mesh = std::get_if<TriangleMesh>(&shape.geometry))
+        {
+            if (!mesh->data)
+                throw std::invalid_argument("Mesh collider requires bound geometry");
+            geometry            = MeshPlacement{mesh->data, center, axes, scale};
+            const auto& root    = mesh->data->nodes.front();
+            const auto  minimum = glm::dvec3(root.minimum) * scale;
+            const auto  maximum = glm::dvec3(root.maximum) * scale;
+            center += axes * (0.5 * (minimum + maximum));
+            const auto extent = 0.5 * (maximum - minimum);
+            halfBounds        = ContactScale * projectedHalfBounds(axes, extent);
+            return;
+        }
+
         if (const auto* box = std::get_if<Box>(&shape.geometry))
         {
             const auto halfSize = glm::dvec3(box->size) * scale * 0.5;
             geometry            = OrientedBox{axes, halfSize};
-            halfBounds          = ContactScale * (glm::abs(axes[0]) * halfSize.x + glm::abs(axes[1]) * halfSize.y +
-                                                  glm::abs(axes[2]) * halfSize.z);
+            halfBounds          = ContactScale * projectedHalfBounds(axes, halfSize);
             return;
         }
 
@@ -43,60 +50,6 @@ namespace gts::physics
         }
         geometry   = RoundedSegment{halfAxis, radius};
         halfBounds = glm::abs(halfAxis) + ContactScale * radius;
-    }
-
-    struct ClosestPoints
-    {
-        glm::dvec3 a{0.0};
-        glm::dvec3 b{0.0};
-        double     distance2 = std::numeric_limits<double>::infinity();
-    };
-
-    static ClosestPoints
-    closestSegmentBox(const glm::dvec3& origin, const glm::dvec3& direction, const glm::dvec3& extent)
-    {
-        ClosestPoints best;
-        // Between crossings of the six face planes, squared distance to the box is quadratic.
-        // Minimize each piece to distinguish a rounded corner from an expanded box.
-        std::array<double, 8> cuts;
-        cuts.fill(1.0);
-        cuts.front()      = -1.0;
-        std::size_t count = 2;
-        for (int axis = 0; axis < 3; ++axis)
-        {
-            if (direction[axis] == 0.0)
-                continue;
-            for (const double plane : {-extent[axis], extent[axis]})
-            {
-                const double t = (plane - origin[axis]) / direction[axis];
-                if (t > -1.0 && t < 1.0)
-                    cuts[count++] = t;
-            }
-        }
-        if (count > 2)
-            std::ranges::sort(cuts);
-        for (std::size_t i = 1; i < count; ++i)
-        {
-            const double middle = (cuts[i - 1] + cuts[i]) * 0.5;
-            const auto   sample = origin + middle * direction;
-            const auto   offset = sample - glm::clamp(sample, -extent, extent);
-            glm::dvec3   slope(0.0);
-            for (int axis = 0; axis < 3; ++axis)
-                if (offset[axis] != 0.0)
-                    slope[axis] = direction[axis];
-            const double speed2     = glm::dot(slope, slope);
-            const double minimum    = speed2 > 0.0 ? middle - glm::dot(offset, slope) / speed2 : middle;
-            const double closest    = std::clamp(minimum, cuts[i - 1], cuts[i]);
-            const auto   point      = origin + closest * direction;
-            const auto   onBox      = glm::clamp(point, -extent, extent);
-            const auto   separation = point - onBox;
-            const double distance2  = glm::dot(separation, separation);
-            if (distance2 < best.distance2)
-                best = {onBox, point, distance2};
-            if (distance2 == 0.0)
-                break;
-        }
-        return best;
     }
 
     // A closest pair on disjoint or just touching boxes includes an edge of at least one box.
@@ -123,11 +76,6 @@ namespace gts::physics
             }
         }
         return {box.axes * best.a, box.axes * best.b, best.distance2};
-    }
-
-    static double projectedRadius(const OrientedBox& shape, const glm::dvec3& axis)
-    {
-        return glm::dot(shape.halfSize, glm::abs(glm::transpose(shape.axes) * axis));
     }
 
     static bool overlapsBox(const OrientedBox&           box,
@@ -238,55 +186,45 @@ namespace gts::physics
 
     bool ResolvedColliderShape::overlaps(const ResolvedColliderShape& other, ColliderContact* contact) const
     {
-        if (const auto* box = std::get_if<OrientedBox>(&geometry))
-            return overlapsBox(*box, center, other, contact);
-        if (const auto* box = std::get_if<OrientedBox>(&other.geometry))
+        const auto reverse = [&](bool hit)
         {
-            const bool hit = overlapsBox(*box, other.center, *this, contact);
             if (contact)
             {
                 std::swap(contact->pointA, contact->pointB);
                 contact->normal = -contact->normal;
             }
             return hit;
-        }
+        };
+        if (const auto* mesh = std::get_if<MeshPlacement>(&geometry))
+            return mesh->overlaps(other, contact);
+        if (const auto* mesh = std::get_if<MeshPlacement>(&other.geometry))
+            return reverse(mesh->overlaps(*this, contact));
+        if (const auto* box = std::get_if<OrientedBox>(&geometry))
+            return overlapsBox(*box, center, other, contact);
+        if (const auto* box = std::get_if<OrientedBox>(&other.geometry))
+            return reverse(overlapsBox(*box, other.center, *this, contact));
 
-        const auto   delta       = other.center - center;
-        const auto&  a           = std::get<RoundedSegment>(geometry);
-        const auto&  b           = std::get<RoundedSegment>(other.geometry);
-        const auto&  u           = a.halfAxis;
-        const auto&  v           = b.halfAxis;
-        const double lengthA2    = glm::dot(u, u);
-        const double lengthB2    = glm::dot(v, v);
-        const double alongA      = glm::dot(delta, u);
-        const double alongB      = glm::dot(delta, v);
-        const double alignment   = glm::dot(u, v);
-        const auto   normal      = glm::cross(u, v);
-        const double determinant = glm::dot(normal, normal);
-
-        // Parallel segments of different lengths can leave a tiny nonzero cross product.
-        const bool crossing = determinant > DirectionTolerance * DirectionTolerance * lengthA2 * lengthB2;
-
-        // The two segment parameters run from -1 to 1. Reproject onto A after clamping B.
-        double s = 0.0;
-        if (crossing)
-            s = std::clamp(glm::dot(glm::cross(delta, v), normal) / determinant, -1.0, 1.0);
-        const double t = lengthB2 > 0.0 ? std::clamp((s * alignment - alongB) / lengthB2, -1.0, 1.0) : 0.0;
-        if (lengthA2 > 0.0)
-            s = std::clamp((alongA + t * alignment) / lengthA2, -1.0, 1.0);
-        const auto   separation = delta + t * v - s * u;
-        const double radius     = a.radius + b.radius;
-        const double limit      = ContactScale * radius;
-        const double distance2  = glm::dot(separation, separation);
-        const bool   hit        = distance2 <= limit * limit;
+        const auto   delta     = other.center - center;
+        const auto&  a         = std::get<RoundedSegment>(geometry);
+        const auto&  b         = std::get<RoundedSegment>(other.geometry);
+        const auto&  u         = a.halfAxis;
+        const auto&  v         = b.halfAxis;
+        const auto   closest   = closestSegments(delta, u, v);
+        const double radius    = a.radius + b.radius;
+        const double limit     = ContactScale * radius;
+        const double distance2 = closest.distance2;
+        const bool   hit       = distance2 <= limit * limit;
         if (!contact)
             return hit;
 
         const double distance = std::sqrt(distance2);
+        const double lengthA2 = glm::dot(u, u);
+        const double lengthB2 = glm::dot(v, v);
+        const auto   normal   = glm::cross(u, v);
         glm::dvec3   direction;
         if (distance > DirectionTolerance * (glm::length(delta) + glm::length(u) + glm::length(v)))
-            direction = separation / distance;
-        else if (crossing)
+            direction = (closest.b - closest.a) / distance;
+        else if (independentAxes(glm::dot(normal, normal), lengthA2, lengthB2))
             direction = glm::normalize(normal);
         else if (lengthA2 + lengthB2 > 0.0)
         {
@@ -299,8 +237,8 @@ namespace gts::physics
             direction = {1, 0, 0};
 
         contact->normal     = direction;
-        contact->pointA     = center + s * u + direction * a.radius;
-        contact->pointB     = other.center + t * v - direction * b.radius;
+        contact->pointA     = center + closest.a + direction * a.radius;
+        contact->pointB     = center + closest.b - direction * b.radius;
         contact->separation = distance - radius;
         return hit;
     }

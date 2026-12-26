@@ -12,6 +12,7 @@
 #include <system_error>
 #include <unordered_map>
 #include <utility>
+#include <variant>
 namespace gts::tools
 {
     namespace
@@ -47,6 +48,9 @@ namespace gts::tools
             const auto  selected = ColliderInspector::edit(after, selection, command, &manifest.bounds);
             if (before == after)
                 return selection;
+            if (selected && manifest.collisionNode.empty() &&
+                std::holds_alternative<physics::TriangleMesh>(after.at(selected - 1).geometry))
+                throw std::invalid_argument("Mesh colliders require a collision node");
             if (selected)
                 after.at(selected - 1).validatePlacement(glm::scale(glm::mat4(1), manifest.scale));
             colliderHistory.record({before, std::move(after), selection, selected});
@@ -70,7 +74,8 @@ namespace gts::tools
                 return selection;
             const auto disk = assets::loadAssetManifestOrThrow(manifestPath);
             if (disk.colliders != manifest.colliders || disk.scale != manifest.scale ||
-                disk.bounds != manifest.bounds || disk.id != manifest.id)
+                disk.bounds != manifest.bounds || disk.id != manifest.id ||
+                disk.collisionNode != manifest.collisionNode)
                 throw std::runtime_error("Asset changed on disk. Revert to load it before editing again.");
 
             assets::saveAssetColliders(manifestPath, colliders());

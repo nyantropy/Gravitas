@@ -1,4 +1,5 @@
 #pragma once
+#include <string>
 #include "AssetCooker.h"
 #include "ModelAssetTypes.h"
 struct GtsModelAsset;
@@ -9,6 +10,8 @@ namespace gts::rendering
     {
         std::filesystem::path baseColorTextureOverride;
         bool                  vertexColorOnly = false;
+        std::string           collisionNode;
+        bool                  validateOnly = false;
     };
     struct GtsModelCookResult : AssetCookResult
     {

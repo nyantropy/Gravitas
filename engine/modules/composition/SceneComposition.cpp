@@ -4,6 +4,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
+#include <variant>
 
 #include "AssetManifest.h"
 #include "ColliderComponent.h"
@@ -55,6 +56,15 @@ namespace gts::scene
                 path.lexically_normal() != path || *path.begin() == "..")
                 throw std::runtime_error(particle ? "Expected a JSON path relative to the particles directory"
                                                   : "Expected an asset.json path relative to the assets directory");
+        }
+
+        void validateColliderSource(const NodeSource& source, const std::vector<physics::ColliderShape>& shapes)
+        {
+            if (std::holds_alternative<Visual>(source))
+                return;
+            for (const auto& shape : shapes)
+                if (std::holds_alternative<physics::TriangleMesh>(shape.geometry))
+                    throw std::invalid_argument("Mesh colliders require a visual asset");
         }
 
         std::vector<Node> readChildren(const GtsJsonValue& parent, const glm::mat4& parentWorld)
@@ -124,6 +134,7 @@ namespace gts::scene
                     try
                     {
                         node.colliders = physics::readColliders(entry, world);
+                        validateColliderSource(node.source, *node.colliders);
                     }
                     catch (const std::invalid_argument& error)
                     {
@@ -198,6 +209,14 @@ namespace gts::scene
             return assets::loadAssetManifestOrThrow((assetsRoot / path).string());
         }
 
+        std::vector<physics::ColliderShape>
+        resolveColliders(ECSWorld& world, assets::AssetManifest& definition, const ColliderOverride& shapes)
+        {
+            auto active = shapes ? *shapes : std::move(definition.colliders);
+            definition.bindColliderMeshes(world, active);
+            return active;
+        }
+
         // One instantiation reads each definition once. Later loads pick up saved editor changes.
         struct PrefabDefinitions
         {
@@ -218,7 +237,10 @@ namespace gts::scene
             try
             {
                 if (!visual && node.colliders)
+                {
+                    validateColliderSource(node.source, *node.colliders);
                     physics::setStaticColliders(world, entity, parent, *node.colliders);
+                }
                 if (const auto* light = std::get_if<PointLightComponent>(&node.source))
                     world.addComponent(entity, *light);
                 else if (const auto* effect = std::get_if<Effect>(&node.source))
@@ -279,14 +301,19 @@ namespace gts::scene
     void
     Node::setColliders(ECSWorld& world, Entity entity, const std::filesystem::path& assetsRoot, ColliderOverride shapes)
     {
-        std::vector<physics::ColliderShape> defaults;
-        if (!shapes)
+        std::vector<physics::ColliderShape> active;
+        if (const auto* visual = std::get_if<Visual>(&source))
         {
-            if (const auto* visual = std::get_if<Visual>(&source))
-                defaults = loadVisualManifest(assetsRoot, visual->manifest).colliders;
+            auto definition = loadVisualManifest(assetsRoot, visual->manifest);
+            active          = resolveColliders(world, definition, shapes);
+        }
+        else if (shapes)
+        {
+            validateColliderSource(source, *shapes);
+            active = *shapes;
         }
         const Entity parent = world.getComponent<HierarchyComponent>(entity).parent;
-        physics::setStaticColliders(world, entity, parent, shapes ? *shapes : defaults);
+        physics::setStaticColliders(world, entity, parent, active);
         colliders = std::move(shapes);
     }
 
@@ -297,7 +324,7 @@ namespace gts::scene
         auto                   definition = loadVisualManifest(assetsRoot, manifest);
         rendering::VisualAsset asset(context, definition, glm::vec4(tint, 1), unlit);
         if (defaults)
-            *defaults = std::move(definition.colliders);
+            *defaults = resolveColliders(context.world, definition, std::nullopt);
         return asset;
     }
 
@@ -308,13 +335,14 @@ namespace gts::scene
                                Entity                       parent) const
     {
         modelInstances(context.world, context);
-        std::vector<physics::ColliderShape> defaults;
-        const auto                          asset = prepare(context, assetsRoot, &defaults);
+        auto                   definition = loadVisualManifest(assetsRoot, manifest);
+        const auto             active     = resolveColliders(context.world, definition, colliders);
+        rendering::VisualAsset asset(context, definition, glm::vec4(tint, 1), unlit);
         asset.preload(context);
         const Entity entity = asset.instantiate(context.world, local);
         try
         {
-            physics::setStaticColliders(context.world, entity, parent, colliders ? *colliders : defaults);
+            physics::setStaticColliders(context.world, entity, parent, active);
         }
         catch (...)
         {

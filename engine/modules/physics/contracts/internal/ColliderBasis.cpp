@@ -19,11 +19,13 @@ namespace gts::physics
                 throw std::invalid_argument("A collider needs a finite affine world transform");
         }
 
-        const bool box = std::holds_alternative<Box>(shape.geometry);
+        const bool independentScale =
+            std::holds_alternative<Box>(shape.geometry) || std::holds_alternative<TriangleMesh>(shape.geometry);
         // Only boxes can scale independently along local axes. Measure uniform scale
         // before applying local rotation so it cannot change the radius.
+        // Static meshes now support independent scale under the same rules as boxes.
         const TransformComponent local{.rotation = shape.rotation};
-        if (box)
+        if (independentScale)
             axes *= glm::dmat3(local.getModelMatrix());
 
         for (int i = 0; i < 3; ++i)
@@ -40,7 +42,7 @@ namespace gts::physics
             std::abs(glm::dot(axes[1], axes[2])) > tolerance)
             throw std::invalid_argument("Collider transform contains shear");
 
-        if (box)
+        if (independentScale)
         {
             // Closest points use the transpose as the inverse. Remove float rotation
             // roundoff after the shear check and preserve the handedness of mirrored boxes.

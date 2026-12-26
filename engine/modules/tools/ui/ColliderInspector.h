@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <span>
+#include <string>
 #include <vector>
 
 #include "AssetManifest.h"
@@ -17,7 +18,8 @@ namespace gts::tools
         static ToolPropertySection describe(std::span<const physics::ColliderShape> shapes,
                                             uint32_t                                selection,
                                             ToolCommand                             select,
-                                            ColliderSource                          source);
+                                            ColliderSource                          source,
+                                            const std::string&                      collisionNode);
         static uint32_t            edit(std::vector<physics::ColliderShape>& shapes,
                                         uint32_t                             selection,
                                         const ToolCommand&                   command,

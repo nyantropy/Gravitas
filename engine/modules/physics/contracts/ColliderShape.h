@@ -3,6 +3,7 @@
 #include <variant>
 
 #include "GlmConfig.h"
+#include "TriangleMesh.h"
 
 struct TransformComponent;
 
@@ -38,10 +39,10 @@ namespace gts::physics
 
     struct ColliderShape
     {
-        std::variant<Box, Sphere, Capsule> geometry;
-        ColliderRole                       role = ColliderRole::Solid;
-        glm::vec3                          position{0.0f};
-        glm::vec3                          rotation{0.0f};
+        std::variant<Box, Sphere, Capsule, TriangleMesh> geometry;
+        ColliderRole                                     role = ColliderRole::Solid;
+        glm::vec3                                        position{0.0f};
+        glm::vec3                                        rotation{0.0f};
 
         TransformComponent localBoundsTransform() const;
         void               resizeAxis(int axis, float length);

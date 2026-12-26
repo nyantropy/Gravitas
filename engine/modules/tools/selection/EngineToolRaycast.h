@@ -4,7 +4,6 @@
 #include "Entity.h"
 class ECSWorld;
 struct ActiveCameraViewStateComponent;
-struct BoundsComponent;
 
 namespace gts::tools
 {
@@ -26,10 +25,6 @@ namespace gts::tools
 
     std::optional<EngineToolPickRay>
     buildToolPickRay(const ActiveCameraViewStateComponent& camera, float pointerX, float pointerY);
-
-    std::optional<float> intersectLocalBounds(const EngineToolPickRay& worldRay,
-                                              const glm::mat4&         worldMatrix,
-                                              const BoundsComponent&   bounds);
 
     float distanceRayToSegment(const EngineToolPickRay& ray,
                                const glm::vec3&         segmentStart,

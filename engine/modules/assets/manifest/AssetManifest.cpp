@@ -1,10 +1,15 @@
 #include "AssetManifest.h"
 
 #include <filesystem>
+#include <unordered_map>
+#include <utility>
+#include <variant>
 #include <stdexcept>
 #include <string>
 
 #include "AssetManifestPaths.h"
+#include "AssetSerializers.h"
+#include "ECSWorld.h"
 #include "ColliderJson.h"
 #include "GtsJsonParser.h"
 #include "RuntimeAssetPolicy.h"
@@ -13,6 +18,16 @@ namespace gts::assets
 {
     namespace
     {
+        struct CollisionMeshesComponent
+        {
+            struct Entry
+            {
+                std::string           node;
+                physics::TriangleMesh geometry;
+            };
+            std::unordered_map<std::string, Entry> meshes;
+        };
+
         AssetManifest readManifest(const std::filesystem::path& path, const GtsJsonValue& root)
         {
             AssetManifest parsed;
@@ -76,8 +91,15 @@ namespace gts::assets
                 }
             }
 
+            if (root.find("collisionNode"))
+                parsed.collisionNode = root.requireNonBlankString("collisionNode");
             if (root.find("colliders"))
+            {
                 parsed.colliders = physics::readColliders(root, glm::scale(glm::mat4(1), parsed.scale));
+                for (const auto& shape : parsed.colliders)
+                    if (std::holds_alternative<physics::TriangleMesh>(shape.geometry) && parsed.collisionNode.empty())
+                        throw std::invalid_argument("Mesh colliders require a collisionNode");
+            }
             return parsed;
         }
     } // namespace
@@ -94,6 +116,50 @@ namespace gts::assets
             return mesh.generic_string();
 
         throw std::runtime_error("Missing cooked asset '" + id + "' for " + source.generic_string());
+    }
+
+    void AssetManifest::bindColliderMeshes(ECSWorld& world, std::span<physics::ColliderShape> shapes) const
+    {
+        for (auto& shape : shapes)
+        {
+            if (!std::holds_alternative<physics::TriangleMesh>(shape.geometry))
+                continue;
+            if (collisionNode.empty())
+                throw std::invalid_argument("Asset '" + id + "' has no collisionNode");
+
+            auto& cache = world.hasAny<CollisionMeshesComponent>() ? world.getSingleton<CollisionMeshesComponent>()
+                                                                   : world.createSingleton<CollisionMeshesComponent>();
+            auto  existing = cache.meshes.find(sourceModelPath);
+            if (existing == cache.meshes.end())
+            {
+                const auto path =
+                    expectedCookedCollisionAssetPath(std::filesystem::path("resources/assets") / sourceModelPath);
+                rendering::MeshAssetData mesh;
+                std::string              error;
+                if (!rendering::MeshAssetSerializer::readFile(path, mesh, &error))
+                    throw std::runtime_error("Cannot load collision mesh " + path.string() + ": " + error);
+
+                std::vector<glm::vec3> positions;
+                positions.reserve(mesh.vertices.size());
+                for (const auto& vertex : mesh.vertices)
+                    positions.push_back(vertex.pos);
+                try
+                {
+                    existing = cache.meshes
+                                   .try_emplace(sourceModelPath,
+                                                mesh.debugName,
+                                                physics::TriangleMesh(std::move(positions), mesh.indices))
+                                   .first;
+                }
+                catch (const std::invalid_argument& failure)
+                {
+                    throw std::runtime_error("Invalid collision mesh " + path.string() + ": " + failure.what());
+                }
+            }
+            if (existing->second.node != collisionNode)
+                throw std::runtime_error("Rebuild the collision node for asset '" + id + "'");
+            shape.geometry = existing->second.geometry;
+        }
     }
 
     bool loadAssetManifest(const std::string& path, AssetManifest& manifest, std::string* error)

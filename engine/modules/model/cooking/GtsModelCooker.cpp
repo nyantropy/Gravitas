@@ -6,6 +6,7 @@
 #include <exception>
 #include <optional>
 #include <set>
+#include <stdexcept>
 #include <utility>
 
 #include "AnimatedModelSerializer.h"
@@ -24,6 +25,7 @@
 
 #include "AssetCookingSupport.h"
 #include "MeshAssetGeometry.h"
+#include "TriangleMesh.h"
 namespace gts::rendering
 {
     using namespace cooking_detail;
@@ -100,6 +102,52 @@ namespace gts::rendering
             return result;
         }
 
+        std::optional<uint32_t> collisionMesh;
+        glm::mat4               collisionTransform(1);
+        if (!options.collisionNode.empty())
+        {
+            // Canonical import has already validated the node tree. Bake the full authored
+            // transform once so every placement uses the same model-space surface.
+            std::vector<std::optional<size_t>> parents(model.nodes.size());
+            std::optional<size_t>              proxy;
+            for (size_t i = 0; i < model.nodes.size(); ++i)
+            {
+                const auto& node = model.nodes[i];
+                for (auto child : node.children)
+                    parents[child] = i;
+                if (node.name != options.collisionNode)
+                    continue;
+                if (proxy)
+                {
+                    addCookDiagnostic(result,
+                                      AssetDiagnosticSeverity::Error,
+                                      "ASSET_COLLISION_NODE",
+                                      "Ambiguous collision node: " + options.collisionNode,
+                                      sourcePath);
+                    return result;
+                }
+                proxy         = i;
+                collisionMesh = node.meshIndex;
+            }
+            if (!collisionMesh || std::ranges::count(model.nodes, collisionMesh, &GtsModelNode::meshIndex) != 1 ||
+                std::ranges::none_of(model.nodes,
+                                     [&](const auto& node)
+                                     {
+                                         return node.meshIndex && node.meshIndex != collisionMesh;
+                                     }))
+            {
+                addCookDiagnostic(result,
+                                  AssetDiagnosticSeverity::Error,
+                                  "ASSET_COLLISION_NODE",
+                                  "Expected a unique mesh on '" + options.collisionNode +
+                                      "' and separate visual geometry",
+                                  sourcePath);
+                return result;
+            }
+            for (auto i = proxy; i; i = parents[*i])
+                collisionTransform = model.nodes[*i].localTransform * collisionTransform;
+        }
+
         // Only the genuinely single, identity-root representation can omit a model file.
         const bool flat = model.meshes.size() == 1 && model.nodes.size() == 1 && model.nodes[0].meshIndex == 0 &&
                           model.nodes[0].localTransform == glm::mat4(1.0f);
@@ -127,7 +175,28 @@ namespace gts::rendering
             mesh.attributes        = geometry.metadata.attributes;
             mesh.generatedNormals  = geometry.metadata.generatedNormals;
             mesh.generatedTangents = geometry.metadata.generatedTangents;
-            mesh.bounds            = computeAssetBounds(mesh.vertices);
+            if (meshIndex == collisionMesh)
+            {
+                mesh.debugName = options.collisionNode;
+                std::vector<glm::vec3> positions;
+                positions.reserve(mesh.vertices.size());
+                for (auto& vertex : mesh.vertices)
+                {
+                    vertex.pos = glm::vec3(collisionTransform * glm::vec4(vertex.pos, 1));
+                    positions.push_back(vertex.pos);
+                }
+                try
+                {
+                    physics::TriangleMesh{std::move(positions), mesh.indices};
+                }
+                catch (const std::invalid_argument& error)
+                {
+                    addCookDiagnostic(
+                        result, AssetDiagnosticSeverity::Error, "ASSET_COLLISION_GEOMETRY", error.what(), sourcePath);
+                    return result;
+                }
+            }
+            mesh.bounds = computeAssetBounds(mesh.vertices);
             for (const auto& primitive : geometry.primitives)
                 mesh.submeshes.push_back({primitive.firstIndex,
                                           primitive.indexCount,
@@ -387,12 +456,14 @@ namespace gts::rendering
             const auto base = name;
             for (uint32_t suffix = 1; !meshNames.insert(name).second; ++suffix)
                 name = base + "_" + std::to_string(suffix);
-            const auto path      = outputDirectory / (name + ".gmesh");
+            const auto path = i == collisionMesh
+                                  ? outputDirectory / assets::expectedCookedCollisionAssetPath(sourcePath).filename()
+                                  : outputDirectory / (name + ".gmesh");
             const auto reference = referenceForCookedOutput(path);
             mesh.id              = reference.id;
             if (mesh.debugName.empty())
                 mesh.debugName = name;
-            for (size_t j = 0; j < mesh.submeshes.size(); ++j)
+            for (size_t j = 0; i != collisionMesh && j < mesh.submeshes.size(); ++j)
             {
                 const auto slot            = model.meshes[i].primitives[j].materialIndex;
                 mesh.submeshes[j].material = slot ? materialReferences[*slot] : defaultMaterial;
@@ -409,6 +480,8 @@ namespace gts::rendering
             cooked.id        = reference.id;
             cooked.debugName = sourceStem;
             cooked.meshes    = meshReferences;
+            if (collisionMesh)
+                cooked.meshes.erase(cooked.meshes.begin() + *collisionMesh);
             cooked.materials = materialReferences;
             cooked.nodes.resize(model.nodes.size());
             for (size_t i = 0; i < model.nodes.size(); ++i)
@@ -416,7 +489,7 @@ namespace gts::rendering
                 const auto& node               = model.nodes[i];
                 cooked.nodes[i].name           = node.name;
                 cooked.nodes[i].localTransform = node.localTransform;
-                if (node.meshIndex)
+                if (node.meshIndex && node.meshIndex != collisionMesh)
                     cooked.nodes[i].mesh = meshReferences[*node.meshIndex];
                 for (const auto child : node.children)
                     cooked.nodes[child].parentIndex = static_cast<int32_t>(i);
@@ -467,7 +540,8 @@ namespace gts::rendering
                 return result;
             }
         }
-        publishCookedFiles(result, sourcePath, bytes);
+        if (!options.validateOnly)
+            publishCookedFiles(result, sourcePath, bytes);
 
         return result;
     }
@@ -488,6 +562,15 @@ namespace gts::rendering
         if (bundle.hierarchies.empty() && bundle.animationClips.empty())
             return cookModelAsset(*bundle.model, sourcePath, options);
 
+        if (!options.collisionNode.empty())
+        {
+            addCookDiagnostic(result,
+                              AssetDiagnosticSeverity::Error,
+                              "ASSET_COLLISION_ANIMATED",
+                              "Collision nodes require a static model",
+                              sourcePath);
+            return result;
+        }
         if (options.vertexColorOnly || !options.baseColorTextureOverride.empty())
         {
             addCookDiagnostic(result,
@@ -505,7 +588,8 @@ namespace gts::rendering
         {
             const auto bytes = serializeAnimatedModel(bundle, reference.id);
             result.outputs.push_back({CookedAssetOutputType::Model, path, reference});
-            publishCookedFiles(result, sourcePath, {bytes});
+            if (!options.validateOnly)
+                publishCookedFiles(result, sourcePath, {bytes});
         }
         catch (const std::exception& error)
         {

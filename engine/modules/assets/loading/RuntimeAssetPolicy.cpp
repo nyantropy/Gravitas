@@ -87,6 +87,11 @@ namespace gts::assets
         return sourcePath.parent_path() / (cookedAssetName(sourcePath.stem().string(), "asset") + ".gmesh");
     }
 
+    std::filesystem::path expectedCookedCollisionAssetPath(const std::filesystem::path& sourcePath)
+    {
+        return sourcePath.parent_path() / (cookedAssetName(sourcePath.stem().string(), "asset") + ".collision.gmesh");
+    }
+
     std::filesystem::path expectedCookedTextureAssetPath(const std::filesystem::path& sourcePath)
     {
         if (isCookedTextureAssetPath(sourcePath))

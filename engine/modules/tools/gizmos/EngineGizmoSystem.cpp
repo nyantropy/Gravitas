@@ -6,6 +6,7 @@
 #include <limits>
 #include <optional>
 #include <stdexcept>
+#include <variant>
 #include "ActiveCameraViewStateComponent.h"
 #include "BoundsComponent.h"
 #include "ColliderComponent.h"
@@ -126,7 +127,9 @@ namespace gts::tools
         }
 
         const auto& workspace = ctx.world.getSingleton<EngineToolWorkspaceComponent>();
-        if (!toolState.visible || !gizmo.enabled || !camera.valid ||
+        const bool  meshScale = shape && gizmo.mode == EngineGizmoMode::Scale &&
+                                std::holds_alternative<physics::TriangleMesh>(shape->geometry);
+        if (meshScale || !toolState.visible || !gizmo.enabled || !camera.valid ||
             workspace.activeWorkspace != ToolWorkspace::World || !isValidToolEntity(selected) ||
             isToolInternalEntity(ctx.world, selected) || !ctx.world.hasComponent<TransformComponent>(selected) ||
             !ctx.world.hasComponent<WorldTransformComponent>(selected))

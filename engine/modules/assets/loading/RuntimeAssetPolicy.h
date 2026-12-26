@@ -27,6 +27,8 @@ namespace gts::assets
 
     std::filesystem::path expectedCookedMeshAssetPath(const std::filesystem::path& sourcePath);
 
+    std::filesystem::path expectedCookedCollisionAssetPath(const std::filesystem::path& sourcePath);
+
     std::filesystem::path expectedCookedTextureAssetPath(const std::filesystem::path& sourcePath);
 
     std::filesystem::path expectedCookedModelAssetPath(const std::filesystem::path& sourcePath);

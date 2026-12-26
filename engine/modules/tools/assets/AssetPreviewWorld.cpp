@@ -162,7 +162,8 @@ namespace gts::tools
         assetEntity = INVALID_ENTITY;
         currentManifestPath.clear();
         currentManifest = {};
-        cameraState     = {};
+        previewColliders.clear();
+        cameraState = {};
     }
 
     bool AssetPreviewWorld::matches(const std::string& manifestPath, const assets::AssetManifest& manifest) const
@@ -170,6 +171,7 @@ namespace gts::tools
         // Only visual inputs recreate the preview. Collider drafts and saves leave playback and orbit intact.
         return manifestPath == currentManifestPath && manifest.id == currentManifest.id &&
                manifest.sourceModelPath == currentManifest.sourceModelPath &&
+               manifest.collisionNode == currentManifest.collisionNode &&
                manifest.baseColorTexturePath == currentManifest.baseColorTexturePath &&
                manifest.materialMode == currentManifest.materialMode && manifest.scale == currentManifest.scale &&
                manifest.bounds == currentManifest.bounds && manifest.preview == currentManifest.preview &&
@@ -346,6 +348,16 @@ namespace gts::tools
         if (!colliders.empty())
         {
             const auto placement = world.getComponent<TransformComponent>(assetEntity).getModelMatrix();
+            if (!currentManifest.collisionNode.empty())
+            {
+                if (previewColliders.empty() || !std::ranges::equal(currentManifest.colliders, colliders))
+                {
+                    currentManifest.colliders.assign(colliders.begin(), colliders.end());
+                    previewColliders = currentManifest.colliders;
+                    currentManifest.bindColliderMeshes(world, previewColliders);
+                }
+                colliders = previewColliders;
+            }
             colliderGuides.draw(
                 debugdraw::ensureQueue(world), colliders, placement, bounds.radius * 0.012f, colliderHighlight);
         }

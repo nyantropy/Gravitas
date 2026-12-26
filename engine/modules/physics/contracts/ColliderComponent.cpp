@@ -1,6 +1,7 @@
 #include "ColliderComponent.h"
 
 #include <stdexcept>
+#include <variant>
 
 #include "ECSWorld.h"
 #include "GlmConfig.h"
@@ -47,7 +48,11 @@ namespace gts::physics
         const auto placement = transform::resolvedWorldMatrix(world, parent) *
                                world.getComponent<TransformComponent>(entity).getModelMatrix();
         for (const auto& shape : shapes)
+        {
+            if (const auto* mesh = std::get_if<TriangleMesh>(&shape.geometry); mesh && !mesh->triangleCount())
+                throw std::invalid_argument("Cannot install a mesh collider without geometry");
             shape.validatePlacement(placement);
+        }
 
         const ColliderComponent colliders{shapes};
         if (!hasBody)

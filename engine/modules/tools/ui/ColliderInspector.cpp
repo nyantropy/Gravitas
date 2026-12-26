@@ -21,7 +21,8 @@ namespace gts::tools
 
         const std::array choices{ShapeChoice{"Box", physics::Box{}},
                                  ShapeChoice{"Sphere", physics::Sphere{}},
-                                 ShapeChoice{"Capsule", physics::Capsule{}}};
+                                 ShapeChoice{"Capsule", physics::Capsule{}},
+                                 ShapeChoice{"Mesh", physics::TriangleMesh{}}};
         enum Action : uint32_t
         {
             Fit = 1,
@@ -33,7 +34,8 @@ namespace gts::tools
     ToolPropertySection ColliderInspector::describe(std::span<const physics::ColliderShape> shapes,
                                                     uint32_t                                selection,
                                                     ToolCommand                             select,
-                                                    ColliderSource                          source)
+                                                    ColliderSource                          source,
+                                                    const std::string&                      collisionNode)
     {
         ToolPropertySection section;
         section.title       = "Colliders";
@@ -55,7 +57,8 @@ namespace gts::tools
         const auto shapeOptions = [&](ToolPropertyDescriptor& field)
         {
             for (const auto& choice : choices)
-                field.enumValues.push_back({static_cast<uint32_t>(choice.geometry.index() + 1), choice.name});
+                if (!std::holds_alternative<physics::TriangleMesh>(choice.geometry) || !collisionNode.empty())
+                    field.enumValues.push_back({static_cast<uint32_t>(choice.geometry.index() + 1), choice.name});
         };
 
         if (source == ColliderSource::Inherit || source == ColliderSource::Override ||
@@ -97,7 +100,7 @@ namespace gts::tools
 
         auto& actions = dropdown("collider.action", "Edit", 0).enumValues;
         actions.push_back({0, "Choose action..."});
-        if (source != ColliderSource::Volume)
+        if (source != ColliderSource::Volume && !std::holds_alternative<physics::TriangleMesh>(shape.geometry))
             actions.push_back({Fit, "Fit to bounds"});
         actions.push_back({Duplicate, "Duplicate"});
         actions.push_back({Remove, "Remove"});
@@ -124,6 +127,13 @@ namespace gts::tools
             vector("collider.size", "Size ", box->size, 0.05f);
         else if (const auto* sphere = std::get_if<physics::Sphere>(&shape.geometry))
             number("collider.radius", "Radius", sphere->radius, 0.05f);
+        else if (const auto* mesh = std::get_if<physics::TriangleMesh>(&shape.geometry))
+        {
+            fields.push_back(readOnlyProperty("collider.node", "GLB node", collisionNode));
+            if (mesh->triangleCount())
+                fields.push_back(
+                    readOnlyProperty("collider.triangles", "Triangles", std::to_string(mesh->triangleCount())));
+        }
         else
         {
             const auto& capsule = std::get<physics::Capsule>(shape.geometry);

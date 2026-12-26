@@ -1,9 +1,12 @@
 add_library(gravitas_physics STATIC
     diagnostics/PhysicsDiagnostics.cpp
+    internal/ClosestPoints.cpp
+    internal/MeshPlacement.cpp
     internal/PhysicsSystem.cpp
     internal/PhysicsWorld.cpp
     internal/ResolvedColliderShape.cpp
     queries/ColliderContact.cpp
+    queries/PhysicsRaycast.cpp
     scene/PhysicsSceneFeature.cpp
 )
 target_compile_features(gravitas_physics PUBLIC cxx_std_20)

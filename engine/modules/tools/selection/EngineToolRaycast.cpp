@@ -3,6 +3,8 @@
 #include <cmath>
 #include <limits>
 #include <optional>
+#include <variant>
+#include "PhysicsRaycast.h"
 #include "ActiveCameraViewStateComponent.h"
 #include "BoundsComponent.h"
 #include "ColliderComponent.h"
@@ -39,54 +41,15 @@ namespace gts::tools
         return EngineToolPickRay{glm::vec3(nearPoint), direction / length};
     }
 
-    namespace
-    {
-        bool slab(float origin, float direction, float minValue, float maxValue, float& tMin, float& tMax)
-        {
-            if (std::abs(direction) <= 0.00001f)
-                return origin >= minValue && origin <= maxValue;
-
-            float t1 = (minValue - origin) / direction;
-            float t2 = (maxValue - origin) / direction;
-            if (t1 > t2)
-                std::swap(t1, t2);
-
-            tMin = std::max(tMin, t1);
-            tMax = std::min(tMax, t2);
-            return tMin <= tMax;
-        }
-    } // namespace
-
-    std::optional<float>
-    intersectLocalBounds(const EngineToolPickRay& worldRay, const glm::mat4& worldMatrix, const BoundsComponent& bounds)
-    {
-        const glm::mat4 inverseModel   = glm::inverse(worldMatrix);
-        const glm::vec3 localOrigin    = glm::vec3(inverseModel * glm::vec4(worldRay.origin, 1.0f));
-        const glm::vec3 localDirection = glm::vec3(inverseModel * glm::vec4(worldRay.direction, 0.0f));
-
-        float tMin = 0.0f;
-        float tMax = std::numeric_limits<float>::max();
-
-        if (!slab(localOrigin.x, localDirection.x, bounds.min.x, bounds.max.x, tMin, tMax))
-            return std::nullopt;
-        if (!slab(localOrigin.y, localDirection.y, bounds.min.y, bounds.max.y, tMin, tMax))
-            return std::nullopt;
-        if (!slab(localOrigin.z, localDirection.z, bounds.min.z, bounds.max.z, tMin, tMax))
-            return std::nullopt;
-
-        return tMin;
-    }
-
     std::optional<EngineToolHit> pickToolEntity(ECSWorld& world, const EngineToolPickRay& ray, Entity preferredRoot)
     {
         std::optional<EngineToolHit> hit;
         bool                         inDocument = false;
-        const auto consider = [&](Entity entity, const glm::mat4& matrix, const BoundsComponent& bounds, bool volume)
+        const auto                   consider   = [&](Entity entity, std::optional<float> distance, bool volume)
         {
             if (isToolInternalEntity(world, entity) || !entitySelectable(world, entity))
                 return;
 
-            const std::optional<float> distance = intersectLocalBounds(ray, matrix, bounds);
             if (!distance || *distance < 0.0001f)
                 return;
 
@@ -114,10 +77,17 @@ namespace gts::tools
             hit        = EngineToolHit{entity, selection, *distance};
             inDocument = authored;
         };
+        const auto boundsEntry = [&](const glm::mat4& matrix, const BoundsComponent& bounds)
+        {
+            const auto      inverse = glm::inverse(matrix);
+            const glm::vec3 origin(inverse * glm::vec4(ray.origin, 1));
+            const glm::vec3 direction(inverse * glm::vec4(ray.direction, 0));
+            return physics::rayBoundsEntry(origin, direction, bounds.min, bounds.max);
+        };
         world.forEachNonstructural<const WorldTransformComponent, const BoundsComponent>(
             [&](Entity entity, const WorldTransformComponent& transform, const BoundsComponent& bounds)
             {
-                consider(entity, transform.matrix, bounds, false);
+                consider(entity, boundsEntry(transform.matrix, bounds), false);
             });
 
         // Volume guides are pickable in the active document, never a floor for placing new objects.
@@ -129,10 +99,22 @@ namespace gts::tools
             world.forEachNonstructural<const WorldTransformComponent, const ColliderComponent>(
                 [&](Entity entity, const WorldTransformComponent& transform, const ColliderComponent& colliders)
                 {
-                    if (world.hasComponent<BoundsComponent>(entity))
-                        return;
                     for (const auto& shape : colliders.shapes)
-                        consider(entity, transform.matrix * shape.localBoundsTransform().getModelMatrix(), {}, true);
+                    {
+                        if (std::holds_alternative<physics::TriangleMesh>(shape.geometry))
+                        {
+                            const auto surface = physics::raycastTriangleMesh(
+                                shape, transform.matrix, ray.origin, ray.direction, std::numeric_limits<float>::max());
+                            if (surface)
+                                consider(entity, surface->distance, true);
+                        }
+                        else if (!world.hasComponent<BoundsComponent>(entity))
+                        {
+                            consider(entity,
+                                     boundsEntry(transform.matrix * shape.localBoundsTransform().getModelMatrix(), {}),
+                                     true);
+                        }
+                    }
                 });
         }
         return hit;

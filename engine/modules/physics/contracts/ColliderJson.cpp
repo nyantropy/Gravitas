@@ -33,6 +33,11 @@ namespace gts::physics
                     entry.requireOnlyKeys({"type", "role", "position", "rotation", "radius", "height"});
                     shape.geometry = Capsule{entry.requireFloat("radius"), entry.requireFloat("height")};
                 }
+                else if (type == "mesh")
+                {
+                    entry.requireOnlyKeys({"type", "role", "position", "rotation"});
+                    shape.geometry = TriangleMesh{};
+                }
                 else
                     throw std::invalid_argument("Unknown collider type '" + type + "'");
 
@@ -70,6 +75,8 @@ namespace gts::physics
                 entry = {{"type", "box"}, {"size", box->size}};
             else if (const auto* sphere = std::get_if<Sphere>(&shape.geometry))
                 entry = {{"type", "sphere"}, {"radius", sphere->radius}};
+            else if (std::holds_alternative<TriangleMesh>(shape.geometry))
+                entry = {{"type", "mesh"}};
             else
             {
                 const auto& capsule = std::get<Capsule>(shape.geometry);

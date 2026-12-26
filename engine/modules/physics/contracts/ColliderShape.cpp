@@ -18,11 +18,8 @@ namespace gts::physics
             bounds.scale = box->size;
         else if (const auto* sphere = std::get_if<Sphere>(&geometry))
             bounds.scale = glm::vec3(2 * sphere->radius);
-        else
-        {
-            const auto& capsule = std::get<Capsule>(geometry);
-            bounds.scale        = {2 * capsule.radius, capsule.height, 2 * capsule.radius};
-        }
+        else if (const auto* capsule = std::get_if<Capsule>(&geometry))
+            bounds.scale = {2 * capsule->radius, capsule->height, 2 * capsule->radius};
         return bounds;
     }
 
@@ -30,6 +27,9 @@ namespace gts::physics
     {
         if (axis < 0 || axis >= 3)
             throw std::invalid_argument("Invalid collider axis");
+
+        if (std::holds_alternative<TriangleMesh>(geometry))
+            throw std::invalid_argument("Scale the owning placement to resize a triangle mesh");
 
         auto resized = *this;
         if (auto* box = std::get_if<Box>(&resized.geometry))
@@ -53,6 +53,9 @@ namespace gts::physics
         const auto size = maximum - minimum;
         if (glm::any(glm::isnan(size)) || glm::any(glm::isinf(size)) || glm::any(glm::lessThan(size, glm::vec3(0))))
             throw std::invalid_argument("Fitting requires finite, ordered bounds");
+
+        if (std::holds_alternative<TriangleMesh>(geometry))
+            throw std::invalid_argument("Triangle meshes retain their authored dimensions");
 
         ColliderShape fitted;
         fitted.role = role;
@@ -89,6 +92,9 @@ namespace gts::physics
                 throw std::invalid_argument("Box dimensions must be finite and positive");
             return;
         }
+
+        if (std::holds_alternative<TriangleMesh>(geometry))
+            return;
 
         const auto* capsule = std::get_if<Capsule>(&geometry);
         const float radius  = capsule ? capsule->radius : std::get<Sphere>(geometry).radius;

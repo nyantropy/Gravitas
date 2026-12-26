@@ -91,8 +91,8 @@ namespace
             throw std::runtime_error("No asset.json manifests found in " + root.string());
 
         // Validate the entire input set before publishing any cooked files.
-        std::map<std::string, fs::path>            ids;
-        std::vector<std::pair<fs::path, fs::path>> inputs;
+        std::map<std::string, fs::path>                                         ids;
+        std::vector<std::pair<fs::path, gts::rendering::GtsModelCookerOptions>> inputs;
         inputs.reserve(manifests.size());
         for (const auto& path : manifests)
         {
@@ -113,20 +113,22 @@ namespace
                 if (!fs::is_regular_file(texture))
                     throw std::runtime_error("Missing texture " + texture.string() + " for " + path.string());
             }
-            inputs.emplace_back(source, texture);
+            if (!validateOnly || !asset.collisionNode.empty())
+            {
+                auto& options           = inputs.emplace_back(source, gts::rendering::GtsModelCookerOptions{}).second;
+                options.outputDirectory = source.parent_path();
+                options.baseColorTextureOverride = texture;
+                options.collisionNode            = asset.collisionNode;
+                options.validateOnly             = validateOnly;
+            }
         }
         if (!sources.empty())
             throw std::runtime_error("Model has no matching asset.json: " + sources.begin()->string());
-        if (validateOnly)
-            return 0;
 
-        for (const auto& [source, texture] : inputs)
+        for (const auto& [source, options] : inputs)
         {
-            gts::rendering::GtsModelCookerOptions options;
-            options.outputDirectory          = source.parent_path();
-            options.baseColorTextureOverride = texture;
-            const auto result                = gts::rendering::GtsModelCooker::cookSourceAsset(source, options);
-            if (!report(result))
+            const auto result = gts::rendering::GtsModelCooker::cookSourceAsset(source, options);
+            if ((!validateOnly || result.hasErrors()) && !report(result))
                 return 1;
         }
         return 0;

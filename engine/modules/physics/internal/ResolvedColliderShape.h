@@ -4,6 +4,7 @@
 
 #include "ColliderShape.h"
 #include "GlmConfig.h"
+#include "MeshPlacement.h"
 
 namespace gts::physics
 {
@@ -30,9 +31,9 @@ namespace gts::physics
         // original surfaces even on a miss, before applying the contact tolerance.
         bool overlaps(const ResolvedColliderShape& other, ColliderContact* contact = nullptr) const;
 
-        ColliderRole                              role;
-        glm::dvec3                                center;
-        glm::dvec3                                halfBounds;
-        std::variant<OrientedBox, RoundedSegment> geometry;
+        ColliderRole                                             role;
+        glm::dvec3                                               center;
+        glm::dvec3                                               halfBounds;
+        std::variant<OrientedBox, RoundedSegment, MeshPlacement> geometry;
     };
 } // namespace gts::physics

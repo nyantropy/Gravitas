@@ -85,7 +85,8 @@ namespace gts::tools
         bool                                   debugGuidesAvailable  = false;
         bool                                   cameraGuidesVisible   = false;
         bool                                   colliderGuidesVisible = false;
-        ColliderSource                         colliderSource        = ColliderSource::Volume;
+        std::string                            collisionNode;
+        ColliderSource                         colliderSource = ColliderSource::Volume;
         std::string                            status;
         std::vector<ToolSelectableRowData>     scenes;
         bool                                   hierarchy    = false;

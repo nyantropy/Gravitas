@@ -3,6 +3,8 @@
 #include <chrono>
 #include <cstddef>
 #include <limits>
+#include <stdexcept>
+#include <variant>
 
 #include "ColliderComponent.h"
 #include "ColliderShape.h"
@@ -46,6 +48,8 @@ void PhysicsSystem::update(const EcsSimulationContext& ctx)
             glm::dvec3 maximum(std::numeric_limits<double>::lowest());
             for (const auto& shape : collider.shapes)
             {
+                if (body.dynamic && std::holds_alternative<gts::physics::TriangleMesh>(shape.geometry))
+                    throw std::invalid_argument("Triangle mesh colliders require static bodies");
                 const auto& resolved = shapes.emplace_back(shape, transform.matrix);
                 minimum              = glm::min(minimum, resolved.center - resolved.halfBounds);
                 maximum              = glm::max(maximum, resolved.center + resolved.halfBounds);
