@@ -9,6 +9,7 @@
 
 namespace gts::physics
 {
+    struct CapsuleSweep;
     struct ColliderContact;
     struct ResolvedColliderShape;
     struct TriangleMeshData;
@@ -22,6 +23,7 @@ namespace gts::physics
 
         glm::dvec3                vertex(uint32_t index) const;
         std::optional<MeshRayHit> castRay(const glm::dvec3& start, const glm::dvec3& ray, double maxDistance) const;
+        bool                      sweep(CapsuleSweep& query) const;
         bool                      overlaps(const ResolvedColliderShape& other, ColliderContact* contact) const;
     };
 } // namespace gts::physics

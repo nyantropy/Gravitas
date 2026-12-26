@@ -11,8 +11,11 @@
 #include "CollisionEvent.h"
 #include "ECSWorld.h"
 #include "EcsSimulationContext.h"
-#include "PhysicsWorld.h"
+#include "Entity.h"
+#include "GlmConfig.h"
 #include "PhysicsBodyComponent.h"
+#include "PhysicsWorld.h"
+#include "ResolvedColliderShape.h"
 #include "TransformWorldResolver.h"
 #include "WorldTransformComponent.h"
 
@@ -23,6 +26,10 @@ void PhysicsSystem::update(const EcsSimulationContext& ctx)
     using Clock = std::chrono::steady_clock;
 
     physicsWorld.collisions.clear();
+    auto& bodies = physicsWorld.bodies;
+    auto& shapes = physicsWorld.shapes;
+    bodies.clear();
+    shapes.clear();
     ++physicsWorld.profileStats.frameIndex;
     ++physicsWorld.profileStats.simulationUpdates;
     gts::transform::TransformWorldResolver transformResolver;
@@ -32,30 +39,39 @@ void PhysicsSystem::update(const EcsSimulationContext& ctx)
     stats.totalEntities              = ctx.world.getEntityCount();
 
     const auto collectionStart = Clock::now();
-    bodies.clear();
-    shapes.clear();
-    ctx.world.forEachNonstructural<const WorldTransformComponent, const PhysicsBodyComponent, const ColliderComponent>(
-        [&](Entity                         entity,
-            const WorldTransformComponent& transform,
-            const PhysicsBodyComponent&    body,
-            const ColliderComponent&       collider)
-        {
-            if (collider.shapes.empty())
-                return;
+    try
+    {
+        ctx.world
+            .forEachNonstructural<const WorldTransformComponent, const PhysicsBodyComponent, const ColliderComponent>(
+                [&](Entity                         entity,
+                    const WorldTransformComponent& transform,
+                    const PhysicsBodyComponent&    body,
+                    const ColliderComponent&       collider)
+                {
+                    if (collider.shapes.empty())
+                        return;
 
-            const auto first = shapes.size();
-            glm::dvec3 minimum(std::numeric_limits<double>::max());
-            glm::dvec3 maximum(std::numeric_limits<double>::lowest());
-            for (const auto& shape : collider.shapes)
-            {
-                if (body.dynamic && std::holds_alternative<gts::physics::TriangleMesh>(shape.geometry))
-                    throw std::invalid_argument("Triangle mesh colliders require static bodies");
-                const auto& resolved = shapes.emplace_back(shape, transform.matrix);
-                minimum              = glm::min(minimum, resolved.center - resolved.halfBounds);
-                maximum              = glm::max(maximum, resolved.center + resolved.halfBounds);
-            }
-            bodies.push_back({entity, body.dynamic, first, shapes.size(), minimum, maximum});
-        });
+                    const auto first = shapes.size();
+                    glm::dvec3 minimum(std::numeric_limits<double>::max());
+                    glm::dvec3 maximum(std::numeric_limits<double>::lowest());
+                    for (const auto& shape : collider.shapes)
+                    {
+                        if (body.dynamic && std::holds_alternative<gts::physics::TriangleMesh>(shape.geometry))
+                            throw std::invalid_argument("Triangle mesh colliders require static bodies");
+                        const auto& resolved = shapes.emplace_back(shape, transform.matrix);
+                        minimum              = glm::min(minimum, resolved.center - resolved.halfBounds);
+                        maximum              = glm::max(maximum, resolved.center + resolved.halfBounds);
+                    }
+                    bodies.push_back({entity, body.dynamic, first, shapes.size(), minimum, maximum});
+                });
+    }
+    catch (...)
+    {
+        // Queries must never see a partially resolved set of bodies.
+        bodies.clear();
+        shapes.clear();
+        throw;
+    }
     const auto collectionEnd = Clock::now();
     stats.physicsEntities    = bodies.size();
     stats.colliderCount      = shapes.size();

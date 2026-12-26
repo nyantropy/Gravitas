@@ -89,7 +89,7 @@ GPU state, resource caches or engine command consumers.
 | CPU model pose/playback and skin palettes | `gravitas_model_animation`, `gravitas_skin_palette` | `GtsAnimationPoseEvaluation.h`, `GtsAnimationPoseValidation.h`, `GtsAnimationPlayback.h`, `GtsSkinPaletteEvaluation.h` |
 | Collider authoring and placement | `gravitas_physics_contracts` | `ColliderShape.h`, `ColliderJson.h`, `ColliderComponent.h`, `PhysicsBodyComponent.h` |
 | Point contact with a horizontal plane | `gravitas_physics_contracts` | `GroundPlane.h` |
-| Contact observations | `gravitas_physics_contracts` | `IGtsPhysicsModule.h`, `CollisionEvent.h`, `ScenePhysics.h` |
+| Contact observations and scene capsule sweeps | `gravitas_physics_contracts` | `IGtsPhysicsModule.h`, `CollisionEvent.h`, `CapsuleSweepHit.h`, `ScenePhysics.h` |
 | Closest points and penetration between two shapes | `gravitas_physics` | `ColliderContact.h` |
 | Static triangle surfaces and ray queries | `gravitas_physics_contracts` for geometry, `gravitas_physics` for queries | `TriangleMesh.h`, `PhysicsRaycast.h` |
 | Collision feature installation | `gravitas_physics` | `PhysicsSceneFeature.h` |
@@ -1487,9 +1487,8 @@ installation is guarded until scene reset.
 [ScenePhysics.h](engine/modules/physics/contracts/ScenePhysics.h) returns an
 optional borrowed `IGtsPhysicsModule*`; `requireScenePhysics` returns a borrow or
 throws `std::logic_error`. Const-scene overloads return const access. Lookup does
-not install or own physics. Application contact consumers use const access and
-`getCollisions()`. This is the only operation on `IGtsPhysicsModule` besides its
-virtual destructor; update/clear are no longer consumer operations. The contracts
+not install or own physics. Applications use const access to read
+`getCollisions()` or [sweep a capsule](#capsule-sweeps). The contracts
 target compiles scene/context access and remains available without the physics
 implementation. The concrete world, simulation system, scene binding and profiling
 state are private; install the feature instead of including their headers.
@@ -1561,7 +1560,7 @@ reports each overlapping entity pair once in ECS traversal order. On each
 Both flags can be true. Overlaps persist in the results on every tick they occur.
 Contacts are world-local and valid until the next physics update or scene reset.
 Check entity liveness and deduplicate gameplay effects before retaining work.
-Physics reports overlaps only. It dispatches no ECS events and applies no movement
+Physics dispatches no ECS events and applies no movement
 or collision response.
 
 For geometry on a specific pair, call
@@ -1580,6 +1579,34 @@ even when the shapes are apart. Invalid placements throw `std::invalid_argument`
   translating B by `normal * penetrationDepth()` brings the points together.
   `penetrationDepth()` is zero for touching or separated shapes. Where several
   directions or point pairs are equally valid, the query returns one of them.
+
+### Capsule sweeps
+
+Call [`physics.sweepCapsule(capsule, world, displacement, ignore)`](engine/modules/physics/contracts/IGtsPhysicsModule.h)
+on the scene's physics module. Pass a `ColliderShape` containing a `Capsule`,
+its starting entity world matrix and a finite world-space translation
+(`glm::dvec3`). Orientation and scale stay fixed. Pass the moving entity as
+`ignore` to skip its whole body. The default `INVALID_ENTITY` skips none.
+
+The query uses the shapes resolved by the latest Physics tick. Static and
+dynamic obstacles stay at those poses until the next tick. Before the first
+tick or after failed shape collection the scene has no queryable bodies.
+The query leaves transforms and collision events unchanged.
+
+The result is `std::nullopt` for a clear path or a moving trigger. Solid
+capsules ignore triggers and test boxes, spheres, capsules and individual
+mesh triangles. The earliest [`CapsuleSweepHit`](engine/modules/physics/contracts/CapsuleSweepHit.h)
+identifies the obstacle by `entity` and zero-based `shapeIndex`. Its
+`fraction` lies in [0, 1], including an impact at the endpoint. The capsule
+travels `fraction * displacement` to reach the world-space contact `point`
+on the obstacle. The unit `normal` points out of the obstacle.
+
+An initial overlap returns fraction zero and positive `penetrationDepth`,
+even for zero or outward motion. The deepest initial contact wins. Physics
+treats penetration within float roundoff as touching. A touching start
+blocks only inward motion and has zero depth. Tangential motion is clear.
+Invalid capsule geometry, placement or displacement throws `std::invalid_argument`.
+Failure to converge within the iteration limit throws `std::runtime_error`.
 
 ### Static triangle surfaces
 

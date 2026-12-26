@@ -1,21 +1,40 @@
 #pragma once
 
-#include <cstdint>
 #include <cstddef>
+#include <cstdint>
+#include <optional>
 #include <vector>
 
+#include "CapsuleSweepHit.h"
 #include "CollisionEvent.h"
+#include "Entity.h"
+#include "GlmConfig.h"
 #include "IGtsPhysicsModule.h"
 #include "PhysicsDiagnostics.h"
+#include "ResolvedColliderShape.h"
 
 class PhysicsWorld final : public IGtsPhysicsModule
 {
     public:
-    const std::vector<CollisionEvent>& getCollisions() const override;
+    const std::vector<CollisionEvent>&           getCollisions() const override;
+    std::optional<gts::physics::CapsuleSweepHit> sweepCapsule(const gts::physics::ColliderShape& capsule,
+                                                              const glm::mat4&                   world,
+                                                              const glm::dvec3&                  displacement,
+                                                              Entity                             ignore) const override;
 
     private:
     friend class PhysicsSystem;
     friend void gts::physics::recordPhysicsDebugProfile(IGtsPhysicsModule&, std::size_t, std::size_t, double);
+
+    struct Body
+    {
+        Entity      entity;
+        bool        dynamic;
+        std::size_t first;
+        std::size_t end;
+        glm::dvec3  minimum;
+        glm::dvec3  maximum;
+    };
 
     struct ProfileStats
     {
@@ -38,6 +57,8 @@ class PhysicsWorld final : public IGtsPhysicsModule
 
     void printProfileAtInterval() const;
 
-    std::vector<CollisionEvent> collisions;
-    ProfileStats                profileStats;
+    std::vector<Body>                                bodies;
+    std::vector<gts::physics::ResolvedColliderShape> shapes;
+    std::vector<CollisionEvent>                      collisions;
+    ProfileStats                                     profileStats;
 };
