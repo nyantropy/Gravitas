@@ -6,7 +6,7 @@
 #include <cmath>
 #include <cstdint>
 #include <memory>
-#include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -15,6 +15,7 @@
 #include "VisualAsset.h"
 #include "GtsModels.h"
 #include "CameraDescriptionComponent.h"
+#include "ColliderShape.h"
 #include "DebugDrawBatchPrimitives.h"
 #include "DebugDrawSystem.h"
 #include "DirectionalLightComponent.h"
@@ -166,7 +167,13 @@ namespace gts::tools
 
     bool AssetPreviewWorld::matches(const std::string& manifestPath, const assets::AssetManifest& manifest) const
     {
-        return manifestPath == currentManifestPath && manifest == currentManifest;
+        // Only visual inputs recreate the preview. Collider drafts and saves leave playback and orbit intact.
+        return manifestPath == currentManifestPath && manifest.id == currentManifest.id &&
+               manifest.sourceModelPath == currentManifest.sourceModelPath &&
+               manifest.baseColorTexturePath == currentManifest.baseColorTexturePath &&
+               manifest.materialMode == currentManifest.materialMode && manifest.scale == currentManifest.scale &&
+               manifest.bounds == currentManifest.bounds && manifest.preview == currentManifest.preview &&
+               manifest.baseAtGround == currentManifest.baseAtGround;
     }
 
     void AssetPreviewWorld::syncAsset(const EcsControllerContext&  context,
@@ -274,10 +281,11 @@ namespace gts::tools
         playing = false;
     }
 
-    EditorPreviewRenderData AssetPreviewWorld::buildFrame(float                                  dt,
-                                                          const RenderViewportRect&              viewport,
-                                                          std::optional<uint32_t>                colliderHighlight,
-                                                          const EngineToolInputCaptureComponent& inputCapture)
+    EditorPreviewRenderData AssetPreviewWorld::buildFrame(float                                   dt,
+                                                          const RenderViewportRect&               viewport,
+                                                          std::span<const physics::ColliderShape> colliders,
+                                                          uint32_t                                colliderHighlight,
+                                                          const EngineToolInputCaptureComponent&  inputCapture)
     {
         EditorPreviewRenderData data;
         if (!installed || !entityAlive(assetEntity))
@@ -335,14 +343,11 @@ namespace gts::tools
         rendering.window               = viewport;
         rendering.sceneViewport        = rendering.window;
 
-        if (colliderHighlight && !currentManifest.colliders.empty())
+        if (!colliders.empty())
         {
             const auto placement = world.getComponent<TransformComponent>(assetEntity).getModelMatrix();
-            colliderGuides.draw(debugdraw::ensureQueue(world),
-                                currentManifest.colliders,
-                                placement,
-                                bounds.radius * 0.012f,
-                                *colliderHighlight);
+            colliderGuides.draw(
+                debugdraw::ensureQueue(world), colliders, placement, bounds.radius * 0.012f, colliderHighlight);
         }
 
         world.updateControllers(previewCtx);

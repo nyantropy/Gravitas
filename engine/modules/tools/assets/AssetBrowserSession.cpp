@@ -1,9 +1,14 @@
 #include "AssetBrowserSession.h"
 #include "AssetManifestPaths.h"
-#include <algorithm>
+#include "ColliderInspector.h"
+#include "GlmConfig.h"
+#include "GtsPaths.h"
+#include "ToolCommand.h"
 #include "ToolStringUtils.h"
+#include <algorithm>
 #include <iterator>
 #include <set>
+#include <stdexcept>
 #include <system_error>
 #include <unordered_map>
 #include <utility>
@@ -16,6 +21,74 @@ namespace gts::tools
             return path.lexically_normal().generic_string();
         }
     } // namespace
+
+    const std::vector<physics::ColliderShape>& AssetBrowserEntry::colliders() const
+    {
+        if (!colliderHistory.dirty())
+            return manifest.colliders;
+        if (const auto* applied = colliderHistory.pending(false))
+            return applied->after;
+
+        // Undoing back past the save point can leave every retained edit on the redo side.
+        return colliderHistory.pending(true)->before;
+    }
+
+    uint32_t AssetBrowserEntry::applyColliderCommand(const ToolCommand& command, uint32_t selection)
+    {
+        if (!valid || !editable)
+            return selection;
+
+        switch (command.type)
+        {
+        case ToolCommandType::EditCollider:
+        {
+            const auto& before   = colliders();
+            auto        after    = before;
+            const auto  selected = ColliderInspector::edit(after, selection, command, manifest.bounds);
+            if (before == after)
+                return selection;
+            if (selected)
+                after.at(selected - 1).validatePlacement(glm::scale(glm::mat4(1), manifest.scale));
+            colliderHistory.record({before, std::move(after), selection, selected});
+            colliderStatus = "Unsaved colliders  |  Save before adding this asset to World";
+            return selected;
+        }
+        case ToolCommandType::Undo:
+        case ToolCommandType::Redo:
+        {
+            const bool  redo = command.type == ToolCommandType::Redo;
+            const auto* edit = colliderHistory.pending(redo);
+            if (!edit)
+                return selection;
+            colliderHistory.advance(redo);
+            colliderStatus = colliderHistory.dirty() ? "Unsaved colliders" : "Colliders match saved asset";
+            return redo ? edit->selection : edit->previousSelection;
+        }
+        case ToolCommandType::SaveAssetColliders:
+        {
+            if (!colliderHistory.dirty())
+                return selection;
+            const auto disk = assets::loadAssetManifestOrThrow(manifestPath);
+            if (disk.colliders != manifest.colliders || disk.scale != manifest.scale ||
+                disk.bounds != manifest.bounds || disk.id != manifest.id)
+                throw std::runtime_error("Asset changed on disk. Revert to load it before editing again.");
+
+            assets::saveAssetColliders(manifestPath, colliders());
+            manifest.colliders = colliders();
+            colliderHistory.markSaved();
+            colliderStatus = "Saved colliders. Rebuild to stage the manifest.";
+            return selection;
+        }
+        case ToolCommandType::RevertAssetColliders:
+            manifest        = assets::loadAssetManifestOrThrow(manifestPath);
+            colliderHistory = {};
+            colliderStatus  = "Reloaded colliders from disk";
+            return 0;
+        default:
+            throw std::invalid_argument("Unknown asset collider command");
+        }
+    }
+
     void AssetBrowserSession::refresh(const std::vector<std::filesystem::path>& roots)
     {
         namespace fs = std::filesystem;
@@ -44,6 +117,7 @@ namespace gts::tools
                 previous.emplace(entry.manifestPath, std::move(entry));
             entries.clear();
             entries.reserve(manifestPaths.size());
+            const auto projectAssets = fs::weakly_canonical(GtsPaths::getProjectRoot() / "resources/assets");
             for (auto& [path, resourcePath] : manifestPaths)
             {
                 auto& entry        = entries.emplace_back();
@@ -52,12 +126,16 @@ namespace gts::tools
                     entry = std::move(existing->second);
                 else
                     entry.manifestPath = std::move(manifestPath);
+                entry.editable     = !fs::path(resourcePath).is_absolute() && path == projectAssets / resourcePath;
                 entry.resourcePath = std::move(resourcePath);
             }
         }
 
         for (auto& entry : entries)
         {
+            // A dirty entry keeps its saved baseline until Save or Revert resolves external changes.
+            if (entry.colliderHistory.dirty())
+                continue;
             const fs::path  path(entry.manifestPath);
             std::error_code error;
             const auto      modified = fs::last_write_time(path, error);
@@ -69,8 +147,14 @@ namespace gts::tools
             entry.modified = modified;
             entry.size     = size;
             entry.error.clear();
-            entry.manifest    = {};
-            entry.valid       = assets::loadAssetManifest(entry.manifestPath, entry.manifest, &entry.error);
+            assets::AssetManifest loaded;
+            entry.valid = assets::loadAssetManifest(entry.manifestPath, loaded, &entry.error);
+            if (!entry.valid || entry.manifest != loaded)
+            {
+                entry.colliderHistory = {};
+                entry.colliderStatus.clear();
+            }
+            entry.manifest    = std::move(loaded);
             entry.displayName = entry.valid ? entry.manifest.displayName : "";
             if (entry.displayName.empty())
                 entry.displayName = path.parent_path().filename().string();
@@ -90,16 +174,26 @@ namespace gts::tools
         return entries;
     }
 
-    const AssetBrowserEntry* AssetBrowserSession::selected() const
+    std::size_t AssetBrowserSession::displayedIndex() const
     {
-        if (entries.empty())
-            return nullptr;
-        if (entries[selectedEntry].matches)
-            return &entries[selectedEntry];
+        if (!entries.empty() && entries[selectedEntry].matches)
+            return selectedEntry;
 
         // Preview the first match without replacing the user's explicit selection.
         const auto first = std::ranges::find(entries, true, &AssetBrowserEntry::matches);
-        return first == entries.end() ? nullptr : &*first;
+        return static_cast<std::size_t>(first - entries.begin());
+    }
+
+    const AssetBrowserEntry* AssetBrowserSession::selected() const
+    {
+        const auto index = displayedIndex();
+        return index == entries.size() ? nullptr : &entries[index];
+    }
+
+    AssetBrowserEntry* AssetBrowserSession::selected()
+    {
+        const auto index = displayedIndex();
+        return index == entries.size() ? nullptr : &entries[index];
     }
 
     const std::string& AssetBrowserSession::filter() const

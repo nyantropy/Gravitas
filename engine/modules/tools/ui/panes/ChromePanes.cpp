@@ -156,13 +156,15 @@ namespace gts::tools
             view.activeSceneName.empty() ? "none" : toolui::compact(view.activeSceneName, 48);
         const bool particleWorkspace = view.activeWorkspace == ToolWorkspace::Particles;
         const bool assets            = view.activeWorkspace == ToolWorkspace::Assets;
+        const bool colliderEditing   = assets && view.debugGuidesAvailable && view.colliderGuidesVisible;
         sceneCaption.setText(context, particleWorkspace ? "Effect" : assets ? "Asset" : "Scene");
         sceneLabel.setText(context, particleWorkspace ? view.particleTitle : assets ? view.assetTitle : activeScene);
         auto groupLayout        = context.document.findNode(sceneGroup.root())->layout;
-        groupLayout.anchorMax.x = particleWorkspace ? 0.40f : assets ? 0.38f : 0.26f;
+        groupLayout.anchorMax.x = particleWorkspace ? 0.40f : colliderEditing ? 0.30f : assets ? 0.38f : 0.26f;
         context.ui.setLayout(context.surface, sceneGroup.root(), groupLayout);
-        workspaceInfo.setVisible(
-            context, visible && ((assets && !view.assets.empty()) || (particleWorkspace && view.particleLoaded)));
+        workspaceInfo.setVisible(context,
+                                 visible && ((assets && !colliderEditing && !view.assets.empty()) ||
+                                             (particleWorkspace && view.particleLoaded)));
         if (assets)
         {
             context.ui.setLayout(context.surface, workspaceInfo.root(), toolui::rect(0.39f, 0, 0.31f, 1));
@@ -179,14 +181,28 @@ namespace gts::tools
         sceneGroup.setVisible(context, visible);
         // Previously: Assets uses only the right half of the shared four-button group.
         // Asset playback now lives with the timeline in the inspector.
-        const bool showActions = visible && particleWorkspace;
+        const bool showActions   = visible && (particleWorkspace || colliderEditing);
+        auto       actionLayout  = context.document.findNode(actionGroup.root())->layout;
+        actionLayout.anchorMin.x = colliderEditing ? 0.30f : 0.40f;
+        actionLayout.anchorMax.x = colliderEditing ? 0.70f : 0.80f;
+        context.ui.setLayout(context.surface, actionGroup.root(), actionLayout);
         actionGroup.setVisible(context, showActions);
         sceneCaption.setVisible(context, visible);
         sceneLabel.setVisible(context, visible);
-        actions.sync(context, 0, showActions, "Save", view.particleLoaded, false);
-        actions.sync(context, 1, showActions, "Reload", view.particleLoaded, false);
-        actions.sync(context, 2, showActions, view.particlePlaying ? "Pause" : "Play", view.particleLoaded, false);
-        actions.sync(context, 3, showActions, "Restart", view.particleLoaded, false);
+        if (colliderEditing)
+        {
+            actions.sync(context, 0, showActions, "Save", view.documentDirty, false);
+            actions.sync(context, 1, showActions, "Revert", view.documentDirty, false);
+            actions.sync(context, 2, showActions, "Undo", view.canUndo, false);
+            actions.sync(context, 3, showActions, "Redo", view.canRedo, false);
+        }
+        else
+        {
+            actions.sync(context, 0, showActions, "Save", view.particleLoaded, false);
+            actions.sync(context, 1, showActions, "Reload", view.particleLoaded, false);
+            actions.sync(context, 2, showActions, view.particlePlaying ? "Pause" : "Play", view.particleLoaded, false);
+            actions.sync(context, 3, showActions, "Restart", view.particleLoaded, false);
+        }
         syncToolButton(context, place, visible && assets, "Add to World", view.canPlace, false);
         const bool           world = visible && view.activeWorkspace == ToolWorkspace::World;
         constexpr std::array modes{"Move", "Rotate", "Scale"};
@@ -212,7 +228,7 @@ namespace gts::tools
     void ToolToolbarPane::onEvent(gts::ui::UiWidgetContext& context,
                                   UiEvent&                  event,
                                   ToolCommandQueue&         commands,
-                                  const ToolShellView&)
+                                  const ToolShellView&      view)
     {
         place.onEvent(context, event);
         if (place.consumePressed())
@@ -242,14 +258,15 @@ namespace gts::tools
 
         actions.onEvent(context, event);
 
+        const bool assets = view.activeWorkspace == ToolWorkspace::Assets;
         if (actions.consumePressed(0))
-            commands.push({ToolCommandType::SaveParticleEffect});
+            commands.push(assets ? ToolCommandType::SaveAssetColliders : ToolCommandType::SaveParticleEffect);
         if (actions.consumePressed(1))
-            commands.push({ToolCommandType::ReloadParticleEffect});
+            commands.push(assets ? ToolCommandType::RevertAssetColliders : ToolCommandType::ReloadParticleEffect);
         if (actions.consumePressed(2))
-            commands.push(ToolCommandType::ToggleParticlePlayback);
+            commands.push(assets ? ToolCommandType::Undo : ToolCommandType::ToggleParticlePlayback);
         if (actions.consumePressed(3))
-            commands.push(ToolCommandType::RestartParticlePreview);
+            commands.push(assets ? ToolCommandType::Redo : ToolCommandType::RestartParticlePreview);
     }
 
     void ToolToolbarPane::destroy(gts::ui::UiWidgetContext& context)

@@ -48,6 +48,7 @@ namespace gts::tools
         next.activeWorkspace      = activeWorkspace;
         next.initialEffectPending = initialEffectPending;
         next.particleSession      = std::move(particleSession);
+        next.assetSession         = std::move(assetSession);
         *this                     = std::move(next);
     }
 

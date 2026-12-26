@@ -156,15 +156,8 @@ namespace gts::tools
     {
         pendingDiscard.clear();
         // Live scene edits share the undo stack but do not change the prefab's save point.
-        edit.previousRevision = revision;
-        if (edit.liveTarget == INVALID_ENTITY)
-            revision = nextRevision++;
-        edit.revision = revision;
-        history.resize(cursor);
-        if (history.size() == 128)
-            history.erase(history.begin());
-        history.push_back(std::move(edit));
-        cursor         = history.size();
+        const bool changesDocument = edit.liveTarget == INVALID_ENTITY;
+        history.record(std::move(edit), changesDocument);
         refreshSeconds = 0;
     }
 
@@ -428,7 +421,7 @@ namespace gts::tools
 
     bool WorldEditorSession::confirmDiscard(const std::string& action, std::string& status)
     {
-        if (revision == savedRevision || pendingDiscard == action)
+        if (!history.dirty() || pendingDiscard == action)
         {
             pendingDiscard.clear();
             return true;
@@ -493,22 +486,18 @@ namespace gts::tools
             case ToolCommandType::Undo:
             case ToolCommandType::Redo:
             {
-                const bool redo = command.type == ToolCommandType::Redo;
-                if (redo ? cursor == history.size() : cursor == 0)
+                const bool  redo = command.type == ToolCommandType::Redo;
+                const auto* edit = history.pending(redo);
+                if (!edit)
                     break;
-                const auto  index = redo ? cursor : cursor - 1;
-                const auto& edit  = history[index];
-                if (edit.liveTarget != INVALID_ENTITY && !world.hasComponent<TransformComponent>(edit.liveTarget))
+                if (edit->liveTarget != INVALID_ENTITY && !world.hasComponent<TransformComponent>(edit->liveTarget))
                 {
-                    history.erase(history.begin() + index);
-                    if (!redo)
-                        --cursor;
+                    history.discard(redo);
                     state.status = "Skipped an object that no longer exists";
                     break;
                 }
-                apply(ctx, edit, redo, state);
-                revision     = redo ? edit.revision : edit.previousRevision;
-                cursor       = redo ? cursor + 1 : cursor - 1;
+                apply(ctx, *edit, redo, state);
+                history.advance(redo);
                 state.status = std::string(redo ? "Redo  |  " : "Undo  |  ") + state.status;
                 break;
             }
@@ -671,7 +660,7 @@ namespace gts::tools
 
                     // A scene placement outlives this editing session. Restore discarded edits
                     // before leaving it, keeping the open group intact if either file fails.
-                    if (sceneAnchor != INVALID_ENTITY && sceneAnchor != nextAnchor && revision != savedRevision)
+                    if (sceneAnchor != INVALID_ENTITY && sceneAnchor != nextAnchor && history.dirty())
                     {
                         try
                         {
@@ -708,13 +697,12 @@ namespace gts::tools
                     attachmentName.clear();
                     root     = replacement;
                     document = std::move(loaded);
-                    history.clear();
-                    cursor         = 0;
+                    history        = {};
                     page           = 0;
                     refreshSeconds = 0;
                     search.clear();
                 }
-                savedRevision = revision;
+                history.markSaved();
                 pendingDiscard.clear();
                 openedName = fileName;
                 break;
@@ -741,15 +729,15 @@ namespace gts::tools
             view.gizmos       = gizmo.enabled;
             view.snap         = gizmo.snapEnabled;
         }
-        view.canUndo         = cursor != 0;
-        view.canRedo         = cursor != history.size();
+        view.canUndo         = history.pending(false) != nullptr;
+        view.canRedo         = history.pending(true) != nullptr;
         const auto* selected = findNode(world, state.selectedEntity);
         view.canRemove       = selected != nullptr;
         details              = details && view.canRemove;
         view.details         = details;
         view.hierarchy       = hierarchy;
         view.editingScene    = editingScene;
-        view.documentDirty   = revision != savedRevision;
+        view.documentDirty   = history.dirty();
         if (!hierarchy)
             return;
 

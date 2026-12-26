@@ -1,0 +1,24 @@
+#pragma once
+
+#include <cstdint>
+#include <span>
+#include <vector>
+
+#include "AssetManifest.h"
+#include "ColliderShape.h"
+#include "ToolCommand.h"
+#include "ToolPropertyTypes.h"
+
+namespace gts::tools
+{
+    class ColliderInspector
+    {
+        public:
+        static ToolPropertySection
+        describe(std::span<const physics::ColliderShape> shapes, uint32_t selection, ToolCommand select, bool editable);
+        static uint32_t edit(std::vector<physics::ColliderShape>& shapes,
+                             uint32_t                             selection,
+                             const ToolCommand&                   command,
+                             const assets::AssetManifestBounds&   bounds);
+    };
+} // namespace gts::tools

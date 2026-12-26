@@ -2,13 +2,13 @@
 #include "ToolExecutionInputs.h"
 #include "AssetManifest.h"
 #include "ColliderGuides.h"
+#include "ColliderShape.h"
 #include "ECSWorld.h"
 #include "GtsModelClipReference.h"
 #include "RenderPipeline.h"
 #include "EngineToolViewportCameraControl.h"
 #include <cstddef>
 #include <cstdint>
-#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -62,11 +62,11 @@ namespace gts::tools
         void                 stepSample(bool reverse);
         void                 seek(double timeSeconds);
 
-        // No highlight value hides guides. Zero draws every shape in its role color.
-        EditorPreviewRenderData buildFrame(float                                  dt,
-                                           const RenderViewportRect&              viewport,
-                                           std::optional<uint32_t>                colliderHighlight,
-                                           const EngineToolInputCaptureComponent& inputCapture);
+        EditorPreviewRenderData buildFrame(float                                   dt,
+                                           const RenderViewportRect&               viewport,
+                                           std::span<const physics::ColliderShape> colliders,
+                                           uint32_t                                colliderHighlight,
+                                           const EngineToolInputCaptureComponent&  inputCapture);
 
         private:
         struct FramedBounds;

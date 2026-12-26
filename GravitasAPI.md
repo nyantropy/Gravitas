@@ -1507,6 +1507,15 @@ takes a radius and a tip-to-tip height along local Y. The height must be at leas
 the diameter. Equality produces a sphere. Call `validate()` without a scene to
 check for finite values, positive dimensions and valid capsule proportions.
 
+`shape.fitToBounds(minimum, maximum)` takes an axis-aligned box in model
+space before placement scale. It centers the current shape, resets its
+rotation and preserves its type and role. A box takes the full dimensions.
+A sphere uses the longest side as its diameter. A Y capsule uses the larger
+of X and Z as its diameter and the larger of that diameter and Y as its
+height. These fits match axis extents and can leave corners outside a round
+shape. Invalid bounds or an invalid result throw `std::invalid_argument`
+and leave the shape unchanged.
+
 Each fixed tick clears the previous contacts and resolves the shapes against
 their entity's `WorldTransformComponent`, including inherited scale and rotation.
 Boxes allow independent scales along their axes. Spheres and capsules require
@@ -2779,7 +2788,7 @@ Click a row or press **Enter** to select it. An application preset's
 `assetManifest` selects the matching entry after discovery, including
 entries outside the initial viewport. Assets checks for `asset.json` files
 on entry and about once a second while active. It rereads a manifest when
-its modification time or size changes.
+its modification time or size changes, unless that asset has unsaved edits.
 
 **Search assets** filters by display name, manifest ID or path relative
 to `resources/assets`, ignoring ASCII case. If the selection is hidden,
@@ -2790,12 +2799,31 @@ tab changes. **Enter** finishes editing and **Esc** undoes the current edit.
 Drag the model to orbit and scroll over the preview to zoom. The
 inspector groups the manifest, files and render settings under collapsible
 headings. File paths are relative to `resources/assets`. The status bar
-shows the selected manifest's location on disk. The browser uses
+shows the selected manifest's location or the latest edit status. The browser uses
 `VisualAsset` and the same model extraction and culling as a runtime scene.
 A valid manifest can reference a missing mesh or model. The preview shows the load
 error. After fixing the asset, select the row again to retry.
 
-For assets with playable clips, expand **Animation** at the top of the
+Enable **Colliders** in Assets to edit [default shapes](#authored-colliders)
+in a project manifest. Staged copies are read-only. Use **Add** for a box,
+sphere or capsule. Select a numbered **Shape** to edit its type, role,
+dimensions, local offset and rotation. Distances use model units and
+rotation fields use degrees. Changing **Type** starts with the new shape's
+default dimensions. **Edit** offers **Fit to bounds**, **Duplicate** and
+**Remove**. Fitting uses the manifest's local bounds. Physics checks the
+proposed shape at the asset's scale before it enters the preview or history.
+
+An asterisk marks each unsaved asset. Switching rows or tabs retains drafts.
+**Undo** and **Redo** apply to the displayed asset, with up to 128 edits
+per asset. **Save** writes just the collider defaults through the manifest
+writer and retains undo history. A conflicting change on disk blocks saving.
+**Revert** reloads the manifest from disk and clears that asset's history.
+Collider edits, saves and reverts preserve the orbit, zoom and playback
+when the visual inputs stay the same. Save or revert before using **Add to
+World**. Existing placements keep their instantiated shapes until rebuilt.
+Rebuild the application to stage saved edits for the next launch.
+
+For assets with playable clips, expand **Animation** in the
 inspector. The first clip starts paused at zero. Choosing another **Clip**
 resets the preview to its first pose and preserves orbit and zoom. The
 preview has its own instance, independent of actors in the scene. Switching

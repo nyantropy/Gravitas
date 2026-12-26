@@ -10,11 +10,11 @@
 #include <memory>
 #include <span>
 #include <string>
-#include <variant>
 #include <utility>
 #include <vector>
 #include "AssetBrowserSession.h"
 #include "ColliderComponent.h"
+#include "ColliderInspector.h"
 #include "ColliderShape.h"
 #include "DebugDrawSettingsComponent.h"
 #include "ECSControllerSystem.h"
@@ -33,7 +33,7 @@
 #include "ParticleModuleAuthoring.h"
 #include "RegisteredSceneInfo.h"
 #include "ToolLaunchPreset.h"
-#include "ToolPropertyTypes.h"
+#include "ToolCommand.h"
 #include "ToolStringUtils.h"
 #include "UiSystem.h"
 
@@ -108,7 +108,7 @@ namespace gts::tools
 
         std::span<const physics::ColliderShape> shapes;
         if (asset)
-            shapes = asset->manifest.colliders;
+            shapes = asset->colliders();
         else if (ctx.world.hasComponent<ColliderComponent>(state.selectedEntity))
             shapes = ctx.world.getComponent<ColliderComponent>(state.selectedEntity).shapes;
 
@@ -118,40 +118,13 @@ namespace gts::tools
         if (highlight.shape != 0 && (!sameOwner || highlight.shape > shapes.size()))
             highlight = {};
 
-        ToolPropertySection section;
-        section.title       = "Colliders";
-        section.collapseKey = "colliders";
-        section.labelWidth  = asset ? 0.21f : 0.30f;
-        if (shapes.empty())
-            section.properties.push_back(readOnlyProperty("collider.shapes", "Shapes", "None"));
+        ToolCommand select(ToolCommandType::HighlightCollider, activeWorkspace);
+        if (asset)
+            select.value = asset->manifestPath;
         else
-        {
-            auto& selector             = section.properties.emplace_back();
-            selector.id                = "collider.shape";
-            selector.displayName       = "Shape";
-            selector.kind              = ToolPropertyKind::Enum;
-            selector.uintValue         = highlight.shape;
-            selector.command.type      = ToolCommandType::HighlightCollider;
-            selector.command.workspace = activeWorkspace;
-            if (asset)
-                selector.command.value = asset->manifestPath;
-            else
-                selector.command.index = state.selectedEntity.id;
-
-            selector.enumValues.push_back({0, "All shapes"});
-            for (const auto& shape : shapes)
-            {
-                const auto  number = static_cast<uint32_t>(selector.enumValues.size());
-                const char* type   = "Capsule";
-                if (std::holds_alternative<physics::Box>(shape.geometry))
-                    type = "Box";
-                else if (std::holds_alternative<physics::Sphere>(shape.geometry))
-                    type = "Sphere";
-                const auto role = shape.role == physics::ColliderRole::Trigger ? "Trigger" : "Solid";
-                selector.enumValues.push_back({number, std::to_string(number) + "  " + type + " / " + role});
-            }
-        }
-        view.propertySections.insert(view.propertySections.begin(), std::move(section));
+            select.index = state.selectedEntity.id;
+        view.propertySections.insert(view.propertySections.begin(),
+            ColliderInspector::describe(shapes, highlight.shape, std::move(select), asset && asset->editable));
         return view;
     }
 
@@ -170,6 +143,8 @@ namespace gts::tools
             row.selected = &entry == asset;
             row.warning  = !entry.valid;
             row.primary  = entry.displayName;
+            if (entry.colliderHistory.dirty())
+                row.primary += " *";
             if (!entry.valid)
                 row.secondary = "Invalid";
         }
@@ -181,8 +156,20 @@ namespace gts::tools
             view.previewMessage = asset->error;
         else
             view.previewMessage = previewCoordinator.assetError(asset->manifestPath);
-        view.canPlace = asset && asset->valid && view.previewMessage.empty();
         view.status = asset ? asset->manifestPath : "";
+        if (!asset || !asset->valid)
+            return;
+
+        view.documentDirty = asset->colliderHistory.dirty();
+        view.canUndo       = asset->colliderHistory.pending(false) != nullptr;
+        view.canRedo       = asset->colliderHistory.pending(true) != nullptr;
+        view.canPlace      = !view.documentDirty && view.previewMessage.empty();
+        if (view.documentDirty)
+            view.assetTitle += " *";
+        if (!asset->colliderStatus.empty())
+            view.status = asset->colliderStatus;
+        else if (view.colliderGuidesVisible && !asset->editable)
+            view.status = "Read-only preview. Edit the project asset manifest.";
     }
 
     void EngineToolShellSystem::fillParticleRows(ToolShellView& view) const

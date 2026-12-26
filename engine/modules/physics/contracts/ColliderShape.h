@@ -41,6 +41,7 @@ namespace gts::physics
         glm::vec3                          position{0.0f};
         glm::vec3                          rotation{0.0f};
 
+        void fitToBounds(const glm::vec3& minimum, const glm::vec3& maximum);
         void validate() const;
         void validatePlacement(const glm::mat4& world) const;
 

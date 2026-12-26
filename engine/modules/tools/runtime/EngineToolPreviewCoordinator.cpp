@@ -2,6 +2,7 @@
 #include "AssetBrowserSession.h"
 #include "AssetPreviewWorld.h"
 #include "DebugDrawSettingsComponent.h"
+#include "ColliderShape.h"
 #include "ParticleEditorSession.h"
 #include "ParticlePreviewWorld.h"
 #include "ECSWorld.h"
@@ -11,7 +12,7 @@
 #include "TimeContext.h"
 #include "ToolCommand.h"
 #include <cstdint>
-#include <optional>
+#include <span>
 #include <stdexcept>
 #include <utility>
 
@@ -186,14 +187,13 @@ namespace gts::tools
             try
             {
                 assetPreviewWorld->syncAsset(ctx, asset->manifestPath, asset->manifest);
-                const auto&             settings = debugdraw::ensureSettings(ctx.world);
-                std::optional<uint32_t> colliderHighlight;
+                const auto&                             settings  = debugdraw::ensureSettings(ctx.world);
+                const auto&                             highlight = settings.colliderHighlight;
+                std::span<const physics::ColliderShape> shapes;
                 if (settings.enabled && settings.showColliders)
-                {
-                    const auto& highlight = settings.colliderHighlight;
-                    colliderHighlight     = highlight.manifest == asset->manifestPath ? highlight.shape : 0;
-                }
-                data = assetPreviewWorld->buildFrame(deltaSeconds, viewport, colliderHighlight, inputCapture);
+                    shapes = asset->colliders();
+                const auto selected = highlight.manifest == asset->manifestPath ? highlight.shape : 0;
+                data = assetPreviewWorld->buildFrame(deltaSeconds, viewport, shapes, selected, inputCapture);
             }
             catch (const std::runtime_error& error)
             {

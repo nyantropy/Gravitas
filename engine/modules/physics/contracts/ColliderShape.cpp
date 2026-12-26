@@ -1,6 +1,8 @@
 #include "ColliderShape.h"
 
+#include <algorithm>
 #include <cmath>
+#include <numeric>
 #include <stdexcept>
 #include <variant>
 
@@ -8,6 +10,30 @@
 
 namespace gts::physics
 {
+    void ColliderShape::fitToBounds(const glm::vec3& minimum, const glm::vec3& maximum)
+    {
+        const auto size = maximum - minimum;
+        if (glm::any(glm::isnan(size)) || glm::any(glm::isinf(size)) || glm::any(glm::lessThan(size, glm::vec3(0))))
+            throw std::invalid_argument("Fitting requires finite, ordered bounds");
+
+        ColliderShape fitted;
+        fitted.role = role;
+        for (int axis = 0; axis < 3; ++axis)
+            fitted.position[axis] = std::midpoint(minimum[axis], maximum[axis]);
+
+        if (std::holds_alternative<Box>(geometry))
+            fitted.geometry = Box{size};
+        else if (std::holds_alternative<Sphere>(geometry))
+            fitted.geometry = Sphere{0.5f * std::max({size.x, size.y, size.z})};
+        else
+        {
+            const float diameter = std::max(size.x, size.z);
+            fitted.geometry      = Capsule{0.5f * diameter, std::max(size.y, diameter)};
+        }
+        fitted.validate();
+        *this = fitted;
+    }
+
     void ColliderShape::validate() const
     {
         const auto finite = [](const glm::vec3& value)

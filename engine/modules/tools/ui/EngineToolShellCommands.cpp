@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <exception>
 #include <filesystem>
 #include <limits>
 #include <memory>
@@ -50,7 +51,8 @@ namespace gts::tools
         if (!shell)
             return false;
 
-        const auto previous = activeWorkspace;
+        const auto  previous       = activeWorkspace;
+        auto* const inspectedAsset = previous == ToolWorkspace::Assets ? assetSession.selected() : nullptr;
         for (const ToolCommand& command : shell->consumeCommands())
         {
             switch (command.type)
@@ -63,7 +65,7 @@ namespace gts::tools
                 break;
 
             case ToolCommandType::PlaceAsset:
-                if (const auto* asset = assetSession.selected(); asset && asset->valid)
+                if (const auto* asset = assetSession.selected(); asset && asset->valid && !asset->colliderHistory.dirty())
                 {
                     scene::Node node;
                     node.name        = asset->displayName;
@@ -94,8 +96,6 @@ namespace gts::tools
             case ToolCommandType::HierarchyPage:
             case ToolCommandType::SetGizmoMode:
             case ToolCommandType::ToggleSnap:
-            case ToolCommandType::Undo:
-            case ToolCommandType::Redo:
             case ToolCommandType::NewDocument:
             case ToolCommandType::NameDocument:
             case ToolCommandType::RemoveNode:
@@ -103,6 +103,34 @@ namespace gts::tools
             case ToolCommandType::LoadDocument:
                 worldEditor.execute(ctx, command, state);
                 break;
+
+            case ToolCommandType::Undo:
+            case ToolCommandType::Redo:
+                if (previous == ToolWorkspace::World)
+                {
+                    worldEditor.execute(ctx, command, state);
+                    break;
+                }
+                [[fallthrough]];
+            case ToolCommandType::EditCollider:
+            case ToolCommandType::SaveAssetColliders:
+            case ToolCommandType::RevertAssetColliders:
+            {
+                if (!inspectedAsset || inspectedAsset != assetSession.selected())
+                    break;
+                auto& asset     = *inspectedAsset;
+                auto& highlight = debugdraw::ensureSettings(ctx.world).colliderHighlight;
+                try
+                {
+                    const auto selection = asset.applyColliderCommand(command, highlight.shape);
+                    highlight            = {selection, INVALID_ENTITY, asset.manifestPath};
+                }
+                catch (const std::exception& error)
+                {
+                    asset.colliderStatus = error.what();
+                }
+                break;
+            }
 
             case ToolCommandType::ToggleCameraGuides:
             {

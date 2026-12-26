@@ -7,6 +7,7 @@
 
 #include "AssetManifest.h"
 #include "DirectoryListing.h"
+#include "EditHistory.h"
 #include "Entity.h"
 #include "SceneComposition.h"
 #include "TransformComponent.h"
@@ -65,9 +66,7 @@ namespace gts::tools
             NodePath                                                             path;
             Entity                                                               liveTarget = INVALID_ENTITY;
             std::variant<TransformEdit, SourceEdit, SubtreeEdit, RelocationEdit> change;
-            std::size_t                                                          siblingIndex     = 0;
-            std::size_t                                                          previousRevision = 0;
-            std::size_t                                                          revision         = 0;
+            std::size_t                                                          siblingIndex = 0;
         };
 
         scene::Node* findNode(const ECSWorld& world, Entity entity, NodePath* path = nullptr);
@@ -88,11 +87,7 @@ namespace gts::tools
         std::string                            fileName;
         std::string                            openedName;
         std::string                            pendingDiscard;
-        std::size_t                            revision      = 0;
-        std::size_t                            savedRevision = 0;
-        std::size_t                            nextRevision  = 1;
-        std::vector<Edit>                      history;
-        std::size_t                            cursor = 0;
+        EditHistory<Edit>                      history;
 
         bool                hierarchy = false;
         std::string         search;
