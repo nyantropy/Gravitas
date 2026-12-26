@@ -1,5 +1,7 @@
 #pragma once
 
+#include <vector>
+
 #include "GlmConfig.h"
 
 namespace gts::physics
@@ -24,4 +26,6 @@ struct KinematicWalkerComponent
 
     float maxStepHeight = 0.25f;               // Metres.
     float maxSlope      = glm::radians(45.0f); // Radians above horizontal.
+
+    std::vector<glm::dvec3> path; // Resolved world-space root positions in traversal order.
 };

@@ -11,6 +11,7 @@ add_library(gravitas_physics STATIC
     internal/WalkerTerrain.cpp
     queries/ColliderContact.cpp
     queries/PhysicsRaycast.cpp
+    queries/TriggerCrossing.cpp
     scene/PhysicsSceneFeature.cpp
 )
 target_compile_features(gravitas_physics PUBLIC cxx_std_20)

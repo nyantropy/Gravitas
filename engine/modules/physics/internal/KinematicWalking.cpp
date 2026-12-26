@@ -86,10 +86,18 @@ namespace gts::physics
         const double     fallSpeed = motion.fallSpeed + gravity * dt;
         motion.fallSpeed           = 0.0f;
         motion.support             = WalkerSupport::Unsupported;
+        motion.path.clear();
         glm::dvec3 position(origin);
         if (!recover(terrain, position, radius))
             return std::nullopt;
 
+        motion.path.emplace_back(origin);
+        const auto recordPosition = [&]()
+        {
+            if (position != motion.path.back())
+                motion.path.push_back(position);
+        };
+        recordPosition();
         const auto   start        = position;
         auto         support      = terrain.ground(position);
         const auto   desired      = motion.desiredVelocity;
@@ -116,6 +124,7 @@ namespace gts::physics
             }
 
             position += hit->fraction * remaining;
+            recordPosition();
             remaining *= 1.0 - hit->fraction;
             const auto& normal = hit->normal;
             // A rounded edge may have a shallow contact normal even when the
@@ -132,7 +141,7 @@ namespace gts::physics
                 if (grounded && !tooHigh && normal.y >= 0.0)
                 {
                     const glm::dvec3 forward(remaining.x, 0.0, remaining.z);
-                    if (const auto stepped = terrain.step(position, forward, support.height, *hit))
+                    if (const auto stepped = terrain.step(position, forward, support.height, *hit, motion.path))
                     {
                         position = *stepped;
                         break;
@@ -170,6 +179,7 @@ namespace gts::physics
                 break;
         }
 
+        recordPosition();
         if (support.kind == WalkerSupport::Walkable)
         {
             // A rounded lip or convex crest can end before the tangent does.
@@ -180,7 +190,11 @@ namespace gts::physics
                 position.y -= below.drop;
         }
         if (!recover(terrain, position, radius))
+        {
+            motion.path.clear();
             return std::nullopt;
+        }
+        recordPosition();
         motion.support = terrain.ground(position).kind;
         if (motion.support != WalkerSupport::Walkable && speedY < 0.0)
             motion.fallSpeed = static_cast<float>(fallSpeed);

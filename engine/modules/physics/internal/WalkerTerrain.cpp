@@ -63,10 +63,11 @@ namespace gts::physics
         return tread && tread->penetrationDepth == 0.0 && tread->normal.y >= minGroundY;
     }
 
-    std::optional<glm::dvec3> WalkerTerrain::step(const glm::dvec3&      position,
-                                                  const glm::dvec3&      forward,
-                                                  double                 supportHeight,
-                                                  const CapsuleSweepHit& obstacle)
+    std::optional<glm::dvec3> WalkerTerrain::step(const glm::dvec3&        position,
+                                                  const glm::dvec3&        forward,
+                                                  double                   supportHeight,
+                                                  const CapsuleSweepHit&   obstacle,
+                                                  std::vector<glm::dvec3>& path)
     {
         // A cap contacting the top edge gives the exact lift needed under
         // an overhang. A vertical face alone only gives a lower bound.
@@ -92,6 +93,9 @@ namespace gts::physics
             landing.drop >= lift)
             return std::nullopt;
 
+        // Only accepted steps contribute to the path. Clearance probes never do.
+        path.emplace_back(position.x, raised.y, position.z);
+        path.push_back(raised);
         raised.y -= landing.drop;
         return raised;
     }

@@ -91,6 +91,7 @@ GPU state, resource caches or engine command consumers.
 | Point contact with a horizontal plane | `gravitas_physics_contracts` | `GroundPlane.h` |
 | Contact observations and scene capsule sweeps | `gravitas_physics_contracts` | `IGtsPhysicsModule.h`, `CollisionEvent.h`, `CapsuleSweepHit.h`, `ScenePhysics.h` |
 | Kinematic walking | `gravitas_physics_contracts` for component values, `gravitas_physics` for simulation | `KinematicWalkerComponent.h` |
+| [Directed trigger crossings](#directed-trigger-crossings) | `gravitas_physics` | `TriggerCrossing.h` |
 | Closest points and penetration between two shapes | `gravitas_physics` | `ColliderContact.h` |
 | Static triangle surfaces and ray queries | `gravitas_physics_contracts` for geometry, `gravitas_physics` for queries | `TriangleMesh.h`, `PhysicsRaycast.h` |
 | Collision feature installation | `gravitas_physics` | `PhysicsSceneFeature.h` |
@@ -1660,6 +1661,33 @@ Multiple walkers, invalid body or transform setup, invalid terrain settings,
 negative fall speed, non-finite input and
 nonpositive or non-finite timesteps throw `std::invalid_argument`. A result
 outside the transform or velocity range throws `std::overflow_error`.
+
+### Directed trigger crossings
+
+After Physics, `KinematicWalkerComponent::path` contains the root's
+world-space positions for that tick, in travel order. It includes the
+start, bends at impacts, accepted steps and the final resolved pose.
+Clearance probes contribute no points. A stationary walker has one
+position and a stuck walker has an empty path. Read it before the next
+tick or removal of the component.
+
+Use [`queryTriggerCrossing`](engine/modules/physics/queries/TriggerCrossing.h)
+to test this path or a planned segment against a box trigger.
+
+```cpp
+const auto crossing = gts::physics::queryTriggerCrossing(trigger, triggerWorld, walker.path);
+```
+
+Pass the trigger's `ColliderShape`, its entity world matrix and a span of
+world-space `glm::dvec3` points. Physics tests each segment against the
+finite XY rectangle through the box centre. The first crossing returns
+`gts::physics::TriggerCrossing::PositiveZ` or `NegativeZ` in the box's local
+axes. The plane belongs to the positive side, so consecutive segments
+sharing an endpoint on it count a through crossing once. A miss or fewer
+than two points returns `None`. This point-path query ignores box thickness
+and walker radius. It works even when both ends are outside the volume.
+Invalid placements, non-box or non-trigger shapes and nonfinite points
+encountered during the query throw `std::invalid_argument`.
 
 ### Static triangle surfaces
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <optional>
+#include <vector>
 
 #include "CapsuleSweepHit.h"
 #include "Entity.h"
@@ -31,10 +32,11 @@ namespace gts::physics
 
         std::optional<CapsuleSweepHit> sweep(const glm::dvec3& position, const glm::dvec3& displacement);
         GroundContact                  ground(const glm::dvec3& position, double reach = 0.0);
-        std::optional<glm::dvec3>      step(const glm::dvec3&      position,
-                                            const glm::dvec3&      forward,
-                                            double                 supportHeight,
-                                            const CapsuleSweepHit& obstacle);
+        std::optional<glm::dvec3>      step(const glm::dvec3&        position,
+                                            const glm::dvec3&        forward,
+                                            double                   supportHeight,
+                                            const CapsuleSweepHit&   obstacle,
+                                            std::vector<glm::dvec3>& path);
 
         bool         withinStep(double from, double to) const;
         bool         hasTread(const glm::dvec3& point);
