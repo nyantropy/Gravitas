@@ -1,5 +1,6 @@
 # Public physics access and collision values, without physics or transform implementation.
 add_library(gravitas_physics_contracts STATIC
+    ColliderShape.cpp
     IGtsPhysicsModule.cpp
     PhysicsControllerContext.cpp
     ScenePhysics.cpp

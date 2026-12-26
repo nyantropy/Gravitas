@@ -87,9 +87,9 @@ GPU state, resource caches or engine command consumers.
 | Transform/hierarchy | `gravitas_transform` | `TransformComponent.h`, `TransformDirtyHelpers.h`, `TransformHierarchyHelpers.h`, `WorldTransformComponent.h`, `TransformSceneFeature.h` |
 | Transform animation authoring/installation | `gravitas_transform_animation` | `TransformAnimationComponent.h`, `TransformAnimationMode.h`, `AnimationSceneFeature.h` |
 | CPU model pose/playback and skin palettes | `gravitas_model_animation`, `gravitas_skin_palette` | `GtsAnimationPoseEvaluation.h`, `GtsAnimationPoseValidation.h`, `GtsAnimationPlayback.h`, `GtsSkinPaletteEvaluation.h` |
-| Collision observations | `gravitas_physics_contracts` | `IGtsPhysicsModule.h`, `CollisionEvent.h`, `ScenePhysics.h` |
-| Collision feature installation | `gravitas_physics` | `PhysicsSceneFeature.h`, `PhysicsBodyComponent.h`, `SphereColliderComponent.h` |
-| Physics debug profiling | `gravitas_physics` | `PhysicsDiagnostics.h` |
+| Collider definitions and contact observations | `gravitas_physics_contracts` | `ColliderShape.h`, `IGtsPhysicsModule.h`, `CollisionEvent.h`, `ScenePhysics.h` |
+| Collision feature installation | `gravitas_physics` | `PhysicsSceneFeature.h`, `PhysicsBodyComponent.h`, `ColliderComponent.h` |
+| Collider outlines and debug profiling | `gravitas_physics` | `PhysicsDiagnostics.h` |
 | Model requests, world occurrences and animation | `gravitas_model_frontend` | `GtsModels.h`, `ModelInstanceComponent.h`, `GtsModelHandle.h`, `GtsModelClipReference.h` |
 | Model request/result values | `gravitas_model_contracts` | `GtsModelRequest.h`, `GtsModelRequestResult.h`, `GtsModelHandle.h`, `GtsModelClipReference.h` |
 | Canonical CPU model data and validation | `gravitas_model_domain`, `gravitas_hierarchy_assets`, `gravitas_skin_assets`, `gravitas_animation_assets` | `GtsModelAsset.h`, `GtsModelValidation.h`, hierarchy/skin/animation asset and validation headers |
@@ -112,7 +112,7 @@ GPU state, resource caches or engine command consumers.
 | Authored scenes and prefabs | `gravitas_composition` | `SceneComposition.h` |
 | Read-only frame telemetry | `gravitas_profiling` | `GtsFrameStats.h`, `ISceneFrameStats.h` |
 | Diagnostic drawing | `gravitas_debugdraw` | `DebugDrawPrimitives.h`, `DebugDrawSceneFeature.h` |
-| Sphere-collider visualization | `gravitas_diagnostics_physics` | `PhysicsDebugSceneFeature.h` |
+| Collider visualization | `gravitas_diagnostics_physics` | `PhysicsDebugSceneFeature.h` |
 | Shared asset values / offline cooking | `gravitas_asset_contracts`, `gravitas_cooked_assets`, `gravitas_asset_cooking`, executable `assetc` | `GtsStaticVertex.h`, `AssetTypes.h`, `AssetSerializers.h`, `TextureCooker.h`; cooker CLI below |
 
 `gravitas_model_frontend` composes lower model targets, including world creation,
@@ -1484,28 +1484,57 @@ target compiles scene/context access and remains available without the physics
 implementation. The concrete world, simulation system, scene binding and profiling
 state are private; install the feature instead of including their headers.
 
-Entities participate through `WorldTransformComponent`, `PhysicsBodyComponent`
-and `SphereColliderComponent`. Static/static pairs are skipped. Contacts are
-world-local pairs valid until the next physics update/clear; validate entity
-liveness and copy/deduplicate semantic effects before retaining work. Treat a
-contact as a discrete application input, not an automatic reward/pickup/transition.
+Attach `PhysicsBodyComponent` and [ColliderComponent](engine/modules/physics/components/ColliderComponent.h)
+to an entity with a transform. Each entry in `shapes` has its own local pose and
+role. For example, a static counter can have a solid box and a trigger in front.
 
-Each fixed tick clears the previous contacts, resolves transforms, then collects
-collider positions, radii and dynamic flags once in the existing ECS traversal
-order. Per-axis rejection precedes squared-distance sphere overlap; touching
-spheres count as contacts. Each accepted pair appears once in traversal order.
-Positions come from resolved world matrices; radii are used as authored without
-applying transform scale. No contact events or physical response are generated.
+```cpp
+ColliderComponent collider;
+collider.shapes.push_back({gts::physics::Box{{1.2f, 0.9f, 0.6f}},
+                           gts::physics::ColliderRole::Solid, {0.0f, 0.45f, 0.0f}});
+collider.shapes.push_back({gts::physics::Capsule{0.3f, 1.8f},
+                           gts::physics::ColliderRole::Trigger, {0.0f, 0.9f, 0.7f}});
+world.addComponent(entity, PhysicsBodyComponent{.dynamic = false});
+world.addComponent(entity, collider);
+```
 
-Diagnostics use `recordPhysicsDebugProfile(physics, colliderCount, segmentCount,
-debugRenderMs)` from `PhysicsDiagnostics.h` to record debug-drawing counts/timing
-and retain the periodic physics log. It has no effect on contacts and ignores
+[gts::physics::ColliderShape](engine/modules/physics/contracts/ColliderShape.h)
+stores `geometry`, `role` (default `Solid`), a local center `position` and XYZ
+`rotation` in radians following `TransformComponent`. Both pose vectors default
+to zero. `Box::size` gives full side lengths. `Sphere` takes a radius. `Capsule`
+takes a radius and a tip-to-tip height along local Y. The height must be at least
+the diameter. Equality produces a sphere. Call `validate()` without a scene to
+check for finite values, positive dimensions and valid capsule proportions.
+
+Each fixed tick clears the previous contacts and resolves the shapes against
+their entity's `WorldTransformComponent`, including inherited scale and rotation.
+Boxes allow independent scales along their axes. Spheres and capsules require
+uniform scale. Reflections are supported. Invalid shape values, non-finite or
+non-affine transforms, zero scale, shear and unsupported scaling throw
+`std::invalid_argument` during resolution.
+
+`PhysicsBodyComponent::dynamic` defaults to true. Physics skips empty shape lists,
+pairs of static bodies and shapes on the same entity. It checks aggregate bounds
+before testing individual shapes. Touching counts as contact. `getCollisions()`
+reports each overlapping entity pair once in ECS traversal order. On each
+`CollisionEvent`, `hasSolidContact` means two solid shapes touched.
+`hasTriggerContact` means at least one overlapping shape pair involved a trigger.
+Both flags can be true. Overlaps persist in the results on every tick they occur.
+Contacts are world-local and valid until the next physics update or scene reset.
+Check entity liveness and deduplicate gameplay effects before retaining work.
+Physics reports overlaps only. It dispatches no ECS events and applies no movement
+or collision response.
+
+`gts::physics::appendColliderOutline(shape, worldMatrix, lines)` in
+[PhysicsDiagnostics.h](engine/modules/physics/diagnostics/PhysicsDiagnostics.h)
+uses the same validation and transform rules. It appends world-space
+`ColliderLine` endpoints to the caller's vector without requiring a renderer.
+
+Diagnostics use `gts::physics::recordPhysicsDebugProfile(physics, colliderCount,
+segmentCount, debugRenderMs)` to record the latest drawing counts and timing for
+the periodic simulation log. This operation leaves contacts unchanged and ignores
 other `IGtsPhysicsModule` implementations. Controller-context physics is an
-optional borrow for the current call; do not retain or adopt it.
-
-Current physics is sphere collision detection, not a rigid-body response solver.
-There are no mass/velocity/force/impulse/friction/constraint guarantees or generic
-character controller. Application movement/blocking rules remain application-owned.
+optional borrow for the current call.
 
 ## Retained UI and narrative
 
@@ -2512,12 +2541,11 @@ engine tool/physics integrations use `gravitas_debugdraw_access`. Ordinary drawi
 batch construction and feature installation use paired headers/sources.
 
 `PhysicsDebugSceneFeature.h` installs the debug-draw feature before its private
-physics drawing controller, preserving registration order. Each eligible sphere
-collider contributes three twelve-segment cyan rings at its resolved world position
-using the authored radius; transform scale does not resize these rings. Radii at
-or below the existing minimum are skipped. Physics debug counts/timing are recorded
-only when a physics service is available. Visualization does not change collision
-rules or enable physics profiling by itself.
+physics drawing controller, preserving registration order. The controller sends
+the outlines generated by Physics to debug draw in cyan for every shape on an
+entity with `WorldTransformComponent` and `ColliderComponent`. It records shape
+and segment counts and drawing time only when a physics service is available.
+Visualization leaves simulation and contacts unchanged.
 
 `gravitas_tool_contracts` is core-only and available in reduced builds:
 

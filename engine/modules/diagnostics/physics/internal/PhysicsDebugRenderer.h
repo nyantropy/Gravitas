@@ -1,14 +1,15 @@
 #pragma once
 
+#include <vector>
+
 #include "ECSControllerSystem.h"
+#include "PhysicsDiagnostics.h"
 
 class PhysicsDebugRenderer : public ECSControllerSystem
 {
     public:
-    explicit PhysicsDebugRenderer(bool enabled = true);
-
     void update(const EcsControllerContext& ctx) override;
 
     private:
-    bool enabled = true;
+    std::vector<gts::physics::ColliderLine> lines;
 };

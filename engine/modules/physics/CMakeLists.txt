@@ -2,6 +2,7 @@ add_library(gravitas_physics STATIC
     diagnostics/PhysicsDiagnostics.cpp
     internal/PhysicsSystem.cpp
     internal/PhysicsWorld.cpp
+    internal/ResolvedColliderShape.cpp
     scene/PhysicsSceneFeature.cpp
 )
 target_compile_features(gravitas_physics PUBLIC cxx_std_20)
