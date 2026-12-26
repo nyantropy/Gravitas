@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <stdexcept>
 #include <utility>
+#include <variant>
 
 #include "ActiveCameraViewStateComponent.h"
 #include "BoundsComponent.h"
@@ -44,12 +45,11 @@ namespace gts::tools
                        : INVALID_ENTITY;
         }
 
-        void labelPart(ECSWorld& world, Entity entity, const rendering::VisualPrefabPart& part)
+        void labelNode(ECSWorld& world, Entity entity, const scene::Node& node)
         {
-            world.addComponent(entity, ToolEntityLabelComponent{part.name, "Prefab"});
-            for (const auto& attachment : part.attachments)
-                world.addComponent(transform::findAttachment(world, entity, attachment.name),
-                                   ToolEntityLabelComponent{attachment.name, "Prefab"});
+            world.addComponent(entity, ToolEntityLabelComponent{node.name, "Prefab"});
+            for (const auto& child : node.children)
+                labelNode(world, transform::findAttachment(world, entity, child.name), child);
         }
 
         Entity prefabAnchor(ECSWorld& world, const std::string& name)
@@ -70,14 +70,13 @@ namespace gts::tools
             return count == 1 ? result : INVALID_ENTITY;
         }
 
-        Entity
-        spawnPrefab(const EcsControllerContext& ctx, const rendering::VisualPrefab& prefab, const std::string& name)
+        Entity spawnPrefab(const EcsControllerContext& ctx, const scene::Composition& prefab, const std::string& name)
         {
             auto&        world = ctx.world;
             const Entity root  = prefab.instantiate(ctx, assetsRoot());
             world.addComponent(root, ToolEntityLabelComponent{name, "Prefab"});
-            for (const auto& part : prefab.parts)
-                labelPart(world, transform::findAttachment(world, root, part.name), part);
+            for (const auto& child : prefab.children)
+                labelNode(world, transform::findAttachment(world, root, child.name), child);
             return root;
         }
 
@@ -97,40 +96,29 @@ namespace gts::tools
         }
     } // namespace
 
-    WorldEditorSession::Selection WorldEditorSession::selection(const ECSWorld& world, Entity entity)
+    scene::Node* WorldEditorSession::findNode(const ECSWorld& world, Entity entity, NodePath* path)
     {
-        if (root == INVALID_ENTITY || entity == INVALID_ENTITY || entity == root)
-            return {};
-        const Entity parent = parentOf(world, entity);
-        if (parent == INVALID_ENTITY || (parent != root && parentOf(world, parent) != root))
-            return {};
-        const auto& link = world.getComponent<HierarchyComponent>(parent == root ? entity : parent);
-        auto part = std::ranges::find(prefab.parts, link.ownedAttachmentName, &rendering::VisualPrefabPart::name);
-        if (part == prefab.parts.end())
-            return {};
-        if (parent == root)
-            return {&*part};
-        const auto& child = world.getComponent<HierarchyComponent>(entity);
-        auto        attachment =
-            std::ranges::find(part->attachments, child.ownedAttachmentName, &rendering::VisualPrefabAttachment::name);
-        if (attachment == part->attachments.end())
-            return {};
-        return {&*part, &*attachment};
-    }
+        if (root == INVALID_ENTITY || entity == root || !world.hasComponent<HierarchyComponent>(entity))
+            return nullptr;
 
-    void WorldEditorSession::capturePart(const ECSWorld& world, rendering::VisualPrefabPart& part) const
-    {
-        const Entity entity = transform::findAttachment(world, root, part.name);
-        if (!world.hasComponent<TransformComponent>(entity))
-            throw std::runtime_error("Missing prefab part: " + part.name);
-        part.local = world.getComponent<TransformComponent>(entity);
-        for (auto& child : part.attachments)
+        const auto& link = world.getComponent<HierarchyComponent>(entity);
+        if (link.ownedAttachmentName.empty())
+            return nullptr;
+
+        auto* siblings = &prefab.children;
+        if (link.parent != root)
         {
-            const Entity attached = transform::findAttachment(world, entity, child.name);
-            if (!world.hasComponent<TransformComponent>(attached))
-                throw std::runtime_error("Missing attachment: " + child.name);
-            child.local = world.getComponent<TransformComponent>(attached);
+            auto* parent = findNode(world, link.parent, path);
+            if (!parent)
+                return nullptr;
+            siblings = &parent->children;
         }
+        const auto node = std::ranges::find(*siblings, link.ownedAttachmentName, &scene::Node::name);
+        if (node == siblings->end())
+            return nullptr;
+        if (path)
+            path->push_back(static_cast<std::size_t>(node - siblings->begin()));
+        return &*node;
     }
 
     void WorldEditorSession::record(Edit edit)
@@ -138,7 +126,7 @@ namespace gts::tools
         pendingDiscard.clear();
         // Live scene edits share the undo stack but do not change the prefab's save point.
         edit.previousRevision = revision;
-        if (edit.target == root || !edit.part.name.empty())
+        if (edit.liveTarget == INVALID_ENTITY)
             revision = nextRevision++;
         edit.revision = revision;
         history.resize(cursor);
@@ -164,20 +152,25 @@ namespace gts::tools
         const Entity entity = std::exchange(gizmo.completedEntity, INVALID_ENTITY);
         if (entity == INVALID_ENTITY || !world.hasComponent<TransformComponent>(entity))
             return;
-        Edit edit;
-        edit.target = entity;
-        edit.before = gizmo.dragStart;
-        edit.after  = world.getComponent<TransformComponent>(entity);
-        if (edit.before.position == edit.after.position && edit.before.rotation == edit.after.rotation &&
-            edit.before.scale == edit.after.scale)
+        const auto& before = gizmo.dragStart;
+        const auto& after  = world.getComponent<TransformComponent>(entity);
+        if (before.position == after.position && before.rotation == after.rotation && before.scale == after.scale)
             return;
-        const auto selected = selection(world, entity);
-        if (selected.part)
-            edit.part.name = selected.part->name;
-        if (selected.attachment)
-            edit.attachment = selected.attachment->name;
-        const bool authored = entity == root || !edit.part.name.empty();
-        state.status        = entityDisplayName(world, entity) + (authored ? "  |  Prefab changed" : "  |  Live edit");
+
+        Edit edit;
+        edit.change = TransformEdit{before, after};
+        if (entity == root)
+            prefab.placement = after;
+        else if (auto* node = findNode(world, entity, &edit.path))
+            node->local = after;
+        else
+        {
+            edit.path.clear();
+            edit.liveTarget = entity;
+        }
+
+        state.status = entityDisplayName(world, entity) +
+                       (edit.liveTarget == INVALID_ENTITY ? "  |  Prefab changed" : "  |  Live edit");
         record(std::move(edit));
     }
 
@@ -186,86 +179,92 @@ namespace gts::tools
                                    bool                        forward,
                                    EngineToolStateComponent&   state)
     {
-        auto&        world  = ctx.world;
-        const auto&  part   = edit.part;
-        const Entity owner  = part.name.empty() ? edit.target : transform::findAttachment(world, root, part.name);
-        const Entity entity =
-            edit.attachment.empty() ? owner : transform::findAttachment(world, owner, edit.attachment);
-        if (edit.operation == Operation::Transform)
+        refreshSeconds = 0;
+        pendingDiscard.clear();
+
+        auto&  world    = ctx.world;
+        auto*  siblings = &prefab.children;
+        Entity parent   = root;
+        for (std::size_t i = 0; i + 1 < edit.path.size(); ++i)
         {
-            if (!world.hasComponent<TransformComponent>(entity))
-                throw std::runtime_error("The edited object no longer exists");
-            auto&       target = world.getComponent<TransformComponent>(entity);
-            const auto& pose   = forward ? edit.after : edit.before;
-            target.position    = pose.position;
-            target.rotation    = pose.rotation;
-            target.scale       = pose.scale;
-            transform::markDirty(world, entity);
-            select(state, entity, entityDisplayName(world, entity));
+            auto& ancestor = siblings->at(edit.path[i]);
+            parent         = transform::findAttachment(world, parent, ancestor.name);
+            siblings       = &ancestor.children;
         }
-        else if (edit.operation == Operation::Update)
+
+        if (const auto* subtree = std::get_if<SubtreeEdit>(&edit.change))
         {
-            const auto& updated = forward ? edit.updated : edit.part;
-            if (edit.part.manifest != edit.updated.manifest)
+            const auto  position = siblings->begin() + edit.path.back();
+            const auto& node     = subtree->node;
+            if (subtree->adding == forward)
             {
-                const auto asset = updated.prepare(ctx, assetsRoot());
-                asset.preload(ctx);
-                const Entity replacement = asset.instantiate(world, updated.local);
-                for (const auto& attachment : updated.attachments)
-                {
-                    const Entity child = transform::findAttachment(world, owner, attachment.name);
-                    transform::attachOwnedChild(world, child, replacement, attachment.name);
-                }
-                replaceChild(world, root, updated.name, replacement);
-                world.addComponent(replacement, ToolEntityLabelComponent{updated.name, "Prefab"});
-                select(state, replacement, "Replaced visual  |  " + updated.name);
-            }
-            else if (edit.attachment.empty())
-            {
-                if (edit.part.unlit != edit.updated.unlit)
-                    updated.prepare(ctx, assetsRoot()).applyMaterial(world, owner);
-                else
-                    rendering::setVisualTint(world, owner, glm::vec4(updated.tint, 1));
-                select(state, owner, "Material  |  " + updated.name);
+                const Entity added = node.instantiate(ctx, parent, assetsRoot());
+                labelNode(world, added, node);
+                siblings->insert(position, node);
+                select(state, added, "Added " + node.name);
             }
             else
             {
-                const auto child =
-                    std::ranges::find(updated.attachments, edit.attachment, &rendering::VisualPrefabAttachment::name);
-                if (child == updated.attachments.end())
-                {
-                    world.destroyEntity(entity);
-                    select(state, owner, "Removed " + edit.attachment);
-                }
-                else if (entity == INVALID_ENTITY)
-                {
-                    const Entity attached = child->instantiate(world, owner, assetsRoot());
-                    world.addComponent(attached, ToolEntityLabelComponent{child->name, "Prefab"});
-                    select(state, attached, "Attached " + child->name);
-                }
-                else
-                {
-                    child->applySource(world, entity, assetsRoot());
-                    select(state, entity, "Updated " + child->name);
-                }
+                world.destroyEntity(transform::findAttachment(world, parent, node.name));
+                siblings->erase(position);
+                select(state, parent, "Removed " + node.name);
             }
-            prefab.parts[edit.partIndex] = updated;
+            return;
         }
-        else if ((edit.operation == Operation::Add) == forward)
+
+        auto*  node   = edit.path.empty() ? nullptr : &siblings->at(edit.path.back());
+        Entity entity = edit.liveTarget;
+        if (node)
+            entity = transform::findAttachment(world, parent, node->name);
+        else if (entity == INVALID_ENTITY)
+            entity = root;
+        if (!world.hasComponent<TransformComponent>(entity))
+            throw std::runtime_error("The edited object no longer exists");
+
+        if (const auto* movement = std::get_if<TransformEdit>(&edit.change))
         {
-            const Entity added = part.instantiate(ctx, root, assetsRoot());
-            labelPart(world, added, part);
-            prefab.parts.insert(prefab.parts.begin() + edit.partIndex, part);
-            select(state, added, "Added " + part.name);
+            auto&       target = world.getComponent<TransformComponent>(entity);
+            const auto& pose   = forward ? movement->after : movement->before;
+            if (node)
+                node->local = pose;
+            else if (entity == root)
+                prefab.placement = pose;
+            target.position = pose.position;
+            target.rotation = pose.rotation;
+            target.scale    = pose.scale;
+            transform::markDirty(world, entity);
+            select(state, entity, entityDisplayName(world, entity));
+            return;
         }
+
+        const auto& change = std::get<SourceEdit>(edit.change);
+        const auto& source = forward ? change.after : change.before;
+        if (const auto* visual = std::get_if<scene::Visual>(&source))
+        {
+            const auto& previous = std::get<scene::Visual>(node->source);
+            if (visual->manifest != previous.manifest)
+            {
+                const Entity replacement = visual->instantiate(ctx, node->local, assetsRoot());
+                for (const auto& child : node->children)
+                {
+                    const Entity attached = transform::findAttachment(world, entity, child.name);
+                    transform::attachOwnedChild(world, attached, replacement, child.name);
+                }
+                replaceChild(world, parent, node->name, replacement);
+                world.addComponent(replacement, ToolEntityLabelComponent{node->name, "Prefab"});
+                entity = replacement;
+            }
+            else if (visual->unlit != previous.unlit)
+                visual->prepare(ctx, assetsRoot()).applyMaterial(world, entity);
+            else
+                rendering::setVisualTint(world, entity, glm::vec4(visual->tint, 1));
+        }
+        else if (const auto* light = std::get_if<PointLightComponent>(&source))
+            world.addComponent(entity, *light);
         else
-        {
-            world.destroyEntity(entity);
-            prefab.parts.erase(prefab.parts.begin() + edit.partIndex);
-            select(state, root, "Removed " + part.name);
-        }
-        refreshSeconds = 0;
-        pendingDiscard.clear();
+            std::get<scene::Effect>(source).apply(world, entity, assetsRoot());
+        node->source = source;
+        select(state, entity, "Updated " + node->name);
     }
 
     void WorldEditorSession::place(const EcsControllerContext& ctx,
@@ -304,21 +303,21 @@ namespace gts::tools
             if (first)
             {
                 prefab.placement.position = position;
-                root = world.createEntityWith(prefab.placement, ToolEntityLabelComponent{"Prefab", "Prefab"});
+                root                      = spawnPrefab(ctx, prefab, "Prefab");
             }
 
             Edit edit;
-            edit.operation = Operation::Add;
-            edit.partIndex = prefab.parts.size();
-            auto& part     = edit.part;
-            part.name      = asset.displayName;
-            for (int i = 2; transform::findAttachment(world, root, part.name) != INVALID_ENTITY; ++i)
-                part.name = asset.displayName + " " + std::to_string(i);
-            part.manifest = asset.resourcePath;
-            part.local.position =
+            edit.path = {prefab.children.size()};
+            scene::Node node;
+            node.name = asset.displayName;
+            for (int i = 2; transform::findAttachment(world, root, node.name) != INVALID_ENTITY; ++i)
+                node.name = asset.displayName + " " + std::to_string(i);
+            node.source = scene::Visual{asset.resourcePath};
+            node.local.position =
                 glm::vec3(glm::inverse(transform::resolvedWorldMatrix(world, root)) * glm::vec4(position, 1));
-            part.local.scale = asset.manifest.scale;
-            part.local.position -= anchor * part.local.scale;
+            node.local.scale = asset.manifest.scale;
+            node.local.position -= anchor * node.local.scale;
+            edit.change = SubtreeEdit{std::move(node), true};
             apply(ctx, edit, true, state);
             record(std::move(edit));
             search.clear();
@@ -404,8 +403,7 @@ namespace gts::tools
                     break;
                 const auto  index = redo ? cursor : cursor - 1;
                 const auto& edit  = history[index];
-                if (edit.operation == Operation::Transform && edit.part.name.empty() &&
-                    !world.hasComponent<TransformComponent>(edit.target))
+                if (edit.liveTarget != INVALID_ENTITY && !world.hasComponent<TransformComponent>(edit.liveTarget))
                 {
                     history.erase(history.begin() + index);
                     if (!redo)
@@ -425,42 +423,30 @@ namespace gts::tools
             case ToolCommandType::EditPrefab:
             case ToolCommandType::RemovePart:
             {
-                const auto selected = selection(world, state.selectedEntity);
-                if (!selected.part)
+                Edit        edit;
+                const auto* selected = findNode(world, state.selectedEntity, &edit.path);
+                if (!selected)
                     break;
-                Edit edit;
-                edit.partIndex = static_cast<std::size_t>(selected.part - prefab.parts.data());
-                edit.part      = *selected.part;
-                capturePart(world, edit.part);
-                const bool remove = command.type == ToolCommandType::RemovePart;
-                if (remove && !selected.attachment)
-                    edit.operation = Operation::Remove;
+                const auto& node = *selected;
+                if (command.type == ToolCommandType::RemovePart)
+                    edit.change = SubtreeEdit{node, false};
+                else if (command.value == "attach")
+                {
+                    auto child = inspector.createAttachment(command.uintValue, attachmentName, node);
+                    if (world.hasComponent<BoundsComponent>(state.selectedEntity))
+                    {
+                        const auto& bounds     = world.getComponent<BoundsComponent>(state.selectedEntity);
+                        child.local.position   = (bounds.min + bounds.max) * 0.5f;
+                        child.local.position.y = bounds.max.y;
+                    }
+                    edit.path.push_back(node.children.size());
+                    edit.change = SubtreeEdit{std::move(child), true};
+                }
                 else
                 {
-                    edit.operation = Operation::Update;
-                    edit.updated   = edit.part;
-                    auto& children = edit.updated.attachments;
-                    if (selected.attachment)
-                    {
-                        edit.attachment = selected.attachment->name;
-                        auto child =
-                            std::ranges::find(children, edit.attachment, &rendering::VisualPrefabAttachment::name);
-                        if (remove)
-                            children.erase(child);
-                        else
-                            PrefabInspector::editAttachment(*child, command);
-                    }
-                    else if (command.value == "attach")
-                    {
-                        auto        child    = inspector.createAttachment(command.uintValue, attachmentName, edit.part);
-                        const auto& bounds   = world.getComponent<BoundsComponent>(state.selectedEntity);
-                        child.local.position = (bounds.min + bounds.max) * 0.5f;
-                        child.local.position.y = bounds.max.y;
-                        edit.attachment        = child.name;
-                        children.push_back(std::move(child));
-                    }
-                    else
-                        inspector.editPart(edit.updated, command);
+                    auto updated = node.source;
+                    inspector.editSource(updated, command);
+                    edit.change = SourceEdit{node.source, std::move(updated)};
                 }
                 apply(ctx, edit, true, state);
                 if (command.value == "attach")
@@ -489,9 +475,6 @@ namespace gts::tools
                         throw std::runtime_error("Name in use. Load it first or choose another name.");
                     if (!world.hasComponent<TransformComponent>(root))
                         throw std::runtime_error("No prefab to save");
-                    prefab.placement = world.getComponent<TransformComponent>(root);
-                    for (auto& part : prefab.parts)
-                        capturePart(world, part);
                     std::filesystem::create_directories(path.parent_path());
                     prefab.save(path);
                     state.status = "Saved " + path.filename().string();
@@ -500,12 +483,12 @@ namespace gts::tools
                 {
                     if (!confirmDiscard(create ? "new" : "load:" + fileName, state.status))
                         break;
-                    const Entity            nextAnchor = create ? INVALID_ENTITY : prefabAnchor(world, fileName);
-                    rendering::VisualPrefab loaded;
-                    Entity                  replacement = INVALID_ENTITY;
+                    const Entity       nextAnchor = create ? INVALID_ENTITY : prefabAnchor(world, fileName);
+                    scene::Composition loaded;
+                    Entity             replacement = INVALID_ENTITY;
                     if (!create)
                     {
-                        loaded      = rendering::VisualPrefab::load(path);
+                        loaded      = scene::Composition::load(path);
                         replacement = spawnPrefab(ctx, loaded, fileName);
                     }
 
@@ -515,8 +498,7 @@ namespace gts::tools
                     {
                         try
                         {
-                            const auto saved =
-                                rendering::VisualPrefab::load(path.parent_path() / (openedName + ".json"));
+                            const auto saved = scene::Composition::load(path.parent_path() / (openedName + ".json"));
                             replaceChild(world, sceneAnchor, openedName, spawnPrefab(ctx, saved, openedName));
                         }
                         catch (...)
@@ -577,14 +559,14 @@ namespace gts::tools
             view.gizmos       = gizmo.enabled;
             view.snap         = gizmo.snapEnabled;
         }
-        view.canUndo     = cursor != 0;
-        view.canRedo     = cursor != history.size();
-        const auto selected = selection(world, state.selectedEntity);
-        view.canRemove      = selected.part != nullptr;
-        details             = details && view.canRemove;
-        view.details        = details;
-        view.hierarchy      = hierarchy;
-        view.prefabDirty = revision != savedRevision;
+        view.canUndo         = cursor != 0;
+        view.canRedo         = cursor != history.size();
+        const auto* selected = findNode(world, state.selectedEntity);
+        view.canRemove       = selected != nullptr;
+        details              = details && view.canRemove;
+        view.details         = details;
+        view.hierarchy       = hierarchy;
+        view.prefabDirty     = revision != savedRevision;
         if (!hierarchy)
             return;
 
@@ -593,9 +575,9 @@ namespace gts::tools
         view.hasPrefab       = root != INVALID_ENTITY;
         if (details)
         {
-            view.canAttach        = !selected.attachment;
+            view.canAttach        = PrefabInspector::canAttach(*selected);
             view.attachmentName   = attachmentName;
-            view.propertySections = inspector.describe(*selected.part, selected.attachment);
+            view.propertySections = inspector.describe(*selected);
             revealed              = INVALID_ENTITY;
             return;
         }

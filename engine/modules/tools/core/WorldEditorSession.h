@@ -2,9 +2,12 @@
 
 #include <cstddef>
 #include <string>
+#include <variant>
 #include <vector>
 
-#include "VisualPrefab.h"
+#include "Entity.h"
+#include "SceneComposition.h"
+#include "TransformComponent.h"
 #include "PrefabInspector.h"
 
 class ECSWorld;
@@ -27,51 +30,52 @@ namespace gts::tools
         bool confirmDiscard(const std::string& action, std::string& status);
 
         private:
-        enum class Operation
+        struct TransformEdit
         {
-            Transform,
-            Add,
-            Remove,
-            Update
+            TransformComponent before;
+            TransformComponent after;
         };
-        struct Edit
+        struct SourceEdit
         {
-            Operation                   operation        = Operation::Transform;
-            std::size_t                 partIndex        = 0;
-            std::size_t                 previousRevision = 0;
-            std::size_t                 revision         = 0;
-            Entity                      target           = INVALID_ENTITY;
-            rendering::VisualPrefabPart part;
-            rendering::VisualPrefabPart updated;
-            std::string                 attachment;
-            TransformComponent          before;
-            TransformComponent          after;
+            scene::NodeSource before;
+            scene::NodeSource after;
+        };
+        struct SubtreeEdit
+        {
+            scene::Node node;
+            bool        adding;
         };
 
-        void record(Edit edit);
-        void apply(const EcsControllerContext& ctx, const Edit& edit, bool forward, EngineToolStateComponent& state);
-        struct Selection
+        // Ordered undo restores sibling indices even when a replacement gets a new entity.
+        using NodePath = std::vector<std::size_t>;
+        struct Edit
         {
-            rendering::VisualPrefabPart*       part       = nullptr;
-            rendering::VisualPrefabAttachment* attachment = nullptr;
+            NodePath                                             path;
+            Entity                                               liveTarget = INVALID_ENTITY;
+            std::variant<TransformEdit, SourceEdit, SubtreeEdit> change;
+            std::size_t                                          previousRevision = 0;
+            std::size_t                                          revision         = 0;
         };
-        Selection       selection(const ECSWorld& world, Entity entity);
-        void            capturePart(const ECSWorld& world, rendering::VisualPrefabPart& part) const;
+
+        scene::Node* findNode(const ECSWorld& world, Entity entity, NodePath* path = nullptr);
+        void         record(Edit edit);
+        void apply(const EcsControllerContext& ctx, const Edit& edit, bool forward, EngineToolStateComponent& state);
+
         PrefabInspector inspector;
         bool            details = false;
         std::string     attachmentName;
 
-        Entity                  sceneAnchor = INVALID_ENTITY;
-        Entity                  root = INVALID_ENTITY;
-        rendering::VisualPrefab prefab;
-        std::string             fileName;
-        std::string             openedName;
-        std::string             pendingDiscard;
-        std::size_t             revision      = 0;
-        std::size_t             savedRevision = 0;
-        std::size_t             nextRevision  = 1;
-        std::vector<Edit>       history;
-        std::size_t             cursor = 0;
+        Entity             sceneAnchor = INVALID_ENTITY;
+        Entity             root        = INVALID_ENTITY;
+        scene::Composition prefab;
+        std::string        fileName;
+        std::string        openedName;
+        std::string        pendingDiscard;
+        std::size_t        revision      = 0;
+        std::size_t        savedRevision = 0;
+        std::size_t        nextRevision  = 1;
+        std::vector<Edit>  history;
+        std::size_t        cursor = 0;
 
         bool                hierarchy = false;
         std::string         search;

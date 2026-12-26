@@ -39,16 +39,20 @@ namespace gts::tools
                                "FX  /  " + std::filesystem::path(path).replace_extension().generic_string()});
     }
 
-    std::vector<ToolPropertySection>
-    PrefabInspector::describe(const rendering::VisualPrefabPart&       part,
-                              const rendering::VisualPrefabAttachment* attachment) const
+    bool PrefabInspector::canAttach(const scene::Node& node)
+    {
+        return std::holds_alternative<scene::Visual>(node.source) ||
+               std::holds_alternative<std::monostate>(node.source);
+    }
+
+    std::vector<ToolPropertySection> PrefabInspector::describe(const scene::Node& node) const
     {
         std::vector<ToolPropertySection> sections;
         auto&                            section = sections.emplace_back();
         auto&                            fields  = section.properties;
-        if (!attachment)
+        section.title                            = node.name;
+        if (canAttach(node))
         {
-            section.title      = part.name;
             section.labelWidth = 0.35f;
             ToolPropertyDescriptor selector;
             selector.id          = "attach";
@@ -56,6 +60,9 @@ namespace gts::tools
             selector.kind        = ToolPropertyKind::Enum;
             selector.enumValues  = choices;
             fields.push_back(std::move(selector));
+        }
+        if (const auto* part = std::get_if<scene::Visual>(&node.source))
+        {
             ToolPropertyDescriptor visual;
             visual.id          = "manifest";
             visual.displayName = "Visual";
@@ -67,18 +74,18 @@ namespace gts::tools
                 if (!assets[i].valid)
                     continue;
                 visual.enumValues.push_back({i, assets[i].displayName});
-                if (assets[i].resourcePath == part.manifest)
+                if (assets[i].resourcePath == part->manifest)
                     visual.uintValue = i;
             }
             if (visual.uintValue == assets.size())
                 visual.enumValues.push_back({visual.uintValue, "Missing visual"});
             fields.push_back(std::move(visual));
-            fields.push_back(boolProperty("unlit", "Unlit", part.unlit));
-            addColor(sections, part.tint);
+            fields.push_back(boolProperty("unlit", "Unlit", part->unlit));
+            addColor(sections, part->tint);
         }
-        else if (const auto* light = std::get_if<PointLightComponent>(&attachment->source))
+        else if (const auto* light = std::get_if<PointLightComponent>(&node.source))
         {
-            section.title = "Point light  /  " + attachment->name;
+            section.title = "Point light  /  " + node.name;
             fields.push_back(boolProperty("enabled", "Enabled", light->enabled));
             fields.push_back(floatProperty("range", "Range", light->range, 0, 1000, 0.25f));
             fields.push_back(floatProperty("intensity", "Intensity", light->intensity, 0, 10000, 0.25f));
@@ -86,14 +93,13 @@ namespace gts::tools
             fields.push_back(boolProperty("shadows", "Shadows", light->castsShadows));
             addColor(sections, light->color);
         }
-        else
+        else if (const auto* effect = std::get_if<scene::Effect>(&node.source))
         {
-            const auto& effect = std::get<rendering::VisualPrefabEffect>(attachment->source);
-            section.title      = "Effect  /  " + attachment->name;
-            fields.push_back(readOnlyProperty("path", "File", effect.path));
-            fields.push_back(boolProperty("enabled", "Enabled", effect.enabled));
-            fields.push_back(floatProperty("intensity", "Intensity", effect.intensityScale, 0, 100, 0.1f));
-            fields.push_back(floatProperty("emission", "Brightness", effect.emissionStrength, 0, 100, 0.1f));
+            section.title = "Effect  /  " + node.name;
+            fields.push_back(readOnlyProperty("path", "File", effect->path));
+            fields.push_back(boolProperty("enabled", "Enabled", effect->enabled));
+            fields.push_back(floatProperty("intensity", "Intensity", effect->intensityScale, 0, 100, 0.1f));
+            fields.push_back(floatProperty("emission", "Brightness", effect->emissionStrength, 0, 100, 0.1f));
         }
 
         for (auto& group : sections)
@@ -102,22 +108,21 @@ namespace gts::tools
         return sections;
     }
 
-    rendering::VisualPrefabAttachment PrefabInspector::createAttachment(std::size_t                        option,
-                                                                        std::string                        name,
-                                                                        const rendering::VisualPrefabPart& part) const
+    scene::Node PrefabInspector::createAttachment(std::size_t option, std::string name, const scene::Node& parent) const
     {
-        rendering::VisualPrefabAttachment attachment;
-        const bool                        light = option == 1;
-        if (!light)
+        scene::Node attachment;
+        const bool  light = option == 1;
+        if (light)
+            attachment.source = PointLightComponent{};
+        else
         {
             if (option < 2 || option - 2 >= effects.size())
                 throw std::runtime_error("Select an available particle effect");
-            attachment.source = rendering::VisualPrefabEffect{effects[option - 2]};
+            attachment.source = scene::Effect{effects[option - 2]};
         }
         const auto taken = [&](const std::string& value)
         {
-            return std::ranges::find(part.attachments, value, &rendering::VisualPrefabAttachment::name) !=
-                   part.attachments.end();
+            return std::ranges::find(parent.children, value, &scene::Node::name) != parent.children.end();
         };
         if (name.empty())
         {
@@ -132,9 +137,21 @@ namespace gts::tools
         return attachment;
     }
 
-    void PrefabInspector::editAttachment(rendering::VisualPrefabAttachment& attachment, const ToolCommand& command)
+    void PrefabInspector::editSource(scene::NodeSource& source, const ToolCommand& command) const
     {
-        if (auto* light = std::get_if<PointLightComponent>(&attachment.source))
+        if (auto* visual = std::get_if<scene::Visual>(&source))
+        {
+            if (command.value == "manifest")
+                visual->manifest = browser.assets().at(command.uintValue).resourcePath;
+            else if (command.value == "unlit")
+                visual->unlit = command.boolValue;
+            else if (command.value.starts_with("color") && command.index < 3)
+                visual->tint[command.index] = command.floatValue;
+            else
+                throw std::runtime_error("Unknown visual property");
+            return;
+        }
+        if (auto* light = std::get_if<PointLightComponent>(&source))
         {
             if (command.value == "enabled")
                 light->enabled = command.boolValue;
@@ -153,7 +170,9 @@ namespace gts::tools
             return;
         }
 
-        auto& effect = std::get<rendering::VisualPrefabEffect>(attachment.source);
+        if (std::holds_alternative<std::monostate>(source))
+            throw std::runtime_error("Groups have no source properties");
+        auto& effect = std::get<scene::Effect>(source);
         if (command.value == "enabled")
             effect.enabled = command.boolValue;
         else if (command.value == "intensity")
@@ -162,17 +181,5 @@ namespace gts::tools
             effect.emissionStrength = command.floatValue;
         else
             throw std::runtime_error("Unknown effect property");
-    }
-
-    void PrefabInspector::editPart(rendering::VisualPrefabPart& part, const ToolCommand& command) const
-    {
-        if (command.value == "manifest")
-            part.manifest = browser.assets().at(command.uintValue).resourcePath;
-        else if (command.value == "unlit")
-            part.unlit = command.boolValue;
-        else if (command.value.starts_with("color") && command.index < 3)
-            part.tint[command.index] = command.floatValue;
-        else
-            throw std::runtime_error("Unknown part property");
     }
 } // namespace gts::tools

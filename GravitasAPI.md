@@ -108,7 +108,8 @@ GPU state, resource caches or engine command consumers.
 | Complete VN integration | `gravitas_visualnovel` | `VNSystem.h`, frontend/playback/external-presentation/session components |
 | Tool metadata/startup observations | `gravitas_tool_contracts` | `ToolEntityLabelComponent.h`, `ToolPrefabAnchorComponent.h`, `EngineToolQueries.h`, `ToolCameraHandoff.h`, `ToolLaunchPreset.h` |
 | CPU asset manifests | `gravitas_asset_manifest` | `AssetManifest.h`, `AssetManifestPaths.h` |
-| Prepared visual assets and prefabs | `gravitas_visual_assets` | `VisualAsset.h`, `VisualPrefab.h` |
+| Prepared visual assets | `gravitas_visual_assets` | `VisualAsset.h` |
+| Authored scenes and prefabs | `gravitas_composition` | `SceneComposition.h` |
 | Read-only frame telemetry | `gravitas_profiling` | `GtsFrameStats.h`, `ISceneFrameStats.h` |
 | Diagnostic drawing | `gravitas_debugdraw` | `DebugDrawPrimitives.h`, `DebugDrawSceneFeature.h` |
 | Sphere-collider visualization | `gravitas_diagnostics_physics` | `PhysicsDebugSceneFeature.h` |
@@ -2272,59 +2273,69 @@ binding or the model-wide override in place. Applying the original
 prepared asset restores its manifest settings. The transform, model
 playback and owned children survive the change.
 
-#### Visual prefabs
+#### Scene composition
 
-`gts::rendering::VisualPrefab` describes a root placement and named visual
-parts. Load a saved placement or change it before instantiating the group.
+Use [`gts::scene::Composition`](engine/modules/composition/SceneComposition.h)
+for an authored scene hierarchy or a reusable prefab. The host scene owns
+placement and gameplay. A composition describes only authored values. It
+can be instantiated repeatedly, including under a generated placement.
 
 ```cpp
-auto prefab = gts::rendering::VisualPrefab::load("resources/prefabs/Gate.json");
-prefab.placement.position = {4.0f, 0.0f, 2.0f};
-const Entity gate = prefab.instantiate(ctx, "resources/assets");
-const Entity arch = gts::transform::findAttachment(ctx.world, gate, "Arch");
+auto gate = gts::scene::Composition::load("resources/prefabs/Gate.json");
+gate.placement.position = {4.0f, 0.0f, 2.0f};
+const Entity root = gate.instantiate(ctx, "resources/assets");
+const Entity arch = gts::transform::findAttachment(ctx.world, root, "Arch");
 ```
 
-The second argument is the directory containing the asset manifests.
-Each `VisualPrefabPart` resolves its manifest, preloads a `VisualAsset`
-and applies its complete local transform, including scale. Use
-`part.instantiate(ctx, parent, assetsRoot)` to add one named part to an
-existing parent. Both operations use `ctx.world` and configure its model
-service. Destroying the root removes its [owned parts](#named-attachments-and-lifetime).
-Instantiation throws on failure and removes any partially created assembly.
+`load` reads a description without creating entities or opening referenced
+assets. `save(path)` validates a temporary file beside the destination before
+replacing it. Supply an existing parent directory. File and validation
+errors throw. Both operations use version 3 JSON exclusively.
 
-`prefab.save(path)` writes version 1 JSON for plain visual parts and
-version 2 when a part has a tint or attachments. The top-level fields are
-`version`, `placement` and `parts`. Each part has a unique nonblank `name`,
-a relative `manifest` such as `arch/asset.json` and a `local` transform.
-Both transforms use three-element numeric arrays for `position`, `rotation`
-(XYZ radians) and `scale` (nonzero on each axis). The caller supplies the
-parent directory. Save validates a temporary file beside the destination
-before replacing it. File and validation errors throw. Load reads the
-description without creating entities or requesting models.
+```json
+{
+  "version": 3,
+  "placement": { "position": [0, 0, 0], "rotation": [0, 0, 0], "scale": [1, 1, 1] },
+  "children": [
+    {
+      "name": "Arch", "type": "visual", "manifest": "arch/asset.json",
+      "local": { "position": [0, 0, 0], "rotation": [0, 0, 0], "scale": [1, 1, 1] },
+      "children": [
+        {
+          "name": "Entrance", "type": "group",
+          "local": { "position": [0, 0, 1], "rotation": [0, 0, 0], "scale": [1, 1, 1] }
+        }
+      ]
+    }
+  ]
+}
+```
 
-Version 2 supports optional tint and attachments on each part.
+The root holds `placement` and a `children` array. Every `gts::scene::Node`
+has a nonblank `name` unique among siblings, a `local` transform relative
+to its parent, a `type` and optional `children` following the same rules.
+Transforms use three-element arrays for position, XYZ rotation in radians
+and nonzero scale. The node's `source` selects its contents.
 
-- Use `tint` for an RGB multiplier that preserves the manifest's shading.
-  Use `unlitTint` to request unlit rendering explicitly. Specify at most one
-  RGB array, with each channel in the range 0 to 1. In C++ the part stores
-  `tint` (white by default) and `unlit` (false by default).
-  `part.prepare(ctx, assetsRoot)` applies the same rules as `VisualAsset`.
-- `attachments` is an array of named children. Each entry has a nonblank
-  `name` unique within the part, a `local` transform relative to that part
-  and a `type`. A `pointLight` requires an RGB `color` and accepts the other
-  `PointLightComponent` fields, including `range`, `intensity`, `falloff`,
-  `enabled`, `priority` and `castsShadows`. An `effect` requires a JSON
-  `path` relative to the `particles` directory beside `assetsRoot`.
-  It accepts `enabled`, `intensityScale` and `emissionStrength` and binds
-  the complete file through `ParticleEffectComponent`.
+| JSON type | C++ source | Fields and behavior |
+|---|---|---|
+| `group` | `std::monostate` | A transform for grouping or for a named location. The host interprets markers. |
+| `visual` | `gts::scene::Visual` | A `manifest` path to an `asset.json` relative to the assets root. Use either `tint` or `unlitTint` for RGB values in [0, 1]. The default is white with manifest shading. |
+| `pointLight` | `PointLightComponent` | RGB `color` and optional `range`, `intensity`, `falloff`, `enabled`, `priority` and `castsShadows`. Light range and intensity are independent of parent scale. |
+| `effect` | `gts::scene::Effect` | A JSON `path` relative to the particles directory beside the assets root, plus optional `enabled`, `intensityScale` and `emissionStrength`. |
 
-In C++, set `VisualPrefabAttachment::source` to a `PointLightComponent`
-or a `gts::rendering::VisualPrefabEffect`. Use
-`attachment.instantiate(world, partEntity, assetsRoot)` to add an owned
-child, or `attachment.applySource(world, child, assetsRoot)` to update an
-existing child of the same type. Removing the part removes its attachments.
-Moving the part moves their origins. Light range and intensity are authored
-independently of the part's scale.
+`Composition::instantiate(ctx, assetsRoot)` creates a fresh root in
+`ctx.world`. `Node::instantiate(ctx, parent, assetsRoot)` adds one named
+subtree. Descendants follow [owned child lifetime](#named-attachments-and-lifetime).
+Destroying the root removes its descendants. On failure each operation
+removes its partial hierarchy and throws. The same names can occur under
+different parents. Resolve one level at a time with `findAttachment`.
+
+`Visual::prepare(ctx, assetsRoot)` resolves the manifest to a `VisualAsset`.
+`Visual::instantiate(ctx, local, assetsRoot)` also sets up the model service,
+preloads the asset and creates a visual with the supplied transform.
+`Effect::apply(world, entity, assetsRoot)` preloads and assigns the particle
+effect to an existing entity.
 
 Models follow **source → canonical import → optional cooking → model
 resource → world realization → per-entity instance → extraction**. Right-handed,
@@ -2558,18 +2569,20 @@ center ray. It aligns the base to the nearest selectable bounds below the
 drop point when available. Further additions join the same prefab. Use
 the root to move the group and **Remove** to detach and destroy a part.
 Edits to other live scene entities stay in that scene. **Save** records
-only the active [visual prefab](#visual-prefabs).
+only the active [composition](#scene-composition). World records completed
+editor changes in its document. Transient simulation changes are excluded.
 
-Select an authored part and open **Details**. Choose **Visual** to replace
+Select an authored visual and open **Details**. Choose **Visual** to replace
 its asset while retaining the part name, local transform, tint override and
 named children. The replacement gets a new entity identity. Undo and redo
 also replace the entity. The original stays in place if preparation fails.
 Edit **Color** to tint a static mesh or animated model. Toggle **Unlit** to bypass scene lighting.
-To attach a point light or a complete particle effect, enter an optional
-attachment name before choosing from **Attach**. An empty field generates
-a unique name. New attachments start at the top center of the part's
-local bounds. Select a child in **Hierarchy** to move it, remove it or
-edit its settings in **Details**. Effect controls change that instance
+To attach a point light or a complete particle effect to a visual or group,
+enter an optional attachment name before choosing from **Attach**. An empty
+field generates a unique name. New attachments start at the top center of
+a visual's local bounds or at the origin of a group.
+Select a child in **Hierarchy** to move it, remove its subtree or edit
+its settings in **Details**. Effect controls change that instance
 only. Edit the file itself in **Particles**.
 
 Enter a name using ASCII letters, digits, hyphens or underscores in
@@ -2587,6 +2600,7 @@ directory and a scene-authored `TransformComponent origin` use
 
 ```cpp
 const Entity anchor = ctx.world.createEntityWith(origin, gts::tools::ToolPrefabAnchorComponent{"Gate"});
+const auto prefab = gts::scene::Composition::load("resources/prefabs/Gate.json");
 const Entity gate = prefab.instantiate(ctx, "resources/assets");
 gts::transform::attachOwnedChild(ctx.world, gate, anchor, "Gate");
 ```

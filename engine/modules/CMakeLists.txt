@@ -23,6 +23,7 @@ add_subdirectory(animation/transform)
 # backend before other modules reference graphics types.
 if(GTS_ENABLE_RENDERING)
     add_subdirectory(rendering)
+    add_subdirectory(composition)
 endif()
 add_subdirectory(narrative)
 if(GTS_ENABLE_PHYSICS)
@@ -59,6 +60,7 @@ foreach(GTS_OPTIONAL_MODULE_TARGET
         gravitas_visualnovel
         gravitas_rendering
         gravitas_visual_assets
+        gravitas_composition
         gravitas_physics
         gravitas_debugdraw
         gravitas_diagnostics_physics

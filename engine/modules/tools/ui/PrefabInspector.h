@@ -8,7 +8,7 @@
 #include "AssetBrowserSession.h"
 #include "DirectoryListing.h"
 #include "ToolPropertyTypes.h"
-#include "VisualPrefab.h"
+#include "SceneComposition.h"
 
 namespace gts::tools
 {
@@ -16,12 +16,10 @@ namespace gts::tools
     {
         public:
         void                             refreshChoices(const std::filesystem::path& assetsRoot);
-        std::vector<ToolPropertySection> describe(const rendering::VisualPrefabPart&       part,
-                                                  const rendering::VisualPrefabAttachment* attachment) const;
-        rendering::VisualPrefabAttachment
-        createAttachment(std::size_t option, std::string name, const rendering::VisualPrefabPart& part) const;
-        static void editAttachment(rendering::VisualPrefabAttachment& attachment, const ToolCommand& command);
-        void        editPart(rendering::VisualPrefabPart& part, const ToolCommand& command) const;
+        static bool                      canAttach(const scene::Node& node);
+        std::vector<ToolPropertySection> describe(const scene::Node& node) const;
+        scene::Node createAttachment(std::size_t option, std::string name, const scene::Node& parent) const;
+        void        editSource(scene::NodeSource& source, const ToolCommand& command) const;
 
         private:
         AssetBrowserSession                    browser;
