@@ -1,6 +1,7 @@
 #include "EngineToolPreviewCoordinator.h"
 #include "AssetBrowserSession.h"
 #include "AssetPreviewWorld.h"
+#include "DebugDrawSettingsComponent.h"
 #include "ParticleEditorSession.h"
 #include "ParticlePreviewWorld.h"
 #include "ECSWorld.h"
@@ -9,6 +10,8 @@
 #include "RenderingControllerContext.h"
 #include "TimeContext.h"
 #include "ToolCommand.h"
+#include <cstdint>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 
@@ -183,7 +186,14 @@ namespace gts::tools
             try
             {
                 assetPreviewWorld->syncAsset(ctx, asset->manifestPath, asset->manifest);
-                data = assetPreviewWorld->buildFrame(deltaSeconds, viewport, &inputCapture);
+                const auto&             settings = debugdraw::ensureSettings(ctx.world);
+                std::optional<uint32_t> colliderHighlight;
+                if (settings.enabled && settings.showColliders)
+                {
+                    const auto& highlight = settings.colliderHighlight;
+                    colliderHighlight     = highlight.manifest == asset->manifestPath ? highlight.shape : 0;
+                }
+                data = assetPreviewWorld->buildFrame(deltaSeconds, viewport, colliderHighlight, inputCapture);
             }
             catch (const std::runtime_error& error)
             {

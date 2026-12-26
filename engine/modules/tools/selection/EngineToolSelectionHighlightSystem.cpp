@@ -35,10 +35,7 @@ namespace gts::tools
         }
 
         EngineToolStateComponent& state = ctx.world.getSingleton<EngineToolStateComponent>();
-        if (!state.visible || !isValidToolEntity(state.selectedEntity) ||
-            !ctx.world.hasComponent<WorldTransformComponent>(state.selectedEntity) ||
-            !ctx.world.hasComponent<BoundsComponent>(state.selectedEntity) ||
-            isToolInternalEntity(ctx.world, state.selectedEntity))
+        if (!state.visible || !showSelectionBounds(ctx.world, state.selectedEntity))
         {
             destroyHighlight(ctx.world, highlight);
             return;

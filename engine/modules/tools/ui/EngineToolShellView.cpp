@@ -8,10 +8,14 @@
 #include <filesystem>
 #include <limits>
 #include <memory>
+#include <span>
 #include <string>
+#include <variant>
 #include <utility>
 #include <vector>
 #include "AssetBrowserSession.h"
+#include "ColliderComponent.h"
+#include "ColliderShape.h"
 #include "DebugDrawSettingsComponent.h"
 #include "ECSControllerSystem.h"
 #include "ECSWorld.h"
@@ -29,6 +33,7 @@
 #include "ParticleModuleAuthoring.h"
 #include "RegisteredSceneInfo.h"
 #include "ToolLaunchPreset.h"
+#include "ToolPropertyTypes.h"
 #include "ToolStringUtils.h"
 #include "UiSystem.h"
 
@@ -61,11 +66,13 @@ namespace gts::tools
         view.status                = state.status;
         view.previewTexture        = previewCoordinator.texture();
 
+        auto& settings             = debugdraw::ensureSettings(ctx.world);
+        view.debugGuidesAvailable  = settings.enabled && activeWorkspace != ToolWorkspace::Particles;
+        view.cameraGuidesVisible   = settings.showCameras;
+        view.colliderGuidesVisible = settings.showColliders;
+
         if (activeWorkspace == ToolWorkspace::World)
         {
-            const auto& settings       = gts::debugdraw::ensureSettings(ctx.world);
-            view.cameraGuidesAvailable = settings.enabled;
-            view.cameraGuidesVisible   = settings.showCameras;
             if (ctx.registeredScenes)
             {
                 view.scenes.reserve(ctx.registeredScenes->size());
@@ -76,10 +83,8 @@ namespace gts::tools
                 }
             }
             worldEditor.fillView(ctx, state, view);
-            return view;
         }
-
-        if (activeWorkspace == ToolWorkspace::Assets)
+        else if (activeWorkspace == ToolWorkspace::Assets)
             fillAssetRows(view);
         else
         {
@@ -90,7 +95,63 @@ namespace gts::tools
             fillPreviewSummary(ctx, view);
         }
 
-        fillPropertySections(view);
+        if (activeWorkspace != ToolWorkspace::World)
+            fillPropertySections(view);
+
+        const auto* asset      = activeWorkspace == ToolWorkspace::Assets ? assetSession.selected() : nullptr;
+        const bool  canInspect = view.details || (asset && asset->valid);
+        if (!view.debugGuidesAvailable || !view.colliderGuidesVisible || !canInspect)
+        {
+            settings.colliderHighlight = {};
+            return view;
+        }
+
+        std::span<const physics::ColliderShape> shapes;
+        if (asset)
+            shapes = asset->manifest.colliders;
+        else if (ctx.world.hasComponent<ColliderComponent>(state.selectedEntity))
+            shapes = ctx.world.getComponent<ColliderComponent>(state.selectedEntity).shapes;
+
+        auto&      highlight = settings.colliderHighlight;
+        const bool sameOwner =
+            asset ? highlight.manifest == asset->manifestPath : highlight.entity == state.selectedEntity;
+        if (highlight.shape != 0 && (!sameOwner || highlight.shape > shapes.size()))
+            highlight = {};
+
+        ToolPropertySection section;
+        section.title       = "Colliders";
+        section.collapseKey = "colliders";
+        section.labelWidth  = asset ? 0.21f : 0.30f;
+        if (shapes.empty())
+            section.properties.push_back(readOnlyProperty("collider.shapes", "Shapes", "None"));
+        else
+        {
+            auto& selector             = section.properties.emplace_back();
+            selector.id                = "collider.shape";
+            selector.displayName       = "Shape";
+            selector.kind              = ToolPropertyKind::Enum;
+            selector.uintValue         = highlight.shape;
+            selector.command.type      = ToolCommandType::HighlightCollider;
+            selector.command.workspace = activeWorkspace;
+            if (asset)
+                selector.command.value = asset->manifestPath;
+            else
+                selector.command.index = state.selectedEntity.id;
+
+            selector.enumValues.push_back({0, "All shapes"});
+            for (const auto& shape : shapes)
+            {
+                const auto  number = static_cast<uint32_t>(selector.enumValues.size());
+                const char* type   = "Capsule";
+                if (std::holds_alternative<physics::Box>(shape.geometry))
+                    type = "Box";
+                else if (std::holds_alternative<physics::Sphere>(shape.geometry))
+                    type = "Sphere";
+                const auto role = shape.role == physics::ColliderRole::Trigger ? "Trigger" : "Solid";
+                selector.enumValues.push_back({number, std::to_string(number) + "  " + type + " / " + role});
+            }
+        }
+        view.propertySections.insert(view.propertySections.begin(), std::move(section));
         return view;
     }
 

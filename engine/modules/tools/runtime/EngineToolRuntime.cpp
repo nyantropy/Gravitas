@@ -154,7 +154,7 @@ namespace gts::tools
             persistentGizmoState.activeAxis         = EngineGizmoAxis::None;
             persistentGizmoState.activeEntity       = invalidToolEntity();
             persistentGizmoState.completedEntity    = invalidToolEntity();
-            persistentDebugDrawSettings.showCameras = false;
+            persistentDebugDrawSettings.resetGuides();
 
             shellSystem.resetScene(execution.preview);
             cameraSystem             = EngineToolCameraSystem{};

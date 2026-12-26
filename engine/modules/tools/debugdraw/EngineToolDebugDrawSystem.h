@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <unordered_map>
 #include "BoundsComponent.h"
+#include "ColliderGuides.h"
 #include "DebugDrawPrimitives.h"
 #include "DebugDrawQueueComponent.h"
 #include "ECSControllerSystem.h"
@@ -28,6 +29,8 @@ namespace gts::tools
         void update(const EcsControllerContext& ctx) override;
 
         private:
+        ColliderGuides colliderGuides;
+
         struct CachedBoundsLines
         {
             glm::mat4                                     worldMatrix = glm::mat4(1.0f);

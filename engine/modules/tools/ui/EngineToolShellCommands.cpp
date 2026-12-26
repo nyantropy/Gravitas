@@ -21,6 +21,7 @@
 #include "EngineToolShellComposition.h"
 #include "EngineToolStateComponent.h"
 #include "EngineToolWorkspaceComponent.h"
+#include "Entity.h"
 #include "GraphicsConstants.h"
 #include "GtsPaths.h"
 #include "InputBindingRegistry.h"
@@ -107,6 +108,28 @@ namespace gts::tools
             {
                 auto& settings = gts::debugdraw::ensureSettings(ctx.world);
                 settings.showCameras = !settings.showCameras;
+                break;
+            }
+
+            case ToolCommandType::ToggleColliderGuides:
+            {
+                auto& settings             = debugdraw::ensureSettings(ctx.world);
+                settings.showColliders     = !settings.showColliders;
+                settings.colliderHighlight = {};
+                break;
+            }
+
+            case ToolCommandType::HighlightCollider:
+            {
+                auto& highlight = debugdraw::ensureSettings(ctx.world).colliderHighlight;
+                highlight       = {};
+                if (command.uintValue == 0)
+                    break;
+                highlight.shape = command.uintValue;
+                if (command.workspace == ToolWorkspace::Assets)
+                    highlight.manifest = command.value;
+                else
+                    highlight.entity = Entity{static_cast<EntityId>(command.index)};
                 break;
             }
 

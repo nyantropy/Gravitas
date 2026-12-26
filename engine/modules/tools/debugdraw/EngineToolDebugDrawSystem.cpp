@@ -5,6 +5,7 @@
 #include "ActiveCameraViewStateComponent.h"
 #include "BoundsComponent.h"
 #include "CameraDescriptionComponent.h"
+#include "ColliderComponent.h"
 #include "DebugDrawPrimitives.h"
 #include "DebugDrawBatchPrimitives.h"
 #include <span>
@@ -17,6 +18,8 @@
 #include "EngineToolRaycast.h"
 #include "EngineToolSelectionHelpers.h"
 #include "EngineToolStateComponent.h"
+#include "EngineToolWorkspaceComponent.h"
+#include "ToolWorkspace.h"
 #include "GlmConfig.h"
 #include "RendererCameraSceneFeature.h"
 #include "TransformMatrixHelpers.h"
@@ -45,6 +48,20 @@ namespace gts::tools
 
         gts::debugdraw::DebugDrawQueueComponent& queue     = gts::debugdraw::ensureQueue(ctx.world);
         const float                              thickness = settings.lineThickness;
+        if (settings.showColliders &&
+            ctx.world.getSingleton<EngineToolWorkspaceComponent>().activeWorkspace == ToolWorkspace::World)
+        {
+            const auto& highlight = settings.colliderHighlight;
+            ctx.world.forEachNonstructural<const WorldTransformComponent, const ColliderComponent>(
+                [&](Entity entity, const WorldTransformComponent& transform, const ColliderComponent& collider)
+                {
+                    const bool selected = entity == state.selectedEntity;
+                    const auto shape    = selected && highlight.entity == entity ? highlight.shape : 0;
+                    colliderGuides.draw(
+                        queue, collider.shapes, transform.matrix, selected ? thickness : thickness * 0.6f, shape);
+                });
+        }
+
         if (settings.allBounds)
             drawAllBounds(ctx.world, queue, state, thickness);
 
@@ -96,12 +113,8 @@ namespace gts::tools
                                                        const EngineToolStateComponent&          state,
                                                        float                                    thickness)
     {
-        if (!isValidToolEntity(state.selectedEntity) || isToolInternalEntity(world, state.selectedEntity) ||
-            !world.hasComponent<WorldTransformComponent>(state.selectedEntity) ||
-            !world.hasComponent<BoundsComponent>(state.selectedEntity))
-        {
+        if (!showSelectionBounds(world, state.selectedEntity))
             return;
-        }
 
         gts::debugdraw::bounds(queue,
                                world.getComponent<WorldTransformComponent>(state.selectedEntity).matrix,

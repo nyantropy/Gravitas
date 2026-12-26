@@ -234,7 +234,7 @@ namespace gts::tools
                     ctx.input->popContext(gts::input::defaults::tools::NavigationContext);
                 ctx.input->popContext(gts::input::defaults::tools::Context);
             }
-            gts::debugdraw::ensureSettings(ctx.world).showCameras = false;
+            gts::debugdraw::ensureSettings(ctx.world).resetGuides();
             inputCapture.clear(ctx.world);
             previewCoordinator.clear(ctx.world);
             previewCoordinator.destroy();

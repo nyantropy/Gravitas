@@ -4,7 +4,9 @@
 #include "RenderingControllerContext.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -13,6 +15,8 @@
 #include "VisualAsset.h"
 #include "GtsModels.h"
 #include "CameraDescriptionComponent.h"
+#include "DebugDrawBatchPrimitives.h"
+#include "DebugDrawSystem.h"
 #include "DirectionalLightComponent.h"
 #include "DynamicMeshComponent.h"
 #include "ECSWorld.h"
@@ -59,6 +63,8 @@ namespace gts::tools
         if (installed || !inputs.resources)
             return;
 
+        // Consume this frame's lines before transform and geometry preparation.
+        world.addControllerSystem<debugdraw::DebugDrawSystem>(inputs.execution.preparation);
         installPreviewScene(world, inputs);
         installed = true;
 
@@ -270,7 +276,8 @@ namespace gts::tools
 
     EditorPreviewRenderData AssetPreviewWorld::buildFrame(float                                  dt,
                                                           const RenderViewportRect&              viewport,
-                                                          const EngineToolInputCaptureComponent* inputCapture)
+                                                          std::optional<uint32_t>                colliderHighlight,
+                                                          const EngineToolInputCaptureComponent& inputCapture)
     {
         EditorPreviewRenderData data;
         if (!installed || !entityAlive(assetEntity))
@@ -298,8 +305,7 @@ namespace gts::tools
             cameraState.distance = glm::clamp(cameraState.distance, cameraState.minDistance, cameraState.maxDistance);
         }
 
-        if (inputCapture != nullptr)
-            applyOrbitCameraInput(cameraState, *inputCapture, true);
+        applyOrbitCameraInput(cameraState, inputCapture, true);
 
         TransformComponent& transform = world.getComponent<TransformComponent>(cameraEntity);
         transform.position            = orbitCameraPosition(cameraState);
@@ -328,6 +334,16 @@ namespace gts::tools
         previewCtx.time                = &previewTime;
         rendering.window               = viewport;
         rendering.sceneViewport        = rendering.window;
+
+        if (colliderHighlight && !currentManifest.colliders.empty())
+        {
+            const auto placement = world.getComponent<TransformComponent>(assetEntity).getModelMatrix();
+            colliderGuides.draw(debugdraw::ensureQueue(world),
+                                currentManifest.colliders,
+                                placement,
+                                bounds.radius * 0.012f,
+                                *colliderHighlight);
+        }
 
         world.updateControllers(previewCtx);
 

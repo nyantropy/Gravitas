@@ -21,5 +21,7 @@ namespace gts::tools
 
     bool entitySelectable(const ECSWorld& world, Entity entity);
 
+    bool showSelectionBounds(const ECSWorld& world, Entity entity);
+
     bool isToolInternalEntity(const ECSWorld& world, Entity entity);
 } // namespace gts::tools

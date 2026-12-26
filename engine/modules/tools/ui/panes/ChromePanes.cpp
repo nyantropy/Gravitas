@@ -132,11 +132,14 @@ namespace gts::tools
         actions.build(context, actionGroup.content(), font, slots, ToolTheme::buttonTextScale);
         std::array<ToolToolbarButtonSlot, 6> worldSlots;
         for (size_t i = 0; i < worldSlots.size(); ++i)
-            worldSlots[i].layout = toolui::rect(0.27f + 0.09f * static_cast<float>(i), 0.15f, 0.084f, 0.70f);
+            worldSlots[i].layout = toolui::rect(0.27f + 0.073f * static_cast<float>(i), 0.15f, 0.067f, 0.70f);
         worldActions.build(context, content(), font, worldSlots);
         place.build(context,
                     content(),
                     button("Add to World", toolui::rect(0.82f, 0.15f, 0.165f, 0.70f), ToolTheme::buttonTextScale));
+        colliderGuides.build(context,
+                             content(),
+                             button("Colliders", toolui::rect(0.71f, 0.15f, 0.10f, 0.70f), ToolTheme::buttonTextScale));
         auto guidesLayout                            = toolui::rect(0.82f, 0.15f, 0.165f, 0.70f);
         guidesLayout.constraints.preferredWidth      = {UiLayoutUnit::Pixels, 144.0f};
         guidesLayout.constraints.horizontalAlignment = UiLayoutAlignment::End;
@@ -156,13 +159,13 @@ namespace gts::tools
         sceneCaption.setText(context, particleWorkspace ? "Effect" : assets ? "Asset" : "Scene");
         sceneLabel.setText(context, particleWorkspace ? view.particleTitle : assets ? view.assetTitle : activeScene);
         auto groupLayout        = context.document.findNode(sceneGroup.root())->layout;
-        groupLayout.anchorMax.x = particleWorkspace ? 0.40f : assets ? 0.46f : 0.26f;
+        groupLayout.anchorMax.x = particleWorkspace ? 0.40f : assets ? 0.38f : 0.26f;
         context.ui.setLayout(context.surface, sceneGroup.root(), groupLayout);
         workspaceInfo.setVisible(
             context, visible && ((assets && !view.assets.empty()) || (particleWorkspace && view.particleLoaded)));
         if (assets)
         {
-            context.ui.setLayout(context.surface, workspaceInfo.root(), toolui::rect(0.47f, 0, 0.32f, 1));
+            context.ui.setLayout(context.surface, workspaceInfo.root(), toolui::rect(0.39f, 0, 0.31f, 1));
             workspaceInfo.setText(
                 context, view.previewMessage.empty() ? "Drag to orbit   |   Scroll to zoom" : "Preview unavailable");
         }
@@ -194,10 +197,16 @@ namespace gts::tools
         worldActions.sync(context, 5, world, "Redo", view.canRedo, false);
         syncToolButton(context,
                        cameraGuides,
-                       visible && view.cameraGuidesAvailable,
+                       world && view.debugGuidesAvailable,
                        view.cameraGuidesVisible ? "Hide cameras" : "Show cameras",
                        true,
                        view.cameraGuidesVisible);
+        syncToolButton(context,
+                       colliderGuides,
+                       visible && view.debugGuidesAvailable,
+                       "Colliders",
+                       true,
+                       view.colliderGuidesVisible);
     }
 
     void ToolToolbarPane::onEvent(gts::ui::UiWidgetContext& context,
@@ -224,6 +233,9 @@ namespace gts::tools
             commands.push(ToolCommandType::Undo);
         if (worldActions.consumePressed(5))
             commands.push(ToolCommandType::Redo);
+        colliderGuides.onEvent(context, event);
+        if (colliderGuides.consumePressed())
+            commands.push({ToolCommandType::ToggleColliderGuides});
         cameraGuides.onEvent(context, event);
         if (cameraGuides.consumePressed())
             commands.push({ToolCommandType::ToggleCameraGuides});
@@ -247,6 +259,7 @@ namespace gts::tools
         workspaceInfo.destroy(context);
         actions.destroy(context);
         cameraGuides.destroy(context);
+        colliderGuides.destroy(context);
         place.destroy(context);
         worldActions.destroy(context);
         actionGroup.destroy(context);

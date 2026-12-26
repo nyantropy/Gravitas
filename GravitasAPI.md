@@ -2672,6 +2672,19 @@ previous scene's selection and camera guides. With debug drawing enabled,
 start off, hide near the viewer and reset when the tools close. Setting
 `debugDraw` to `false` hides the control. Gizmos remain independently configurable.
 
+With debug drawing enabled, **Colliders** toggles the same guides in
+**Assets** and **World**. Assets shows the manifest's [default shapes](#authored-colliders)
+at the preview pose. World shows live shapes at their world transforms,
+including inherited shapes, overrides and volumes without visuals.
+Solid outlines are cyan and triggers are orange. An object with guides
+uses them in place of its yellow selection box.
+
+Choose a numbered **Shape** in the Assets inspector or in **World → Details**
+for an authored node to highlight it in yellow. **All shapes** restores the
+role colors. Changing the selection clears the highlight. The guides start
+off and reset when the scene changes or the tools close. Inspecting shapes
+leaves the document, preview camera and animation playback unchanged.
+
 In **World → Hierarchy**, search selectable labelled objects by name or
 category. The list groups children under parents and pages large scenes.
 Select a row or pick an object by its bounds. Picking ignores bounds enclosing

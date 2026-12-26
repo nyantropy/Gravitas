@@ -14,6 +14,8 @@ namespace gts::tools
     {
         SetWorkspace,
         ToggleCameraGuides,
+        ToggleColliderGuides,
+        HighlightCollider,
         LoadScene,
         ShowHierarchy,
         CreateGroup,

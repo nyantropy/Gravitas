@@ -1,12 +1,14 @@
 #pragma once
 #include "ToolExecutionInputs.h"
 #include "AssetManifest.h"
+#include "ColliderGuides.h"
 #include "ECSWorld.h"
 #include "GtsModelClipReference.h"
 #include "RenderPipeline.h"
 #include "EngineToolViewportCameraControl.h"
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -60,9 +62,11 @@ namespace gts::tools
         void                 stepSample(bool reverse);
         void                 seek(double timeSeconds);
 
+        // No highlight value hides guides. Zero draws every shape in its role color.
         EditorPreviewRenderData buildFrame(float                                  dt,
                                            const RenderViewportRect&              viewport,
-                                           const EngineToolInputCaptureComponent* inputCapture = nullptr);
+                                           std::optional<uint32_t>                colliderHighlight,
+                                           const EngineToolInputCaptureComponent& inputCapture);
 
         private:
         struct FramedBounds;
@@ -70,6 +74,7 @@ namespace gts::tools
         ToolPreviewInputs          inputs;
         ECSWorld                   world;
         RenderPipeline             renderPipeline;
+        ColliderGuides             colliderGuides;
         Entity                     cameraEntity = INVALID_ENTITY;
         Entity                     assetEntity  = INVALID_ENTITY;
         assets::AssetManifest      currentManifest;

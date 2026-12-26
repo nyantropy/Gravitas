@@ -82,8 +82,9 @@ namespace gts::tools
         float viewportHeight        = 0.768f;
 
         std::string                            activeSceneName;
-        bool                                   cameraGuidesAvailable = false;
+        bool                                   debugGuidesAvailable  = false;
         bool                                   cameraGuidesVisible   = false;
+        bool                                   colliderGuidesVisible = false;
         std::string                            status;
         std::vector<ToolSelectableRowData>     scenes;
         bool                                   hierarchy    = false;

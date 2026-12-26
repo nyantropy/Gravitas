@@ -3,6 +3,13 @@
 
 namespace gts::debugdraw
 {
+    void DebugDrawSettingsComponent::resetGuides()
+    {
+        showCameras       = false;
+        showColliders     = false;
+        colliderHighlight = {};
+    }
+
     DebugDrawSettingsComponent& ensureSettings(ECSWorld& world)
     {
         if (!world.hasAny<DebugDrawSettingsComponent>())

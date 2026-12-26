@@ -78,6 +78,7 @@ namespace gts::tools
         ToolToolbarRow          worldActions;
         gts::ui::UiButtonWidget place;
         gts::ui::UiButtonWidget cameraGuides;
+        gts::ui::UiButtonWidget colliderGuides;
     };
 
     class StatusBarPane final : public ToolPaneBase
