@@ -90,6 +90,7 @@ GPU state, resource caches or engine command consumers.
 | Collider authoring and placement | `gravitas_physics_contracts` | `ColliderShape.h`, `ColliderJson.h`, `ColliderComponent.h`, `PhysicsBodyComponent.h` |
 | Point contact with a horizontal plane | `gravitas_physics_contracts` | `GroundPlane.h` |
 | Contact observations | `gravitas_physics_contracts` | `IGtsPhysicsModule.h`, `CollisionEvent.h`, `ScenePhysics.h` |
+| Closest points and penetration between two shapes | `gravitas_physics` | `ColliderContact.h` |
 | Collision feature installation | `gravitas_physics` | `PhysicsSceneFeature.h` |
 | Collider outlines and debug profiling | `gravitas_physics` | `PhysicsDiagnostics.h` |
 | Model requests, world occurrences and animation | `gravitas_model_frontend` | `GtsModels.h`, `ModelInstanceComponent.h`, `GtsModelHandle.h`, `GtsModelClipReference.h` |
@@ -1561,6 +1562,23 @@ Contacts are world-local and valid until the next physics update or scene reset.
 Check entity liveness and deduplicate gameplay effects before retaining work.
 Physics reports overlaps only. It dispatches no ECS events and applies no movement
 or collision response.
+
+For geometry on a specific pair, call
+[`gts::physics::queryColliderContact(a, worldA, b, worldB)`](engine/modules/physics/queries/ColliderContact.h)
+with two `ColliderShape` values and their entity world matrices. This uses the
+same placement validation and narrow phase as simulation. It works without a
+scene, ignores solid and trigger roles and returns a `ColliderContact` by value
+even when the shapes are apart. Invalid placements throw `std::invalid_argument`.
+
+- `pointA` and `pointB` are world-space points on the respective surfaces.
+  For separated shapes they form a closest pair.
+- `separation` is the positive gap, zero for touching, or negative penetration.
+  The simulation's float tolerance rounds a tiny positive gap to zero while
+  keeping both points on the original surfaces.
+- `normal` is a world-space unit vector from A toward B. For penetration,
+  translating B by `normal * penetrationDepth()` brings the points together.
+  `penetrationDepth()` is zero for touching or separated shapes. Where several
+  directions or point pairs are equally valid, the query returns one of them.
 
 `gts::physics::appendColliderOutline(shape, worldMatrix, lines)` in
 [PhysicsDiagnostics.h](engine/modules/physics/diagnostics/PhysicsDiagnostics.h)

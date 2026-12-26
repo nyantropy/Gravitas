@@ -7,6 +7,8 @@
 
 namespace gts::physics
 {
+    struct ColliderContact;
+
     struct OrientedBox
     {
         glm::dmat3 axes;
@@ -23,7 +25,10 @@ namespace gts::physics
     struct ResolvedColliderShape
     {
         ResolvedColliderShape(const ColliderShape& shape, const glm::mat4& world);
-        bool overlaps(const ResolvedColliderShape& other) const;
+
+        // Return the simulation's overlap decision. When requested, measure the
+        // original surfaces even on a miss, before applying the contact tolerance.
+        bool overlaps(const ResolvedColliderShape& other, ColliderContact* contact = nullptr) const;
 
         ColliderRole                              role;
         glm::dvec3                                center;

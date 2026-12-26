@@ -3,6 +3,7 @@ add_library(gravitas_physics STATIC
     internal/PhysicsSystem.cpp
     internal/PhysicsWorld.cpp
     internal/ResolvedColliderShape.cpp
+    queries/ColliderContact.cpp
     scene/PhysicsSceneFeature.cpp
 )
 target_compile_features(gravitas_physics PUBLIC cxx_std_20)
@@ -11,6 +12,7 @@ gravitas_enable_warnings(gravitas_physics)
 
 target_include_directories(gravitas_physics PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/diagnostics"
+    "${CMAKE_CURRENT_SOURCE_DIR}/queries"
     "${CMAKE_CURRENT_SOURCE_DIR}/scene"
     PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/internal"

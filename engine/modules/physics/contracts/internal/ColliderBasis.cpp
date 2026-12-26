@@ -41,7 +41,14 @@ namespace gts::physics
             throw std::invalid_argument("Collider transform contains shear");
 
         if (box)
+        {
+            // Closest points use the transpose as the inverse. Remove float rotation
+            // roundoff after the shear check and preserve the handedness of mirrored boxes.
+            axes[1]          = glm::normalize(axes[1] - axes[0] * glm::dot(axes[0], axes[1]));
+            const auto third = glm::cross(axes[0], axes[1]);
+            axes[2]          = glm::dot(third, axes[2]) < 0.0 ? -third : third;
             return;
+        }
 
         if (std::abs(scale.x - scale.y) > tolerance * scale.y || std::abs(scale.z - scale.y) > tolerance * scale.y)
             throw std::invalid_argument("Sphere and capsule colliders require uniform scale");
