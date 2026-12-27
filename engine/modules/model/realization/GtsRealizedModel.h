@@ -14,6 +14,13 @@ struct GtsRealizedModelOccurrence
     std::optional<uint32_t> garmentIndex;
 };
 
+struct GtsRealizedCloth
+{
+    // Fixed within the skin palette, even when another garment is hidden or disabled.
+    uint32_t firstParticle;
+    float    maxOffset = 0;
+};
+
 // Shared derived definition. Hierarchy, bindings, materials and dependencies stay in model.
 struct GtsRealizedModel
 {
@@ -22,4 +29,5 @@ struct GtsRealizedModel
     std::variant<std::vector<glm::mat4>, std::string> authoredNodeTransforms;
     std::vector<GtsRealizedGeometry>                  geometry;
     std::vector<GtsRealizedModelOccurrence>           occurrences;
+    std::vector<GtsRealizedCloth>                     cloth;
 };

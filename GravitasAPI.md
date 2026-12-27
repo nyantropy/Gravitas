@@ -2629,11 +2629,16 @@ model space and particle order. The instance reads them during the call.
 An invalid index, mismatched size or non-finite value throws
 `std::invalid_argument` and leaves the previous surface intact.
 
-Each moving triangle carries its bound vertices by barycentric position and
-oriented bind offset. The model computes the correction relative to the
-visible vertex's own skinned position. This keeps the garment on the surface
-even when the two meshes follow different bones at a joint. The renderer
-blends from the morphed, skinned vertex to the simulated surface by the
+The instance publishes one model-space position and motion flag per particle.
+The renderer shares immutable vertex bindings across instances and uploads
+each active surface alongside its instance's skin palette. The skinned vertex
+shader reconstructs each moving triangle's bound vertices from barycentric
+weights and oriented bind offsets. It computes the correction relative to the
+visible vertex's own skinned position, even when the two meshes follow
+different bones at a joint. Culling includes the particle bounds expanded
+by the largest influenced bind offset alongside the animated mesh bounds.
+
+The shader blends from the morphed, skinned vertex to the simulated surface by the
 painted influence. At full influence the surface replaces the animated
 position and morph normal deltas, so authored cloth corrections cannot
 double the motion. At zero influence ordinary animation supplies both

@@ -1,18 +1,19 @@
 #pragma once
 
+#include <cstdint>
+#include <memory>
 #include <vector>
 
+#include "AssetTypes.h"
 #include "GlmConfig.h"
 
-// Model-space corrections in prepared vertex order, shared by every primitive and view of this pose.
-struct GtsClothVertexMotion
-{
-    glm::vec4 displacementAndInfluence{0};
-    glm::vec4 rotation{0, 0, 0, 1}; // Unit quaternion (x, y, z, w).
-};
+struct GtsModelCloth;
 
 struct GtsClothDeformation
 {
-    std::vector<GtsClothVertexMotion> vertices;
-    glm::vec3                         maxDisplacement{0};
+    std::shared_ptr<const GtsModelCloth> garment;
+    uint32_t                             firstParticle;
+    // Model-space xyz and a flag indicating movement from the animated target.
+    std::vector<glm::vec4>      particles;
+    gts::rendering::AssetBounds bounds;
 };

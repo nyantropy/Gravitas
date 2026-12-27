@@ -1,5 +1,7 @@
 #include "VulkanSkinPaletteBuffer.h"
+#include <algorithm>
 #include <cmath>
+#include "GtsClothDeformation.h"
 #include <limits>
 #include <stdexcept>
 #include <string>
@@ -80,7 +82,9 @@ VkDescriptorSet VulkanSkinPaletteBuffer::descriptorSet(uint32_t frame) const
     return sets.at(frame);
 }
 
-void VulkanSkinPaletteBuffer::update(uint32_t frame, const GtsSkinPalette& palette)
+void VulkanSkinPaletteBuffer::update(uint32_t                                    frame,
+                                     const GtsSkinPalette&                       palette,
+                                     std::span<const GtsClothDeformation* const> cloth)
 {
     auto&      buffer = buffers.at(frame);
     const auto count  = palette.matrices.size();
@@ -91,11 +95,23 @@ void VulkanSkinPaletteBuffer::update(uint32_t frame, const GtsSkinPalette& palet
             for (int r = 0; r < 4; ++r)
                 if (!std::isfinite(palette.matrices[slot][c][r]))
                     throw std::invalid_argument("Non-finite skin palette matrix at slot " + std::to_string(slot));
-    const VkDeviceSize bytes = count * MatrixStride;
+    const VkDeviceSize matrixBytes = count * MatrixStride;
+    VkDeviceSize       bytes       = matrixBytes;
+    for (const auto* surface : cloth)
+    {
+        const VkDeviceSize end = surface->firstParticle + surface->particles.size();
+        bytes                  = std::max(bytes, matrixBytes + end * sizeof(glm::vec4));
+    }
+    if (bytes > maxBytes)
+        throw std::invalid_argument("Cloth and skin palette exceed device storage range");
     if (!buffer || buffer->capacity() < bytes)
         buffer =
             std::make_unique<VulkanSkinningBuffer>(device, physicalDevice, bytes, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
-    buffer->write(palette.matrices.data(), bytes);
+    buffer->write(palette.matrices.data(), matrixBytes);
+    for (const auto* surface : cloth)
+        buffer->write(surface->particles.data(),
+                      surface->particles.size() * sizeof(glm::vec4),
+                      matrixBytes + surface->firstParticle * sizeof(glm::vec4));
     VkDescriptorBufferInfo info{buffer->handle(), 0, bytes};
     VkWriteDescriptorSet   write{};
     write.sType           = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;

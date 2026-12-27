@@ -35,11 +35,11 @@ VulkanSkinningBuffer::~VulkanSkinningBuffer()
         vkFreeMemory(device, memory, nullptr);
 }
 
-void VulkanSkinningBuffer::write(const void* data, VkDeviceSize size)
+void VulkanSkinningBuffer::write(const void* data, VkDeviceSize size, VkDeviceSize offset)
 {
-    if (!mapped || !data || size > bytes)
+    if (!mapped || !data || offset > bytes || size > bytes - offset)
         throw std::invalid_argument("Invalid skinned buffer write");
-    std::memcpy(mapped, data, static_cast<size_t>(size));
+    std::memcpy(static_cast<std::byte*>(mapped) + offset, data, static_cast<size_t>(size));
 }
 
 VkBuffer VulkanSkinningBuffer::handle() const

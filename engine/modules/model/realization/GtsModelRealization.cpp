@@ -1,6 +1,7 @@
 #include "GtsModelRealization.h"
 
 #include "GtsModelValidationMath.h"
+#include <algorithm>
 #include <utility>
 #include <stdexcept>
 #include <map>
@@ -22,10 +23,25 @@ GtsModelRealizationResult realizeGtsModel(GtsModelHandle model)
     result->model = model;
     std::vector<GtsModelDiagnostic> diagnostics;
     // First occurrence defines output order; ordered lookup is never used for traversal.
-    using Key = std::tuple<uint32_t, std::optional<uint32_t>>;
+    using Key = std::tuple<uint32_t, std::optional<uint32_t>, std::optional<uint32_t>>;
     std::map<Key, uint32_t> definitions;
     const auto*             canonical = model->canonicalModel();
     const auto*             cooked    = model->preparedModel();
+    std::map<uint32_t, uint32_t> garments;
+    if (canonical && !canonical->cloth.empty())
+    {
+        std::vector<uint32_t> counts(canonical->skinBindings.size());
+        for (const auto& garment : canonical->cloth)
+        {
+            garments.emplace(garment.garmentNode, result->cloth.size());
+            auto& count   = counts[garment.skinBinding];
+            auto& surface = result->cloth.emplace_back(count);
+            count += static_cast<uint32_t>(garment.particles.size());
+            for (const auto& binding : garment.bindings)
+                if (binding.influence > 0)
+                    surface.maxOffset = std::max(surface.maxOffset, glm::length(binding.offset));
+        }
+    }
     // Resolve the model-to-pose correspondence once, shared by every instance.
     std::map<uint32_t, std::pair<uint32_t, uint32_t>> poseNodes;
     const auto                                        uses = model->hierarchyUses();
@@ -54,7 +70,10 @@ GtsModelRealizationResult realizeGtsModel(GtsModelHandle model)
         if (!node.meshIndex)
             continue;
         const auto meshIndex = *node.meshIndex;
-        const Key  key{meshIndex, node.skinBindingIndex};
+        std::optional<uint32_t> garmentIndex;
+        if (const auto found = garments.find(nodeIndex); found != garments.end())
+            garmentIndex = found->second;
+        const Key  key{meshIndex, node.skinBindingIndex, garmentIndex};
         auto       found = definitions.find(key);
         if (found == definitions.end())
         {
@@ -99,11 +118,7 @@ GtsModelRealizationResult realizeGtsModel(GtsModelHandle model)
             }
             found = definitions.emplace(key, static_cast<uint32_t>(result->geometry.size() - 1)).first;
         }
-        GtsRealizedModelOccurrence occurrence{nodeIndex, found->second, node.skinBindingIndex, {}, {}, {}};
-        if (canonical)
-            for (uint32_t i = 0; i < canonical->cloth.size(); ++i)
-                if (canonical->cloth[i].garmentNode == nodeIndex)
-                    occurrence.garmentIndex = i;
+        GtsRealizedModelOccurrence occurrence{nodeIndex, found->second, node.skinBindingIndex, {}, {}, garmentIndex};
         if (const auto pose = poseNodes.find(nodeIndex); pose != poseNodes.end())
         {
             occurrence.hierarchyUseIndex = pose->second.first;

@@ -71,6 +71,18 @@ namespace gts::physics
         }
     }
 
+    float ClothLayer::Bounds::distanceSquared(const Bounds& other) const
+    {
+        const auto gap = [](float low, float high, float otherLow, float otherHigh)
+        {
+            return std::max(0.0f, std::max(low - otherHigh, otherLow - high));
+        };
+        const float x = gap(minimum.x, maximum.x, other.minimum.x, other.maximum.x);
+        const float y = gap(minimum.y, maximum.y, other.minimum.y, other.maximum.y);
+        const float z = gap(minimum.z, maximum.z, other.minimum.z, other.maximum.z);
+        return x * x + y * y + z * z;
+    }
+
     LayerContact ClothLayer::contact(const glm::vec3& point, float thickness) const
     {
         LayerContact hit;
@@ -82,11 +94,10 @@ namespace gts::physics
         float                    best    = reach * reach;
         const glm::uvec3*        closest = nullptr;
         math::TriangleProjection projection{};
+        const Bounds             query{point, point};
         const auto               visit = [&](const auto& self, size_t index) -> void
         {
-            const auto& box   = bounds[index];
-            const auto  delta = point - glm::clamp(point, box.minimum, box.maximum);
-            if (glm::dot(delta, delta) >= best)
+            if (query.distanceSquared(bounds[index]) >= best)
                 return;
             const auto& node = tree->nodes[index];
             if (!node.count)
@@ -97,6 +108,8 @@ namespace gts::physics
             }
             for (size_t j = node.first; j < node.first + node.count; ++j)
             {
+                if (query.distanceSquared(faceBounds[j]) >= best)
+                    continue;
                 const auto& face      = tree->triangles[j];
                 const auto& a         = positions[face.x];
                 const auto& b         = positions[face.y];
@@ -237,8 +250,7 @@ namespace gts::physics
         pairs.clear();
         const auto close = [&](const Bounds& a, const Bounds& b)
         {
-            const auto delta = glm::max(glm::max(a.minimum - b.maximum, b.minimum - a.maximum), glm::vec3(0));
-            return glm::dot(delta, delta) < searchRadius * searchRadius;
+            return a.distanceSquared(b) < searchRadius * searchRadius;
         };
         const auto particlesAgainstFace = [&](size_t a, size_t b)
         {

@@ -73,9 +73,10 @@ std::span<const GtsMorphTarget> GtsRealizedGeometry::morphTargets() const
     return {};
 }
 
-gts::rendering::AssetBounds GtsRealizedGeometry::worldBounds(const glm::mat4&           placement,
-                                                             std::span<const glm::mat4> palette,
-                                                             std::span<const float>     morphWeights) const
+gts::rendering::AssetBounds GtsRealizedGeometry::worldBounds(const glm::mat4&                   placement,
+                                                             std::span<const glm::mat4>         palette,
+                                                             std::span<const float>             morphWeights,
+                                                             const gts::rendering::AssetBounds* cloth) const
 {
     if (morphWeights.size() != deltaBounds.size())
         throw std::runtime_error("Morph weights must cover the mesh targets");
@@ -90,10 +91,8 @@ gts::rendering::AssetBounds GtsRealizedGeometry::worldBounds(const glm::mat4&   
         deltaMax += glm::max(a, b);
     }
     gts::rendering::AssetBounds result;
-    const auto                  includeBox = [&](const gts::rendering::AssetBounds& box, const glm::mat4& transform)
+    const auto                  includeBox = [&](const glm::vec3& min, const glm::vec3& max, const glm::mat4& transform)
     {
-        const auto      min    = box.min + deltaMin;
-        const auto      max    = box.max + deltaMax;
         const glm::vec3 center = transform * glm::vec4((min + max) * 0.5f, 1);
         const glm::mat3 linear(transform);
         const glm::mat3 absolute{glm::abs(linear[0]), glm::abs(linear[1]), glm::abs(linear[2])};
@@ -105,17 +104,21 @@ gts::rendering::AssetBounds GtsRealizedGeometry::worldBounds(const glm::mat4&   
     if (!skinnedMesh())
     {
         if (meshBounds.valid)
-            includeBox(meshBounds, placement);
+            includeBox(meshBounds.min + deltaMin, meshBounds.max + deltaMax, placement);
         return result;
     }
 
     if (palette.size() < jointBounds.size())
         throw std::runtime_error("Skin palette does not cover the mesh joint slots");
 
+    // Displacement follows skinning, so only placement can scale or rotate it.
+    if (cloth)
+        includeBox(cloth->min, cloth->max, placement);
+
     // Normalized, nonnegative weights keep each blended vertex inside the union's enclosing box.
     for (size_t slot = 0; slot < jointBounds.size(); ++slot)
         if (jointBounds[slot].valid)
-            includeBox(jointBounds[slot], placement * palette[slot]);
+            includeBox(jointBounds[slot].min + deltaMin, jointBounds[slot].max + deltaMax, placement * palette[slot]);
     return result;
 }
 

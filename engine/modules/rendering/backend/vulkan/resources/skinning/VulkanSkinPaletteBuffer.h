@@ -2,10 +2,12 @@
 
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <vector>
 #include <vulkan/vulkan.h>
 
 struct GtsSkinPalette;
+struct GtsClothDeformation;
 class VulkanSkinningBuffer;
 
 class VulkanSkinPaletteBuffer
@@ -27,7 +29,7 @@ class VulkanSkinPaletteBuffer
 
     // Update only after this frame slot's fence has completed and before recording/submitting its draws.
     // Destroy only after all uses complete. Device and physicalDevice outlive this resource.
-    void update(uint32_t frame, const GtsSkinPalette& palette);
+    void update(uint32_t frame, const GtsSkinPalette& palette, std::span<const GtsClothDeformation* const> cloth);
 
     private:
     VkDevice                                           device;

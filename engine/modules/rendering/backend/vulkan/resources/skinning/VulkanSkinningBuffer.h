@@ -24,7 +24,7 @@ class VulkanSkinningBuffer
 
     VkBuffer     handle() const;
     VkDeviceSize capacity() const;
-    void         write(const void* data, VkDeviceSize size);
+    void         write(const void* data, VkDeviceSize size, VkDeviceSize offset = 0);
 
     private:
     VkDevice       device;

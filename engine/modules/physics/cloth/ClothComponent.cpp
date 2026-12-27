@@ -68,13 +68,17 @@ namespace gts::physics
             const auto& a             = lastPose.segments[i];
             const auto& b             = pose.segments[i];
             const auto  start         = glm::mix(a.start, b.start, fraction);
-            const auto  axis          = glm::mix(a.end, b.end, fraction) - start;
+            const auto  end           = glm::mix(a.end, b.end, fraction);
+            const auto  axis          = end - start;
+            const float radius        = garment.contacts[i].radius + settings.thicknessMm * 0.001f;
             const float lengthSquared = glm::dot(axis, axis);
             // Spheres use the same projection with coincident endpoints.
             capsules[i] = {start,
                            axis,
                            lengthSquared > 1e-16f ? 1.0f / lengthSquared : 0.0f,
-                           garment.contacts[i].radius + settings.thicknessMm * 0.001f};
+                           radius,
+                           glm::min(start, end) - radius,
+                           glm::max(start, end) + radius};
         }
     }
 
@@ -102,6 +106,9 @@ namespace gts::physics
             for (size_t i = 0; i < capsules.size(); ++i)
             {
                 const auto& capsule = capsules[i];
+                if (point.y < capsule.minimum.y || point.y > capsule.maximum.y || point.x < capsule.minimum.x ||
+                    point.x > capsule.maximum.x || point.z < capsule.minimum.z || point.z > capsule.maximum.z)
+                    continue;
                 const auto  offset  = point - capsule.start;
                 const float t = std::clamp(glm::dot(offset, capsule.axis) * capsule.inverseLengthSquared, 0.0f, 1.0f);
                 const auto  delta  = offset - t * capsule.axis;

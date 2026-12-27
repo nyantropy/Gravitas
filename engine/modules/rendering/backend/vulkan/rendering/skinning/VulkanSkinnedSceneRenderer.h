@@ -42,7 +42,7 @@ class VulkanSkinnedSceneRenderer
         std::shared_ptr<Palette>   palette;
         MaterialFrameState         material;
         uint32_t                   primitive = 0;
-        VkBuffer                   motion    = VK_NULL_HANDLE;
+        VkBuffer                   clothBindings = VK_NULL_HANDLE;
     };
     using Key = std::pair<const void*, uint32_t>;
     VulkanBackendContext&                                                            context;
@@ -53,7 +53,7 @@ class VulkanSkinnedSceneRenderer
     std::map<const GtsRealizedGeometry*, std::shared_ptr<Geometry>>                  geometries;
     std::map<Key, std::shared_ptr<Placement>>                                        placements;
     std::map<Key, std::shared_ptr<Palette>>                                          palettes;
-    std::unique_ptr<VulkanSkinningBuffer>                                                   identityMotion;
+    std::unique_ptr<VulkanSkinningBuffer>                                                   identityBinding;
     std::map<std::tuple<MaterialShaderFamily, bool, bool>, std::unique_ptr<VulkanPipeline>> pipelines;
     std::array<std::vector<Draw>, GraphicsConstants::MAX_FRAMES_IN_FLIGHT>           frames;
 };

@@ -54,6 +54,8 @@ namespace gts::physics
             glm::vec3 axis;
             float     inverseLengthSquared;
             float     radius;
+            glm::vec3 minimum;
+            glm::vec3 maximum;
         };
 
         void                    sampleContacts(const GarmentPattern& garment, float fraction);

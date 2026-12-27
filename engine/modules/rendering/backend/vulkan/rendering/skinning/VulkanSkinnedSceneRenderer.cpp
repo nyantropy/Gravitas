@@ -1,9 +1,13 @@
 #include "CameraBufferResource.h"
 #include "GtsRealizedGeometry.h"
 #include "VulkanSkinnedSceneRenderer.h"
+#include <algorithm>
 #include <filesystem>
-#include <set>
+#include <span>
 #include <stdexcept>
+#include "GtsClothDeformation.h"
+#include "GtsModelCloth.h"
+#include "GtsSkinPalette.h"
 #include "VulkanPipelineConfig.h"
 #include "VulkanSkinnedVertexDescription.h"
 #include "VulkanPipeline.h"
@@ -15,19 +19,28 @@
 #include "VulkanBackendContext.h"
 #include "VulkanSceneMaterialPushConstants.h"
 
+namespace
+{
+    // Model-space corrections in prepared vertex order, shared by every primitive and view of this pose.
+    // The shader derives them from these immutable bindings and the current particle positions.
+    struct ClothBinding
+    {
+        glm::uvec3 particles{};
+        glm::vec4  weights{};
+        glm::vec3  offset{};
+        glm::vec3  restX{};
+        glm::vec3  restZ{};
+    };
+} // namespace
+
 struct VulkanSkinnedSceneRenderer::Geometry
 {
     std::shared_ptr<const GtsRealizedGeometry> source;
     std::unique_ptr<VulkanSkinnedMeshResource> mesh;
+    std::unique_ptr<VulkanSkinningBuffer>      clothBindings;
 };
 struct VulkanSkinnedSceneRenderer::Placement
 {
-    struct Motion
-    {
-        std::unique_ptr<VulkanSkinningBuffer>    buffer;
-        std::weak_ptr<const GtsClothDeformation> uploaded;
-    };
-    std::array<Motion, GraphicsConstants::MAX_FRAMES_IN_FLIGHT> motion;
     explicit Placement(RenderResourceManager& resources);
     std::weak_ptr<const void>             owner;
     std::unique_ptr<VulkanSkinningBuffer> objectIndex;
@@ -69,10 +82,10 @@ VulkanSkinnedSceneRenderer::VulkanSkinnedSceneRenderer(VulkanBackendContext&  co
     : context(context), descriptors(descriptors), resources(resources), renderPass(renderPass)
 {
     // A zero stride broadcasts a single identity correction for ordinary skinned meshes.
-    const GtsClothVertexMotion identity{};
-    identityMotion = std::make_unique<VulkanSkinningBuffer>(
+    const ClothBinding identity{};
+    identityBinding = std::make_unique<VulkanSkinningBuffer>(
         context.device(), context.physicalDevice(), sizeof(identity), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
-    identityMotion->write(&identity, sizeof(identity));
+    identityBinding->write(&identity, sizeof(identity));
 }
 
 void VulkanSkinnedSceneRenderer::prepare(const GtsModelFrameData& data, uint32_t frame)
@@ -80,7 +93,12 @@ void VulkanSkinnedSceneRenderer::prepare(const GtsModelFrameData& data, uint32_t
     cameras.at(frame) = data.cameraViewID;
     drawCalls = triangles = 0;
     std::vector<Draw> next;
-    std::set<Key>     updatedPalettes;
+    struct Upload
+    {
+        const GtsSkinPalette*                   skin = nullptr;
+        std::vector<const GtsClothDeformation*> cloth;
+    };
+    std::map<Key, Upload> uploads;
     for (const auto& draw : data.skinnedDraws)
     {
         if (!draw.geometry || !draw.geometry->skinnedMesh() || !draw.palette || !draw.occurrenceOwner ||
@@ -124,25 +142,45 @@ void VulkanSkinnedSceneRenderer::prepare(const GtsModelFrameData& data, uint32_t
                 context.device(), context.physicalDevice(), GraphicsConstants::MAX_FRAMES_IN_FLIGHT);
             palette = std::move(created);
         }
-        if (updatedPalettes.insert(paletteKey).second)
-            palette->buffer->update(frame, *draw.palette);
-        VkBuffer motion = VK_NULL_HANDLE;
+        auto& upload           = uploads[paletteKey];
+        upload.skin            = draw.palette.get();
+        VkBuffer clothBindings = VK_NULL_HANDLE;
         if (draw.cloth)
         {
-            const auto& vertices = draw.cloth->vertices;
-            if (vertices.size() != draw.geometry->skinnedMesh()->vertices.size())
-                throw std::runtime_error("Cloth motion must cover the entire skinned mesh");
-            auto& current = placement->motion.at(frame);
-            if (current.uploaded.lock() != draw.cloth)
+            if (std::ranges::find(upload.cloth, draw.cloth.get()) == upload.cloth.end())
+                upload.cloth.push_back(draw.cloth.get());
+            if (!geometry->clothBindings)
             {
-                const auto bytes = vertices.size() * sizeof(GtsClothVertexMotion);
-                if (!current.buffer)
-                    current.buffer = std::make_unique<VulkanSkinningBuffer>(
-                        context.device(), context.physicalDevice(), bytes, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
-                current.buffer->write(vertices.data(), bytes);
-                current.uploaded = draw.cloth;
+                const auto& garment = *draw.cloth->garment;
+                if (garment.bindings.size() != draw.geometry->skinnedMesh()->vertices.size())
+                    throw std::runtime_error("Cloth bindings must cover the entire skinned mesh");
+
+                // Palette entries are vec4s. Four columns per joint precede the fixed particle ranges.
+                const uint32_t base =
+                    4 * static_cast<uint32_t>(draw.palette->matrices.size()) + draw.cloth->firstParticle;
+                std::vector<ClothBinding> vertices;
+                vertices.reserve(garment.bindings.size());
+                for (const auto& binding : garment.bindings)
+                {
+                    const auto& triangle = garment.triangles[binding.triangle];
+                    auto&       vertex   = vertices.emplace_back();
+                    vertex.particles     = triangle + base;
+                    vertex.weights       = {binding.barycentric, binding.influence};
+                    vertex.offset        = binding.offset;
+                    const auto a         = garment.particles[triangle.x].position;
+                    const auto edge      = garment.particles[triangle.y].position - a;
+                    const auto side      = garment.particles[triangle.z].position - a;
+                    const auto normal    = glm::cross(edge, side);
+                    if (glm::dot(normal, normal) > 1e-10f * glm::dot(edge, edge) * glm::dot(side, side))
+                    {
+                        vertex.restX = glm::normalize(edge);
+                        vertex.restZ = glm::normalize(normal);
+                    }
+                }
+                geometry->clothBindings = std::make_unique<VulkanSkinningBuffer>(
+                    context, std::as_bytes(std::span(vertices)), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
             }
-            motion = current.buffer->handle();
+            clothBindings = geometry->clothBindings->handle();
         }
         resources.writeModelObject(frame, placement->objectSlot, draw);
         auto material = draw.material;
@@ -159,8 +197,10 @@ void VulkanSkinnedSceneRenderer::prepare(const GtsModelFrameData& data, uint32_t
         fallback(material.textures.toonRamp, MaterialTextureRole::ToonRamp);
         if (!resources.getMaterialTextureDescriptorSets(material.textures))
             throw std::runtime_error("Skinned render resource: material descriptors unavailable");
-        next.push_back({geometry, placement, palette, material, draw.primitiveIndex, motion});
+        next.push_back({geometry, placement, palette, material, draw.primitiveIndex, clothBindings});
     }
+    for (const auto& [key, upload] : uploads)
+        palettes.at(key)->buffer->update(frame, *upload.skin, upload.cloth);
     frames.at(frame).swap(next);
     std::erase_if(placements,
                   [](const auto& entry)
@@ -196,8 +236,8 @@ void VulkanSkinnedSceneRenderer::record(VkCommandBuffer command, uint32_t frame)
             throw std::runtime_error("Skinned scene submission currently requires opaque depth-writing materials");
         if (material.shaderFamily == MaterialShaderFamily::Water)
             throw std::runtime_error("Water surfaces require rigid geometry");
-        const auto key =
-            std::make_tuple(material.shaderFamily, material.renderState.doubleSided, draw.motion != VK_NULL_HANDLE);
+        const auto key = std::make_tuple(
+            material.shaderFamily, material.renderState.doubleSided, draw.clothBindings != VK_NULL_HANDLE);
         auto&      result = pipelines[key];
         if (!result)
         {
@@ -221,15 +261,16 @@ void VulkanSkinnedSceneRenderer::record(VkCommandBuffer command, uint32_t frame)
             config.vertexBindings = {VulkanSkinnedVertexDescription::getBindingDescription(),
                                      {1, sizeof(uint32_t), VK_VERTEX_INPUT_RATE_INSTANCE},
                                      {2,
-                                      draw.motion ? static_cast<uint32_t>(sizeof(GtsClothVertexMotion)) : 0u,
+                                      draw.clothBindings ? static_cast<uint32_t>(sizeof(ClothBinding)) : 0u,
                                       VK_VERTEX_INPUT_RATE_VERTEX}};
             const auto attributes = VulkanSkinnedVertexDescription::getAttributeDescriptions();
             config.vertexAttributes.assign(attributes.begin(), attributes.end());
             config.vertexAttributes.push_back({7, 1, VK_FORMAT_R32_UINT, 0});
-            config.vertexAttributes.push_back(
-                {8, 2, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(GtsClothVertexMotion, displacementAndInfluence)});
-            config.vertexAttributes.push_back(
-                {9, 2, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(GtsClothVertexMotion, rotation)});
+            config.vertexAttributes.push_back({8, 2, VK_FORMAT_R32G32B32_UINT, offsetof(ClothBinding, particles)});
+            config.vertexAttributes.push_back({9, 2, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(ClothBinding, weights)});
+            config.vertexAttributes.push_back({10, 2, VK_FORMAT_R32G32B32_SFLOAT, offsetof(ClothBinding, offset)});
+            config.vertexAttributes.push_back({11, 2, VK_FORMAT_R32G32B32_SFLOAT, offsetof(ClothBinding, restX)});
+            config.vertexAttributes.push_back({12, 2, VK_FORMAT_R32G32B32_SFLOAT, offsetof(ClothBinding, restZ)});
             config.descriptorSetLayouts.assign(sceneLayouts.begin(), sceneLayouts.end());
             config.descriptorSetLayouts.push_back(paletteLayout);
             result = std::make_unique<VulkanPipeline>(context, descriptors, config);
@@ -250,9 +291,9 @@ void VulkanSkinnedSceneRenderer::record(VkCommandBuffer command, uint32_t frame)
         push.materialFlags  = {material.vertexColorOnly ? 1 : 0, static_cast<int32_t>(material.featureFlags), 0, 0};
         push.parameters     = material.parameters;
         vkCmdPushConstants(command, selected.getPipelineLayout(), VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(push), &push);
-        const VkBuffer         motion = draw.motion ? draw.motion : identityMotion->handle();
+        const VkBuffer         clothBindings = draw.clothBindings ? draw.clothBindings : identityBinding->handle();
         constexpr VkDeviceSize offset = 0;
-        vkCmdBindVertexBuffers(command, 2, 1, &motion, &offset);
+        vkCmdBindVertexBuffers(command, 2, 1, &clothBindings, &offset);
         mesh.drawPrimitive(command,
                            selected.getPipelineLayout(),
                            palette,

@@ -65,6 +65,7 @@ namespace gts::physics
         {
             glm::vec3 minimum;
             glm::vec3 maximum;
+            float     distanceSquared(const Bounds& other) const;
         };
         const TriangleMeshData* tree = nullptr;
         std::vector<Bounds>     bounds;
