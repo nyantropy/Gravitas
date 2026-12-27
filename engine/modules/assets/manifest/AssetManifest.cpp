@@ -95,10 +95,12 @@ namespace gts::assets
             {
                 for (const auto& entry : root.requireArray("cloth"))
                 {
-                    entry.requireOnlyKeys({"simulationNode", "garmentNode", "simulation", "spheres", "capsules"});
+                    entry.requireOnlyKeys(
+                        {"simulationNode", "garmentNode", "simulation", "spheres", "capsules", "layer"});
                     auto& binding          = parsed.cloth.emplace_back();
                     binding.simulationNode = entry.requireNonBlankString("simulationNode");
                     binding.garmentNode    = entry.requireNonBlankString("garmentNode");
+                    binding.layer          = entry.int32Or("layer", 0, {.minimum = 0});
                     if (entry.find("simulation"))
                     {
                         const auto& simulation = entry.requireObject("simulation");

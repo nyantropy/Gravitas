@@ -9,6 +9,7 @@
 
 #include "GtsModelAsset.h"
 #include "GtsSkinnedMeshPreparation.h"
+#include "TriangleProjection.h"
 
 namespace gts::rendering
 {
@@ -23,20 +24,6 @@ namespace gts::rendering
                 std::ranges::count(model.nodes, node->meshIndex, &GtsModelNode::meshIndex) != 1)
                 throw std::invalid_argument("Cloth needs a dedicated skinned mesh on " + name);
             return static_cast<uint32_t>(node - model.nodes.begin());
-        }
-
-        // Retain the offset from the nearest point, including beyond a panel boundary.
-        void consider(GtsClothSurfaceBinding& binding,
-                      uint32_t                triangle,
-                      const glm::vec3&        barycentric,
-                      const glm::vec3&        offset)
-        {
-            if (glm::dot(offset, offset) < glm::dot(binding.offset, binding.offset))
-            {
-                binding.triangle    = triangle;
-                binding.barycentric = barycentric;
-                binding.offset      = offset;
-            }
         }
     } // namespace
 
@@ -115,26 +102,10 @@ namespace gts::rendering
                         throw std::invalid_argument("Degenerate simulation triangle on " + simulation.name);
                     for (size_t i = 0; i < vertices.size(); ++i)
                     {
-                        auto&       binding = cloth.bindings.at(first + i);
-                        const auto  ap      = vertices[i] - points[0];
-                        const float b       = glm::dot(glm::cross(ap, ac), normal) / areaSquared;
-                        const float c       = glm::dot(glm::cross(ab, ap), normal) / areaSquared;
-                        if (b >= 0 && c >= 0 && b + c <= 1)
-                        {
-                            consider(binding, t, {1 - (b + c), b, c}, ap - b * ab - c * ac);
-                            continue;
-                        }
-                        for (int j = 0; j < 3; ++j)
-                        {
-                            const int   k     = (j + 1) % 3;
-                            const auto  edge  = points[k] - points[j];
-                            const auto  delta = vertices[i] - points[j];
-                            const float u     = glm::clamp(glm::dot(delta, edge) / glm::dot(edge, edge), 0.0f, 1.0f);
-                            glm::vec3   barycentric(0);
-                            barycentric[j] = 1 - u;
-                            barycentric[k] = u;
-                            consider(binding, t, barycentric, delta - u * edge);
-                        }
+                        auto&      binding = cloth.bindings.at(first + i);
+                        const auto hit     = math::projectOntoTriangle(vertices[i], points[0], points[1], points[2]);
+                        if (glm::dot(hit.offset, hit.offset) < glm::dot(binding.offset, binding.offset))
+                            binding = {t, hit.barycentric, hit.offset, binding.influence};
                     }
                 }
                 primitive.cloth.reset();

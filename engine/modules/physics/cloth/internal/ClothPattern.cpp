@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <map>
+#include <numeric>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -21,15 +22,23 @@ namespace gts::physics
 
         auto pattern   = std::make_shared<ClothPattern>();
         pattern->model = model;
+        pattern->solveOrder.resize(surfaces.size());
+        std::iota(pattern->solveOrder.begin(), pattern->solveOrder.end(), 0u);
+        std::ranges::stable_sort(pattern->solveOrder,
+                                 {},
+                                 [&](uint32_t index)
+                                 {
+                                     return bindings[index].layer;
+                                 });
         for (size_t i = 0; i < surfaces.size(); ++i)
         {
             const auto& view    = surfaces[i];
             const auto& binding = bindings[i];
             if (binding.garmentNode != view.garmentName)
                 throw std::invalid_argument("Cloth garment order changed. Recook the model.");
-            auto& garment        = pattern->garments.emplace_back();
-            garment.settings     = binding.settings;
-            garment.hierarchyUse = view.hierarchyUse;
+            auto& garment          = pattern->garments.emplace_back();
+            garment.settings       = binding.settings;
+            garment.hierarchyUse   = view.hierarchyUse;
             const auto contactNode = [&](const std::string& bone)
             {
                 const auto& nodes = view.hierarchy.nodes;
@@ -44,7 +53,27 @@ namespace gts::physics
                 garment.contacts.push_back({contactNode(capsule.bone), capsule.start, capsule.end, capsule.radius});
 
             const auto& particles = view.surface.particles;
-            const auto  distance  = [&](uint32_t a, uint32_t b)
+            if (binding.layer < 0)
+                throw std::invalid_argument("Cloth layers must be nonnegative");
+            garment.innerCount = std::ranges::count_if(bindings,
+                                                       [&](const auto& other)
+                                                       {
+                                                           return other.layer < binding.layer;
+                                                       });
+            if (binding.layer < bindings[pattern->solveOrder.back()].layer)
+            {
+                // Only surfaces with an outer layer need a triangle hierarchy.
+                std::vector<glm::vec3> positions;
+                std::vector<uint32_t>  indices;
+                positions.reserve(particles.size());
+                indices.reserve(view.surface.triangles.size() * 3);
+                for (const auto& particle : particles)
+                    positions.push_back(particle.position);
+                for (const auto& triangle : view.surface.triangles)
+                    indices.insert(indices.end(), {triangle.x, triangle.y, triangle.z});
+                garment.mesh.emplace(std::move(positions), indices);
+            }
+            const auto distance = [&](uint32_t a, uint32_t b)
             {
                 return ClothDistance{a, b, glm::distance(particles[a].position, particles[b].position)};
             };

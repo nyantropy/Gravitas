@@ -2553,6 +2553,7 @@ skinned model manifest.
     {
       "simulationNode": "Coat surface",
       "garmentNode": "Coat",
+      "layer": 1,
       "simulation": { "enabled": true, "damping": 6, "bend": 45, "thicknessMm": 7, "friction": 0.35 },
       "spheres": [
         { "bone": "pelvis", "center": [0, 0.02, 0], "radius": 0.09 }
@@ -2591,6 +2592,12 @@ barycentric weights, bind-space offset and influence per visible vertex in
 combined primitive order. Unbound streams fail cooking. Runtime source fallback
 rejects cloth streams because the manifest is required for preparation.
 
+Cooking and layer contacts use `gts::math::projectOntoTriangle(point, a, b, c)`
+from `TriangleProjection.h`. Its `TriangleProjection` result gives the closest
+point as `barycentric` weights in vertex order and the `offset` from that
+point to the query. A collapsed triangle projects onto its remaining edges
+or vertex.
+
 `GtsModelInstance::clothGarments()` borrows the immutable definitions in
 manifest order for the resource lifetime. `sampleClothTargets(garment, positions)`
 writes the current skeletal targets in model space using the instance palette.
@@ -2620,13 +2627,27 @@ immediately. An invalid index throws `std::out_of_range`.
 
 #### Cloth simulation
 
-Each binding can specify `simulation`, `spheres` and `capsules` in the
+Each binding can specify `layer`, `simulation`, `spheres` and `capsules` in the
 runtime manifest. Use bone-local metres for a sphere's `center` and for
 the distinct `start` and `end` of a capsule's centerline. The spherical
 caps extend beyond these endpoints. Radii are positive model-space metres.
 Each bone name must identify one node in the garment's animation hierarchy.
 These contacts affect cloth particles only. The horizontal floor passes
 through the model origin, so place the origin at foot level.
+
+`ClothBinding::layer` is a nonnegative 32-bit signed integer, defaulting to
+0. For a coat over a shirt, assign the coat layer 1 and leave the shirt at
+0. Wind the shirt's simulation triangles so their normals face outward.
+Each tick solves enabled garments from lowest layer to highest regardless
+of manifest order. Garments on the same layer move independently. Disabling
+a garment also removes it from contact queries.
+
+Movable particles on higher layers respond to the nearest triangle on
+each lower surface. The lower garment receives no reaction force. Clearance
+adds the two `thicknessMm` values. Friction uses the outer garment's
+coefficient and the inner triangle's motion. The solver searches up to
+20 mm beyond clearance to recover shallow crossings. A rapid movement can
+still carry a particle through a surface beyond that range.
 
 | Simulation field | Default | Range and meaning |
 | --- | --- | --- |
@@ -2662,21 +2683,24 @@ world.addComponent(visual, gts::physics::ClothComponent(pattern));
 
 `listGtsModelCloth(model)` returns views of each garment, name, hierarchy
 and hierarchy use in manifest order. They borrow the model resource.
-`prepareCloth` retains that resource and shares immutable rest distances
-and resolved contact bindings. Missing models, garment count or name
-mismatches and ambiguous or missing contact nodes throw `std::invalid_argument`.
+`prepareCloth` retains that resource and shares immutable rest distances,
+resolved contact bindings and triangle trees for inner surfaces. Each
+instance updates tree bounds for its solved and displayed poses. Missing
+models, garment count or name mismatches, negative layers and ambiguous
+or missing contact nodes throw `std::invalid_argument`.
 
 Gravitas runs `gts::physics::advanceCloth(world, seconds)` once after scene
 controllers resolve animation and placement, before extraction. A separate
 host can call this operation for its own world or use
 `ClothComponent::advance(instance, placement, seconds)` for a single instance.
 Use a matching model, invertible placement and finite nonnegative elapsed
-time. The solver works in model space at 120 Hz with five XPBD iterations
-per step. It interpolates anchors and contact endpoints between frame
-poses at each tick. Particle motion stays in world space across translations
-and turns. On a clip change, particles follow the pose change in proportion
-to their pin weight and retain their velocity. Between ticks, the displayed
-surface combines velocity and anchor motion according to pin weight.
+time. Garments on one component share a 120 Hz clock. The solver runs five
+XPBD iterations per step in model space. It interpolates anchors and contact
+endpoints between frame poses at each tick. Particle motion stays in world
+space across translations and turns. On a clip change, particles follow
+the pose change in proportion to their pin weight and retain their velocity.
+Between ticks, the displayed surface combines velocity and anchor motion
+according to pin weight. Layer contacts use the predicted inner surfaces.
 This prediction never feeds back into the solver.
 
 New garments start at the animated pose with zero velocity. Each update

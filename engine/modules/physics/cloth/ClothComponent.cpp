@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "ClothPattern.h"
+#include "ClothLayer.h"
 #include "ECSWorld.h"
 #include "GtsAnimationPose.h"
 #include "GtsModelInstance.h"
@@ -30,7 +31,14 @@ namespace gts::physics
             throw std::invalid_argument("Cloth needs a prepared pattern");
         for (const auto& garment : pattern->garments)
             states.emplace_back().settings = garment.settings;
+        layers.resize(states.size());
     }
+
+    ClothComponent::~ClothComponent()                                    = default;
+    ClothComponent::ClothComponent(const ClothComponent&)                = default;
+    ClothComponent::ClothComponent(ClothComponent&&) noexcept            = default;
+    ClothComponent& ClothComponent::operator=(const ClothComponent&)     = default;
+    ClothComponent& ClothComponent::operator=(ClothComponent&&) noexcept = default;
 
     std::span<ClothGarment> ClothComponent::garments()
     {
@@ -70,7 +78,8 @@ namespace gts::physics
         }
     }
 
-    void ClothGarment::projectContacts(glm::vec3& point, const glm::vec3& up, float floor, glm::vec3* prior) const
+    void ClothGarment::projectContacts(
+        glm::vec3& point, const glm::vec3& up, float floor, std::span<const ClothLayer> layers, glm::vec3* prior) const
     {
         float      deepest = 0;
         glm::vec3  contactNormal(0);
@@ -114,6 +123,12 @@ namespace gts::physics
                 const auto  travel = capsule.start + t * capsule.axis - glm::mix(last.start, last.end, t);
                 resolve(normal, capsule.radius - distance, travel);
             }
+            for (const auto& layer : layers)
+            {
+                const auto hit = layer.contact(point, settings.thicknessMm * 0.001f);
+                if (hit.depth > 0)
+                    resolve(hit.normal, hit.depth, hit.travel);
+            }
             // The character origin marks the walkable surface.
             const float depth = floor + settings.thicknessMm * 0.001f - glm::dot(up, point);
             if (depth > 0)
@@ -136,11 +151,12 @@ namespace gts::physics
         *prior += contactNormal * std::max(0.0f, outward);
     }
 
-    void ClothGarment::step(const GarmentPattern& garment,
-                            const GtsModelCloth&  surface,
-                            const glm::vec3&      gravity,
-                            const glm::vec3&      up,
-                            float                 floor)
+    void ClothGarment::step(const GarmentPattern&       garment,
+                            const GtsModelCloth&        surface,
+                            const glm::vec3&            gravity,
+                            const glm::vec3&            up,
+                            float                       floor,
+                            std::span<const ClothLayer> layers)
     {
         constexpr float dt              = static_cast<float>(StepSeconds);
         constexpr float complianceScale = 1e-6f / (dt * dt);
@@ -200,11 +216,17 @@ namespace gts::physics
                     point += change;
                 }
 
-                projectContacts(point, up, floor, iteration == Iterations - 1 ? &previous[i] : nullptr);
+                // Let stretch and bend redistribute a layer correction, then restore clearance at the end.
+                if (iteration == Iterations - 1)
+                {
+                    auto prior = previous[i];
+                    projectContacts(point, up, floor, layers, &prior);
+                    velocity[i] = (point - prior) / dt;
+                }
+                else
+                    projectContacts(point, up, floor, iteration == 0 ? layers : std::span<const ClothLayer>{});
             }
         }
-        for (size_t i = 0; i < points.size(); ++i)
-            velocity[i] = (points[i] - previous[i]) / dt;
         for (size_t i = 0; i < capsules.size(); ++i)
             anchors.segments[i] = {capsules[i].start, capsules[i].start + capsules[i].axis};
     }
@@ -227,8 +249,13 @@ namespace gts::physics
         const bool      moved       = previousPlacement != placement;
         const bool      teleported  = glm::length(translation) > TeleportDistance;
         const auto      surfaces    = instance.clothGarments();
-        for (uint32_t index = 0; index < states.size(); ++index)
+        const double    elapsed     = seconds > MaxFrameSeconds ? 0.0 : std::min(seconds, MaxSteps * StepSeconds);
+        if (teleported || seconds > MaxFrameSeconds)
+            remainder = 0;
+
+        for (size_t order = 0; order < states.size(); ++order)
         {
+            const auto  index     = pattern->solveOrder[order];
             auto&       state     = states[index];
             const auto& garment   = pattern->garments[index];
             const auto& surface   = surfaces[index];
@@ -241,11 +268,14 @@ namespace gts::physics
                     instance.clearClothSurface(index);
                 state.points.clear();
                 state.displayed.clear();
-                state.remainder        = 0;
                 state.stepMilliseconds = 0;
-                state.reset            = false;
+                state.previous.clear();
+                state.reset = false;
                 if (!state.settings.enabled)
+                {
+                    layers[order] = {};
                     continue;
+                }
             }
 
             std::swap(state.pose, state.lastPose);
@@ -305,36 +335,60 @@ namespace gts::physics
                         }
                 }
             }
+            state.refresh =
+                !restart && (elapsed > 0 || (!spawn && (moved || clipChanged || current.targets != last.targets)));
+            if (garment.mesh && !state.refresh)
+                layers[order].refit(*garment.mesh, state.displayed, {}, state.settings.thicknessMm * 0.001f);
             state.clip         = animation.playback().activeClip;
             state.seekRevision = animation.seekRevision();
+        }
 
-            const double elapsed = restart ? 0.0 : std::min(seconds, MaxSteps * StepSeconds);
-            state.remainder += elapsed;
-            if (state.remainder >= StepSeconds)
+        // All layers share a tick. Finish the inner surface before sampling it for an outer garment.
+        remainder += elapsed;
+        while (remainder >= StepSeconds)
+        {
+            remainder -= StepSeconds;
+            // Sample the fixed tick within this frame, including time left from the previous frame.
+            const float fraction = static_cast<float>(1.0 - remainder / elapsed);
+            for (size_t order = 0; order < states.size(); ++order)
             {
+                const auto index = pattern->solveOrder[order];
+                auto&      state = states[index];
+                if (!state.settings.enabled || !state.refresh)
+                    continue;
+
                 const auto start = std::chrono::steady_clock::now();
-                int        steps = 0;
-                while (state.remainder >= StepSeconds)
-                {
-                    state.remainder -= StepSeconds;
-                    // Sample the fixed tick within this frame, including time left from the previous frame.
-                    const float fraction = static_cast<float>(1.0 - state.remainder / elapsed);
-                    for (size_t i = 0; i < state.points.size(); ++i)
-                        state.anchors.targets[i] = glm::mix(last.targets[i], current.targets[i], fraction);
-                    state.sampleContacts(garment, fraction);
-                    const float floor = spawn ? 0.0f : glm::dot(up, origin) * (1 - fraction);
-                    state.step(garment, surface, down * state.settings.gravity, up, floor);
-                    ++steps;
-                }
+                const auto& garment = pattern->garments[index];
+                const auto  inner   = std::span<const ClothLayer>(layers).first(garment.innerCount);
+                for (size_t i = 0; i < state.points.size(); ++i)
+                    state.anchors.targets[i] = glm::mix(state.lastPose.targets[i], state.pose.targets[i], fraction);
+                state.sampleContacts(garment, fraction);
+                const float floor = state.previous.empty() ? 0.0f : glm::dot(up, origin) * (1 - fraction);
+                state.step(garment, surfaces[index], down * state.settings.gravity, up, floor, inner);
+                if (garment.mesh)
+                    layers[order].refit(
+                        *garment.mesh, state.points, state.previous, state.settings.thicknessMm * 0.001f);
+
                 const auto  duration = std::chrono::steady_clock::now() - start;
-                const float cost     = std::chrono::duration<float, std::milli>(duration).count() / steps;
+                const float cost     = std::chrono::duration<float, std::milli>(duration).count();
                 state.stepMilliseconds =
                     state.stepMilliseconds == 0 ? cost : std::lerp(state.stepMilliseconds, cost, 0.05f);
             }
+        }
 
-            // Pinned particles follow the evaluated pose even between fixed steps.
-            // Never feed the fractional prediction back into the solver.
-            if (elapsed > 0 || (!spawn && (moved || clipChanged || current.targets != last.targets)))
+        // Pinned particles follow the evaluated pose even between fixed steps.
+        // Never feed the fractional prediction back into the solver.
+        for (size_t order = 0; order < states.size(); ++order)
+        {
+            const auto index = pattern->solveOrder[order];
+            auto&      state = states[index];
+            if (!state.settings.enabled)
+                continue;
+            const auto& garment = pattern->garments[index];
+            const auto& surface = surfaces[index];
+            const auto  inner   = std::span<const ClothLayer>(layers).first(garment.innerCount);
+            const auto& current = state.pose;
+            if (state.refresh)
             {
                 state.sampleContacts(garment, 1);
                 for (size_t i = 0; i < state.points.size(); ++i)
@@ -345,12 +399,14 @@ namespace gts::physics
                         point = current.targets[i];
                     else
                     {
-                        const auto motion       = state.velocity[i] * static_cast<float>(state.remainder);
+                        const auto motion       = state.velocity[i] * static_cast<float>(remainder);
                         const auto anchorMotion = current.targets[i] - state.anchors.targets[i];
                         point                   = state.points[i] + glm::mix(motion, anchorMotion, pin);
-                        state.projectContacts(point, up, 0);
+                        state.projectContacts(point, up, 0, inner);
                     }
                 }
+                if (garment.mesh)
+                    layers[order].refit(*garment.mesh, state.displayed, {}, state.settings.thicknessMm * 0.001f);
             }
             instance.setClothSurface(index, current.targets, state.displayed);
         }

@@ -24,6 +24,7 @@ namespace gts::physics
     };
 
     struct ClothPattern;
+    class ClothLayer;
     struct GarmentPattern;
 
     std::shared_ptr<const ClothPattern> prepareCloth(const GtsModelHandle&                 model,
@@ -56,15 +57,20 @@ namespace gts::physics
             float     radius;
         };
 
-        void     sampleContacts(const GarmentPattern& garment, float fraction);
-        void     projectContacts(glm::vec3& point, const glm::vec3& up, float floor, glm::vec3* prior = nullptr) const;
-        void     step(const GarmentPattern& garment,
-                      const GtsModelCloth&  surface,
-                      const glm::vec3&      gravity,
-                      const glm::vec3&      up,
-                      float                 floor);
-        double   remainder    = 0;
-        uint64_t seekRevision = 0;
+        void                    sampleContacts(const GarmentPattern& garment, float fraction);
+        void                    projectContacts(glm::vec3&                  point,
+                                                const glm::vec3&            up,
+                                                float                       floor,
+                                                std::span<const ClothLayer> layers,
+                                                glm::vec3*                  prior = nullptr) const;
+        void                    step(const GarmentPattern&       garment,
+                                     const GtsModelCloth&        surface,
+                                     const glm::vec3&            gravity,
+                                     const glm::vec3&            up,
+                                     float                       floor,
+                                     std::span<const ClothLayer> layers);
+        bool                    refresh      = false;
+        uint64_t                seekRevision = 0;
         std::optional<uint32_t> clip;
         Pose                    lastPose;
         Pose                    pose;
@@ -82,6 +88,11 @@ namespace gts::physics
     {
         public:
         explicit ClothComponent(std::shared_ptr<const ClothPattern> pattern);
+        ~ClothComponent();
+        ClothComponent(const ClothComponent&);
+        ClothComponent(ClothComponent&&) noexcept;
+        ClothComponent&                operator=(const ClothComponent&);
+        ClothComponent&                operator=(ClothComponent&&) noexcept;
         std::span<ClothGarment>        garments();
         std::span<const ClothGarment>  garments() const;
         std::span<const ClothDistance> edges(uint32_t garment) const;
@@ -90,6 +101,8 @@ namespace gts::physics
         private:
         std::shared_ptr<const ClothPattern> pattern;
         std::vector<ClothGarment>           states;
+        std::vector<ClothLayer>             layers;
+        double                              remainder = 0;
         glm::mat4                           previousPlacement{1};
     };
 

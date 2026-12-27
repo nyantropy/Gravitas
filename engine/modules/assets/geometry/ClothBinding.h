@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <vector>
 #include "GlmConfig.h"
@@ -47,6 +48,7 @@ namespace gts::assets
         ClothSettings            settings;
         std::vector<ClothSphere> spheres;
         std::vector<ClothCapsule> capsules;
+        int32_t                   layer = 0;
 
         bool operator==(const ClothBinding&) const = default;
     };
