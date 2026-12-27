@@ -129,6 +129,10 @@ namespace gts::tools
                                 control.tooltip = "Gravity in metres per second squared.";
                             else if (parameter.member == &assets::ClothSettings::damping)
                                 control.tooltip = "Velocity decay rate per second.";
+                            else if (parameter.member == &assets::ClothSettings::thicknessMm)
+                                control.tooltip = "Clearance from the body and floor in millimetres.";
+                            else if (parameter.member == &assets::ClothSettings::friction)
+                                control.tooltip = "Contact friction coefficient. Zero permits free sliding.";
                             else
                                 control.tooltip = "Compliance in micrometres per newton. Lower values are stiffer.";
                             cloth.properties.push_back(std::move(control));

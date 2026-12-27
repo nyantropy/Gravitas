@@ -2553,7 +2553,7 @@ skinned model manifest.
     {
       "simulationNode": "Coat surface",
       "garmentNode": "Coat",
-      "simulation": { "enabled": true, "damping": 6, "bend": 45 },
+      "simulation": { "enabled": true, "damping": 6, "bend": 45, "thicknessMm": 7, "friction": 0.35 },
       "spheres": [
         { "bone": "pelvis", "center": [0, 0.02, 0], "radius": 0.09 }
       ],
@@ -2606,9 +2606,13 @@ model space and particle order. The instance reads them during the call.
 An invalid index, mismatched size or non-finite value throws
 `std::invalid_argument` and leaves the previous surface intact.
 
-Each visible vertex receives the change in its bound triangle's interpolated
-position and oriented offset, scaled by the authored influence. A collapsed
-triangle contributes translation only. Equal inputs clear the correction.
+Each moving triangle carries its bound vertices by barycentric position and
+oriented bind offset. The model computes the correction relative to the
+visible vertex's own skinned position. This keeps the garment on the surface
+even when the two meshes follow different bones at a joint. The renderer
+applies skinning and morphs once. The painted influence scales the position
+and shading correction. A collapsed triangle retains its bind offset.
+Unmoved triangles retain ordinary animation. Equal inputs clear the correction.
 Publishing a new pose clears corrections on that hierarchy, so submit each
 active garment again after animation advances. A paused pose retains its
 surface. Use `clearClothSurface(garment)` to restore ordinary animation
@@ -2632,11 +2636,20 @@ through the model origin, so place the origin at foot level.
 | `stretch` | 1 | 0–1000, edge compliance |
 | `bend` | 80 | 0–1000, compliance between vertices opposite a shared edge |
 | `attachment` | 150 | 0–1000, compliance at half pin weight |
+| `thicknessMm` | 0 | 0–50 mm of clearance around contacts and above the floor |
+| `friction` | 0 | 0–1, sliding friction coefficient |
 
 Compliance uses micrometres per newton with unit particle mass. Lower values
 give stiffer constraints. A full pin follows its animated target exactly,
 a zero pin is free and intermediate weights scale attachment compliance
 by `(1 - pin) / pin`.
+
+The solver projects movable particles outside the padded contacts. Where
+contacts overlap, it makes up to eight passes to resolve the intersection.
+The deepest correction limits sliding relative to the moving contact by
+`friction` times the correction distance. Recovery removes outward velocity
+from the push so an embedded particle can settle. Thickness is a particle
+margin. It does not guarantee clearance for every triangle or visible fold.
 
 Use `GtsModels.h` and `ClothComponent.h` to prepare a pattern once per
 model and manifest. Each visual entity needs its own model instance and
@@ -3075,11 +3088,12 @@ the wireframe alone, **Overlay** draws it over the model and **Garment**
 shows the model alone. Wire colors run from blue (free) to red (pinned).
 **Simulate** toggles the selected garment independently. Play the clip
 to advance physics. **Reset** returns the garment to the current pose.
-Gravity, damping and the three compliance controls edit the live
-[simulation settings](#cloth-simulation) for this preview. **Solver** shows
-the cost per fixed step. Changing clips on the same hierarchy preserves
-cloth motion until playback resumes. Seeking or stepping resets garments
-on that hierarchy. **Off** hides inspection and leaves active garments running.
+Gravity, damping, the three compliance controls, **Thickness** (mm) and
+**Friction** edit the live [simulation settings](#cloth-simulation) for this
+preview. **Solver** shows the cost per fixed step. Changing clips on the
+same hierarchy preserves cloth motion until playback resumes. Seeking or
+stepping resets garments on that hierarchy. **Off** hides inspection and
+leaves active garments running.
 
 With simulation disabled, **Shift X** tests displacement in metres. Free
 points receive the full shift and pinned points stay attached. Intermediate

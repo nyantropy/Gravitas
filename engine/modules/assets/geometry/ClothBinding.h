@@ -12,9 +12,11 @@ namespace gts::assets
         float gravity = 9.81f;
         float damping = 5.0f;
         // Compliance in millionths of a metre per newton for unit particle mass.
-        float stretch    = 1.0f;
-        float bend       = 80.0f;
-        float attachment = 150.0f;
+        float stretch     = 1.0f;
+        float bend        = 80.0f;
+        float attachment  = 150.0f;
+        float thicknessMm = 0.0f;
+        float friction    = 0.0f;
 
         bool operator==(const ClothSettings&) const = default;
     };

@@ -63,35 +63,77 @@ namespace gts::physics
             const auto  axis          = glm::mix(a.end, b.end, fraction) - start;
             const float lengthSquared = glm::dot(axis, axis);
             // Spheres use the same projection with coincident endpoints.
-            capsules[i] = {
-                start, axis, lengthSquared > 1e-16f ? 1.0f / lengthSquared : 0.0f, garment.contacts[i].radius};
+            capsules[i] = {start,
+                           axis,
+                           lengthSquared > 1e-16f ? 1.0f / lengthSquared : 0.0f,
+                           garment.contacts[i].radius + settings.thicknessMm * 0.001f};
         }
     }
 
-    void ClothGarment::projectContacts(glm::vec3& point, const glm::vec3& up, float floor) const
+    void ClothGarment::projectContacts(glm::vec3& point, const glm::vec3& up, float floor, glm::vec3* prior) const
     {
-        for (const auto& capsule : capsules)
+        float      deepest = 0;
+        glm::vec3  contactNormal(0);
+        glm::vec3  contactTravel(0);
+        const auto resolve = [&](const glm::vec3& normal, float depth, const glm::vec3& travel)
         {
-            const auto  offset = point - capsule.start;
-            const float t      = std::clamp(glm::dot(offset, capsule.axis) * capsule.inverseLengthSquared, 0.0f, 1.0f);
-            const auto  delta  = offset - t * capsule.axis;
-            const float square = glm::dot(delta, delta);
-            if (square >= capsule.radius * capsule.radius)
-                continue;
-            auto normal = up;
-            if (square > 1e-16f)
-                normal = delta / std::sqrt(square);
-            else if (capsule.inverseLengthSquared > 0)
+            point += depth * normal;
+            if (depth <= deepest)
+                return;
+            deepest       = depth;
+            contactNormal = normal;
+            contactTravel = travel;
+        };
+
+        // A leg can push a particle back into the hip or floor. Revisit only points that moved.
+        constexpr int MaxContactPasses = 8;
+        for (int pass = 0; pass < MaxContactPasses; ++pass)
+        {
+            const auto start = point;
+            for (size_t i = 0; i < capsules.size(); ++i)
             {
-                // On the centerline, pushing along the capsule could leave the point inside.
-                const auto& axis = capsule.axis;
-                const auto  side = std::abs(axis.x) < std::abs(axis.y) ? glm::vec3(1, 0, 0) : glm::vec3(0, 1, 0);
-                normal           = glm::normalize(glm::cross(axis, side));
+                const auto& capsule = capsules[i];
+                const auto  offset  = point - capsule.start;
+                const float t = std::clamp(glm::dot(offset, capsule.axis) * capsule.inverseLengthSquared, 0.0f, 1.0f);
+                const auto  delta  = offset - t * capsule.axis;
+                const float square = glm::dot(delta, delta);
+                if (square >= capsule.radius * capsule.radius)
+                    continue;
+                const float distance = std::sqrt(square);
+                auto        normal   = up;
+                if (distance > 1e-8f)
+                    normal = delta / distance;
+                else if (capsule.inverseLengthSquared > 0)
+                {
+                    // On the centerline, pushing along the capsule could leave the point inside.
+                    const auto& axis = capsule.axis;
+                    const auto  side = std::abs(axis.x) < std::abs(axis.y) ? glm::vec3(1, 0, 0) : glm::vec3(0, 1, 0);
+                    normal           = glm::normalize(glm::cross(axis, side));
+                }
+                const auto& last   = anchors.segments[i];
+                const auto  travel = capsule.start + t * capsule.axis - glm::mix(last.start, last.end, t);
+                resolve(normal, capsule.radius - distance, travel);
             }
-            point = capsule.start + t * capsule.axis + capsule.radius * normal;
+            // The character origin marks the walkable surface.
+            const float depth = floor + settings.thicknessMm * 0.001f - glm::dot(up, point);
+            if (depth > 0)
+                resolve(up, depth, glm::vec3(0));
+            if (glm::dot(point - start, point - start) < 1e-10f)
+                break;
         }
-        // The character origin marks the walkable surface.
-        point += up * std::max(0.0f, floor - glm::dot(up, point));
+        if (!prior || deepest == 0)
+            return;
+
+        // Adjust the next velocity without pulling the separated particle into a neighbouring collider.
+        const auto  motion   = point - *prior - contactTravel;
+        const float outward  = glm::dot(motion, contactNormal);
+        const auto  slip     = motion - outward * contactNormal;
+        const float distance = glm::length(slip);
+        if (distance > 0)
+            *prior += slip * std::min(1.0f, settings.friction * deepest / distance);
+
+        // Recover from embedded poses without turning the push out into a launch velocity.
+        *prior += contactNormal * std::max(0.0f, outward);
     }
 
     void ClothGarment::step(const GarmentPattern& garment,
@@ -107,7 +149,7 @@ namespace gts::physics
         previous                        = points;
         for (size_t i = 0; i < points.size(); ++i)
             if (particles[i].pin == 1)
-                points[i] = anchors[i];
+                points[i] = anchors.targets[i];
             else
                 points[i] += dt * (damping * velocity[i] + gravity * dt);
 
@@ -153,16 +195,18 @@ namespace gts::physics
                 {
                     // Multiply both sides by pin to avoid dividing by a near-zero weight.
                     const float alpha  = settings.attachment * complianceScale * (1 - pin);
-                    const auto  change = (pin * (anchors[i] - point) - alpha * anchorLambda[i]) / (pin + alpha);
+                    const auto  change = (pin * (anchors.targets[i] - point) - alpha * anchorLambda[i]) / (pin + alpha);
                     anchorLambda[i] += change;
                     point += change;
                 }
 
-                projectContacts(point, up, floor);
+                projectContacts(point, up, floor, iteration == Iterations - 1 ? &previous[i] : nullptr);
             }
         }
         for (size_t i = 0; i < points.size(); ++i)
             velocity[i] = (points[i] - previous[i]) / dt;
+        for (size_t i = 0; i < capsules.size(); ++i)
+            anchors.segments[i] = {capsules[i].start, capsules[i].start + capsules[i].axis};
     }
 
     void ClothComponent::advance(GtsModelInstance& instance, const glm::mat4& placement, double seconds)
@@ -225,7 +269,7 @@ namespace gts::physics
                 last         = current;
                 state.points = current.targets;
                 state.velocity.assign(state.points.size(), glm::vec3(0));
-                state.anchors   = current.targets;
+                state.anchors   = current;
                 state.displayed = current.targets;
             }
             else
@@ -237,9 +281,10 @@ namespace gts::physics
                     {
                         const auto offset = current.targets[i] - last.targets[i];
                         state.points[i] += surface.particles[i].pin * offset;
-                        state.anchors[i] += offset;
+                        state.anchors.targets[i] += offset;
                     }
-                    last = current;
+                    state.anchors.segments = current.segments;
+                    last                   = current;
                 }
                 // Express the previous sample and free motion in the new model frame.
                 // Translating the points but only rotating the velocities preserves world momentum.
@@ -247,16 +292,17 @@ namespace gts::physics
                 {
                     for (size_t i = 0; i < state.points.size(); ++i)
                     {
-                        state.points[i]   = relative * state.points[i] + origin;
-                        state.anchors[i]  = relative * state.anchors[i] + origin;
-                        state.velocity[i] = relative * state.velocity[i];
-                        last.targets[i]   = relative * last.targets[i] + origin;
+                        state.points[i]          = relative * state.points[i] + origin;
+                        state.anchors.targets[i] = relative * state.anchors.targets[i] + origin;
+                        state.velocity[i]        = relative * state.velocity[i];
+                        last.targets[i]          = relative * last.targets[i] + origin;
                     }
-                    for (auto& segment : last.segments)
-                    {
-                        segment.start = relative * segment.start + origin;
-                        segment.end   = relative * segment.end + origin;
-                    }
+                    for (auto* pose : {&last, &state.anchors})
+                        for (auto& segment : pose->segments)
+                        {
+                            segment.start = relative * segment.start + origin;
+                            segment.end   = relative * segment.end + origin;
+                        }
                 }
             }
             state.clip         = animation.playback().activeClip;
@@ -274,7 +320,7 @@ namespace gts::physics
                     // Sample the fixed tick within this frame, including time left from the previous frame.
                     const float fraction = static_cast<float>(1.0 - state.remainder / elapsed);
                     for (size_t i = 0; i < state.points.size(); ++i)
-                        state.anchors[i] = glm::mix(last.targets[i], current.targets[i], fraction);
+                        state.anchors.targets[i] = glm::mix(last.targets[i], current.targets[i], fraction);
                     state.sampleContacts(garment, fraction);
                     const float floor = spawn ? 0.0f : glm::dot(up, origin) * (1 - fraction);
                     state.step(garment, surface, down * state.settings.gravity, up, floor);
@@ -300,7 +346,7 @@ namespace gts::physics
                     else
                     {
                         const auto motion       = state.velocity[i] * static_cast<float>(state.remainder);
-                        const auto anchorMotion = current.targets[i] - state.anchors[i];
+                        const auto anchorMotion = current.targets[i] - state.anchors.targets[i];
                         point                   = state.points[i] + glm::mix(motion, anchorMotion, pin);
                         state.projectContacts(point, up, 0);
                     }

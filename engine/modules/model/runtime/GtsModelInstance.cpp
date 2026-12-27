@@ -112,24 +112,6 @@ std::span<const GtsModelCloth> GtsModelInstance::clothGarments() const
     return model ? std::span<const GtsModelCloth>(model->cloth) : std::span<const GtsModelCloth>{};
 }
 
-void GtsModelInstance::sampleClothTargets(uint32_t garment, std::span<glm::vec3> positions) const
-{
-    const auto garments = clothGarments();
-    if (garment >= garments.size() || positions.size() != garments[garment].particles.size())
-        throw std::invalid_argument("Cloth target sampling requires a garment and one position per particle");
-
-    const auto& cloth    = garments[garment];
-    const auto& matrices = palette(cloth.skinBinding)->matrices;
-    for (size_t i = 0; i < positions.size(); ++i)
-    {
-        const auto& particle = cloth.particles[i];
-        glm::vec4   target(0);
-        for (int j = 0; j < 4; ++j)
-            target += particle.weights[j] * (matrices[particle.joints[j]] * glm::vec4(particle.position, 1));
-        positions[i] = glm::vec3(target);
-    }
-}
-
 GtsAnimationOccurrenceReference GtsModelInstance::animationOccurrence(uint32_t use) const
 {
     GtsAnimationOccurrenceReference result;

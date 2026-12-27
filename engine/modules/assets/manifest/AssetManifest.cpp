@@ -102,14 +102,23 @@ namespace gts::assets
                     if (entry.find("simulation"))
                     {
                         const auto& simulation = entry.requireObject("simulation");
-                        simulation.requireOnlyKeys({"enabled", "gravity", "damping", "stretch", "bend", "attachment"});
-                        auto& settings      = binding.settings;
-                        settings.enabled    = simulation.boolOr("enabled", settings.enabled);
-                        settings.gravity    = simulation.floatOr("gravity", settings.gravity, {0, 30});
-                        settings.damping    = simulation.floatOr("damping", settings.damping, {0, 30});
-                        settings.stretch    = simulation.floatOr("stretch", settings.stretch, {0, 1000});
-                        settings.bend       = simulation.floatOr("bend", settings.bend, {0, 1000});
-                        settings.attachment = simulation.floatOr("attachment", settings.attachment, {0, 1000});
+                        simulation.requireOnlyKeys({"enabled",
+                                                    "gravity",
+                                                    "damping",
+                                                    "stretch",
+                                                    "bend",
+                                                    "attachment",
+                                                    "thicknessMm",
+                                                    "friction"});
+                        auto& settings       = binding.settings;
+                        settings.enabled     = simulation.boolOr("enabled", settings.enabled);
+                        settings.gravity     = simulation.floatOr("gravity", settings.gravity, {0, 30});
+                        settings.damping     = simulation.floatOr("damping", settings.damping, {0, 30});
+                        settings.stretch     = simulation.floatOr("stretch", settings.stretch, {0, 1000});
+                        settings.bend        = simulation.floatOr("bend", settings.bend, {0, 1000});
+                        settings.attachment  = simulation.floatOr("attachment", settings.attachment, {0, 1000});
+                        settings.thicknessMm = simulation.floatOr("thicknessMm", settings.thicknessMm, {0, 50});
+                        settings.friction    = simulation.floatOr("friction", settings.friction, {0, 1});
                     }
                     const auto contactRadius = [](const GtsJsonValue& contact)
                     {

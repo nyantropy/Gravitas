@@ -56,20 +56,20 @@ namespace gts::physics
             float     radius;
         };
 
-        void                    sampleContacts(const GarmentPattern& garment, float fraction);
-        void                    projectContacts(glm::vec3& point, const glm::vec3& up, float floor) const;
-        void                    step(const GarmentPattern& garment,
-                                     const GtsModelCloth&  surface,
-                                     const glm::vec3&      gravity,
-                                     const glm::vec3&      up,
-                                     float                 floor);
-        double                  remainder    = 0;
-        uint64_t                seekRevision = 0;
+        void     sampleContacts(const GarmentPattern& garment, float fraction);
+        void     projectContacts(glm::vec3& point, const glm::vec3& up, float floor, glm::vec3* prior = nullptr) const;
+        void     step(const GarmentPattern& garment,
+                      const GtsModelCloth&  surface,
+                      const glm::vec3&      gravity,
+                      const glm::vec3&      up,
+                      float                 floor);
+        double   remainder    = 0;
+        uint64_t seekRevision = 0;
         std::optional<uint32_t> clip;
         Pose                    lastPose;
         Pose                    pose;
         std::vector<Capsule>    capsules;
-        std::vector<glm::vec3>  anchors;
+        Pose                    anchors;
         std::vector<glm::vec3>  points;
         std::vector<glm::vec3>  displayed;
         std::vector<glm::vec3>  previous;

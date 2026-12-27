@@ -42,11 +42,14 @@ namespace gts::tools
         float                          step;
     };
 
-    inline constexpr ClothParameter ClothParameters[] = {{"Gravity", &assets::ClothSettings::gravity, 30, 0.1f},
-                                                         {"Damping", &assets::ClothSettings::damping, 30, 0.5f},
-                                                         {"Stretch", &assets::ClothSettings::stretch, 1000, 0.1f},
-                                                         {"Bend", &assets::ClothSettings::bend, 1000, 1},
-                                                         {"Anchor", &assets::ClothSettings::attachment, 1000, 5}};
+    inline constexpr ClothParameter ClothParameters[] = {
+        {"Gravity", &assets::ClothSettings::gravity, 30, 0.1f},
+        {"Damping", &assets::ClothSettings::damping, 30, 0.5f},
+        {"Stretch", &assets::ClothSettings::stretch, 1000, 0.1f},
+        {"Bend", &assets::ClothSettings::bend, 1000, 1},
+        {"Anchor", &assets::ClothSettings::attachment, 1000, 5},
+        {"Thickness", &assets::ClothSettings::thicknessMm, 50, 0.5f},
+        {"Friction", &assets::ClothSettings::friction, 1, 0.05f}};
 
     struct AssetPreviewPlayback
     {
