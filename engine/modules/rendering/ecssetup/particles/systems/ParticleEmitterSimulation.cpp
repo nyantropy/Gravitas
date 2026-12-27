@@ -79,6 +79,11 @@ void ParticleEmitterSystem::updateEmitter(const EcsControllerContext&      ctx,
     if (collision.mode == ParticleCollisionMode::GroundPlane)
         ground.emplace(collision.groundY, collision.bounce, collision.damping);
 
+    const auto& forces           = emitter.forces;
+    const auto  baseAcceleration = forces.acceleration + forces.wind;
+    const bool  directional      = forces.radial != 0.0f || forces.vortex != 0.0f;
+    const float noiseScale       = std::max(0.0001f, forces.noiseScale);
+    const float dragFactor       = std::max(0.0f, 1.0f - emitter.drag * dt);
     for (size_t i = 0; i < runtime.particles.size();)
     {
         ParticleState& particle = runtime.particles[i];
@@ -92,8 +97,29 @@ void ParticleEmitterSystem::updateEmitter(const EcsControllerContext&      ctx,
             continue;
         }
 
-        applyForces(emitter, transform, particle, dt);
-        const float dragFactor = std::max(0.0f, 1.0f - emitter.drag * dt);
+        auto acceleration = baseAcceleration;
+        if (directional || forces.noiseStrength != 0.0f)
+        {
+            const auto localPosition =
+                emitter.localSpace ? particle.position
+                                   : glm::vec3(transform.inverseWorldMatrix * glm::vec4(particle.position, 1.0f));
+            if (directional)
+            {
+                const auto radial = ParticleEmitterMath::radialDirection(localPosition);
+                if (forces.radial != 0.0f)
+                    acceleration += radial * forces.radial;
+                if (forces.vortex != 0.0f)
+                    acceleration += ParticleEmitterMath::tangentDirection(radial) * forces.vortex;
+            }
+            if (forces.noiseStrength != 0.0f)
+            {
+                const float n1 = std::sin((localPosition.x + particle.age) * 12.9898f * noiseScale);
+                const float n2 = std::sin((localPosition.y + particle.age) * 78.2330f * noiseScale);
+                const float n3 = std::sin((localPosition.z + particle.age) * 37.7190f * noiseScale);
+                acceleration += glm::normalize(glm::vec3(n1, n2, n3) + glm::vec3(0.001f)) * forces.noiseStrength;
+            }
+        }
+        particle.velocity += acceleration * dt;
         particle.velocity *= dragFactor;
         particle.position += particle.velocity * dt;
         particle.rotation += particle.spin * dt;
@@ -211,35 +237,6 @@ void ParticleEmitterSystem::spawnBursts(const ParticleEmitterComponent&  emitter
                 break;
         }
     }
-}
-
-void ParticleEmitterSystem::applyForces(const ParticleEmitterComponent& emitter,
-                                        const EmitterTransform&         transform,
-                                        ParticleState&                  particle,
-                                        float                           dt)
-{
-    glm::vec3       acceleration  = emitter.forces.acceleration + emitter.forces.wind;
-    const glm::vec3 localPosition = emitter.localSpace
-                                        ? particle.position
-                                        : glm::vec3(transform.inverseWorldMatrix * glm::vec4(particle.position, 1.0f));
-    const glm::vec3 radial        = ParticleEmitterMath::radialDirection(localPosition);
-
-    if (emitter.forces.radial != 0.0f)
-        acceleration += radial * emitter.forces.radial;
-
-    if (emitter.forces.vortex != 0.0f)
-        acceleration += ParticleEmitterMath::tangentDirection(radial) * emitter.forces.vortex;
-
-    if (emitter.forces.noiseStrength != 0.0f)
-    {
-        const float scale = std::max(0.0001f, emitter.forces.noiseScale);
-        const float n1    = std::sin((localPosition.x + particle.age) * 12.9898f * scale);
-        const float n2    = std::sin((localPosition.y + particle.age) * 78.2330f * scale);
-        const float n3    = std::sin((localPosition.z + particle.age) * 37.7190f * scale);
-        acceleration += glm::normalize(glm::vec3(n1, n2, n3) + glm::vec3(0.001f)) * emitter.forces.noiseStrength;
-    }
-
-    particle.velocity += acceleration * dt;
 }
 
 void ParticleEmitterSystem::removeParticleAt(ParticleEmitterRuntimeComponent& runtime, size_t index)

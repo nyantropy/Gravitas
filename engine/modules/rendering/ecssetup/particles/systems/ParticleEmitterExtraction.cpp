@@ -56,12 +56,14 @@ void ParticleEmitterSystem::extractEmitter(const ParticleEmitterComponent&      
                                            const EmitterTransform&                transform,
                                            const CameraInfo&                      camera)
 {
-    const glm::mat4 model = emitter.localSpace ? transform.worldMatrix : glm::mat4(1.0f);
+    const float effectScale = std::max(0.0f, emitter.runtime.effectScale);
+    const float renderScale = std::max(0.0f, runtime.lodRenderScale);
 
     const float strength = std::isfinite(emitter.emissionStrength) ? std::max(0.0f, emitter.emissionStrength) : 1.0f;
     const glm::vec4 emission{strength, strength, strength, 1.0f};
-    for (const ParticleState& particle : runtime.particles)
+    for (size_t i = 0; i < runtime.particles.size(); ++i)
     {
+        const auto& particle      = runtime.particles[i];
         const float normalizedAge = glm::clamp(particle.age / std::max(0.01f, particle.lifetime), 0.0f, 1.0f);
         glm::vec4   color =
             particle.tint * ParticleEmitterMath::evaluateColorCurve(emitter.colorOverLifetime, normalizedAge);
@@ -71,11 +73,11 @@ void ParticleEmitterSystem::extractEmitter(const ParticleEmitterComponent&      
         if (color.a <= 0.001f)
             continue;
 
-        const glm::vec3 worldPosition = glm::vec3(model * glm::vec4(particle.position, 1.0f));
-        const glm::vec4 viewPosition  = camera.viewMatrix * glm::vec4(worldPosition, 1.0f);
-        const float     particleSize =
+        const auto& worldPosition = worldPositions[i];
+        const float depth         = -glm::dot(camera.depthRow, glm::vec4(worldPosition, 1.0f));
+        const float particleSize =
             std::max(0.001f, ParticleEmitterMath::evaluateFloatCurve(emitter.sizeOverLifetime, normalizedAge, 0.5f)) *
-            particle.sizeScale * std::max(0.0f, emitter.runtime.effectScale) * std::max(0.0f, runtime.lodRenderScale);
+            particle.sizeScale * effectScale * renderScale;
 
         if (emitter.primitive == ParticlePrimitive::Mesh)
         {
@@ -92,7 +94,7 @@ void ParticleEmitterSystem::extractEmitter(const ParticleEmitterComponent&      
             ParticleMeshInstance instance;
             instance.modelMatrix = particleModel;
             instance.color       = color;
-            instance.depth       = -viewPosition.z;
+            instance.depth       = depth;
             instance.importance  = runtime.importanceScore;
 
             ExtractedMeshParticle extracted;
@@ -114,7 +116,7 @@ void ParticleEmitterSystem::extractEmitter(const ParticleEmitterComponent&      
         instance.color              = color;
         instance.uvRect             = ParticleEmitterMath::computeFlipbookUv(emitter, particle, normalizedAge);
         instance.rotation           = particle.rotation;
-        instance.depth              = -viewPosition.z;
+        instance.depth              = depth;
         instance.softness           = std::max(0.0f, emitter.softness);
         instance.spriteEdgeSoftness = glm::clamp(emitter.spriteEdgeSoftness, 0.0f, 1.0f);
         instance.importance         = runtime.importanceScore;
@@ -142,9 +144,8 @@ void ParticleEmitterSystem::applyVelocityStretch(const ParticleEmitterComponent&
     if (emitter.runtime.velocityStretch <= 0.0f || camera.viewID == 0)
         return;
 
-    const glm::mat3 modelRotation  = emitter.localSpace ? transform.worldLinear : glm::mat3(1.0f);
-    const glm::vec3 worldVelocity  = modelRotation * particle.velocity;
-    const glm::vec3 viewVelocity   = glm::mat3(camera.viewMatrix) * worldVelocity;
+    const auto      worldVelocity  = emitter.localSpace ? transform.worldLinear * particle.velocity : particle.velocity;
+    const auto      viewVelocity   = camera.viewLinear * worldVelocity;
     const glm::vec2 viewVelocity2D = {viewVelocity.x, viewVelocity.y};
     const float     speed          = glm::length(viewVelocity2D);
     if (speed <= 0.001f)

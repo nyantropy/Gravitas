@@ -91,9 +91,10 @@ void ParticleEmitterSystem::update(const EcsControllerContext& ctx)
     if (const auto* active = ActiveCameraViewSystem::activeCamera(ctx.world))
     {
         camera.viewID     = active->viewID;
-        camera.viewMatrix = active->viewMatrix;
-        camera.projMatrix = active->projMatrix;
-        camera.frustum    = FrustumCuller::extractPlanesFromMatrix(active->projMatrix * active->viewMatrix);
+        const auto& view  = active->viewMatrix;
+        camera.viewLinear = glm::mat3(view);
+        camera.depthRow   = {view[0].z, view[1].z, view[2].z, view[3].z};
+        camera.frustum    = FrustumCuller::extractPlanesFromMatrix(active->projMatrix * view);
         camera.position   = active->worldPosition;
     }
 
@@ -301,6 +302,7 @@ void ParticleEmitterSystem::refreshRuntimeBounds(const ParticleEmitterComponent&
                                                  ParticleEmitterRuntimeComponent& runtime,
                                                  const EmitterTransform&          transform)
 {
+    worldPositions.clear();
     if (runtime.particles.empty())
     {
         runtime.hasBounds    = false;
@@ -310,8 +312,6 @@ void ParticleEmitterSystem::refreshRuntimeBounds(const ParticleEmitterComponent&
         runtime.boundsRadius = 0.0f;
         return;
     }
-
-    const glm::mat4 model = emitter.localSpace ? transform.worldMatrix : glm::mat4(1.0f);
 
     float maxSize = 0.001f;
     for (const ParticleFloatKey& key : emitter.sizeOverLifetime)
@@ -329,18 +329,26 @@ void ParticleEmitterSystem::refreshRuntimeBounds(const ParticleEmitterComponent&
     glm::vec3 minValue(std::numeric_limits<float>::max());
     glm::vec3 maxValue(-std::numeric_limits<float>::max());
 
+    // Only the three spatial rows contribute to bounds and draw positions.
+    const auto worldRows = glm::transpose(transform.worldMatrix);
     for (const ParticleState& particle : runtime.particles)
     {
-        const glm::vec3 worldPosition = glm::vec3(model * glm::vec4(particle.position, 1.0f));
-        minValue                      = glm::min(minValue, worldPosition - glm::vec3(padding));
-        maxValue                      = glm::max(maxValue, worldPosition + glm::vec3(padding));
+        auto position = particle.position;
+        if (emitter.localSpace)
+        {
+            const glm::vec4 local(position, 1.0f);
+            position = {glm::dot(worldRows[0], local), glm::dot(worldRows[1], local), glm::dot(worldRows[2], local)};
+        }
+        worldPositions.push_back(position);
+        minValue = glm::min(minValue, position);
+        maxValue = glm::max(maxValue, position);
     }
 
     runtime.hasBounds    = true;
-    runtime.boundsMin    = minValue;
-    runtime.boundsMax    = maxValue;
-    runtime.boundsCenter = (minValue + maxValue) * 0.5f;
-    runtime.boundsRadius = glm::length((maxValue - minValue) * 0.5f);
+    runtime.boundsMin    = minValue - padding;
+    runtime.boundsMax    = maxValue + padding;
+    runtime.boundsCenter = (runtime.boundsMin + runtime.boundsMax) * 0.5f;
+    runtime.boundsRadius = glm::length((runtime.boundsMax - runtime.boundsMin) * 0.5f);
 }
 
 void ParticleEmitterSystem::applyVisibilityPolicy(const ParticleEmitterComponent&  emitter,
