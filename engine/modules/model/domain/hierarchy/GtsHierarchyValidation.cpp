@@ -3,8 +3,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
-#include <set>
+#include <string>
 #include <string_view>
+#include <unordered_set>
 #include <variant>
 
 #include "GtsAnimationHierarchy.h"
@@ -26,14 +27,14 @@ namespace
             result.diagnostics.push_back(
                 {"SKELETON_NODE_COUNT", "Node count exceeds the 32-bit index contract.", "nodes"});
 
-        std::set<std::string_view> identifiers;
+        std::unordered_set<std::string_view> identifiers;
+        identifiers.reserve(nodes.size());
         for (size_t i = 0; i < nodes.size(); ++i)
         {
             const auto& node     = nodes[i];
-            const auto  location = "nodes[" + std::to_string(i) + "]";
             const auto  error    = [&](const char* code, const char* message, const char* field)
             {
-                result.diagnostics.push_back({code, message, location + "." + field});
+                result.diagnostics.push_back({code, message, "nodes[" + std::to_string(i) + "]." + field});
             };
             if (node.id.value.empty())
                 error("SKELETON_ID_EMPTY", "A node requires a nonempty stable local identifier.", "id");

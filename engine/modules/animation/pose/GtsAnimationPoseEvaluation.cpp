@@ -106,8 +106,10 @@ namespace
         {
             glm::mat4 local;
             if (const auto* trs = std::get_if<GtsNodeTrs>(&pose.localTransforms[i]))
-                local = glm::translate(glm::mat4(1), trs->translation) * glm::mat4_cast(trs->rotation) *
-                        glm::scale(glm::mat4(1), trs->scale);
+            {
+                local    = glm::scale(glm::mat4_cast(trs->rotation), trs->scale);
+                local[3] = glm::vec4(trs->translation, 1.0f);
+            }
             else
                 local = std::get<glm::mat4>(pose.localTransforms[i]);
             const auto parent = hierarchy.nodes[i].parentIndex;

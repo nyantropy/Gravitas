@@ -1,6 +1,7 @@
 #include "GtsAnimationPoseValidation.h"
 
 #include <cstddef>
+#include <string>
 
 #include "GtsModelValidationMath.h"
 
@@ -18,17 +19,25 @@ using gts::model::validation_detail::hasUnitQuaternionMagnitude;
 
 namespace
 {
-    void
-    validatePoseMatrix(const glm::mat4& matrix, const std::string& location, GtsAnimationPoseValidationResult& result)
+    std::string poseLocation(const char* field, size_t index)
+    {
+        return std::string("pose.") + field + "[" + std::to_string(index) + "]";
+    }
+
+    void validatePoseMatrix(const glm::mat4&                  matrix,
+                            const char*                       field,
+                            size_t                            index,
+                            GtsAnimationPoseValidationResult& result)
     {
         if (!hasFiniteElements(matrix))
         {
-            result.diagnostics.push_back({"POSE_MATRIX_NONFINITE", "Pose matrix elements must be finite.", location});
+            result.diagnostics.push_back(
+                {"POSE_MATRIX_NONFINITE", "Pose matrix elements must be finite.", poseLocation(field, index)});
             return;
         }
         if (!hasAffineBottomRow(matrix))
             result.diagnostics.push_back(
-                {"POSE_MATRIX_NOT_AFFINE", "Pose matrix bottom row must be [0, 0, 0, 1].", location});
+                {"POSE_MATRIX_NOT_AFFINE", "Pose matrix bottom row must be [0, 0, 0, 1].", poseLocation(field, index)});
     }
 } // namespace
 
@@ -63,39 +72,40 @@ GtsAnimationPoseValidationResult validateGtsAnimationPose(const GtsAnimationPose
         if (count != hierarchy.nodes[i].defaultMorphWeights.size())
             result.diagnostics.push_back({"POSE_MORPH_WEIGHT_COUNT",
                                           "Morph weights must match the node's target count.",
-                                          "pose.morphWeights[" + std::to_string(i) + "]"});
+                                          poseLocation("morphWeights", i)});
         if (count && !hasFiniteValues(pose.morphWeights[i]))
-            result.diagnostics.push_back({"POSE_MORPH_NONFINITE",
-                                          "Morph weights must be finite.",
-                                          "pose.morphWeights[" + std::to_string(i) + "]"});
+            result.diagnostics.push_back(
+                {"POSE_MORPH_NONFINITE", "Morph weights must be finite.", poseLocation("morphWeights", i)});
     }
 
     for (size_t i = 0; i < pose.localTransforms.size(); ++i)
     {
         const auto& local    = pose.localTransforms[i];
-        const auto  location = "pose.localTransforms[" + std::to_string(i) + "]";
         if (i < hierarchy.nodes.size() && local.index() != hierarchy.nodes[i].defaultLocalTransform.index())
-            result.diagnostics.push_back(
-                {"POSE_TRANSFORM_FORM", "Pose local transform must retain the hierarchy's TRS/matrix form.", location});
+            result.diagnostics.push_back({"POSE_TRANSFORM_FORM",
+                                          "Pose local transform must retain the hierarchy's TRS/matrix form.",
+                                          poseLocation("localTransforms", i)});
         if (const auto* trs = std::get_if<GtsNodeTrs>(&local))
         {
             if (!hasFiniteComponents(trs->translation) || !hasFiniteComponents(trs->rotation) ||
                 !hasFiniteComponents(trs->scale))
-                result.diagnostics.push_back({"POSE_TRS_NONFINITE", "Pose TRS components must be finite.", location});
+                result.diagnostics.push_back(
+                    {"POSE_TRS_NONFINITE", "Pose TRS components must be finite.", poseLocation("localTransforms", i)});
             else if (!hasUnitQuaternionMagnitude(trs->rotation))
                 result.diagnostics.push_back(
                     {"POSE_ROTATION_NOT_UNIT",
                      "Pose rotations must have unit magnitude (squared-length tolerance 1e-4).",
-                     location});
+                     poseLocation("localTransforms", i)});
         }
         else if (const auto* matrix = std::get_if<glm::mat4>(&local))
-            validatePoseMatrix(*matrix, location, result);
+            validatePoseMatrix(*matrix, "localTransforms", i, result);
         else
-            result.diagnostics.push_back(
-                {"POSE_TRANSFORM_INVALID", "Pose local transform must contain TRS or a matrix.", location});
+            result.diagnostics.push_back({"POSE_TRANSFORM_INVALID",
+                                          "Pose local transform must contain TRS or a matrix.",
+                                          poseLocation("localTransforms", i)});
     }
     for (size_t i = 0; i < pose.modelTransforms.size(); ++i)
-        validatePoseMatrix(pose.modelTransforms[i], "pose.modelTransforms[" + std::to_string(i) + "]", result);
+        validatePoseMatrix(pose.modelTransforms[i], "modelTransforms", i, result);
     return result;
 }
 
