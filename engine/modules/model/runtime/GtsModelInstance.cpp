@@ -42,6 +42,7 @@ GtsModelInstanceStatus GtsModelInstance::initialize()
         return failure("model.instance.identity", "Model, geometry and live material scope must match");
     const auto uses = resource->hierarchyUses();
     occurrences.resize(uses.size());
+    clothSurfaces.resize(clothGarments().size());
     for (uint32_t use = 0; use < uses.size(); ++use)
     {
         auto& occurrence      = occurrences[use];
@@ -385,6 +386,17 @@ GtsModelInstanceStatus GtsModelInstance::stepSample(uint32_t use, bool reverse)
     return sampleClip(occurrence, target);
 }
 
+void GtsModelInstance::publishPose(GtsAnimationOccurrence&& next)
+{
+    // A surface is relative to one evaluated pose. Other hierarchy uses can keep theirs.
+    const auto use      = next.useIndex;
+    const auto garments = clothGarments();
+    for (size_t i = 0; i < garments.size(); ++i)
+        if (resource->skinBindings()[garments[i].skinBinding].hierarchyUseIndex == use)
+            clothSurfaces[i].reset();
+    occurrences[use] = std::move(next);
+}
+
 GtsModelInstanceStatus GtsModelInstance::sampleClip(GtsAnimationOccurrence next, double timeSeconds)
 {
     const auto use = next.useIndex;
@@ -398,7 +410,7 @@ GtsModelInstanceStatus GtsModelInstance::sampleClip(GtsAnimationOccurrence next,
     }
     if (auto result = evaluatePalettes(next); !result.succeeded())
         return result;
-    occurrences[use] = std::move(next);
+    publishPose(std::move(next));
     return {};
 }
 
@@ -416,7 +428,7 @@ GtsModelInstanceStatus GtsModelInstance::stop(uint32_t use)
     next.state.pose        = *pose.pose();
     if (auto result = evaluatePalettes(next); !result.succeeded())
         return result;
-    occurrences[use] = std::move(next);
+    publishPose(std::move(next));
     return {};
 }
 
@@ -449,7 +461,8 @@ GtsModelInstanceStatus GtsModelInstance::updateAnimations(double deltaSeconds)
     }
     // Keep the occurrence array and its reference addresses stable.
     for (size_t index = 0; index < occurrences.size(); ++index)
-        occurrences[index] = std::move(next[index]);
+        if (playing(occurrences[index]))
+            publishPose(std::move(next[index]));
     return {};
 }
 

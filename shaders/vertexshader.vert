@@ -7,5 +7,5 @@ layout(location = 5) in uint instanceObjectIndex;
 void main()
 {
     ObjectData objectData = objects[instanceObjectIndex];
-    writeSceneVertex(objectData, objectData.model);
+    writeSceneVertex(objectData, objectData.model, mat3(objectData.model));
 }

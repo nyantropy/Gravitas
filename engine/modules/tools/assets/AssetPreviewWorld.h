@@ -27,6 +27,13 @@ namespace gts::tools
         uint32_t              use;
     };
 
+    enum class ClothView : uint32_t
+    {
+        Isolate,
+        Overlay,
+        Garment
+    };
+
     struct AssetPreviewPlayback
     {
         // The preview owns these choices until the displayed asset changes.
@@ -37,7 +44,8 @@ namespace gts::tools
         bool                              playing         = false;
         bool                              reverse         = false;
         uint32_t                          clothSelection  = 0;
-        bool                              isolateCloth    = true;
+        ClothView                         clothView       = ClothView::Isolate;
+        float                             clothShift      = 0;
         size_t                            particles       = 0;
         size_t                            triangles       = 0;
     };
@@ -63,7 +71,7 @@ namespace gts::tools
 
         AssetPreviewPlayback playback() const;
         void                 selectClip(uint32_t id);
-        void                 showCloth(uint32_t selection, bool isolate);
+        void                 showCloth(uint32_t selection, ClothView view, float shift);
         void                 togglePlayback(bool reverse);
         void                 stepSample(bool reverse);
         void                 seek(double timeSeconds);
@@ -98,7 +106,10 @@ namespace gts::tools
         uint32_t nextClipId = 1;
         bool     playing    = false;
         uint32_t                clothSelection = 0;
-        bool                    isolateCloth   = true;
+        ClothView               clothView      = ClothView::Isolate;
+        float                   clothShift     = 0;
+        bool                    clothDirty     = false;
+        std::vector<glm::vec3>  clothPositions;
         std::vector<glm::vec3>  clothTargets;
         std::vector<glm::uvec2> clothEdges;
 

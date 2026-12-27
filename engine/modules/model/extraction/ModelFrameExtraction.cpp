@@ -27,7 +27,17 @@ gts::rendering::AssetBounds modelWorldBounds(const GtsModelDraw& draw)
 
 gts::rendering::AssetBounds modelWorldBounds(const GtsSkinnedDraw& draw)
 {
-    return draw.geometry->worldBounds(draw.worldFromGeometry, draw.palette->matrices, morphWeights(draw));
+    auto bounds = draw.geometry->worldBounds(draw.worldFromGeometry, draw.palette->matrices, morphWeights(draw));
+    if (draw.cloth && bounds.valid)
+    {
+        // Displacement follows skinning, so only placement can scale or rotate it.
+        const glm::mat3 basis(draw.worldFromGeometry);
+        const glm::mat3 absolute{glm::abs(basis[0]), glm::abs(basis[1]), glm::abs(basis[2])};
+        const auto      extent = absolute * draw.cloth->maxDisplacement;
+        bounds.min -= extent;
+        bounds.max += extent;
+    }
+    return bounds;
 }
 
 GtsModelFrameData

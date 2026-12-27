@@ -68,14 +68,20 @@ namespace gts::tools
                 cloth.collapseKey = "asset.cloth";
                 cloth.labelWidth  = assetLabelWidth;
 
+                const auto clothCommand = [&](ToolCommandType type)
+                {
+                    ToolCommand command(type);
+                    command.value = asset->manifestPath;
+                    command.index = playback.clothSelection;
+                    return command;
+                };
+
                 ToolPropertyDescriptor selector;
                 selector.id                = "asset.cloth.mesh";
                 selector.displayName       = "Mesh";
                 selector.kind              = ToolPropertyKind::Enum;
                 selector.uintValue         = playback.clothSelection;
-                selector.command.type      = ToolCommandType::ShowAssetCloth;
-                selector.command.value     = asset->manifestPath;
-                selector.command.boolValue = playback.isolateCloth;
+                selector.command           = clothCommand(ToolCommandType::ShowAssetCloth);
                 selector.enumValues.push_back({0, "Off"});
                 for (const auto& binding : asset->manifest.cloth)
                     selector.enumValues.push_back(
@@ -84,11 +90,22 @@ namespace gts::tools
 
                 if (playback.clothSelection)
                 {
-                    auto isolate              = boolProperty("asset.cloth.isolate", "Isolate", playback.isolateCloth);
-                    isolate.command.type      = ToolCommandType::ShowAssetCloth;
-                    isolate.command.value     = asset->manifestPath;
-                    isolate.command.uintValue = playback.clothSelection;
-                    cloth.properties.push_back(std::move(isolate));
+                    ToolPropertyDescriptor mode;
+                    mode.id          = "asset.cloth.view";
+                    mode.displayName = "View";
+                    mode.kind        = ToolPropertyKind::Enum;
+                    mode.uintValue   = static_cast<uint32_t>(playback.clothView);
+                    mode.enumValues  = {{static_cast<uint32_t>(ClothView::Isolate), "Isolate"},
+                                        {static_cast<uint32_t>(ClothView::Overlay), "Overlay"},
+                                        {static_cast<uint32_t>(ClothView::Garment), "Garment"}};
+                    mode.command     = clothCommand(ToolCommandType::SetAssetClothView);
+                    cloth.properties.push_back(std::move(mode));
+
+                    auto shift = floatProperty("asset.cloth.shift", "Shift X", playback.clothShift, -0.2f, 0.2f, 0.01f);
+                    shift.tooltip    = "Preview lateral displacement in metres. Pinned points stay attached.";
+                    shift.command    = clothCommand(ToolCommandType::ShiftAssetCloth);
+                    shift.showSlider = true;
+                    cloth.properties.push_back(std::move(shift));
                     cloth.properties.push_back(readOnlyProperty("asset.cloth.count",
                                                                 "Size",
                                                                 std::to_string(playback.particles) + " points, " +

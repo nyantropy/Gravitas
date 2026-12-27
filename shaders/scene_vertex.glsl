@@ -29,13 +29,13 @@ vec3 fallbackTangentForNormal(vec3 normal)
     return vec3(1.0, 0.0, 0.0);
 }
 
-void writeSceneVertex(ObjectData objectData, mat4 worldFromGeometry)
+void writeSceneVertex(ObjectData objectData, mat4 worldFromGeometry, mat3 modelBasis)
 {
     vec3 localPosition = inPosition;
     vec3 localNormal = inNormal;
     applyMorphs(objectData.morphRange, localPosition, localNormal);
     vec4 worldPosition = worldFromGeometry * vec4(localPosition, 1.0);
-    mat3 modelBasis = mat3(worldFromGeometry);
+
     float      determinantValue = determinant(modelBasis);
     mat3       normalMatrix     = abs(determinantValue) > 0.00000001 ? transpose(inverse(modelBasis)) : mat3(1.0);
 

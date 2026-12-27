@@ -22,6 +22,12 @@ struct VulkanSkinnedSceneRenderer::Geometry
 };
 struct VulkanSkinnedSceneRenderer::Placement
 {
+    struct Motion
+    {
+        std::unique_ptr<VulkanSkinningBuffer>    buffer;
+        std::weak_ptr<const GtsClothDeformation> uploaded;
+    };
+    std::array<Motion, GraphicsConstants::MAX_FRAMES_IN_FLIGHT> motion;
     explicit Placement(RenderResourceManager& resources);
     std::weak_ptr<const void>             owner;
     std::unique_ptr<VulkanSkinningBuffer> objectIndex;
@@ -62,6 +68,11 @@ VulkanSkinnedSceneRenderer::VulkanSkinnedSceneRenderer(VulkanBackendContext&  co
                                                        VkRenderPass           renderPass)
     : context(context), descriptors(descriptors), resources(resources), renderPass(renderPass)
 {
+    // A zero stride broadcasts a single identity correction for ordinary skinned meshes.
+    const GtsClothVertexMotion identity{};
+    identityMotion = std::make_unique<VulkanSkinningBuffer>(
+        context.device(), context.physicalDevice(), sizeof(identity), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
+    identityMotion->write(&identity, sizeof(identity));
 }
 
 void VulkanSkinnedSceneRenderer::prepare(const GtsModelFrameData& data, uint32_t frame)
@@ -115,6 +126,24 @@ void VulkanSkinnedSceneRenderer::prepare(const GtsModelFrameData& data, uint32_t
         }
         if (updatedPalettes.insert(paletteKey).second)
             palette->buffer->update(frame, *draw.palette);
+        VkBuffer motion = VK_NULL_HANDLE;
+        if (draw.cloth)
+        {
+            const auto& vertices = draw.cloth->vertices;
+            if (vertices.size() != draw.geometry->skinnedMesh()->vertices.size())
+                throw std::runtime_error("Cloth motion must cover the entire skinned mesh");
+            auto& current = placement->motion.at(frame);
+            if (current.uploaded.lock() != draw.cloth)
+            {
+                const auto bytes = vertices.size() * sizeof(GtsClothVertexMotion);
+                if (!current.buffer)
+                    current.buffer = std::make_unique<VulkanSkinningBuffer>(
+                        context.device(), context.physicalDevice(), bytes, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
+                current.buffer->write(vertices.data(), bytes);
+                current.uploaded = draw.cloth;
+            }
+            motion = current.buffer->handle();
+        }
         resources.writeModelObject(frame, placement->objectSlot, draw);
         auto material = draw.material;
         auto fallback = [&](texture_id_type& texture, MaterialTextureRole role)
@@ -130,7 +159,7 @@ void VulkanSkinnedSceneRenderer::prepare(const GtsModelFrameData& data, uint32_t
         fallback(material.textures.toonRamp, MaterialTextureRole::ToonRamp);
         if (!resources.getMaterialTextureDescriptorSets(material.textures))
             throw std::runtime_error("Skinned render resource: material descriptors unavailable");
-        next.push_back({geometry, placement, palette, material, draw.primitiveIndex});
+        next.push_back({geometry, placement, palette, material, draw.primitiveIndex, motion});
     }
     frames.at(frame).swap(next);
     std::erase_if(placements,
@@ -167,7 +196,8 @@ void VulkanSkinnedSceneRenderer::record(VkCommandBuffer command, uint32_t frame)
             throw std::runtime_error("Skinned scene submission currently requires opaque depth-writing materials");
         if (material.shaderFamily == MaterialShaderFamily::Water)
             throw std::runtime_error("Water surfaces require rigid geometry");
-        const auto key    = std::make_pair(material.shaderFamily, material.renderState.doubleSided);
+        const auto key =
+            std::make_tuple(material.shaderFamily, material.renderState.doubleSided, draw.motion != VK_NULL_HANDLE);
         auto&      result = pipelines[key];
         if (!result)
         {
@@ -189,10 +219,17 @@ void VulkanSkinnedSceneRenderer::record(VkCommandBuffer command, uint32_t frame)
             config.vertexShaderPath =
                 (std::filesystem::path(GraphicsConstants::V_SHADER_PATH).parent_path() / "skinned_vert.spv").string();
             config.vertexBindings = {VulkanSkinnedVertexDescription::getBindingDescription(),
-                                     {1, sizeof(uint32_t), VK_VERTEX_INPUT_RATE_INSTANCE}};
+                                     {1, sizeof(uint32_t), VK_VERTEX_INPUT_RATE_INSTANCE},
+                                     {2,
+                                      draw.motion ? static_cast<uint32_t>(sizeof(GtsClothVertexMotion)) : 0u,
+                                      VK_VERTEX_INPUT_RATE_VERTEX}};
             const auto attributes = VulkanSkinnedVertexDescription::getAttributeDescriptions();
             config.vertexAttributes.assign(attributes.begin(), attributes.end());
             config.vertexAttributes.push_back({7, 1, VK_FORMAT_R32_UINT, 0});
+            config.vertexAttributes.push_back(
+                {8, 2, VK_FORMAT_R32G32B32_SFLOAT, offsetof(GtsClothVertexMotion, displacement)});
+            config.vertexAttributes.push_back(
+                {9, 2, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(GtsClothVertexMotion, rotation)});
             config.descriptorSetLayouts.assign(sceneLayouts.begin(), sceneLayouts.end());
             config.descriptorSetLayouts.push_back(paletteLayout);
             result = std::make_unique<VulkanPipeline>(context, descriptors, config);
@@ -213,6 +250,9 @@ void VulkanSkinnedSceneRenderer::record(VkCommandBuffer command, uint32_t frame)
         push.materialFlags  = {material.vertexColorOnly ? 1 : 0, static_cast<int32_t>(material.featureFlags), 0, 0};
         push.parameters     = material.parameters;
         vkCmdPushConstants(command, selected.getPipelineLayout(), VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(push), &push);
+        const VkBuffer         motion = draw.motion ? draw.motion : identityMotion->handle();
+        constexpr VkDeviceSize offset = 0;
+        vkCmdBindVertexBuffers(command, 2, 1, &motion, &offset);
         mesh.drawPrimitive(command,
                            selected.getPipelineLayout(),
                            palette,

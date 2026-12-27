@@ -8,6 +8,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <tuple>
 #include <utility>
 #include <vector>
 #include <vulkan/vulkan.h>
@@ -15,6 +16,7 @@ class VulkanBackendContext;
 class DescriptorSetManager;
 class RenderResourceManager;
 class VulkanPipeline;
+class VulkanSkinningBuffer;
 // Per-frame references survive until the corresponding fence is waited/reset.
 class VulkanSkinnedSceneRenderer
 {
@@ -40,6 +42,7 @@ class VulkanSkinnedSceneRenderer
         std::shared_ptr<Palette>   palette;
         MaterialFrameState         material;
         uint32_t                   primitive = 0;
+        VkBuffer                   motion    = VK_NULL_HANDLE;
     };
     using Key = std::pair<const void*, uint32_t>;
     VulkanBackendContext&                                                            context;
@@ -50,6 +53,7 @@ class VulkanSkinnedSceneRenderer
     std::map<const GtsRealizedGeometry*, std::shared_ptr<Geometry>>                  geometries;
     std::map<Key, std::shared_ptr<Placement>>                                        placements;
     std::map<Key, std::shared_ptr<Palette>>                                          palettes;
-    std::map<std::pair<MaterialShaderFamily, bool>, std::unique_ptr<VulkanPipeline>> pipelines;
+    std::unique_ptr<VulkanSkinningBuffer>                                                   identityMotion;
+    std::map<std::tuple<MaterialShaderFamily, bool, bool>, std::unique_ptr<VulkanPipeline>> pipelines;
     std::array<std::vector<Draw>, GraphicsConstants::MAX_FRAMES_IN_FLIGHT>           frames;
 };

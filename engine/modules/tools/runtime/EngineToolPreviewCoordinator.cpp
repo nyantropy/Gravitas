@@ -82,16 +82,25 @@ namespace gts::tools
                                                          const AssetBrowserEntry* asset,
                                                          const ToolCommand&       command)
     {
-        if (command.type == ToolCommandType::ShowAssetCloth)
+        if (!asset || !asset->valid || !assetPreviewWorld->matches(asset->manifestPath, asset->manifest))
+            return;
+        auto playback = assetPreviewWorld->playback();
+        if (command.type == ToolCommandType::ShowAssetCloth || command.type == ToolCommandType::SetAssetClothView ||
+            command.type == ToolCommandType::ShiftAssetCloth)
         {
-            if (asset && asset->manifestPath == command.value &&
-                assetPreviewWorld->matches(command.value, asset->manifest))
-                assetPreviewWorld->showCloth(command.uintValue, command.boolValue);
+            if (asset->manifestPath != command.value || command.index != playback.clothSelection)
+                return;
+            if (command.type == ToolCommandType::ShowAssetCloth)
+                playback.clothSelection = command.uintValue;
+            else if (command.type == ToolCommandType::SetAssetClothView)
+                playback.clothView = static_cast<ClothView>(command.uintValue);
+            else
+                playback.clothShift = command.floatValue;
+            assetPreviewWorld->showCloth(playback.clothSelection, playback.clothView, playback.clothShift);
             return;
         }
 
         // A queued edit belongs to the clip shown when the control received input.
-        const auto playback = assetPlayback(asset);
         if (playback.clips.empty() || command.index != playback.selected)
             return;
 

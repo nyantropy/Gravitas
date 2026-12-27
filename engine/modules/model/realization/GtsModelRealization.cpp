@@ -99,7 +99,11 @@ GtsModelRealizationResult realizeGtsModel(GtsModelHandle model)
             }
             found = definitions.emplace(key, static_cast<uint32_t>(result->geometry.size() - 1)).first;
         }
-        GtsRealizedModelOccurrence occurrence{nodeIndex, found->second, node.skinBindingIndex, {}, {}};
+        GtsRealizedModelOccurrence occurrence{nodeIndex, found->second, node.skinBindingIndex, {}, {}, {}};
+        if (canonical)
+            for (uint32_t i = 0; i < canonical->cloth.size(); ++i)
+                if (canonical->cloth[i].garmentNode == nodeIndex)
+                    occurrence.garmentIndex = i;
         if (const auto pose = poseNodes.find(nodeIndex); pose != poseNodes.end())
         {
             occurrence.hierarchyUseIndex = pose->second.first;

@@ -161,7 +161,9 @@ namespace gts::tools
         animatedModel = nullptr;
         clips.clear();
         clothSelection = 0;
-        isolateCloth   = true;
+        clothView      = ClothView::Isolate;
+        clothShift     = 0;
+        clothPositions.clear();
         clothTargets.clear();
         clothEdges.clear();
         if (entityAlive(assetEntity))
@@ -238,7 +240,8 @@ namespace gts::tools
             const auto& state = animatedModel->animationOccurrences()[clip.use].playback();
             result = {clips, clip.id, state.timeSeconds, clip.reference.durationSeconds(), playing, state.reverse};
         }
-        result.isolateCloth = isolateCloth;
+        result.clothView  = clothView;
+        result.clothShift = clothShift;
         if (clothSelection)
         {
             const auto& cloth     = animatedModel->clothGarments()[clothSelection - 1];
@@ -249,15 +252,23 @@ namespace gts::tools
         return result;
     }
 
-    void AssetPreviewWorld::showCloth(uint32_t selection, bool isolate)
+    void AssetPreviewWorld::showCloth(uint32_t selection, ClothView view, float shift)
     {
         if (!animatedModel || selection > animatedModel->clothGarments().size())
             return;
-        isolateCloth = isolate;
+        clothView = view;
         if (clothSelection == selection)
+        {
+            clothDirty = clothDirty || clothShift != shift;
+            clothShift = shift;
             return;
+        }
 
+        if (clothSelection)
+            animatedModel->clearClothSurface(clothSelection - 1);
         clothSelection = selection;
+        clothDirty     = true;
+        clothShift     = 0;
         clothEdges.clear();
         if (!selection)
             return;
@@ -282,6 +293,7 @@ namespace gts::tools
             requirePlayback(animatedModel->stop(previousUse));
         requirePlayback(animatedModel->play(choice->use, choice->reference, {.restart = true}));
         selectedClip = static_cast<std::size_t>(choice - clips.begin());
+        clothDirty   = true;
         playing      = false;
     }
 
@@ -314,6 +326,7 @@ namespace gts::tools
         if (clips.empty())
             return;
         requirePlayback(animatedModel->stepSample(clips[selectedClip].use, reverse));
+        clothDirty = true;
         playing = false;
     }
 
@@ -322,6 +335,7 @@ namespace gts::tools
         if (clips.empty())
             return;
         requirePlayback(animatedModel->seek(clips[selectedClip].use, timeSeconds));
+        clothDirty = true;
         playing = false;
     }
 
@@ -387,7 +401,23 @@ namespace gts::tools
         rendering.window               = viewport;
         rendering.sceneViewport        = rendering.window;
 
-        if (clothSelection)
+        if (clothSelection && (playing || clothDirty))
+        {
+            const auto  garment = clothSelection - 1;
+            const auto& cloth   = animatedModel->clothGarments()[garment];
+            animatedModel->sampleClothTargets(garment, clothTargets);
+            clothPositions = clothTargets;
+            for (size_t i = 0; i < clothPositions.size(); ++i)
+                clothPositions[i].x += clothShift * (1.0f - cloth.particles[i].pin);
+            animatedModel->setClothSurface(garment, clothTargets, clothPositions);
+
+            const auto placement = world.getComponent<TransformComponent>(assetEntity).getModelMatrix();
+            for (auto& point : clothPositions)
+                point = glm::vec3(placement * glm::vec4(point, 1));
+            clothDirty = false;
+        }
+
+        if (clothSelection && clothView != ClothView::Garment)
         {
             using debugdraw::DebugDrawColor;
             constexpr std::array colors{DebugDrawColor::Blue,
@@ -397,20 +427,16 @@ namespace gts::tools
                                         DebugDrawColor::Orange,
                                         DebugDrawColor::Red};
             const auto&          cloth = animatedModel->clothGarments()[clothSelection - 1];
-            animatedModel->sampleClothTargets(clothSelection - 1, clothTargets);
-            const auto placement = world.getComponent<TransformComponent>(assetEntity).getModelMatrix();
-            for (auto& target : clothTargets)
-                target = glm::vec3(placement * glm::vec4(target, 1));
             auto& queue = debugdraw::ensureQueue(world);
             for (const auto& edge : clothEdges)
             {
-                const auto midpoint = (clothTargets[edge.x] + clothTargets[edge.y]) * 0.5f;
+                const auto midpoint = (clothPositions[edge.x] + clothPositions[edge.y]) * 0.5f;
                 for (int i = 0; i < 2; ++i)
                 {
                     const auto point = edge[i];
                     const auto color =
                         static_cast<size_t>(std::round(cloth.particles[point].pin * (colors.size() - 1)));
-                    debugdraw::line(queue, clothTargets[point], midpoint, colors[color], bounds.radius * 0.003f);
+                    debugdraw::line(queue, clothPositions[point], midpoint, colors[color], bounds.radius * 0.003f);
                 }
             }
         }
@@ -442,7 +468,7 @@ namespace gts::tools
         data.materialFrameData = snapshot.materialFrameData;
         data.objectUploads     = snapshot.objectUploads;
         data.cameraUploads     = snapshot.cameraUploads;
-        if (!clothSelection || !isolateCloth)
+        if (!clothSelection || clothView != ClothView::Isolate)
             data.modelFrame = renderPipeline.extractModels(world, inputs.resources);
         return data;
     }

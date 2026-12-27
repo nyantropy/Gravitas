@@ -6,6 +6,7 @@
 #include "GlmConfig.h"
 #include "ResourceTypes.h"
 #include "MaterialTypes.h"
+#include "GtsClothDeformation.h"
 
 class GtsRealizedGeometry;
 struct GtsSkinPalette;
@@ -30,6 +31,7 @@ struct GtsSkinnedDraw : GtsModelDraw
 {
     uint32_t                              paletteSlot = 0;
     std::shared_ptr<const GtsSkinPalette> palette;
+    std::shared_ptr<const GtsClothDeformation> cloth;
 };
 
 struct GtsModelFrameData

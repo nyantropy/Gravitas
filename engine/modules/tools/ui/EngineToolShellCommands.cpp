@@ -198,6 +198,8 @@ namespace gts::tools
                 break;
 
             case ToolCommandType::ShowAssetCloth:
+            case ToolCommandType::SetAssetClothView:
+            case ToolCommandType::ShiftAssetCloth:
             case ToolCommandType::SelectAssetClip:
             case ToolCommandType::ToggleAssetPlayback:
             case ToolCommandType::StepAssetPreview:

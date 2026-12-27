@@ -60,6 +60,8 @@ namespace gts::tools
         SelectAsset,
         SelectAssetClip,
         ShowAssetCloth,
+        SetAssetClothView,
+        ShiftAssetCloth,
         ToggleAssetPlayback,
         StepAssetPreview,
         SeekAssetPreview,

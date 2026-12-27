@@ -1476,16 +1476,20 @@ transform. Each occurrence snapshots its current morph weights once for all
 its primitives. Instances share immutable target geometry. The vertex shader
 adds the weighted position and normal deltas in local space before applying
 the rigid transform or skinning. Skinned meshes consume the palette without
-a second node transform.
+a second node transform. A [cloth surface](#cloth-surfaces) adds model-space
+displacement after skinning and rotates the normal and tangent frame before
+world placement.
 Main-view frustum culling tests each model occurrence using its current placement.
 Signed morph weights expand the local bounds using each target's displacement
 range. Skinned bounds enclose the transformed bounds of all contributing
-joints after this adjustment. Disabling or freezing frustum culling applies
-to models too. Culling only affects submission.
+joints after this adjustment. Active cloth expands these bounds by the maximum
+absolute displacement on each axis transformed through the placement basis.
+Disabling or freezing frustum culling applies to models too. Culling only
+affects submission.
 Continue advancing off-screen instances that need to progress through their clips.
-Frame values retain immutable geometry, material observations, morph weights
-and skin-palette snapshots. Frame services stay with the caller. Applications author
-instances through the model API rather than invoking extraction themselves.
+Frame values retain immutable geometry, material observations, morph weights,
+skin palettes and cloth corrections. Frame services stay with the caller.
+Applications author instances through the model API.
 
 ## Physics contacts
 
@@ -2578,6 +2582,21 @@ Supply a zero-based garment index and a `std::span<glm::vec3>` with one element
 per particle. Either mismatch throws `std::invalid_argument`. Sampling leaves
 playback unchanged. These targets describe the animated pose before simulation.
 
+After evaluating animation and before extraction, call
+`setClothSurface(garment, targets, positions)` with the targets sampled for
+that pose and the corresponding displaced particle positions. Both spans use
+model space and particle order. The instance reads them during the call.
+An invalid index, mismatched size or non-finite value throws
+`std::invalid_argument` and leaves the previous surface intact.
+
+Each visible vertex receives the change in its bound triangle's interpolated
+position and oriented offset, scaled by the authored influence. A collapsed
+triangle contributes translation only. Equal inputs clear the correction.
+Publishing a new pose clears corrections on that hierarchy, so submit each
+active garment again after animation advances. A paused pose retains its
+surface. Use `clearClothSurface(garment)` to restore ordinary animation
+immediately. An invalid index throws `std::out_of_range`.
+
 #### Authored colliders
 
 Version 2 asset manifests and version 3 scene or prefab nodes use the same
@@ -2967,9 +2986,13 @@ start off, hide near the viewer and reset when the tools close. Setting
 `debugDraw` to `false` hides the control. Gizmos remain independently configurable.
 
 In **Assets → Cloth → Mesh**, select a [simulation surface](#cloth-surfaces)
-to inspect its skeletal targets during playback or seeking. The wireframe
-shows pin weights from blue (free) to red (pinned). Turn **Isolate** off to
-overlay the model, or select **Off** to return to the ordinary view.
+to inspect it during playback or seeking. Under **View**, **Isolate** shows
+the wireframe alone, **Overlay** draws it over the model and **Garment**
+shows the model alone. Wire colors run from blue (free) to red (pinned).
+**Shift X** tests deformation along the model's X axis in metres. Free
+points receive the full shift and pinned points stay attached. Intermediate
+weights reduce the shift proportionally. Changing the mesh or selecting
+**Off** clears the preview displacement. This control does not edit the asset.
 
 With debug drawing enabled, **Colliders** toggles the same guides in
 **Assets** and **World**. Assets shows the manifest's [default shapes](#authored-colliders)

@@ -11,6 +11,7 @@ struct GtsRealizedModelOccurrence
     std::optional<uint32_t> skinBindingIndex;
     std::optional<uint32_t> hierarchyUseIndex;
     std::optional<uint32_t> poseNodeIndex;
+    std::optional<uint32_t> garmentIndex;
 };
 
 // Shared derived definition. Hierarchy, bindings, materials and dependencies stay in model.

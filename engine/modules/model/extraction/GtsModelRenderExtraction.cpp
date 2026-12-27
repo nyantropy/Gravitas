@@ -78,6 +78,7 @@ GtsModelExtractionResult extractModelRenderState(std::shared_ptr<const GtsModelI
                 worldFromGeometry *= pose->modelTransforms.at(*occurrence.poseNodeIndex);
             else
                 worldFromGeometry *= transforms[occurrence.modelNodeIndex];
+            const auto cloth = occurrence.garmentIndex ? instance->clothSurfaces.at(*occurrence.garmentIndex) : nullptr;
             for (uint32_t primitive = 0; primitive < geometry->primitives().size(); ++primitive)
             {
                 const auto handle = instance->materialFor(index, primitive);
@@ -106,7 +107,8 @@ GtsModelExtractionResult extractModelRenderState(std::shared_ptr<const GtsModelI
                 if (!gts::model::validation_detail::hasFiniteElements(draw.worldFromGeometry))
                     throw std::runtime_error("Non-finite object placement");
                 if (skinned)
-                    result.frame.skinnedDraws.push_back({std::move(draw), *occurrence.skinBindingIndex, palette});
+                    result.frame.skinnedDraws.push_back(
+                        {std::move(draw), *occurrence.skinBindingIndex, palette, cloth});
                 else
                     result.frame.staticDraws.push_back(std::move(draw));
             }

@@ -20,6 +20,7 @@ class GtsRealizedModelMaterials;
 struct GtsSkinPalette;
 class IResourceProvider;
 struct GtsModelExtractionResult;
+struct GtsClothDeformation;
 namespace gts::rendering
 {
     class MaterialRuntime;
@@ -54,6 +55,8 @@ class GtsModelInstance
     std::vector<GtsModelMaterialBinding>    materialBindings() const;
     std::span<const GtsModelCloth>          clothGarments() const;
     void                                    sampleClothTargets(uint32_t garment, std::span<glm::vec3> positions) const;
+    void setClothSurface(uint32_t garment, std::span<const glm::vec3> targets, std::span<const glm::vec3> positions);
+    void clearClothSurface(uint32_t garment);
     std::optional<GtsModelMaterialSlot>    materialSlot(uint32_t occurrenceIndex, uint32_t primitiveIndex) const;
     [[nodiscard]] GtsModelInstanceStatus   setMaterialOverride(MaterialInstanceHandle   material,
                                                                std::weak_ptr<const int> runtimeScope);
@@ -103,6 +106,7 @@ class GtsModelInstance
                                                         uint32_t                    primitiveIndex) const;
     bool                   validOverride(const MaterialOverride& replacement) const;
     GtsModelInstanceStatus initialize();
+    void                   publishPose(GtsAnimationOccurrence&& next);
     GtsModelInstanceStatus sampleClip(GtsAnimationOccurrence next, double timeSeconds);
     GtsModelInstanceStatus evaluatePalettes(GtsAnimationOccurrence& occurrence) const;
     GtsModelInstanceStatus
@@ -114,5 +118,6 @@ class GtsModelInstance
     std::optional<MaterialOverride>                  materialOverride;
     std::vector<SlotOverride>                        slotOverrides;
     std::vector<GtsAnimationOccurrence>              occurrences; // Sized once; updates preserve occurrence addresses.
+    std::vector<std::shared_ptr<const GtsClothDeformation>> clothSurfaces;
     std::shared_ptr<const int>                       lifetime;
 };
