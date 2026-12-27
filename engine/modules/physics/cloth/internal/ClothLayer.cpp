@@ -170,13 +170,23 @@ namespace gts::physics
         const float reach = 2.2f * thickness;
         // A weighted point moves at most as far as its fastest vertex. Either side
         // can close half the extra search distance before another tree walk is needed.
-        constexpr float MotionLimit  = 0.003f;
-        const float     searchRadius = reach + 2 * MotionLimit;
-        bool            rebuild      = thickness != searchedThickness || points.size() != searchPose.size();
-        for (size_t i = 0; !rebuild && i < points.size(); ++i)
+        constexpr float SearchPadding = 0.010f;
+        const float     searchRadius  = reach + SearchPadding;
+        bool            rebuild       = thickness != searchedThickness || points.size() != searchPose.size();
+        if (!rebuild && !points.empty())
         {
-            const auto displacement = points[i] - searchPose[i];
-            rebuild                 = glm::dot(displacement, displacement) >= MotionLimit * MotionLimit;
+            // A common translation cannot close a gap. Bound relative motion by the
+            // diagonal of the box containing all displacements since the search.
+            glm::vec3 low  = points.front() - searchPose.front();
+            glm::vec3 high = low;
+            for (size_t i = 1; i < points.size(); ++i)
+            {
+                const auto displacement = points[i] - searchPose[i];
+                low                     = glm::min(low, displacement);
+                high                    = glm::max(high, displacement);
+            }
+            const auto span = high - low;
+            rebuild         = glm::dot(span, span) >= SearchPadding * SearchPadding;
         }
 
         // Both primitive pairs constrain the signed separation of two weighted points.
@@ -210,7 +220,10 @@ namespace gts::physics
             }
             const float square = glm::dot(offset, offset);
             if (rebuild && square < searchRadius * searchRadius)
-                pairs.push_back(pair);
+            {
+                const auto axis = square > 1.e-16f ? offset / std::sqrt(square) : glm::vec3(0);
+                pairs.push_back({indices, pair.edges, axis});
+            }
             if (endpoint || square >= reach * reach)
                 return;
             glm::vec3 rest(0);
@@ -241,7 +254,24 @@ namespace gts::physics
         if (!rebuild)
         {
             for (const auto& pair : pairs)
+            {
+                // The previous closest direction can still prove separation.
+                // Project relative to the first point so its coordinate is zero.
+                const auto& indices = pair.indices;
+                const auto& origin  = points[indices.x];
+                const auto  project = [&](uint32_t index)
+                {
+                    const auto& p = points[index];
+                    return (p.x - origin.x) * pair.axis.x + (p.y - origin.y) * pair.axis.y +
+                           (p.z - origin.z) * pair.axis.z;
+                };
+                const float b     = project(indices.y);
+                const float lower = pair.edges ? std::min(0.f, b) : 0.f;
+                const float limit = lower - reach;
+                if ((pair.edges || b < limit) && project(indices.z) < limit && project(indices.w) < limit)
+                    continue;
                 testPair(pair);
+            }
             return;
         }
 
@@ -249,13 +279,27 @@ namespace gts::physics
         searchPose.assign(points.begin(), points.end());
         searchedThickness = thickness;
         pairs.clear();
+        // A diagonal edge can have a large axis-aligned box. Also bound it
+        // along the four diagonals of a cube before testing segment distance.
+        const auto diagonals = [](const glm::vec3& p)
+        {
+            return std::array{p.x + p.y + p.z, p.x + p.y - p.z, p.x - p.y + p.z, p.x - p.y - p.z};
+        };
         edgeBounds.resize(garment.stretch.size());
         for (size_t i = 0; i < edgeBounds.size(); ++i)
         {
             const auto& edge = garment.stretch[i];
             const auto& a    = points[edge.first];
             const auto& b    = points[edge.second];
-            edgeBounds[i]    = {glm::min(a, b), glm::max(a, b)};
+            auto&       box   = edgeBounds[i];
+            box.axes          = {glm::min(a, b), glm::max(a, b)};
+            const auto first  = diagonals(a);
+            const auto second = diagonals(b);
+            for (size_t j = 0; j < first.size(); ++j)
+            {
+                box.low[j]  = std::min(first[j], second[j]);
+                box.high[j] = std::max(first[j], second[j]);
+            }
         }
 
         // Axis tests reject distant pairs before computing their exact separation.
@@ -265,6 +309,7 @@ namespace gts::physics
                    a.minimum.x < b.maximum.x + searchRadius && b.minimum.x < a.maximum.x + searchRadius &&
                    a.minimum.z < b.maximum.z + searchRadius && b.minimum.z < a.maximum.z + searchRadius;
         };
+        const float diagonalPadding      = std::sqrt(3.f) * searchRadius;
         const auto particlesAgainstFace = [&](size_t a, size_t b)
         {
             const auto& face = mesh.triangles[b];
@@ -319,7 +364,8 @@ namespace gts::physics
                     for (size_t k = 0; k < f.edgeCount; ++k)
                     {
                         const auto first = f.edges[k];
-                        if (!close(edgeBounds[first], faceBounds[j]))
+                        const auto& firstBox = edgeBounds[first];
+                        if (!close(firstBox.axes, faceBounds[j]))
                             continue;
                         const auto& [x, y, length] = garment.stretch[first];
                         for (size_t m = 0; m < g.edgeCount; ++m)
@@ -328,9 +374,21 @@ namespace gts::physics
                             const auto& [z, w, otherLength] = garment.stretch[second];
                             if (x == z || x == w || y == z || y == w)
                                 continue;
-                            if (!close(edgeBounds[first], edgeBounds[second]))
+                            const auto& secondBox = edgeBounds[second];
+                            if (!close(firstBox.axes, secondBox.axes))
                                 continue;
-                            testPair({.indices = {x, y, z, w}, .edges = true});
+                            bool separated = false;
+                            for (size_t axis = 0; axis < firstBox.low.size(); ++axis)
+                            {
+                                if (firstBox.low[axis] >= secondBox.high[axis] + diagonalPadding ||
+                                    secondBox.low[axis] >= firstBox.high[axis] + diagonalPadding)
+                                {
+                                    separated = true;
+                                    break;
+                                }
+                            }
+                            if (!separated)
+                                testPair({.indices = {x, y, z, w}, .edges = true});
                         }
                     }
                 }

@@ -2708,10 +2708,12 @@ The fold target is 1.5 times `thicknessMm`, capped at 65% of the distance
 between the contact points in the bind pose. This lets closely spaced
 features retain their authored spacing. The solver finds pairs within
 2.2 times the thickness at the start of each tick. Each instance caches
-candidate pairs with an extra 6 mm of clearance and checks their current
-positions on every search. It rebuilds the list when any particle moves
-3 mm from the search pose or thickness changes. The solver keeps contact
-directions through the iterations. Up to five extra passes revisit
+candidate pairs with an extra 10 mm of clearance. It rebuilds the list
+when the bound on relative particle motion reaches 10 mm or thickness
+changes. Moving all particles together leaves the list valid. Each tick,
+the solver checks current positions against cached separation directions
+and computes exact distances for pairs still in range. The solver keeps
+contact directions through the iterations. Up to five extra passes revisit
 particles pushed against the body, floor or an inner garment. Fast crossings
 outside the search distance and fabric already tangled on spawn can persist.
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -44,6 +45,7 @@ namespace gts::physics
         {
             glm::uvec4 indices;
             bool       edges = false;
+            glm::vec3  axis{0};
         };
         std::vector<FoldPair>  pairs;
         std::vector<glm::vec3> searchPose;
@@ -70,7 +72,13 @@ namespace gts::physics
         const TriangleMeshData* tree = nullptr;
         std::vector<Bounds>     bounds;
         std::vector<Bounds>     faceBounds;
-        std::vector<Bounds>     edgeBounds;
+        struct EdgeBounds
+        {
+            Bounds               axes;
+            std::array<float, 4> low;
+            std::array<float, 4> high;
+        };
+        std::vector<EdgeBounds> edgeBounds;
         std::vector<glm::vec3>  positions;
         std::vector<glm::vec3>  travel;
         std::vector<glm::vec3>  normals;
