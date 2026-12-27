@@ -333,11 +333,14 @@ void ParticleEmitterSystem::refreshRuntimeBounds(const ParticleEmitterComponent&
     const auto& rowY      = worldRows[1];
     const auto& rowZ      = worldRows[2];
     const auto  count     = runtime.particles.size();
-    worldPositions.resize(count);
+    if (worldPositions.size() < count)
+        worldPositions.resize(count);
+    const auto* particles = runtime.particles.data();
+    auto*       positions = worldPositions.data();
     for (size_t i = 0; i < count; ++i)
     {
-        const auto& particle = runtime.particles[i];
-        auto&       position = worldPositions[i];
+        const auto& particle = particles[i];
+        auto&       position = positions[i];
         if (emitter.localSpace)
         {
             position.x = ParticleEmitterMath::projectPoint(rowX, particle.position);

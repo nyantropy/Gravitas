@@ -308,16 +308,15 @@ void main()
     if (textureColor.a < 0.1)
         discard;
 
-    vec4  base                    = pc.baseColor * textureColor * fragColor;
-    vec4  metallicRoughnessSample = texture(metallicRoughnessSampler, fragTexCoord);
-    float metallicSample          = hasFeature(FEATURE_METALLIC_ROUGHNESS_TEXTURE) ? metallicRoughnessSample.b : 1.0;
-    float roughnessSample         = hasFeature(FEATURE_METALLIC_ROUGHNESS_TEXTURE) ? metallicRoughnessSample.g : 1.0;
-    float metallic                = clamp(pc.surfaceFactors.x * metallicSample, 0.0, 1.0);
-    float roughness               = clamp(pc.surfaceFactors.y * roughnessSample, MIN_ROUGHNESS, 1.0);
+    vec4 base = pc.baseColor * textureColor * fragColor;
+    vec3 metallicRoughnessSample = hasFeature(FEATURE_METALLIC_ROUGHNESS_TEXTURE)
+        ? texture(metallicRoughnessSampler, fragTexCoord).rgb : vec3(1.0);
+    float metallic  = clamp(pc.surfaceFactors.x * metallicRoughnessSample.b, 0.0, 1.0);
+    float roughness = clamp(pc.surfaceFactors.y * metallicRoughnessSample.g, MIN_ROUGHNESS, 1.0);
     float ambientOcclusionSample =
         hasFeature(FEATURE_AMBIENT_OCCLUSION_TEXTURE)
             ? texture(ambientOcclusionSampler, fragTexCoord).r
-            : (hasFeature(FEATURE_METALLIC_ROUGHNESS_TEXTURE) ? metallicRoughnessSample.r : 1.0);
+            : metallicRoughnessSample.r;
     float ambientOcclusion = mix(1.0, ambientOcclusionSample, clamp(pc.surfaceFactors.w, 0.0, 1.0));
     vec3 emissiveSample = hasFeature(FEATURE_EMISSIVE_TEXTURE) ? texture(emissiveSampler, fragTexCoord).rgb : vec3(1.0);
     vec3 emissive       = pc.emissiveFactorStrength.rgb * max(pc.emissiveFactorStrength.w, 0.0) * emissiveSample;

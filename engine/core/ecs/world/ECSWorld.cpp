@@ -166,6 +166,18 @@ const ECSWorld::ComponentTypeOps& ECSWorld::componentOpsForBit(uint32_t bitIndex
     return registry[bitIndex];
 }
 
+const std::vector<uint32_t>& ECSWorld::candidateArchetypes(std::initializer_list<uint32_t> bits) const
+{
+    // Every index follows archetype creation order, so the shortest list preserves query order.
+    const auto bit = std::min_element(bits.begin(),
+                                      bits.end(),
+                                      [&](uint32_t a, uint32_t b)
+                                      {
+                                          return archetypesByComponent[a].size() < archetypesByComponent[b].size();
+                                      });
+    return archetypesByComponent[*bit];
+}
+
 void ECSWorld::detachEntityFromArchetype(Entity entity, const EntityLocation& location)
 {
     if (!location.isAssigned())
@@ -227,6 +239,11 @@ void ECSWorld::moveEntityToArchetype(Entity                                entit
                             });
         archetypes.push_back(std::move(createdArchetype));
         archetypeIndexBySignature.emplace(signature, archetypeIndex);
+        forEachComponentBit(signature,
+                            [&](uint32_t bit)
+                            {
+                                archetypesByComponent[bit].push_back(archetypeIndex);
+                            });
     }
     Archetype&     archetype = archetypes[archetypeIndex];
     const uint32_t rowIndex  = static_cast<uint32_t>(archetype.entities.size());
@@ -563,6 +580,8 @@ void ECSWorld::clear()
     entityLocations.clear();
     archetypes.clear();
     archetypeIndexBySignature.clear();
+    for (auto& indices : archetypesByComponent)
+        indices.clear();
     nextEntityId = 0;
     // Clear any remaining subscriptions after systems are gone.
     // Do NOT reset nextSubscriptionId — it must be monotonically increasing

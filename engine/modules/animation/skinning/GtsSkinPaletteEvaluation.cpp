@@ -10,7 +10,7 @@
 #include "GtsSkinBinding.h"
 #include "GtsSkinBindingValidation.h"
 
-using gts::model::validation_detail::hasFiniteElements;
+using gts::model::validation_detail::multiplyFinite;
 
 GtsSkinPaletteEvaluationResult evaluateGtsSkinPalette(const GtsAnimationPose&      pose,
                                                       const GtsSkinBinding&        binding,
@@ -41,8 +41,8 @@ GtsSkinPaletteEvaluationResult evaluateGtsSkinMatrices(std::span<const glm::mat4
                     {{"SKIN_NODE_OUT_OF_RANGE",
                       "Local slot mapping does not reference a supplied transform.",
                       "joints[" + std::to_string(slot) + "].nodeIndex"}}};
-        const glm::mat4 matrix = modelTransforms[joint.nodeIndex] * joint.inverseBindMatrix;
-        if (!hasFiniteElements(matrix))
+        glm::mat4 matrix;
+        if (!multiplyFinite(modelTransforms[joint.nodeIndex], joint.inverseBindMatrix, matrix))
             return {std::nullopt,
                     {{"SKIN_PALETTE_NONFINITE",
                       "Palette multiplication exceeded finite matrix storage.",

@@ -46,16 +46,21 @@ namespace
         return keys[count - 1].*value;
     }
 
+    void sortParticles(auto& particles, const auto& order)
+    {
+        if (particles.size() > 1)
+            std::sort(particles.data(), particles.data() + particles.size(), order);
+    }
+
     template <typename ParticleVector> void sortByRenderPriority(ParticleVector& particles)
     {
-        std::sort(particles.begin(),
-                  particles.end(),
-                  [](const auto& lhs, const auto& rhs)
-                  {
-                      if (lhs.instance.importance != rhs.instance.importance)
-                          return lhs.instance.importance > rhs.instance.importance;
-                      return lhs.instance.depth > rhs.instance.depth;
-                  });
+        sortParticles(particles,
+                      [](const auto& lhs, const auto& rhs)
+                      {
+                          if (lhs.instance.importance != rhs.instance.importance)
+                              return lhs.instance.importance > rhs.instance.importance;
+                          return lhs.instance.depth > rhs.instance.depth;
+                      });
     }
 
     template <typename ParticleVector> void clipParticleVector(ParticleVector& particles, uint32_t& remaining)
@@ -113,9 +118,12 @@ void ParticleEmitterSystem::extractEmitter(const ParticleEmitterComponent&      
         return glm::clamp(channel, 0.0f, 1.0f) * strength;
     };
 
-    for (size_t i = 0; i < runtime.particles.size(); ++i)
+    const auto  count     = runtime.particles.size();
+    const auto* particles = runtime.particles.data();
+    const auto* positions = worldPositions.data();
+    for (size_t i = 0; i < count; ++i)
     {
-        const auto& particle = runtime.particles[i];
+        const auto& particle = particles[i];
         // Spawn enforces a positive lifetime and simulation removes expired particles.
         const float normalizedAge = particle.age / particle.lifetime;
         auto        color         = particle.tint;
@@ -129,7 +137,7 @@ void ParticleEmitterSystem::extractEmitter(const ParticleEmitterComponent&      
         color.g = emittedChannel(color.g);
         color.b = emittedChannel(color.b);
 
-        const auto& worldPosition = worldPositions[i];
+        const auto& worldPosition = positions[i];
         const float depth         = -ParticleEmitterMath::projectPoint(camera.depthRow, worldPosition);
         const float particleSize =
             std::max(0.001f, sampleCurve(emitter.sizeOverLifetime, normalizedAge, &ParticleFloatKey::value, 0.5f)) *
@@ -218,39 +226,30 @@ void ParticleEmitterSystem::buildFrameData(ParticleFrameData& frameData, Particl
         }
     }
 
-    std::sort(alphaParticles.begin(),
-              alphaParticles.end(),
-              [](const ExtractedParticle& lhs, const ExtractedParticle& rhs)
-              {
-                  return lhs.instance.depth > rhs.instance.depth;
-              });
+    const auto backToFront = [](const auto& lhs, const auto& rhs)
+    {
+        return lhs.instance.depth > rhs.instance.depth;
+    };
+    sortParticles(alphaParticles, backToFront);
+    sortParticles(alphaMeshParticles, backToFront);
 
-    std::sort(additiveParticles.begin(),
-              additiveParticles.end(),
-              [](const ExtractedParticle& lhs, const ExtractedParticle& rhs)
-              {
-                  if (lhs.textureID != rhs.textureID)
-                      return lhs.textureID < rhs.textureID;
-                  return lhs.instance.depth > rhs.instance.depth;
-              });
+    sortParticles(additiveParticles,
+                  [](const ExtractedParticle& lhs, const ExtractedParticle& rhs)
+                  {
+                      if (lhs.textureID != rhs.textureID)
+                          return lhs.textureID < rhs.textureID;
+                      return lhs.instance.depth > rhs.instance.depth;
+                  });
 
-    std::sort(alphaMeshParticles.begin(),
-              alphaMeshParticles.end(),
-              [](const ExtractedMeshParticle& lhs, const ExtractedMeshParticle& rhs)
-              {
-                  return lhs.instance.depth > rhs.instance.depth;
-              });
-
-    std::sort(additiveMeshParticles.begin(),
-              additiveMeshParticles.end(),
-              [](const ExtractedMeshParticle& lhs, const ExtractedMeshParticle& rhs)
-              {
-                  if (lhs.meshID != rhs.meshID)
-                      return lhs.meshID < rhs.meshID;
-                  if (lhs.textureID != rhs.textureID)
-                      return lhs.textureID < rhs.textureID;
-                  return lhs.instance.depth > rhs.instance.depth;
-              });
+    sortParticles(additiveMeshParticles,
+                  [](const ExtractedMeshParticle& lhs, const ExtractedMeshParticle& rhs)
+                  {
+                      if (lhs.meshID != rhs.meshID)
+                          return lhs.meshID < rhs.meshID;
+                      if (lhs.textureID != rhs.textureID)
+                          return lhs.textureID < rhs.textureID;
+                      return lhs.instance.depth > rhs.instance.depth;
+                  });
 
     frameData.instances.reserve(alphaParticles.size() + additiveParticles.size());
     frameData.drawCommands.reserve(alphaParticles.size() + additiveParticles.size());

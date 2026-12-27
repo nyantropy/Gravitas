@@ -113,8 +113,9 @@ namespace
             else
                 local = std::get<glm::mat4>(pose.localTransforms[i]);
             const auto parent = hierarchy.nodes[i].parentIndex;
-            const auto model  = parent ? pose.modelTransforms[*parent] * local : local;
-            if (!hasFiniteElements(local) || !hasFiniteElements(model))
+            auto       model  = local;
+            if (!hasFiniteElements(local) ||
+                (parent && !gts::model::validation_detail::multiplyFinite(pose.modelTransforms[*parent], local, model)))
                 return GtsAnimationPoseEvaluationError{"POSE_TRANSFORM_NONFINITE",
                                                        "Transform composition exceeded finite pose storage.",
                                                        "nodes[" + std::to_string(i) + "]"};

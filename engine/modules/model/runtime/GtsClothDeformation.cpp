@@ -1,5 +1,6 @@
 #include "GtsClothDeformation.h"
 
+#include <algorithm>
 #include <memory>
 #include <span>
 #include <stdexcept>
@@ -65,13 +66,19 @@ void GtsModelInstance::setClothSurface(uint32_t                   garment,
     bool moved = false;
     for (size_t i = 0; i < targets.size(); ++i)
     {
-        if (!hasFiniteComponents(targets[i]) || !hasFiniteComponents(positions[i]))
+        const auto& position = positions[i];
+        const auto& target   = targets[i];
+        if (!hasFiniteComponents(target) || !hasFiniteComponents(position))
             throw std::invalid_argument("Non-finite cloth surface position");
-        const bool displaced = targets[i] != positions[i];
+        const bool displaced = target != position;
         moved |= displaced;
-        surface->particles.emplace_back(positions[i], displaced ? 1.f : 0.f);
-        bounds.min = glm::min(bounds.min, positions[i]);
-        bounds.max = glm::max(bounds.max, positions[i]);
+        surface->particles.emplace_back(position, displaced ? 1.f : 0.f);
+        bounds.min.x = std::min(bounds.min.x, position.x);
+        bounds.min.y = std::min(bounds.min.y, position.y);
+        bounds.min.z = std::min(bounds.min.z, position.z);
+        bounds.max.x = std::max(bounds.max.x, position.x);
+        bounds.max.y = std::max(bounds.max.y, position.y);
+        bounds.max.z = std::max(bounds.max.z, position.z);
     }
     if (!moved)
     {

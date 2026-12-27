@@ -19,6 +19,7 @@ namespace gts::model::validation_detail
 
     bool hasFiniteValues(std::span<const float> values);
     bool hasFiniteElements(const glm::mat4& matrix);
+    bool multiplyFinite(const glm::mat4& left, const glm::mat4& right, glm::mat4& result);
     bool hasAffineBottomRow(const glm::mat4& matrix);
     bool hasUnitQuaternionMagnitude(const glm::quat& rotation);
 } // namespace gts::model::validation_detail

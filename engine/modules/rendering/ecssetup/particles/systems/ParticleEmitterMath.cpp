@@ -79,12 +79,14 @@ glm::vec3 ParticleEmitterMath::sampleShape(const ParticleEmitterComponent& emitt
 
 glm::vec3 ParticleEmitterMath::radialDirection(const glm::vec3& localPosition)
 {
-    const glm::vec3 flat = {localPosition.x, 0.0f, localPosition.z};
-    if (glm::length(flat) > 0.0001f)
-        return glm::normalize(flat);
+    const glm::vec3 flat   = {localPosition.x, 0.0f, localPosition.z};
+    const float     radius = glm::length(flat);
+    if (radius > 0.0001f)
+        return flat * (1.0f / radius);
 
-    if (glm::length(localPosition) > 0.0001f)
-        return glm::normalize(localPosition);
+    const float distance = glm::length(localPosition);
+    if (distance > 0.0001f)
+        return localPosition * (1.0f / distance);
 
     return {0.0f, 1.0f, 0.0f};
 }
@@ -92,8 +94,9 @@ glm::vec3 ParticleEmitterMath::radialDirection(const glm::vec3& localPosition)
 glm::vec3 ParticleEmitterMath::tangentDirection(const glm::vec3& radial)
 {
     const glm::vec3 tangent = {-radial.z, 0.0f, radial.x};
-    if (glm::length(tangent) > 0.0001f)
-        return glm::normalize(tangent);
+    const float     length  = glm::length(tangent);
+    if (length > 0.0001f)
+        return tangent * (1.0f / length);
     return {1.0f, 0.0f, 0.0f};
 }
 

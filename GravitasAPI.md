@@ -667,7 +667,7 @@ number selected for shading.
 
 World and preview cameras each own their light list. The forward graph
 prepares uniforms in the fenced frame slot, including for cached views.
-Up to 32 points use the camera uniforms. Larger lists use GPU storage.
+Up to 16 points use the camera uniforms. Larger lists use GPU storage.
 Before drawing, the renderer can build screen-tile and depth-slice masks
 on the graphics queue. The fragment shader intersects the masks and visits
 the candidates in selection order. Heavy overlap, grids beyond the storage

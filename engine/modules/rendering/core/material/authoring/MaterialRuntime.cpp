@@ -206,13 +206,21 @@ namespace gts::rendering
         if (instance == nullptr)
             return {};
 
-        auto [it, inserted]     = gpuCache->states.emplace(handle, MaterialGpuState{});
+        auto [it, inserted]     = gpuCache->states.try_emplace(handle);
         MaterialGpuState& state = it->second;
         if (inserted)
         {
             state.gpuHandle = {gpuCache->nextHandle++, handle.generation};
             state.instance  = handle;
             ++gpuRevision;
+        }
+        else if (state.uploadedVersion == instance->version)
+        {
+            // A CPU-only sync or an unresolved resource can leave texture roles pending.
+            const auto& ids = state.textures;
+            if (ids.baseColor && ids.metallicRoughness && ids.normal && ids.ambientOcclusion && ids.emissive &&
+                ids.toonRamp)
+                return {&state, false, false, false};
         }
 
         const MaterialTextureCacheState desiredCache =

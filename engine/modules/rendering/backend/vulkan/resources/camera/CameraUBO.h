@@ -5,7 +5,8 @@
 
 struct CameraUBO
 {
-    static constexpr uint32_t PointCapacity = 32;
+    // Match camera.glsl. Larger lists use PointLightGrid without changing the selection budget.
+    static constexpr uint32_t PointCapacity = 16;
 
     alignas(16) glm::mat4 view;
     alignas(16) glm::mat4 proj;

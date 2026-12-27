@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <unordered_map>
 #include <memory>
 #include <typeindex>
@@ -150,6 +151,7 @@ class ECSWorld
     std::vector<EntityLocation>                                              entityLocations;
     std::vector<Archetype>                                                   archetypes;
     std::unordered_map<ComponentSignature, uint32_t, ComponentSignatureHash> archetypeIndexBySignature;
+    std::array<std::vector<uint32_t>, MAX_SIGNATURE_BITS>                   archetypesByComponent;
 
     struct RegisteredSimulationSystem
     {
@@ -312,6 +314,8 @@ class ECSWorld
 
     const ComponentTypeOps& componentOpsForBit(uint32_t bitIndex) const;
 
+    const std::vector<uint32_t>& candidateArchetypes(std::initializer_list<uint32_t> bits) const;
+
     void detachEntityFromArchetype(Entity entity, const EntityLocation& location);
 
     struct ComponentValue
@@ -444,8 +448,9 @@ class ECSWorld
         NonstructuralTraversalScope scope(*this);
         const auto                  requiredMask = requiredSignatureMask<std::remove_const_t<Components>...>();
 
-        for (Archetype& archetype : archetypes)
+        for (const auto index : candidateArchetypes({componentBitIndex<std::remove_const_t<Components>>()...}))
         {
+            auto& archetype = archetypes[index];
             if (archetype.entities.empty() || !archetype.signature.containsAll(requiredMask))
                 continue;
 
@@ -551,10 +556,9 @@ class ECSWorld
 
     template <typename Component> bool hasAny() const
     {
-        const auto requiredMask = requiredSignatureMask<Component>();
-        for (const Archetype& archetype : archetypes)
+        for (const auto index : archetypesByComponent[componentBitIndex<Component>()])
         {
-            if (archetype.signature.containsAll(requiredMask) && !archetype.entities.empty())
+            if (!archetypes[index].entities.empty())
                 return true;
         }
         return false;
@@ -562,13 +566,11 @@ class ECSWorld
 
     template <typename Component> Entity getSingletonEntity() const
     {
-        const auto                requiredMask = requiredSignatureMask<Component>();
-        [[maybe_unused]] uint32_t count        = 0;
+        [[maybe_unused]] uint32_t count = 0;
         Entity                    result{};
-        for (const Archetype& archetype : archetypes)
+        for (const auto index : archetypesByComponent[componentBitIndex<Component>()])
         {
-            if (!archetype.signature.containsAll(requiredMask))
-                continue;
+            const auto& archetype = archetypes[index];
             count += static_cast<uint32_t>(archetype.entities.size());
             if (!archetype.entities.empty())
                 result = archetype.entities[0];
@@ -707,10 +709,10 @@ template <typename... Components> class ECSQuery
 
         const auto requiredMask = ECSWorld::template requiredSignatureMask<Components...>();
         world.forEachScratch.clear();
-        world.forEachScratch.reserve(estimatedIterationCount());
 
-        for (Archetype& archetype : world.archetypes)
+        for (const auto index : world.candidateArchetypes({ECSWorld::componentBitIndex<Components>()...}))
         {
+            const auto& archetype = world.archetypes[index];
             if (!archetype.signature.containsAll(requiredMask))
                 continue;
 
@@ -735,10 +737,13 @@ template <typename... Components> class ECSQuery
 
     uint32_t estimatedIterationCount() const
     {
+        if constexpr (sizeof...(Components) == 0)
+            return static_cast<uint32_t>(world.getEntityCount());
         const auto requiredMask = ECSWorld::template requiredSignatureMask<Components...>();
         uint32_t   total        = 0;
-        for (const Archetype& archetype : world.archetypes)
+        for (const auto index : world.candidateArchetypes({ECSWorld::componentBitIndex<Components>()...}))
         {
+            const auto& archetype = world.archetypes[index];
             if (archetype.signature.containsAll(requiredMask))
                 total += static_cast<uint32_t>(archetype.entities.size());
         }

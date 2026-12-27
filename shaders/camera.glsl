@@ -1,6 +1,6 @@
 // Keep in sync with CameraUBO.h. All world pipelines use this descriptor.
 const int MAX_DIRECTIONAL_LIGHTS = 2;
-const int MAX_POINT_LIGHTS = 32;
+const int MAX_POINT_LIGHTS = 16;
 const int MAX_SPOT_LIGHTS = 16;
 
 layout(set = 0, binding = 0) uniform CameraUBO
