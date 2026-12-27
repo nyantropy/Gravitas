@@ -10,6 +10,7 @@
 #include "GtsRenderStage.h"
 #include "GtsFrameGraphResource.h"
 #include "RenderCommand.h"
+#include "VulkanModelFrame.h"
 
 class RenderResourceManager;
 class VulkanBackendContext;
@@ -34,6 +35,7 @@ class ShadowStage final : public GtsRenderStage
         bool                                  cacheValid = false;
         view_id_type                          cachedView = 0;
         std::vector<ShadowFace>               cachedFaces;
+        std::vector<VulkanRigidCaster>        cachedModels;
     };
 
     RenderResourceManager&                                              resources;

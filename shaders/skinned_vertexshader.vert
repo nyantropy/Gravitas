@@ -36,6 +36,7 @@ bool surfaceFrame(vec3 edge, vec3 side, out mat3 frame)
     return true;
 }
 
+#ifndef SHADOW_PASS
 // Interpolate the shortest rotation from identity, preserving scale and shear in the skin.
 mat3 weightedRotation(mat3 rotation, float weight)
 {
@@ -62,6 +63,8 @@ mat3 weightedRotation(mat3 rotation, float weight)
     mat3 skew = mat3(0, axis.z, -axis.y, -axis.z, 0, axis.x, axis.y, -axis.x, 0);
     return mat3(1.0) + sin(angle) * skew + (1.0 - cos(angle)) * (skew * skew);
 }
+
+#endif
 
 void main()
 {
@@ -91,12 +94,14 @@ void main()
             vec3 displacement = position - (skin * vec4(inPosition, 1.0)).xyz;
             worldFromGeometry[3].xyz += mat3(objectData.model) * (influence * displacement);
 
+#ifndef SHADOW_PASS
             // Rotate the shading frame in model space without rotating the skinned position a second time.
             // Blending joint matrices can introduce scale and shear. Extract a rotation before converting to a quaternion.
             // The shader interpolates that rotation directly in axis-angle form.
             mat3 skinFrame;
             if (surfaceFrame(skin[0].xyz, skin[1].xyz, skinFrame))
                 basis = mat3(objectData.model) * weightedRotation(frame * transpose(skinFrame), influence) * mat3(skin);
+#endif
         }
     }
     writeSceneVertex(objectData, worldFromGeometry, basis, influence);

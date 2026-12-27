@@ -12,6 +12,10 @@ namespace gts::rendering
     inline constexpr uint32_t MaxPointLights               = 128;
     inline constexpr uint32_t MaxPointShadows              = 2;
     inline constexpr uint32_t ShadowMapCount               = 1 + MaxPointShadows;
+    // Reserve six bits per map. The spotlight uses only the first bit of its slot.
+    inline constexpr uint32_t ShadowFaceCount = 6;
+    inline constexpr uint32_t ShadowFaceMask  = (1u << ShadowFaceCount) - 1;
+    static_assert(ShadowMapCount * ShadowFaceCount <= 32);
     inline constexpr float    ShadowNearPlane              = 0.05f;
     inline constexpr uint32_t MaxSpotLights                = 16;
     inline constexpr float    MaxEnvironmentPrefilterMip   = 5.0f;

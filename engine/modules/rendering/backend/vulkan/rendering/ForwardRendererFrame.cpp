@@ -2,6 +2,7 @@
 #include "output/IFrameOutputTarget.h"
 #include "ParticleRenderStage.h"
 #include "SceneRenderStage.h"
+#include "VulkanModelFrame.h"
 #include "VulkanResult.h"
 #include "DescriptorSetManager.h"
 #include "VulkanContext.h"
@@ -229,7 +230,8 @@ void ForwardRenderer::renderFrame(float                                   dt,
         frameGraph.provideData(cameraUploads);
         frameGraph.provideData(renderList);
         frameGraph.provideData(materialFrameData);
-        frameGraph.provideData(modelData);
+        const auto models = sceneStage->prepareModels(modelData, renderList, materialFrameData, currentFrame);
+        frameGraph.provideData(models);
         frameGraph.provideData(particleData);
         frameGraph.provideData(viewports);
         frameGraph.provideData(uiBuffer);

@@ -16,6 +16,7 @@ class VulkanBackendContext;
 class DescriptorSetManager;
 class RenderResourceManager;
 class VulkanPipeline;
+struct VulkanPipelineConfig;
 class VulkanSkinningBuffer;
 // Per-frame references survive until the corresponding fence is waited/reset.
 class VulkanSkinnedSceneRenderer
@@ -23,7 +24,9 @@ class VulkanSkinnedSceneRenderer
     public:
     VulkanSkinnedSceneRenderer(VulkanBackendContext&, DescriptorSetManager&, RenderResourceManager&, VkRenderPass);
     ~VulkanSkinnedSceneRenderer();
-    void     prepare(const GtsModelFrameData&, uint32_t frame);
+    uint32_t prepare(const GtsModelFrameData&, uint32_t frame);
+    void     recordShadow(
+        VkCommandBuffer command, uint32_t frame, VkRenderPass pass, uint32_t face, const glm::mat4& viewProjection);
     void     record(VkCommandBuffer, uint32_t frame);
     uint32_t getDrawCalls() const;
     uint32_t getTriangleCount() const;
@@ -41,13 +44,18 @@ class VulkanSkinnedSceneRenderer
         std::shared_ptr<Placement> placement;
         std::shared_ptr<Palette>   palette;
         MaterialFrameState         material;
-        uint32_t                   primitive = 0;
+        uint32_t                   primitive     = 0;
         VkBuffer                   clothBindings = VK_NULL_HANDLE;
         VkDescriptorSet            textureSet    = VK_NULL_HANDLE;
+        bool                       cameraVisible = true;
+        uint32_t                   shadowFaces   = 0;
     };
+    void configureSkinning(VulkanPipelineConfig& config, const Draw& draw) const;
+    void drawPrimitive(VkCommandBuffer command, VkPipelineLayout layout, uint32_t frame, const Draw& draw) const;
+    std::array<std::unique_ptr<VulkanPipeline>, 2> shadowPipelines;
     using Key = std::pair<const void*, uint32_t>;
-    VulkanBackendContext&                                                            context;
-    DescriptorSetManager&                                                            descriptors;
+    VulkanBackendContext&                                                                   context;
+    DescriptorSetManager&                                                                   descriptors;
     RenderResourceManager&                                                           resources;
     VkRenderPass                                                                     renderPass;
     std::array<view_id_type, GraphicsConstants::MAX_FRAMES_IN_FLIGHT>                cameras{};

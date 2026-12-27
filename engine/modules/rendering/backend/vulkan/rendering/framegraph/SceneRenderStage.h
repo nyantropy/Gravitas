@@ -26,6 +26,8 @@ class VulkanPipeline;
 class FramebufferManager;
 class VulkanSkinnedSceneRenderer;
 class VulkanModelStaticDraws;
+struct VulkanModelFrame;
+struct GtsModelFrameData;
 class RenderResourceManager;
 class ThreadPool;
 class VulkanBackendContext;
@@ -61,7 +63,11 @@ class SceneRenderStage : public GtsRenderStage
 
     ~SceneRenderStage();
 
-    void declareResources(GtsFrameGraph& graph) override;
+    VulkanModelFrame prepareModels(const GtsModelFrameData&          models,
+                                   const std::vector<RenderCommand>& commands,
+                                   const MaterialFrameData&          materials,
+                                   uint32_t                          frame);
+    void             declareResources(GtsFrameGraph& graph) override;
 
     void record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint32_t imageIndex, uint32_t currentFrame) override;
 

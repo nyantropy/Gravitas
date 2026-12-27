@@ -72,7 +72,7 @@ uint32_t VulkanSkinnedSceneRenderer::getTriangleCount() const
 }
 bool VulkanSkinnedSceneRenderer::hasDraws(uint32_t frame) const
 {
-    return !frames.at(frame).empty();
+    return std::ranges::any_of(frames.at(frame), &Draw::cameraVisible);
 }
 
 VulkanSkinnedSceneRenderer::VulkanSkinnedSceneRenderer(VulkanBackendContext&  context,
@@ -88,11 +88,12 @@ VulkanSkinnedSceneRenderer::VulkanSkinnedSceneRenderer(VulkanBackendContext&  co
     identityBinding->write(&identity, sizeof(identity));
 }
 
-void VulkanSkinnedSceneRenderer::prepare(const GtsModelFrameData& data, uint32_t frame)
+uint32_t VulkanSkinnedSceneRenderer::prepare(const GtsModelFrameData& data, uint32_t frame)
 {
     cameras.at(frame) = data.cameraViewID;
     drawCalls = triangles = 0;
     std::vector<Draw> next;
+    uint32_t          shadowFaces = 0;
     struct Upload
     {
         const GtsSkinPalette*                   skin = nullptr;
@@ -112,7 +113,7 @@ void VulkanSkinnedSceneRenderer::prepare(const GtsModelFrameData& data, uint32_t
             auto created    = std::make_shared<Geometry>();
             created->source = draw.geometry;
             created->mesh   = std::make_unique<VulkanSkinnedMeshResource>(context, *draw.geometry->skinnedMesh());
-            geometry = std::move(created);
+            geometry        = std::move(created);
         }
         const Key placementKey{draw.occurrenceOwner.get(), draw.occurrenceIndex};
         auto&     placement = placements[placementKey];
@@ -183,7 +184,21 @@ void VulkanSkinnedSceneRenderer::prepare(const GtsModelFrameData& data, uint32_t
             clothBindings = geometry->clothBindings->handle();
         }
         resources.writeModelObject(frame, placement->objectSlot, draw);
+        shadowFaces |= draw.shadowFaces;
         auto material = draw.material;
+        if (!draw.cameraVisible)
+        {
+            next.push_back({geometry,
+                            placement,
+                            palette,
+                            material,
+                            draw.primitiveIndex,
+                            clothBindings,
+                            VK_NULL_HANDLE,
+                            false,
+                            draw.shadowFaces});
+            continue;
+        }
         auto fallback = [&](texture_id_type& texture, MaterialTextureRole role)
         {
             if (!texture)
@@ -198,8 +213,15 @@ void VulkanSkinnedSceneRenderer::prepare(const GtsModelFrameData& data, uint32_t
         const auto* textureSets = resources.getMaterialTextureDescriptorSets(material.textures);
         if (!textureSets)
             throw std::runtime_error("Skinned render resource: material descriptors unavailable");
-        next.push_back(
-            {geometry, placement, palette, material, draw.primitiveIndex, clothBindings, textureSets->at(frame)});
+        next.push_back({geometry,
+                        placement,
+                        palette,
+                        material,
+                        draw.primitiveIndex,
+                        clothBindings,
+                        textureSets->at(frame),
+                        true,
+                        draw.shadowFaces});
     }
     for (const auto& [key, upload] : uploads)
         palettes.at(key)->buffer->update(frame, *upload.skin, upload.cloth);
@@ -214,11 +236,83 @@ void VulkanSkinnedSceneRenderer::prepare(const GtsModelFrameData& data, uint32_t
                   {
                       return !entry.second || entry.second->owner.expired();
                   });
+    return shadowFaces;
+}
+
+void VulkanSkinnedSceneRenderer::configureSkinning(VulkanPipelineConfig& config, const Draw& draw) const
+{
+    // Retains the caller's scene fragment/material/raster/depth configuration.
+    const auto&                 sceneLayouts  = descriptors.getDescriptorSetLayouts();
+    const VkDescriptorSetLayout paletteLayout = draw.palette->buffer->layout();
+    if (!paletteLayout)
+        throw std::invalid_argument("Skinned pipeline requires a palette layout");
+    for (const auto layout : sceneLayouts)
+        if (!layout)
+            throw std::invalid_argument("Skinned pipeline requires all four scene descriptor layouts");
+    config.vertexBindings = {
+        VulkanSkinnedVertexDescription::getBindingDescription(),
+        {1, sizeof(uint32_t), VK_VERTEX_INPUT_RATE_INSTANCE},
+        {2, draw.clothBindings ? static_cast<uint32_t>(sizeof(ClothBinding)) : 0u, VK_VERTEX_INPUT_RATE_VERTEX}};
+    const auto attributes = VulkanSkinnedVertexDescription::getAttributeDescriptions();
+    config.vertexAttributes.assign(attributes.begin(), attributes.end());
+    config.vertexAttributes.push_back({7, 1, VK_FORMAT_R32_UINT, 0});
+    config.vertexAttributes.push_back({8, 2, VK_FORMAT_R32G32B32_UINT, offsetof(ClothBinding, particles)});
+    config.vertexAttributes.push_back({9, 2, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(ClothBinding, weights)});
+    config.vertexAttributes.push_back({10, 2, VK_FORMAT_R32G32B32_SFLOAT, offsetof(ClothBinding, offset)});
+    config.vertexAttributes.push_back({11, 2, VK_FORMAT_R32G32B32_SFLOAT, offsetof(ClothBinding, restX)});
+    config.vertexAttributes.push_back({12, 2, VK_FORMAT_R32G32B32_SFLOAT, offsetof(ClothBinding, restZ)});
+    config.descriptorSetLayouts.assign(sceneLayouts.begin(), sceneLayouts.end());
+    config.descriptorSetLayouts.push_back(paletteLayout);
+}
+
+void VulkanSkinnedSceneRenderer::drawPrimitive(VkCommandBuffer  command,
+                                               VkPipelineLayout layout,
+                                               uint32_t         frame,
+                                               const Draw&      draw) const
+{
+    const VkBuffer         clothBindings = draw.clothBindings ? draw.clothBindings : identityBinding->handle();
+    constexpr VkDeviceSize offset        = 0;
+    vkCmdBindVertexBuffers(command, 2, 1, &clothBindings, &offset);
+    draw.geometry->mesh->drawPrimitive(
+        command, layout, *draw.palette->buffer, frame, draw.primitive, draw.placement->objectIndex->handle());
+}
+
+void VulkanSkinnedSceneRenderer::recordShadow(
+    VkCommandBuffer command, uint32_t frame, VkRenderPass pass, uint32_t face, const glm::mat4& viewProjection)
+{
+    VulkanPipeline* bound = nullptr;
+    for (const auto& draw : frames.at(frame))
+    {
+        if (!(draw.shadowFaces & face))
+            continue;
+        auto& pipeline = shadowPipelines[draw.clothBindings != VK_NULL_HANDLE];
+        if (!pipeline)
+        {
+            auto config = VulkanPipelineConfig::shadow(pass, GraphicsConstants::SKINNED_SHADOW_V_SHADER_PATH);
+            configureSkinning(config, draw);
+            std::erase_if(config.vertexAttributes,
+                          [](const auto& attribute)
+                          {
+                              return attribute.location >= 1 && attribute.location <= 4;
+                          });
+            pipeline = std::make_unique<VulkanPipeline>(context, descriptors, config);
+        }
+        const auto layout = pipeline->getPipelineLayout();
+        if (bound != pipeline.get())
+        {
+            bound              = pipeline.get();
+            const auto objects = resources.getObjectSSBODescriptorSet(frame);
+            vkCmdBindPipeline(command, VK_PIPELINE_BIND_POINT_GRAPHICS, bound->getPipeline());
+            vkCmdBindDescriptorSets(command, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 1, 1, &objects, 0, nullptr);
+            vkCmdPushConstants(command, layout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(glm::mat4), &viewProjection);
+        }
+        drawPrimitive(command, layout, frame, draw);
+    }
 }
 
 void VulkanSkinnedSceneRenderer::record(VkCommandBuffer command, uint32_t frame)
 {
-    if (frames.at(frame).empty())
+    if (!hasDraws(frame))
         return;
     const auto* cameraResource = resources.getCameraView(cameras.at(frame));
     if (!cameraResource)
@@ -228,8 +322,9 @@ void VulkanSkinnedSceneRenderer::record(VkCommandBuffer command, uint32_t frame)
         throw std::runtime_error("Skinned environment descriptors unavailable");
     for (const auto& draw : frames.at(frame))
     {
+        if (!draw.cameraVisible)
+            continue;
         const auto& mesh     = *draw.geometry->mesh;
-        const auto& palette  = *draw.palette->buffer;
         const auto& material = draw.material;
         const auto& range    = mesh.primitives().at(draw.primitive);
         // This first character uses opaque scalar materials. Other queues need joint
@@ -240,7 +335,7 @@ void VulkanSkinnedSceneRenderer::record(VkCommandBuffer command, uint32_t frame)
             throw std::runtime_error("Water surfaces require rigid geometry");
         const auto key = std::make_tuple(
             material.shaderFamily, material.renderState.doubleSided, draw.clothBindings != VK_NULL_HANDLE);
-        auto&      result = pipelines[key];
+        auto& result = pipelines[key];
         if (!result)
         {
             VulkanPipelineConfig config;
@@ -250,31 +345,9 @@ void VulkanSkinnedSceneRenderer::record(VkCommandBuffer command, uint32_t frame)
                                             : GraphicsConstants::F_SHADER_PATH;
             config.pushConstantSize   = sizeof(VulkanSceneMaterialPushConstants);
             config.cullMode           = material.renderState.doubleSided ? VK_CULL_MODE_NONE : VK_CULL_MODE_BACK_BIT;
-            // Retains the caller's scene fragment/material/raster/depth configuration.
-            const auto&                 sceneLayouts  = descriptors.getDescriptorSetLayouts();
-            const VkDescriptorSetLayout paletteLayout = palette.layout();
-            if (!paletteLayout)
-                throw std::invalid_argument("Skinned pipeline requires a palette layout");
-            for (const auto layout : sceneLayouts)
-                if (!layout)
-                    throw std::invalid_argument("Skinned pipeline requires all four scene descriptor layouts");
             config.vertexShaderPath =
                 (std::filesystem::path(GraphicsConstants::V_SHADER_PATH).parent_path() / "skinned_vert.spv").string();
-            config.vertexBindings = {VulkanSkinnedVertexDescription::getBindingDescription(),
-                                     {1, sizeof(uint32_t), VK_VERTEX_INPUT_RATE_INSTANCE},
-                                     {2,
-                                      draw.clothBindings ? static_cast<uint32_t>(sizeof(ClothBinding)) : 0u,
-                                      VK_VERTEX_INPUT_RATE_VERTEX}};
-            const auto attributes = VulkanSkinnedVertexDescription::getAttributeDescriptions();
-            config.vertexAttributes.assign(attributes.begin(), attributes.end());
-            config.vertexAttributes.push_back({7, 1, VK_FORMAT_R32_UINT, 0});
-            config.vertexAttributes.push_back({8, 2, VK_FORMAT_R32G32B32_UINT, offsetof(ClothBinding, particles)});
-            config.vertexAttributes.push_back({9, 2, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(ClothBinding, weights)});
-            config.vertexAttributes.push_back({10, 2, VK_FORMAT_R32G32B32_SFLOAT, offsetof(ClothBinding, offset)});
-            config.vertexAttributes.push_back({11, 2, VK_FORMAT_R32G32B32_SFLOAT, offsetof(ClothBinding, restX)});
-            config.vertexAttributes.push_back({12, 2, VK_FORMAT_R32G32B32_SFLOAT, offsetof(ClothBinding, restZ)});
-            config.descriptorSetLayouts.assign(sceneLayouts.begin(), sceneLayouts.end());
-            config.descriptorSetLayouts.push_back(paletteLayout);
+            configureSkinning(config, draw);
             result = std::make_unique<VulkanPipeline>(context, descriptors, config);
         }
 
@@ -287,18 +360,10 @@ void VulkanSkinnedSceneRenderer::record(VkCommandBuffer command, uint32_t frame)
         vkCmdBindDescriptorSets(
             command, VK_PIPELINE_BIND_POINT_GRAPHICS, selected.getPipelineLayout(), 0, 4, sets, 0, nullptr);
         VulkanSceneMaterialPushConstants push;
-        push.materialFlags  = {material.vertexColorOnly ? 1 : 0, static_cast<int32_t>(material.featureFlags), 0, 0};
-        push.parameters     = material.parameters;
+        push.materialFlags = {material.vertexColorOnly ? 1 : 0, static_cast<int32_t>(material.featureFlags), 0, 0};
+        push.parameters    = material.parameters;
         vkCmdPushConstants(command, selected.getPipelineLayout(), VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(push), &push);
-        const VkBuffer         clothBindings = draw.clothBindings ? draw.clothBindings : identityBinding->handle();
-        constexpr VkDeviceSize offset = 0;
-        vkCmdBindVertexBuffers(command, 2, 1, &clothBindings, &offset);
-        mesh.drawPrimitive(command,
-                           selected.getPipelineLayout(),
-                           palette,
-                           frame,
-                           draw.primitive,
-                           draw.placement->objectIndex->handle());
+        drawPrimitive(command, selected.getPipelineLayout(), frame, draw);
         ++drawCalls;
         triangles += range.indexCount / 3;
     }

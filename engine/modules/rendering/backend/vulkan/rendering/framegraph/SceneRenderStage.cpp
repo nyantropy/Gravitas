@@ -38,6 +38,7 @@
 #include "VulkanSceneMaterialPushConstants.h"
 #include "../skinning/VulkanSkinnedSceneRenderer.h"
 #include "VulkanModelStaticDraws.h"
+#include "VulkanModelFrame.h"
 
 SceneRenderStage::SceneRenderStage(RenderResourceManager&          resources,
                                    ThreadPool&                     threadPool,
@@ -242,33 +243,49 @@ void SceneRenderStage::declareResources(GtsFrameGraph& graph)
                        VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
 }
 
-void SceneRenderStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint32_t imageIndex, uint32_t currentFrame)
+VulkanModelFrame SceneRenderStage::prepareModels(const GtsModelFrameData&          modelFrame,
+                                                 const std::vector<RenderCommand>& originalCommands,
+                                                 const MaterialFrameData&          originalMaterials,
+                                                 uint32_t                          currentFrame)
 {
-    const auto&                originalCommands  = dataSource == DataSource::EditorPreview
-                                                       ? graph.getData<EditorPreviewRenderData>().renderList
-                                                       : graph.getData<std::vector<RenderCommand>>();
-    const auto&                originalMaterials = dataSource == DataSource::EditorPreview
-                                                       ? graph.getData<EditorPreviewRenderData>().materialFrameData
-                                                       : graph.getData<MaterialFrameData>();
-    std::vector<RenderCommand> modelCommands;
-    MaterialFrameData          modelMaterials;
-    const auto&                modelFrame = dataSource == DataSource::EditorPreview
-                                                ? graph.getData<EditorPreviewRenderData>().modelFrame
-                                                : graph.getData<GtsModelFrameData>();
-    const bool                 hasStaticDraws = !modelFrame.staticDraws.empty();
-    if (hasStaticDraws)
+    VulkanModelFrame output;
+    if (!modelFrame.staticDraws.empty())
     {
         if (!staticModelDraws)
             staticModelDraws = std::make_unique<VulkanModelStaticDraws>(resources);
-        modelCommands.reserve(originalCommands.size() + modelFrame.staticDraws.size());
-        modelCommands  = originalCommands;
-        modelMaterials = originalMaterials;
+        output.commands.reserve(originalCommands.size() + modelFrame.staticDraws.size());
+        output.commands  = originalCommands;
+        output.materials = originalMaterials;
     }
     // Even an empty frame retires placements after its fence.
     if (staticModelDraws)
-        staticModelDraws->append(modelFrame, currentFrame, modelCommands, modelMaterials);
-    const auto&              renderList        = hasStaticDraws ? modelCommands : originalCommands;
-    const auto&              materialFrameData = hasStaticDraws ? modelMaterials : originalMaterials;
+        staticModelDraws->append(modelFrame, currentFrame, output);
+    if (!modelFrame.skinnedDraws.empty() && !skinnedRenderer)
+        skinnedRenderer = std::make_unique<VulkanSkinnedSceneRenderer>(
+            backendContext, descriptorSetManager, resources, renderPass->getRenderPass());
+    if (skinnedRenderer)
+    {
+        output.skinned = skinnedRenderer.get();
+        output.deformingFaces |= skinnedRenderer->prepare(modelFrame, currentFrame);
+    }
+    return output;
+}
+
+void SceneRenderStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint32_t imageIndex, uint32_t currentFrame)
+{
+    const auto&      originalCommands  = dataSource == DataSource::EditorPreview
+                                             ? graph.getData<EditorPreviewRenderData>().renderList
+                                             : graph.getData<std::vector<RenderCommand>>();
+    const auto&      originalMaterials = dataSource == DataSource::EditorPreview
+                                             ? graph.getData<EditorPreviewRenderData>().materialFrameData
+                                             : graph.getData<MaterialFrameData>();
+    VulkanModelFrame preview;
+    if (dataSource == DataSource::EditorPreview)
+        preview = prepareModels(
+            graph.getData<EditorPreviewRenderData>().modelFrame, originalCommands, originalMaterials, currentFrame);
+    const auto& models     = dataSource == DataSource::EditorPreview ? preview : graph.getData<VulkanModelFrame>();
+    const auto& renderList = models.commands.empty() ? originalCommands : models.commands;
+    const auto& materialFrameData = models.commands.empty() ? originalMaterials : models.materials;
     const RenderViewportRect viewport =
         (dataSource == DataSource::EditorPreview ? graph.getData<EditorPreviewRenderData>().viewport
                                                  : graph.getData<RenderViewportFrame>().sceneRenderViewport)
@@ -285,11 +302,6 @@ void SceneRenderStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint32_
     lastBatchCacheHit      = false;
     lastBatchCacheMiss     = false;
 
-    if (!modelFrame.skinnedDraws.empty() && !skinnedRenderer)
-        skinnedRenderer = std::make_unique<VulkanSkinnedSceneRenderer>(
-            backendContext, descriptorSetManager, resources, renderPass->getRenderPass());
-    if (skinnedRenderer)
-        skinnedRenderer->prepare(modelFrame, currentFrame);
     prepareBatches(renderList, materialFrameData, currentFrame);
 
     const auto& views = dataSource == DataSource::EditorPreview ? graph.getData<EditorPreviewRenderData>().cameraUploads

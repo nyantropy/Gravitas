@@ -1,4 +1,5 @@
 #include "ShadowStage.h"
+#include "../skinning/VulkanSkinnedSceneRenderer.h"
 
 #include "Attachment.h"
 #include "DescriptorSetManager.h"
@@ -37,17 +38,9 @@ ShadowStage::ShadowStage(VulkanBackendContext&                                  
         targets[slot].framebuffers       = std::make_unique<VulkanFramebufferSet>(context, target);
     }
 
-    VulkanPipelineConfig config;
-    config.vkRenderPass     = target.renderPass;
-    config.vertexShaderPath = GraphicsConstants::SHADOW_V_SHADER_PATH;
+    auto config = VulkanPipelineConfig::shadow(target.renderPass, GraphicsConstants::SHADOW_V_SHADER_PATH);
     config.vertexAttributes.resize(1);
-    // Thin walls and stair treads must block the light from either side.
-    config.cullMode           = VK_CULL_MODE_NONE;
-    config.depthBiasSlope     = 1.65f;
-    config.depthBiasConstant  = 2.0f;
-    config.pushConstantSize   = sizeof(glm::mat4);
-    config.pushConstantStages = VK_SHADER_STAGE_VERTEX_BIT;
-    pipeline                  = std::make_unique<VulkanPipeline>(context, resources.getDescriptorSetManager(), config);
+    pipeline = std::make_unique<VulkanPipeline>(context, resources.getDescriptorSetManager(), config);
 }
 
 ShadowStage::~ShadowStage() = default;
@@ -66,6 +59,7 @@ void ShadowStage::declareResources(GtsFrameGraph& graph)
 void ShadowStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint32_t, const uint32_t currentFrame)
 {
     const auto&  views   = graph.getData<std::vector<CameraUploadCommand>>();
+    const auto&  models  = graph.getData<VulkanModelFrame>();
     const auto&  maps    = resources.getShadowMaps();
     const auto   layout  = pipeline->getPipelineLayout();
     const auto   objects = resources.getObjectSSBODescriptorSet(currentFrame);
@@ -82,7 +76,10 @@ void ShadowStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint32_t, co
         auto&       target = targets[slot];
         const auto* view   = views.empty() || views.front().shadowMaps[slot].empty() ? nullptr : &views.front();
         // Camera motion, scrolling UVs and intensity changes leave light-space depth unchanged.
-        if (target.cacheValid &&
+        const auto& rigid     = models.rigid[slot];
+        const auto  shift     = slot * gts::rendering::ShadowFaceCount;
+        const auto  deforming = (models.deformingFaces >> shift) & gts::rendering::ShadowFaceMask;
+        if (target.cacheValid && !deforming && target.cachedModels == rigid &&
             (!view || (target.cachedView == view->cameraViewID && target.cachedFaces == view->shadowMaps[slot])))
             continue;
 
@@ -91,18 +88,18 @@ void ShadowStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint32_t, co
         begin.framebuffer       = target.framebuffers->getFramebuffers().front();
         begin.renderArea.extent = extent;
         vkCmdBeginRenderPass(cmd, &begin, VK_SUBPASS_CONTENTS_INLINE);
-        target.cacheValid = true;
+        // Once a moving caster leaves, redraw once more to remove its last silhouette.
+        target.cacheValid = !deforming;
         if (view)
         {
             const auto&    faces = view->shadowMaps[slot];
             const uint32_t size  = slot == 0 ? extent.width : extent.width / 3;
-            vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline->getPipeline());
-            vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 1, 1, &objects, 0, nullptr);
-            mesh_id_type bound = 0;
+
             for (uint32_t i = 0; i < faces.size(); ++i)
             {
-                const auto& face = faces[i];
-                if (face.casters.empty())
+                const auto&    face = faces[i];
+                const uint32_t bit  = 1u << i;
+                if (face.casters.empty() && rigid.empty() && !(deforming & bit))
                     continue;
                 const int32_t    x = static_cast<int32_t>((i % 3) * size);
                 const int32_t    y = static_cast<int32_t>((i / 3) * size);
@@ -115,25 +112,45 @@ void ShadowStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint32_t, co
                 const VkRect2D   scissor{{x, y}, {size, size}};
                 vkCmdSetViewport(cmd, 0, 1, &viewport);
                 vkCmdSetScissor(cmd, 0, 1, &scissor);
+                vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline->getPipeline());
+                vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 1, 1, &objects, 0, nullptr);
                 vkCmdPushConstants(cmd, layout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(glm::mat4), &face.viewProjection);
-                for (const auto& caster : face.casters)
+                mesh_id_type bound = 0;
+                const auto   draw  = [&](mesh_id_type id, ssbo_id_type objectSlot, uint32_t first, uint32_t count)
                 {
-                    const auto* mesh = resources.getMesh(caster.meshID);
+                    const auto* mesh = resources.getMesh(id);
                     if (!mesh)
                     {
                         target.cacheValid = false;
-                        continue;
+                        return;
                     }
-                    if (bound != caster.meshID)
+                    if (bound != id)
                     {
                         mesh->bindVertexAndIndexBuffers(cmd);
-                        bound = caster.meshID;
+                        bound = id;
                     }
-                    vkCmdDrawIndexed(cmd, mesh->metadata.indexCount, 1, 0, 0, caster.objectSlot);
-                }
+                    vkCmdDrawIndexed(cmd, count ? count : mesh->metadata.indexCount, 1, first, 0, objectSlot);
+                };
+                for (const auto& caster : face.casters)
+                    draw(caster.meshID, caster.objectSlot, 0, 0);
+                for (const auto& caster : rigid)
+                    if (caster.faces & bit)
+                        draw(caster.mesh, caster.slot, caster.firstIndex, caster.indexCount);
+                if (models.skinned && (deforming & bit))
+                    models.skinned->recordShadow(
+                        cmd, currentFrame, renderPass->getRenderPass(), bit << shift, face.viewProjection);
             }
-            target.cachedView  = view->cameraViewID;
-            target.cachedFaces = faces;
+            if (target.cacheValid)
+            {
+                target.cachedModels = rigid;
+                target.cachedView   = view->cameraViewID;
+                target.cachedFaces  = faces;
+            }
+        }
+        else
+        {
+            target.cachedFaces.clear();
+            target.cachedModels.clear();
         }
         vkCmdEndRenderPass(cmd);
     }

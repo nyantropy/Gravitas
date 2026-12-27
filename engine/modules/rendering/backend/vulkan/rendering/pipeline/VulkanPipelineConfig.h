@@ -7,6 +7,8 @@
 struct VulkanPipelineConfig
 {
     VulkanPipelineConfig();
+    static VulkanPipelineConfig shadow(VkRenderPass pass, const char* vertexShader);
+
     // ── existing fields (unchanged) ──────────────────────────────────────
     std::string  vertexShaderPath;
     std::string  fragmentShaderPath;

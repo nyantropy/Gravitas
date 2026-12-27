@@ -1,6 +1,9 @@
 #include "GtsDebugOverlay.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
+#include <iterator>
 #include <string>
 #include <vulkan/vulkan.h>
 #include "GlmConfig.h"
@@ -86,12 +89,13 @@ void GtsDebugOverlay::update(const GtsFrameStats& s)
     rsSubmit.push(s.renderSubmitCpuMs);
 }
 
-void GtsDebugOverlay::appendToBuffer(UiCommandBuffer& buffer, const GtsFrameStats& stats) const
+void GtsDebugOverlay::appendToBuffer(UiCommandBuffer& output, const GtsFrameStats& stats, VkExtent2D extent) const
 {
-    if (!initialised)
+    if (!initialised || !extent.width || !extent.height)
         return;
 
-    const float la = font.lineHeight * FONT_SCALE;
+    UiCommandBuffer buffer;
+    const float la = font.lineHeight * FONT_SCALE + 4.0f;
     float       y  = OVERLAY_Y;
 
     // Page header — yellow, shows page name and number
@@ -102,7 +106,7 @@ void GtsDebugOverlay::appendToBuffer(UiCommandBuffer& buffer, const GtsFrameStat
         int           pn        = static_cast<int>(currentPage);
         if (pn < 0 || pn >= pageCount)
             pn = 0;
-        snprintf(hdr, sizeof(hdr), "[%-8s]%d/%d", names[pn], pn + 1, pageCount);
+        snprintf(hdr, sizeof(hdr), "%s   %d/%d", names[pn], pn + 1, pageCount);
         appendLine(buffer, hdr, OVERLAY_X, y, {1.0f, 0.9f, 0.3f, 1.0f});
         y += la * 1.35f;
     }
@@ -174,13 +178,23 @@ void GtsDebugOverlay::appendToBuffer(UiCommandBuffer& buffer, const GtsFrameStat
     {
         char ln[32];
 
-        appendLine(buffer, "    CUR AVG MAX", OVERLAY_X, y, {0.65f, 0.65f, 0.65f, 1.0f});
+        // Open Sans is proportional, so align the values independently of the label width.
+        constexpr float columns[] = {OVERLAY_X + 46, OVERLAY_X + 104, OVERLAY_X + 162};
+        const glm::vec4 header{0.65f, 0.65f, 0.65f, 1.0f};
+        appendLine(buffer, "CUR", columns[0], y, header);
+        appendLine(buffer, "AVG", columns[1], y, header);
+        appendLine(buffer, "MAX", columns[2], y, header);
         y += la;
 
         auto row = [&](const char* label, const RollingStat& rs, glm::vec4 col = {1.0f, 1.0f, 1.0f, 1.0f})
         {
-            snprintf(ln, sizeof(ln), "%-3s %3.1f %3.1f %3.1f", label, rs.current(), rs.average(), rs.max());
-            appendLine(buffer, ln, OVERLAY_X, y, col);
+            appendLine(buffer, label, OVERLAY_X, y, col);
+            const float values[] = {rs.current(), rs.average(), rs.max()};
+            for (size_t i = 0; i < std::size(columns); ++i)
+            {
+                snprintf(ln, sizeof(ln), "%.1f", values[i]);
+                appendLine(buffer, ln, columns[i], y, col);
+            }
             y += la;
         };
 
@@ -412,13 +426,25 @@ void GtsDebugOverlay::appendToBuffer(UiCommandBuffer& buffer, const GtsFrameStat
         break;
     }
     case OverlayPage::COUNT:
-        break;
+        return;
     }
+
+    // Lay out at the atlas resolution before mapping to the normalized UI surface.
+    const glm::vec2 pixels{extent.width, extent.height};
+    glm::vec2 size{0};
+    for (const auto& vertex : buffer.vertices)
+        size = glm::max(size, vertex.pos);
+    size = glm::ceil(size) + glm::vec2(OVERLAY_X, OVERLAY_Y);
+    const float left = std::clamp(std::floor(0.60f * pixels.x), 0.0f, std::max(0.0f, pixels.x - size.x));
+    output.addColoredQuad(left / pixels.x, 0, size.x / pixels.x, size.y / pixels.y, {0.015f, 0.025f, 0.04f, 0.9f});
+    for (auto& vertex : buffer.vertices)
+        vertex.pos = (glm::round(vertex.pos) + glm::vec2(left, 0)) / pixels;
+    output.addGlyphBatch(buffer.vertices, buffer.indices, font.atlasTexture);
 }
 
 void GtsDebugOverlay::drawFooter(UiCommandBuffer& buf, float y) const
 {
-    appendLine(buf, "F3:HIDE TAB:NEXT", OVERLAY_X, y, {0.45f, 0.45f, 0.45f, 1.0f});
+    appendLine(buf, "F3:HIDE TAB:NEXT", OVERLAY_X, y, {0.70f, 0.76f, 0.82f, 1.0f});
 }
 
 const char* GtsDebugOverlay::presentModeLabel(uint32_t mode)

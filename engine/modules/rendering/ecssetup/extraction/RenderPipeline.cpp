@@ -1,25 +1,51 @@
 #include "RenderPipeline.h"
 
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <span>
 #include <utility>
 
 #include "FrustumCuller.h"
+#include "LightingFrameData.h"
 #include "ModelFrameExtraction.h"
 
 namespace
 {
-    template <class Draw> void cullModelDraws(std::vector<Draw>& draws, const FrustumPlanes& frustum)
+    struct ShadowFrustum
+    {
+        FrustumPlanes planes;
+        uint32_t      bit;
+    };
+
+    template <class Draw>
+    void cullModelDraws(std::vector<Draw>&                  draws,
+                        const std::optional<FrustumPlanes>& camera,
+                        std::span<const ShadowFrustum>      shadows)
     {
         // Extraction emits all primitives of each occurrence together, starting at zero.
-        bool visible = true;
-        auto next    = draws.begin();
+        bool     visible = true;
+        uint32_t faces   = 0;
+        auto     next    = draws.begin();
         for (auto draw = draws.begin(); draw != draws.end(); ++draw)
         {
             if (draw->primitiveIndex == 0)
             {
                 const auto bounds = modelWorldBounds(*draw);
-                visible           = !bounds.valid || FrustumCuller::isVisible(frustum, bounds.min, bounds.max);
+                visible = !camera || !bounds.valid || FrustumCuller::isVisible(*camera, bounds.min, bounds.max);
+                faces   = 0;
+                for (const auto& shadow : shadows)
+                    if (!bounds.valid || FrustumCuller::isVisible(shadow.planes, bounds.min, bounds.max))
+                        faces |= shadow.bit;
             }
-            if (!visible)
+            const auto& material = draw->material;
+            const bool  solid    = material.shaderFamily == MaterialShaderFamily::StandardSurface &&
+                                   material.renderState.alphaMode == MaterialAlphaMode::Opaque &&
+                                   material.renderState.depthWrite;
+            draw->shadowFaces    = solid ? faces : 0;
+            draw->cameraVisible  = visible;
+            // Morph uploads start at primitive zero, even if only later primitives cast.
+            if (!visible && !faces)
                 continue;
             if (draw != next)
                 *next = std::move(*draw);
@@ -55,11 +81,23 @@ GtsModelFrameData RenderPipeline::extractModels(ECSWorld& world, IResourceProvid
 {
     const auto& snapshot = getLatestSnapshot();
     auto        frame    = extractModelFrame(world, snapshot.cameraViewID, resources, snapshot.cameraViewMatrix);
-    if (snapshot.cullingFrustum && snapshot.cameraViewID)
+    if (!snapshot.cameraViewID || (frame.staticDraws.empty() && frame.skinnedDraws.empty()))
+        return frame;
+
+    using namespace gts::rendering;
+    std::array<ShadowFrustum, ShadowMapCount * ShadowFaceCount> frustums;
+    size_t                                                      count = 0;
+    if (!snapshot.cameraUploads.empty())
     {
-        cullModelDraws(frame.staticDraws, *snapshot.cullingFrustum);
-        cullModelDraws(frame.skinnedDraws, *snapshot.cullingFrustum);
+        const auto& maps = snapshot.cameraUploads.front().shadowMaps;
+        for (size_t slot = 0; slot < maps.size(); ++slot)
+            for (size_t face = 0; face < maps[slot].size(); ++face)
+                frustums[count++] = {FrustumCuller::extractPlanesFromMatrix(maps[slot][face].viewProjection),
+                                     1u << (slot * ShadowFaceCount + face)};
     }
+    const auto shadows = std::span(frustums).first(count);
+    cullModelDraws(frame.staticDraws, snapshot.cullingFrustum, shadows);
+    cullModelDraws(frame.skinnedDraws, snapshot.cullingFrustum, shadows);
     return frame;
 }
 

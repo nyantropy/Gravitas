@@ -1,11 +1,17 @@
-#include "GtsRealizedGeometry.h"
 #pragma once
+
 #include <array>
-#include "GraphicsConstants.h"
+#include <cstdint>
 #include <map>
-#include "GtsModelFrameData.h"
-#include "RenderCommand.h"
-#include "RenderResourceManager.h"
+#include <memory>
+#include <utility>
+#include <vector>
+
+#include "GraphicsConstants.h"
+
+struct GtsModelFrameData;
+struct VulkanModelFrame;
+class RenderResourceManager;
 
 // Adapts already-extracted static draws to the existing static command/batch path.
 // Called only after the current frame fence. Geometry belongs to MeshManager.
@@ -13,10 +19,7 @@ class VulkanModelStaticDraws
 {
     public:
     explicit VulkanModelStaticDraws(RenderResourceManager& resources);
-    void append(const GtsModelFrameData&    frame,
-                uint32_t                    frameIndex,
-                std::vector<RenderCommand>& commands,
-                MaterialFrameData&          materials);
+    void append(const GtsModelFrameData& frame, uint32_t frameIndex, VulkanModelFrame& output);
 
     private:
     struct Placement;

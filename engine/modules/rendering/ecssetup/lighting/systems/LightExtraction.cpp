@@ -104,10 +104,11 @@ namespace gts::rendering
 
         if (world.hasAny<SceneLightingComponent>())
         {
-            const auto& scene = world.getSingleton<SceneLightingComponent>();
-            frame.skyColor    = sanitizeLightColor(scene.skyColor);
-            frame.groundColor = sanitizeLightColor(scene.groundColor);
-            frame.exposureEV  = std::isfinite(scene.exposureEV) ? std::clamp(scene.exposureEV, -10.0f, 10.0f) : 0.0f;
+            const auto& scene      = world.getSingleton<SceneLightingComponent>();
+            frame.ambientIntensity = sanitizeLightIntensity(scene.ambientIntensity);
+            frame.skyColor         = sanitizeLightColor(scene.skyColor);
+            frame.groundColor      = sanitizeLightColor(scene.groundColor);
+            frame.exposureEV    = std::isfinite(scene.exposureEV) ? std::clamp(scene.exposureEV, -10.0f, 10.0f) : 0.0f;
             frame.fogColor      = sanitizeLightColor(scene.fogColor);
             frame.fogDensity    = sanitizeLightIntensity(scene.fogDensity);
             frame.bloomStrength = sanitizeLightIntensity(scene.bloomStrength);

@@ -1,6 +1,15 @@
 #include "VulkanModelStaticDraws.h"
 #include <algorithm>
+#include <array>
+#include <map>
 #include <stdexcept>
+
+#include "GtsRealizedGeometry.h"
+#include "GtsModelFrameData.h"
+#include "RenderCommand.h"
+#include "RenderResourceManager.h"
+#include "VulkanModelFrame.h"
+
 struct VulkanModelStaticDraws::Placement
 {
     std::weak_ptr<const void> owner;
@@ -10,18 +19,9 @@ struct VulkanModelStaticDraws::Placement
     ~Placement();
 };
 
-#include "GtsRealizedGeometry.h"
-#include <array>
-#include <map>
-#include "GtsModelFrameData.h"
-#include "RenderCommand.h"
-#include "RenderResourceManager.h"
-
-void VulkanModelStaticDraws::append(const GtsModelFrameData&    frame,
-                                    uint32_t                    frameIndex,
-                                    std::vector<RenderCommand>& commands,
-                                    MaterialFrameData&          materials)
+void VulkanModelStaticDraws::append(const GtsModelFrameData& frame, uint32_t frameIndex, VulkanModelFrame& output)
 {
+    auto&                                   commands = output.commands;
     std::vector<std::shared_ptr<Placement>> next;
     next.reserve(frame.staticDraws.size());
     for (const auto& draw : frame.staticDraws)
@@ -48,15 +48,34 @@ void VulkanModelStaticDraws::append(const GtsModelFrameData&    frame,
         command.firstIndex     = range.firstIndex;
         command.indexCount     = range.indexCount;
         command.objectSSBOSlot = placement->slot;
-        command.cameraViewID   = frame.cameraViewID;
-        command.material       = draw.material.instance;
-        command.materialGpu    = draw.material.gpuHandle;
-        command.variantKey     = draw.material.variantKey;
-        command.renderQueue    = draw.material.renderQueue;
-        command.cameraDepth    = draw.cameraDepth;
-        commands.push_back(command);
-        materials.upsert(draw.material);
         next.push_back(placement);
+        if (draw.shadowFaces)
+        {
+            if (draw.morphWeights)
+                output.deformingFaces |= draw.shadowFaces;
+            for (size_t slot = 0; slot < output.rigid.size(); ++slot)
+            {
+                const auto faces =
+                    (draw.shadowFaces >> (slot * gts::rendering::ShadowFaceCount)) & gts::rendering::ShadowFaceMask;
+                if (faces)
+                    output.rigid[slot].push_back({command.meshID,
+                                                  placement->slot,
+                                                  range.firstIndex,
+                                                  range.indexCount,
+                                                  faces,
+                                                  draw.worldFromGeometry});
+            }
+        }
+        if (!draw.cameraVisible)
+            continue;
+        command.cameraViewID = frame.cameraViewID;
+        command.material     = draw.material.instance;
+        command.materialGpu  = draw.material.gpuHandle;
+        command.variantKey   = draw.material.variantKey;
+        command.renderQueue  = draw.material.renderQueue;
+        command.cameraDepth  = draw.cameraDepth;
+        commands.push_back(command);
+        output.materials.upsert(draw.material);
     }
     frames.at(frameIndex).swap(next);
     std::erase_if(placements,

@@ -51,6 +51,7 @@ enum class OverlayPage : int
 //
 // Screen layout: OVERLAY_X=0.60 → ~15 chars per line at FONT_SCALE=0.026.
 // All page renders stay within that constraint.
+// Open Sans now uses pixel coordinates and explicit CPU columns to preserve its proportions.
 //
 // Call update() every frame regardless of visibility so rolling averages
 // are warm when the overlay is first toggled on.
@@ -58,12 +59,12 @@ enum class OverlayPage : int
 class GtsDebugOverlay
 {
     public:
-    static constexpr const char* DEBUG_FONT_PATH = GRAVITAS_ENGINE_RESOURCES "/fonts/gravitasfont.font.json";
+    static constexpr const char* DEBUG_FONT_PATH = GRAVITAS_ENGINE_RESOURCES "/fonts/open_sans_ui.font.json";
 
-    static constexpr float FONT_SCALE = 0.026f;
+    static constexpr float FONT_SCALE = 16.0f;
 
-    static constexpr float OVERLAY_X = 0.60f;
-    static constexpr float OVERLAY_Y = 0.01f;
+    static constexpr float OVERLAY_X = 12.0f;
+    static constexpr float OVERLAY_Y = 10.0f;
 
     explicit GtsDebugOverlay(IResourceProvider& resources);
 
@@ -79,7 +80,7 @@ class GtsDebugOverlay
 
     // Render the current page into the command buffer.
     // Pure render — does NOT update rolling stats.
-    void appendToBuffer(UiCommandBuffer& buffer, const GtsFrameStats& stats) const;
+    void appendToBuffer(UiCommandBuffer& buffer, const GtsFrameStats& stats, VkExtent2D extent) const;
 
     private:
     BitmapFont  font;

@@ -14,7 +14,7 @@ file(MAKE_DIRECTORY "${SHADER_OUTPUT_DIR}")
 
 function(gravitas_compile_shader source_name output_name)
     execute_process(
-        COMMAND "${GLSLC}" "${shader_source_directory}/${source_name}"
+        COMMAND "${GLSLC}" ${ARGN} "${shader_source_directory}/${source_name}"
             -o "${SHADER_OUTPUT_DIR}/${output_name}"
         RESULT_VARIABLE shader_result
     )
@@ -31,6 +31,7 @@ gravitas_compile_shader(water.vert water_vert.spv)
 gravitas_compile_shader(water.frag water_frag.spv)
 gravitas_compile_shader(shadow.vert shadow.vert.spv)
 gravitas_compile_shader(skinned_vertexshader.vert skinned_vert.spv)
+gravitas_compile_shader(skinned_vertexshader.vert skinned_shadow.vert.spv -DSHADOW_PASS)
 gravitas_compile_shader(particle_frag.frag particle_frag.spv)
 gravitas_compile_shader(particle_vert.vert particle_vert.spv)
 gravitas_compile_shader(particle_mesh_frag.frag particle_mesh_frag.spv)

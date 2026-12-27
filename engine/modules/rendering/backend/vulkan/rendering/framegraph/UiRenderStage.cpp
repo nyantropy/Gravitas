@@ -141,7 +141,7 @@ void UiRenderStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint32_t i
     if (debugOverlay->isEnabled())
     {
         overlayScratch = baseUiBuffer;
-        debugOverlay->appendToBuffer(overlayScratch, frameStats);
+        debugOverlay->appendToBuffer(overlayScratch, frameStats, backendContext.frameOutputExtent());
         uiBuffer = &overlayScratch;
     }
 

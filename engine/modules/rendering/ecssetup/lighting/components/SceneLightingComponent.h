@@ -12,4 +12,6 @@ struct SceneLightingComponent
     glm::vec3 fogColor{0.0f};
     float     fogDensity    = 0.0f;
     float     bloomStrength = 0.0f;
+    // Used when no active directional light supplies ambient intensity.
+    float ambientIntensity = 0.12f;
 };

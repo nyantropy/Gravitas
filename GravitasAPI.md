@@ -693,9 +693,11 @@ sorting independently of the light's view.
 Include `SceneLightingComponent.h` to set the world's lighting defaults. Lit
 surfaces blend the linear RGB colors by the world-space normal's Y component.
 Upward faces receive `skyColor`, downward faces receive `groundColor` and vertical
-walls receive an equal mix. Both default to white. The primary directional
-light's `ambientIntensity` scales this term (default 0.12). Active image-based
-lighting replaces it. Unlit materials skip these lighting calculations.
+walls receive an equal mix. Both default to white. With no active directional
+light, `SceneLightingComponent::ambientIntensity` scales this term. The primary
+directional light supplies its own `ambientIntensity` when present. Both default
+to 0.12. Active image-based lighting replaces this term. Unlit materials skip
+these lighting calculations.
 
 ```cpp
 auto& lighting = world.createSingleton<SceneLightingComponent>();
@@ -727,10 +729,12 @@ previews omit shadows. A change in camera position can change which lights
 qualify. Use `priority` to favor specific sources. Position each source
 outside opaque geometry and leave clearance for its near plane.
 
-Opaque, depth-writing `StandardSurface` meshes in the light frustum cast from
-both sides, even outside the camera view. The whole mesh must qualify, including
-its submesh materials. Animated model instances can receive shadows but don't
-cast them. A single sheet can block light without collision geometry.
+Opaque, depth-writing `StandardSurface` geometry in the light frustum casts from
+both sides, even outside the camera view. For ordinary meshes the whole mesh
+must qualify, including its submesh materials. Model instances qualify per
+primitive. Their shadows use the same placement, morph weights, skin pose
+and cloth deformation as the visible surface. A single sheet can block light
+without collision geometry.
 A 3 × 3 depth comparison filter attenuates only the corresponding light's
 direct illumination in both PBR and toon shading. Ambient light, emission
 and unlit surfaces are unaffected.
@@ -738,8 +742,10 @@ and unlit surfaces are unaffected.
 Gravitas caches each light's depth image independently and updates it at
 most once per frame. A point update renders all six faces. With the same
 view, light volume and caster geometry and transforms, camera motion,
-color changes and positive intensity flicker reuse cached depth. Dynamic
-meshes must publish geometry changes through the usual geometry version.
+color changes and positive intensity flicker reuse cached depth for rigid
+casters. Maps containing skinned or morphing casters refresh each frame and
+once more when the last such caster leaves. Dynamic meshes must publish
+geometry changes through the usual geometry version.
 
 Set `config.graphics.startup.hdrSceneColor = true` before engine startup to
 preserve bright world and particle colors in a linear RGBA16F target. This
