@@ -200,6 +200,9 @@ namespace gts::tools
             case ToolCommandType::ShowAssetCloth:
             case ToolCommandType::SetAssetClothView:
             case ToolCommandType::ShiftAssetCloth:
+            case ToolCommandType::EnableAssetCloth:
+            case ToolCommandType::ResetAssetCloth:
+            case ToolCommandType::TuneAssetCloth:
             case ToolCommandType::SelectAssetClip:
             case ToolCommandType::ToggleAssetPlayback:
             case ToolCommandType::StepAssetPreview:

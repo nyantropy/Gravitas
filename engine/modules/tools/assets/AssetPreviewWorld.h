@@ -34,6 +34,20 @@ namespace gts::tools
         Garment
     };
 
+    struct ClothParameter
+    {
+        const char* label;
+        float assets::ClothSettings::* member;
+        float                          maximum;
+        float                          step;
+    };
+
+    inline constexpr ClothParameter ClothParameters[] = {{"Gravity", &assets::ClothSettings::gravity, 30, 0.1f},
+                                                         {"Damping", &assets::ClothSettings::damping, 30, 0.5f},
+                                                         {"Stretch", &assets::ClothSettings::stretch, 1000, 0.1f},
+                                                         {"Bend", &assets::ClothSettings::bend, 1000, 1},
+                                                         {"Anchor", &assets::ClothSettings::attachment, 1000, 5}};
+
     struct AssetPreviewPlayback
     {
         // The preview owns these choices until the displayed asset changes.
@@ -46,6 +60,8 @@ namespace gts::tools
         uint32_t                          clothSelection  = 0;
         ClothView                         clothView       = ClothView::Isolate;
         float                             clothShift      = 0;
+        assets::ClothSettings             clothSettings{};
+        float                             clothStepMs     = 0;
         size_t                            particles       = 0;
         size_t                            triangles       = 0;
     };
@@ -72,6 +88,7 @@ namespace gts::tools
         AssetPreviewPlayback playback() const;
         void                 selectClip(uint32_t id);
         void                 showCloth(uint32_t selection, ClothView view, float shift);
+        void                 tuneCloth(const assets::ClothSettings& settings, bool reset);
         void                 togglePlayback(bool reverse);
         void                 stepSample(bool reverse);
         void                 seek(double timeSeconds);
@@ -111,7 +128,7 @@ namespace gts::tools
         bool                    clothDirty     = false;
         std::vector<glm::vec3>  clothPositions;
         std::vector<glm::vec3>  clothTargets;
-        std::vector<glm::uvec2> clothEdges;
+        void                    resetCloth();
 
         void createCamera();
 

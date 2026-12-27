@@ -62,6 +62,7 @@ foreach(GTS_OPTIONAL_MODULE_TARGET
         gravitas_visual_assets
         gravitas_composition
         gravitas_physics
+        gravitas_cloth
         gravitas_debugdraw
         gravitas_diagnostics_physics
         gravitas_tools)

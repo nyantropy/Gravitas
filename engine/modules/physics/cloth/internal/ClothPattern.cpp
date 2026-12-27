@@ -1,0 +1,64 @@
+#include "ClothPattern.h"
+
+#include <algorithm>
+#include <map>
+#include <stdexcept>
+#include <utility>
+
+#include "ClothComponent.h"
+#include "GtsAnimationHierarchy.h"
+#include "GtsModels.h"
+
+namespace gts::physics
+{
+    std::shared_ptr<const ClothPattern> prepareCloth(const GtsModelHandle&                 model,
+                                                     std::span<const assets::ClothBinding> bindings)
+    {
+        const auto surfaces = listGtsModelCloth(model);
+        if (!model || surfaces.size() != bindings.size())
+            throw std::invalid_argument("Cloth declarations changed. Recook the model.");
+
+        auto pattern   = std::make_shared<ClothPattern>();
+        pattern->model = model;
+        for (size_t i = 0; i < surfaces.size(); ++i)
+        {
+            const auto& view    = surfaces[i];
+            const auto& binding = bindings[i];
+            if (binding.garmentNode != view.garmentName)
+                throw std::invalid_argument("Cloth garment order changed. Recook the model.");
+            auto& garment        = pattern->garments.emplace_back();
+            garment.settings     = binding.settings;
+            garment.hierarchyUse = view.hierarchyUse;
+            for (const auto& sphere : binding.spheres)
+            {
+                const auto& nodes = view.hierarchy.nodes;
+                if (std::ranges::count(nodes, sphere.bone, &GtsAnimationNode::name) != 1)
+                    throw std::invalid_argument("Expected one cloth contact bone named " + sphere.bone);
+                const auto node = std::ranges::find(nodes, sphere.bone, &GtsAnimationNode::name);
+                garment.spheres.push_back({static_cast<uint32_t>(node - nodes.begin()), sphere.center, sphere.radius});
+            }
+
+            const auto& particles = view.surface.particles;
+            const auto  distance  = [&](uint32_t a, uint32_t b)
+            {
+                return ClothDistance{a, b, glm::distance(particles[a].position, particles[b].position)};
+            };
+            // One stretch constraint per edge. A pair of adjacent triangles also resists
+            // folding through the rest distance between its two opposite vertices.
+            std::map<std::pair<uint32_t, uint32_t>, uint32_t> opposite;
+            for (const auto& triangle : view.surface.triangles)
+                for (int j = 0; j < 3; ++j)
+                {
+                    const auto a             = triangle[j];
+                    const auto b             = triangle[(j + 1) % 3];
+                    const auto c             = triangle[(j + 2) % 3];
+                    const auto [edge, first] = opposite.emplace(std::minmax(a, b), c);
+                    if (first)
+                        garment.stretch.push_back(distance(a, b));
+                    else
+                        garment.bend.push_back(distance(edge->second, c));
+                }
+        }
+        return pattern;
+    }
+} // namespace gts::physics

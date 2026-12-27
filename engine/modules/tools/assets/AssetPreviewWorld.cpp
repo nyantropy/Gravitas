@@ -4,7 +4,6 @@
 #include "RenderingControllerContext.h"
 #include <algorithm>
 #include <array>
-#include <set>
 #include <utility>
 #include <cmath>
 #include <cstdint>
@@ -19,6 +18,7 @@
 #include "GtsModels.h"
 #include "CameraDescriptionComponent.h"
 #include "ColliderShape.h"
+#include "ClothComponent.h"
 #include "DebugDrawBatchPrimitives.h"
 #include "DebugDrawSystem.h"
 #include "DirectionalLightComponent.h"
@@ -36,6 +36,7 @@
 #include "TimeContext.h"
 #include "TransformComponent.h"
 #include "TransformDirtyHelpers.h"
+#include "TransformWorldResolver.h"
 #include "GtsStaticVertex.h"
 
 namespace gts::tools
@@ -165,7 +166,7 @@ namespace gts::tools
         clothShift     = 0;
         clothPositions.clear();
         clothTargets.clear();
-        clothEdges.clear();
+        clothDirty = false;
         if (entityAlive(assetEntity))
             world.destroyEntity(assetEntity);
         assetEntity = INVALID_ENTITY;
@@ -207,10 +208,15 @@ namespace gts::tools
         if (!world.hasComponent<ModelInstanceComponent>(assetEntity))
             return;
 
-        const auto& instance = world.getComponent<ModelInstanceComponent>(assetEntity).instance;
-        if (instance->clothGarments().size() != manifest.cloth.size())
-            throw std::runtime_error("Cloth declarations changed. Recook the model.");
+        const auto instance  = world.getComponent<ModelInstanceComponent>(assetEntity).instance;
         animatedModel        = instance.get();
+        if (!manifest.cloth.empty() || !instance->clothGarments().empty())
+        {
+            const auto pattern = physics::prepareCloth(instance->model(), manifest.cloth);
+            world.addComponent(assetEntity, physics::ClothComponent(pattern));
+            // The preview root stays fixed while the camera orbits.
+            gts::transform::TransformWorldResolver{}.resolve(world);
+        }
         const auto available = listGtsModelClips(instance->model());
         for (const auto& clip : available)
         {
@@ -245,6 +251,10 @@ namespace gts::tools
         if (clothSelection)
         {
             const auto& cloth     = animatedModel->clothGarments()[clothSelection - 1];
+            const auto& simulation =
+                world.getComponent<physics::ClothComponent>(assetEntity).garments()[clothSelection - 1];
+            result.clothSettings  = simulation.settings;
+            result.clothStepMs    = simulation.stepMilliseconds;
             result.clothSelection = clothSelection;
             result.particles      = cloth.particles.size();
             result.triangles      = cloth.triangles.size();
@@ -264,22 +274,30 @@ namespace gts::tools
             return;
         }
 
-        if (clothSelection)
+        if (clothSelection && clothShift != 0)
             animatedModel->clearClothSurface(clothSelection - 1);
         clothSelection = selection;
         clothDirty     = true;
         clothShift     = 0;
-        clothEdges.clear();
-        if (!selection)
-            return;
-        const auto& cloth = animatedModel->clothGarments()[selection - 1];
-        clothTargets.resize(cloth.particles.size());
-        std::set<std::pair<uint32_t, uint32_t>> edges;
-        for (const auto& triangle : cloth.triangles)
-            for (int j = 0; j < 3; ++j)
-                edges.insert(std::minmax(triangle[j], triangle[(j + 1) % 3]));
-        for (const auto& [a, b] : edges)
-            clothEdges.emplace_back(a, b);
+        if (selection)
+            clothTargets.resize(animatedModel->clothGarments()[selection - 1].particles.size());
+    }
+
+    void AssetPreviewWorld::tuneCloth(const assets::ClothSettings& settings, bool reset)
+    {
+        auto& state    = world.getComponent<physics::ClothComponent>(assetEntity).garments()[clothSelection - 1];
+        state.settings = settings;
+        state.reset    = state.reset || reset;
+        clothShift     = 0;
+        clothDirty     = true;
+    }
+
+    void AssetPreviewWorld::resetCloth()
+    {
+        if (world.hasComponent<physics::ClothComponent>(assetEntity))
+            for (auto& state : world.getComponent<physics::ClothComponent>(assetEntity).garments())
+                state.reset = true;
+        clothDirty = true;
     }
 
     void AssetPreviewWorld::selectClip(uint32_t id)
@@ -293,8 +311,8 @@ namespace gts::tools
             requirePlayback(animatedModel->stop(previousUse));
         requirePlayback(animatedModel->play(choice->use, choice->reference, {.restart = true}));
         selectedClip = static_cast<std::size_t>(choice - clips.begin());
-        clothDirty   = true;
-        playing      = false;
+        resetCloth();
+        playing = false;
     }
 
     void AssetPreviewWorld::togglePlayback(bool reverse)
@@ -326,7 +344,7 @@ namespace gts::tools
         if (clips.empty())
             return;
         requirePlayback(animatedModel->stepSample(clips[selectedClip].use, reverse));
-        clothDirty = true;
+        resetCloth();
         playing = false;
     }
 
@@ -335,7 +353,7 @@ namespace gts::tools
         if (clips.empty())
             return;
         requirePlayback(animatedModel->seek(clips[selectedClip].use, timeSeconds));
-        clothDirty = true;
+        resetCloth();
         playing = false;
     }
 
@@ -401,21 +419,30 @@ namespace gts::tools
         rendering.window               = viewport;
         rendering.sceneViewport        = rendering.window;
 
+        if (playing || clothDirty)
+            physics::advanceCloth(world, playing ? previewTime.deltaTime : 0.0);
+
         if (clothSelection && (playing || clothDirty))
         {
             const auto  garment = clothSelection - 1;
-            const auto& cloth   = animatedModel->clothGarments()[garment];
-            animatedModel->sampleClothTargets(garment, clothTargets);
-            clothPositions = clothTargets;
-            for (size_t i = 0; i < clothPositions.size(); ++i)
-                clothPositions[i].x += clothShift * (1.0f - cloth.particles[i].pin);
-            animatedModel->setClothSurface(garment, clothTargets, clothPositions);
+            const auto& state   = world.getComponent<physics::ClothComponent>(assetEntity).garments()[garment];
+            if (state.settings.enabled)
+                clothPositions.assign(state.positions().begin(), state.positions().end());
+            else
+            {
+                const auto& cloth = animatedModel->clothGarments()[garment];
+                animatedModel->sampleClothTargets(garment, clothTargets);
+                clothPositions = clothTargets;
+                for (size_t i = 0; i < clothPositions.size(); ++i)
+                    clothPositions[i].x += clothShift * (1.0f - cloth.particles[i].pin);
+                animatedModel->setClothSurface(garment, clothTargets, clothPositions);
+            }
 
             const auto placement = world.getComponent<TransformComponent>(assetEntity).getModelMatrix();
             for (auto& point : clothPositions)
                 point = glm::vec3(placement * glm::vec4(point, 1));
-            clothDirty = false;
         }
+        clothDirty = false;
 
         if (clothSelection && clothView != ClothView::Garment)
         {
@@ -427,13 +454,13 @@ namespace gts::tools
                                         DebugDrawColor::Orange,
                                         DebugDrawColor::Red};
             const auto&          cloth = animatedModel->clothGarments()[clothSelection - 1];
+            const auto edges = world.getComponent<physics::ClothComponent>(assetEntity).edges(clothSelection - 1);
             auto& queue = debugdraw::ensureQueue(world);
-            for (const auto& edge : clothEdges)
+            for (const auto& edge : edges)
             {
-                const auto midpoint = (clothPositions[edge.x] + clothPositions[edge.y]) * 0.5f;
-                for (int i = 0; i < 2; ++i)
+                const auto midpoint = (clothPositions[edge.first] + clothPositions[edge.second]) * 0.5f;
+                for (const auto point : {edge.first, edge.second})
                 {
-                    const auto point = edge[i];
                     const auto color =
                         static_cast<size_t>(std::round(cloth.particles[point].pin * (colors.size() - 1)));
                     debugdraw::line(queue, clothPositions[point], midpoint, colors[color], bounds.radius * 0.003f);

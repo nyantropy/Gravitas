@@ -50,7 +50,8 @@ namespace gts::tools
             destroyEditors(context);
         property = descriptor;
         const bool editable = property.enabled && !property.readOnly;
-        const bool showToggle   = editable && property.kind == ToolPropertyKind::Bool;
+        const bool  action       = property.kind == ToolPropertyKind::Action;
+        const bool  showToggle   = editable && (property.kind == ToolPropertyKind::Bool || action);
         const bool showDropdown = editable && property.kind == ToolPropertyKind::Enum;
         const bool  timeline     = property.kind == ToolPropertyKind::Timeline;
         const bool  channel      = property.colorChannel.has_value();
@@ -155,8 +156,12 @@ namespace gts::tools
                          rowPanel.content(),
                          toolButton(font, "", toolui::rect(0.74f, 0.08f, 0.24f, 0.84f), ToolTheme::buttonTextScale));
         if (toggle.valid())
-            syncToolButton(
-                context, toggle, showToggle, property.boolValue ? "On" : "Off", showToggle, property.boolValue);
+            syncToolButton(context,
+                           toggle,
+                           showToggle,
+                           action ? property.textValue : (property.boolValue ? "On" : "Off"),
+                           showToggle,
+                           property.boolValue);
         if (showStepper && !decrement.valid())
         {
             decrement.build(
@@ -267,6 +272,7 @@ namespace gts::tools
     {
         switch (descriptor.kind)
         {
+        case ToolPropertyKind::Action:
         case ToolPropertyKind::Label:
         case ToolPropertyKind::ReadOnlyText:
             return descriptor.textValue;

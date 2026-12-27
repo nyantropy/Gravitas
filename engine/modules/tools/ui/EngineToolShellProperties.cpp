@@ -101,11 +101,50 @@ namespace gts::tools
                     mode.command     = clothCommand(ToolCommandType::SetAssetClothView);
                     cloth.properties.push_back(std::move(mode));
 
-                    auto shift = floatProperty("asset.cloth.shift", "Shift X", playback.clothShift, -0.2f, 0.2f, 0.01f);
-                    shift.tooltip    = "Preview lateral displacement in metres. Pinned points stay attached.";
-                    shift.command    = clothCommand(ToolCommandType::ShiftAssetCloth);
-                    shift.showSlider = true;
-                    cloth.properties.push_back(std::move(shift));
+                    const auto& settings = playback.clothSettings;
+                    auto        enabled  = boolProperty("asset.cloth.enabled", "Simulate", settings.enabled);
+                    enabled.command      = clothCommand(ToolCommandType::EnableAssetCloth);
+                    cloth.properties.push_back(std::move(enabled));
+                    if (settings.enabled)
+                    {
+                        ToolPropertyDescriptor reset;
+                        reset.id          = "asset.cloth.reset";
+                        reset.displayName = "Pose";
+                        reset.kind        = ToolPropertyKind::Action;
+                        reset.textValue   = "Reset";
+                        reset.command     = clothCommand(ToolCommandType::ResetAssetCloth);
+                        cloth.properties.push_back(std::move(reset));
+                        for (uint32_t i = 0; i < std::size(ClothParameters); ++i)
+                        {
+                            const auto& parameter     = ClothParameters[i];
+                            auto        control       = floatProperty(std::string("asset.cloth.") + parameter.label,
+                                                                      parameter.label,
+                                                                      settings.*parameter.member,
+                                                                      0,
+                                                                      parameter.maximum,
+                                                                      parameter.step);
+                            control.command           = clothCommand(ToolCommandType::TuneAssetCloth);
+                            control.command.uintValue = i;
+                            if (parameter.member == &assets::ClothSettings::gravity)
+                                control.tooltip = "Gravity in metres per second squared.";
+                            else if (parameter.member == &assets::ClothSettings::damping)
+                                control.tooltip = "Velocity decay rate per second.";
+                            else
+                                control.tooltip = "Compliance in micrometres per newton. Lower values are stiffer.";
+                            cloth.properties.push_back(std::move(control));
+                        }
+                        cloth.properties.push_back(readOnlyProperty(
+                            "asset.cloth.cost", "Solver", toolui::fixed(playback.clothStepMs, 3) + " ms / step"));
+                    }
+                    else
+                    {
+                        auto shift =
+                            floatProperty("asset.cloth.shift", "Shift X", playback.clothShift, -0.2f, 0.2f, 0.01f);
+                        shift.tooltip    = "Preview lateral displacement in metres. Pinned points stay attached.";
+                        shift.command    = clothCommand(ToolCommandType::ShiftAssetCloth);
+                        shift.showSlider = true;
+                        cloth.properties.push_back(std::move(shift));
+                    }
                     cloth.properties.push_back(readOnlyProperty("asset.cloth.count",
                                                                 "Size",
                                                                 std::to_string(playback.particles) + " points, " +

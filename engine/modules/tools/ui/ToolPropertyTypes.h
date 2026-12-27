@@ -17,6 +17,7 @@ namespace gts::tools
         Label,
         ReadOnlyText,
         Bool,
+        Action,
         Float,
         Timeline,
         Int,

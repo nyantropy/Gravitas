@@ -12,6 +12,7 @@
 #include "TimeContext.h"
 #include "ToolCommand.h"
 #include <cstdint>
+#include <exception>
 #include <span>
 #include <stdexcept>
 #include <utility>
@@ -85,11 +86,26 @@ namespace gts::tools
         if (!asset || !asset->valid || !assetPreviewWorld->matches(asset->manifestPath, asset->manifest))
             return;
         auto playback = assetPreviewWorld->playback();
-        if (command.type == ToolCommandType::ShowAssetCloth || command.type == ToolCommandType::SetAssetClothView ||
-            command.type == ToolCommandType::ShiftAssetCloth)
+        const bool tune     = command.type == ToolCommandType::EnableAssetCloth ||
+                              command.type == ToolCommandType::ResetAssetCloth ||
+                              command.type == ToolCommandType::TuneAssetCloth;
+        if (tune || command.type == ToolCommandType::ShowAssetCloth ||
+            command.type == ToolCommandType::SetAssetClothView || command.type == ToolCommandType::ShiftAssetCloth)
         {
             if (asset->manifestPath != command.value || command.index != playback.clothSelection)
                 return;
+            if (tune)
+            {
+                if (!playback.clothSelection)
+                    return;
+                auto& settings = playback.clothSettings;
+                if (command.type == ToolCommandType::EnableAssetCloth)
+                    settings.enabled = command.boolValue;
+                else if (command.type == ToolCommandType::TuneAssetCloth)
+                    settings.*ClothParameters[command.uintValue].member = command.floatValue;
+                assetPreviewWorld->tuneCloth(settings, command.type == ToolCommandType::ResetAssetCloth);
+                return;
+            }
             if (command.type == ToolCommandType::ShowAssetCloth)
                 playback.clothSelection = command.uintValue;
             else if (command.type == ToolCommandType::SetAssetClothView)
@@ -212,7 +228,7 @@ namespace gts::tools
                 const auto selected = highlight.manifest == asset->manifestPath ? highlight.shape : 0;
                 data = assetPreviewWorld->buildFrame(deltaSeconds, viewport, shapes, selected, inputCapture);
             }
-            catch (const std::runtime_error& error)
+            catch (const std::exception& error)
             {
                 failAsset(ctx.world, asset->manifestPath, error.what());
                 return;

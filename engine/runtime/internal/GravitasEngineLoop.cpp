@@ -7,6 +7,7 @@
 #include <string_view>
 #include <thread>
 #include <variant>
+#include "ClothComponent.h"
 #include "ECSWorld.h"
 #include "EcsControllerContext.h"
 #include "EcsSimulationContext.h"
@@ -154,6 +155,7 @@ void GravitasEngine::Impl::start()
             }
             ctrlCtx.input = sceneVisible ? &input : nullptr;
             sceneManager.getActiveScene()->onUpdateControllers(ctrlCtx);
+            gts::physics::advanceCloth(world, gameLoop.paused ? 0.0 : realDt);
             if (toolRuntime)
             {
                 ctrlCtx.input = &input;

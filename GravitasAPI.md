@@ -94,6 +94,7 @@ GPU state, resource caches or engine command consumers.
 | [Directed trigger crossings](#directed-trigger-crossings) | `gravitas_physics` | `TriggerCrossing.h` |
 | Closest points and penetration between two shapes | `gravitas_physics` | `ColliderContact.h` |
 | Static triangle surfaces and ray queries | `gravitas_physics_contracts` for geometry, `gravitas_physics` for queries | `TriangleMesh.h`, `PhysicsRaycast.h` |
+| Cloth simulation and garment controls | `gravitas_cloth` | `ClothComponent.h` |
 | Collision feature installation | `gravitas_physics` | `PhysicsSceneFeature.h` |
 | Collider outlines and debug profiling | `gravitas_physics` | `PhysicsDiagnostics.h` |
 | Model requests, world occurrences and animation | `gravitas_model_frontend` | `GtsModels.h`, `ModelInstanceComponent.h`, `GtsModelHandle.h`, `GtsModelClipReference.h` |
@@ -2544,7 +2545,14 @@ skinned model manifest.
 ```json
 {
   "cloth": [
-    { "simulationNode": "Coat surface", "garmentNode": "Coat" }
+    {
+      "simulationNode": "Coat surface",
+      "garmentNode": "Coat",
+      "simulation": { "enabled": true, "damping": 6, "bend": 45 },
+      "spheres": [
+        { "bone": "pelvis", "center": [0, 0.02, 0], "radius": 0.09 }
+      ]
+    }
   ]
 }
 ```
@@ -2582,7 +2590,8 @@ Supply a zero-based garment index and a `std::span<glm::vec3>` with one element
 per particle. Either mismatch throws `std::invalid_argument`. Sampling leaves
 playback unchanged. These targets describe the animated pose before simulation.
 
-After evaluating animation and before extraction, call
+For direct surface control without a physics component, evaluate animation
+first. Before extraction, call
 `setClothSurface(garment, targets, positions)` with the targets sampled for
 that pose and the corresponding displaced particle positions. Both spans use
 model space and particle order. The instance reads them during the call.
@@ -2596,6 +2605,61 @@ Publishing a new pose clears corrections on that hierarchy, so submit each
 active garment again after animation advances. A paused pose retains its
 surface. Use `clearClothSurface(garment)` to restore ordinary animation
 immediately. An invalid index throws `std::out_of_range`.
+
+#### Cloth simulation
+
+The optional `simulation` and `spheres` fields belong to each manifest
+binding. They stay in the manifest at runtime. Sphere centers use the named
+bone's local coordinates in metres. Radii are positive model-space metres.
+Use unique node names in the garment's animation hierarchy. These contacts
+affect cloth particles only. The horizontal floor passes through the model
+origin, so place the origin at foot level.
+
+| Simulation field | Default | Range and meaning |
+| --- | --- | --- |
+| `enabled` | false | Enable this garment on creation |
+| `gravity` | 9.81 | 0–30 m/s² along world down |
+| `damping` | 5 | 0–30 per second, exponential velocity decay |
+| `stretch` | 1 | 0–1000, edge compliance |
+| `bend` | 80 | 0–1000, compliance between vertices opposite a shared edge |
+| `attachment` | 150 | 0–1000, compliance at half pin weight |
+
+Compliance uses micrometres per newton with unit particle mass. Lower values
+give stiffer constraints. A full pin follows its animated target exactly,
+a zero pin is free and intermediate weights scale attachment compliance
+by `(1 - pin) / pin`.
+
+Use `GtsModels.h` and `ClothComponent.h` to prepare a pattern once per
+model and manifest. Each visual entity needs its own model instance and
+cloth component alongside the resolved transform.
+
+```cpp
+const auto pattern = gts::physics::prepareCloth(model, manifest.cloth);
+world.addComponent(visual, gts::physics::ClothComponent(pattern));
+```
+
+`listGtsModelCloth(model)` returns views of each garment, name, hierarchy
+and hierarchy use in manifest order. They borrow the model resource.
+`prepareCloth` retains that resource and shares immutable rest distances
+and resolved contact bindings. Missing models, garment count or name
+mismatches and ambiguous or missing contact nodes throw `std::invalid_argument`.
+
+Gravitas runs `gts::physics::advanceCloth(world, seconds)` once after scene
+controllers resolve animation and placement, before extraction. A separate
+host can call this operation for its own world or use
+`ClothComponent::advance(instance, placement, seconds)` for a single instance.
+Use a matching model, invertible placement and finite nonnegative elapsed
+time. The solver works in model space at 120 Hz with five XPBD iterations
+per step. Each call accepts up to eight steps of elapsed time and retains
+the fractional remainder. Zero time skips integration.
+
+`ClothComponent::garments()` provides per-instance controls in binding order.
+Change `settings` within the ranges above, or set `reset` to restart from the
+current pose on the next update. Disabling restores ordinary animation.
+`positions()` borrows the current model-space points until the next update.
+`edges(index)` borrows the pattern's stretch constraints.
+`stepMilliseconds` reports smoothed solver CPU time per step, excluding
+target sampling, visible deformation and rendering.
 
 #### Authored colliders
 
@@ -2989,7 +3053,15 @@ In **Assets → Cloth → Mesh**, select a [simulation surface](#cloth-surfaces)
 to inspect it during playback or seeking. Under **View**, **Isolate** shows
 the wireframe alone, **Overlay** draws it over the model and **Garment**
 shows the model alone. Wire colors run from blue (free) to red (pinned).
-**Shift X** tests deformation along the model's X axis in metres. Free
+**Simulate** toggles the selected garment independently. Play the clip
+to advance physics. **Reset** returns the garment to the current pose.
+Gravity, damping and the three compliance controls edit the live
+[simulation settings](#cloth-simulation) for this preview. **Solver** shows
+the cost per fixed step. Changing clips, seeking or stepping resets the
+preview simulations. **Off** hides inspection and leaves active garments
+running.
+
+With simulation disabled, **Shift X** tests displacement in metres. Free
 points receive the full shift and pinned points stay attached. Intermediate
 weights reduce the shift proportionally. Changing the mesh or selecting
 **Off** clears the preview displacement. This control does not edit the asset.

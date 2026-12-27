@@ -95,9 +95,32 @@ namespace gts::assets
             {
                 for (const auto& entry : root.requireArray("cloth"))
                 {
-                    entry.requireOnlyKeys({"simulationNode", "garmentNode"});
-                    parsed.cloth.push_back(
-                        {entry.requireNonBlankString("simulationNode"), entry.requireNonBlankString("garmentNode")});
+                    entry.requireOnlyKeys({"simulationNode", "garmentNode", "simulation", "spheres"});
+                    auto& binding          = parsed.cloth.emplace_back();
+                    binding.simulationNode = entry.requireNonBlankString("simulationNode");
+                    binding.garmentNode    = entry.requireNonBlankString("garmentNode");
+                    if (entry.find("simulation"))
+                    {
+                        const auto& simulation = entry.requireObject("simulation");
+                        simulation.requireOnlyKeys({"enabled", "gravity", "damping", "stretch", "bend", "attachment"});
+                        auto& settings      = binding.settings;
+                        settings.enabled    = simulation.boolOr("enabled", settings.enabled);
+                        settings.gravity    = simulation.floatOr("gravity", settings.gravity, {0, 30});
+                        settings.damping    = simulation.floatOr("damping", settings.damping, {0, 30});
+                        settings.stretch    = simulation.floatOr("stretch", settings.stretch, {0, 1000});
+                        settings.bend       = simulation.floatOr("bend", settings.bend, {0, 1000});
+                        settings.attachment = simulation.floatOr("attachment", settings.attachment, {0, 1000});
+                    }
+                    if (entry.find("spheres"))
+                        for (const auto& sphere : entry.requireArray("spheres"))
+                        {
+                            sphere.requireOnlyKeys({"bone", "center", "radius"});
+                            const float radius = sphere.requireFloat("radius");
+                            if (radius <= 0)
+                                throw std::invalid_argument("Cloth contact radius must be positive");
+                            binding.spheres.push_back(
+                                {sphere.requireNonBlankString("bone"), sphere.requireVec3("center"), radius});
+                        }
                 }
             }
             if (root.find("collisionNode"))

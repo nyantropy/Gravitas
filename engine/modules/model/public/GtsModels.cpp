@@ -3,6 +3,7 @@
 #include "GtsModelControllerContext.h"
 #include "GtsModelRegistry.h"
 #include "GtsModelResource.h"
+#include "GtsModelAsset.h"
 #include "GtsModelInstanceInstallation.h"
 #include "EcsControllerContext.h"
 #include <stdexcept>
@@ -29,6 +30,21 @@ std::size_t gtsModelHierarchyUseCount(const GtsModelHandle& model)
 {
     return model ? model->hierarchyUses().size() : 0;
 }
+std::vector<GtsModelClothView> listGtsModelCloth(const GtsModelHandle& model)
+{
+    std::vector<GtsModelClothView> result;
+    if (model && model->canonicalModel())
+    {
+        const auto& asset = *model->canonicalModel();
+        for (const auto& cloth : asset.cloth)
+        {
+            const auto use = asset.skinBindings[cloth.skinBinding].hierarchyUseIndex;
+            result.push_back({cloth, asset.nodes[cloth.garmentNode].name, use, *asset.hierarchyUses[use].hierarchy});
+        }
+    }
+    return result;
+}
+
 std::vector<GtsModelClipInfo> listGtsModelClips(const GtsModelHandle& model)
 {
     if (!model)
