@@ -77,18 +77,23 @@ namespace gts::physics
             };
             // One stretch constraint per edge. A pair of adjacent triangles also resists
             // folding through the rest distance between its two opposite vertices.
-            std::map<std::pair<uint32_t, uint32_t>, uint32_t> opposite;
+            struct Edge
+            {
+                uint32_t opposite;
+                size_t   stretch;
+            };
+            std::map<std::pair<uint32_t, uint32_t>, Edge> edges;
             for (const auto& triangle : view.surface.triangles)
                 for (int j = 0; j < 3; ++j)
                 {
                     const auto a             = triangle[j];
                     const auto b             = triangle[(j + 1) % 3];
                     const auto c             = triangle[(j + 2) % 3];
-                    const auto [edge, first] = opposite.emplace(std::minmax(a, b), c);
+                    const auto [edge, first] = edges.try_emplace(std::minmax(a, b), c, garment.stretch.size());
                     if (first)
                         garment.stretch.push_back(distance(a, b));
                     else
-                        garment.bend.push_back(distance(edge->second, c));
+                        garment.bend.push_back(distance(edge->second.opposite, c));
                 }
 
             // The tree partitions triangles independently of the cooked constraint order.
@@ -100,9 +105,13 @@ namespace gts::physics
                 {
                     const auto a          = face[j];
                     const auto b          = face[(j + 1) % 3];
-                    features.particles[j] = !assigned[a];
-                    assigned[a]           = true;
-                    features.edges[j]     = opposite.erase(std::minmax(a, b)) != 0;
+                    if (!assigned[a])
+                    {
+                        features.particles[features.particleCount++] = a;
+                        assigned[a]                                  = true;
+                    }
+                    if (auto edge = edges.extract(std::minmax(a, b)))
+                        features.edges[features.edgeCount++] = edge.mapped().stretch;
                 }
             }
         }

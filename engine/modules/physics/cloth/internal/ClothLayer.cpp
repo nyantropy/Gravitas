@@ -71,15 +71,17 @@ namespace gts::physics
         }
     }
 
-    float ClothLayer::Bounds::distanceSquared(const Bounds& other) const
+    float ClothLayer::Bounds::distanceSquared(const glm::vec3& point) const
     {
-        const auto gap = [](float low, float high, float otherLow, float otherHigh)
+        const auto gap = [](float low, float high, float value)
         {
-            return std::max(0.0f, std::max(low - otherHigh, otherLow - high));
+            if (value < low)
+                return low - value;
+            return value > high ? value - high : 0.0f;
         };
-        const float x = gap(minimum.x, maximum.x, other.minimum.x, other.maximum.x);
-        const float y = gap(minimum.y, maximum.y, other.minimum.y, other.maximum.y);
-        const float z = gap(minimum.z, maximum.z, other.minimum.z, other.maximum.z);
+        const float x = gap(minimum.x, maximum.x, point.x);
+        const float y = gap(minimum.y, maximum.y, point.y);
+        const float z = gap(minimum.z, maximum.z, point.z);
         return x * x + y * y + z * z;
     }
 
@@ -94,10 +96,9 @@ namespace gts::physics
         float                    best    = reach * reach;
         const glm::uvec3*        closest = nullptr;
         math::TriangleProjection projection{};
-        const Bounds             query{point, point};
         const auto               visit = [&](const auto& self, size_t index) -> void
         {
-            if (query.distanceSquared(bounds[index]) >= best)
+            if (bounds[index].distanceSquared(point) >= best)
                 return;
             const auto& node = tree->nodes[index];
             if (!node.count)
@@ -108,7 +109,7 @@ namespace gts::physics
             }
             for (size_t j = node.first; j < node.first + node.count; ++j)
             {
-                if (query.distanceSquared(faceBounds[j]) >= best)
+                if (faceBounds[j].distanceSquared(point) >= best)
                     continue;
                 const auto& face      = tree->triangles[j];
                 const auto& a         = positions[face.x];
@@ -155,6 +156,12 @@ namespace gts::physics
         return hit;
     }
 
+    void ClothLayer::rotateFolds(const glm::mat3& relative)
+    {
+        for (auto& fold : folds)
+            fold.normal = glm::normalize(relative * fold.normal);
+    }
+
     void ClothLayer::findFolds(const GarmentPattern&      garment,
                                const GtsModelCloth&       surface,
                                std::span<const glm::vec3> points,
@@ -169,7 +176,7 @@ namespace gts::physics
         const float reach = 2.2f * thickness;
         // A weighted point moves at most as far as its fastest vertex. Either side
         // can close half the extra search distance before another tree walk is needed.
-        constexpr float MotionLimit  = 0.0015f;
+        constexpr float MotionLimit  = 0.003f;
         const float     searchRadius = reach + 2 * MotionLimit;
         bool            rebuild      = thickness != searchedThickness || points.size() != searchPose.size();
         for (size_t i = 0; !rebuild && i < points.size(); ++i)
@@ -248,18 +255,29 @@ namespace gts::physics
         searchPose.assign(points.begin(), points.end());
         searchedThickness = thickness;
         pairs.clear();
-        const auto close = [&](const Bounds& a, const Bounds& b)
+        edgeBounds.resize(garment.stretch.size());
+        for (size_t i = 0; i < edgeBounds.size(); ++i)
         {
-            return a.distanceSquared(b) < searchRadius * searchRadius;
+            const auto& edge = garment.stretch[i];
+            const auto& a    = points[edge.first];
+            const auto& b    = points[edge.second];
+            edgeBounds[i]    = {glm::min(a, b), glm::max(a, b)};
+        }
+
+        // Axis tests reject distant pairs before computing their exact separation.
+        const auto close = [searchRadius](const Bounds& a, const Bounds& b)
+        {
+            return a.minimum.y < b.maximum.y + searchRadius && b.minimum.y < a.maximum.y + searchRadius &&
+                   a.minimum.x < b.maximum.x + searchRadius && b.minimum.x < a.maximum.x + searchRadius &&
+                   a.minimum.z < b.maximum.z + searchRadius && b.minimum.z < a.maximum.z + searchRadius;
         };
         const auto particlesAgainstFace = [&](size_t a, size_t b)
         {
             const auto& face = mesh.triangles[b];
-            for (int k = 0; k < 3; ++k)
+            const auto& features = garment.features[a];
+            for (size_t k = 0; k < features.particleCount; ++k)
             {
-                if (!garment.features[a].particles[k])
-                    continue;
-                const auto i = mesh.triangles[a][k];
+                const auto i = features.particles[k];
                 if (i == face.x || i == face.y || i == face.z)
                     continue;
                 const auto& point = points[i];
@@ -300,26 +318,23 @@ namespace gts::physics
                 {
                     if (!close(faceBounds[i], faceBounds[j]))
                         continue;
-                    const auto& f = mesh.triangles[i];
-                    const auto& g = mesh.triangles[j];
+                    const auto& f = garment.features[i];
+                    const auto& g = garment.features[j];
                     particlesAgainstFace(i, j);
                     particlesAgainstFace(j, i);
-                    for (int k = 0; k < 3; ++k)
+                    for (size_t k = 0; k < f.edgeCount; ++k)
                     {
-                        if (!garment.features[i].edges[k])
+                        const auto first = f.edges[k];
+                        if (!close(edgeBounds[first], faceBounds[j]))
                             continue;
-                        const auto   x = f[k], y = f[(k + 1) % 3];
-                        const Bounds edge{glm::min(points[x], points[y]), glm::max(points[x], points[y])};
-                        if (!close(edge, faceBounds[j]))
-                            continue;
-                        for (int m = 0; m < 3; ++m)
+                        const auto& [x, y, length] = garment.stretch[first];
+                        for (size_t m = 0; m < g.edgeCount; ++m)
                         {
-                            if (!garment.features[j].edges[m])
-                                continue;
-                            const auto z = g[m], w = g[(m + 1) % 3];
+                            const auto second               = g.edges[m];
+                            const auto& [z, w, otherLength] = garment.stretch[second];
                             if (x == z || x == w || y == z || y == w)
                                 continue;
-                            if (!close(edge, {glm::min(points[z], points[w]), glm::max(points[z], points[w])}))
+                            if (!close(edgeBounds[first], edgeBounds[second]))
                                 continue;
                             testPair({.indices = {x, y, z, w}, .edges = true});
                         }

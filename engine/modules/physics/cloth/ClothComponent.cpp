@@ -18,9 +18,9 @@ namespace gts::physics
 {
     namespace
     {
-        constexpr double StepSeconds      = 1.0 / 120.0;
-        constexpr int    MaxSteps         = 8;
-        constexpr int    Iterations       = 5;
+        constexpr double StepSeconds      = 1.0 / 60.0;
+        constexpr int    MaxSteps         = 2;
+        constexpr int    Iterations       = 2;
         constexpr float  TeleportDistance = 0.5f;
         constexpr double MaxFrameSeconds  = 0.25;
     } // namespace
@@ -363,8 +363,14 @@ namespace gts::physics
             }
             state.refresh = !restart && (elapsed > 0 || (!spawn && (moved || cut || current.targets != last.targets)));
             // A cut or turn between ticks invalidates the previous model-space fold directions.
-            if (!spawn && remainder + elapsed < StepSeconds && (cut || basis != glm::mat3(previousPlacement)))
-                layers[order].findFolds(garment, surface, state.points, state.settings.thicknessMm * 0.001f);
+            // A turn preserves the pairs, so only their directions need to follow the model frame.
+            if (!spawn && remainder + elapsed < StepSeconds)
+            {
+                if (cut)
+                    layers[order].findFolds(garment, surface, state.points, state.settings.thicknessMm * 0.001f);
+                else if (basis != glm::mat3(previousPlacement))
+                    layers[order].rotateFolds(relative);
+            }
             if (garment.innerSurface && !state.refresh)
                 layers[order].refit(garment.mesh, state.displayed, {}, state.settings.thicknessMm * 0.001f);
             state.cutRevision  = animation.cutRevision();

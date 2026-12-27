@@ -20,6 +20,8 @@ struct GtsModelSkinBinding;
 struct GtsPreparedModelDefinition;
 struct GtsAnimationHierarchy;
 struct GtsAnimationClipAsset;
+class GtsAnimationClipBinding;
+struct GtsAnimationClipValidationResult;
 struct GtsModelImportBundle;
 class GtsModelResource;
 class GtsModelRegistry;
@@ -46,6 +48,8 @@ class GtsModelResource
     GtsModelClipLookupResult findClip(std::string_view name, std::optional<uint32_t> hierarchyUseIndex = {}) const;
     // foreign-resource references are rejected, even if their numeric index exists here
     const GtsAnimationClipAsset* clip(GtsModelClipReference reference) const;
+    const GtsAnimationClipBinding*
+    clipBinding(uint32_t index, uint32_t use, GtsAnimationClipValidationResult& validation) const;
 
     private:
     friend class GtsModelRegistry;
@@ -54,4 +58,6 @@ class GtsModelResource
     std::filesystem::path                             identity;
     std::unique_ptr<const GtsModelImportBundle>       definitions;
     std::unique_ptr<const GtsPreparedModelDefinition> prepared;
+    struct ClipBinding;
+    std::vector<std::vector<ClipBinding>> bindings;
 };

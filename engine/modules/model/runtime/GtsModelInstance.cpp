@@ -311,7 +311,7 @@ GtsModelInstanceStatus GtsModelInstance::play(uint32_t use, GtsModelClipReferenc
         current.speed == options.speed && current.reverse == options.reverse)
         return {}; // Idempotent gameplay selection.
     GtsAnimationClipValidationResult validation;
-    const auto binding = GtsAnimationClipBinding::bind(occurrences[use].hierarchy(), *clip, validation);
+    const auto*                      binding = resource->clipBinding(reference.index(), use, validation);
     if (!binding)
     {
         auto result = failure("model.instance.clip", "Clip is incompatible with hierarchy occurrence", use);
@@ -322,7 +322,7 @@ GtsModelInstanceStatus GtsModelInstance::play(uint32_t use, GtsModelClipReferenc
     }
     auto next             = occurrences[use];
     next.clip             = reference;
-    next.clipBinding      = binding;
+    next.clipBinding      = *binding;
     next.state.activeClip = reference.index();
     next.state.speed      = options.speed;
     next.state.looping    = options.looping;

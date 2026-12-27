@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -22,8 +23,10 @@ namespace gts::physics
     // Each particle and edge belongs to one incident face for contact enumeration.
     struct FaceFeatures
     {
-        glm::bvec3 particles{false};
-        glm::bvec3 edges{false};
+        std::array<uint32_t, 3> particles{};
+        uint32_t                particleCount = 0;
+        std::array<size_t, 3>   edges{};
+        uint32_t                edgeCount = 0;
     };
 
     struct GarmentPattern

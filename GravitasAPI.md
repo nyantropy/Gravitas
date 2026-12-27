@@ -1279,8 +1279,9 @@ its `compatibleUses` in ascending order. Pass any one of these indices and
 the entry's `reference` to `play`. Keep the model alive while using references.
 Use `reference.index()` to distinguish empty or duplicate names within the
 model and `reference.durationSeconds()` for the timeline. An empty handle or
-a model without compatible clips gives an empty list. Discovery validates
-compatibility, so list clips when the model changes.
+a model without compatible clips gives an empty list. Loading validates each
+clip against each hierarchy use once. Discovery, lookup and playback share
+these results, so switching clips does not scan keyframes during a frame.
 
 `play(use, clip, options = {})`, `seek(use, timeSeconds)`, `stepSample(use, reverse)`,
 `stop(use)` and `updateAnimations(deltaSeconds)` return status and diagnostics.
@@ -2707,12 +2708,13 @@ The fold target is 1.5 times `thicknessMm`, capped at 65% of the distance
 between the contact points in the bind pose. This lets closely spaced
 features retain their authored spacing. The solver finds pairs within
 2.2 times the thickness at the start of each tick. Each instance caches
-candidate pairs with an extra 3 mm of clearance and checks their current
+candidate pairs with an extra 6 mm of clearance and checks their current
 positions on every search. It rebuilds the list when any particle moves
-1.5 mm from the search pose or thickness changes. The solver keeps contact
-directions through the iterations. Up to five extra passes revisit particles
-pushed against the body, floor or an inner garment. Fast crossings outside
-the search distance and fabric already tangled on spawn can persist.
+3 mm from the search pose or thickness changes. The solver keeps contact
+directions through the iterations. Turns between ticks rotate those
+directions with the change of model frame. Up to five extra passes revisit
+particles pushed against the body, floor or an inner garment. Fast crossings
+outside the search distance and fabric already tangled on spawn can persist.
 
 Use `GtsModels.h` and `ClothComponent.h` to prepare a pattern once per
 model and manifest. Each visual entity needs its own model instance and
@@ -2736,7 +2738,7 @@ controllers resolve animation and placement, before extraction. A separate
 host can call this operation for its own world or use
 `ClothComponent::advance(instance, placement, seconds)` for a single instance.
 Use a matching model, invertible placement and finite nonnegative elapsed
-time. Garments on one component share a 120 Hz clock. The solver runs five
+time. Garments on one component share a 60 Hz clock. The solver runs two
 XPBD iterations per step in model space. It interpolates anchors and contact
 endpoints between frame poses at each tick. Particle motion stays in world
 space across translations and turns. During a blend, anchors and colliders
@@ -2748,8 +2750,9 @@ according to pin weight. Layer contacts use the predicted inner surfaces.
 This prediction never feeds back into the solver.
 
 New garments start at the animated pose with zero velocity. Each update
-accepts up to eight steps of elapsed time and retains the fractional
-remainder. Zero time skips integration. Moving the origin more than 0.5 m
+accepts up to two steps of elapsed time (33.3 ms) and retains the fractional
+remainder. Excess time is discarded to bound catch-up work on slow frames.
+Zero time skips integration. Moving the origin more than 0.5 m
 in one update or passing more than 0.25 s restarts all garments at the
 current pose. A change in `seekRevision()` restarts just the garments on
 that hierarchy use.

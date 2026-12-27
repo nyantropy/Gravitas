@@ -32,6 +32,7 @@ namespace gts::physics
                            float                      thickness);
         LayerContact contact(const glm::vec3& point, float thickness) const;
 
+        void rotateFolds(const glm::mat3& relative);
         void findFolds(const GarmentPattern&      garment,
                        const GtsModelCloth&       surface,
                        std::span<const glm::vec3> points,
@@ -65,11 +66,12 @@ namespace gts::physics
         {
             glm::vec3 minimum;
             glm::vec3 maximum;
-            float     distanceSquared(const Bounds& other) const;
+            float     distanceSquared(const glm::vec3& point) const;
         };
         const TriangleMeshData* tree = nullptr;
         std::vector<Bounds>     bounds;
         std::vector<Bounds>     faceBounds;
+        std::vector<Bounds>     edgeBounds;
         std::vector<glm::vec3>  positions;
         std::vector<glm::vec3>  travel;
         std::vector<glm::vec3>  normals;

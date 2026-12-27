@@ -6,10 +6,30 @@
 
 #include "GtsModelImportBundle.h"
 #include "GtsAnimationClipValidation.h"
+#include "GtsAnimationPlayback.h"
+
+struct GtsModelResource::ClipBinding
+{
+    std::optional<GtsAnimationClipBinding> playback;
+    GtsAnimationClipValidationResult       validation;
+};
 
 GtsModelResource::GtsModelResource(std::filesystem::path identity, GtsModelImportBundle bundle)
     : identity(std::move(identity)), definitions(std::make_unique<const GtsModelImportBundle>(std::move(bundle)))
 {
+    // Bind once while loading. All instances borrow the same immutable clips and hierarchies.
+    const auto uses = hierarchyUses();
+    bindings.reserve(clips().size());
+    for (const auto& clip : clips())
+    {
+        auto& byUse = bindings.emplace_back();
+        byUse.reserve(uses.size());
+        for (const auto& use : uses)
+        {
+            auto& binding    = byUse.emplace_back();
+            binding.playback = GtsAnimationClipBinding::bind(*use.hierarchy, clip, binding.validation);
+        }
+    }
 }
 
 GtsModelResource::~GtsModelResource() = default;
@@ -50,6 +70,16 @@ std::span<const GtsAnimationClipAsset> GtsModelResource::clips() const
                        : std::span<const GtsAnimationClipAsset>{};
 }
 
+const GtsAnimationClipBinding*
+GtsModelResource::clipBinding(uint32_t index, uint32_t use, GtsAnimationClipValidationResult& validation) const
+{
+    const auto& binding = bindings.at(index).at(use);
+    if (binding.playback)
+        return &*binding.playback;
+    validation = binding.validation;
+    return nullptr;
+}
+
 std::vector<GtsModelClipInfo> GtsModelResource::listClips() const
 {
     const auto                    animations = clips();
@@ -62,7 +92,7 @@ std::vector<GtsModelClipInfo> GtsModelResource::listClips() const
         std::vector<uint32_t> compatibleUses;
         for (uint32_t use = 0; use < uses.size(); ++use)
         {
-            if (validateGtsAnimationClip(clip, *uses[use].hierarchy).isValid())
+            if (bindings[index][use].playback)
                 compatibleUses.push_back(use);
         }
         if (!compatibleUses.empty())
@@ -106,8 +136,7 @@ GtsModelClipLookupResult GtsModelResource::findClip(std::string_view        name
     }
     if (hierarchyUseIndex)
     {
-        const auto validation =
-            validateGtsAnimationClip(clips()[*found], *definitions->model->hierarchyUses[*hierarchyUseIndex].hierarchy);
+        const auto& validation = bindings[*found][*hierarchyUseIndex].validation;
         if (!validation.isValid())
         {
             auto result = failure("model.clip.incompatible",
