@@ -9,6 +9,8 @@ struct ParticleEmitterMath
 {
     static constexpr float Pi = 3.14159265358979323846f;
 
+    static float projectPoint(const glm::vec4& row, const glm::vec3& point);
+
     static uint32_t nextRandom(uint32_t& state);
 
     static float random01(uint32_t& state);
@@ -31,10 +33,6 @@ struct ParticleEmitterMath
 
     static glm::vec4
     applyColorVariation(const glm::vec4& color, float hueVariation, float valueVariation, uint32_t& rng);
-
-    static float evaluateFloatCurve(const ParticleFloatCurve& curve, float t, float fallback);
-
-    static glm::vec4 evaluateColorCurve(const ParticleColorCurve& curve, float t);
 
     static glm::vec4
     computeFlipbookUv(const ParticleEmitterComponent& emitter, const ParticleState& particle, float normalizedAge);

@@ -27,9 +27,9 @@ void ParticleEmitterSystem::updateEmitter(const EcsControllerContext&      ctx,
 {
     if (IResourceProvider* resources = gts::rendering::controllerContext(ctx).resources)
     {
-        const std::string texturePath =
-            emitter.texturePath.empty() ? GraphicsConstants::ENGINE_RESOURCES + "/textures/engine_particle_fallback.png"
-                                        : emitter.texturePath;
+        static const std::string fallbackTexture =
+            GraphicsConstants::ENGINE_RESOURCES + "/textures/engine_particle_fallback.png";
+        const auto& texturePath = emitter.texturePath.empty() ? fallbackTexture : emitter.texturePath;
         if (runtime.textureID == 0 || runtime.boundTexturePath != texturePath)
         {
             runtime.textureID        = resources->requestTexture(texturePath);
@@ -79,11 +79,21 @@ void ParticleEmitterSystem::updateEmitter(const EcsControllerContext&      ctx,
     if (collision.mode == ParticleCollisionMode::GroundPlane)
         ground.emplace(collision.groundY, collision.bounce, collision.damping);
 
-    const auto& forces           = emitter.forces;
-    const auto  baseAcceleration = forces.acceleration + forces.wind;
-    const bool  directional      = forces.radial != 0.0f || forces.vortex != 0.0f;
-    const float noiseScale       = std::max(0.0001f, forces.noiseScale);
-    const float dragFactor       = std::max(0.0f, 1.0f - emitter.drag * dt);
+    const auto& forces            = emitter.forces;
+    const auto  baseAcceleration  = forces.acceleration + forces.wind;
+    const bool  directional       = forces.radial != 0.0f || forces.vortex != 0.0f;
+    const bool  positionDependent = directional || forces.noiseStrength != 0.0f;
+    const auto  inverseWorld =
+        positionDependent && !emitter.localSpace ? glm::inverse(transform.worldMatrix) : glm::mat4(1.0f);
+    const auto  baseVelocityChange = baseAcceleration * dt;
+    const float noiseScale         = std::max(0.0001f, forces.noiseScale);
+    const float dragFactor         = std::max(0.0f, 1.0f - emitter.drag * dt);
+    const auto  advance            = [dt](glm::vec3& position, const glm::vec3& velocity)
+    {
+        position.x += velocity.x * dt;
+        position.y += velocity.y * dt;
+        position.z += velocity.z * dt;
+    };
     for (size_t i = 0; i < runtime.particles.size();)
     {
         ParticleState& particle = runtime.particles[i];
@@ -97,12 +107,12 @@ void ParticleEmitterSystem::updateEmitter(const EcsControllerContext&      ctx,
             continue;
         }
 
-        auto acceleration = baseAcceleration;
-        if (directional || forces.noiseStrength != 0.0f)
+        auto velocityChange = baseVelocityChange;
+        if (positionDependent)
         {
+            auto       acceleration = baseAcceleration;
             const auto localPosition =
-                emitter.localSpace ? particle.position
-                                   : glm::vec3(transform.inverseWorldMatrix * glm::vec4(particle.position, 1.0f));
+                emitter.localSpace ? particle.position : glm::vec3(inverseWorld * glm::vec4(particle.position, 1.0f));
             if (directional)
             {
                 const auto radial = ParticleEmitterMath::radialDirection(localPosition);
@@ -118,12 +128,15 @@ void ParticleEmitterSystem::updateEmitter(const EcsControllerContext&      ctx,
                 const float n3 = std::sin((localPosition.z + particle.age) * 37.7190f * noiseScale);
                 acceleration += glm::normalize(glm::vec3(n1, n2, n3) + glm::vec3(0.001f)) * forces.noiseStrength;
             }
+            velocityChange = acceleration * dt;
         }
-        particle.velocity += acceleration * dt;
-        particle.velocity *= dragFactor;
-        particle.position += particle.velocity * dt;
+        auto& velocity = particle.velocity;
+        velocity.x     = (velocity.x + velocityChange.x) * dragFactor;
+        velocity.y     = (velocity.y + velocityChange.y) * dragFactor;
+        velocity.z     = (velocity.z + velocityChange.z) * dragFactor;
+        advance(particle.position, velocity);
         particle.rotation += particle.spin * dt;
-        particle.meshRotation += particle.meshSpin * dt;
+        advance(particle.meshRotation, particle.meshSpin);
 
         // Event particles start at the integrated position, before contact correction.
         const glm::vec3 eventPosition = particle.position;

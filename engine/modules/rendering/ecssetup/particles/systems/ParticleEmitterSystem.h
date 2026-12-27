@@ -58,10 +58,9 @@ class ParticleEmitterSystem : public ECSControllerSystem
 
     struct EmitterTransform
     {
-        glm::mat4 worldMatrix        = glm::mat4(1.0f);
-        glm::mat4 inverseWorldMatrix = glm::mat4(1.0f);
-        glm::mat3 worldLinear        = glm::mat3(1.0f);
-        glm::vec3 origin             = {0.0f, 0.0f, 0.0f};
+        glm::mat4 worldMatrix = glm::mat4(1.0f);
+        glm::mat3 worldLinear = glm::mat3(1.0f);
+        glm::vec3 origin      = {0.0f, 0.0f, 0.0f};
     };
 
     struct BudgetFrame

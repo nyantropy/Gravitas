@@ -136,10 +136,9 @@ void ParticleEmitterSystem::update(const EcsControllerContext& ctx)
     const auto simulationTransform = [](const WorldTransformComponent& worldTransform)
     {
         EmitterTransform emitterTransform;
-        emitterTransform.worldMatrix        = worldTransform.matrix;
-        emitterTransform.inverseWorldMatrix = glm::inverse(worldTransform.matrix);
-        emitterTransform.worldLinear        = glm::mat3(worldTransform.matrix);
-        emitterTransform.origin             = gts::transform::worldPositionFromMatrix(worldTransform.matrix);
+        emitterTransform.worldMatrix = worldTransform.matrix;
+        emitterTransform.worldLinear = glm::mat3(worldTransform.matrix);
+        emitterTransform.origin      = gts::transform::worldPositionFromMatrix(worldTransform.matrix);
         return emitterTransform;
     };
 
@@ -302,7 +301,6 @@ void ParticleEmitterSystem::refreshRuntimeBounds(const ParticleEmitterComponent&
                                                  ParticleEmitterRuntimeComponent& runtime,
                                                  const EmitterTransform&          transform)
 {
-    worldPositions.clear();
     if (runtime.particles.empty())
     {
         runtime.hasBounds    = false;
@@ -330,18 +328,31 @@ void ParticleEmitterSystem::refreshRuntimeBounds(const ParticleEmitterComponent&
     glm::vec3 maxValue(-std::numeric_limits<float>::max());
 
     // Only the three spatial rows contribute to bounds and draw positions.
-    const auto worldRows = glm::transpose(transform.worldMatrix);
-    for (const ParticleState& particle : runtime.particles)
+    const auto  worldRows = glm::transpose(transform.worldMatrix);
+    const auto& rowX      = worldRows[0];
+    const auto& rowY      = worldRows[1];
+    const auto& rowZ      = worldRows[2];
+    const auto  count     = runtime.particles.size();
+    worldPositions.resize(count);
+    for (size_t i = 0; i < count; ++i)
     {
-        auto position = particle.position;
+        const auto& particle = runtime.particles[i];
+        auto&       position = worldPositions[i];
         if (emitter.localSpace)
         {
-            const glm::vec4 local(position, 1.0f);
-            position = {glm::dot(worldRows[0], local), glm::dot(worldRows[1], local), glm::dot(worldRows[2], local)};
+            position.x = ParticleEmitterMath::projectPoint(rowX, particle.position);
+            position.y = ParticleEmitterMath::projectPoint(rowY, particle.position);
+            position.z = ParticleEmitterMath::projectPoint(rowZ, particle.position);
         }
-        worldPositions.push_back(position);
-        minValue = glm::min(minValue, position);
-        maxValue = glm::max(maxValue, position);
+        else
+            position = particle.position;
+
+        minValue.x = std::min(minValue.x, position.x);
+        minValue.y = std::min(minValue.y, position.y);
+        minValue.z = std::min(minValue.z, position.z);
+        maxValue.x = std::max(maxValue.x, position.x);
+        maxValue.y = std::max(maxValue.y, position.y);
+        maxValue.z = std::max(maxValue.z, position.z);
     }
 
     runtime.hasBounds    = true;

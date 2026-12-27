@@ -3,7 +3,7 @@
 #include "IResourceProvider.h"
 #include "RenderingControllerContext.h"
 #include <algorithm>
-#include <chrono>
+#include <cstddef>
 #include <cmath>
 #include <limits>
 #include <vector>
@@ -21,6 +21,31 @@
 
 namespace
 {
+    template <typename Key, typename Value>
+    Value sampleCurve(const std::vector<Key>& curve, float age, Value Key::* value, Value fallback)
+    {
+        const auto count = curve.size();
+        if (count == 0)
+            return fallback;
+
+        const auto* keys = curve.data();
+        if (age <= keys[0].t)
+            return keys[0].*value;
+
+        for (size_t i = 1; i < count; ++i)
+        {
+            const auto& next = keys[i];
+            if (age > next.t)
+                continue;
+
+            // The first key at or after age brackets it with the preceding key.
+            const auto& previous = keys[i - 1];
+            const float span     = std::max(0.0001f, next.t - previous.t);
+            return glm::mix(previous.*value, next.*value, (age - previous.t) / span);
+        }
+        return keys[count - 1].*value;
+    }
+
     template <typename ParticleVector> void sortByRenderPriority(ParticleVector& particles)
     {
         std::sort(particles.begin(),
@@ -90,12 +115,13 @@ void ParticleEmitterSystem::extractEmitter(const ParticleEmitterComponent&      
 
     for (size_t i = 0; i < runtime.particles.size(); ++i)
     {
-        const auto& particle      = runtime.particles[i];
-        const float normalizedAge = glm::clamp(particle.age / std::max(0.01f, particle.lifetime), 0.0f, 1.0f);
+        const auto& particle = runtime.particles[i];
+        // Spawn enforces a positive lifetime and simulation removes expired particles.
+        const float normalizedAge = particle.age / particle.lifetime;
         auto        color         = particle.tint;
         if (modulatesTint)
-            color *= ParticleEmitterMath::evaluateColorCurve(emitter.colorOverLifetime, normalizedAge);
-        color.a *= ParticleEmitterMath::evaluateFloatCurve(emitter.alphaOverLifetime, normalizedAge, 1.0f);
+            color *= sampleCurve(emitter.colorOverLifetime, normalizedAge, &ParticleColorKey::color, glm::vec4(1.0f));
+        color.a *= sampleCurve(emitter.alphaOverLifetime, normalizedAge, &ParticleFloatKey::value, 1.0f);
         color.a = glm::clamp(color.a * emitter.intensity, 0.0f, 1.0f);
         if (color.a <= 0.001f)
             continue;
@@ -104,9 +130,9 @@ void ParticleEmitterSystem::extractEmitter(const ParticleEmitterComponent&      
         color.b = emittedChannel(color.b);
 
         const auto& worldPosition = worldPositions[i];
-        const float depth         = -glm::dot(camera.depthRow, glm::vec4(worldPosition, 1.0f));
+        const float depth         = -ParticleEmitterMath::projectPoint(camera.depthRow, worldPosition);
         const float particleSize =
-            std::max(0.001f, ParticleEmitterMath::evaluateFloatCurve(emitter.sizeOverLifetime, normalizedAge, 0.5f)) *
+            std::max(0.001f, sampleCurve(emitter.sizeOverLifetime, normalizedAge, &ParticleFloatKey::value, 0.5f)) *
             particle.sizeScale * effectScale * renderScale;
 
         if (mesh)

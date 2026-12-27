@@ -364,21 +364,31 @@ namespace gts::physics
                 // Translating the points but only rotating the velocities preserves world momentum.
                 if (moved)
                 {
+                    // Resolve the three basis columns once for all particles in this garment.
+                    const auto& x        = relative[0];
+                    const auto& y        = relative[1];
+                    const auto& z        = relative[2];
+                    const auto  reorient = [&](const glm::vec3& v)
+                    {
+                        return glm::vec3(x.x * v.x + y.x * v.y + z.x * v.z,
+                                         x.y * v.x + y.y * v.y + z.y * v.z,
+                                         x.z * v.x + y.z * v.y + z.z * v.z);
+                    };
                     for (size_t i = 0; i < state.points.size(); ++i)
                     {
-                        state.points[i]          = relative * state.points[i] + origin;
-                        state.anchors.targets[i] = relative * state.anchors.targets[i] + origin;
-                        state.velocity[i]        = relative * state.velocity[i];
+                        state.points[i]          = reorient(state.points[i]) + origin;
+                        state.anchors.targets[i] = reorient(state.anchors.targets[i]) + origin;
+                        state.velocity[i]        = reorient(state.velocity[i]);
                         if (willStep)
-                            last.targets[i] = relative * last.targets[i] + origin;
+                            last.targets[i] = reorient(last.targets[i]) + origin;
                         else
-                            state.freeMotion[i] = relative * state.freeMotion[i];
+                            state.freeMotion[i] = reorient(state.freeMotion[i]);
                     }
                     for (auto* pose : {&last, &state.anchors})
                         for (auto& segment : pose->segments)
                         {
-                            segment.start = relative * segment.start + origin;
-                            segment.end   = relative * segment.end + origin;
+                            segment.start = reorient(segment.start) + origin;
+                            segment.end   = reorient(segment.end) + origin;
                         }
                 }
             }

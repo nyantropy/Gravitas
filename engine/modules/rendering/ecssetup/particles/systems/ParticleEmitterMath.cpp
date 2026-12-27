@@ -1,9 +1,14 @@
 #include "ParticleEmitterMath.h"
 
 #include <algorithm>
-#include <cstddef>
 #include <cmath>
 #include <limits>
+
+float ParticleEmitterMath::projectPoint(const glm::vec4& row, const glm::vec3& point)
+{
+    // Keep the pairwise sums of the vec4 dot product with implicit w = 1.
+    return (row.x * point.x + row.y * point.y) + (row.z * point.z + row.w);
+}
 
 uint32_t ParticleEmitterMath::nextRandom(uint32_t& state)
 {
@@ -149,52 +154,6 @@ glm::vec4 ParticleEmitterMath::applyColorVariation(const glm::vec4& color,
     hsv.x = hsv.x - std::floor(hsv.x);
     hsv.z = glm::clamp(hsv.z + randomRange(rng, -valueVariation, valueVariation), 0.0f, 1.0f);
     return {hsvToRgb(hsv), color.a};
-}
-
-float ParticleEmitterMath::evaluateFloatCurve(const ParticleFloatCurve& curve, float t, float fallback)
-{
-    if (curve.empty())
-        return fallback;
-
-    if (t <= curve.front().t)
-        return curve.front().value;
-
-    for (size_t i = 1; i < curve.size(); ++i)
-    {
-        if (t > curve[i].t)
-            continue;
-
-        const ParticleFloatKey& a      = curve[i - 1];
-        const ParticleFloatKey& b      = curve[i];
-        const float             span   = std::max(0.0001f, b.t - a.t);
-        const float             localT = glm::clamp((t - a.t) / span, 0.0f, 1.0f);
-        return glm::mix(a.value, b.value, localT);
-    }
-
-    return curve.back().value;
-}
-
-glm::vec4 ParticleEmitterMath::evaluateColorCurve(const ParticleColorCurve& curve, float t)
-{
-    if (curve.empty())
-        return {1.0f, 1.0f, 1.0f, 1.0f};
-
-    if (t <= curve.front().t)
-        return curve.front().color;
-
-    for (size_t i = 1; i < curve.size(); ++i)
-    {
-        if (t > curve[i].t)
-            continue;
-
-        const ParticleColorKey& a      = curve[i - 1];
-        const ParticleColorKey& b      = curve[i];
-        const float             span   = std::max(0.0001f, b.t - a.t);
-        const float             localT = glm::clamp((t - a.t) / span, 0.0f, 1.0f);
-        return glm::mix(a.color, b.color, localT);
-    }
-
-    return curve.back().color;
 }
 
 glm::vec4 ParticleEmitterMath::computeFlipbookUv(const ParticleEmitterComponent& emitter,
