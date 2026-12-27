@@ -1,6 +1,8 @@
 #include "GtsRealizedGeometry.h"
 
 #include "MeshAssetGeometry.h"
+#include <algorithm>
+#include <cmath>
 #include <stdexcept>
 
 namespace
@@ -93,12 +95,20 @@ gts::rendering::AssetBounds GtsRealizedGeometry::worldBounds(const glm::mat4&   
     gts::rendering::AssetBounds result;
     const auto                  includeBox = [&](const glm::vec3& min, const glm::vec3& max, const glm::mat4& transform)
     {
-        const glm::vec3 center = transform * glm::vec4((min + max) * 0.5f, 1);
-        const glm::mat3 linear(transform);
-        const glm::mat3 absolute{glm::abs(linear[0]), glm::abs(linear[1]), glm::abs(linear[2])};
-        const glm::vec3 extent = absolute * ((max - min) * 0.5f);
-        includePoint(result, center - extent);
-        includePoint(result, center + extent);
+        const auto center = (min + max) * 0.5f;
+        const auto half   = (max - min) * 0.5f;
+        // Project the box onto each world axis without constructing an absolute rotation/scale matrix.
+        const auto project = [&](float x, float y, float z, float offset, float& low, float& high)
+        {
+            const float middle = (x * center.x + y * center.y) + (z * center.z + offset);
+            const float radius = std::abs(x) * half.x + std::abs(y) * half.y + std::abs(z) * half.z;
+            low                = result.valid ? std::min(low, middle - radius) : middle - radius;
+            high               = result.valid ? std::max(high, middle + radius) : middle + radius;
+        };
+        project(transform[0].x, transform[1].x, transform[2].x, transform[3].x, result.min.x, result.max.x);
+        project(transform[0].y, transform[1].y, transform[2].y, transform[3].y, result.min.y, result.max.y);
+        project(transform[0].z, transform[1].z, transform[2].z, transform[3].z, result.min.z, result.max.z);
+        result.valid = true;
     };
 
     if (!skinnedMesh())

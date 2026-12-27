@@ -255,16 +255,20 @@ void SceneRenderStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint32_
     const auto&                modelFrame = dataSource == DataSource::EditorPreview
                                                 ? graph.getData<EditorPreviewRenderData>().modelFrame
                                                 : graph.getData<GtsModelFrameData>();
-    if (!modelFrame.staticDraws.empty() || staticModelDraws)
+    const bool                 hasStaticDraws = !modelFrame.staticDraws.empty();
+    if (hasStaticDraws)
     {
         if (!staticModelDraws)
             staticModelDraws = std::make_unique<VulkanModelStaticDraws>(resources);
+        modelCommands.reserve(originalCommands.size() + modelFrame.staticDraws.size());
         modelCommands  = originalCommands;
         modelMaterials = originalMaterials;
-        staticModelDraws->append(modelFrame, currentFrame, modelCommands, modelMaterials);
     }
-    const auto&              renderList        = staticModelDraws ? modelCommands : originalCommands;
-    const auto&              materialFrameData = staticModelDraws ? modelMaterials : originalMaterials;
+    // Even an empty frame retires placements after its fence.
+    if (staticModelDraws)
+        staticModelDraws->append(modelFrame, currentFrame, modelCommands, modelMaterials);
+    const auto&              renderList        = hasStaticDraws ? modelCommands : originalCommands;
+    const auto&              materialFrameData = hasStaticDraws ? modelMaterials : originalMaterials;
     const RenderViewportRect viewport =
         (dataSource == DataSource::EditorPreview ? graph.getData<EditorPreviewRenderData>().viewport
                                                  : graph.getData<RenderViewportFrame>().sceneRenderViewport)

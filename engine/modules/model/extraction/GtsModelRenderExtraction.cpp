@@ -6,6 +6,7 @@
 #include "GtsSkinPalette.h"
 #include "GtsAnimationPose.h"
 #include "GtsModelValidationMath.h"
+#include <optional>
 #include <unordered_map>
 #include <stdexcept>
 
@@ -16,6 +17,7 @@ GtsModelExtractionResult extractModelRenderState(std::shared_ptr<const GtsModelI
 {
     GtsModelExtractionResult result;
     std::string              context = "model instance";
+    std::optional<uint32_t>  currentOccurrence;
     try
     {
         if (!instance || !instance->model() || !instance->geometry())
@@ -35,9 +37,7 @@ GtsModelExtractionResult extractModelRenderState(std::shared_ptr<const GtsModelI
         for (uint32_t index = 0; index < model->occurrences.size(); ++index)
         {
             const auto& occurrence = model->occurrences[index];
-            context = instance->model()->identityPath().string() + " occurrence " + std::to_string(index) + " node " +
-                      std::to_string(occurrence.modelNodeIndex) + " geometry " +
-                      std::to_string(occurrence.geometryIndex);
+            currentOccurrence      = index;
             if (occurrence.geometryIndex >= model->geometry.size() || occurrence.modelNodeIndex >= transforms.size())
                 throw std::runtime_error("Invalid occurrence geometry/node reference");
             auto geometry =
@@ -78,6 +78,8 @@ GtsModelExtractionResult extractModelRenderState(std::shared_ptr<const GtsModelI
                 worldFromGeometry *= pose->modelTransforms.at(*occurrence.poseNodeIndex);
             else
                 worldFromGeometry *= transforms[occurrence.modelNodeIndex];
+            if (!gts::model::validation_detail::hasFiniteElements(worldFromGeometry))
+                throw std::runtime_error("Non-finite object placement");
             const auto cloth = occurrence.garmentIndex ? instance->clothSurfaces.at(*occurrence.garmentIndex) : nullptr;
             for (uint32_t primitive = 0; primitive < geometry->primitives().size(); ++primitive)
             {
@@ -104,8 +106,6 @@ GtsModelExtractionResult extractModelRenderState(std::shared_ptr<const GtsModelI
                                   .material          = found->second,
                                   .worldFromGeometry = worldFromGeometry,
                                   .morphWeights      = weights};
-                if (!gts::model::validation_detail::hasFiniteElements(draw.worldFromGeometry))
-                    throw std::runtime_error("Non-finite object placement");
                 if (skinned)
                     result.frame.skinnedDraws.push_back(
                         {std::move(draw), *occurrence.skinBindingIndex, palette, cloth});
@@ -117,6 +117,13 @@ GtsModelExtractionResult extractModelRenderState(std::shared_ptr<const GtsModelI
     catch (const std::exception& error)
     {
         result.frame = {};
+        if (currentOccurrence)
+        {
+            const auto& occurrence = instance->geometry()->occurrences[*currentOccurrence];
+            context += " occurrence " + std::to_string(*currentOccurrence) + " node " +
+                       std::to_string(occurrence.modelNodeIndex) + " geometry " +
+                       std::to_string(occurrence.geometryIndex);
+        }
         result.diagnostics.push_back(
             {GtsModelDiagnosticSeverity::Error, "model.render.extraction", error.what(), context});
     }

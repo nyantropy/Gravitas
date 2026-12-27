@@ -23,6 +23,7 @@ void VulkanModelStaticDraws::append(const GtsModelFrameData&    frame,
                                     MaterialFrameData&          materials)
 {
     std::vector<std::shared_ptr<Placement>> next;
+    next.reserve(frame.staticDraws.size());
     for (const auto& draw : frame.staticDraws)
     {
         if (!draw.geometry || draw.geometry->profile() != GtsGeometryProfile::Static || !draw.occurrenceOwner ||
@@ -63,19 +64,25 @@ void VulkanModelStaticDraws::append(const GtsModelFrameData&    frame,
                   {
                       return !entry.second || entry.second->owner.expired();
                   });
-    if (!frame.staticDraws.empty())
-        std::stable_sort(commands.begin(),
-                         commands.end(),
-                         [](const auto& a, const auto& b)
-                         {
-                             const bool at = a.renderQueue == RenderQueue::Transparent;
-                             const bool bt = b.renderQueue == RenderQueue::Transparent;
-                             if (at != bt)
-                                 return !at;
-                             if (at && a.cameraDepth != b.cameraDepth)
-                                 return a.cameraDepth > b.cameraDepth;
-                             return a.sortKey < b.sortKey;
-                         });
+    if (frame.staticDraws.empty())
+        return;
+
+    const auto drawOrder = [](const auto& a, const auto& b)
+    {
+        const bool aTransparent = a.renderQueue == RenderQueue::Transparent;
+        const bool bTransparent = b.renderQueue == RenderQueue::Transparent;
+        if (aTransparent != bTransparent)
+            return !aTransparent;
+        if (aTransparent && a.cameraDepth != b.cameraDepth)
+            return a.cameraDepth > b.cameraDepth;
+        return a.sortKey < b.sortKey;
+    };
+    // Scene commands usually arrive sorted. Preserve their order for equal keys when merging model draws.
+    const auto tail = std::is_sorted_until(commands.begin(), commands.end(), drawOrder);
+    if (tail == commands.end())
+        return;
+    std::stable_sort(tail, commands.end(), drawOrder);
+    std::inplace_merge(commands.begin(), tail, commands.end(), drawOrder);
 }
 
 VulkanModelStaticDraws::Placement::~Placement()
