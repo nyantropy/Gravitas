@@ -17,6 +17,7 @@ namespace gts::model::validation_detail
         return true;
     }
 
+    bool hasFiniteComponents(const glm::vec3& value);
     bool hasFiniteValues(std::span<const float> values);
     bool hasFiniteElements(const glm::mat4& matrix);
     bool multiplyFinite(const glm::mat4& left, const glm::mat4& right, glm::mat4& result);

@@ -265,45 +265,33 @@ void ParticleEmitterSystem::buildFrameData(ParticleFrameData& frameData, Particl
 void ParticleEmitterSystem::appendParticles(ParticleFrameData&                    frameData,
                                             const std::vector<ExtractedParticle>& particles)
 {
+    ParticleDrawCommand* batch = nullptr;
     for (const ExtractedParticle& particle : particles)
     {
-        const uint32_t instanceIndex = static_cast<uint32_t>(frameData.instances.size());
-        frameData.instances.push_back(particle.instance);
-
-        if (!frameData.drawCommands.empty())
+        if (!batch || batch->textureID != particle.textureID || batch->blendMode != particle.blendMode)
         {
-            ParticleDrawCommand& last = frameData.drawCommands.back();
-            if (last.textureID == particle.textureID && last.blendMode == particle.blendMode)
-            {
-                last.instanceCount += 1;
-                continue;
-            }
+            const auto offset = static_cast<uint32_t>(frameData.instances.size());
+            batch = &frameData.drawCommands.emplace_back(particle.textureID, particle.blendMode, offset, 0u);
         }
-
-        frameData.drawCommands.push_back({particle.textureID, particle.blendMode, instanceIndex, 1u});
+        frameData.instances.push_back(particle.instance);
+        ++batch->instanceCount;
     }
 }
 
 void ParticleEmitterSystem::appendMeshParticles(ParticleFrameData&                        frameData,
                                                 const std::vector<ExtractedMeshParticle>& particles)
 {
+    ParticleMeshDrawCommand* batch = nullptr;
     for (const ExtractedMeshParticle& particle : particles)
     {
-        const uint32_t instanceIndex = static_cast<uint32_t>(frameData.meshInstances.size());
-        frameData.meshInstances.push_back(particle.instance);
-
-        if (!frameData.meshDrawCommands.empty())
+        if (!batch || batch->meshID != particle.meshID || batch->textureID != particle.textureID ||
+            batch->blendMode != particle.blendMode)
         {
-            ParticleMeshDrawCommand& last = frameData.meshDrawCommands.back();
-            if (last.meshID == particle.meshID && last.textureID == particle.textureID &&
-                last.blendMode == particle.blendMode)
-            {
-                last.instanceCount += 1;
-                continue;
-            }
+            const auto offset = static_cast<uint32_t>(frameData.meshInstances.size());
+            batch             = &frameData.meshDrawCommands.emplace_back(
+                particle.meshID, particle.textureID, particle.blendMode, offset, 0u);
         }
-
-        frameData.meshDrawCommands.push_back(
-            {particle.meshID, particle.textureID, particle.blendMode, instanceIndex, 1u});
+        frameData.meshInstances.push_back(particle.instance);
+        ++batch->instanceCount;
     }
 }

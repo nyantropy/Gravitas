@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -46,10 +47,6 @@ namespace gts::physics
             bool       edges = false;
             glm::vec3  axis{0};
         };
-        std::vector<FoldPair>  pairs;
-        std::vector<glm::vec3> searchPose;
-        float                  searchedThickness = 0;
-
         struct Fold
         {
             glm::uvec4 indices;
@@ -58,10 +55,18 @@ namespace gts::physics
             glm::vec3  normal;
             float      gap;
         };
-        void                  refitBounds(const TriangleMeshData& mesh, std::span<const glm::vec3> points);
-        std::vector<Fold>     folds;
-        std::vector<uint32_t> moved;
-        std::vector<uint8_t>  marked;
+        struct FoldRegion
+        {
+            std::vector<FoldPair> pairs;
+            std::vector<Fold>     folds;
+        };
+        std::vector<glm::vec3>    searchPose;
+        float                     searchedThickness = 0;
+        std::array<FoldRegion, 3> regions;
+        std::vector<uint32_t>     moved;
+        std::vector<uint8_t>      marked;
+
+        void refitBounds(const TriangleMeshData& mesh, std::span<const glm::vec3> points);
         struct Bounds
         {
             glm::vec3 minimum;

@@ -107,7 +107,9 @@ namespace
             glm::mat4 local;
             if (const auto* trs = std::get_if<GtsNodeTrs>(&pose.localTransforms[i]))
             {
-                local    = glm::scale(glm::mat4_cast(trs->rotation), trs->scale);
+                local = glm::mat4_cast(trs->rotation);
+                if (trs->scale != glm::vec3(1.0f))
+                    local = glm::scale(local, trs->scale);
                 local[3] = glm::vec4(trs->translation, 1.0f);
             }
             else
@@ -163,13 +165,14 @@ GtsAnimationPoseEvaluationResult GtsAnimationPoseEvaluationResult::sample(const 
     {
         using namespace gts::animation::detail;
         const auto& track = clip.tracks[i];
-        const auto& times = track.timesSeconds;
-        const auto  next  = std::lower_bound(times.begin(), times.end(), timeSeconds);
         // internal: caller has validated the complete clip and time domain
         // null means interpolation cannot produce a finite value/valid rotation
         // Clip and time validation above fulfills this precondition.
-        size_t right = next == times.end() ? times.size() - 1 : static_cast<size_t>(next - times.begin());
-        size_t left  = right;
+        // Every track has a key. The last key also covers times beyond the track.
+        const auto* times = track.timesSeconds.data();
+        const auto* last  = times + (track.timesSeconds.size() - 1);
+        size_t      right = static_cast<size_t>(std::lower_bound(times, last, timeSeconds) - times);
+        size_t      left  = right;
         if (right > 0 && times[right] > timeSeconds)
         {
             --left;

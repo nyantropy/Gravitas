@@ -2,6 +2,11 @@
 
 namespace gts::model::validation_detail
 {
+    bool hasFiniteComponents(const glm::vec3& value)
+    {
+        return std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z);
+    }
+
     bool hasFiniteValues(std::span<const float> values)
     {
         for (const float value : values)

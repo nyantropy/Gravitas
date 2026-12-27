@@ -2,12 +2,15 @@
 
 #include <algorithm>
 #include <cmath>
+#include <exception>
 #include <iterator>
+#include <utility>
 
 #include "ClosestPoints.h"
 #include "ClothPattern.h"
 #include "GtsModelCloth.h"
 #include "TriangleProjection.h"
+#include "threading/ThreadPool.h"
 
 namespace gts::physics
 {
@@ -175,7 +178,8 @@ namespace gts::physics
                                std::span<const glm::vec3> points,
                                float                      thickness)
     {
-        folds.clear();
+        for (auto& region : regions)
+            region.folds.clear();
         if (thickness <= 0)
             return;
         const auto& mesh = garment.mesh;
@@ -204,7 +208,7 @@ namespace gts::physics
         }
 
         // Both primitive pairs constrain the signed separation of two weighted points.
-        const auto testPair = [&](const FoldPair& pair)
+        const auto testPair = [&](FoldRegion& region, const FoldPair& pair)
         {
             const auto  indices = pair.indices;
             const auto& a       = points[indices.x];
@@ -236,7 +240,7 @@ namespace gts::physics
             if (rebuild && square < searchRadius * searchRadius)
             {
                 const auto axis = square > 1.e-16f ? offset / std::sqrt(square) : glm::vec3(0);
-                pairs.push_back({indices, pair.edges, axis});
+                region.pairs.push_back({indices, pair.edges, axis});
             }
             if (endpoint || square >= reach * reach)
                 return;
@@ -262,37 +266,38 @@ namespace gts::physics
                 return;
             // A tiny movable fraction alongside fixed pins would amplify the correction.
             mobility /= std::max(mass, 0.25f);
-            folds.push_back({indices, weights, mobility, glm::normalize(offset), distance});
+            region.folds.push_back({indices, weights, mobility, glm::normalize(offset), distance});
         };
 
         if (!rebuild)
         {
-            for (const auto& pair : pairs)
-            {
-                // The previous closest direction can still prove separation.
-                // Project relative to the first point so its coordinate is zero.
-                const auto& indices = pair.indices;
-                const auto& origin  = points[indices.x];
-                const auto  project = [&](uint32_t index)
+            for (auto& region : regions)
+                for (const auto& pair : region.pairs)
                 {
-                    const auto& p = points[index];
-                    return (p.x - origin.x) * pair.axis.x + (p.y - origin.y) * pair.axis.y +
-                           (p.z - origin.z) * pair.axis.z;
-                };
-                const float b     = project(indices.y);
-                const float lower = pair.edges ? std::min(0.f, b) : 0.f;
-                const float limit = lower - reach;
-                if ((pair.edges || b < limit) && project(indices.z) < limit && project(indices.w) < limit)
-                    continue;
-                testPair(pair);
-            }
+                    // The previous closest direction can still prove separation.
+                    // Project relative to the first point so its coordinate is zero.
+                    const auto& indices = pair.indices;
+                    const auto& origin  = points[indices.x];
+                    const auto  project = [&](uint32_t index)
+                    {
+                        const auto& p = points[index];
+                        return (p.x - origin.x) * pair.axis.x + (p.y - origin.y) * pair.axis.y +
+                               (p.z - origin.z) * pair.axis.z;
+                    };
+                    const float b     = project(indices.y);
+                    const float lower = pair.edges ? std::min(0.f, b) : 0.f;
+                    const float limit = lower - reach;
+                    if ((pair.edges || b < limit) && project(indices.z) < limit && project(indices.w) < limit)
+                        continue;
+                    testPair(region, pair);
+                }
             return;
         }
 
         refitBounds(mesh, points);
-        searchPose.assign(points.begin(), points.end());
-        searchedThickness = thickness;
-        pairs.clear();
+        searchPose.clear();
+        for (auto& region : regions)
+            region.pairs.clear();
         // A diagonal edge can have a large axis-aligned box. Also bound it
         // along the four diagonals of a cube before testing segment distance.
         diagonals.resize(points.size());
@@ -330,9 +335,9 @@ namespace gts::physics
         const float diagonalPadding      = std::sqrt(3.f) * searchRadius;
         const auto* featuresByFace       = garment.features.data();
         const auto* triangles            = faceBounds.data();
-        const auto particlesAgainstFace = [&](size_t a, size_t b)
+        const auto  particlesAgainstFace = [&](FoldRegion& region, size_t a, size_t b)
         {
-            const auto& face = mesh.triangles[b];
+            const auto& face     = mesh.triangles[b];
             const auto& features = featuresByFace[a];
             for (size_t k = 0; k < features.particleCount; ++k)
             {
@@ -342,11 +347,11 @@ namespace gts::physics
                 const auto& point = points[i];
                 if (!close({point, point}, triangles[b]))
                     continue;
-                testPair({.indices = {i, face}});
+                testPair(region, {.indices = {i, face}});
             }
         };
         // Visit unordered leaf pairs once, including pairs in the same leaf.
-        const auto visit = [&](const auto& recurse, size_t left, size_t right) -> void
+        const auto visit = [&](const auto& recurse, FoldRegion& region, size_t left, size_t right) -> void
         {
             if (!close(bounds[left], bounds[right]))
                 return;
@@ -354,21 +359,21 @@ namespace gts::physics
             const auto& b = mesh.nodes[right];
             if (!a.count && left == right)
             {
-                recurse(recurse, a.first, a.first);
-                recurse(recurse, a.first, a.first + 1);
-                recurse(recurse, a.first + 1, a.first + 1);
+                recurse(recurse, region, a.first, a.first);
+                recurse(recurse, region, a.first, a.first + 1);
+                recurse(recurse, region, a.first + 1, a.first + 1);
                 return;
             }
             if (!a.count)
             {
-                recurse(recurse, right, a.first);
-                recurse(recurse, right, a.first + 1);
+                recurse(recurse, region, right, a.first);
+                recurse(recurse, region, right, a.first + 1);
                 return;
             }
             if (!b.count)
             {
-                recurse(recurse, left, b.first);
-                recurse(recurse, left, b.first + 1);
+                recurse(recurse, region, left, b.first);
+                recurse(recurse, region, left, b.first + 1);
                 return;
             }
 
@@ -379,8 +384,8 @@ namespace gts::physics
                         continue;
                     const auto& f = featuresByFace[i];
                     const auto& g = featuresByFace[j];
-                    particlesAgainstFace(i, j);
-                    particlesAgainstFace(j, i);
+                    particlesAgainstFace(region, i, j);
+                    particlesAgainstFace(region, j, i);
                     for (size_t k = 0; k < f.edgeCount; ++k)
                     {
                         const auto first = f.edges[k];
@@ -408,42 +413,76 @@ namespace gts::physics
                                 }
                             }
                             if (!separated)
-                                testPair({.indices = {x, y, z, w}, .edges = true});
+                                testPair(region, {.indices = {x, y, z, w}, .edges = true});
                         }
                     }
                 }
         };
-        visit(visit, 0, 0);
+        // The root visits left/left, left/right, right/right in that order. Keep
+        // their results separate so worker completion order never affects the solver.
+        constexpr size_t ParallelTriangleThreshold = 128;
+        const auto&      root                      = mesh.nodes.front();
+        if (root.count || mesh.triangles.size() < ParallelTriangleThreshold)
+            visit(visit, regions.front(), 0, 0);
+        else
+        {
+            // Two model solves can run concurrently, each with its own search workers.
+            static thread_local ThreadPool workers(std::min(2u, ThreadPool::defaultThreadCount() / 2));
+
+            const auto       left  = root.first;
+            const auto       right = left + 1;
+            const std::array branches{std::pair{left, left}, std::pair{left, right}, std::pair{right, right}};
+            std::array<std::exception_ptr, branches.size()> errors{};
+            workers.parallelFor(branches.size(),
+                                [&](uint32_t i)
+                                {
+                                    try
+                                    {
+                                        const auto [a, b] = branches[i];
+                                        visit(visit, regions[i], a, b);
+                                    }
+                                    catch (...)
+                                    {
+                                        errors[i] = std::current_exception();
+                                    }
+                                });
+            for (const auto& error : errors)
+                if (error)
+                    std::rethrow_exception(error);
+        }
+        searchPose.assign(points.begin(), points.end());
+        searchedThickness = thickness;
     }
 
     std::span<const uint32_t> ClothLayer::separateFolds(std::span<glm::vec3> points, float friction)
     {
         moved.clear();
-        for (const auto& fold : folds)
-        {
-            glm::vec3 offset(0);
-            for (int k = 0; k < 4; ++k)
-                offset += fold.weights[k] * points[fold.indices[k]];
-            const float distance = glm::dot(offset, fold.normal);
-            // Relax competing contacts so a tight fold settles instead of bouncing between sides.
-            const float depth = 0.7f * std::min(fold.gap - distance, fold.gap);
-            if (depth <= 1.e-6f)
-                continue;
-            const auto tangent    = offset - distance * fold.normal;
-            const auto correction = depth * fold.normal - limitedSlip(tangent, friction * depth);
-            for (int k = 0; k < 4; ++k)
+        for (const auto& region : regions)
+            for (const auto& fold : region.folds)
             {
-                if (fold.mobility[k] == 0)
+                glm::vec3 offset(0);
+                for (int k = 0; k < 4; ++k)
+                    offset += fold.weights[k] * points[fold.indices[k]];
+                const float distance = glm::dot(offset, fold.normal);
+                // Relax competing contacts so a tight fold settles instead of bouncing between sides.
+                const float depth = 0.7f * std::min(fold.gap - distance, fold.gap);
+                if (depth <= 1.e-6f)
                     continue;
-                const auto i = fold.indices[k];
-                points[i] += fold.mobility[k] * correction;
-                if (!marked[i])
+                const auto tangent    = offset - distance * fold.normal;
+                const auto correction = depth * fold.normal - limitedSlip(tangent, friction * depth);
+                for (int k = 0; k < 4; ++k)
                 {
-                    marked[i] = 1;
-                    moved.push_back(i);
+                    if (fold.mobility[k] == 0)
+                        continue;
+                    const auto i = fold.indices[k];
+                    points[i] += fold.mobility[k] * correction;
+                    if (!marked[i])
+                    {
+                        marked[i] = 1;
+                        moved.push_back(i);
+                    }
                 }
             }
-        }
         for (const auto i : moved)
             marked[i] = 0;
         return moved;

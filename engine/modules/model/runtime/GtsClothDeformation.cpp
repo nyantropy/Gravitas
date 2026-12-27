@@ -18,20 +18,19 @@ void GtsModelInstance::sampleClothTargets(uint32_t garment, std::span<glm::vec3>
         throw std::invalid_argument("Cloth target sampling requires a garment and one position per particle");
 
     const auto& cloth    = garments[garment];
-    const auto& matrices = palette(cloth.skinBinding)->matrices;
-    for (size_t i = 0; i < positions.size(); ++i)
+    const auto* matrices = palette(cloth.skinBinding)->matrices.data();
+    auto*       output   = positions.data();
+    for (const auto& particle : cloth.particles)
     {
-        const auto& particle = cloth.particles[i];
-        const auto& p        = particle.position;
+        const auto& p = particle.position;
         glm::vec3   target(0);
-        for (int j = 0; j < 4; ++j)
+        const auto  addInfluence = [&](uint32_t index, float weight)
         {
-            const float weight = particle.weights[j];
             if (weight <= 0)
-                continue;
+                return;
 
             // Skin the affine position directly. Cloth never uses the homogeneous component.
-            const auto& joint  = matrices[particle.joints[j]];
+            const auto& joint  = matrices[index];
             const auto& x      = joint[0];
             const auto& y      = joint[1];
             const auto& z      = joint[2];
@@ -39,8 +38,12 @@ void GtsModelInstance::sampleClothTargets(uint32_t garment, std::span<glm::vec3>
             target.x += weight * ((x.x * p.x + y.x * p.y) + (z.x * p.z + origin.x));
             target.y += weight * ((x.y * p.x + y.y * p.y) + (z.y * p.z + origin.y));
             target.z += weight * ((x.z * p.x + y.z * p.y) + (z.z * p.z + origin.z));
-        }
-        positions[i] = target;
+        };
+        addInfluence(particle.joints.x, particle.weights.x);
+        addInfluence(particle.joints.y, particle.weights.y);
+        addInfluence(particle.joints.z, particle.weights.z);
+        addInfluence(particle.joints.w, particle.weights.w);
+        *output++ = target;
     }
 }
 
@@ -60,19 +63,23 @@ void GtsModelInstance::setClothSurface(uint32_t                   garment,
         throw std::invalid_argument("Cloth needs one target and one position per garment particle");
 
     auto surface = std::make_shared<GtsClothDeformation>();
-    surface->particles.reserve(positions.size());
-    auto& bounds = surface->bounds;
+    surface->particles.resize(positions.size());
+    auto* particles = surface->particles.data();
+    auto& bounds    = surface->bounds;
     bounds.min = bounds.max = positions.front();
-    bool moved = false;
-    for (size_t i = 0; i < targets.size(); ++i)
+    bool        moved       = false;
+    const auto  count       = targets.size();
+    const auto* animated    = targets.data();
+    const auto* solved      = positions.data();
+    for (size_t i = 0; i < count; ++i)
     {
-        const auto& position = positions[i];
-        const auto& target   = targets[i];
+        const auto& position = solved[i];
+        const auto& target   = animated[i];
         if (!hasFiniteComponents(target) || !hasFiniteComponents(position))
             throw std::invalid_argument("Non-finite cloth surface position");
         const bool displaced = target != position;
         moved |= displaced;
-        surface->particles.emplace_back(position, displaced ? 1.f : 0.f);
+        particles[i] = {position, displaced ? 1.f : 0.f};
         bounds.min.x = std::min(bounds.min.x, position.x);
         bounds.min.y = std::min(bounds.min.y, position.y);
         bounds.min.z = std::min(bounds.min.z, position.z);
