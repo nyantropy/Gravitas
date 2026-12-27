@@ -154,6 +154,7 @@ const UiCommandBuffer& UiSystem::surfaceCommands(SurfaceRecord& record)
 
     record.lastMetrics.primitiveCount = static_cast<uint32_t>(document.getVisualList().primitives.size());
 
+    // Setters also succeed on unchanged values. The document revision tracks actual visual edits.
     const uint64_t documentRevision = document.getVisualRevision();
     if (record.commandCacheValid && record.cachedDocumentRevision == documentRevision &&
         record.cachedTextBindingRevision == record.textBindingRevision)
@@ -207,9 +208,12 @@ void UiSystem::appendSurfaceCommands(UiCommandBuffer&       destination,
         }
     }
 
-    destination.indices.reserve(destination.indices.size() + source.indices.size());
-    for (uint32_t index : source.indices)
-        destination.indices.push_back(vertexBase + index);
+    destination.indices.insert(destination.indices.end(), source.indices.begin(), source.indices.end());
+    if (vertexBase != 0)
+    {
+        for (size_t i = indexBase; i < destination.indices.size(); ++i)
+            destination.indices[i] += vertexBase;
+    }
 
     destination.commands.reserve(destination.commands.size() + source.commands.size());
     const auto clip = surface.document().surfaceMetrics().toWindowPixels({0, 0, 1, 1});

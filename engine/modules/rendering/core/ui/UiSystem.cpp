@@ -250,13 +250,7 @@ bool UiSystem::setLayerOrder(UiSurfaceId surfaceId, UiLayerId layerId, int order
     if (record == nullptr)
         return false;
 
-    const bool changed = record->surface.document().setLayerOrder(layerId, order);
-    if (changed)
-    {
-        record->commandCacheValid = false;
-        commandCache.clear();
-    }
-    return changed;
+    return record->surface.document().setLayerOrder(layerId, order);
 }
 
 bool UiSystem::setLayerState(UiLayerId layerId, const UiLayerState& state)
@@ -273,17 +267,14 @@ bool UiSystem::setLayerState(UiSurfaceId surfaceId, UiLayerId layerId, const UiL
     UiDocument&     document   = record->surface.document();
     UiFocusManager& focusState = record->surface.focusManager();
     UiModalManager& modalState = record->surface.modalManager();
-    const bool      changed    = document.setLayerState(layerId, state);
-    if (changed)
-    {
-        record->surface.dragDropManager().pruneInvalidNodes(document, focusState);
-        record->surface.accessibilityManager().pruneInvalidNodes(document);
-        modalState.pruneInvalidModals(document, focusState);
-        focusState.pruneInvalidHandles(document);
-        record->commandCacheValid = false;
-        commandCache.clear();
-    }
-    return changed;
+    if (!document.setLayerState(layerId, state))
+        return false;
+
+    record->surface.dragDropManager().pruneInvalidNodes(document, focusState);
+    record->surface.accessibilityManager().pruneInvalidNodes(document);
+    modalState.pruneInvalidModals(document, focusState);
+    focusState.pruneInvalidHandles(document);
+    return true;
 }
 
 UiHandle UiSystem::getLayerRoot(UiLayerId layerId) const
@@ -424,13 +415,7 @@ bool UiSystem::setLayout(UiSurfaceId surfaceId, UiHandle handle, const UiLayoutS
     if (record == nullptr)
         return false;
 
-    const bool changed = record->surface.document().setLayout(handle, layout);
-    if (changed)
-    {
-        record->commandCacheValid = false;
-        commandCache.clear();
-    }
-    return changed;
+    return record->surface.document().setLayout(handle, layout);
 }
 
 bool UiSystem::setTheme(const UiTheme& theme)
@@ -476,13 +461,7 @@ bool UiSystem::setStyle(UiSurfaceId surfaceId, UiHandle handle, const UiStyle& s
     if (record == nullptr)
         return false;
 
-    const bool changed = record->surface.document().setStyle(handle, style);
-    if (changed)
-    {
-        record->commandCacheValid = false;
-        commandCache.clear();
-    }
-    return changed;
+    return record->surface.document().setStyle(handle, style);
 }
 
 bool UiSystem::setStyleClass(UiHandle handle, const std::string& styleClass)
@@ -502,13 +481,7 @@ bool UiSystem::setStyleClass(UiSurfaceId surfaceId, UiHandle handle, const std::
 
     UiStyle style      = node->style;
     style.styleClass   = styleClass;
-    const bool changed = record->surface.document().setStyle(handle, style);
-    if (changed)
-    {
-        record->commandCacheValid = false;
-        commandCache.clear();
-    }
-    return changed;
+    return record->surface.document().setStyle(handle, style);
 }
 
 bool UiSystem::setState(UiHandle handle, const UiStateFlags& state)
@@ -523,15 +496,12 @@ bool UiSystem::setState(UiSurfaceId surfaceId, UiHandle handle, const UiStateFla
         return false;
 
     UiDocument& document = record->surface.document();
-    const bool  changed  = document.setState(handle, state);
-    if (changed)
-    {
-        record->surface.modalManager().pruneInvalidModals(document, record->surface.focusManager());
-        record->surface.focusManager().pruneInvalidHandles(document);
-        record->commandCacheValid = false;
-        commandCache.clear();
-    }
-    return changed;
+    if (!document.setState(handle, state))
+        return false;
+
+    record->surface.modalManager().pruneInvalidModals(document, record->surface.focusManager());
+    record->surface.focusManager().pruneInvalidHandles(document);
+    return true;
 }
 
 bool UiSystem::setPayload(UiHandle handle, const UiNodePayload& payload)
@@ -545,13 +515,7 @@ bool UiSystem::setPayload(UiSurfaceId surfaceId, UiHandle handle, const UiNodePa
     if (record == nullptr)
         return false;
 
-    const bool changed = record->surface.document().setPayload(handle, payload);
-    if (changed)
-    {
-        record->commandCacheValid = false;
-        commandCache.clear();
-    }
-    return changed;
+    return record->surface.document().setPayload(handle, payload);
 }
 
 bool UiSystem::setTextFont(UiHandle handle, BitmapFont* font)
