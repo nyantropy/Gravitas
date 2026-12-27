@@ -1,8 +1,11 @@
 #include "ClothComponent.h"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
+#include <exception>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 
@@ -13,6 +16,7 @@
 #include "GtsModelInstance.h"
 #include "ModelInstanceComponent.h"
 #include "WorldTransformComponent.h"
+#include "threading/ThreadPool.h"
 
 namespace gts::physics
 {
@@ -100,16 +104,19 @@ namespace gts::physics
 
         // A leg can push a particle back into the hip or floor. Revisit only points that moved.
         constexpr int MaxContactPasses = 8;
+        const auto    count            = capsules.size();
+        const auto*   contacts         = capsules.data();
+        const float   thickness        = settings.thicknessMm * 0.001f;
         for (int pass = 0; pass < MaxContactPasses; ++pass)
         {
             const auto start = point;
-            for (size_t i = 0; i < capsules.size(); ++i)
+            for (size_t i = 0; i < count; ++i)
             {
-                const auto& capsule = capsules[i];
+                const auto& capsule = contacts[i];
                 if (point.y < capsule.minimum.y || point.y > capsule.maximum.y || point.x < capsule.minimum.x ||
                     point.x > capsule.maximum.x || point.z < capsule.minimum.z || point.z > capsule.maximum.z)
                     continue;
-                const auto  offset  = point - capsule.start;
+                const auto  offset = point - capsule.start;
                 const float t = std::clamp(glm::dot(offset, capsule.axis) * capsule.inverseLengthSquared, 0.0f, 1.0f);
                 const auto  delta  = offset - t * capsule.axis;
                 const float square = glm::dot(delta, delta);
@@ -134,21 +141,23 @@ namespace gts::physics
                 }
                 resolve(normal, capsule.radius - distance, travel);
             }
-            for (const auto& layer : layers)
+            for (size_t i = 0; i < layers.size(); ++i)
             {
-                const auto hit = layer.contact(point, settings.thicknessMm * 0.001f);
+                const auto hit = layers[i].contact(point, thickness);
                 if (hit.depth > 0)
                     resolve(hit.normal, hit.depth, hit.travel);
             }
             // The character origin marks the walkable surface.
-            const float depth = floor + settings.thicknessMm * 0.001f - glm::dot(up, point);
+            const float depth = floor + thickness - glm::dot(up, point);
             if (depth > 0)
                 resolve(up, depth, glm::vec3(0));
+            if (deepest == 0)
+                return;
             const auto correction = point - start;
             if (glm::dot(correction, correction) < 1e-10f)
                 break;
         }
-        if (!prior || deepest == 0)
+        if (!prior)
             return;
 
         // Adjust the next velocity without pulling the separated particle into a neighbouring collider.
@@ -187,19 +196,22 @@ namespace gts::physics
         anchorLambda.assign(points.size(), glm::vec3(0));
         for (int iteration = 0; iteration < Iterations; ++iteration)
         {
-            size_t     constraint     = 0;
-            const auto solveDistances = [&](const std::vector<ClothDistance>& distances, float compliance)
+            auto*       multipliers    = distanceLambda.data();
+            size_t      constraint     = 0;
+            const auto* vertices       = particles.data();
+            auto*       positions      = points.data();
+            const auto  solveDistances = [&](const std::vector<ClothDistance>& distances, float compliance)
             {
                 const float alpha = compliance * complianceScale;
                 for (const auto& [a, b, rest] : distances)
                 {
-                    auto&      lambda = distanceLambda[constraint++];
-                    const bool freeA  = particles[a].pin < 1;
-                    const bool freeB  = particles[b].pin < 1;
+                    auto&      lambda = multipliers[constraint++];
+                    const bool freeA  = vertices[a].pin < 1;
+                    const bool freeB  = vertices[b].pin < 1;
                     if (!freeA && !freeB)
                         continue;
-                    auto&       first  = points[a];
-                    auto&       second = points[b];
+                    auto&       first  = positions[a];
+                    auto&       second = positions[b];
                     const float dx     = first.x - second.x;
                     const float dy     = first.y - second.y;
                     const float dz     = first.z - second.z;
@@ -273,7 +285,16 @@ namespace gts::physics
             anchors.segments[i] = {capsules[i].start, capsules[i].start + capsules[i].axis};
     }
 
-    void ClothComponent::advance(GtsModelInstance& instance, const glm::mat4& placement, double seconds)
+    struct ClothComponent::Frame
+    {
+        std::span<const GtsModelCloth> surfaces;
+        glm::vec3                      up;
+        glm::vec3                      down;
+        glm::vec3                      origin;
+        double                         elapsed;
+    };
+
+    ClothComponent::Frame ClothComponent::sample(GtsModelInstance& instance, const glm::mat4& placement, double seconds)
     {
         if (instance.model() != pattern->model || !std::isfinite(seconds) || seconds < 0)
             throw std::invalid_argument("Cloth needs its original model and finite nonnegative elapsed time");
@@ -402,6 +423,12 @@ namespace gts::physics
             state.seekRevision = animation.seekRevision();
         }
 
+        return {surfaces, up, down, origin, elapsed};
+    }
+
+    void ClothComponent::solve(const Frame& frame)
+    {
+        const auto& [surfaces, up, down, origin, elapsed] = frame;
         // All layers share a tick. Finish the inner surface before sampling it for an outer garment.
         remainder += elapsed;
         while (remainder >= StepSeconds)
@@ -470,13 +497,35 @@ namespace gts::physics
                     }
                 }
             }
-            instance.setClothSurface(index, current.targets, state.displayed);
+        }
+    }
+
+    void ClothComponent::publish(GtsModelInstance& instance, const glm::mat4& placement)
+    {
+        for (const auto index : pattern->solveOrder)
+        {
+            const auto& state = states[index];
+            if (state.settings.enabled)
+                instance.setClothSurface(index, state.pose.targets, state.displayed);
         }
         previousPlacement = placement;
     }
 
+    void ClothComponent::advance(GtsModelInstance& instance, const glm::mat4& placement, double seconds)
+    {
+        solve(sample(instance, placement, seconds));
+        publish(instance, placement);
+    }
+
     void advanceCloth(ECSWorld& world, double seconds)
     {
+        struct Subject
+        {
+            ClothComponent&   cloth;
+            GtsModelInstance& instance;
+            const glm::mat4&  placement;
+        };
+        std::optional<Subject> first;
         world.forEach<ClothComponent, ModelInstanceComponent, WorldTransformComponent>(
             [&](Entity,
                 ClothComponent&                cloth,
@@ -485,7 +534,48 @@ namespace gts::physics
             {
                 if (!model.instance)
                     throw std::invalid_argument("Cloth needs a model instance");
-                cloth.advance(*model.instance, transform.matrix, seconds);
+                // Multiple placements of the same model instance publish to one surface.
+                if (first && &first->instance == model.instance.get())
+                {
+                    first->cloth.advance(first->instance, first->placement, seconds);
+                    first.reset();
+                }
+                if (!first)
+                {
+                    first.emplace(cloth, *model.instance, transform.matrix);
+                    return;
+                }
+
+                // Sample and publish in world order. Only independent garment state
+                // and immutable surface data are used by the worker.
+                // Reuse one worker per calling thread. Dispatch joins before either placement is published.
+                static thread_local ThreadPool worker(1);
+                const std::array               subjects{*first, Subject{cloth, *model.instance, transform.matrix}};
+                const std::array               frames{first->cloth.sample(first->instance, first->placement, seconds),
+                                                      cloth.sample(*model.instance, transform.matrix, seconds)};
+                std::array<std::exception_ptr, 2> errors{};
+                worker.parallelFor(2,
+                                   [&](uint32_t i)
+                                   {
+                                       try
+                                       {
+                                           subjects[i].cloth.solve(frames[i]);
+                                       }
+                                       catch (...)
+                                       {
+                                           errors[i] = std::current_exception();
+                                       }
+                                   });
+                for (size_t i = 0; i < subjects.size(); ++i)
+                {
+                    if (errors[i])
+                        std::rethrow_exception(errors[i]);
+                    const auto& subject = subjects[i];
+                    subject.cloth.publish(subject.instance, subject.placement);
+                }
+                first.reset();
             });
+        if (first)
+            first->cloth.advance(first->instance, first->placement, seconds);
     }
 } // namespace gts::physics

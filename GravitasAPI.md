@@ -2735,8 +2735,10 @@ models, garment count or name mismatches, negative layers and ambiguous
 or missing contact nodes throw `std::invalid_argument`.
 
 Gravitas runs `gts::physics::advanceCloth(world, seconds)` once after scene
-controllers resolve animation and placement, before extraction. A separate
-host can call this operation for its own world or use
+controllers resolve animation and placement, before extraction. Independent
+model instances may solve concurrently. Animation sampling and surface updates
+stay on the calling thread, and all work finishes before the call returns.
+A separate host can call this operation for its own world or use
 `ClothComponent::advance(instance, placement, seconds)` for a single instance.
 Use a matching model, invertible placement and finite nonnegative elapsed
 time. Garments on one component share a 60 Hz clock. The solver runs two

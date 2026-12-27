@@ -102,6 +102,12 @@ namespace gts::physics
         void                           advance(GtsModelInstance& instance, const glm::mat4& placement, double seconds);
 
         private:
+        friend void advanceCloth(ECSWorld& world, double seconds);
+        struct Frame;
+        Frame sample(GtsModelInstance& instance, const glm::mat4& placement, double seconds);
+        void  solve(const Frame& frame);
+        void  publish(GtsModelInstance& instance, const glm::mat4& placement);
+
         std::shared_ptr<const ClothPattern> pattern;
         std::vector<ClothGarment>           states;
         std::vector<ClothLayer>             layers;

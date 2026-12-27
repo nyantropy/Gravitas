@@ -87,16 +87,36 @@ gts::rendering::AssetBounds GtsRealizedGeometry::worldBounds(const glm::mat4&   
     glm::vec3 deltaMin(0), deltaMax(0);
     for (size_t i = 0; i < morphWeights.size(); ++i)
     {
+        if (morphWeights[i] == 0.0f)
+            continue;
         const auto a = morphWeights[i] * deltaBounds[i].min;
         const auto b = morphWeights[i] * deltaBounds[i].max;
         deltaMin += glm::min(a, b);
         deltaMax += glm::max(a, b);
     }
     gts::rendering::AssetBounds result;
-    const auto                  includeBox = [&](const glm::vec3& min, const glm::vec3& max, const glm::mat4& transform)
+    const auto&                 basisX     = placement[0];
+    const auto&                 basisY     = placement[1];
+    const auto&                 basisZ     = placement[2];
+    const auto&                 origin     = placement[3];
+    const auto                  includeBox = [&](const glm::vec3& min, const glm::vec3& max, const glm::mat4* joint)
     {
-        const auto center = (min + max) * 0.5f;
-        const auto half   = (max - min) * 0.5f;
+        // Bounds only need the spatial rows of placement * joint.
+        const auto column = [&](int i)
+        {
+            if (!joint)
+                return glm::vec3(placement[i]);
+            const auto& v = (*joint)[i];
+            return glm::vec3(basisX.x * v.x + basisY.x * v.y + basisZ.x * v.z + origin.x * v.w,
+                             basisX.y * v.x + basisY.y * v.y + basisZ.y * v.z + origin.y * v.w,
+                             basisX.z * v.x + basisY.z * v.y + basisZ.z * v.z + origin.z * v.w);
+        };
+        const auto a           = column(0);
+        const auto b           = column(1);
+        const auto c           = column(2);
+        const auto translation = column(3);
+        const auto center      = (min + max) * 0.5f;
+        const auto half        = (max - min) * 0.5f;
         // Project the box onto each world axis without constructing an absolute rotation/scale matrix.
         const auto project = [&](float x, float y, float z, float offset, float& low, float& high)
         {
@@ -105,16 +125,16 @@ gts::rendering::AssetBounds GtsRealizedGeometry::worldBounds(const glm::mat4&   
             low                = result.valid ? std::min(low, middle - radius) : middle - radius;
             high               = result.valid ? std::max(high, middle + radius) : middle + radius;
         };
-        project(transform[0].x, transform[1].x, transform[2].x, transform[3].x, result.min.x, result.max.x);
-        project(transform[0].y, transform[1].y, transform[2].y, transform[3].y, result.min.y, result.max.y);
-        project(transform[0].z, transform[1].z, transform[2].z, transform[3].z, result.min.z, result.max.z);
+        project(a.x, b.x, c.x, translation.x, result.min.x, result.max.x);
+        project(a.y, b.y, c.y, translation.y, result.min.y, result.max.y);
+        project(a.z, b.z, c.z, translation.z, result.min.z, result.max.z);
         result.valid = true;
     };
 
     if (!skinnedMesh())
     {
         if (meshBounds.valid)
-            includeBox(meshBounds.min + deltaMin, meshBounds.max + deltaMax, placement);
+            includeBox(meshBounds.min + deltaMin, meshBounds.max + deltaMax, nullptr);
         return result;
     }
 
@@ -123,12 +143,12 @@ gts::rendering::AssetBounds GtsRealizedGeometry::worldBounds(const glm::mat4&   
 
     // Displacement follows skinning, so only placement can scale or rotate it.
     if (cloth)
-        includeBox(cloth->min, cloth->max, placement);
+        includeBox(cloth->min, cloth->max, nullptr);
 
     // Normalized, nonnegative weights keep each blended vertex inside the union's enclosing box.
     for (size_t slot = 0; slot < jointBounds.size(); ++slot)
         if (jointBounds[slot].valid)
-            includeBox(jointBounds[slot].min + deltaMin, jointBounds[slot].max + deltaMax, placement * palette[slot]);
+            includeBox(jointBounds[slot].min + deltaMin, jointBounds[slot].max + deltaMax, &palette[slot]);
     return result;
 }
 
