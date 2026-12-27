@@ -56,22 +56,52 @@ void ParticleEmitterSystem::extractEmitter(const ParticleEmitterComponent&      
                                            const EmitterTransform&                transform,
                                            const CameraInfo&                      camera)
 {
+    const bool mesh = emitter.primitive == ParticlePrimitive::Mesh;
+    if (runtime.particles.empty() || (mesh && runtime.meshID == 0))
+        return;
+
+    const bool additive  = emitter.blend == ParticleBlendMode::Additive;
+    auto&      sprites   = additive ? additiveParticles : alphaParticles;
+    auto&      meshes    = additive ? additiveMeshParticles : alphaMeshParticles;
+    const bool usesAtlas = emitter.flipbook.columns > 1 || emitter.flipbook.rows > 1;
+    // The default all-white curve leaves the particle's spawn tint unchanged.
+    const bool modulatesTint = std::ranges::any_of(emitter.colorOverLifetime,
+                                                   [](const ParticleColorKey& key)
+                                                   {
+                                                       return key.color != glm::vec4(1.0f);
+                                                   });
+
+    ExtractedParticle sprite;
+    sprite.textureID                   = runtime.textureID;
+    sprite.blendMode                   = emitter.blend;
+    sprite.instance.softness           = std::max(0.0f, emitter.softness);
+    sprite.instance.spriteEdgeSoftness = glm::clamp(emitter.spriteEdgeSoftness, 0.0f, 1.0f);
+    sprite.instance.importance         = runtime.importanceScore;
+    sprite.instance.spriteShape        = emitter.spriteShape;
+
     const float effectScale = std::max(0.0f, emitter.runtime.effectScale);
     const float renderScale = std::max(0.0f, runtime.lodRenderScale);
 
     const float strength = std::isfinite(emitter.emissionStrength) ? std::max(0.0f, emitter.emissionStrength) : 1.0f;
-    const glm::vec4 emission{strength, strength, strength, 1.0f};
+    const auto  emittedChannel = [strength](float channel)
+    {
+        return glm::clamp(channel, 0.0f, 1.0f) * strength;
+    };
+
     for (size_t i = 0; i < runtime.particles.size(); ++i)
     {
         const auto& particle      = runtime.particles[i];
         const float normalizedAge = glm::clamp(particle.age / std::max(0.01f, particle.lifetime), 0.0f, 1.0f);
-        glm::vec4   color =
-            particle.tint * ParticleEmitterMath::evaluateColorCurve(emitter.colorOverLifetime, normalizedAge);
+        auto        color         = particle.tint;
+        if (modulatesTint)
+            color *= ParticleEmitterMath::evaluateColorCurve(emitter.colorOverLifetime, normalizedAge);
         color.a *= ParticleEmitterMath::evaluateFloatCurve(emitter.alphaOverLifetime, normalizedAge, 1.0f);
-        color.a *= emitter.intensity;
-        color = glm::clamp(color, glm::vec4(0.0f), glm::vec4(1.0f)) * emission;
+        color.a = glm::clamp(color.a * emitter.intensity, 0.0f, 1.0f);
         if (color.a <= 0.001f)
             continue;
+        color.r = emittedChannel(color.r);
+        color.g = emittedChannel(color.g);
+        color.b = emittedChannel(color.b);
 
         const auto& worldPosition = worldPositions[i];
         const float depth         = -glm::dot(camera.depthRow, glm::vec4(worldPosition, 1.0f));
@@ -79,11 +109,8 @@ void ParticleEmitterSystem::extractEmitter(const ParticleEmitterComponent&      
             std::max(0.001f, ParticleEmitterMath::evaluateFloatCurve(emitter.sizeOverLifetime, normalizedAge, 0.5f)) *
             particle.sizeScale * effectScale * renderScale;
 
-        if (emitter.primitive == ParticlePrimitive::Mesh)
+        if (mesh)
         {
-            if (runtime.meshID == 0)
-                continue;
-
             glm::mat4 particleModel = emitter.localSpace ? transform.worldMatrix : glm::mat4(1.0f);
             particleModel           = glm::translate(particleModel, particle.position);
             particleModel           = glm::rotate(particleModel, particle.meshRotation.x, {1.0f, 0.0f, 0.0f});
@@ -91,47 +118,29 @@ void ParticleEmitterSystem::extractEmitter(const ParticleEmitterComponent&      
             particleModel           = glm::rotate(particleModel, particle.meshRotation.z, {0.0f, 0.0f, 1.0f});
             particleModel = glm::scale(particleModel, glm::max(emitter.meshScale * particleSize, glm::vec3(0.001f)));
 
-            ParticleMeshInstance instance;
-            instance.modelMatrix = particleModel;
-            instance.color       = color;
-            instance.depth       = depth;
-            instance.importance  = runtime.importanceScore;
-
             ExtractedMeshParticle extracted;
-            extracted.instance  = instance;
-            extracted.meshID    = runtime.meshID;
-            extracted.textureID = runtime.textureID;
-            extracted.blendMode = emitter.blend;
-
-            if (emitter.blend == ParticleBlendMode::Additive)
-                additiveMeshParticles.push_back(extracted);
-            else
-                alphaMeshParticles.push_back(extracted);
+            extracted.instance.modelMatrix = particleModel;
+            extracted.instance.color       = color;
+            extracted.instance.depth       = depth;
+            extracted.instance.importance  = runtime.importanceScore;
+            extracted.meshID               = runtime.meshID;
+            extracted.textureID            = runtime.textureID;
+            extracted.blendMode            = emitter.blend;
+            meshes.push_back(extracted);
             continue;
         }
 
-        ParticleInstance instance;
-        instance.worldPosition      = worldPosition;
-        instance.size               = {particleSize * particle.aspectRatio, particleSize};
-        instance.color              = color;
-        instance.uvRect             = ParticleEmitterMath::computeFlipbookUv(emitter, particle, normalizedAge);
-        instance.rotation           = particle.rotation;
-        instance.depth              = depth;
-        instance.softness           = std::max(0.0f, emitter.softness);
-        instance.spriteEdgeSoftness = glm::clamp(emitter.spriteEdgeSoftness, 0.0f, 1.0f);
-        instance.importance         = runtime.importanceScore;
-        instance.spriteShape        = emitter.spriteShape;
+        auto& instance         = sprite.instance;
+        instance.worldPosition = worldPosition;
+        instance.size          = {particleSize * particle.aspectRatio, particleSize};
+        instance.color         = color;
+        // A single tile uses the instance's default full-texture rectangle.
+        if (usesAtlas)
+            instance.uvRect = ParticleEmitterMath::computeFlipbookUv(emitter, particle, normalizedAge);
+        instance.rotation = particle.rotation;
+        instance.depth    = depth;
         applyVelocityStretch(emitter, particle, transform, camera, instance);
-
-        ExtractedParticle extracted;
-        extracted.instance  = instance;
-        extracted.textureID = runtime.textureID;
-        extracted.blendMode = emitter.blend;
-
-        if (emitter.blend == ParticleBlendMode::Additive)
-            additiveParticles.push_back(extracted);
-        else
-            alphaParticles.push_back(extracted);
+        sprites.push_back(sprite);
     }
 }
 
