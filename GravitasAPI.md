@@ -1309,6 +1309,11 @@ time. It compares times at pose sampling precision and stops at zero or the
 clip duration even when looping. Like `seek`, it preserves playback direction,
 speed and looping. The caller decides when to resume advancing the instance.
 
+`GtsAnimationOccurrence::seekRevision()` increments on each successful
+`seek`, `stepSample` or `stop` for that hierarchy use. It stays unchanged
+during playback, looping and clip selection. Cloth uses this distinction
+to discard motion after explicit timeline jumps.
+
 Entity `TransformComponent` remains authoritative placement; an instance has no
 second world transform. Generic extraction combines it with model hierarchy,
 materials and static, rigid animated or skinned occurrence state. The application neither builds
@@ -2551,6 +2556,9 @@ skinned model manifest.
       "simulation": { "enabled": true, "damping": 6, "bend": 45 },
       "spheres": [
         { "bone": "pelvis", "center": [0, 0.02, 0], "radius": 0.09 }
+      ],
+      "capsules": [
+        { "bone": "thigh.L", "start": [0, 0, 0], "end": [0, 0.34, 0], "radius": 0.06 }
       ]
     }
   ]
@@ -2608,12 +2616,13 @@ immediately. An invalid index throws `std::out_of_range`.
 
 #### Cloth simulation
 
-The optional `simulation` and `spheres` fields belong to each manifest
-binding. They stay in the manifest at runtime. Sphere centers use the named
-bone's local coordinates in metres. Radii are positive model-space metres.
-Use unique node names in the garment's animation hierarchy. These contacts
-affect cloth particles only. The horizontal floor passes through the model
-origin, so place the origin at foot level.
+Each binding can specify `simulation`, `spheres` and `capsules` in the
+runtime manifest. Use bone-local metres for a sphere's `center` and for
+the distinct `start` and `end` of a capsule's centerline. The spherical
+caps extend beyond these endpoints. Radii are positive model-space metres.
+Each bone name must identify one node in the garment's animation hierarchy.
+These contacts affect cloth particles only. The horizontal floor passes
+through the model origin, so place the origin at foot level.
 
 | Simulation field | Default | Range and meaning |
 | --- | --- | --- |
@@ -2650,8 +2659,19 @@ host can call this operation for its own world or use
 `ClothComponent::advance(instance, placement, seconds)` for a single instance.
 Use a matching model, invertible placement and finite nonnegative elapsed
 time. The solver works in model space at 120 Hz with five XPBD iterations
-per step. Each call accepts up to eight steps of elapsed time and retains
-the fractional remainder. Zero time skips integration.
+per step. It interpolates anchors and contact endpoints between frame
+poses at each tick. Particle motion stays in world space across translations
+and turns. On a clip change, particles follow the pose change in proportion
+to their pin weight and retain their velocity. Between ticks, the displayed
+surface combines velocity and anchor motion according to pin weight.
+This prediction never feeds back into the solver.
+
+New garments start at the animated pose with zero velocity. Each update
+accepts up to eight steps of elapsed time and retains the fractional
+remainder. Zero time skips integration. Moving the origin more than 0.5 m
+in one update or passing more than 0.25 s restarts all garments at the
+current pose. A change in `seekRevision()` restarts just the garments on
+that hierarchy use.
 
 `ClothComponent::garments()` provides per-instance controls in binding order.
 Change `settings` within the ranges above, or set `reset` to restart from the
@@ -3057,9 +3077,9 @@ shows the model alone. Wire colors run from blue (free) to red (pinned).
 to advance physics. **Reset** returns the garment to the current pose.
 Gravity, damping and the three compliance controls edit the live
 [simulation settings](#cloth-simulation) for this preview. **Solver** shows
-the cost per fixed step. Changing clips, seeking or stepping resets the
-preview simulations. **Off** hides inspection and leaves active garments
-running.
+the cost per fixed step. Changing clips on the same hierarchy preserves
+cloth motion until playback resumes. Seeking or stepping resets garments
+on that hierarchy. **Off** hides inspection and leaves active garments running.
 
 With simulation disabled, **Shift X** tests displacement in metres. Free
 points receive the full shift and pinned points stay attached. Intermediate

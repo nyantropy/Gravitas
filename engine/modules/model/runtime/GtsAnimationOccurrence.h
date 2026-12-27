@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <memory>
 #include <span>
 #include <vector>
@@ -20,6 +21,7 @@ class GtsAnimationOccurrence
     GtsAnimationOccurrence& operator=(GtsAnimationOccurrence&&) noexcept;
 
     uint32_t                                    hierarchyUseIndex() const;
+    uint64_t                                    seekRevision() const;
     const GtsAnimationHierarchy&                hierarchy() const;
     const GtsAnimationPose&                     pose() const;
     const GtsAnimationPlayback&                 playback() const;
@@ -27,8 +29,9 @@ class GtsAnimationOccurrence
 
     private:
     friend class GtsModelInstance;
-    uint32_t                     useIndex   = 0;
-    const GtsAnimationHierarchy* definition = nullptr; // Borrowed from definitions retained by the parent instance.
+    uint32_t                     useIndex    = 0;
+    uint64_t                     seekVersion = 0;
+    const GtsAnimationHierarchy* definition  = nullptr; // Borrowed from definitions retained by the parent instance.
     GtsAnimationPlayback         state; // Its pose is initialized even without an active clip; no second pose copy.
     std::optional<GtsModelClipReference>   clip;
     std::optional<GtsAnimationClipBinding> clipBinding;

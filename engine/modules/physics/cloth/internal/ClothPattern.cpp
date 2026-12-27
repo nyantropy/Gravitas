@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <map>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 #include "ClothComponent.h"
@@ -29,14 +30,18 @@ namespace gts::physics
             auto& garment        = pattern->garments.emplace_back();
             garment.settings     = binding.settings;
             garment.hierarchyUse = view.hierarchyUse;
-            for (const auto& sphere : binding.spheres)
+            const auto contactNode = [&](const std::string& bone)
             {
                 const auto& nodes = view.hierarchy.nodes;
-                if (std::ranges::count(nodes, sphere.bone, &GtsAnimationNode::name) != 1)
-                    throw std::invalid_argument("Expected one cloth contact bone named " + sphere.bone);
-                const auto node = std::ranges::find(nodes, sphere.bone, &GtsAnimationNode::name);
-                garment.spheres.push_back({static_cast<uint32_t>(node - nodes.begin()), sphere.center, sphere.radius});
-            }
+                if (std::ranges::count(nodes, bone, &GtsAnimationNode::name) != 1)
+                    throw std::invalid_argument("Expected one cloth contact bone named " + bone);
+                const auto node = std::ranges::find(nodes, bone, &GtsAnimationNode::name);
+                return static_cast<uint32_t>(node - nodes.begin());
+            };
+            for (const auto& sphere : binding.spheres)
+                garment.contacts.push_back({contactNode(sphere.bone), sphere.center, sphere.center, sphere.radius});
+            for (const auto& capsule : binding.capsules)
+                garment.contacts.push_back({contactNode(capsule.bone), capsule.start, capsule.end, capsule.radius});
 
             const auto& particles = view.surface.particles;
             const auto  distance  = [&](uint32_t a, uint32_t b)

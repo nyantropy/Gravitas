@@ -9,10 +9,11 @@
 
 namespace gts::physics
 {
-    struct ClothContactSphere
+    struct ClothContact
     {
         uint32_t  node;
-        glm::vec3 center;
+        glm::vec3 start;
+        glm::vec3 end;
         float     radius;
     };
 
@@ -20,7 +21,7 @@ namespace gts::physics
     {
         assets::ClothSettings           settings;
         uint32_t                        hierarchyUse;
-        std::vector<ClothContactSphere> spheres;
+        std::vector<ClothContact>       contacts;
         std::vector<ClothDistance>      stretch;
         std::vector<ClothDistance>      bend;
     };

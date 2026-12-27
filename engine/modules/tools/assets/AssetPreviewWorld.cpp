@@ -292,14 +292,6 @@ namespace gts::tools
         clothDirty     = true;
     }
 
-    void AssetPreviewWorld::resetCloth()
-    {
-        if (world.hasComponent<physics::ClothComponent>(assetEntity))
-            for (auto& state : world.getComponent<physics::ClothComponent>(assetEntity).garments())
-                state.reset = true;
-        clothDirty = true;
-    }
-
     void AssetPreviewWorld::selectClip(uint32_t id)
     {
         const auto choice = std::ranges::find(clips, id, &AssetPreviewClip::id);
@@ -311,8 +303,8 @@ namespace gts::tools
             requirePlayback(animatedModel->stop(previousUse));
         requirePlayback(animatedModel->play(choice->use, choice->reference, {.restart = true}));
         selectedClip = static_cast<std::size_t>(choice - clips.begin());
-        resetCloth();
-        playing = false;
+        clothDirty   = true;
+        playing      = false;
     }
 
     void AssetPreviewWorld::togglePlayback(bool reverse)
@@ -344,8 +336,8 @@ namespace gts::tools
         if (clips.empty())
             return;
         requirePlayback(animatedModel->stepSample(clips[selectedClip].use, reverse));
-        resetCloth();
-        playing = false;
+        clothDirty = true;
+        playing    = false;
     }
 
     void AssetPreviewWorld::seek(double timeSeconds)
@@ -353,8 +345,8 @@ namespace gts::tools
         if (clips.empty())
             return;
         requirePlayback(animatedModel->seek(clips[selectedClip].use, timeSeconds));
-        resetCloth();
-        playing = false;
+        clothDirty = true;
+        playing    = false;
     }
 
     EditorPreviewRenderData AssetPreviewWorld::buildFrame(float                                   dt,
@@ -420,7 +412,7 @@ namespace gts::tools
         rendering.sceneViewport        = rendering.window;
 
         if (playing || clothDirty)
-            physics::advanceCloth(world, playing ? previewTime.deltaTime : 0.0);
+            physics::advanceCloth(world, playing ? std::max(dt, 0.0f) : 0.0f);
 
         if (clothSelection && (playing || clothDirty))
         {

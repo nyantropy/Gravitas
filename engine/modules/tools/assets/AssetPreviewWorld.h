@@ -128,7 +128,6 @@ namespace gts::tools
         bool                    clothDirty     = false;
         std::vector<glm::vec3>  clothPositions;
         std::vector<glm::vec3>  clothTargets;
-        void                    resetCloth();
 
         void createCamera();
 

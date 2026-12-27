@@ -352,7 +352,9 @@ GtsModelInstanceStatus GtsModelInstance::seek(uint32_t use, double timeSeconds)
         return failure("model.instance.hierarchy_use", "Invalid hierarchy use", use);
     if (!occurrences[use].clipBinding)
         return failure("model.instance.clip", "Seeking requires an active clip", use);
-    return sampleClip(occurrences[use], timeSeconds);
+    auto next = occurrences[use];
+    ++next.seekVersion;
+    return sampleClip(std::move(next), timeSeconds);
 }
 
 GtsModelInstanceStatus GtsModelInstance::stepSample(uint32_t use, bool reverse)
@@ -383,7 +385,7 @@ GtsModelInstanceStatus GtsModelInstance::stepSample(uint32_t use, bool reverse)
                 target = std::min(target, *key);
         }
     }
-    return sampleClip(occurrence, target);
+    return seek(use, target);
 }
 
 void GtsModelInstance::publishPose(GtsAnimationOccurrence&& next)
@@ -422,6 +424,7 @@ GtsModelInstanceStatus GtsModelInstance::stop(uint32_t use)
     auto pose = evaluateGtsDefaultPose(next.hierarchy());
     if (!pose.succeeded())
         return failure("model.instance.default_pose", pose.diagnostics().front().message, use);
+    ++next.seekVersion;
     next.clip.reset();
     next.clipBinding.reset();
     next.state             = {};

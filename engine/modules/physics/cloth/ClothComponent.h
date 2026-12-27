@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -37,18 +38,44 @@ namespace gts::physics
 
         private:
         friend class ClothComponent;
-        void                   step(const GarmentPattern& garment,
-                                    const GtsModelCloth&  surface,
-                                    const glm::vec3&      gravity,
-                                    const glm::vec3&      up);
-        double                 remainder = 0;
-        std::vector<glm::vec3> targets;
-        std::vector<glm::vec3> points;
-        std::vector<glm::vec3> previous;
-        std::vector<glm::vec3> velocity;
-        std::vector<glm::vec3> anchorLambda;
-        std::vector<glm::vec3> centers;
-        std::vector<float>     distanceLambda;
+        struct Segment
+        {
+            glm::vec3 start;
+            glm::vec3 end;
+        };
+        struct Pose
+        {
+            std::vector<glm::vec3> targets;
+            std::vector<Segment>   segments;
+        };
+        struct Capsule
+        {
+            glm::vec3 start;
+            glm::vec3 axis;
+            float     inverseLengthSquared;
+            float     radius;
+        };
+
+        void                    sampleContacts(const GarmentPattern& garment, float fraction);
+        void                    projectContacts(glm::vec3& point, const glm::vec3& up, float floor) const;
+        void                    step(const GarmentPattern& garment,
+                                     const GtsModelCloth&  surface,
+                                     const glm::vec3&      gravity,
+                                     const glm::vec3&      up,
+                                     float                 floor);
+        double                  remainder    = 0;
+        uint64_t                seekRevision = 0;
+        std::optional<uint32_t> clip;
+        Pose                    lastPose;
+        Pose                    pose;
+        std::vector<Capsule>    capsules;
+        std::vector<glm::vec3>  anchors;
+        std::vector<glm::vec3>  points;
+        std::vector<glm::vec3>  displayed;
+        std::vector<glm::vec3>  previous;
+        std::vector<glm::vec3>  velocity;
+        std::vector<glm::vec3>  anchorLambda;
+        std::vector<float>      distanceLambda;
     };
 
     class ClothComponent
@@ -63,6 +90,7 @@ namespace gts::physics
         private:
         std::shared_ptr<const ClothPattern> pattern;
         std::vector<ClothGarment>           states;
+        glm::mat4                           previousPlacement{1};
     };
 
     void advanceCloth(ECSWorld& world, double seconds);

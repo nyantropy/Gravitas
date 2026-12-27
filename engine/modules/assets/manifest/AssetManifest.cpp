@@ -95,7 +95,7 @@ namespace gts::assets
             {
                 for (const auto& entry : root.requireArray("cloth"))
                 {
-                    entry.requireOnlyKeys({"simulationNode", "garmentNode", "simulation", "spheres"});
+                    entry.requireOnlyKeys({"simulationNode", "garmentNode", "simulation", "spheres", "capsules"});
                     auto& binding          = parsed.cloth.emplace_back();
                     binding.simulationNode = entry.requireNonBlankString("simulationNode");
                     binding.garmentNode    = entry.requireNonBlankString("garmentNode");
@@ -111,15 +111,31 @@ namespace gts::assets
                         settings.bend       = simulation.floatOr("bend", settings.bend, {0, 1000});
                         settings.attachment = simulation.floatOr("attachment", settings.attachment, {0, 1000});
                     }
+                    const auto contactRadius = [](const GtsJsonValue& contact)
+                    {
+                        const float radius = contact.requireFloat("radius");
+                        if (radius <= 0)
+                            throw std::invalid_argument("Cloth contact radius must be positive");
+                        return radius;
+                    };
                     if (entry.find("spheres"))
                         for (const auto& sphere : entry.requireArray("spheres"))
                         {
                             sphere.requireOnlyKeys({"bone", "center", "radius"});
-                            const float radius = sphere.requireFloat("radius");
-                            if (radius <= 0)
-                                throw std::invalid_argument("Cloth contact radius must be positive");
-                            binding.spheres.push_back(
-                                {sphere.requireNonBlankString("bone"), sphere.requireVec3("center"), radius});
+                            binding.spheres.push_back({sphere.requireNonBlankString("bone"),
+                                                       sphere.requireVec3("center"),
+                                                       contactRadius(sphere)});
+                        }
+                    if (entry.find("capsules"))
+                        for (const auto& capsule : entry.requireArray("capsules"))
+                        {
+                            capsule.requireOnlyKeys({"bone", "start", "end", "radius"});
+                            const auto start = capsule.requireVec3("start");
+                            const auto end   = capsule.requireVec3("end");
+                            if (start == end)
+                                throw std::invalid_argument("Cloth capsule endpoints must differ");
+                            binding.capsules.push_back(
+                                {capsule.requireNonBlankString("bone"), start, end, contactRadius(capsule)});
                         }
                 }
             }

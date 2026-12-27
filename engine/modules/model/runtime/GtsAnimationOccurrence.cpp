@@ -6,6 +6,11 @@ uint32_t GtsAnimationOccurrence::hierarchyUseIndex() const
     return useIndex;
 }
 
+uint64_t GtsAnimationOccurrence::seekRevision() const
+{
+    return seekVersion;
+}
+
 const GtsAnimationHierarchy& GtsAnimationOccurrence::hierarchy() const
 {
     return *definition;

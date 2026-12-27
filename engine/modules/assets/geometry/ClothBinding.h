@@ -28,12 +28,23 @@ namespace gts::assets
         bool operator==(const ClothSphere&) const = default;
     };
 
+    struct ClothCapsule
+    {
+        std::string bone;
+        glm::vec3   start;
+        glm::vec3   end;
+        float       radius;
+
+        bool operator==(const ClothCapsule&) const = default;
+    };
+
     struct ClothBinding
     {
         std::string simulationNode;
         std::string garmentNode;
         ClothSettings            settings;
         std::vector<ClothSphere> spheres;
+        std::vector<ClothCapsule> capsules;
 
         bool operator==(const ClothBinding&) const = default;
     };
