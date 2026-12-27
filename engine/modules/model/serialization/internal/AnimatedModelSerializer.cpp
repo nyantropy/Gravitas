@@ -22,6 +22,7 @@ namespace gts::rendering
         constexpr uint16_t AnimatedModelVersion = 2;
         constexpr uint32_t ImageSamplers        = 1u;
         constexpr uint32_t MorphTargets         = 2u;
+        constexpr uint32_t ClothBindings        = 4u;
         constexpr uint32_t AnimatedModelLayout  = ImageSamplers | MorphTargets;
 
         void validateBundle(const GtsModelImportBundle& bundle)
@@ -40,7 +41,7 @@ namespace gts::rendering
             explicit ModelArchive(detail::ByteReader& input) : reader(&input) {}
             explicit ModelArchive(detail::ByteWriter& output) : writer(&output) {}
 
-            void transfer(GtsModelImportBundle& bundle)
+            void transfer(GtsModelImportBundle& bundle, uint32_t layout)
             {
                 auto& model = *bundle.model;
                 array(model.nodes,
@@ -56,6 +57,8 @@ namespace gts::rendering
                           array(mesh.primitives,
                                 [&](auto& primitive)
                                 {
+                                    if (primitive.cloth)
+                                        throw std::runtime_error("Unbound cloth attributes in mesh " + mesh.name);
                                     field(primitive.topology);
                                     array(primitive.attributes,
                                           [&](auto& attribute)
@@ -70,6 +73,24 @@ namespace gts::rendering
                                           });
                                 });
                       });
+                if (layout & ClothBindings)
+                    array(model.cloth,
+                          [&](auto& cloth)
+                          {
+                              fields(cloth.garmentNode, cloth.skinBinding);
+                              array(cloth.particles,
+                                    [&](auto& particle)
+                                    {
+                                        fields(particle.position, particle.joints, particle.weights, particle.pin);
+                                    });
+                              field(cloth.triangles);
+                              array(cloth.bindings,
+                                    [&](auto& binding)
+                                    {
+                                        fields(
+                                            binding.triangle, binding.barycentric, binding.offset, binding.influence);
+                                    });
+                          });
                 array(model.materials,
                       [&](auto& material)
                       {
@@ -342,9 +363,10 @@ namespace gts::rendering
         validateBundle(bundle);
         std::vector<uint8_t> bytes;
         detail::ByteWriter   writer(bytes);
-        detail::writeHeader(writer, AnimatedModelVersion, CookedAssetType::Model, id, AnimatedModelLayout);
+        const uint32_t       layout = AnimatedModelLayout | (bundle.model->cloth.empty() ? 0u : ClothBindings);
+        detail::writeHeader(writer, AnimatedModelVersion, CookedAssetType::Model, id, layout);
         const auto start = writer.position();
-        ModelArchive(writer).transfer(bundle);
+        ModelArchive(writer).transfer(bundle, layout);
         const auto end = writer.position();
         detail::writeDependencies(writer, {});
         detail::finalizeHeader(writer, end - start, end, writer.position() - end);
@@ -362,12 +384,12 @@ namespace gts::rendering
         if (!detail::readHeader(bytes, CookedAssetType::Model, AnimatedModelVersion, header, &error) ||
             !detail::readDependencies(bytes, header, dependencies, &error))
             throw std::runtime_error(error);
-        if (header.flags != AnimatedModelLayout)
+        if ((header.flags & ~ClothBindings) != AnimatedModelLayout)
             throw std::runtime_error("Unsupported animated model layout. Recook the source asset.");
         detail::ByteReader   reader(bytes, header.payloadOffset, header.payloadSize);
         GtsModelImportBundle bundle;
         bundle.model.emplace();
-        ModelArchive(reader).transfer(bundle);
+        ModelArchive(reader).transfer(bundle, header.flags);
         if (!reader.consumed() || !dependencies.empty())
             throw std::runtime_error("Unexpected animated model payload or dependencies");
         validateBundle(bundle);

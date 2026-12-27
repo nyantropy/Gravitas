@@ -48,13 +48,10 @@ namespace
                                GtsModelValidationResult& result)
     {
         std::map<uint32_t, InfluenceSet> sets;
-        size_t                           vertexCount = 0;
+        const size_t                     vertexCount = primitive.positions().size();
         bool                             readable    = true;
         for (const auto& attribute : primitive.attributes)
         {
-            if (attribute.semantic == GtsVertexSemantic::Position && attribute.setIndex == 0)
-                if (const auto* values = std::get_if<std::vector<glm::vec3>>(&attribute.values))
-                    vertexCount = values->size();
             if (attribute.semantic != GtsVertexSemantic::Joints && attribute.semantic != GtsVertexSemantic::Weights)
                 continue;
             auto& set   = sets[attribute.setIndex];
@@ -254,22 +251,30 @@ namespace
     void
     validatePrimitive(const GtsModelPrimitive& primitive, const std::string& location, GtsModelValidationResult& result)
     {
-        size_t vertexCount = 0;
-        for (const GtsVertexAttribute& attribute : primitive.attributes)
-        {
-            if (attribute.semantic == GtsVertexSemantic::Position && attribute.setIndex == 0)
-            {
-                if (const auto* positions = std::get_if<std::vector<glm::vec3>>(&attribute.values))
-                {
-                    vertexCount = positions->size();
-                }
-                break;
-            }
-        }
+        const size_t vertexCount = primitive.positions().size();
         if (vertexCount == 0)
         {
             addError(
                 result, "MODEL_POSITION_REQUIRED", "A primitive requires nonempty Position[0] vec3 data.", location);
+        }
+
+        if (primitive.cloth)
+        {
+            const auto& cloth       = *primitive.cloth;
+            const auto  validWeight = [](float weight)
+            {
+                return weight >= 0 && weight <= 1;
+            };
+            const bool simulation = cloth.pointIds.size() == vertexCount && cloth.pins.size() == vertexCount &&
+                                    cloth.influences.empty() && primitive.morphTargets.empty();
+            const bool garment = cloth.influences.size() == vertexCount && cloth.pointIds.empty() && cloth.pins.empty();
+            if ((!simulation && !garment) || !std::ranges::all_of(cloth.pins, validWeight) ||
+                !std::ranges::all_of(cloth.influences, validWeight))
+                addError(result,
+                         "MODEL_CLOTH_ATTRIBUTES",
+                         "Expected point IDs and pins on a morph-free simulation mesh or garment influences, with "
+                         "weights in [0,1].",
+                         location);
         }
 
         std::set<std::pair<GtsVertexSemantic, uint32_t>> keys;
@@ -713,6 +718,100 @@ GtsModelValidationResult validateGtsModelAsset(const GtsModelAsset& asset)
                      "MODEL_NODE_UNREACHABLE",
                      "Node is unreachable from roots (missing root or hierarchy cycle).",
                      "nodes[" + std::to_string(nodeIndex) + "]");
+        }
+    }
+    if (!result.isValid())
+        return result;
+
+    std::set<uint32_t> garments;
+    for (const auto& cloth : asset.cloth)
+    {
+        const auto location = "cloth on node " + std::to_string(cloth.garmentNode);
+        if (cloth.garmentNode >= asset.nodes.size() || !garments.insert(cloth.garmentNode).second)
+        {
+            addError(result, "MODEL_CLOTH_NODE", "Invalid or duplicate garment.", location);
+            continue;
+        }
+        const auto& node = asset.nodes[cloth.garmentNode];
+        if (!node.meshIndex || node.skinBindingIndex != cloth.skinBinding || cloth.particles.empty() ||
+            cloth.triangles.empty())
+        {
+            addError(result, "MODEL_CLOTH_MESH", "Expected a skinned garment and simulation surface.", location);
+            continue;
+        }
+        const auto joints = asset.skinBindings[cloth.skinBinding].binding.joints.size();
+        for (const auto& particle : cloth.particles)
+        {
+            const auto& weights = particle.weights;
+            if (!hasFiniteComponents(particle.position) || !hasFiniteComponents(weights) ||
+                glm::any(glm::lessThan(weights, glm::vec4(0))) ||
+                std::abs(glm::dot(weights, glm::vec4(1)) - 1) > GtsModelSkinWeightSumTolerance ||
+                glm::any(glm::greaterThanEqual(particle.joints, glm::uvec4(joints))) ||
+                !(particle.pin >= 0 && particle.pin <= 1))
+            {
+                addError(result, "MODEL_CLOTH_PARTICLE", "Invalid particle skin, position or pin.", location);
+                break;
+            }
+        }
+
+        // A consistently wound surface uses each directed edge at most once.
+        std::set<std::pair<uint32_t, uint32_t>> edges;
+        std::vector<std::vector<uint32_t>>      neighbours(cloth.particles.size());
+        for (const auto& triangle : cloth.triangles)
+        {
+            if (glm::any(glm::greaterThanEqual(triangle, glm::uvec3(cloth.particles.size()))))
+            {
+                addError(result, "MODEL_CLOTH_INDEX", "Invalid particle index.", location);
+                break;
+            }
+            const auto& a = cloth.particles[triangle.x].position;
+            const auto  normal =
+                glm::cross(cloth.particles[triangle.y].position - a, cloth.particles[triangle.z].position - a);
+            if (!hasFiniteComponents(normal) || glm::dot(normal, normal) == 0)
+            {
+                addError(result, "MODEL_CLOTH_FACE", "Degenerate simulation triangle.", location);
+                break;
+            }
+            for (int j = 0; j < 3; ++j)
+            {
+                const auto from = triangle[j];
+                const auto to   = triangle[(j + 1) % 3];
+                if (!edges.emplace(from, to).second)
+                    addError(result, "MODEL_CLOTH_EDGE", "Duplicate directed edge on simulation surface.", location);
+                neighbours[from].push_back(to);
+            }
+        }
+        std::vector<bool>     connected(cloth.particles.size());
+        std::vector<uint32_t> visit{0};
+        while (!visit.empty())
+        {
+            const auto point = visit.back();
+            visit.pop_back();
+            if (connected[point])
+                continue;
+            connected[point] = true;
+            for (const auto next : neighbours[point])
+                visit.push_back(next);
+        }
+        if (std::ranges::find(connected, false) != connected.end())
+            addError(result, "MODEL_CLOTH_DISCONNECTED", "Disconnected simulation surface.", location);
+
+        size_t vertexCount = 0;
+        for (const auto& primitive : asset.meshes[*node.meshIndex].primitives)
+            vertexCount += primitive.positions().size();
+        if (cloth.bindings.size() != vertexCount)
+            addError(result, "MODEL_CLOTH_COUNT", "Expected one surface binding per garment vertex.", location);
+        for (const auto& binding : cloth.bindings)
+        {
+            const auto& weights = binding.barycentric;
+            if (binding.triangle >= cloth.triangles.size() || !hasFiniteComponents(binding.offset) ||
+                !hasFiniteComponents(weights) || glm::any(glm::lessThan(weights, glm::vec3(0))) ||
+                std::abs(glm::dot(weights, glm::vec3(1)) - 1) > 1e-5f ||
+                !(binding.influence >= 0 && binding.influence <= 1))
+            {
+                addError(result, "MODEL_CLOTH_BINDING", "Invalid garment surface binding.", location);
+                break;
+            }
         }
     }
     return result;

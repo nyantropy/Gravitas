@@ -1428,6 +1428,9 @@ pose index to its model node. Each `GtsAnimationTrack::nodeIndex` selects a pose
 node. Transform channels require TRS defaults. Morph weights can also animate
 on nodes with fixed matrices, which retain their exact form.
 
+`GtsModelPrimitive::positions()` borrows the `Position[0]` vec3 stream and
+returns an empty span if it is absent or has the wrong type.
+
 `GtsModelPrimitive::morphTargets` stores ordered `GtsMorphTarget` records.
 Each supplies `positionDeltas`, `normalDeltas` or both. Present streams contain
 one finite vector per base vertex. Omitted streams contribute zero. Normal
@@ -2527,6 +2530,54 @@ binding or the model-wide override in place. Applying the original
 prepared asset restores its manifest settings. The transform, model
 playback and owned children survive the change.
 
+#### Cloth surfaces
+
+A version 2 manifest can bind a low-resolution simulation mesh to a visible
+garment. Both GLB nodes must be named uniquely, each must own a separate
+mesh, and both must use the same skin. For example, add this field to a
+skinned model manifest.
+
+```json
+{
+  "cloth": [
+    { "simulationNode": "Coat surface", "garmentNode": "Coat" }
+  ]
+}
+```
+
+Author the following point attributes and enable **Attributes** in Blender's
+native glTF export. Export the simulation mesh in its bind shape with skeletal
+weights. Exclude its baked shape keys. Keep the garment's regular morphs.
+All three custom attributes use unnormalized glTF `SCALAR` floats.
+
+| Mesh | Attribute | Values |
+| --- | --- | --- |
+| Simulation | `_CLOTH_ID` | Stable integer point ID from 0 through 16777215 |
+| Simulation | `_CLOTH_PIN` | Skeletal attachment from 0 (free) to 1 (pinned) |
+| Visible | `_CLOTH_INFLUENCE` | Cloth deformation influence from 0 to 1 |
+
+Every primitive on a bound mesh needs its corresponding streams. Split copies
+of a point must agree on bind position, prepared joint weights and pin.
+Use distinct IDs for coincident points that move independently. Each simulation
+surface must be connected and consistently wound, without degenerate faces.
+
+`assetc cook-assets` passes `AssetManifest::cloth` to `GtsModelCookerOptions::cloth`.
+Both use ordered `gts::assets::ClothBinding` values from `ClothBinding.h`.
+The importer stores `GtsClothAttributes` in `GtsModelPrimitive::cloth`. The cook
+consumes these streams, removes simulation geometry from visual submission and
+writes `GtsModelAsset::cloth` into an optional section of animated v2. Each
+`GtsModelCloth` stores particles and indexed triangles plus a nearest triangle,
+barycentric weights, bind-space offset and influence per visible vertex in
+combined primitive order. Unbound streams fail cooking. Runtime source fallback
+rejects cloth streams because the manifest is required for preparation.
+
+`GtsModelInstance::clothGarments()` borrows the immutable definitions in
+manifest order for the resource lifetime. `sampleClothTargets(garment, positions)`
+writes the current skeletal targets in model space using the instance palette.
+Supply a zero-based garment index and a `std::span<glm::vec3>` with one element
+per particle. Either mismatch throws `std::invalid_argument`. Sampling leaves
+playback unchanged. These targets describe the animated pose before simulation.
+
 #### Authored colliders
 
 Version 2 asset manifests and version 3 scene or prefab nodes use the same
@@ -2914,6 +2965,11 @@ previous scene's selection and camera guides. With debug drawing enabled,
 **Show cameras** toggles markers and frustums for other cameras. Guides
 start off, hide near the viewer and reset when the tools close. Setting
 `debugDraw` to `false` hides the control. Gizmos remain independently configurable.
+
+In **Assets → Cloth → Mesh**, select a [simulation surface](#cloth-surfaces)
+to inspect its skeletal targets during playback or seeking. The wireframe
+shows pin weights from blue (free) to red (pinned). Turn **Isolate** off to
+overlay the model, or select **Off** to return to the ordinary view.
 
 With debug drawing enabled, **Colliders** toggles the same guides in
 **Assets** and **World**. Assets shows the manifest's [default shapes](#authored-colliders)

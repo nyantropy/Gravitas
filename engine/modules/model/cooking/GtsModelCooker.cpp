@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "AnimatedModelSerializer.h"
+#include "ClothPreparation.h"
 #include "ModelAssetSerializer.h"
 #include "AssetSerializers.h"
 #include "RuntimeAssetPolicy.h"
@@ -44,6 +45,12 @@ namespace gts::rendering
                               sourcePath);
 
         // Storage capability policy is separate from canonical-domain validity.
+        if (!options.cloth.empty() || !model.cloth.empty())
+            addCookDiagnostic(result,
+                              AssetDiagnosticSeverity::Error,
+                              "ASSET_CLOTH_STATIC",
+                              "Cloth requires a skinned model",
+                              sourcePath);
         if (!model.skinBindings.empty() || !model.hierarchyUses.empty())
             addCookDiagnostic(result,
                               AssetDiagnosticSeverity::Error,
@@ -54,6 +61,12 @@ namespace gts::rendering
         for (const auto& mesh : model.meshes)
             for (const auto& primitive : mesh.primitives)
             {
+                if (primitive.cloth)
+                    addCookDiagnostic(result,
+                                      AssetDiagnosticSeverity::Error,
+                                      "ASSET_CLOTH_STATIC",
+                                      "Cloth attributes require a skinned model",
+                                      sourcePath);
                 if (!primitive.morphTargets.empty())
                     addCookDiagnostic(result,
                                       AssetDiagnosticSeverity::Error,
@@ -586,7 +599,9 @@ namespace gts::rendering
         const auto reference = referenceForCookedOutput(path);
         try
         {
-            const auto bytes = serializeAnimatedModel(bundle, reference.id);
+            auto prepared = bundle;
+            prepareCloth(*prepared.model, options.cloth);
+            const auto bytes = serializeAnimatedModel(std::move(prepared), reference.id);
             result.outputs.push_back({CookedAssetOutputType::Model, path, reference});
             if (!options.validateOnly)
                 publishCookedFiles(result, sourcePath, {bytes});

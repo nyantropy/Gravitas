@@ -365,6 +365,30 @@ GtsModelImportResult GtsGltfModelImporter::importAsset(const GtsModelImportReque
                 for (const auto& [name, index] : attributes->asObject())
                 {
                     const auto        aloc = ploc + ".attributes." + name;
+                    if (name == "_CLOTH_ID" || name == "_CLOTH_PIN" || name == "_CLOTH_INFLUENCE")
+                    {
+                        const auto& accessor = vertexAccessor(index, aloc);
+                        if (accessor.type != "SCALAR" || accessor.componentType != 5126 || accessor.normalized)
+                            throwDecodeError("GLTF_ATTRIBUTE_TYPE", "Expected a SCALAR FLOAT cloth stream", aloc);
+                        if (!primitive.cloth)
+                            primitive.cloth.emplace();
+                        auto& cloth = *primitive.cloth;
+                        for (size_t i = 0; i < count; ++i)
+                        {
+                            const float value = data.readFloatComponent(accessor, i, 0);
+                            if (name == "_CLOTH_ID")
+                            {
+                                if (!(value >= 0 && value < 16777216 && value == std::floor(value)))
+                                    throwDecodeError("GLTF_CLOTH_ID", "Expected a nonnegative 24-bit point ID", aloc);
+                                cloth.pointIds.push_back(static_cast<uint32_t>(value));
+                            }
+                            else if (name == "_CLOTH_PIN")
+                                cloth.pins.push_back(value);
+                            else
+                                cloth.influences.push_back(value);
+                        }
+                        continue;
+                    }
                     GtsVertexSemantic kind;
                     uint32_t          set = 0;
                     if (name == "POSITION")

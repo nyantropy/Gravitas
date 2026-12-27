@@ -197,6 +197,7 @@ namespace gts::tools
                 previewCoordinator.resetAssetPreview();
                 break;
 
+            case ToolCommandType::ShowAssetCloth:
             case ToolCommandType::SelectAssetClip:
             case ToolCommandType::ToggleAssetPlayback:
             case ToolCommandType::StepAssetPreview:

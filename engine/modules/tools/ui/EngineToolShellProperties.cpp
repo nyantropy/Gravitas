@@ -61,6 +61,43 @@ namespace gts::tools
                 view.propertySections.push_back(std::move(animation));
             }
 
+            if (!asset->manifest.cloth.empty())
+            {
+                ToolPropertySection cloth;
+                cloth.title       = "Cloth";
+                cloth.collapseKey = "asset.cloth";
+                cloth.labelWidth  = assetLabelWidth;
+
+                ToolPropertyDescriptor selector;
+                selector.id                = "asset.cloth.mesh";
+                selector.displayName       = "Mesh";
+                selector.kind              = ToolPropertyKind::Enum;
+                selector.uintValue         = playback.clothSelection;
+                selector.command.type      = ToolCommandType::ShowAssetCloth;
+                selector.command.value     = asset->manifestPath;
+                selector.command.boolValue = playback.isolateCloth;
+                selector.enumValues.push_back({0, "Off"});
+                for (const auto& binding : asset->manifest.cloth)
+                    selector.enumValues.push_back(
+                        {static_cast<uint32_t>(selector.enumValues.size()), binding.simulationNode});
+                cloth.properties.push_back(std::move(selector));
+
+                if (playback.clothSelection)
+                {
+                    auto isolate              = boolProperty("asset.cloth.isolate", "Isolate", playback.isolateCloth);
+                    isolate.command.type      = ToolCommandType::ShowAssetCloth;
+                    isolate.command.value     = asset->manifestPath;
+                    isolate.command.uintValue = playback.clothSelection;
+                    cloth.properties.push_back(std::move(isolate));
+                    cloth.properties.push_back(readOnlyProperty("asset.cloth.count",
+                                                                "Size",
+                                                                std::to_string(playback.particles) + " points, " +
+                                                                    std::to_string(playback.triangles) + " triangles"));
+                    cloth.properties.push_back(readOnlyProperty("asset.cloth.scale", "Pins", "Blue (0) to red (1)"));
+                }
+                view.propertySections.push_back(std::move(cloth));
+            }
+
             ToolPropertySection manifest;
             manifest.collapseKey = "asset.manifest";
             manifest.labelWidth  = assetLabelWidth;

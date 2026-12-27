@@ -91,6 +91,15 @@ namespace gts::assets
                 }
             }
 
+            if (root.find("cloth"))
+            {
+                for (const auto& entry : root.requireArray("cloth"))
+                {
+                    entry.requireOnlyKeys({"simulationNode", "garmentNode"});
+                    parsed.cloth.push_back(
+                        {entry.requireNonBlankString("simulationNode"), entry.requireNonBlankString("garmentNode")});
+                }
+            }
             if (root.find("collisionNode"))
                 parsed.collisionNode = root.requireNonBlankString("collisionNode");
             if (root.find("colliders"))

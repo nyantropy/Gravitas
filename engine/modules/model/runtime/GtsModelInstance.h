@@ -9,6 +9,7 @@
 
 #include "GlmConfig.h"
 #include "GtsModelHandle.h"
+#include "GtsModelCloth.h"
 #include "GtsModelDiagnostic.h"
 #include "GtsAnimationOccurrence.h"
 #include "GtsModelMaterialSlot.h"
@@ -51,6 +52,8 @@ class GtsModelInstance
     std::span<const GtsAnimationOccurrence> animationOccurrences() const;
     GtsAnimationOccurrenceReference         animationOccurrence(uint32_t use) const;
     std::vector<GtsModelMaterialBinding>    materialBindings() const;
+    std::span<const GtsModelCloth>          clothGarments() const;
+    void                                    sampleClothTargets(uint32_t garment, std::span<glm::vec3> positions) const;
     std::optional<GtsModelMaterialSlot>    materialSlot(uint32_t occurrenceIndex, uint32_t primitiveIndex) const;
     [[nodiscard]] GtsModelInstanceStatus   setMaterialOverride(MaterialInstanceHandle   material,
                                                                std::weak_ptr<const int> runtimeScope);

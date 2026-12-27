@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "ClothBinding.h"
 #include "ColliderShape.h"
 #include "GlmConfig.h"
 
@@ -48,6 +49,7 @@ namespace gts::assets
         AssetPreviewSettings                preview;
         std::vector<physics::ColliderShape> colliders;
         std::string                         collisionNode;
+        std::vector<ClothBinding>           cloth;
 
         std::string runtimeModelPath() const;
         void        bindColliderMeshes(ECSWorld& world, std::span<physics::ColliderShape> shapes) const;

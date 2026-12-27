@@ -173,6 +173,11 @@ GtsModelRequestResult GtsModelRegistry::requestModel(const GtsModelRequest& requ
     if (!imported.bundle()->model)
         return failure("model.request.no_model", "A model resource requires a primary model definition");
 
+    for (const auto& mesh : imported.bundle()->model->meshes)
+        for (const auto& primitive : mesh.primitives)
+            if (primitive.cloth)
+                return failure("model.cloth.cook_required", "Cloth requires cooking with the asset manifest");
+
     GtsModelHandle resource(new GtsModelResource(identity, *imported.bundle()));
     if (!resource->capabilities().satisfies(request.requiredCapabilities))
     {

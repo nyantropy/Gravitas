@@ -3,6 +3,9 @@
 
 #include "RenderingControllerContext.h"
 #include <algorithm>
+#include <array>
+#include <set>
+#include <utility>
 #include <cmath>
 #include <cstdint>
 #include <memory>
@@ -157,6 +160,10 @@ namespace gts::tools
         selectedClip  = 0;
         animatedModel = nullptr;
         clips.clear();
+        clothSelection = 0;
+        isolateCloth   = true;
+        clothTargets.clear();
+        clothEdges.clear();
         if (entityAlive(assetEntity))
             world.destroyEntity(assetEntity);
         assetEntity = INVALID_ENTITY;
@@ -171,7 +178,7 @@ namespace gts::tools
         // Only visual inputs recreate the preview. Collider drafts and saves leave playback and orbit intact.
         return manifestPath == currentManifestPath && manifest.id == currentManifest.id &&
                manifest.sourceModelPath == currentManifest.sourceModelPath &&
-               manifest.collisionNode == currentManifest.collisionNode &&
+               manifest.collisionNode == currentManifest.collisionNode && manifest.cloth == currentManifest.cloth &&
                manifest.baseColorTexturePath == currentManifest.baseColorTexturePath &&
                manifest.materialMode == currentManifest.materialMode && manifest.scale == currentManifest.scale &&
                manifest.bounds == currentManifest.bounds && manifest.preview == currentManifest.preview &&
@@ -199,6 +206,9 @@ namespace gts::tools
             return;
 
         const auto& instance = world.getComponent<ModelInstanceComponent>(assetEntity).instance;
+        if (instance->clothGarments().size() != manifest.cloth.size())
+            throw std::runtime_error("Cloth declarations changed. Recook the model.");
+        animatedModel        = instance.get();
         const auto available = listGtsModelClips(instance->model());
         for (const auto& clip : available)
         {
@@ -216,17 +226,49 @@ namespace gts::tools
         }
         if (clips.empty())
             return;
-        animatedModel = instance.get();
         selectClip(clips.front().id);
     }
 
     AssetPreviewPlayback AssetPreviewWorld::playback() const
     {
-        if (clips.empty())
-            return {};
-        const auto& clip  = clips[selectedClip];
-        const auto& state = animatedModel->animationOccurrences()[clip.use].playback();
-        return {clips, clip.id, state.timeSeconds, clip.reference.durationSeconds(), playing, state.reverse};
+        AssetPreviewPlayback result;
+        if (!clips.empty())
+        {
+            const auto& clip  = clips[selectedClip];
+            const auto& state = animatedModel->animationOccurrences()[clip.use].playback();
+            result = {clips, clip.id, state.timeSeconds, clip.reference.durationSeconds(), playing, state.reverse};
+        }
+        result.isolateCloth = isolateCloth;
+        if (clothSelection)
+        {
+            const auto& cloth     = animatedModel->clothGarments()[clothSelection - 1];
+            result.clothSelection = clothSelection;
+            result.particles      = cloth.particles.size();
+            result.triangles      = cloth.triangles.size();
+        }
+        return result;
+    }
+
+    void AssetPreviewWorld::showCloth(uint32_t selection, bool isolate)
+    {
+        if (!animatedModel || selection > animatedModel->clothGarments().size())
+            return;
+        isolateCloth = isolate;
+        if (clothSelection == selection)
+            return;
+
+        clothSelection = selection;
+        clothEdges.clear();
+        if (!selection)
+            return;
+        const auto& cloth = animatedModel->clothGarments()[selection - 1];
+        clothTargets.resize(cloth.particles.size());
+        std::set<std::pair<uint32_t, uint32_t>> edges;
+        for (const auto& triangle : cloth.triangles)
+            for (int j = 0; j < 3; ++j)
+                edges.insert(std::minmax(triangle[j], triangle[(j + 1) % 3]));
+        for (const auto& [a, b] : edges)
+            clothEdges.emplace_back(a, b);
     }
 
     void AssetPreviewWorld::selectClip(uint32_t id)
@@ -345,6 +387,34 @@ namespace gts::tools
         rendering.window               = viewport;
         rendering.sceneViewport        = rendering.window;
 
+        if (clothSelection)
+        {
+            using debugdraw::DebugDrawColor;
+            constexpr std::array colors{DebugDrawColor::Blue,
+                                        DebugDrawColor::Cyan,
+                                        DebugDrawColor::Green,
+                                        DebugDrawColor::Yellow,
+                                        DebugDrawColor::Orange,
+                                        DebugDrawColor::Red};
+            const auto&          cloth = animatedModel->clothGarments()[clothSelection - 1];
+            animatedModel->sampleClothTargets(clothSelection - 1, clothTargets);
+            const auto placement = world.getComponent<TransformComponent>(assetEntity).getModelMatrix();
+            for (auto& target : clothTargets)
+                target = glm::vec3(placement * glm::vec4(target, 1));
+            auto& queue = debugdraw::ensureQueue(world);
+            for (const auto& edge : clothEdges)
+            {
+                const auto midpoint = (clothTargets[edge.x] + clothTargets[edge.y]) * 0.5f;
+                for (int i = 0; i < 2; ++i)
+                {
+                    const auto point = edge[i];
+                    const auto color =
+                        static_cast<size_t>(std::round(cloth.particles[point].pin * (colors.size() - 1)));
+                    debugdraw::line(queue, clothTargets[point], midpoint, colors[color], bounds.radius * 0.003f);
+                }
+            }
+        }
+
         if (!colliders.empty())
         {
             const auto placement = world.getComponent<TransformComponent>(assetEntity).getModelMatrix();
@@ -372,7 +442,8 @@ namespace gts::tools
         data.materialFrameData = snapshot.materialFrameData;
         data.objectUploads     = snapshot.objectUploads;
         data.cameraUploads     = snapshot.cameraUploads;
-        data.modelFrame        = renderPipeline.extractModels(world, inputs.resources);
+        if (!clothSelection || !isolateCloth)
+            data.modelFrame = renderPipeline.extractModels(world, inputs.resources);
         return data;
     }
 

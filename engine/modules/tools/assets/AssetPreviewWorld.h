@@ -1,5 +1,6 @@
 #pragma once
 #include "ToolExecutionInputs.h"
+#include "GlmConfig.h"
 #include "AssetManifest.h"
 #include "ColliderGuides.h"
 #include "ColliderShape.h"
@@ -35,6 +36,10 @@ namespace gts::tools
         float                             durationSeconds = 0;
         bool                              playing         = false;
         bool                              reverse         = false;
+        uint32_t                          clothSelection  = 0;
+        bool                              isolateCloth    = true;
+        size_t                            particles       = 0;
+        size_t                            triangles       = 0;
     };
 
     class AssetPreviewWorld
@@ -58,6 +63,7 @@ namespace gts::tools
 
         AssetPreviewPlayback playback() const;
         void                 selectClip(uint32_t id);
+        void                 showCloth(uint32_t selection, bool isolate);
         void                 togglePlayback(bool reverse);
         void                 stepSample(bool reverse);
         void                 seek(double timeSeconds);
@@ -91,6 +97,10 @@ namespace gts::tools
         // IDs stay unique across replacements and retries in the same tool session.
         uint32_t nextClipId = 1;
         bool     playing    = false;
+        uint32_t                clothSelection = 0;
+        bool                    isolateCloth   = true;
+        std::vector<glm::vec3>  clothTargets;
+        std::vector<glm::uvec2> clothEdges;
 
         void createCamera();
 

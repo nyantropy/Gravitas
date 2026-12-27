@@ -3,11 +3,13 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
 #include "GlmConfig.h"
 #include "GtsModelImage.h"
+#include "GtsModelCloth.h"
 #include "GtsModelMaterial.h"
 #include "GtsModelSkin.h"
 #include "GtsVertexAttribute.h"
@@ -42,6 +44,9 @@ struct GtsModelPrimitive
     // index for the material this primitive uses
     std::optional<uint32_t> materialIndex;
     std::vector<GtsMorphTarget> morphTargets;
+    std::optional<GtsClothAttributes> cloth;
+
+    std::span<const glm::vec3> positions() const;
 };
 
 struct GtsModelMesh
@@ -83,4 +88,5 @@ struct GtsModelAsset
     std::vector<GtsModelImage>       images;
     std::vector<GtsModelHierarchyUse> hierarchyUses;
     std::vector<GtsModelSkinBinding> skinBindings;
+    std::vector<GtsModelCloth>        cloth;
 };
