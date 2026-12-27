@@ -5,6 +5,8 @@
 #include <stdexcept>
 #include "GtsAnimationPoseEvaluation.h"
 #include "GtsAnimationPoseValidation.h"
+#include "GtsHierarchyCompatibility.h"
+#include "internal/PoseValidation.h"
 #include "GtsAnimationClipAsset.h"
 #include "GtsAnimationClipValidation.h"
 
@@ -89,9 +91,20 @@ void GtsAnimationClipBinding::advance(GtsAnimationPlayback&   playback,
                                       float                   weight) const
 {
     const auto time = playbackTime(playback, clip, deltaSeconds);
-    if (!std::isfinite(weight) || weight < 0 || weight > 1 ||
-        (weight < 1 && (!source || !validateGtsAnimationPose(*source, hierarchy).isValid())))
+    if (!std::isfinite(weight) || weight < 0 || weight > 1)
         throw std::invalid_argument("Invalid animation blend weight or source pose");
+    if (weight < 1)
+    {
+        // Binding already verified this immutable contract against the hierarchy.
+        const auto& expected = clip.get().targetHierarchyCompatibility;
+        if (!source || (&source->hierarchyCompatibility.nodes() != &expected.nodes() &&
+                        !areGtsHierarchyCompatibilitiesEqual(source->hierarchyCompatibility, expected)))
+            throw std::invalid_argument("Invalid animation blend weight or source pose");
+        GtsAnimationPoseValidationResult validation;
+        gts::animation::detail::validatePoseValues(*source, hierarchy, validation);
+        if (!validation.isValid())
+            throw std::invalid_argument("Invalid animation blend weight or source pose");
+    }
     sample(playback, time, source, weight);
 }
 

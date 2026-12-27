@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <map>
 #include <memory>
 #include <string>
@@ -30,8 +31,12 @@ class TextureManager
     VulkanTextureUpload                                                   upload;
     std::unordered_map<std::string, texture_id_type>                      pathToID;
     std::unordered_map<texture_id_type, std::unique_ptr<TextureResource>> idToTexture;
-    std::unordered_map<std::string, std::vector<VkDescriptorSet>>         materialTextureSets;
     std::unordered_set<std::string>                                       sourceFallbackWarnings;
+    struct TextureSetHash
+    {
+        std::size_t operator()(const MaterialTextureIds& textures) const noexcept;
+    };
+    std::unordered_map<MaterialTextureIds, std::vector<VkDescriptorSet>, TextureSetHash> materialTextureSets;
     using MemoryTextureKey =
         std::tuple<std::shared_ptr<const GtsDecodedImage>, TextureColorSpace, bool, gts::rendering::TextureSamplerDesc>;
     std::map<MemoryTextureKey, texture_id_type> memoryTextures;

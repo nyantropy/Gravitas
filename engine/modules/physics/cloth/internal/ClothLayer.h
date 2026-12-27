@@ -1,6 +1,5 @@
 #pragma once
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -72,12 +71,17 @@ namespace gts::physics
         const TriangleMeshData* tree = nullptr;
         std::vector<Bounds>     bounds;
         std::vector<Bounds>     faceBounds;
+        struct Diagonals
+        {
+            float values[4];
+        };
         struct EdgeBounds
         {
-            Bounds               axes;
-            std::array<float, 4> low;
-            std::array<float, 4> high;
+            Bounds    axes;
+            Diagonals low;
+            Diagonals high;
         };
+        std::vector<Diagonals>  diagonals;
         std::vector<EdgeBounds> edgeBounds;
         std::vector<glm::vec3>  positions;
         std::vector<glm::vec3>  travel;

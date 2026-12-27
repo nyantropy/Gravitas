@@ -81,18 +81,15 @@ namespace
     }
 } // namespace
 
-void ParticleEmitterSystem::extractEmitter(const ParticleEmitterComponent&        emitter,
-                                           const ParticleEmitterRuntimeComponent& runtime,
-                                           const EmitterTransform&                transform,
-                                           const CameraInfo&                      camera)
+void ParticleEmitterSystem::EmitterOutput::extractEmitter(const ParticleEmitterComponent&        emitter,
+                                                          const ParticleEmitterRuntimeComponent& runtime,
+                                                          const EmitterTransform&                transform,
+                                                          const CameraInfo&                      camera)
 {
     const bool mesh = emitter.primitive == ParticlePrimitive::Mesh;
     if (runtime.particles.empty() || (mesh && runtime.meshID == 0))
         return;
 
-    const bool additive  = emitter.blend == ParticleBlendMode::Additive;
-    auto&      sprites   = additive ? additiveParticles : alphaParticles;
-    auto&      meshes    = additive ? additiveMeshParticles : alphaMeshParticles;
     const bool usesAtlas = emitter.flipbook.columns > 1 || emitter.flipbook.rows > 1;
     // The default all-white curve leaves the particle's spawn tint unchanged.
     const bool modulatesTint = std::ranges::any_of(emitter.colorOverLifetime,

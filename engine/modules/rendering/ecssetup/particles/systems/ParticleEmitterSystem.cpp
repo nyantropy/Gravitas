@@ -5,7 +5,9 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <exception>
 #include <limits>
+#include <string>
 #include <vector>
 #include "CameraGpuComponent.h"
 #include "ECSWorld.h"
@@ -17,6 +19,7 @@
 #include "ParticleEmitterRuntimeComponent.h"
 #include "ParticleFrameData.h"
 #include "ActiveCameraViewSystem.h"
+#include "ThreadPool.h"
 #include "TransformMatrixHelpers.h"
 #include "WorldTransformComponent.h"
 
@@ -102,8 +105,10 @@ void ParticleEmitterSystem::update(const EcsControllerContext& ctx)
     budgetFrame.maxSimulatedParticles = budget.maxSimulatedParticles;
     budgetFrame.maxSpawnedPerFrame    = budget.maxSpawnedPerFrame;
 
-    const auto countBudget = [&](const ParticleEmitterComponent& emitter)
+    size_t     emitterCount = 0;
+    const auto countBudget  = [&](const ParticleEmitterComponent& emitter)
     {
+        ++emitterCount;
         budgetFrame.totalWeight += emitterBudgetWeight(emitter);
         budget.requestedSimulatedParticles += emitter.maxParticles;
     };
@@ -121,12 +126,6 @@ void ParticleEmitterSystem::update(const EcsControllerContext& ctx)
 
     frameData.cameraViewID = camera.viewID;
     frameData.renderBudget = budget.maxRenderedParticles;
-    if (detailed)
-    {
-        const auto now     = Clock::now();
-        metrics.setupCpuMs = elapsedMs(stageStart, now);
-        stageStart         = now;
-    }
 
     alphaParticles.clear();
     additiveParticles.clear();
@@ -142,11 +141,74 @@ void ParticleEmitterSystem::update(const EcsControllerContext& ctx)
         return emitterTransform;
     };
 
-    const auto simulate = [&](const ParticleEmitterComponent&  emitter,
-                              ParticleEmitterRuntimeComponent& runtime,
-                              const EmitterTransform&          emitterTransform)
+    struct EmitterWork
     {
-        frameData.emitterCount += 1;
+        const ParticleEmitterComponent&  emitter;
+        ParticleEmitterRuntimeComponent& runtime;
+        EmitterTransform                 transform;
+        Metrics                          timings{};
+        std::exception_ptr               error{};
+    };
+    // Only borrow components for this update. Resource requests stay on the world thread.
+    std::vector<EmitterWork> work;
+    work.reserve(emitterCount);
+    size_t     activeParticles = 0;
+    const auto gather          = [&](const ParticleEmitterComponent&  emitter,
+                                     ParticleEmitterRuntimeComponent& runtime,
+                                     const EmitterTransform&          transform)
+    {
+        if (IResourceProvider* resources = gts::rendering::controllerContext(ctx).resources)
+        {
+            static const std::string fallbackTexture =
+                GraphicsConstants::ENGINE_RESOURCES + "/textures/engine_particle_fallback.png";
+            const auto& texturePath = emitter.texturePath.empty() ? fallbackTexture : emitter.texturePath;
+            if (runtime.textureID == 0 || runtime.boundTexturePath != texturePath)
+            {
+                runtime.textureID        = resources->requestTexture(texturePath);
+                runtime.boundTexturePath = texturePath;
+            }
+            if (emitter.primitive != ParticlePrimitive::Mesh || emitter.meshPath.empty())
+            {
+                runtime.meshID = 0;
+                runtime.boundMeshPath.clear();
+            }
+            else if (runtime.meshID == 0 || runtime.boundMeshPath != emitter.meshPath)
+            {
+                runtime.meshID        = resources->requestMesh(emitter.meshPath);
+                runtime.boundMeshPath = emitter.meshPath;
+            }
+        }
+        activeParticles += runtime.particles.size();
+        work.push_back({emitter, runtime, transform});
+    };
+    ctx.world.forEach<ParticleEmitterComponent, ParticleEmitterRuntimeComponent, WorldTransformComponent>(
+        [&](Entity,
+            const ParticleEmitterComponent&  emitter,
+            ParticleEmitterRuntimeComponent& runtime,
+            const WorldTransformComponent&   transform)
+        {
+            gather(emitter, runtime, simulationTransform(transform));
+        });
+    ctx.world.forEach<ParticleEffectRuntimeComponent, WorldTransformComponent>(
+        [&](Entity, ParticleEffectRuntimeComponent& effect, const WorldTransformComponent& transform)
+        {
+            const auto emitterTransform = simulationTransform(transform);
+            for (auto& layer : effect.layers)
+                gather(layer.descriptor, layer.runtime, emitterTransform);
+        });
+    if (detailed)
+        metrics.setupCpuMs = elapsedMs(stageStart, Clock::now());
+
+    outputs.resize(work.size());
+    const auto simulate = [&](uint32_t index)
+    {
+        const auto& emitter          = work[index].emitter;
+        auto&       runtime          = work[index].runtime;
+        const auto& emitterTransform = work[index].transform;
+        auto&       timings          = work[index].timings;
+        auto&       output           = outputs[index];
+        output.sprites.clear();
+        output.meshes.clear();
 
         runtime.spawnedThisFrame             = 0;
         runtime.diedThisFrame                = 0;
@@ -177,22 +239,72 @@ void ParticleEmitterSystem::update(const EcsControllerContext& ctx)
         policy.simulate   = runtime.visible || emitter.runtime.simulateWhenCulled;
 
         if (detailed)
-            metrics.policyCpuMs += elapsedMs(policyStart, Clock::now());
+            timings.policyCpuMs += elapsedMs(policyStart, Clock::now());
 
         const float emitterDt       = runtime.playbackPaused ? 0.0f : dt * std::max(0.0f, runtime.playbackTimeScale);
         const auto  simulationStart = detailed ? Clock::now() : Clock::time_point{};
 
-        updateEmitter(ctx, emitter, runtime, emitterTransform, emitterDt, policy);
+        updateEmitter(emitter, runtime, emitterTransform, emitterDt, policy);
         if (detailed)
-            metrics.simulationCpuMs += elapsedMs(simulationStart, Clock::now());
+            timings.simulationCpuMs += elapsedMs(simulationStart, Clock::now());
 
         const auto boundsStart = detailed ? Clock::now() : Clock::time_point{};
 
-        refreshRuntimeBounds(emitter, runtime, emitterTransform);
+        output.refreshRuntimeBounds(emitter, runtime, emitterTransform);
         applyVisibilityPolicy(emitter, runtime, emitterTransform, camera);
         if (detailed)
-            metrics.boundsVisibilityCpuMs += elapsedMs(boundsStart, Clock::now());
+            timings.boundsVisibilityCpuMs += elapsedMs(boundsStart, Clock::now());
 
+        if (camera.viewID == 0 || runtime.textureID == 0 || !runtime.visible)
+            return;
+        const auto extractionStart = detailed ? Clock::now() : Clock::time_point{};
+
+        output.extractEmitter(emitter, runtime, emitterTransform, camera);
+        if (detailed)
+            timings.extractionCpuMs += elapsedMs(extractionStart, Clock::now());
+    };
+
+    const auto count = static_cast<uint32_t>(work.size());
+    // For small effects dispatch costs more than the work it splits.
+    constexpr size_t ParallelParticleThreshold = 256;
+    if (count > 1 && activeParticles >= ParallelParticleThreshold)
+    {
+        static thread_local ThreadPool workers(std::min(3u, ThreadPool::defaultThreadCount()));
+        workers.parallelFor(count,
+                            [&](uint32_t i)
+                            {
+                                try
+                                {
+                                    simulate(i);
+                                }
+                                catch (...)
+                                {
+                                    work[i].error = std::current_exception();
+                                }
+                            });
+    }
+    else
+    {
+        for (uint32_t i = 0; i < count; ++i)
+            simulate(i);
+    }
+
+    // Preserve traversal order for equal sort keys, render budgets and diagnostics.
+    frameData.emitterCount = count;
+    for (uint32_t i = 0; i < count; ++i)
+    {
+        const auto& item = work[i];
+        if (item.error)
+            std::rethrow_exception(item.error);
+        // Per-stage metrics sum emitter work. Total time measures the joined frame.
+        if (detailed)
+        {
+            metrics.policyCpuMs += item.timings.policyCpuMs;
+            metrics.simulationCpuMs += item.timings.simulationCpuMs;
+            metrics.boundsVisibilityCpuMs += item.timings.boundsVisibilityCpuMs;
+            metrics.extractionCpuMs += item.timings.extractionCpuMs;
+        }
+        const auto& runtime = item.runtime;
         frameData.simulatedParticleCount += static_cast<uint32_t>(runtime.particles.size());
         frameData.collisionEventCount += runtime.collisionEventsThisFrame;
         frameData.deathEventCount += runtime.diedThisFrame;
@@ -206,37 +318,24 @@ void ParticleEmitterSystem::update(const EcsControllerContext& ctx)
             budget.budgetClippedEmitters += 1u;
 
         if (camera.viewID == 0 || runtime.textureID == 0)
-            return;
+            continue;
         if (!runtime.visible)
         {
             frameData.culledEmitterCount += 1;
             budget.culledEmitters += 1u;
-            return;
+            continue;
         }
 
         frameData.visibleEmitterCount += 1;
-        const auto extractionStart = detailed ? Clock::now() : Clock::time_point{};
-
-        extractEmitter(emitter, runtime, emitterTransform, camera);
-        if (detailed)
-            metrics.extractionCpuMs += elapsedMs(extractionStart, Clock::now());
-    };
-    ctx.world.forEach<ParticleEmitterComponent, ParticleEmitterRuntimeComponent, WorldTransformComponent>(
-        [&](Entity,
-            const ParticleEmitterComponent&  emitter,
-            ParticleEmitterRuntimeComponent& runtime,
-            const WorldTransformComponent&   transform)
-        {
-            simulate(emitter, runtime, simulationTransform(transform));
-        });
-    ctx.world.forEach<ParticleEffectRuntimeComponent, WorldTransformComponent>(
-        [&](Entity, ParticleEffectRuntimeComponent& effect, const WorldTransformComponent& transform)
-        {
-            const auto emitterTransform = simulationTransform(transform);
-            for (auto& layer : effect.layers)
-                simulate(layer.descriptor, layer.runtime, emitterTransform);
-        });
-
+        const auto& output   = outputs[i];
+        const bool  additive = item.emitter.blend == ParticleBlendMode::Additive;
+        auto&       sprites  = additive ? additiveParticles : alphaParticles;
+        auto&       meshes   = additive ? additiveMeshParticles : alphaMeshParticles;
+        if (!output.sprites.empty())
+            sprites.insert(sprites.end(), output.sprites.begin(), output.sprites.end());
+        if (!output.meshes.empty())
+            meshes.insert(meshes.end(), output.meshes.begin(), output.meshes.end());
+    }
     if (detailed)
         stageStart = Clock::now();
     buildFrameData(frameData, budget);
@@ -297,9 +396,9 @@ float ParticleEmitterSystem::distanceLodScale(float distance, float nearDistance
     return glm::mix(1.0f, glm::clamp(minScale, 0.0f, 1.0f), t);
 }
 
-void ParticleEmitterSystem::refreshRuntimeBounds(const ParticleEmitterComponent&  emitter,
-                                                 ParticleEmitterRuntimeComponent& runtime,
-                                                 const EmitterTransform&          transform)
+void ParticleEmitterSystem::EmitterOutput::refreshRuntimeBounds(const ParticleEmitterComponent&  emitter,
+                                                                ParticleEmitterRuntimeComponent& runtime,
+                                                                const EmitterTransform&          transform)
 {
     if (runtime.particles.empty())
     {

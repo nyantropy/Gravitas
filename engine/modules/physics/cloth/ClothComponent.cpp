@@ -395,21 +395,34 @@ namespace gts::physics
                                          x.y * v.x + y.y * v.y + z.y * v.z,
                                          x.z * v.x + y.z * v.y + z.z * v.z);
                     };
-                    for (size_t i = 0; i < state.points.size(); ++i)
+                    const auto reposition = [&](glm::vec3& point)
                     {
-                        state.points[i]          = reorient(state.points[i]) + origin;
-                        state.anchors.targets[i] = reorient(state.anchors.targets[i]) + origin;
-                        state.velocity[i]        = reorient(state.velocity[i]);
-                        if (willStep)
-                            last.targets[i] = reorient(last.targets[i]) + origin;
-                        else
-                            state.freeMotion[i] = reorient(state.freeMotion[i]);
+                        point = reorient(point);
+                        point.x += origin.x;
+                        point.y += origin.y;
+                        point.z += origin.z;
+                    };
+                    for (auto& point : state.points)
+                        reposition(point);
+                    for (auto& target : state.anchors.targets)
+                        reposition(target);
+                    for (auto& velocity : state.velocity)
+                        velocity = reorient(velocity);
+                    if (willStep)
+                    {
+                        for (auto& target : last.targets)
+                            reposition(target);
+                    }
+                    else
+                    {
+                        for (auto& motion : state.freeMotion)
+                            motion = reorient(motion);
                     }
                     for (auto* pose : {&last, &state.anchors})
                         for (auto& segment : pose->segments)
                         {
-                            segment.start = reorient(segment.start) + origin;
-                            segment.end   = reorient(segment.end) + origin;
+                            reposition(segment.start);
+                            reposition(segment.end);
                         }
                 }
             }
@@ -491,8 +504,13 @@ namespace gts::physics
                         point = current.targets[i];
                     else
                     {
-                        const auto anchorMotion = current.targets[i] - state.anchors.targets[i];
-                        point                   = state.points[i] + pin * anchorMotion - lag * state.freeMotion[i];
+                        const auto& target = current.targets[i];
+                        const auto& anchor = state.anchors.targets[i];
+                        const auto& solved = state.points[i];
+                        const auto& motion = state.freeMotion[i];
+                        point.x            = solved.x + pin * (target.x - anchor.x) - lag * motion.x;
+                        point.y            = solved.y + pin * (target.y - anchor.y) - lag * motion.y;
+                        point.z            = solved.z + pin * (target.z - anchor.z) - lag * motion.z;
                         state.projectContacts(point, up, 0, {});
                     }
                 }

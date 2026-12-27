@@ -93,8 +93,24 @@ class ParticleEmitterSystem : public ECSControllerSystem
         ParticleBlendMode    blendMode = ParticleBlendMode::Alpha;
     };
 
-    // Bounds and extraction share one emitter's positions at a time.
-    std::vector<glm::vec3>             worldPositions;
+    struct EmitterOutput
+    {
+        // Bounds and extraction share one emitter's positions at a time.
+        std::vector<glm::vec3>             worldPositions;
+        std::vector<ExtractedParticle>     sprites;
+        std::vector<ExtractedMeshParticle> meshes;
+
+        void refreshRuntimeBounds(const ParticleEmitterComponent&  emitter,
+                                  ParticleEmitterRuntimeComponent& runtime,
+                                  const EmitterTransform&          transform);
+
+        void extractEmitter(const ParticleEmitterComponent&        emitter,
+                            const ParticleEmitterRuntimeComponent& runtime,
+                            const EmitterTransform&                transform,
+                            const CameraInfo&                      camera);
+    };
+
+    std::vector<EmitterOutput>         outputs;
     std::vector<ExtractedParticle>     alphaParticles;
     std::vector<ExtractedParticle>     additiveParticles;
     std::vector<ExtractedMeshParticle> alphaMeshParticles;
@@ -111,17 +127,12 @@ class ParticleEmitterSystem : public ECSControllerSystem
 
     static float distanceLodScale(float distance, float nearDistance, float farDistance, float minScale);
 
-    void refreshRuntimeBounds(const ParticleEmitterComponent&  emitter,
-                              ParticleEmitterRuntimeComponent& runtime,
-                              const EmitterTransform&          transform);
-
     static void applyVisibilityPolicy(const ParticleEmitterComponent&  emitter,
                                       ParticleEmitterRuntimeComponent& runtime,
                                       const EmitterTransform&          transform,
                                       const CameraInfo&                camera);
 
-    static void updateEmitter(const EcsControllerContext&      ctx,
-                              const ParticleEmitterComponent&  emitter,
+    static void updateEmitter(const ParticleEmitterComponent&  emitter,
                               ParticleEmitterRuntimeComponent& runtime,
                               const EmitterTransform&          transform,
                               float                            dt,
@@ -155,11 +166,6 @@ class ParticleEmitterSystem : public ECSControllerSystem
                               ParticleEmitterRuntimeComponent& runtime,
                               const EmitterTransform&          transform,
                               const glm::vec3*                 positionOverride);
-
-    void extractEmitter(const ParticleEmitterComponent&        emitter,
-                        const ParticleEmitterRuntimeComponent& runtime,
-                        const EmitterTransform&                transform,
-                        const CameraInfo&                      camera);
 
     static void applyVelocityStretch(const ParticleEmitterComponent& emitter,
                                      const ParticleState&            particle,

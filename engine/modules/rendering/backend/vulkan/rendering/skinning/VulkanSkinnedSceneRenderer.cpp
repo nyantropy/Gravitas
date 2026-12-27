@@ -195,9 +195,11 @@ void VulkanSkinnedSceneRenderer::prepare(const GtsModelFrameData& data, uint32_t
         fallback(material.textures.ambientOcclusion, MaterialTextureRole::AmbientOcclusion);
         fallback(material.textures.emissive, MaterialTextureRole::Emissive);
         fallback(material.textures.toonRamp, MaterialTextureRole::ToonRamp);
-        if (!resources.getMaterialTextureDescriptorSets(material.textures))
+        const auto* textureSets = resources.getMaterialTextureDescriptorSets(material.textures);
+        if (!textureSets)
             throw std::runtime_error("Skinned render resource: material descriptors unavailable");
-        next.push_back({geometry, placement, palette, material, draw.primitiveIndex, clothBindings});
+        next.push_back(
+            {geometry, placement, palette, material, draw.primitiveIndex, clothBindings, textureSets->at(frame)});
     }
     for (const auto& [key, upload] : uploads)
         palettes.at(key)->buffer->update(frame, *upload.skin, upload.cloth);
@@ -278,12 +280,9 @@ void VulkanSkinnedSceneRenderer::record(VkCommandBuffer command, uint32_t frame)
 
         const auto& selected = *result;
         vkCmdBindPipeline(command, VK_PIPELINE_BIND_POINT_GRAPHICS, selected.getPipeline());
-        const auto* textureSets = resources.getMaterialTextureDescriptorSets(material.textures);
-        if (!textureSets)
-            throw std::runtime_error("Skinned material descriptors unavailable");
         const VkDescriptorSet sets[] = {cameraResource->descriptorSets[frame],
                                         resources.getObjectSSBODescriptorSet(frame),
-                                        textureSets->at(frame),
+                                        draw.textureSet,
                                         environment->at(frame)};
         vkCmdBindDescriptorSets(
             command, VK_PIPELINE_BIND_POINT_GRAPHICS, selected.getPipelineLayout(), 0, 4, sets, 0, nullptr);

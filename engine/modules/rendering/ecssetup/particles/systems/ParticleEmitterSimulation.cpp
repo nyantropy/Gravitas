@@ -6,46 +6,20 @@
 #include <cstdint>
 #include <limits>
 #include <optional>
-#include <string>
 
 #include "GlmConfig.h"
-#include "GraphicsConstants.h"
 #include "GroundPlane.h"
-#include "IResourceProvider.h"
 #include "ParticleEmitterComponent.h"
 #include "ParticleEmitterMath.h"
 #include "ParticleEmitterRuntimeComponent.h"
 #include "ParticleTypes.h"
-#include "RenderingControllerContext.h"
 
-void ParticleEmitterSystem::updateEmitter(const EcsControllerContext&      ctx,
-                                          const ParticleEmitterComponent&  emitter,
+void ParticleEmitterSystem::updateEmitter(const ParticleEmitterComponent&  emitter,
                                           ParticleEmitterRuntimeComponent& runtime,
                                           const EmitterTransform&          transform,
                                           float                            dt,
                                           const EmitterFramePolicy&        policy)
 {
-    if (IResourceProvider* resources = gts::rendering::controllerContext(ctx).resources)
-    {
-        static const std::string fallbackTexture =
-            GraphicsConstants::ENGINE_RESOURCES + "/textures/engine_particle_fallback.png";
-        const auto& texturePath = emitter.texturePath.empty() ? fallbackTexture : emitter.texturePath;
-        if (runtime.textureID == 0 || runtime.boundTexturePath != texturePath)
-        {
-            runtime.textureID        = resources->requestTexture(texturePath);
-            runtime.boundTexturePath = texturePath;
-        }
-        if (emitter.primitive != ParticlePrimitive::Mesh || emitter.meshPath.empty())
-        {
-            runtime.meshID = 0;
-            runtime.boundMeshPath.clear();
-        }
-        else if (runtime.meshID == 0 || runtime.boundMeshPath != emitter.meshPath)
-        {
-            runtime.meshID        = resources->requestMesh(emitter.meshPath);
-            runtime.boundMeshPath = emitter.meshPath;
-        }
-    }
     if (!policy.simulate)
         return;
     if (dt <= 0.0f)

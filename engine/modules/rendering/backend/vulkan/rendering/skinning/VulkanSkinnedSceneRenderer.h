@@ -43,6 +43,7 @@ class VulkanSkinnedSceneRenderer
         MaterialFrameState         material;
         uint32_t                   primitive = 0;
         VkBuffer                   clothBindings = VK_NULL_HANDLE;
+        VkDescriptorSet            textureSet    = VK_NULL_HANDLE;
     };
     using Key = std::pair<const void*, uint32_t>;
     VulkanBackendContext&                                                            context;

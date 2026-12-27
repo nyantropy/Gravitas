@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 #include "ClosestPoints.h"
 #include "ClothPattern.h"
@@ -10,6 +11,19 @@
 
 namespace gts::physics
 {
+    namespace
+    {
+        glm::vec3 lowerCorner(const glm::vec3& a, const glm::vec3& b)
+        {
+            return {std::min(a.x, b.x), std::min(a.y, b.y), std::min(a.z, b.z)};
+        }
+
+        glm::vec3 upperCorner(const glm::vec3& a, const glm::vec3& b)
+        {
+            return {std::max(a.x, b.x), std::max(a.y, b.y), std::max(a.z, b.z)};
+        }
+    } // namespace
+
     glm::vec3 limitedSlip(const glm::vec3& slip, float limit)
     {
         const float distance = glm::length(slip);
@@ -51,7 +65,7 @@ namespace gts::physics
             {
                 const auto& a = bounds[node.first];
                 const auto& b = bounds[node.first + 1];
-                box           = {glm::min(a.minimum, b.minimum), glm::max(a.maximum, b.maximum)};
+                box           = {lowerCorner(a.minimum, b.minimum), upperCorner(a.maximum, b.maximum)};
                 continue;
             }
 
@@ -63,10 +77,10 @@ namespace gts::physics
                 const auto& b        = points[face.y];
                 const auto& c        = points[face.z];
                 auto&       triangle = faceBounds[j];
-                triangle.minimum     = glm::min(a, glm::min(b, c));
-                triangle.maximum     = glm::max(a, glm::max(b, c));
-                box.minimum          = glm::min(box.minimum, triangle.minimum);
-                box.maximum          = glm::max(box.maximum, triangle.maximum);
+                triangle.minimum     = lowerCorner(a, lowerCorner(b, c));
+                triangle.maximum     = upperCorner(a, upperCorner(b, c));
+                box.minimum          = lowerCorner(box.minimum, triangle.minimum);
+                box.maximum          = upperCorner(box.maximum, triangle.maximum);
             }
         }
     }
@@ -182,8 +196,8 @@ namespace gts::physics
             for (size_t i = 1; i < points.size(); ++i)
             {
                 const auto displacement = points[i] - searchPose[i];
-                low                     = glm::min(low, displacement);
-                high                    = glm::max(high, displacement);
+                low                     = lowerCorner(low, displacement);
+                high                    = upperCorner(high, displacement);
             }
             const auto span = high - low;
             rebuild         = glm::dot(span, span) >= SearchPadding * SearchPadding;
@@ -281,24 +295,28 @@ namespace gts::physics
         pairs.clear();
         // A diagonal edge can have a large axis-aligned box. Also bound it
         // along the four diagonals of a cube before testing segment distance.
-        const auto diagonals = [](const glm::vec3& p)
+        diagonals.resize(points.size());
+        for (size_t i = 0; i < points.size(); ++i)
         {
-            return std::array{p.x + p.y + p.z, p.x + p.y - p.z, p.x - p.y + p.z, p.x - p.y - p.z};
-        };
+            const auto& p = points[i];
+            diagonals[i]  = {p.x + p.y + p.z, p.x + p.y - p.z, p.x - p.y + p.z, p.x - p.y - p.z};
+        }
         edgeBounds.resize(garment.stretch.size());
+        const auto* edges = garment.stretch.data();
+        auto*       boxes = edgeBounds.data();
         for (size_t i = 0; i < edgeBounds.size(); ++i)
         {
-            const auto& edge = garment.stretch[i];
-            const auto& a    = points[edge.first];
-            const auto& b    = points[edge.second];
-            auto&       box   = edgeBounds[i];
-            box.axes          = {glm::min(a, b), glm::max(a, b)};
-            const auto first  = diagonals(a);
-            const auto second = diagonals(b);
-            for (size_t j = 0; j < first.size(); ++j)
+            const auto& edge   = edges[i];
+            const auto& a      = points[edge.first];
+            const auto& b      = points[edge.second];
+            auto&       box    = boxes[i];
+            box.axes           = {lowerCorner(a, b), upperCorner(a, b)};
+            const auto& first  = diagonals[edge.first].values;
+            const auto& second = diagonals[edge.second].values;
+            for (size_t j = 0; j < std::size(first); ++j)
             {
-                box.low[j]  = std::min(first[j], second[j]);
-                box.high[j] = std::max(first[j], second[j]);
+                box.low.values[j]  = std::min(first[j], second[j]);
+                box.high.values[j] = std::max(first[j], second[j]);
             }
         }
 
@@ -310,17 +328,19 @@ namespace gts::physics
                    a.minimum.z < b.maximum.z + searchRadius && b.minimum.z < a.maximum.z + searchRadius;
         };
         const float diagonalPadding      = std::sqrt(3.f) * searchRadius;
+        const auto* featuresByFace       = garment.features.data();
+        const auto* triangles            = faceBounds.data();
         const auto particlesAgainstFace = [&](size_t a, size_t b)
         {
             const auto& face = mesh.triangles[b];
-            const auto& features = garment.features[a];
+            const auto& features = featuresByFace[a];
             for (size_t k = 0; k < features.particleCount; ++k)
             {
                 const auto i = features.particles[k];
                 if (i == face.x || i == face.y || i == face.z)
                     continue;
                 const auto& point = points[i];
-                if (!close({point, point}, faceBounds[b]))
+                if (!close({point, point}, triangles[b]))
                     continue;
                 testPair({.indices = {i, face}});
             }
@@ -355,33 +375,33 @@ namespace gts::physics
             for (size_t i = a.first; i < a.first + a.count; ++i)
                 for (size_t j = left == right ? i + 1 : b.first; j < b.first + b.count; ++j)
                 {
-                    if (!close(faceBounds[i], faceBounds[j]))
+                    if (!close(triangles[i], triangles[j]))
                         continue;
-                    const auto& f = garment.features[i];
-                    const auto& g = garment.features[j];
+                    const auto& f = featuresByFace[i];
+                    const auto& g = featuresByFace[j];
                     particlesAgainstFace(i, j);
                     particlesAgainstFace(j, i);
                     for (size_t k = 0; k < f.edgeCount; ++k)
                     {
                         const auto first = f.edges[k];
-                        const auto& firstBox = edgeBounds[first];
-                        if (!close(firstBox.axes, faceBounds[j]))
+                        const auto& firstBox = boxes[first];
+                        if (!close(firstBox.axes, triangles[j]))
                             continue;
-                        const auto& [x, y, length] = garment.stretch[first];
+                        const auto& [x, y, length] = edges[first];
                         for (size_t m = 0; m < g.edgeCount; ++m)
                         {
                             const auto second               = g.edges[m];
-                            const auto& [z, w, otherLength] = garment.stretch[second];
+                            const auto& [z, w, otherLength] = edges[second];
                             if (x == z || x == w || y == z || y == w)
                                 continue;
-                            const auto& secondBox = edgeBounds[second];
+                            const auto& secondBox = boxes[second];
                             if (!close(firstBox.axes, secondBox.axes))
                                 continue;
                             bool separated = false;
-                            for (size_t axis = 0; axis < firstBox.low.size(); ++axis)
+                            for (size_t axis = 0; axis < std::size(firstBox.low.values); ++axis)
                             {
-                                if (firstBox.low[axis] >= secondBox.high[axis] + diagonalPadding ||
-                                    secondBox.low[axis] >= firstBox.high[axis] + diagonalPadding)
+                                if (firstBox.low.values[axis] >= secondBox.high.values[axis] + diagonalPadding ||
+                                    secondBox.low.values[axis] >= firstBox.high.values[axis] + diagonalPadding)
                                 {
                                     separated = true;
                                     break;

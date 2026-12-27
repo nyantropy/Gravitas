@@ -1,4 +1,5 @@
 #include "GtsAnimationPoseValidation.h"
+#include "internal/PoseValidation.h"
 
 #include <cstddef>
 #include <string>
@@ -56,6 +57,14 @@ GtsAnimationPoseValidationResult validateGtsAnimationPose(const GtsAnimationPose
         result.diagnostics.push_back({"POSE_SKELETON_INCOMPATIBLE",
                                       "Pose does not use the supplied hierarchy's exact index contract.",
                                       "pose.hierarchyCompatibility"});
+    gts::animation::detail::validatePoseValues(pose, hierarchy, result);
+    return result;
+}
+
+void gts::animation::detail::validatePoseValues(const GtsAnimationPose&           pose,
+                                                const GtsAnimationHierarchy&      hierarchy,
+                                                GtsAnimationPoseValidationResult& result)
+{
     if (pose.localTransforms.size() != hierarchy.nodes.size())
         result.diagnostics.push_back(
             {"POSE_LOCAL_COUNT", "Local transform count must equal hierarchy node count.", "pose.localTransforms"});
@@ -106,7 +115,6 @@ GtsAnimationPoseValidationResult validateGtsAnimationPose(const GtsAnimationPose
     }
     for (size_t i = 0; i < pose.modelTransforms.size(); ++i)
         validatePoseMatrix(pose.modelTransforms[i], "modelTransforms", i, result);
-    return result;
 }
 
 bool GtsAnimationPoseValidationResult::isValid() const

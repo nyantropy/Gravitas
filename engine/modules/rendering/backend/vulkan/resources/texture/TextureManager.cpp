@@ -1,6 +1,7 @@
 #include "TextureManager.h"
 #include <array>
 #include <filesystem>
+#include <initializer_list>
 #include <iostream>
 #include <limits>
 #include <stdexcept>
@@ -189,12 +190,18 @@ const TextureResource* TextureManager::getTexture(texture_id_type id) const
     return nullptr;
 }
 
+std::size_t TextureManager::TextureSetHash::operator()(const MaterialTextureIds& textures) const noexcept
+{
+    std::size_t hash = textures.baseColor;
+    for (const auto id :
+         {textures.metallicRoughness, textures.normal, textures.ambientOcclusion, textures.emissive, textures.toonRamp})
+        hash = hash * 16777619u ^ id;
+    return hash;
+}
+
 const std::vector<VkDescriptorSet>* TextureManager::getMaterialTextureDescriptorSets(const MaterialTextureIds& textures)
 {
-    const std::string key = std::to_string(textures.baseColor) + ":" + std::to_string(textures.metallicRoughness) +
-                            ":" + std::to_string(textures.normal) + ":" + std::to_string(textures.ambientOcclusion) +
-                            ":" + std::to_string(textures.emissive) + ":" + std::to_string(textures.toonRamp);
-    auto              existing = materialTextureSets.find(key);
+    const auto existing = materialTextureSets.find(textures);
     if (existing != materialTextureSets.end())
         return &existing->second;
 
@@ -220,7 +227,7 @@ const std::vector<VkDescriptorSet>* TextureManager::getMaterialTextureDescriptor
         images[i].sampler     = resources[i]->texture->getTextureSampler();
     }
 
-    auto [it, inserted] = materialTextureSets.emplace(key, descriptorSetManager.allocateForSampledImages(images));
+    auto [it, inserted] = materialTextureSets.emplace(textures, descriptorSetManager.allocateForSampledImages(images));
     return &it->second;
 }
 
