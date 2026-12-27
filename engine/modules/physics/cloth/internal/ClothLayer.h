@@ -32,7 +32,6 @@ namespace gts::physics
                            float                      thickness);
         LayerContact contact(const glm::vec3& point, float thickness) const;
 
-        void rotateFolds(const glm::mat3& relative);
         void findFolds(const GarmentPattern&      garment,
                        const GtsModelCloth&       surface,
                        std::span<const glm::vec3> points,

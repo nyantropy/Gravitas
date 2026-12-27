@@ -21,11 +21,24 @@ void GtsModelInstance::sampleClothTargets(uint32_t garment, std::span<glm::vec3>
     for (size_t i = 0; i < positions.size(); ++i)
     {
         const auto& particle = cloth.particles[i];
-        const glm::vec4 rest(particle.position, 1);
-        glm::vec3       target(0);
+        const auto& p        = particle.position;
+        glm::vec3   target(0);
         for (int j = 0; j < 4; ++j)
-            if (particle.weights[j] > 0)
-                target += particle.weights[j] * glm::vec3(matrices[particle.joints[j]] * rest);
+        {
+            const float weight = particle.weights[j];
+            if (weight <= 0)
+                continue;
+
+            // Skin the affine position directly. Cloth never uses the homogeneous component.
+            const auto& joint  = matrices[particle.joints[j]];
+            const auto& x      = joint[0];
+            const auto& y      = joint[1];
+            const auto& z      = joint[2];
+            const auto& origin = joint[3];
+            target.x += weight * ((x.x * p.x + y.x * p.y) + (z.x * p.z + origin.x));
+            target.y += weight * ((x.y * p.x + y.y * p.y) + (z.y * p.z + origin.y));
+            target.z += weight * ((x.z * p.x + y.z * p.y) + (z.z * p.z + origin.z));
+        }
         positions[i] = target;
     }
 }

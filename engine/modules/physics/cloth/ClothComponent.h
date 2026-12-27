@@ -81,6 +81,7 @@ namespace gts::physics
         std::vector<glm::vec3>  points;
         std::vector<glm::vec3>  displayed;
         std::vector<glm::vec3>  previous;
+        std::vector<glm::vec3>  freeMotion;
         std::vector<glm::vec3>  velocity;
         std::vector<glm::vec3>  anchorLambda;
         std::vector<float>      distanceLambda;

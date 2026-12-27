@@ -1,46 +1,56 @@
 #include "TriangleProjection.h"
 
-#include <algorithm>
-
 namespace gts::math
 {
     TriangleProjection
     projectOntoTriangle(const glm::vec3& point, const glm::vec3& a, const glm::vec3& b, const glm::vec3& c)
     {
-        const auto  ab          = b - a;
-        const auto  ac          = c - a;
-        const auto  ap          = point - a;
-        const auto  normal      = glm::cross(ab, ac);
-        const float areaSquared = glm::dot(normal, normal);
-        if (areaSquared > 0)
+        // Retain the offset from the nearest point, including beyond a panel boundary.
+        // Test the vertex and edge regions before computing a face projection.
+        const auto  ab      = b - a;
+        const auto  ac      = c - a;
+        const auto  ap      = point - a;
+        const float alongAB = glm::dot(ap, ab);
+        const float alongAC = glm::dot(ap, ac);
+        if (alongAB <= 0 && alongAC <= 0)
+            return {{1, 0, 0}, ap};
+
+        const auto  bp      = point - b;
+        const auto  bc      = c - b;
+        const float alongBA = -glm::dot(bp, ab);
+        const float alongBC = glm::dot(bp, bc);
+        if (alongBA <= 0 && alongBC <= 0)
+            return {{0, 1, 0}, bp};
+
+        const auto  normal = glm::cross(ab, ac);
+        const float areaC  = glm::dot(glm::cross(ab, ap), normal);
+        if (areaC <= 0 && alongAB > 0 && alongBA > 0)
         {
-            const float u = glm::dot(glm::cross(ap, ac), normal) / areaSquared;
-            const float v = glm::dot(glm::cross(ab, ap), normal) / areaSquared;
-            if (u >= 0 && v >= 0 && u + v <= 1)
-                return {{1 - (u + v), u, v}, ap - u * ab - v * ac};
+            const float t = alongAB / (alongAB + alongBA);
+            return {{1 - t, t, 0}, ap - t * ab};
         }
 
-        // Retain the offset from the nearest point, including beyond a panel boundary.
-        TriangleProjection closest{{1, 0, 0}, ap};
-        const glm::vec3    vertices[] = {a, b, c};
-        for (int j = 0; j < 3; ++j)
+        const auto  cp      = point - c;
+        const float alongCA = -glm::dot(cp, ac);
+        const float alongCB = -glm::dot(cp, bc);
+        if (alongCA <= 0 && alongCB <= 0)
+            return {{0, 0, 1}, cp};
+
+        const float areaB = glm::dot(glm::cross(ap, ac), normal);
+        if (areaB <= 0 && alongAC > 0 && alongCA > 0)
         {
-            const int   k             = (j + 1) % 3;
-            const auto  edge          = vertices[k] - vertices[j];
-            const float lengthSquared = glm::dot(edge, edge);
-            if (lengthSquared == 0)
-                continue;
-            const auto  delta  = point - vertices[j];
-            const float u      = std::clamp(glm::dot(delta, edge) / lengthSquared, 0.0f, 1.0f);
-            const auto  offset = delta - u * edge;
-            if (glm::dot(offset, offset) < glm::dot(closest.offset, closest.offset))
-            {
-                closest.offset         = offset;
-                closest.barycentric    = glm::vec3(0);
-                closest.barycentric[j] = 1 - u;
-                closest.barycentric[k] = u;
-            }
+            const float t = alongAC / (alongAC + alongCA);
+            return {{1 - t, 0, t}, ap - t * ac};
         }
-        return closest;
+        const float areaSquared = glm::dot(normal, normal);
+        if (areaB + areaC >= areaSquared && alongBC > 0 && alongCB > 0)
+        {
+            const float t = alongBC / (alongBC + alongCB);
+            return {{0, 1 - t, t}, bp - t * bc};
+        }
+
+        const float u = areaB / areaSquared;
+        const float v = areaC / areaSquared;
+        return {{1 - (u + v), u, v}, ap - u * ab - v * ac};
     }
 } // namespace gts::math

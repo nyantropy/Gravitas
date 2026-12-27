@@ -2711,8 +2711,7 @@ features retain their authored spacing. The solver finds pairs within
 candidate pairs with an extra 6 mm of clearance and checks their current
 positions on every search. It rebuilds the list when any particle moves
 3 mm from the search pose or thickness changes. The solver keeps contact
-directions through the iterations. Turns between ticks rotate those
-directions with the change of model frame. Up to five extra passes revisit
+directions through the iterations. Up to five extra passes revisit
 particles pushed against the body, floor or an inner garment. Fast crossings
 outside the search distance and fabric already tangled on spawn can persist.
 
@@ -2745,9 +2744,12 @@ space across translations and turns. During a blend, anchors and colliders
 follow the final blended pose with continuous particle motion. On an
 immediate clip cut, particles follow the pose change in proportion to their
 pin weight and retain their velocity.
-Between ticks, the displayed surface combines velocity and anchor motion
-according to pin weight. Layer contacts use the predicted inner surfaces.
-This prediction never feeds back into the solver.
+Between ticks, the display interpolates the last two solved surfaces.
+The animated share of each particle's motion follows its current target
+according to pin weight. Only the free motion trails by one tick (16.7 ms).
+The solver resolves folds and garment layers at 60 Hz. The display also
+checks body and floor contacts at the current pose. Display corrections
+never feed back into the solver.
 
 New garments start at the animated pose with zero velocity. Each update
 accepts up to two steps of elapsed time (33.3 ms) and retains the fractional

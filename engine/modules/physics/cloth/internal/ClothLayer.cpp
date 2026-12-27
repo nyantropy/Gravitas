@@ -156,12 +156,6 @@ namespace gts::physics
         return hit;
     }
 
-    void ClothLayer::rotateFolds(const glm::mat3& relative)
-    {
-        for (auto& fold : folds)
-            fold.normal = glm::normalize(relative * fold.normal);
-    }
-
     void ClothLayer::findFolds(const GarmentPattern&      garment,
                                const GtsModelCloth&       surface,
                                std::span<const glm::vec3> points,

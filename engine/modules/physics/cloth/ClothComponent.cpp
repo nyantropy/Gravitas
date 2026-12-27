@@ -126,8 +126,12 @@ namespace gts::physics
                     const auto  side = std::abs(axis.x) < std::abs(axis.y) ? glm::vec3(1, 0, 0) : glm::vec3(0, 1, 0);
                     normal           = glm::normalize(glm::cross(axis, side));
                 }
-                const auto& last   = anchors.segments[i];
-                const auto  travel = capsule.start + t * capsule.axis - glm::mix(last.start, last.end, t);
+                glm::vec3 travel(0);
+                if (prior)
+                {
+                    const auto& last = anchors.segments[i];
+                    travel           = capsule.start + t * capsule.axis - glm::mix(last.start, last.end, t);
+                }
                 resolve(normal, capsule.radius - distance, travel);
             }
             for (const auto& layer : layers)
@@ -140,7 +144,8 @@ namespace gts::physics
             const float depth = floor + settings.thicknessMm * 0.001f - glm::dot(up, point);
             if (depth > 0)
                 resolve(up, depth, glm::vec3(0));
-            if (glm::dot(point - start, point - start) < 1e-10f)
+            const auto correction = point - start;
+            if (glm::dot(correction, correction) < 1e-10f)
                 break;
         }
         if (!prior || deepest == 0)
@@ -193,17 +198,27 @@ namespace gts::physics
                     const bool freeB  = particles[b].pin < 1;
                     if (!freeA && !freeB)
                         continue;
-                    const auto  delta  = points[a] - points[b];
-                    const float length = glm::length(delta);
+                    auto&       first  = points[a];
+                    auto&       second = points[b];
+                    const float dx     = first.x - second.x;
+                    const float dy     = first.y - second.y;
+                    const float dz     = first.z - second.z;
+                    const float length = std::sqrt(dx * dx + dy * dy + dz * dz);
                     if (length < 1e-8f)
                         continue;
                     const float change = (rest - length - alpha * lambda) / (freeA + freeB + alpha);
                     lambda += change;
-                    const auto correction = delta * (change / length);
+                    const float scale   = change / length;
+                    const auto  correct = [&](glm::vec3& point, float factor)
+                    {
+                        point.x += dx * factor;
+                        point.y += dy * factor;
+                        point.z += dz * factor;
+                    };
                     if (freeA)
-                        points[a] += correction;
+                        correct(first, scale);
                     if (freeB)
-                        points[b] -= correction;
+                        correct(second, -scale);
                 }
             };
             solveDistances(garment.stretch, settings.stretch);
@@ -247,10 +262,11 @@ namespace gts::physics
                 {
                     auto prior = previous[i];
                     projectContacts(point, up, floor, layers, &prior);
+                    freeMotion[i] += point - previous[i];
                     velocity[i] = (point - prior) / dt;
                 }
                 else
-                    projectContacts(point, up, floor, iteration == 0 ? layers : std::span<const ClothLayer>{});
+                    projectContacts(point, up, floor, layers);
             }
         }
         for (size_t i = 0; i < capsules.size(); ++i)
@@ -279,6 +295,7 @@ namespace gts::physics
         if (teleported || seconds > MaxFrameSeconds)
             remainder = 0;
 
+        const bool willStep = remainder + elapsed >= StepSeconds;
         for (size_t order = 0; order < states.size(); ++order)
         {
             const auto  index     = pattern->solveOrder[order];
@@ -318,13 +335,14 @@ namespace gts::physics
                                        glm::vec3(bone * glm::vec4(contact.end, 1))};
             }
 
-            const bool spawn       = state.points.empty();
-            const bool cut         = state.cutRevision != animation.cutRevision();
+            const bool spawn = state.points.empty();
+            const bool cut   = state.cutRevision != animation.cutRevision();
             if (spawn)
             {
                 last         = current;
                 state.points = current.targets;
                 state.velocity.assign(state.points.size(), glm::vec3(0));
+                state.freeMotion.assign(state.points.size(), glm::vec3(0));
                 state.anchors   = current;
                 state.displayed = current.targets;
             }
@@ -351,7 +369,10 @@ namespace gts::physics
                         state.points[i]          = relative * state.points[i] + origin;
                         state.anchors.targets[i] = relative * state.anchors.targets[i] + origin;
                         state.velocity[i]        = relative * state.velocity[i];
-                        last.targets[i]          = relative * last.targets[i] + origin;
+                        if (willStep)
+                            last.targets[i] = relative * last.targets[i] + origin;
+                        else
+                            state.freeMotion[i] = relative * state.freeMotion[i];
                     }
                     for (auto* pose : {&last, &state.anchors})
                         for (auto& segment : pose->segments)
@@ -364,14 +385,8 @@ namespace gts::physics
             state.refresh = !restart && (elapsed > 0 || (!spawn && (moved || cut || current.targets != last.targets)));
             // A cut or turn between ticks invalidates the previous model-space fold directions.
             // A turn preserves the pairs, so only their directions need to follow the model frame.
-            if (!spawn && remainder + elapsed < StepSeconds)
-            {
-                if (cut)
-                    layers[order].findFolds(garment, surface, state.points, state.settings.thicknessMm * 0.001f);
-                else if (basis != glm::mat3(previousPlacement))
-                    layers[order].rotateFolds(relative);
-            }
-            if (garment.innerSurface && !state.refresh)
+            // Display now interpolates solved layers. Fold directions are sampled only on ticks.
+            if (willStep && garment.innerSurface && !state.refresh)
                 layers[order].refit(garment.mesh, state.displayed, {}, state.settings.thicknessMm * 0.001f);
             state.cutRevision  = animation.cutRevision();
             state.seekRevision = animation.seekRevision();
@@ -395,7 +410,12 @@ namespace gts::physics
                 const auto& garment = pattern->garments[index];
                 const auto  inner   = std::span<const ClothLayer>(layers).first(garment.innerCount);
                 for (size_t i = 0; i < state.points.size(); ++i)
-                    state.anchors.targets[i] = glm::mix(state.lastPose.targets[i], state.pose.targets[i], fraction);
+                {
+                    const auto target = glm::mix(state.lastPose.targets[i], state.pose.targets[i], fraction);
+                    // Subtract the animated part of this step before adding the solved particle motion.
+                    state.freeMotion[i]      = surfaces[index].particles[i].pin * (state.anchors.targets[i] - target);
+                    state.anchors.targets[i] = target;
+                }
                 state.sampleContacts(garment, fraction);
                 const float floor = state.previous.empty() ? 0.0f : glm::dot(up, origin) * (1 - fraction);
                 state.step(garment, surfaces[index], down * state.settings.gravity, up, floor, inner, layers[order]);
@@ -412,6 +432,8 @@ namespace gts::physics
 
         // Pinned particles follow the evaluated pose even between fixed steps.
         // Never feed the fractional prediction back into the solver.
+        // Interpolate the free motion of all layers together, keeping body and floor contacts current.
+        const float lag = static_cast<float>(1 - remainder / StepSeconds);
         for (size_t order = 0; order < states.size(); ++order)
         {
             const auto index = pattern->solveOrder[order];
@@ -420,7 +442,6 @@ namespace gts::physics
                 continue;
             const auto& garment = pattern->garments[index];
             const auto& surface = surfaces[index];
-            const auto  inner   = std::span<const ClothLayer>(layers).first(garment.innerCount);
             const auto& current = state.pose;
             if (state.refresh)
             {
@@ -433,18 +454,11 @@ namespace gts::physics
                         point = current.targets[i];
                     else
                     {
-                        const auto motion       = state.velocity[i] * static_cast<float>(remainder);
                         const auto anchorMotion = current.targets[i] - state.anchors.targets[i];
-                        point                   = state.points[i] + glm::mix(motion, anchorMotion, pin);
+                        point                   = state.points[i] + pin * anchorMotion - lag * state.freeMotion[i];
+                        state.projectContacts(point, up, 0, {});
                     }
                 }
-                if (!state.previous.empty() && state.settings.thicknessMm > 0)
-                    layers[order].separateFolds(state.displayed, state.settings.friction);
-                for (size_t i = 0; i < state.displayed.size(); ++i)
-                    if (surface.particles[i].pin < 1)
-                        state.projectContacts(state.displayed[i], up, 0, inner);
-                if (garment.innerSurface)
-                    layers[order].refit(garment.mesh, state.displayed, {}, state.settings.thicknessMm * 0.001f);
             }
             instance.setClothSurface(index, current.targets, state.displayed);
         }
