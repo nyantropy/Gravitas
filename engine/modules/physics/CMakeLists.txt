@@ -2,9 +2,13 @@ add_library(gravitas_cloth STATIC cloth/ClothComponent.cpp cloth/internal/ClothP
 target_compile_features(gravitas_cloth PUBLIC cxx_std_20)
 gravitas_enable_warnings(gravitas_cloth)
 target_include_directories(gravitas_cloth PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/cloth"
-    PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/cloth/internal" "${CMAKE_CURRENT_SOURCE_DIR}/contracts/internal")
+    PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/internal"
+    "${CMAKE_CURRENT_SOURCE_DIR}/cloth/internal"
+    "${CMAKE_CURRENT_SOURCE_DIR}/contracts/internal"
+)
 target_link_libraries(gravitas_cloth PUBLIC gravitas_model_contracts
-    PRIVATE gravitas_model_world gravitas_transform gravitas_physics_contracts)
+    PRIVATE gravitas_model_world gravitas_transform gravitas_physics)
 
 add_library(gravitas_physics STATIC
     diagnostics/PhysicsDiagnostics.cpp

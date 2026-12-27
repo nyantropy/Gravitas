@@ -2657,7 +2657,7 @@ still carry a particle through a surface beyond that range.
 | `stretch` | 1 | 0–1000, edge compliance |
 | `bend` | 80 | 0–1000, compliance between vertices opposite a shared edge |
 | `attachment` | 150 | 0–1000, compliance at half pin weight |
-| `thicknessMm` | 0 | 0–50 mm of clearance around contacts and above the floor |
+| `thicknessMm` | 0 | 0–50 mm of clearance around contacts and above the floor. Positive values also enable self-collision. |
 | `friction` | 0 | 0–1, sliding friction coefficient |
 
 Compliance uses micrometres per newton with unit particle mass. Lower values
@@ -2672,6 +2672,21 @@ The deepest correction limits sliding relative to the moving contact by
 from the push so an embedded particle can settle. Thickness is a particle
 margin. It does not guarantee clearance for every triangle or visible fold.
 
+Within one garment, a positive thickness separates nearby folds on either
+side of the fabric. The solver tests particles against triangles and edge
+interiors against each other. It excludes triangles containing the particle
+and edges sharing an endpoint. Each pair is tested once per search, even
+along shared seams. Corrections move both sides according to their contact
+weights, preserve full pins and apply the garment's sliding friction.
+
+The fold target is 1.5 times `thicknessMm`, capped at 65% of the distance
+between the contact points in the bind pose. This lets closely spaced
+features retain their authored spacing. The solver finds pairs within
+2.2 times the thickness at the start of each tick and keeps their contact
+directions through the iterations. Up to five extra passes revisit particles
+pushed against the body, floor or an inner garment. Fast crossings outside
+the search distance and fabric already tangled on spawn can persist.
+
 Use `GtsModels.h` and `ClothComponent.h` to prepare a pattern once per
 model and manifest. Each visual entity needs its own model instance and
 cloth component alongside the resolved transform.
@@ -2684,8 +2699,8 @@ world.addComponent(visual, gts::physics::ClothComponent(pattern));
 `listGtsModelCloth(model)` returns views of each garment, name, hierarchy
 and hierarchy use in manifest order. They borrow the model resource.
 `prepareCloth` retains that resource and shares immutable rest distances,
-resolved contact bindings and triangle trees for inner surfaces. Each
-instance updates tree bounds for its solved and displayed poses. Missing
+resolved contact bindings and triangle trees for all garments. Each
+instance updates tree bounds for fold and layer queries. Missing
 models, garment count or name mismatches, negative layers and ambiguous
 or missing contact nodes throw `std::invalid_argument`.
 

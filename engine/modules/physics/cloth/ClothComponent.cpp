@@ -143,9 +143,7 @@ namespace gts::physics
         const auto  motion   = point - *prior - contactTravel;
         const float outward  = glm::dot(motion, contactNormal);
         const auto  slip     = motion - outward * contactNormal;
-        const float distance = glm::length(slip);
-        if (distance > 0)
-            *prior += slip * std::min(1.0f, settings.friction * deepest / distance);
+        *prior += limitedSlip(slip, settings.friction * deepest);
 
         // Recover from embedded poses without turning the push out into a launch velocity.
         *prior += contactNormal * std::max(0.0f, outward);
@@ -156,13 +154,16 @@ namespace gts::physics
                             const glm::vec3&            gravity,
                             const glm::vec3&            up,
                             float                       floor,
-                            std::span<const ClothLayer> layers)
+                            std::span<const ClothLayer> layers,
+                            ClothLayer&                 self)
     {
         constexpr float dt              = static_cast<float>(StepSeconds);
         constexpr float complianceScale = 1e-6f / (dt * dt);
         const float     damping         = std::exp(-settings.damping * dt);
         const auto&     particles       = surface.particles;
         previous                        = points;
+        // Freeze contact directions on the last solved pose before predicting motion.
+        self.findFolds(garment, surface, previous, settings.thicknessMm * 0.001f);
         for (size_t i = 0; i < points.size(); ++i)
             if (particles[i].pin == 1)
                 points[i] = anchors.targets[i];
@@ -204,18 +205,36 @@ namespace gts::physics
             for (size_t i = 0; i < points.size(); ++i)
             {
                 const float pin = particles[i].pin;
-                if (pin == 1)
-                    continue;
-                auto& point = points[i];
-                if (pin > 0)
+                if (pin > 0 && pin < 1)
                 {
+                    auto& point = points[i];
                     // Multiply both sides by pin to avoid dividing by a near-zero weight.
                     const float alpha  = settings.attachment * complianceScale * (1 - pin);
                     const auto  change = (pin * (anchors.targets[i] - point) - alpha * anchorLambda[i]) / (pin + alpha);
                     anchorLambda[i] += change;
                     point += change;
                 }
+            }
 
+            // A fold pressed against a collider needs both constraints to converge.
+            if (iteration == Iterations - 1)
+            {
+                constexpr int MaxFoldPasses = 5;
+                for (int pass = 0; pass < MaxFoldPasses; ++pass)
+                {
+                    const auto moved = self.separateFolds(points, settings.friction);
+                    if (moved.empty())
+                        break;
+                    for (const auto i : moved)
+                        projectContacts(points[i], up, floor, layers);
+                }
+            }
+            self.separateFolds(points, settings.friction);
+            for (size_t i = 0; i < points.size(); ++i)
+            {
+                if (particles[i].pin == 1)
+                    continue;
+                auto& point = points[i];
                 // Let stretch and bend redistribute a layer correction, then restore clearance at the end.
                 if (iteration == Iterations - 1)
                 {
@@ -337,8 +356,11 @@ namespace gts::physics
             }
             state.refresh =
                 !restart && (elapsed > 0 || (!spawn && (moved || clipChanged || current.targets != last.targets)));
-            if (garment.mesh && !state.refresh)
-                layers[order].refit(*garment.mesh, state.displayed, {}, state.settings.thicknessMm * 0.001f);
+            // A cut or turn between ticks invalidates the previous model-space fold directions.
+            if (!spawn && remainder + elapsed < StepSeconds && (clipChanged || basis != glm::mat3(previousPlacement)))
+                layers[order].findFolds(garment, surface, state.points, state.settings.thicknessMm * 0.001f);
+            if (garment.innerSurface && !state.refresh)
+                layers[order].refit(garment.mesh, state.displayed, {}, state.settings.thicknessMm * 0.001f);
             state.clip         = animation.playback().activeClip;
             state.seekRevision = animation.seekRevision();
         }
@@ -364,10 +386,10 @@ namespace gts::physics
                     state.anchors.targets[i] = glm::mix(state.lastPose.targets[i], state.pose.targets[i], fraction);
                 state.sampleContacts(garment, fraction);
                 const float floor = state.previous.empty() ? 0.0f : glm::dot(up, origin) * (1 - fraction);
-                state.step(garment, surfaces[index], down * state.settings.gravity, up, floor, inner);
-                if (garment.mesh)
+                state.step(garment, surfaces[index], down * state.settings.gravity, up, floor, inner, layers[order]);
+                if (garment.innerSurface)
                     layers[order].refit(
-                        *garment.mesh, state.points, state.previous, state.settings.thicknessMm * 0.001f);
+                        garment.mesh, state.points, state.previous, state.settings.thicknessMm * 0.001f);
 
                 const auto  duration = std::chrono::steady_clock::now() - start;
                 const float cost     = std::chrono::duration<float, std::milli>(duration).count();
@@ -402,11 +424,15 @@ namespace gts::physics
                         const auto motion       = state.velocity[i] * static_cast<float>(remainder);
                         const auto anchorMotion = current.targets[i] - state.anchors.targets[i];
                         point                   = state.points[i] + glm::mix(motion, anchorMotion, pin);
-                        state.projectContacts(point, up, 0, inner);
                     }
                 }
-                if (garment.mesh)
-                    layers[order].refit(*garment.mesh, state.displayed, {}, state.settings.thicknessMm * 0.001f);
+                if (!state.previous.empty() && state.settings.thicknessMm > 0)
+                    layers[order].separateFolds(state.displayed, state.settings.friction);
+                for (size_t i = 0; i < state.displayed.size(); ++i)
+                    if (surface.particles[i].pin < 1)
+                        state.projectContacts(state.displayed[i], up, 0, inner);
+                if (garment.innerSurface)
+                    layers[order].refit(garment.mesh, state.displayed, {}, state.settings.thicknessMm * 0.001f);
             }
             instance.setClothSurface(index, current.targets, state.displayed);
         }

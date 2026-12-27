@@ -69,7 +69,7 @@ namespace gts::physics
         return glm::dot(shape.halfSize, glm::abs(glm::transpose(shape.axes) * axis));
     }
 
-    ClosestPoints closestSegments(const glm::dvec3& delta, const glm::dvec3& u, const glm::dvec3& v)
+    glm::dvec2 closestSegmentParameters(const glm::dvec3& delta, const glm::dvec3& u, const glm::dvec3& v)
     {
         const double lengthA2    = glm::dot(u, u);
         const double lengthB2    = glm::dot(v, v);
@@ -89,6 +89,14 @@ namespace gts::physics
         const double t = lengthB2 > 0.0 ? std::clamp((s * alignment - alongB) / lengthB2, -1.0, 1.0) : 0.0;
         if (lengthA2 > 0.0)
             s = std::clamp((alongA + t * alignment) / lengthA2, -1.0, 1.0);
+        return {s, t};
+    }
+
+    ClosestPoints closestSegments(const glm::dvec3& delta, const glm::dvec3& u, const glm::dvec3& v)
+    {
+        const auto   parameters = closestSegmentParameters(delta, u, v);
+        const double s          = parameters.x;
+        const double t          = parameters.y;
         const auto separation = delta + t * v - s * u;
         return {s * u, delta + t * v, glm::dot(separation, separation)};
     }

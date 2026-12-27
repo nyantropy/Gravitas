@@ -1,14 +1,20 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <span>
 #include <vector>
 
 #include "GlmConfig.h"
 #include "TriangleMeshData.h"
 
+struct GtsModelCloth;
+
 namespace gts::physics
 {
+    struct GarmentPattern;
+    glm::vec3 limitedSlip(const glm::vec3& slip, float limit);
+
     struct LayerContact
     {
         glm::vec3 normal{0};
@@ -26,7 +32,26 @@ namespace gts::physics
                            float                      thickness);
         LayerContact contact(const glm::vec3& point, float thickness) const;
 
+        void findFolds(const GarmentPattern&      garment,
+                       const GtsModelCloth&       surface,
+                       std::span<const glm::vec3> points,
+                       float                      thickness);
+        // The moved particle indices are borrowed until the next projection.
+        std::span<const uint32_t> separateFolds(std::span<glm::vec3> points, float friction);
+
         private:
+        struct Fold
+        {
+            glm::uvec4 indices;
+            glm::vec4  weights;
+            glm::vec4  mobility;
+            glm::vec3  normal;
+            float      gap;
+        };
+        void                  refitBounds(const TriangleMeshData& mesh, std::span<const glm::vec3> points);
+        std::vector<Fold>     folds;
+        std::vector<uint32_t> moved;
+        std::vector<uint8_t>  marked;
         struct Bounds
         {
             glm::vec3 minimum;
@@ -34,6 +59,7 @@ namespace gts::physics
         };
         const TriangleMeshData* tree = nullptr;
         std::vector<Bounds>     bounds;
+        std::vector<Bounds>     faceBounds;
         std::vector<glm::vec3>  positions;
         std::vector<glm::vec3>  travel;
         std::vector<glm::vec3>  normals;

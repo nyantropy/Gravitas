@@ -68,7 +68,8 @@ namespace gts::physics
                                      const glm::vec3&            gravity,
                                      const glm::vec3&            up,
                                      float                       floor,
-                                     std::span<const ClothLayer> layers);
+                                     std::span<const ClothLayer> layers,
+                                     ClothLayer&                 self);
         bool                    refresh      = false;
         uint64_t                seekRevision = 0;
         std::optional<uint32_t> clip;

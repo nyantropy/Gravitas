@@ -2,7 +2,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <optional>
 #include <vector>
 
 #include "ClothComponent.h"
@@ -20,14 +19,23 @@ namespace gts::physics
         float     radius;
     };
 
+    // Each particle and edge belongs to one incident face for contact enumeration.
+    struct FaceFeatures
+    {
+        glm::bvec3 particles{false};
+        glm::bvec3 edges{false};
+    };
+
     struct GarmentPattern
     {
+        TriangleMeshData                mesh;
+        std::vector<FaceFeatures>       features;
         assets::ClothSettings           settings;
         uint32_t                        hierarchyUse;
         std::vector<ClothContact>       contacts;
         std::vector<ClothDistance>      stretch;
         std::vector<ClothDistance>      bend;
-        std::optional<TriangleMeshData> mesh;
+        bool                            innerSurface = false;
         std::size_t                     innerCount = 0;
     };
 

@@ -36,7 +36,19 @@ namespace gts::physics
             const auto& binding = bindings[i];
             if (binding.garmentNode != view.garmentName)
                 throw std::invalid_argument("Cloth garment order changed. Recook the model.");
-            auto& garment          = pattern->garments.emplace_back();
+            if (binding.layer < 0)
+                throw std::invalid_argument("Cloth layers must be nonnegative");
+
+            const auto&            particles = view.surface.particles;
+            std::vector<glm::vec3> positions;
+            std::vector<uint32_t>  indices;
+            positions.reserve(particles.size());
+            indices.reserve(view.surface.triangles.size() * 3);
+            for (const auto& particle : particles)
+                positions.push_back(particle.position);
+            for (const auto& triangle : view.surface.triangles)
+                indices.insert(indices.end(), {triangle.x, triangle.y, triangle.z});
+            auto& garment          = pattern->garments.emplace_back(TriangleMeshData(std::move(positions), indices));
             garment.settings       = binding.settings;
             garment.hierarchyUse   = view.hierarchyUse;
             const auto contactNode = [&](const std::string& bone)
@@ -52,27 +64,13 @@ namespace gts::physics
             for (const auto& capsule : binding.capsules)
                 garment.contacts.push_back({contactNode(capsule.bone), capsule.start, capsule.end, capsule.radius});
 
-            const auto& particles = view.surface.particles;
-            if (binding.layer < 0)
-                throw std::invalid_argument("Cloth layers must be nonnegative");
             garment.innerCount = std::ranges::count_if(bindings,
                                                        [&](const auto& other)
                                                        {
                                                            return other.layer < binding.layer;
                                                        });
-            if (binding.layer < bindings[pattern->solveOrder.back()].layer)
-            {
-                // Only surfaces with an outer layer need a triangle hierarchy.
-                std::vector<glm::vec3> positions;
-                std::vector<uint32_t>  indices;
-                positions.reserve(particles.size());
-                indices.reserve(view.surface.triangles.size() * 3);
-                for (const auto& particle : particles)
-                    positions.push_back(particle.position);
-                for (const auto& triangle : view.surface.triangles)
-                    indices.insert(indices.end(), {triangle.x, triangle.y, triangle.z});
-                garment.mesh.emplace(std::move(positions), indices);
-            }
+            garment.innerSurface = binding.layer < bindings[pattern->solveOrder.back()].layer;
+
             const auto distance = [&](uint32_t a, uint32_t b)
             {
                 return ClothDistance{a, b, glm::distance(particles[a].position, particles[b].position)};
@@ -92,6 +90,21 @@ namespace gts::physics
                     else
                         garment.bend.push_back(distance(edge->second, c));
                 }
+
+            // The tree partitions triangles independently of the cooked constraint order.
+            std::vector<bool> assigned(particles.size());
+            for (const auto& face : garment.mesh.triangles)
+            {
+                auto& features = garment.features.emplace_back();
+                for (int j = 0; j < 3; ++j)
+                {
+                    const auto a          = face[j];
+                    const auto b          = face[(j + 1) % 3];
+                    features.particles[j] = !assigned[a];
+                    assigned[a]           = true;
+                    features.edges[j]     = opposite.erase(std::minmax(a, b)) != 0;
+                }
+            }
         }
         return pattern;
     }

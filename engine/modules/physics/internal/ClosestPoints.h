@@ -23,6 +23,8 @@ namespace gts::physics
     };
 
     ClosestPoints closestSegmentBox(const glm::dvec3& origin, const glm::dvec3& direction, const glm::dvec3& extent);
+    // Parameters on segments centred at zero and delta with half-axes u and v, in [-1, 1].
+    glm::dvec2    closestSegmentParameters(const glm::dvec3& delta, const glm::dvec3& u, const glm::dvec3& v);
     ClosestPoints closestSegments(const glm::dvec3& delta, const glm::dvec3& u, const glm::dvec3& v);
     bool          independentAxes(double crossLength2, double lengthA2, double lengthB2);
     glm::dvec3    projectedHalfBounds(const glm::dmat3& axes, const glm::dvec3& extent);
