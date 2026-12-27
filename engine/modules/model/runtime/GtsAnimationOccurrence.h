@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <vector>
 #include "GtsModelClipReference.h"
@@ -22,6 +23,7 @@ class GtsAnimationOccurrence
 
     uint32_t                                    hierarchyUseIndex() const;
     uint64_t                                    seekRevision() const;
+    uint64_t                                    cutRevision() const;
     const GtsAnimationHierarchy&                hierarchy() const;
     const GtsAnimationPose&                     pose() const;
     const GtsAnimationPlayback&                 playback() const;
@@ -31,6 +33,14 @@ class GtsAnimationOccurrence
     friend class GtsModelInstance;
     uint32_t                     useIndex    = 0;
     uint64_t                     seekVersion = 0;
+    uint64_t                     cutVersion  = 0;
+    struct Blend
+    {
+        GtsAnimationPose source;
+        double           duration;
+        double           elapsed = 0;
+    };
+    std::optional<Blend>         blend;
     const GtsAnimationHierarchy* definition  = nullptr; // Borrowed from definitions retained by the parent instance.
     GtsAnimationPlayback         state; // Its pose is initialized even without an active clip; no second pose copy.
     std::optional<GtsModelClipReference>   clip;

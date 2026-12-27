@@ -312,7 +312,7 @@ namespace gts::physics
             }
 
             const bool spawn       = state.points.empty();
-            const bool clipChanged = state.clip != animation.playback().activeClip;
+            const bool cut         = state.cutRevision != animation.cutRevision();
             if (spawn)
             {
                 last         = current;
@@ -324,7 +324,7 @@ namespace gts::physics
             else
             {
                 // Follow a cut by the painted weight. Free particles keep their world position.
-                if (clipChanged)
+                if (cut)
                 {
                     for (size_t i = 0; i < state.points.size(); ++i)
                     {
@@ -354,14 +354,13 @@ namespace gts::physics
                         }
                 }
             }
-            state.refresh =
-                !restart && (elapsed > 0 || (!spawn && (moved || clipChanged || current.targets != last.targets)));
+            state.refresh = !restart && (elapsed > 0 || (!spawn && (moved || cut || current.targets != last.targets)));
             // A cut or turn between ticks invalidates the previous model-space fold directions.
-            if (!spawn && remainder + elapsed < StepSeconds && (clipChanged || basis != glm::mat3(previousPlacement)))
+            if (!spawn && remainder + elapsed < StepSeconds && (cut || basis != glm::mat3(previousPlacement)))
                 layers[order].findFolds(garment, surface, state.points, state.settings.thicknessMm * 0.001f);
             if (garment.innerSurface && !state.refresh)
                 layers[order].refit(garment.mesh, state.displayed, {}, state.settings.thicknessMm * 0.001f);
-            state.clip         = animation.playback().activeClip;
+            state.cutRevision  = animation.cutRevision();
             state.seekRevision = animation.seekRevision();
         }
 

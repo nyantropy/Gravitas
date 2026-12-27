@@ -152,20 +152,52 @@ namespace gts::physics
             return;
         const auto& mesh = garment.mesh;
         marked.resize(points.size());
-        refitBounds(mesh, points);
-
         // Keep nearby pairs through the remaining solver iterations as positions change.
         const float reach = 2.2f * thickness;
-        const auto  close = [reach](const Bounds& a, const Bounds& b)
+        // A weighted point moves at most as far as its fastest vertex. Either side
+        // can close half the extra search distance before another tree walk is needed.
+        constexpr float MotionLimit  = 0.0015f;
+        const float     searchRadius = reach + 2 * MotionLimit;
+        bool            rebuild      = thickness != searchedThickness || points.size() != searchPose.size();
+        for (size_t i = 0; !rebuild && i < points.size(); ++i)
         {
-            const auto delta = glm::max(glm::max(a.minimum - b.maximum, b.minimum - a.maximum), glm::vec3(0));
-            return glm::dot(delta, delta) < reach * reach;
-        };
+            const auto displacement = points[i] - searchPose[i];
+            rebuild                 = glm::dot(displacement, displacement) >= MotionLimit * MotionLimit;
+        }
+
         // Both primitive pairs constrain the signed separation of two weighted points.
-        const auto addFold = [&](glm::uvec4 indices, glm::vec4 weights, glm::vec3 offset)
+        const auto testPair = [&](const FoldPair& pair)
         {
+            const auto  indices = pair.indices;
+            const auto& a       = points[indices.x];
+            const auto& b       = points[indices.y];
+            const auto& c       = points[indices.z];
+            const auto& d       = points[indices.w];
+            glm::vec4   weights;
+            glm::vec3   offset;
+            bool        endpoint = false;
+            if (pair.edges)
+            {
+                const auto      u     = (b - a) * 0.5f;
+                const auto      v     = (d - c) * 0.5f;
+                const auto      delta = c - a + v - u;
+                const glm::vec2 t     = closestSegmentParameters(delta, u, v);
+                offset                = t.x * u - t.y * v - delta;
+                weights               = glm::vec4(1 - t.x, 1 + t.x, t.y - 1, -1 - t.y) * 0.5f;
+                // Endpoints are covered by particle contacts.
+                // Keep the pair in the search as the nearest point can slide onto the edge.
+                endpoint = std::abs(t.x) >= 1 || std::abs(t.y) >= 1;
+            }
+            else
+            {
+                const auto hit = math::projectOntoTriangle(a, b, c, d);
+                weights        = {1, -hit.barycentric};
+                offset         = hit.offset;
+            }
             const float square = glm::dot(offset, offset);
-            if (square >= reach * reach)
+            if (rebuild && square < searchRadius * searchRadius)
+                pairs.push_back(pair);
+            if (endpoint || square >= reach * reach)
                 return;
             glm::vec3 rest(0);
             glm::vec4 mobility(0);
@@ -191,6 +223,23 @@ namespace gts::physics
             mobility /= std::max(mass, 0.25f);
             folds.push_back({indices, weights, mobility, glm::normalize(offset), distance});
         };
+
+        if (!rebuild)
+        {
+            for (const auto& pair : pairs)
+                testPair(pair);
+            return;
+        }
+
+        refitBounds(mesh, points);
+        searchPose.assign(points.begin(), points.end());
+        searchedThickness = thickness;
+        pairs.clear();
+        const auto close = [&](const Bounds& a, const Bounds& b)
+        {
+            const auto delta = glm::max(glm::max(a.minimum - b.maximum, b.minimum - a.maximum), glm::vec3(0));
+            return glm::dot(delta, delta) < searchRadius * searchRadius;
+        };
         const auto particlesAgainstFace = [&](size_t a, size_t b)
         {
             const auto& face = mesh.triangles[b];
@@ -204,8 +253,7 @@ namespace gts::physics
                 const auto& point = points[i];
                 if (!close({point, point}, faceBounds[b]))
                     continue;
-                const auto hit = math::projectOntoTriangle(point, points[face.x], points[face.y], points[face.z]);
-                addFold({i, face}, {1, -hit.barycentric}, hit.offset);
+                testPair({.indices = {i, face}});
             }
         };
         // Visit unordered leaf pairs once, including pairs in the same leaf.
@@ -252,7 +300,6 @@ namespace gts::physics
                         const Bounds edge{glm::min(points[x], points[y]), glm::max(points[x], points[y])};
                         if (!close(edge, faceBounds[j]))
                             continue;
-                        const auto u = (points[y] - points[x]) * .5f;
                         for (int m = 0; m < 3; ++m)
                         {
                             if (!garment.features[j].edges[m])
@@ -262,15 +309,7 @@ namespace gts::physics
                                 continue;
                             if (!close(edge, {glm::min(points[z], points[w]), glm::max(points[z], points[w])}))
                                 continue;
-                            const auto      v     = (points[w] - points[z]) * .5f;
-                            const auto      delta = points[z] - points[x] + v - u;
-                            const glm::vec2 t     = closestSegmentParameters(delta, u, v);
-                            // Endpoints are covered by particle contacts.
-                            if (std::abs(t.x) >= 1 || std::abs(t.y) >= 1)
-                                continue;
-                            addFold({x, y, z, w},
-                                    glm::vec4(1 - t.x, 1 + t.x, t.y - 1, -1 - t.y) * .5f,
-                                    t.x * u - t.y * v - delta);
+                            testPair({.indices = {x, y, z, w}, .edges = true});
                         }
                     }
                 }

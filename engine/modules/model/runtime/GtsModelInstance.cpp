@@ -304,6 +304,8 @@ GtsModelInstanceStatus GtsModelInstance::play(uint32_t use, GtsModelClipReferenc
     const auto* clip = resource->clip(reference);
     if (!clip)
         return failure("model.instance.clip", "Clip reference belongs to another model", use);
+    if (!std::isfinite(options.blendSeconds) || options.blendSeconds < 0)
+        return failure("model.instance.playback", "Blend duration must be finite and nonnegative", use);
     const auto& current = occurrences[use].state;
     if (occurrences[use].clip == reference && !options.restart && current.looping == options.looping &&
         current.speed == options.speed && current.reverse == options.reverse)
@@ -325,7 +327,23 @@ GtsModelInstanceStatus GtsModelInstance::play(uint32_t use, GtsModelClipReferenc
     next.state.speed      = options.speed;
     next.state.looping    = options.looping;
     next.state.reverse    = options.reverse;
-    return sampleClip(std::move(next), options.reverse ? clip->durationSeconds : 0.0);
+    const double start    = options.reverse ? clip->durationSeconds : 0.0;
+    if (current.activeClip && options.blendSeconds > 0 && options.speed > 0 && std::isfinite(options.speed) &&
+        clip->durationSeconds > 0)
+    {
+        // Snapshot the published pose, including any interrupted blend. At time zero
+        // its palettes and cloth surfaces are still valid for this occurrence.
+        const double duration = options.looping ? options.blendSeconds
+                                                : std::min(options.blendSeconds,
+                                                           static_cast<double>(clip->durationSeconds) / options.speed);
+        next.blend.emplace(*current.pose, duration);
+        next.state.timeSeconds = start;
+        next.state.completed   = false;
+        occurrences[use]       = std::move(next);
+        return {};
+    }
+    ++next.cutVersion;
+    return sampleClip(std::move(next), start);
 }
 
 GtsModelInstanceStatus GtsModelInstance::seek(uint32_t use, double timeSeconds)
@@ -387,6 +405,7 @@ GtsModelInstanceStatus GtsModelInstance::sampleClip(GtsAnimationOccurrence next,
     try
     {
         next.clipBinding->seek(next.state, timeSeconds);
+        next.blend.reset();
     }
     catch (const std::exception& error)
     {
@@ -408,6 +427,7 @@ GtsModelInstanceStatus GtsModelInstance::stop(uint32_t use)
         return failure("model.instance.default_pose", pose.diagnostics().front().message, use);
     ++next.seekVersion;
     next.clip.reset();
+    next.blend.reset();
     next.clipBinding.reset();
     next.state             = {};
     next.state.pose        = *pose.pose();
@@ -435,7 +455,15 @@ GtsModelInstanceStatus GtsModelInstance::updateAnimations(double deltaSeconds)
             continue; // Default pose and palettes are already initialized.
         try
         {
-            occurrence.clipBinding->advance(occurrence.state, deltaSeconds);
+            auto& blend = occurrence.blend;
+            if (blend)
+            {
+                blend->elapsed += deltaSeconds;
+                if (blend->elapsed >= blend->duration)
+                    blend.reset();
+            }
+            const float weight = blend ? static_cast<float>(blend->elapsed / blend->duration) : 1;
+            occurrence.clipBinding->advance(occurrence.state, deltaSeconds, blend ? &blend->source : nullptr, weight);
         }
         catch (const std::exception& error)
         {

@@ -1294,6 +1294,16 @@ policy preserves progress, including a held endpoint. Changing the clip or polic
 or passing `.restart = true` starts a fresh traversal. Speed must be finite and
 nonnegative. Zero speed holds the current sample during updates.
 
+Set `GtsPlaybackOptions::blendSeconds` to a finite, nonnegative duration
+to blend from the current pose when starting a new traversal. The default
+is zero. First selection, zero speed and zero-duration clips cut immediately.
+Changing only the blend duration leaves the current traversal alone.
+The incoming clip starts immediately. The blend advances in elapsed seconds
+and ends by the end of a one-shot. It interpolates local translation, scale
+and morph weights linearly and takes the shortest arc for rotation before
+composing the hierarchy and skin palettes. Interrupting a blend starts from
+the last published pose. Seeking, stepping and stopping cancel the blend.
+
 `seek` samples the active clip on one hierarchy use at an absolute time in
 seconds. Supply a finite value in the inclusive range from zero to the clip
 duration. A zero-duration clip accepts only zero. Seeking preserves speed,
@@ -1313,6 +1323,8 @@ speed and looping. The caller decides when to resume advancing the instance.
 `seek`, `stepSample` or `stop` for that hierarchy use. It stays unchanged
 during playback, looping and clip selection. Cloth uses this distinction
 to discard motion after explicit timeline jumps.
+`cutRevision()` increments on immediate clip selection or restart, including
+the first selection. A blended selection leaves both revisions unchanged.
 
 Entity `TransformComponent` remains authoritative placement; an instance has no
 second world transform. Generic extraction combines it with model hierarchy,
@@ -1389,6 +1401,10 @@ an empty optional on failure. The binding borrows both definitions. Keep them
 alive at stable addresses and unchanged for the lifetime of every binding copy.
 `binding->advance(playback, deltaSeconds)` uses the same timing, sampling and
 error rules as `advanceGtsAnimationPlayback` and reuses the initial validation.
+For a single blended sample, pass `&sourcePose, weight` as the last two
+arguments. Weight is the incoming clip's fraction in [0, 1]. Below 1 the
+binding requires a valid source pose for this hierarchy, borrowed during the
+call. An invalid weight or required source throws `std::invalid_argument`.
 `binding->seek(playback, timeSeconds)` applies the absolute time and completion
 rules of instance seeking. It requires a selected clip and finite nonnegative
 speed. Invalid requests and evaluation errors throw before publication.
@@ -2617,8 +2633,11 @@ Each moving triangle carries its bound vertices by barycentric position and
 oriented bind offset. The model computes the correction relative to the
 visible vertex's own skinned position. This keeps the garment on the surface
 even when the two meshes follow different bones at a joint. The renderer
-applies skinning and morphs once. The painted influence scales the position
-and shading correction. A collapsed triangle retains its bind offset.
+blends from the morphed, skinned vertex to the simulated surface by the
+painted influence. At full influence the surface replaces the animated
+position and morph normal deltas, so authored cloth corrections cannot
+double the motion. At zero influence ordinary animation supplies both
+position and shading. A collapsed triangle retains its bind offset.
 Unmoved triangles retain ordinary animation. Equal inputs clear the correction.
 Publishing a new pose clears corrections on that hierarchy, so submit each
 active garment again after animation advances. A paused pose retains its
@@ -2682,7 +2701,10 @@ weights, preserve full pins and apply the garment's sliding friction.
 The fold target is 1.5 times `thicknessMm`, capped at 65% of the distance
 between the contact points in the bind pose. This lets closely spaced
 features retain their authored spacing. The solver finds pairs within
-2.2 times the thickness at the start of each tick and keeps their contact
+2.2 times the thickness at the start of each tick. Each instance caches
+candidate pairs with an extra 3 mm of clearance and checks their current
+positions on every search. It rebuilds the list when any particle moves
+1.5 mm from the search pose or thickness changes. The solver keeps contact
 directions through the iterations. Up to five extra passes revisit particles
 pushed against the body, floor or an inner garment. Fast crossings outside
 the search distance and fabric already tangled on spawn can persist.
@@ -2712,8 +2734,10 @@ Use a matching model, invertible placement and finite nonnegative elapsed
 time. Garments on one component share a 120 Hz clock. The solver runs five
 XPBD iterations per step in model space. It interpolates anchors and contact
 endpoints between frame poses at each tick. Particle motion stays in world
-space across translations and turns. On a clip change, particles follow
-the pose change in proportion to their pin weight and retain their velocity.
+space across translations and turns. During a blend, anchors and colliders
+follow the final blended pose with continuous particle motion. On an
+immediate clip cut, particles follow the pose change in proportion to their
+pin weight and retain their velocity.
 Between ticks, the displayed surface combines velocity and anchor motion
 according to pin weight. Layer contacts use the predicted inner surfaces.
 This prediction never feeds back into the solver.

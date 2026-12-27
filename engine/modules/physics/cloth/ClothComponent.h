@@ -2,7 +2,6 @@
 
 #include <cstdint>
 #include <memory>
-#include <optional>
 #include <span>
 #include <vector>
 
@@ -72,7 +71,7 @@ namespace gts::physics
                                      ClothLayer&                 self);
         bool                    refresh      = false;
         uint64_t                seekRevision = 0;
-        std::optional<uint32_t> clip;
+        uint64_t                cutRevision  = 0;
         Pose                    lastPose;
         Pose                    pose;
         std::vector<Capsule>    capsules;

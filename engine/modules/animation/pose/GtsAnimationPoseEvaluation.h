@@ -25,8 +25,11 @@ class GtsAnimationPoseEvaluationResult
 
     private:
     friend class GtsAnimationClipBinding;
-    static GtsAnimationPoseEvaluationResult
-    sample(const GtsAnimationHierarchy& hierarchy, const GtsAnimationClipAsset& clip, float timeSeconds);
+    static GtsAnimationPoseEvaluationResult sample(const GtsAnimationHierarchy& hierarchy,
+                                                   const GtsAnimationClipAsset& clip,
+                                                   float                        timeSeconds,
+                                                   const GtsAnimationPose*      source = nullptr,
+                                                   float                        weight = 1);
     friend GtsAnimationPoseEvaluationResult evaluateGtsDefaultPose(const GtsAnimationHierarchy&);
     friend GtsAnimationPoseEvaluationResult
     evaluateGtsAnimationPose(const GtsAnimationHierarchy&, const GtsAnimationClipAsset&, float);

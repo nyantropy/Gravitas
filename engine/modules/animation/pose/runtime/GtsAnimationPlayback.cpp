@@ -4,6 +4,7 @@
 #include <cmath>
 #include <stdexcept>
 #include "GtsAnimationPoseEvaluation.h"
+#include "GtsAnimationPoseValidation.h"
 #include "GtsAnimationClipAsset.h"
 #include "GtsAnimationClipValidation.h"
 
@@ -82,9 +83,16 @@ GtsAnimationClipBinding::bind(std::reference_wrapper<const GtsAnimationHierarchy
     return GtsAnimationClipBinding(hierarchy, clip);
 }
 
-void GtsAnimationClipBinding::advance(GtsAnimationPlayback& playback, double deltaSeconds) const
+void GtsAnimationClipBinding::advance(GtsAnimationPlayback&   playback,
+                                      double                  deltaSeconds,
+                                      const GtsAnimationPose* source,
+                                      float                   weight) const
 {
-    sample(playback, playbackTime(playback, clip, deltaSeconds));
+    const auto time = playbackTime(playback, clip, deltaSeconds);
+    if (!std::isfinite(weight) || weight < 0 || weight > 1 ||
+        (weight < 1 && (!source || !validateGtsAnimationPose(*source, hierarchy).isValid())))
+        throw std::invalid_argument("Invalid animation blend weight or source pose");
+    sample(playback, time, source, weight);
 }
 
 void GtsAnimationClipBinding::seek(GtsAnimationPlayback& playback, double timeSeconds) const
@@ -92,11 +100,15 @@ void GtsAnimationClipBinding::seek(GtsAnimationPlayback& playback, double timeSe
     validatePlayback(playback, timeSeconds);
     if (timeSeconds > clip.get().durationSeconds)
         throw std::invalid_argument("Animation seek time exceeds clip duration");
-    sample(playback, timeSeconds);
+    sample(playback, timeSeconds, nullptr, 1);
 }
 
-void GtsAnimationClipBinding::sample(GtsAnimationPlayback& playback, double timeSeconds) const
+void GtsAnimationClipBinding::sample(GtsAnimationPlayback&   playback,
+                                     double                  timeSeconds,
+                                     const GtsAnimationPose* source,
+                                     float                   weight) const
 {
-    const auto result = GtsAnimationPoseEvaluationResult::sample(hierarchy, clip, static_cast<float>(timeSeconds));
+    const auto result =
+        GtsAnimationPoseEvaluationResult::sample(hierarchy, clip, static_cast<float>(timeSeconds), source, weight);
     publishPlayback(playback, clip, timeSeconds, result);
 }

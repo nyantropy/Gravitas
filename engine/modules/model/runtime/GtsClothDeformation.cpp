@@ -123,15 +123,17 @@ void GtsModelInstance::setClothSurface(uint32_t                   garment,
         for (int j = 0; j < 3; ++j)
             position += binding.barycentric[j] * positions[triangle[j]];
         auto& vertex        = surface->vertices[i];
-        vertex.displacement = binding.influence * (position - glm::vec3(skin * glm::vec4(source.pos, 1)));
+        const auto displacement         = binding.influence * (position - glm::vec3(skin * glm::vec4(source.pos, 1)));
+        vertex.displacementAndInfluence = {displacement, binding.influence};
         // Blending joint matrices can introduce scale and shear. Extract a rotation before converting to a quaternion.
         const auto skinFrame  = surfaceFrame(glm::vec3(0), glm::vec3(skin[0]), glm::vec3(skin[1]));
         const auto correction = skinFrame ? glm::quat_cast(frame * glm::transpose(*skinFrame)) : glm::quat(1, 0, 0, 0);
-        const auto rotation   = glm::slerp(glm::quat(1, 0, 0, 0), correction, binding.influence);
+        const auto rotation =
+            binding.influence == 1 ? correction : glm::slerp(glm::quat(1, 0, 0, 0), correction, binding.influence);
         vertex.rotation       = {rotation.x, rotation.y, rotation.z, rotation.w};
-        if (!hasFiniteComponents(vertex.displacement) || !hasFiniteComponents(vertex.rotation))
+        if (!hasFiniteComponents(displacement) || !hasFiniteComponents(vertex.rotation))
             throw std::invalid_argument("Non-finite garment deformation");
-        surface->maxDisplacement = glm::max(surface->maxDisplacement, glm::abs(vertex.displacement));
+        surface->maxDisplacement = glm::max(surface->maxDisplacement, glm::abs(displacement));
     }
     clothSurfaces[garment] = std::move(surface);
 }

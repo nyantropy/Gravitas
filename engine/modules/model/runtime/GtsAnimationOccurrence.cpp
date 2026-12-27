@@ -11,6 +11,11 @@ uint64_t GtsAnimationOccurrence::seekRevision() const
     return seekVersion;
 }
 
+uint64_t GtsAnimationOccurrence::cutRevision() const
+{
+    return cutVersion;
+}
+
 const GtsAnimationHierarchy& GtsAnimationOccurrence::hierarchy() const
 {
     return *definition;

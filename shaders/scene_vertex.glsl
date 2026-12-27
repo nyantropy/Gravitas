@@ -29,11 +29,18 @@ vec3 fallbackTangentForNormal(vec3 normal)
     return vec3(1.0, 0.0, 0.0);
 }
 
-void writeSceneVertex(ObjectData objectData, mat4 worldFromGeometry, mat3 modelBasis)
+void writeSceneVertex(ObjectData objectData, mat4 worldFromGeometry, mat3 modelBasis, float clothInfluence)
 {
     vec3 localPosition = inPosition;
     vec3 localNormal = inNormal;
-    applyMorphs(objectData.morphRange, localPosition, localNormal);
+    // The displacement is relative to the unmorphed skin. Blend out authored
+    // motion by the same weight that brings the simulated surface in.
+    if (clothInfluence < 1.0 && objectData.morphRange.y != 0)
+    {
+        applyMorphs(objectData.morphRange, localPosition, localNormal);
+        localPosition = mix(localPosition, inPosition, clothInfluence);
+        localNormal = mix(localNormal, inNormal, clothInfluence);
+    }
     vec4 worldPosition = worldFromGeometry * vec4(localPosition, 1.0);
 
     float      determinantValue = determinant(modelBasis);

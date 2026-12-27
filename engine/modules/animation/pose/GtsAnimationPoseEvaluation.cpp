@@ -151,7 +151,9 @@ evaluateGtsAnimationPose(const GtsAnimationHierarchy& hierarchy, const GtsAnimat
 
 GtsAnimationPoseEvaluationResult GtsAnimationPoseEvaluationResult::sample(const GtsAnimationHierarchy& hierarchy,
                                                                           const GtsAnimationClipAsset& clip,
-                                                                          float                        timeSeconds)
+                                                                          float                        timeSeconds,
+                                                                          const GtsAnimationPose*      source,
+                                                                          float                        weight)
 {
     auto pose = createDefaultLocalPose(hierarchy, clip.targetHierarchyCompatibility);
     for (size_t i = 0; i < clip.tracks.size(); ++i)
@@ -260,6 +262,26 @@ GtsAnimationPoseEvaluationResult GtsAnimationPoseEvaluationResult::sample(const 
             local.translation = std::get<glm::vec3>(*sampled);
         else
             local.scale = std::get<glm::vec3>(*sampled);
+    }
+    // Include channels missing from the incoming clip so they return to their defaults smoothly.
+    if (weight < 1)
+    {
+        for (size_t i = 0; i < pose.localTransforms.size(); ++i)
+        {
+            auto* local = std::get_if<GtsNodeTrs>(&pose.localTransforms[i]);
+            if (!local)
+                continue;
+            const auto& from   = std::get<GtsNodeTrs>(source->localTransforms[i]);
+            local->translation = glm::mix(from.translation, local->translation, weight);
+            local->rotation    = glm::normalize(glm::slerp(from.rotation, local->rotation, weight));
+            local->scale       = glm::mix(from.scale, local->scale, weight);
+        }
+        for (size_t i = 0; i < pose.morphWeights.size(); ++i)
+            for (size_t j = 0; j < pose.morphWeights[i].size(); ++j)
+            {
+                auto& value = pose.morphWeights[i][j];
+                value       = std::lerp(source->morphWeights[i][j], value, weight);
+            }
     }
     if (const auto error = composePoseHierarchy(hierarchy, pose))
         return {std::nullopt, {*error}};

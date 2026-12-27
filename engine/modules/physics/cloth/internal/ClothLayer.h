@@ -40,6 +40,15 @@ namespace gts::physics
         std::span<const uint32_t> separateFolds(std::span<glm::vec3> points, float friction);
 
         private:
+        struct FoldPair
+        {
+            glm::uvec4 indices;
+            bool       edges = false;
+        };
+        std::vector<FoldPair>  pairs;
+        std::vector<glm::vec3> searchPose;
+        float                  searchedThickness = 0;
+
         struct Fold
         {
             glm::uvec4 indices;

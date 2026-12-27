@@ -44,6 +44,9 @@ GtsRealizedGeometry::GtsRealizedGeometry(std::shared_ptr<const GtsPreparedStatic
 GtsRealizedGeometry::GtsRealizedGeometry(std::shared_ptr<const GtsPreparedSkinnedMesh> mesh)
     : storage(mesh), ranges(canonicalRanges(*mesh)), deltaBounds(morphBounds(mesh->morphTargets))
 {
+    // Cloth can replace any fraction of the animated morph on a skinned vertex.
+    for (auto& bounds : deltaBounds)
+        includePoint(bounds, glm::vec3(0));
     // Stored/bind-space bounds only; animated/conservative bounds are not evaluated here.
     // Store bounds for the vertices influenced by each joint. Each frame only transforms the boxes.
     for (const auto& vertex : mesh->vertices)

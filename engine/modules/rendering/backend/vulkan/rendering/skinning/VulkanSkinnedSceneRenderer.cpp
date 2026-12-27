@@ -227,7 +227,7 @@ void VulkanSkinnedSceneRenderer::record(VkCommandBuffer command, uint32_t frame)
             config.vertexAttributes.assign(attributes.begin(), attributes.end());
             config.vertexAttributes.push_back({7, 1, VK_FORMAT_R32_UINT, 0});
             config.vertexAttributes.push_back(
-                {8, 2, VK_FORMAT_R32G32B32_SFLOAT, offsetof(GtsClothVertexMotion, displacement)});
+                {8, 2, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(GtsClothVertexMotion, displacementAndInfluence)});
             config.vertexAttributes.push_back(
                 {9, 2, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(GtsClothVertexMotion, rotation)});
             config.descriptorSetLayouts.assign(sceneLayouts.begin(), sceneLayouts.end());
