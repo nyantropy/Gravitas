@@ -721,7 +721,7 @@ than the 0.05 world-unit near plane. The two budgets are independent.
 
 | Light | Main-view budget | Depth coverage |
 | --- | --- | --- |
-| Point | First two eligible points in selection order | Six 256 × 256 faces per light, packed into a 768 × 512 image |
+| Point | First two eligible points in selection order | Six 512 × 512 faces per light, packed into a 1536 × 1024 image |
 | Spot | First eligible spot with outer half-angle below 90 degrees | One 1024 × 1024 image |
 
 Other selected lights still illuminate surfaces without shadowing. Tool
@@ -735,9 +735,10 @@ must qualify, including its submesh materials. Model instances qualify per
 primitive. Their shadows use the same placement, morph weights, skin pose
 and cloth deformation as the visible surface. A single sheet can block light
 without collision geometry.
-A 3 × 3 depth comparison filter attenuates only the corresponding light's
-direct illumination in both PBR and toon shading. Ambient light, emission
-and unlit surfaces are unaffected.
+The shadow pass writes depth with slope-scaled bias to reduce self-shadowing
+artifacts. PBR and toon shading average a 3 × 3 grid of linearly filtered
+depth comparisons. The result attenuates only the corresponding light's
+direct illumination. Ambient light, emission and unlit surfaces are unaffected.
 
 Gravitas caches each light's depth image independently and updates it at
 most once per frame. A point update renders all six faces. With the same

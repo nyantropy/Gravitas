@@ -22,7 +22,7 @@ ShadowMaps::ShadowMaps(VulkanBackendContext& context) : device(context.device())
     config.imageAspectFlags      = VK_IMAGE_ASPECT_DEPTH_BIT;
     depth.front()                = std::make_unique<Attachment>(context, config);
     // Each point has a separate 3 x 2 atlas so a moving light only invalidates its own image.
-    constexpr uint32_t faceSize = 256;
+    constexpr uint32_t faceSize = 512;
     config.width                = 3 * faceSize;
     config.height               = 2 * faceSize;
     for (size_t slot = 1; slot < depth.size(); ++slot)
@@ -30,7 +30,7 @@ ShadowMaps::ShadowMaps(VulkanBackendContext& context) : device(context.device())
 
     VkSamplerCreateInfo info{};
     info.sType     = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
-    info.magFilter = info.minFilter = VK_FILTER_NEAREST;
+    info.magFilter = info.minFilter = VK_FILTER_LINEAR;
     info.addressModeU = info.addressModeV = info.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER;
     info.borderColor                                          = VK_BORDER_COLOR_FLOAT_OPAQUE_WHITE;
     info.compareEnable                                        = VK_TRUE;
