@@ -72,10 +72,10 @@ namespace gts::vn
 
             gts::dialogue::DialogueContext dialogueContext = gts::dialogue::makeDialogueContext(ctx, dialogueRuntime);
 
-            if (clickedChoiceIndex >= 0)
+            const auto step = playback.decide(dialogueRuntime, clickedChoiceIndex, continueInput);
+            if (step == DialoguePlayback::Step::Choose)
                 dialogueRuntime.selectChoice(static_cast<std::size_t>(clickedChoiceIndex), dialogueContext);
-            else if ((continueInput || playback.autoAdvance(dialogueRuntime)) &&
-                     dialogueRuntime.getVisibleChoices().empty())
+            else if (step == DialoguePlayback::Step::Advance)
                 dialogueRuntime.advance(dialogueContext);
 
             // A terminal choice can request its successor after DialogueSystem has run.

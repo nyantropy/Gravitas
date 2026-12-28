@@ -82,26 +82,20 @@ namespace gts::tools
             return false;
         // Remember the destination before entry. Immediate ends clear the runtime cursor during entry.
         const int  selected = view.consumeChoice(ui);
-        const bool ready    = playback.acceptsInput(dialogue);
-        if (ready && selected >= 0)
+        const auto step     = playback.decide(dialogue, selected, advance);
+        advance             = false;
+        if (step != vn::DialoguePlayback::Step::Wait)
         {
-            const auto& choices = dialogue.getVisibleChoices();
-            const auto  index   = static_cast<std::size_t>(selected);
-            if (index < choices.size())
-            {
-                if (!choices[index].targetNode.empty())
-                    draft.selection = choices[index].targetNode;
-                dialogue.selectChoice(index);
-            }
-        }
-        else if (playback.autoAdvance(dialogue) || (ready && advance && dialogue.getVisibleChoices().empty()))
-        {
-            const auto& target = dialogue.getCurrentNode()->nextNode;
+            const bool  choose = step == vn::DialoguePlayback::Step::Choose;
+            const auto& target =
+                choose ? dialogue.getVisibleChoices()[selected].targetNode : dialogue.getCurrentNode()->nextNode;
             if (!target.empty())
                 draft.selection = target;
-            dialogue.advance();
+            if (choose)
+                dialogue.selectChoice(selected);
+            else
+                dialogue.advance();
         }
-        advance = false;
         if (!dialogue.isActive())
             return false;
 

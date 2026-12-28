@@ -2425,7 +2425,11 @@ is the shared presentation adapter. Use one per playback session. Call
 `update` with the target VN runtime, the active dialogue runtime, its
 presentation and elapsed seconds. It stages the current node and calls
 `VNRuntime::updatePresentation` to advance tweens and text. The caller
-owns traversal. Check `acceptsInput` and `autoAdvance` before advancing.
+owns traversal. `decide(dialogue, visibleChoice, continuePressed)` returns
+`DialoguePlayback::Step::Wait`, `Advance` or `Choose`. Pass a negative index
+for no choice. A valid visible choice takes priority. A continue or timed
+advance requires an empty choice list. `acceptsInput` and `autoAdvance`
+expose the underlying manual and ambient timing gates.
 `snapshot` adds the current fade and ambient state to the owned
 `VNRuntime::presentationState()` result.
 

@@ -17,6 +17,20 @@ namespace gts::vn
         return revision == dialogue.getRevision() && mode == DialogueMode::Ambient && elapsed >= holdSeconds;
     }
 
+    DialoguePlayback::Step
+    DialoguePlayback::decide(const dialogue::DialogueRuntime& dialogue, int visibleChoice, bool continuePressed) const
+    {
+        const auto& choices = dialogue.getVisibleChoices();
+        if (acceptsInput(dialogue))
+        {
+            if (visibleChoice >= 0)
+                return static_cast<std::size_t>(visibleChoice) < choices.size() ? Step::Choose : Step::Wait;
+            if (continuePressed && choices.empty())
+                return Step::Advance;
+        }
+        return choices.empty() && autoAdvance(dialogue) ? Step::Advance : Step::Wait;
+    }
+
     VNPresentationState DialoguePlayback::snapshot(const VNRuntime& view) const
     {
         auto state    = view.presentationState();
