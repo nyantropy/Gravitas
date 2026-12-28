@@ -2,6 +2,7 @@
 
 #include <utility>
 
+#include "DialogueOperations.h"
 #include "EngineToolUiHelpers.h"
 #include "ToolPaneWidgets.h"
 #include "ToolTheme.h"
@@ -10,6 +11,8 @@
 
 namespace gts::tools
 {
+    DialogueInspector::DialogueInspector(const DialogueToolCatalog& inCatalog) : catalog(inCatalog), rules(inCatalog) {}
+
     void DialogueInspector::build(ui::UiWidgetContext& context, UiHandle parent, BitmapFont* inFont)
     {
         font  = inFont;
@@ -58,6 +61,10 @@ namespace gts::tools
         start.build(context, flow, toolButton(font, "Set start", left, ToolTheme::buttonTextScale));
         end.build(context, flow, toolButton(font, "Immediate end", right, ToolTheme::buttonTextScale));
 
+        const auto callbacks = group(34);
+        entry.build(context, callbacks, toolButton(font, "On entry", left, ToolTheme::buttonTextScale));
+        exit.build(context, callbacks, toolButton(font, "On exit", right, ToolTheme::buttonTextScale));
+
         speakerTitle.build(
             context, stack.root(), toolLabel(font, "Speaker", row(26), ToolTheme::mutedText, ToolTheme::bodyTextScale));
         speaker.build(context, stack.root(), toolButton(font, "Narration", row(36), ToolTheme::bodyTextScale));
@@ -79,21 +86,32 @@ namespace gts::tools
         ui::setWidgetState(context, panel, draft, draft, draft);
         context.ui.setLayout(context.surface, panel, layout);
         empty.setVisible(context, draft && draft->selection.empty());
-        scroll.setVisible(context, draft && !draft->selection.empty());
         if (!draft || draft->selection.empty())
         {
+            rules.close(context);
+            scroll.setVisible(context, false);
             selected.clear();
             return;
         }
         const auto& graph = draft->document.graph;
         const auto& node  = graph.nodes.at(draft->selection);
         const bool  first = node.id == graph.startNode;
-        if (selected != node.id)
+        if (selected != node.id || graphId != graph.id)
         {
+            rules.close(context);
+            graphId  = graph.id;
             selected = node.id;
             scroll.setContentOffset(context, {});
         }
+        if (rules.active())
+            rules.sync(context, graph, node);
+        scroll.setVisible(context, !rules.active());
+        if (rules.active())
+            return;
         heading.setText(context, node.id);
+        syncToolButton(
+            context, entry, true, "On entry (" + std::to_string(node.onEnterActions.size()) + ")", true, false);
+        syncToolButton(context, exit, true, "On exit (" + std::to_string(node.onExitActions.size()) + ")", true, false);
         syncToolButton(context, duplicate, true, "Duplicate", true, false);
         syncToolButton(context, remove, true, "Delete", !first, false, ToolButtonStyle::Action, true);
         syncToolButton(context, start, true, first ? "Start node" : "Set start", !first, first);
@@ -115,29 +133,37 @@ namespace gts::tools
             row.root  = context.ui.createNode(context.surface, UiNodeType::Container, stack.root());
             ui::setWidgetState(context, row.root, true, true, false);
             auto layout                        = ui::fillLayout();
-            layout.constraints.preferredHeight = {UiLayoutUnit::Pixels, 68};
+            layout.constraints.preferredHeight = {UiLayoutUnit::Pixels, 106};
             context.ui.setLayout(context.surface, row.root, layout);
             row.text.build(context,
                            row.root,
-                           toolButton(font, "Choice text", toolui::rect(0, 0, 1, .5f), ToolTheme::bodyTextScale));
+                           toolButton(font, "Choice text", toolui::rect(0, 0, 1, .32f), ToolTheme::bodyTextScale));
             row.target.build(context,
                              row.root,
                              toolLabel(font,
                                        "",
-                                       toolui::rect(0, .54f, .5f, .45f),
+                                       toolui::rect(0, .35f, .5f, .29f),
                                        ToolTheme::mutedText,
                                        ToolTheme::smallTextScale,
                                        UiHorizontalAlign::Left,
                                        1));
+            row.conditions.build(
+                context,
+                row.root,
+                toolButton(font, "Conditions", toolui::rect(0, .68f, .49f, .30f), ToolTheme::smallTextScale));
+            row.actions.build(
+                context,
+                row.root,
+                toolButton(font, "Actions", toolui::rect(.51f, .68f, .49f, .30f), ToolTheme::smallTextScale));
             row.up.build(context,
                          row.root,
-                         toolButton(font, "Up", toolui::rect(.51f, .54f, .13f, .45f), ToolTheme::smallTextScale));
+                         toolButton(font, "Up", toolui::rect(.51f, .35f, .13f, .29f), ToolTheme::smallTextScale));
             row.down.build(context,
                            row.root,
-                           toolButton(font, "Down", toolui::rect(.65f, .54f, .19f, .45f), ToolTheme::smallTextScale));
+                           toolButton(font, "Down", toolui::rect(.65f, .35f, .19f, .29f), ToolTheme::smallTextScale));
             row.remove.build(context,
                              row.root,
-                             toolButton(font, "X", toolui::rect(.86f, .54f, .14f, .45f), ToolTheme::smallTextScale));
+                             toolButton(font, "X", toolui::rect(.86f, .35f, .14f, .29f), ToolTheme::smallTextScale));
         }
         if (revealChoice && !rows.empty())
         {
@@ -150,8 +176,22 @@ namespace gts::tools
             auto&       row    = rows[i];
             row.text.sync(context, choice.text);
             styleToolField(context, row.text, choice.text.find_first_not_of(" \t\r\n") == std::string::npos);
-            row.target.setText(
-                context, std::to_string(i + 1) + "   >   " + (choice.targetNode.empty() ? "End" : choice.targetNode));
+            std::string target = choice.targetNode.empty() ? "End" : choice.targetNode;
+            if (const auto* handoff = dialogueHandoff(catalog, choice))
+                target = handoff->returnGraphId == graph.id ? "Return to start" : "Return to " + handoff->returnGraphId;
+            row.target.setText(context, std::to_string(i + 1) + "   >   " + target);
+            syncToolButton(context,
+                           row.conditions,
+                           true,
+                           "Conditions (" + std::to_string(choice.conditions.size()) + ")",
+                           true,
+                           !choice.conditions.empty());
+            syncToolButton(context,
+                           row.actions,
+                           true,
+                           "Actions (" + std::to_string(choice.actions.size()) + ")",
+                           true,
+                           !choice.actions.empty());
             syncToolButton(context, row.up, true, "Up", i > 0, false);
             syncToolButton(context, row.down, true, "Down", i + 1 < rows.size(), false);
             syncToolButton(context, row.remove, true, "X", true, false, ToolButtonStyle::Action, true);
@@ -161,7 +201,11 @@ namespace gts::tools
     bool
     DialogueInspector::edit(ui::UiWidgetContext& context, UiEvent& event, DialogueDraft& draft, glm::vec2 canvasSize)
     {
-        if (!ui::eventTargetsHandle(event, panel) || draft.selection.empty())
+        if (draft.selection.empty() || selected != draft.selection)
+            return false;
+        if (rules.active())
+            return rules.edit(context, event, draft);
+        if (!ui::eventTargetsHandle(event, panel))
             return false;
         scroll.onEvent(context, event);
         if (event.consumed)
@@ -178,6 +222,15 @@ namespace gts::tools
         };
         if (write(speaker, node.speaker) || write(text, node.text))
             return true;
+
+        entry.onEvent(context, event);
+        exit.onEvent(context, event);
+        if (entry.consumePressed())
+            rules.open(context, panel, font, DialogueRules::Group::Entry);
+        else if (exit.consumePressed())
+            rules.open(context, panel, font, DialogueRules::Group::Exit);
+        if (rules.active())
+            return false;
 
         duplicate.onEvent(context, event);
         remove.onEvent(context, event);
@@ -212,6 +265,14 @@ namespace gts::tools
                 auto& row = rows[i];
                 if (write(row.text, node.choices[i].text))
                     return true;
+                row.conditions.onEvent(context, event);
+                row.actions.onEvent(context, event);
+                if (row.conditions.consumePressed())
+                    rules.open(context, panel, font, DialogueRules::Group::Conditions, i);
+                else if (row.actions.consumePressed())
+                    rules.open(context, panel, font, DialogueRules::Group::Actions, i);
+                if (rules.active())
+                    return false;
                 row.up.onEvent(context, event);
                 row.down.onEvent(context, event);
                 row.remove.onEvent(context, event);
@@ -234,6 +295,7 @@ namespace gts::tools
 
     void DialogueInspector::destroy(ui::UiWidgetContext& context)
     {
+        rules.close(context);
         context.ui.removeNode(context.surface, panel);
         panel = UI_INVALID_HANDLE;
         rows.clear();

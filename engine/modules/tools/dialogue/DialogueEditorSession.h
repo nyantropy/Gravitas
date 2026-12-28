@@ -11,6 +11,7 @@
 
 #include "DialogueGraphDocument.h"
 #include "DirectoryListing.h"
+#include "DialogueToolCatalog.h"
 #include "EditHistory.h"
 #include "GlmConfig.h"
 
@@ -20,7 +21,7 @@ namespace gts::tools
     {
         static constexpr float Width      = 288;
         static constexpr float BodyHeight = 106;
-        static constexpr float RowHeight  = 32;
+        static constexpr float RowHeight  = 46;
 
         dialogue::DialogueGraphDocument               document;
         std::vector<std::string>                      order;
@@ -61,7 +62,7 @@ namespace gts::tools
     class DialogueEditorSession
     {
         public:
-        explicit DialogueEditorSession(std::filesystem::path directory);
+        DialogueEditorSession(std::filesystem::path directory, DialogueToolCatalog catalog);
 
         void           refresh();
         void           open(const std::string& file, bool reload = false);
@@ -69,6 +70,7 @@ namespace gts::tools
         bool           dirty(const std::string& file) const;
         DialogueDraft* current();
 
+        DialogueToolCatalog      catalog;
         std::vector<std::string> files;
         std::string              selected;
         std::string              error;

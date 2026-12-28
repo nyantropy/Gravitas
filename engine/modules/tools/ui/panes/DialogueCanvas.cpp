@@ -5,6 +5,7 @@
 #include <cmath>
 #include <map>
 
+#include "DialogueOperations.h"
 #include "EngineToolUiHelpers.h"
 #include "ToolStringUtils.h"
 #include "ToolTheme.h"
@@ -114,7 +115,10 @@ namespace gts::tools
             if (!node.end && local.x >= Width - 25 && local.y >= Body)
             {
                 output = std::min(static_cast<std::size_t>((local.y - Body) / Row), DialogueDraft::rows(node) - 1);
-                drag   = Drag::Link;
+                if (output < node.choices.size() && dialogueHandoff(editor.catalog, node.choices[output]))
+                    drag = Drag::None;
+                else
+                    drag = Drag::Link;
             }
             break;
         }
@@ -211,8 +215,12 @@ namespace gts::tools
                 const auto  count = DialogueDraft::rows(node);
                 for (std::size_t i = 0; i < count; ++i)
                 {
-                    const auto& target = i < node.choices.size() ? node.choices[i].targetNode : node.nextNode;
-                    const auto  from   = p + glm::vec2(Width, outputY(i)) * zoom;
+                    const auto* choice  = i < node.choices.size() ? &node.choices[i] : nullptr;
+                    const auto* handoff = choice ? dialogueHandoff(editor.catalog, *choice) : nullptr;
+                    const auto& target  = handoff && handoff->returnGraphId == graph.id ? graph.startNode
+                                          : choice                                      ? choice->targetNode
+                                                                                        : node.nextNode;
+                    const auto  from    = p + glm::vec2(Width, outputY(i)) * zoom;
                     if (linking() && id == draft->selection && output == i)
                     {
                         line(from, pointer, ToolTheme::focus, 3);
@@ -223,7 +231,10 @@ namespace gts::tools
                     const auto  to       = position(*draft, target) + glm::vec2(0, InputY) * zoom;
                     const bool  active   = id == draft->selection || target == draft->selection;
                     const bool  loop     = draft->loops.contains({id, i});
-                    const auto  color    = loop ? ToolTheme::warning : active ? ToolTheme::focus : ToolTheme::info;
+                    const auto  color    = handoff  ? ToolTheme::success
+                                           : loop   ? ToolTheme::warning
+                                           : active ? ToolTheme::focus
+                                                    : ToolTheme::info;
                     const float weight   = active ? 3 : 2;
                     const float stagger  = static_cast<float>(i % 4) * 10;
                     const float distance = (to.x - from.x) / zoom;
@@ -280,7 +291,7 @@ namespace gts::tools
                 const auto extent = glm::vec2(Width, height) * zoom / size;
                 context.ui.setLayout(
                     context.surface, card.root(), toolui::rect(origin.x, origin.y, extent.x, extent.y));
-                card.sync(context, *draft, node, accent, id == destination);
+                card.sync(context, *draft, editor.catalog, node, accent, id == destination);
             }
         }
         for (std::size_t i = usedLines; i < lines.size(); ++i)
@@ -314,6 +325,7 @@ namespace gts::tools
 
     void DialogueCanvas::Card::sync(ui::UiWidgetContext&          context,
                                     const DialogueDraft&          draft,
+                                    const DialogueToolCatalog&    catalog,
                                     const dialogue::DialogueNode& node,
                                     UiColor                       accent,
                                     bool                          destination)
@@ -324,13 +336,14 @@ namespace gts::tools
             auto& row      = outputs.emplace_back();
             row.background = addShape(context, UiNodeType::Rect);
             row.caption    = addShape(context, UiNodeType::Text);
+            row.detail     = addShape(context, UiNodeType::Text);
             row.badge      = addShape(context, UiNodeType::Text);
             row.port       = addShape(context, UiNodeType::Circle);
         }
         while (outputs.size() > count)
         {
             const auto& row = outputs.back();
-            for (auto handle : {row.background, row.caption, row.badge, row.port})
+            for (auto handle : {row.background, row.caption, row.detail, row.badge, row.port})
                 context.ui.removeNode(context.surface, handle);
             outputs.pop_back();
         }
@@ -391,28 +404,28 @@ namespace gts::tools
             heading = "END";
         text(speaker, heading, 22, 0, 116, 36, 16, accent);
         text(identifier, toolui::compact(id, 17), 142, 0, 132, 36, 13, ToolTheme::mutedText, UiHorizontalAlign::Right);
-        text(body,
-             node.text.empty() && !node.onEnterActions.empty() ? node.onEnterActions.front().id : node.text,
-             14,
-             34,
-             Width - 28,
-             68,
-             16,
-             ToolTheme::text,
-             UiHorizontalAlign::Left,
-             3);
+        std::string preview = node.text;
+        if (preview.empty() && !node.onEnterActions.empty())
+        {
+            const auto& action = node.onEnterActions.front();
+            const auto* spec   = findOperation(catalog.actions, action.id);
+            preview            = spec ? spec->label : action.id;
+        }
+        text(body, preview, 14, 34, Width - 28, 68, 16, ToolTheme::text, UiHorizontalAlign::Left, 3);
         socket(input, 0, InputY, ToolTheme::mutedText);
         for (std::size_t i = 0; i < outputs.size(); ++i)
         {
-            const auto& row    = outputs[i];
-            const auto* choice = i < node.choices.size() ? &node.choices[i] : nullptr;
-            const auto& target = choice ? choice->targetNode : node.nextNode;
-            const float y      = outputY(i);
-            const bool  loop   = draft.loops.contains({id, i});
-            const auto  color  = target.empty() || loop ? ToolTheme::warning
-                                 : choice               ? ToolTheme::curveViolet
-                                                        : ToolTheme::focus;
-            place(row.background, 4, y - 15, Width - 8, 28);
+            const auto& row     = outputs[i];
+            const auto* choice  = i < node.choices.size() ? &node.choices[i] : nullptr;
+            const auto& target  = choice ? choice->targetNode : node.nextNode;
+            const float y       = outputY(i);
+            const bool  loop    = draft.loops.contains({id, i});
+            const auto* handoff = choice ? dialogueHandoff(catalog, *choice) : nullptr;
+            const auto  color   = handoff                  ? ToolTheme::success
+                                  : target.empty() || loop ? ToolTheme::warning
+                                  : choice                 ? ToolTheme::curveViolet
+                                                           : ToolTheme::focus;
+            place(row.background, 4, y - 22, Width - 8, Row - 4);
             toolui::setRectPayload(context.ui,
                                    context.surface,
                                    row.background,
@@ -422,17 +435,45 @@ namespace gts::tools
                 caption = choice->conditions.empty() ? choice->text : "[?] " + choice->text;
             else if (node.end)
                 caption = "Immediate end";
+            std::string detail;
+            if (choice && !choice->conditions.empty())
+            {
+                const auto& condition = choice->conditions.front();
+                const auto* spec      = findOperation(catalog.conditions, condition.id);
+                detail                = spec ? spec->label : condition.id;
+                if (spec)
+                {
+                    for (const auto& argument : spec->arguments)
+                    {
+                        const auto value = condition.args.find(argument.key);
+                        if (value != condition.args.end())
+                            detail += " " + value->second;
+                    }
+                }
+                if (choice->conditions.size() > 1)
+                    detail += " +" + std::to_string(choice->conditions.size() - 1);
+            }
             std::string badge;
-            if (target.empty())
+            if (handoff)
+            {
+                badge = "RETURN";
+                if (detail.empty())
+                    detail = handoff->label;
+                detail = toolui::compact(detail, 21) + " > " +
+                         (handoff->returnGraphId == draft.document.graph.id ? "Start" : handoff->returnGraphId);
+            }
+            else if (target.empty())
                 badge = choice && !choice->actions.empty() ? "ACT + END" : "END";
             else if (loop)
                 badge = "LOOP";
             else if (choice && !choice->actions.empty())
                 badge = "ACTION";
-            text(row.caption, caption, 14, y - 15, Width - 106, 28, 14, ToolTheme::text);
-            text(row.badge, badge, Width - 97, y - 15, 77, 28, 13, color, UiHorizontalAlign::Right);
-            ui::setWidgetState(context, row.port, !node.end, false, false);
-            if (!node.end)
+            const float top = detail.empty() ? y - 12 : y - 22;
+            text(row.caption, caption, 14, top, Width - 106, 23, 14, ToolTheme::text);
+            text(row.badge, badge, Width - 97, top, 77, 23, 13, color, UiHorizontalAlign::Right);
+            text(row.detail, detail, 14, y, Width - 30, 18, 13, handoff ? ToolTheme::success : ToolTheme::curveViolet);
+            ui::setWidgetState(context, row.port, !node.end && !handoff, false, false);
+            if (!node.end && !handoff)
                 socket(row.port, Width, y, color);
         }
     }

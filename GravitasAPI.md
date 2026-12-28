@@ -3271,7 +3271,33 @@ card to move it. **Fit** frames the conversation. **Arrange** replaces
 the current layout, including authored positions. Drag a right port onto a
 card to connect it, onto empty canvas to disconnect, or press **Esc** to
 cancel. Gold return links mark loops. `[?]` marks a conditional choice.
-Action labels describe the presence of callbacks without running them.
+The card shows its first condition and a count of additional requirements.
+
+Supply `config.tools.dialogueCatalog` before engine construction to enable
+the operation pickers. `DialogueToolCatalog.h` in `gravitas_tool_contracts`
+defines the owned `gts::tools::DialogueToolCatalog`. Its `actions` and
+`conditions` lists contain `DialogueOperation` values in menu order.
+Use unique callback IDs within each list, a label, a description and
+ordered `DialogueArgument` entries. Use each argument's serialized key,
+display label and `DialogueArgumentKind`. The editor checks nonblank
+`Text`, signed decimal `Integer`, `Boolean` (`true` or `false`) and
+`Selection` (one of the supplied `options`). Values remain strings in JSON.
+Mark arguments `optional` when the handler accepts an omitted key.
+**Default** omits an optional dropdown value. The host registers handlers
+separately. The editor never needs a runtime, game state or executable callbacks.
+
+Use **On entry** and **On exit** for node actions. Each choice has
+**Conditions** (all must pass) and **Actions**. Add, reorder or remove
+operations in these lists. **Save** checks declared arguments and
+preserves unlisted operations and extra arguments. An empty catalogue
+still allows graph editing.
+
+For an action that hands control to the host, set `returnGraphId` to the
+graph the host later restarts. Add one such action to a choice with no
+target. Disconnect an existing target first. The inspector names the
+return destination. A green line leads to the current start card for a
+same-graph return. Remove the handoff to reconnect the output. This
+annotation creates no playback edge and writes no metadata to the graph.
 
 **Find in conversation** filters the node list by ID, speaker, dialogue
 or choice text. **Edit** toggles the selected node's inspector. Leave the

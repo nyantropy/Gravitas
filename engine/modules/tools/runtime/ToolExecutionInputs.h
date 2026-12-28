@@ -2,6 +2,7 @@
 
 #include <filesystem>
 
+#include "DialogueToolCatalog.h"
 #include "RendererExecutionInputs.h"
 #include "RendererWorldInstaller.h"
 
@@ -19,5 +20,6 @@ namespace gts::tools
         EcsSystemGroup        timingGroup;
         ToolPreviewInputs     preview;
         std::filesystem::path dialogueDirectory;
+        DialogueToolCatalog   dialogueCatalog;
     };
 } // namespace gts::tools

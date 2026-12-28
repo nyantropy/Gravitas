@@ -18,7 +18,7 @@ namespace gts::tools
                         .visibleInParticles = false,
                         .visibleInAssets    = false,
                         .visibleInDialogue  = true}),
-          editor(session), canvas(session)
+          editor(session), inspector(session.catalog), canvas(session)
     {
     }
 

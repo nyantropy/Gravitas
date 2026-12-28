@@ -2,6 +2,8 @@
 
 #include <filesystem>
 
+#include "DialogueToolCatalog.h"
+
 // settings for our shitty tooling
 struct ToolSettings
 {
@@ -12,5 +14,6 @@ struct ToolSettings
     bool debugOverlayEnabledByDefault = false;
 
     // Host-owned source directory. Empty disables dialogue discovery.
-    std::filesystem::path dialogueDirectory;
+    std::filesystem::path           dialogueDirectory;
+    gts::tools::DialogueToolCatalog dialogueCatalog;
 };

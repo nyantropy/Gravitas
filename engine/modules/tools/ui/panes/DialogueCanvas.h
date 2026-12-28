@@ -33,6 +33,7 @@ namespace gts::tools
             Card(ui::UiWidgetContext& context, UiHandle parent, BitmapFont* font);
             void sync(ui::UiWidgetContext&          context,
                       const DialogueDraft&          draft,
+                      const DialogueToolCatalog&    catalog,
                       const dialogue::DialogueNode& node,
                       UiColor                       accent,
                       bool                          destination);
@@ -41,7 +42,7 @@ namespace gts::tools
 
             struct RowWidgets
             {
-                UiHandle background, caption, badge, port;
+                UiHandle background, caption, detail, badge, port;
             };
             BitmapFont*             font;
             UiHandle                stripe, speaker, identifier, body, input;
