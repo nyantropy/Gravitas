@@ -136,9 +136,8 @@ namespace gts::tools
                                                              const RenderViewportRect&              viewport,
                                                              const EngineToolInputCaptureComponent* inputCapture)
     {
-        EditorPreviewRenderData data;
         if (!installed)
-            return data;
+            return {};
 
         const glm::vec3 defaultTarget   = asset.preview.cameraTarget;
         glm::vec3       defaultPosition = asset.preview.cameraPosition;
@@ -186,13 +185,7 @@ namespace gts::tools
 
         world.updateControllers(previewCtx);
 
-        const std::vector<RenderCommand>& commands = renderPipeline.build(world);
-        data.enabled                               = true;
-        data.viewport                              = viewport;
-        data.renderList        = commands;
-        data.materialFrameData = renderPipeline.getLatestSnapshot().materialFrameData;
-        data.objectUploads     = renderPipeline.getLatestSnapshot().objectUploads;
-        data.cameraUploads     = renderPipeline.getLatestSnapshot().cameraUploads;
+        auto data = extractPreview(world, renderPipeline, viewport);
         data.particleData = gts::rendering::particleFrame(world);
         return data;
     }

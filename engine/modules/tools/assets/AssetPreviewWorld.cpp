@@ -354,9 +354,8 @@ namespace gts::tools
                                                           uint32_t                                colliderHighlight,
                                                           const EngineToolInputCaptureComponent&  inputCapture)
     {
-        EditorPreviewRenderData data;
         if (!installed || !entityAlive(assetEntity))
-            return data;
+            return {};
 
         if (!entityAlive(cameraEntity))
             createCamera();
@@ -478,14 +477,7 @@ namespace gts::tools
 
         world.updateControllers(previewCtx);
 
-        const std::vector<RenderCommand>& commands = renderPipeline.build(world);
-        data.enabled                               = true;
-        data.viewport                              = viewport;
-        data.renderList        = commands;
-        const auto& snapshot   = renderPipeline.getLatestSnapshot();
-        data.materialFrameData = snapshot.materialFrameData;
-        data.objectUploads     = snapshot.objectUploads;
-        data.cameraUploads     = snapshot.cameraUploads;
+        auto data = extractPreview(world, renderPipeline, viewport);
         if (!clothSelection || clothView != ClothView::Isolate)
             data.modelFrame = renderPipeline.extractModels(world, inputs.renderer.resources);
         return data;

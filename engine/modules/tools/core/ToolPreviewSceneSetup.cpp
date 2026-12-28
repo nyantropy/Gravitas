@@ -1,4 +1,6 @@
 #include "ToolPreviewSceneSetup.h"
+#include "EditorPreviewRenderData.h"
+#include "RenderPipeline.h"
 #include "GtsStaticVertex.h"
 #include "ToolExecutionInputs.h"
 #include "TransformSceneFeature.h"
@@ -10,6 +12,20 @@ namespace gts::tools
         const auto& execution = inputs.execution;
         gts::transform::installTransformFeature(world, execution.defaultSelection, execution.preparation);
         inputs.renderer.install(world, execution);
+    }
+
+    EditorPreviewRenderData
+    extractPreview(ECSWorld& world, RenderPipeline& pipeline, const RenderViewportRect& viewport)
+    {
+        EditorPreviewRenderData data;
+        data.enabled           = true;
+        data.viewport          = viewport;
+        data.renderList        = pipeline.build(world);
+        const auto& snapshot   = pipeline.getLatestSnapshot();
+        data.materialFrameData = snapshot.materialFrameData;
+        data.objectUploads     = snapshot.objectUploads;
+        data.cameraUploads     = snapshot.cameraUploads;
+        return data;
     }
 
     void appendPreviewGridLine(std::vector<GtsStaticVertex>& vertices,
