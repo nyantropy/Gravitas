@@ -106,6 +106,7 @@ void ParticleEmitterSystem::update(const EcsControllerContext& ctx)
     budgetFrame.maxSimulatedParticles = budget.maxSimulatedParticles;
     budgetFrame.maxSpawnedPerFrame    = budget.maxSpawnedPerFrame;
 
+    // Every descriptor and effect layer contributes to the budget, even without a resolved transform.
     size_t     emitterCount = 0;
     const auto countBudget  = [&](const ParticleEmitterComponent& emitter)
     {
@@ -142,16 +143,15 @@ void ParticleEmitterSystem::update(const EcsControllerContext& ctx)
         return emitterTransform;
     };
 
-    struct EmitterWork
-    {
-        const ParticleEmitterComponent&  emitter;
-        ParticleEmitterRuntimeComponent& runtime;
-        EmitterTransform                 transform;
-        Metrics                          timings{};
-        std::exception_ptr               error{};
-    };
     // Only borrow components for this update. Resource requests stay on the world thread.
-    std::vector<EmitterWork> work;
+    struct ClearAfterUpdate
+    {
+        std::vector<EmitterWork>& items;
+        ~ClearAfterUpdate()
+        {
+            items.clear();
+        }
+    } clear{work};
     work.reserve(emitterCount);
     size_t     activeParticles = 0;
     const auto gather          = [&](const ParticleEmitterComponent&  emitter,

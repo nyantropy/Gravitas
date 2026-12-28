@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <limits>
 #include <vector>
 
@@ -93,6 +94,15 @@ class ParticleEmitterSystem : public ECSControllerSystem
         ParticleBlendMode    blendMode = ParticleBlendMode::Alpha;
     };
 
+    struct EmitterWork
+    {
+        const ParticleEmitterComponent&  emitter;
+        ParticleEmitterRuntimeComponent& runtime;
+        EmitterTransform                 transform;
+        Metrics                          timings{};
+        std::exception_ptr               error{};
+    };
+
     struct EmitterOutput
     {
         // Bounds and extraction share one emitter's positions at a time.
@@ -110,6 +120,7 @@ class ParticleEmitterSystem : public ECSControllerSystem
                             const CameraInfo&                      camera);
     };
 
+    std::vector<EmitterWork> work;
     std::vector<EmitterOutput>         outputs;
     std::vector<ExtractedParticle>     alphaParticles;
     std::vector<ExtractedParticle>     additiveParticles;
