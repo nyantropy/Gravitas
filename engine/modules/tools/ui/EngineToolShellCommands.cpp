@@ -284,22 +284,22 @@ namespace gts::tools
     bool EngineToolShellSystem::applyPropertyEdit(const ToolCommand& command, std::string& status)
     {
         if (command.value == PropertyEmitterEnabled)
-            return particleSession.setSelectedEmitterEnabled(command.boolValue, status);
+            return particleSession.setModuleParameter("emitterEnabled", command.boolValue, status, "spawn.basic");
         if (command.value == PropertyEmitterMaxParticles)
-            return particleSession.setSelectedEmitterMaxParticles(command.uintValue, status);
+            return particleSession.setModuleParameter("maxParticles", command.uintValue, status, "spawn.basic");
         if (command.value == PropertyEmitterEmissionRate)
-            return particleSession.setSelectedEmitterEmissionRate(command.floatValue, status);
+            return particleSession.setModuleParameter("emissionRate", command.floatValue, status, "spawn.basic");
         if (command.value == PropertyEmitterLifetimeMin)
-            return particleSession.setSelectedEmitterLifetimeMin(command.floatValue, status);
+            return particleSession.setModuleParameter("lifetimeMin", command.floatValue, status, "lifetime.basic");
         if (command.value == PropertyEmitterLifetimeMax)
-            return particleSession.setSelectedEmitterLifetimeMax(command.floatValue, status);
+            return particleSession.setModuleParameter("lifetimeMax", command.floatValue, status, "lifetime.basic");
         if (command.value == PropertyModuleEnabled)
             return particleSession.setSelectedModuleEnabled(command.boolValue, status);
         if (command.value.starts_with(PropertyModuleParameter))
-            return particleSession.setSelectedModuleParameter(
+            return particleSession.setModuleParameter(
                 command.value.substr(PropertyModuleParameter.size()), command.floatValue, status);
         if (command.value.starts_with(PropertyModuleEnum))
-            return particleSession.setSelectedModuleParameter(
+            return particleSession.setModuleParameter(
                 command.value.substr(PropertyModuleEnum.size()), command.uintValue, status);
 
         status = "UNKNOWN PROPERTY";

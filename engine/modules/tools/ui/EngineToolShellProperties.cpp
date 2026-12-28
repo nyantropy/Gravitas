@@ -210,27 +210,41 @@ namespace gts::tools
         ToolPropertySection emitterSection;
         emitterSection.collapseKey = "particle.emitter";
         emitterSection.title       = "Emitter   /   " + (emitter->name.empty() ? emitter->stableId : emitter->name);
+        const auto& program        = emitter->compiledProgram;
+        const auto& descriptor     = program.runtimeDescriptor;
         emitterSection.properties.push_back(
-            boolProperty(PropertyEmitterEnabled, "Emitter enabled", emitter->compiledProgram.runtimeDescriptor.enabled));
-        emitterSection.properties.push_back(uintProperty(
-            PropertyEmitterMaxParticles, "Max particles", emitter->compiledProgram.runtimeDescriptor.maxParticles, 1u, 4096u, 16u));
-        auto rate = floatProperty(
-            PropertyEmitterEmissionRate, "Emission rate", emitter->compiledProgram.runtimeDescriptor.emissionRate, 0.0f, 512.0f, 1.0f);
-        rate.showSlider = true;
+            boolProperty(PropertyEmitterEnabled, "Emitter enabled", descriptor.enabled));
+        const auto* spawnDefinition = gts::particles::findParticleModuleDefinition("spawn.basic");
+        const auto* limit           = gts::particles::findParameterDefinition(spawnDefinition, "maxParticles");
+        emitterSection.properties.push_back(uintProperty(PropertyEmitterMaxParticles,
+                                                         "Max particles",
+                                                         descriptor.maxParticles,
+                                                         static_cast<uint32_t>(limit->minValue),
+                                                         static_cast<uint32_t>(limit->maxValue),
+                                                         16u));
+        const auto* emission = gts::particles::findParameterDefinition(spawnDefinition, "emissionRate");
+        auto        rate     = floatProperty(PropertyEmitterEmissionRate,
+                                             "Emission rate",
+                                             descriptor.emissionRate,
+                                             emission->minValue,
+                                             emission->maxValue,
+                                             1.0f);
+        rate.showSlider      = true;
         emitterSection.properties.push_back(std::move(rate));
-        emitterSection.properties.push_back(floatProperty(PropertyEmitterLifetimeMin,
-                                                          "Lifetime min",
-                                                          emitter->compiledProgram.runtimeDescriptor.lifetimeMin,
-                                                          0.01f,
-                                                          std::max(0.01f, emitter->compiledProgram.runtimeDescriptor.lifetimeMax),
-                                                          0.10f));
-        emitterSection.properties.push_back(floatProperty(PropertyEmitterLifetimeMax,
-                                                          "Lifetime max",
-                                                          emitter->compiledProgram.runtimeDescriptor.lifetimeMax,
-                                                          emitter->compiledProgram.runtimeDescriptor.lifetimeMin,
-                                                          60.0f,
-                                                          0.10f));
-        const auto& program = emitter->compiledProgram;
+        const auto lifetime =
+            std::ranges::find(emitter->modules, "lifetime.basic", &gts::particles::ParticleModuleInstance::typeId);
+        if (lifetime != emitter->modules.end())
+        {
+            const auto* timing      = gts::particles::findParticleModuleDefinition(lifetime->typeId);
+            const auto  addLifetime = [&](const char* id, const char* label, const char* key, float value)
+            {
+                const auto* field      = gts::particles::findParameterDefinition(timing, key);
+                const auto [low, high] = ParticleEditorSession::floatParameterBounds(*lifetime, *field);
+                emitterSection.properties.push_back(floatProperty(id, label, value, low, high, 0.1f));
+            };
+            addLifetime(PropertyEmitterLifetimeMin, "Lifetime min", "lifetimeMin", descriptor.lifetimeMin);
+            addLifetime(PropertyEmitterLifetimeMax, "Lifetime max", "lifetimeMax", descriptor.lifetimeMax);
+        }
         emitterSection.properties.push_back(
             readOnlyProperty("particle.emitter.program",
                              "Program",

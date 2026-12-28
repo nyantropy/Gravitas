@@ -46,25 +46,16 @@ namespace gts::tools
 
         bool removeEmitter(std::string& status);
 
-        bool setSelectedEmitterEnabled(bool enabled, std::string& status);
-
-        bool setSelectedEmitterMaxParticles(uint32_t maxParticles, std::string& status);
-
-        bool setSelectedEmitterEmissionRate(float emissionRate, std::string& status);
-
-        bool setSelectedEmitterLifetimeMin(float lifetimeMin, std::string& status);
-
-        bool setSelectedEmitterLifetimeMax(float lifetimeMax, std::string& status);
-
         bool setSelectedModuleEnabled(bool enabled, std::string& status);
 
         static std::pair<float, float>
         floatParameterBounds(const gts::particles::ParticleModuleInstance&            module,
                              const gts::particles::ParticleModuleParameterDefinition& field);
 
-        bool setSelectedModuleParameter(const std::string&            parameterId,
-                                        std::variant<float, uint32_t> value,
-                                        std::string&                  status);
+        bool setModuleParameter(const std::string&                  parameterId,
+                                std::variant<float, uint32_t, bool> value,
+                                std::string&                        status,
+                                const std::string&                  moduleType = {});
 
         ParticleEffectEmitter* selectedEmitter();
 
@@ -79,9 +70,7 @@ namespace gts::tools
         private:
         bool writeAsset(std::string path, ParticleEffectAsset saveAsset, std::string& status);
 
-        static void recompileEmitter(ParticleEffectEmitter& emitter);
-
-        gts::particles::ParticleModuleInstance* selectedEmitterModule(const std::string& type, std::string& status);
+        static void compileNewEmitter(ParticleEffectEmitter& emitter);
 
         bool                loaded            = false;
         bool                dirty             = false;

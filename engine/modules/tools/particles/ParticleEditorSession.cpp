@@ -133,7 +133,7 @@ namespace gts::tools
         {
             auto& emitter   = asset.emitters.emplace_back();
             emitter.modules = gts::particles::buildModulesFromEmitterDescriptor({});
-            recompileEmitter(emitter);
+            compileNewEmitter(emitter);
         }
         asset.metadata.name = name;
         if (!writeAsset(path.generic_string(), std::move(asset), status))
@@ -231,7 +231,7 @@ namespace gts::tools
         {
             emitter.stableId = "emitter_" + std::to_string(number++);
         } while (std::ranges::find(emitters, emitter.stableId, &ParticleEffectEmitter::stableId) != emitters.end());
-        recompileEmitter(emitter);
+        compileNewEmitter(emitter);
         emitters.push_back(std::move(emitter));
         selectEmitter(emitters.size() - 1);
         dirty  = true;
@@ -265,121 +265,6 @@ namespace gts::tools
         return true;
     }
 
-    bool ParticleEditorSession::setSelectedEmitterEnabled(bool enabled, std::string& status)
-    {
-        ParticleEffectEmitter* emitter = selectedEmitter();
-        if (emitter == nullptr)
-        {
-            status = "NO EMITTER SELECTED";
-            return false;
-        }
-
-        if (emitter->compiledProgram.runtimeDescriptor.enabled == enabled)
-            return false;
-
-        auto* module = selectedEmitterModule("spawn.basic", status);
-        if (!module)
-            return false;
-        gts::particles::setBoolParameter(*module, "emitterEnabled", enabled);
-        recompileEmitter(*emitter);
-        dirty  = true;
-        status = emitter->compiledProgram.runtimeDescriptor.enabled ? "EMITTER ENABLED" : "EMITTER DISABLED";
-        return true;
-    }
-
-    bool ParticleEditorSession::setSelectedEmitterMaxParticles(uint32_t maxParticles, std::string& status)
-    {
-        ParticleEffectEmitter* emitter = selectedEmitter();
-        if (emitter == nullptr)
-        {
-            status = "NO EMITTER SELECTED";
-            return false;
-        }
-
-        const uint32_t clamped = std::max(1u, maxParticles);
-        if (emitter->compiledProgram.runtimeDescriptor.maxParticles == clamped)
-            return false;
-
-        auto* module = selectedEmitterModule("spawn.basic", status);
-        if (!module)
-            return false;
-        gts::particles::setUIntParameter(*module, "maxParticles", clamped);
-        recompileEmitter(*emitter);
-        dirty  = true;
-        status = "MAX PARTICLES UPDATED";
-        return true;
-    }
-
-    bool ParticleEditorSession::setSelectedEmitterEmissionRate(float emissionRate, std::string& status)
-    {
-        ParticleEffectEmitter* emitter = selectedEmitter();
-        if (emitter == nullptr)
-        {
-            status = "NO EMITTER SELECTED";
-            return false;
-        }
-
-        const float clamped = std::max(0.0f, emissionRate);
-        if (emitter->compiledProgram.runtimeDescriptor.emissionRate == clamped)
-            return false;
-
-        auto* module = selectedEmitterModule("spawn.basic", status);
-        if (!module)
-            return false;
-        gts::particles::setFloatParameter(*module, "emissionRate", clamped);
-        recompileEmitter(*emitter);
-        dirty  = true;
-        status = "EMISSION RATE UPDATED";
-        return true;
-    }
-
-    bool ParticleEditorSession::setSelectedEmitterLifetimeMin(float lifetimeMin, std::string& status)
-    {
-        ParticleEffectEmitter* emitter = selectedEmitter();
-        if (emitter == nullptr)
-        {
-            status = "NO EMITTER SELECTED";
-            return false;
-        }
-
-        const float clamped =
-            std::clamp(lifetimeMin, 0.01f, std::max(0.01f, emitter->compiledProgram.runtimeDescriptor.lifetimeMax));
-        if (emitter->compiledProgram.runtimeDescriptor.lifetimeMin == clamped)
-            return false;
-
-        auto* module = selectedEmitterModule("lifetime.basic", status);
-        if (!module)
-            return false;
-        gts::particles::setFloatParameter(*module, "lifetimeMin", clamped);
-        recompileEmitter(*emitter);
-        dirty  = true;
-        status = "LIFETIME MIN UPDATED";
-        return true;
-    }
-
-    bool ParticleEditorSession::setSelectedEmitterLifetimeMax(float lifetimeMax, std::string& status)
-    {
-        ParticleEffectEmitter* emitter = selectedEmitter();
-        if (emitter == nullptr)
-        {
-            status = "NO EMITTER SELECTED";
-            return false;
-        }
-
-        const float clamped = std::max(emitter->compiledProgram.runtimeDescriptor.lifetimeMin, lifetimeMax);
-        if (emitter->compiledProgram.runtimeDescriptor.lifetimeMax == clamped)
-            return false;
-
-        auto* module = selectedEmitterModule("lifetime.basic", status);
-        if (!module)
-            return false;
-        gts::particles::setFloatParameter(*module, "lifetimeMax", clamped);
-        recompileEmitter(*emitter);
-        dirty  = true;
-        status = "LIFETIME MAX UPDATED";
-        return true;
-    }
-
     bool ParticleEditorSession::setSelectedModuleEnabled(bool enabled, std::string& status)
     {
         ParticleEffectEmitter* emitter = selectedEmitter();
@@ -394,7 +279,7 @@ namespace gts::tools
             return false;
 
         module.enabled = enabled;
-        recompileEmitter(*emitter);
+        emitter->compiledProgram = gts::particles::compileParticleEffectEmitter(*emitter);
         dirty  = true;
         status = enabled ? "MODULE ENABLED" : "MODULE DISABLED";
         return true;
@@ -406,29 +291,47 @@ namespace gts::tools
     {
         float minimum = field.minValue;
         float maximum = field.maxValue;
-        if (field.id == "ringInnerRadius")
+        if (field.id == "lifetimeMin")
+            maximum = std::max(minimum, gts::particles::floatParameter(module, "lifetimeMax"));
+        else if (field.id == "lifetimeMax")
+        {
+            minimum = std::max(minimum, gts::particles::floatParameter(module, "lifetimeMin"));
+            maximum = std::max(minimum, maximum);
+        }
+        else if (field.id == "ringInnerRadius")
             maximum = std::clamp(gts::particles::floatParameter(module, "ringOuterRadius"), minimum, maximum);
         else if (field.id == "ringOuterRadius")
             minimum = std::clamp(gts::particles::floatParameter(module, "ringInnerRadius"), minimum, maximum);
         return {minimum, maximum};
     }
 
-    bool ParticleEditorSession::setSelectedModuleParameter(const std::string&            parameterId,
-                                                           std::variant<float, uint32_t> value,
-                                                           std::string&                  status)
+    bool ParticleEditorSession::setModuleParameter(const std::string&                  parameterId,
+                                                   std::variant<float, uint32_t, bool> value,
+                                                   std::string&                        status,
+                                                   const std::string&                  moduleType)
     {
+        using namespace gts::particles;
         auto* emitter = selectedEmitter();
-        if (!emitter || moduleIndex >= emitter->modules.size())
+        if (!emitter)
         {
-            status = "NO MODULE SELECTED";
+            status = "NO EMITTER SELECTED";
             return false;
         }
 
-        auto&       module     = emitter->modules[moduleIndex];
+        const bool quick   = !moduleType.empty();
+        auto&      modules = emitter->modules;
+        const auto target  = quick ? std::ranges::find(modules, moduleType, &ParticleModuleInstance::typeId)
+                                   : modules.begin() + std::min(moduleIndex, modules.size());
+        if (target == modules.end() || !target->enabled)
+        {
+            status = quick ? "REQUIRES ENABLED MODULE " + moduleType : "NO MODULE SELECTED";
+            return false;
+        }
+        auto&       module     = *target;
         const auto* definition = gts::particles::findParticleModuleDefinition(module.typeId);
         const auto* field      = gts::particles::findParameterDefinition(definition, parameterId);
         auto*       parameter  = gts::particles::findParameter(module, parameterId);
-        if (!module.enabled || !field || !parameter || parameter->type != field->type)
+        if (!field || !parameter || parameter->type != field->type)
         {
             status = "INVALID MODULE PARAMETER";
             return false;
@@ -436,15 +339,31 @@ namespace gts::tools
         if (const auto* number = std::get_if<float>(&value))
         {
             const auto [minimum, maximum] = floatParameterBounds(module, *field);
-            if (field->type != gts::particles::ParticleModuleParameterType::Float || !std::isfinite(*number) ||
-                *number < minimum || *number > maximum)
+            const float next              = quick ? std::clamp(*number, minimum, maximum) : *number;
+            if (field->type != ParticleModuleParameterType::Float || !std::isfinite(*number) || next < minimum ||
+                next > maximum)
             {
                 status = field->label + " OUT OF RANGE";
                 return false;
             }
-            if (parameter->floatValue == *number)
+            if (parameter->floatValue == next)
                 return false;
-            parameter->floatValue = *number;
+            parameter->floatValue = next;
+        }
+        else if (const auto* enabled = std::get_if<bool>(&value))
+        {
+            if (field->type != ParticleModuleParameterType::Bool || parameter->boolValue == *enabled)
+                return false;
+            parameter->boolValue = *enabled;
+        }
+        else if (field->type == ParticleModuleParameterType::UInt)
+        {
+            const auto next = std::clamp(std::get<uint32_t>(value),
+                                         static_cast<uint32_t>(field->minValue),
+                                         static_cast<uint32_t>(field->maxValue));
+            if (parameter->uintValue == next)
+                return false;
+            parameter->uintValue = next;
         }
         else
         {
@@ -460,9 +379,9 @@ namespace gts::tools
                 return false;
             parameter->uintValue = option;
         }
-        recompileEmitter(*emitter);
-        dirty  = true;
-        status = field->label + " UPDATED";
+        emitter->compiledProgram = gts::particles::compileParticleEffectEmitter(*emitter);
+        dirty                    = true;
+        status                   = field->label + " UPDATED";
         return true;
     }
 
@@ -514,22 +433,9 @@ namespace gts::tools
         return toolui::compact(toolui::stemName(currentPath), 36);
     }
 
-    void ParticleEditorSession::recompileEmitter(ParticleEffectEmitter& emitter)
+    void ParticleEditorSession::compileNewEmitter(ParticleEffectEmitter& emitter)
     {
         gts::particles::syncParticleGraphWithModules(emitter);
         emitter.compiledProgram = gts::particles::compileParticleEffectEmitter(emitter);
-    }
-
-    gts::particles::ParticleModuleInstance* ParticleEditorSession::selectedEmitterModule(const std::string& type,
-                                                                                         std::string&       status)
-    {
-        auto&      modules = selectedEmitter()->modules;
-        const auto module  = std::ranges::find(modules, type, &gts::particles::ParticleModuleInstance::typeId);
-        if (module == modules.end() || !module->enabled)
-        {
-            status = "REQUIRES ENABLED MODULE " + type;
-            return nullptr;
-        }
-        return &*module;
     }
 } // namespace gts::tools
