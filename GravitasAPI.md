@@ -2284,7 +2284,9 @@ current world only for their call. Headless dialogue links core without renderin
 
 `gravitas_dialogue` is compiled. Include `DialogueSystem.h` in place of the removed
 `.hpp`; it remains the controller-system entry point. Register graphs through
-`DialogueGraphRegistryComponent::addGraph` and request starts through
+`DialogueGraphRegistryComponent::addGraph` by value. Passing `std::move(graph)`
+transfers an owned graph after validation. The registry replaces an existing
+entry for the same nonempty ID. Request starts through
 `DialogueStartRequestComponent::requestGraphId` or `requestGraph`. Registry storage
 and pending-request fields are private. The system consumes a pending request once,
 including an unknown graph ID; an unresolved ID leaves the current runtime alone.

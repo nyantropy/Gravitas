@@ -1,11 +1,13 @@
 #include "DialogueRuntimeComponent.h"
 
+#include <utility>
+
 namespace gts::dialogue
 {
-    void DialogueGraphRegistryComponent::addGraph(const DialogueGraph& graph)
+    void DialogueGraphRegistryComponent::addGraph(DialogueGraph graph)
     {
         if (!graph.id.empty())
-            graphs[graph.id] = graph;
+            graphs.insert_or_assign(graph.id, std::move(graph));
     }
 
     const DialogueGraph* DialogueGraphRegistryComponent::findGraph(const std::string& graphId) const

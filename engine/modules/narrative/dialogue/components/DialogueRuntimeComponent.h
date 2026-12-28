@@ -14,7 +14,7 @@ namespace gts::dialogue
 
     struct DialogueGraphRegistryComponent
     {
-        void addGraph(const DialogueGraph& graph);
+        void addGraph(DialogueGraph graph);
 
         const DialogueGraph* findGraph(const std::string& graphId) const;
 
