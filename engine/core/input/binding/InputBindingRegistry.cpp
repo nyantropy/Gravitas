@@ -6,6 +6,7 @@
 #include <functional>
 #include <limits>
 #include <unordered_set>
+#include <utility>
 
 #include "GtsKey.h"
 
@@ -344,9 +345,16 @@ void InputBindingRegistry::update(const InputSnapshot&              rawInput,
     std::array<std::unordered_set<std::string>, 2> queuedPressedActions;
     std::array<std::unordered_set<std::string>, 2> queuedReleasedActions;
 
+    struct TriggerGroup
+    {
+        std::vector<const InputBinding*> candidates;
+        const std::string*               owner = nullptr;
+        std::vector<std::string>         conflicts;
+    };
+
     const auto processContext = [&](const std::string& context)
     {
-        std::unordered_map<ConsumedInput, std::vector<const InputBinding*>, ConsumedInputHash> candidates;
+        std::unordered_map<ConsumedInput, TriggerGroup, ConsumedInputHash> groups;
         for (const auto& binding : bindings)
         {
             if (binding.context != context)
@@ -376,30 +384,34 @@ void InputBindingRegistry::update(const InputSnapshot&              rawInput,
             if (consumed.contains(consumedInput))
                 continue;
 
-            candidates[consumedInput].push_back(&binding);
+            auto& group = groups[consumedInput];
+            group.candidates.push_back(&binding);
+            if (binding.passthrough)
+                continue;
+            if (!group.owner)
+                group.owner = &binding.action;
+            else if (*group.owner != binding.action)
+                group.conflicts.push_back(binding.action);
         }
 
-        for (const auto& [physicalInput, group] : candidates)
+        for (auto& [physicalInput, group] : groups)
         {
-            std::vector<std::string> exclusiveActions;
-            for (const auto* binding : group)
-            {
-                if (!binding->passthrough)
-                    exclusiveActions.push_back(binding->action);
-            }
-            std::sort(exclusiveActions.begin(), exclusiveActions.end());
-            exclusiveActions.erase(std::unique(exclusiveActions.begin(), exclusiveActions.end()),
-                                   exclusiveActions.end());
-            const bool conflicting = exclusiveActions.size() > 1;
-            if (conflicting)
-                routingConflicts.push_back({context, physicalInput.type, physicalInput.code, exclusiveActions});
-            if (!exclusiveActions.empty())
+            if (group.owner)
                 consumed.insert(physicalInput);
+            const bool passthroughOnly = !group.conflicts.empty();
+            if (passthroughOnly)
+            {
+                auto& actions = group.conflicts;
+                actions.push_back(*group.owner);
+                std::ranges::sort(actions);
+                actions.erase(std::unique(actions.begin(), actions.end()), actions.end());
+                routingConflicts.push_back({context, physicalInput.type, physicalInput.code, std::move(actions)});
+            }
 
-            for (const auto* candidate : group)
+            for (const auto* candidate : group.candidates)
             {
                 const auto& binding = *candidate;
-                if (conflicting && !binding.passthrough)
+                if (passthroughOnly && !binding.passthrough)
                     continue;
 
                 ActionState& actionState = actionStates[binding.action];
