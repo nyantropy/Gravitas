@@ -47,11 +47,11 @@ namespace gts::tools
         return (error ? path.lexically_normal() : target).generic_string();
     }
 
-    ToolShellView EngineToolShellSystem::buildView(const EcsControllerContext&         ctx,
-                                                   const EngineToolStateComponent&     state,
-                                                   const EngineToolWorkspaceComponent& workspace)
+    void EngineToolShellSystem::fillView(const EcsControllerContext&     ctx,
+                                         const EngineToolStateComponent& state,
+                                         ToolShellView&                  view) const
     {
-        ToolShellView view;
+        const auto& workspace      = ctx.world.getSingleton<EngineToolWorkspaceComponent>();
         view.activeWorkspace       = activeWorkspace;
         view.topBarHeight          = workspace.topBarHeight;
         view.viewportToolbarHeight = workspace.viewportToolbarHeight;
@@ -66,13 +66,8 @@ namespace gts::tools
         view.activeSceneName       = ctx.activeSceneName == nullptr ? "" : *ctx.activeSceneName;
         view.status                = state.status;
         if (activeWorkspace == ToolWorkspace::Dialogue)
-            return view;
-        view.previewTexture        = previewCoordinator.texture();
-
-        auto& settings             = debugdraw::ensureSettings(ctx.world);
-        view.debugGuidesAvailable  = settings.enabled && activeWorkspace != ToolWorkspace::Particles;
-        view.cameraGuidesVisible   = settings.showCameras;
-        view.colliderGuidesVisible = settings.showColliders;
+            return;
+        view.previewTexture = previewCoordinator.texture();
 
         if (activeWorkspace == ToolWorkspace::World)
         {
@@ -85,13 +80,11 @@ namespace gts::tools
                     view.scenes.push_back({scene.id, label, scene.id == view.activeSceneName});
                 }
             }
-            worldEditor.fillView(ctx, state, view);
         }
         else if (activeWorkspace == ToolWorkspace::Assets)
             fillAssetRows(view);
         else
         {
-            particleSession.clampSelection();
             fillParticleRows(view);
             if (!view.particleLoaded)
                 view.previewMessage = "Choose an effect to preview";
@@ -104,10 +97,7 @@ namespace gts::tools
         const auto* asset      = activeWorkspace == ToolWorkspace::Assets ? assetSession.selected() : nullptr;
         const bool  canInspect = view.details || (asset && asset->valid);
         if (!view.debugGuidesAvailable || !view.colliderGuidesVisible || !canInspect)
-        {
-            settings.colliderHighlight = {};
-            return view;
-        }
+            return;
 
         std::span<const physics::ColliderShape> shapes;
         if (asset)
@@ -119,11 +109,7 @@ namespace gts::tools
         else if (ctx.world.hasComponent<ColliderComponent>(state.selectedEntity))
             shapes = ctx.world.getComponent<ColliderComponent>(state.selectedEntity).shapes;
 
-        auto&      highlight = settings.colliderHighlight;
-        const bool sameOwner =
-            asset ? highlight.manifest == asset->manifestPath : highlight.entity == state.selectedEntity;
-        if (highlight.shape != 0 && (!sameOwner || highlight.shape > shapes.size()))
-            highlight = {};
+        const auto& highlight = ctx.world.getSingleton<debugdraw::DebugDrawSettingsComponent>().colliderHighlight;
 
         ToolCommand select(ToolCommandType::HighlightCollider, activeWorkspace);
         if (asset)
@@ -134,7 +120,6 @@ namespace gts::tools
             view.propertySections.begin(),
             ColliderInspector::describe(
                 shapes, highlight.shape, std::move(select), view.colliderSource, view.collisionNode));
-        return view;
     }
 
     void EngineToolShellSystem::fillAssetRows(ToolShellView& view) const

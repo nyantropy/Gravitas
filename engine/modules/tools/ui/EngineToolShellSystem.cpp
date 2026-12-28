@@ -12,6 +12,7 @@
 #include <vector>
 #include "AssetBrowserSession.h"
 #include "DebugDrawSettingsComponent.h"
+#include "ColliderComponent.h"
 #include "ECSControllerSystem.h"
 #include "ECSWorld.h"
 #include "EditorTheme.h"
@@ -168,15 +169,41 @@ namespace gts::tools
                 if (!particleSession.hasAsset())
                     particleSession.open(effectRows.front().id, state.status, true, false);
             }
+            particleSession.clampSelection();
             previewCoordinator.syncParticle(particleSession);
         }
 
-        const bool  worldActive = activeWorkspace == ToolWorkspace::World;
-        const auto& dispatch    = ui.dispatchResult();
-        const auto  capture     = inputCapture.update(ctx, dispatch, worldActive);
+        const bool    worldActive = activeWorkspace == ToolWorkspace::World;
+        ToolShellView view;
+        if (worldActive)
+            worldEditor.fillView(ctx, state, view);
+        if (activeWorkspace != ToolWorkspace::Dialogue)
+        {
+            auto& settings             = debugdraw::ensureSettings(ctx.world);
+            view.debugGuidesAvailable  = settings.enabled && activeWorkspace != ToolWorkspace::Particles;
+            view.cameraGuidesVisible   = settings.showCameras;
+            view.colliderGuidesVisible = settings.showColliders;
+
+            auto& highlight = settings.colliderHighlight;
+            if (highlight.shape != 0)
+            {
+                const auto* asset      = activeWorkspace == ToolWorkspace::Assets ? assetSession.selected() : nullptr;
+                const auto  entity     = state.selectedEntity;
+                const bool  validAsset = asset && asset->valid && highlight.manifest == asset->manifestPath &&
+                                         highlight.shape <= asset->colliders().size();
+                const bool  validEntity =
+                    view.details && highlight.entity == entity && ctx.world.hasComponent<ColliderComponent>(entity) &&
+                    highlight.shape <= ctx.world.getComponent<ColliderComponent>(entity).shapes.size();
+                if (!view.debugGuidesAvailable || !view.colliderGuidesVisible || !(validAsset || validEntity))
+                    highlight = {};
+            }
+        }
+        const auto& dispatch = ui.dispatchResult();
+        const auto  capture  = inputCapture.update(ctx, dispatch, worldActive);
         // Read the timeline and texture from the same frame as the preview pose.
         previewCoordinator.publish(ctx, activeWorkspace, capture, particleSession, assetSession);
-        shell->setView(buildView(ctx, state, ctx.world.getSingleton<EngineToolWorkspaceComponent>()));
+        fillView(ctx, state, view);
+        shell->setView(std::move(view));
         ui.updateComposition(shellComposition);
 
         // Context changes reset held actions. Let the original press reach its release first.

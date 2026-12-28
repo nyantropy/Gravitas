@@ -22,7 +22,6 @@ class ECSWorld;
 namespace gts::tools
 {
     struct EngineToolStateComponent;
-    struct EngineToolWorkspaceComponent;
     struct ToolPreviewInputs;
     struct ToolStartupOptions;
 } // namespace gts::tools
@@ -83,9 +82,7 @@ namespace gts::tools
 
         void publishWorkspace(const EcsControllerContext& ctx, bool active);
 
-        ToolShellView buildView(const EcsControllerContext&         ctx,
-                                const EngineToolStateComponent&     state,
-                                const EngineToolWorkspaceComponent& workspace);
+        void fillView(const EcsControllerContext& ctx, const EngineToolStateComponent& state, ToolShellView& view) const;
 
         void fillAssetRows(ToolShellView& view) const;
 
