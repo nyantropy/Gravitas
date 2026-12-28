@@ -109,7 +109,7 @@ GPU state, resource caches or engine command consumers.
 | Rendering requests/results | `gravitas_rendering_command_contracts` | `RenderEngineCommands.h`, `GraphicsSettingsRequest.h`, `ScreenshotCommand.h` |
 | UI font/texture acquisition | `gravitas_rendering_ui_resources` | `IUiResourceProvider.h` |
 | Retained UI values and services | `gravitas_ui` | `UiEvent.h`, `UiLayout.h`, `UiTheme.h`, `UiMountTypes.h`, `UiBindingTypes.h`, `UiControllerContext.h` |
-| Headless dialogue | `gravitas_dialogue` | `DialogueTypes.h`, `DialogueRegistry.h`, `DialogueRuntime.h`, `DialogueSystem.h` |
+| Headless dialogue | `gravitas_dialogue` | `DialogueTypes.h`, `DialogueGraphDocument.h`, `DialogueRegistry.h`, `DialogueRuntime.h`, `DialogueSystem.h` |
 | VN playback without UI | `gravitas_vn_runtime` | `VNRuntime.h`, `VNTypes.h`, `VNStage.h`, `VNCommandRegistry.h`, `VNPresentationState.h` |
 | VN presentation configuration and UI extension slots | `gravitas_vn_frontend` | `VNDialogueUiConfig.h`, `VNPresentationProfile.h`, `VNFrontendStateComponent.h` |
 | Complete VN integration | `gravitas_visualnovel` | `VNSystem.h`, frontend/playback/external-presentation/session components |
@@ -2171,6 +2171,71 @@ Compositions can borrow scene fonts/grids/VN runtimes. Gravitas destroys retaine
 borrowers before scene data during runtime unload. If hosting UI independently,
 provide the same ordering yourself. Do not keep callback/service/component pointers
 after the owning mount, scene or current frame expires.
+
+### Dialogue graph files
+
+[`gts::dialogue::DialogueGraphDocument`](engine/modules/narrative/dialogue/runtime/DialogueGraphDocument.h)
+in `gravitas_dialogue` owns one `DialogueGraph` and an optional layout represented
+by the `positions` map. Pass only `graph` to the registry or runtime. File
+operations require neither a world nor a VN frontend and never run callbacks.
+
+```cpp
+auto document = gts::dialogue::DialogueGraphDocument::load(path);
+document.positions[document.graph.startNode] = {40.0f, 80.0f};
+document.save(path);
+registry.addGraph(document.graph);
+```
+
+Version 1 uses the following JSON structure.
+
+```json
+{
+  "version": 1,
+  "id": "crossing",
+  "startNode": "ask",
+  "nodes": [
+    {
+      "id": "ask",
+      "speaker": "Guide",
+      "text": "Ready to cross?",
+      "choices": [
+        {
+          "text": "Lead the way.",
+          "targetNode": "go",
+          "conditions": [{ "id": "has_pass", "args": { "route": "east" } }]
+        },
+        { "text": "Later." }
+      ]
+    },
+    { "id": "go", "onEnterActions": [{ "id": "cross" }], "end": true }
+  ],
+  "editor": { "positions": { "ask": [40, 80], "go": [400, 80] } }
+}
+```
+
+- Supply a nonblank graph `id`, a `startNode` and a nonempty `nodes` array.
+  Node IDs must be unique and nonblank. All nonempty links must resolve
+  inside the graph. Forward links and loops are valid.
+- Nodes can supply `speaker`, `text`, `nextNode`, `choices`, `onEnterActions`,
+  `onExitActions` and `end`. Omitted strings and lists are empty. When no
+  choices are visible, advancing follows `nextNode` or ends if it is empty.
+  An immediate end (`end: true`) runs entry and exit actions without waiting
+  for input and cannot have choices or a nonempty `nextNode`. The default
+  is `false`.
+- Each choice requires nonblank `text` and can supply `conditions`, `actions`
+  and `targetNode`. A missing or empty target ends dialogue after the choice
+  actions. Each condition or action has a nonblank `id` and optional `args`
+  mapping nonblank names to strings. Applications own handler IDs and
+  argument semantics. See [playback order](#headless-dialogue-versus-vn).
+- Optional `editor.positions` maps any subset of node IDs to finite
+  `[x, y]` canvas coordinates (`glm::vec2`). Layout has no effect on playback.
+
+`save` requires each node's map key to match its ID. It sorts nodes, arguments
+and positions by key while preserving choice, condition and action order.
+It checks the result with the same reader as `load` before using
+[`GtsJsonParser::replaceFile`](#json-assets-and-cooking) in an existing directory.
+Invalid documents, unknown fields and unsupported versions throw
+`std::invalid_argument`. File and replacement errors propagate to the caller.
 
 ### Headless dialogue versus VN
 

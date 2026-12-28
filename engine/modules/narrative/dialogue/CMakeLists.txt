@@ -1,5 +1,6 @@
 add_library(gravitas_dialogue STATIC
     components/DialogueRuntimeComponent.cpp
+    runtime/DialogueGraphDocument.cpp
     runtime/DialogueRegistry.cpp
     runtime/DialogueRuntime.cpp
     runtime/DialogueTypes.cpp
