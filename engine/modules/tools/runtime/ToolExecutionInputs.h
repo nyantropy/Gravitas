@@ -2,6 +2,7 @@
 
 #include <filesystem>
 
+#include "DialoguePreviewConfig.h"
 #include "DialogueToolCatalog.h"
 #include "RendererExecutionInputs.h"
 #include "RendererWorldInstaller.h"
@@ -21,5 +22,6 @@ namespace gts::tools
         ToolPreviewInputs     preview;
         std::filesystem::path dialogueDirectory;
         DialogueToolCatalog   dialogueCatalog;
+        DialoguePreviewConfig dialoguePreview;
     };
 } // namespace gts::tools

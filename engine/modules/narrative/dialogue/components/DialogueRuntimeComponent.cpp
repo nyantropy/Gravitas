@@ -14,6 +14,14 @@ namespace gts::dialogue
         return it == graphs.end() ? nullptr : &it->second;
     }
 
+    bool DialogueStartRequestComponent::tryRequestGraphId(const std::string& inGraphId)
+    {
+        if (requested)
+            return false;
+        requestGraphId(inGraphId);
+        return true;
+    }
+
     void DialogueStartRequestComponent::requestGraphId(const std::string& inGraphId)
     {
         requested      = true;

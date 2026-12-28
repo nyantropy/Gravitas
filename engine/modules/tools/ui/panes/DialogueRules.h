@@ -19,7 +19,8 @@ namespace gts::tools
             Entry,
             Exit,
             Conditions,
-            Actions
+            Actions,
+            Setup
         };
 
         explicit DialogueRules(const DialogueToolCatalog& catalog);
@@ -28,6 +29,8 @@ namespace gts::tools
         void
         sync(ui::UiWidgetContext& context, const dialogue::DialogueGraph& graph, const dialogue::DialogueNode& node);
         bool edit(ui::UiWidgetContext& context, UiEvent& event, DialogueDraft& draft);
+        void syncSetup(ui::UiWidgetContext& context, const std::vector<dialogue::DialogueAction>& actions);
+        bool editSetup(ui::UiWidgetContext& context, UiEvent& event, std::vector<dialogue::DialogueAction>& actions);
         void close(ui::UiWidgetContext& context);
 
         private:
@@ -64,6 +67,10 @@ namespace gts::tools
         std::vector<Row>           rows;
         bool                       reveal = false;
 
+        template <class Item>
+        void syncList(ui::UiWidgetContext& context, const std::vector<Item>& items, bool allowHandoff);
+        template <class Item>
+        bool editList(ui::UiWidgetContext& context, UiEvent& event, std::vector<Item>& items, DialogueDraft* draft);
         void clearRows(ui::UiWidgetContext& context);
     };
 } // namespace gts::tools

@@ -24,6 +24,7 @@ namespace gts::dialogue
 
     struct DialogueStartRequestComponent
     {
+        bool tryRequestGraphId(const std::string& inGraphId);
         void requestGraphId(const std::string& inGraphId);
 
         void requestGraph(const DialogueGraph& inGraph);

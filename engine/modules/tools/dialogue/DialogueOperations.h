@@ -13,5 +13,7 @@ namespace gts::tools
                                              const dialogue::DialogueChoice& choice);
     const std::vector<std::string>& argumentOptions(const DialogueArgument& argument);
     bool                            validArgument(const DialogueArgument& argument, const std::string& value);
-    void validateDialogueOperations(const DialogueToolCatalog& catalog, const dialogue::DialogueGraph& graph);
+    void                            validateDialogueOperations(const DialogueToolCatalog&                   catalog,
+                                                               const dialogue::DialogueGraph&               graph,
+                                                               const std::vector<dialogue::DialogueAction>& setup = {});
 } // namespace gts::tools

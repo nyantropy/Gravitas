@@ -253,8 +253,10 @@ namespace gts::tools
         pan              = (size - glm::vec2(Width, height(node))) * 0.5f - document.positions.at(id);
     }
 
-    DialogueEditorSession::DialogueEditorSession(std::filesystem::path directory, DialogueToolCatalog inCatalog)
-        : catalog(std::move(inCatalog)), root(std::move(directory))
+    DialogueEditorSession::DialogueEditorSession(std::filesystem::path directory,
+                                                 DialogueToolCatalog   inCatalog,
+                                                 DialoguePreviewConfig preview)
+        : catalog(std::move(inCatalog)), dialoguePreview(preview), root(std::move(directory))
     {
         if (root.empty())
             error = "No dialogue directory configured";

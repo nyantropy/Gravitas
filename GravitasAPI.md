@@ -113,7 +113,7 @@ GPU state, resource caches or engine command consumers.
 | VN playback without UI | `gravitas_vn_runtime` | `VNRuntime.h`, `VNTypes.h`, `VNStage.h`, `VNCommandRegistry.h`, `VNPresentationState.h` |
 | VN presentation configuration and UI extension slots | `gravitas_vn_frontend` | `VNDialogueUiConfig.h`, `VNPresentationProfile.h`, `VNFrontendStateComponent.h` |
 | Complete VN integration | `gravitas_visualnovel` | `VNSystem.h`, frontend/playback/external-presentation/session components |
-| Tool metadata/startup observations | `gravitas_tool_contracts` | `ToolEntityLabelComponent.h`, `ToolPrefabAnchorComponent.h`, `EngineToolQueries.h`, `ToolCameraHandoff.h`, `ToolLaunchPreset.h`, `ToolSettings.h`, `ToolWorkspace.h` |
+| Tool metadata/startup observations | `gravitas_tool_contracts` | `ToolEntityLabelComponent.h`, `ToolPrefabAnchorComponent.h`, `EngineToolQueries.h`, `ToolCameraHandoff.h`, `ToolLaunchPreset.h`, `ToolSettings.h`, `ToolWorkspace.h`, `DialogueToolCatalog.h`, `DialoguePreviewConfig.h` |
 | CPU asset manifests | `gravitas_asset_manifest` | `AssetManifest.h`, `AssetManifestPaths.h` |
 | Prepared visual assets | `gravitas_visual_assets` | `VisualAsset.h` |
 | Authored scenes and prefabs | `gravitas_composition` | `SceneComposition.h` |
@@ -2254,6 +2254,9 @@ and `isActive`. Check operation booleans/status. Conditions/actions are applicat
 callbacks; the engine does not define quest, affinity or save schemas. Default
 unknown actions are ignored and missing nodes end dialogue; configure
 `DialogueRuntimeConfig` deliberately when changing those policies.
+Graph, node, choice, action and condition equality compares all playback
+fields, including list order and argument values. A graph comparison
+excludes the document's editor positions.
 
 `DialogueRuntimeComponent`, graph/start-request components, `DialogueSystem` and
 semantic dialogue events provide ECS integration. Callback contexts borrow the
@@ -2265,6 +2268,9 @@ current world only for their call. Headless dialogue links core without renderin
 `DialogueStartRequestComponent::requestGraphId` or `requestGraph`. Registry storage
 and pending-request fields are private. The system consumes a pending request once,
 including an unknown graph ID; an unresolved ID leaves the current runtime alone.
+Use `tryRequestGraphId(id)` to preserve an earlier pending request. It returns
+false if a graph or ID is already queued. A successful request still resolves
+the ID at consumption time. Check the active runtime separately.
 
 `DialogueSystem::startRequestedDialogue(ctx)` lets a controller process one pending
 start against the world's existing `DialogueRuntimeComponent` after the regular
@@ -3284,7 +3290,7 @@ display label and `DialogueArgumentKind`. The editor checks nonblank
 `Selection` (one of the supplied `options`). Values remain strings in JSON.
 Mark arguments `optional` when the handler accepts an omitted key.
 **Default** omits an optional dropdown value. The host registers handlers
-separately. The editor never needs a runtime, game state or executable callbacks.
+separately. The catalogue contains only owned descriptions and options.
 
 Use **On entry** and **On exit** for node actions. Each choice has
 **Conditions** (all must pass) and **Actions**. Add, reorder or remove
@@ -3319,6 +3325,37 @@ available. Unsaved edits are lost when the application exits.
 
 Editing and saving never update a scene's registered graphs or invoke game
 callbacks. The host chooses how to stage and load the saved files for playback.
+
+**Preview** starts a copy of the current draft at the selected card. The
+canvas follows playback and highlights the route in green. Choose a response
+or continue in the right pane. The left pane shows the isolated state and
+the latest actions. **Initial values** lets you configure ordered setup
+actions. **Apply and restart** and **Restart** rebuild the preview from
+scratch and run those actions before entering the selected card. **Stop
+preview** discards the setup and restores the editing view. Preview never
+writes to the graph, undo history or scene.
+
+Set `config.tools.dialoguePreview` with `gts::tools::DialoguePreviewConfig`
+from `DialoguePreviewConfig.h`. Its optional `prepare` function receives a
+fresh `ECSWorld&` and `gts::dialogue::DialogueRuntime&`. Install only
+isolated state and safe handlers there. The optional `describe` function
+reads that world's state and returns an owned string. Both functions
+borrow their arguments for the call. Keep scene references, live services
+and external side effects out of these functions and handlers.
+The preview requires handlers for all conditions. Actions without preview
+handlers appear as simulated cues. A handoff can resume at the same
+graph's start with the current preview state. A return to a different
+graph displays its destination and ends the preview route.
+
+**Play in game** asks for confirmation. **Run live** publishes
+`gts::tools::DialoguePlaytestRequested` synchronously in the active scene.
+The scene's subscriber borrows the draft graph and a refusal message for
+that call. Check whether the graph and scene are ready, request normal
+gameplay from the graph start and clear `refusal` only on acceptance.
+Leaving a message keeps the editor open. With no subscriber, the request
+is refused. Acceptance closes tools and returns control to the game.
+Preview values never transfer. Live actions can change gameplay and
+reopening tools does not roll them back.
 
 World lists all registered scenes and highlights the loaded one. Use the
 wheel over the list, or focus the tools with **Tab** and move with

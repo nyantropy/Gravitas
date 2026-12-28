@@ -28,7 +28,10 @@ namespace gts::tools
         }
     } // namespace
 
-    DialogueCanvas::DialogueCanvas(DialogueEditorSession& session) : editor(session) {}
+    DialogueCanvas::DialogueCanvas(DialogueEditorSession& session, const DialoguePreview& inPreview)
+        : editor(session), preview(inPreview)
+    {
+    }
 
     void DialogueCanvas::build(ui::UiWidgetContext& context, UiHandle parent, BitmapFont* inFont)
     {
@@ -102,7 +105,12 @@ namespace gts::tools
         }
         case UiEventType::DragStart:
         {
-            press = pointer  = point;
+            press = pointer = point;
+            if (preview.active())
+            {
+                drag = Drag::Pan;
+                break;
+            }
             draft->selection = hit(*draft, point);
             if (draft->selection.empty())
             {
@@ -175,9 +183,17 @@ namespace gts::tools
         }
         if (!redraw && size == pixels)
             return;
-        size                  = pixels;
-        redraw                = false;
-        const auto* draft     = editor.current();
+        size        = pixels;
+        redraw      = false;
+        auto* draft = editor.current();
+        if (draft && preview.active() && centered != preview.current)
+        {
+            const auto& node = draft->document.graph.nodes.at(preview.current);
+            draft->pan = size * .5f -
+                         (draft->document.positions.at(node.id) + glm::vec2(Width, DialogueDraft::height(node)) * .5f) *
+                             draft->zoom;
+        }
+        centered              = preview.current;
         const auto& metrics   = context.document.surfaceMetrics();
         std::size_t usedLines = 0;
         std::size_t usedCards = 0;
@@ -229,13 +245,15 @@ namespace gts::tools
                     if (target.empty())
                         continue;
                     const auto  to       = position(*draft, target) + glm::vec2(0, InputY) * zoom;
-                    const bool  active   = id == draft->selection || target == draft->selection;
+                    const auto& cursor   = preview.active() ? preview.current : draft->selection;
+                    const bool  active   = id == cursor || target == cursor;
                     const bool  loop     = draft->loops.contains({id, i});
-                    const auto  color    = handoff  ? ToolTheme::success
-                                           : loop   ? ToolTheme::warning
-                                           : active ? ToolTheme::focus
-                                                    : ToolTheme::info;
-                    const float weight   = active ? 3 : 2;
+                    const bool  traced   = preview.route.contains({id, i});
+                    const auto  color    = traced || (handoff && !preview.active()) ? ToolTheme::success
+                                           : loop                                   ? ToolTheme::warning
+                                           : active                                 ? ToolTheme::focus
+                                                                                    : ToolTheme::info;
+                    const float weight   = traced ? 5 : active ? 3 : 2;
                     const float stagger  = static_cast<float>(i % 4) * 10;
                     const float distance = (to.x - from.x) / zoom;
                     if (!loop && distance > 40 && distance < Width)
@@ -291,7 +309,7 @@ namespace gts::tools
                 const auto extent = glm::vec2(Width, height) * zoom / size;
                 context.ui.setLayout(
                     context.surface, card.root(), toolui::rect(origin.x, origin.y, extent.x, extent.y));
-                card.sync(context, *draft, editor.catalog, node, accent, id == destination);
+                card.sync(context, *draft, editor.catalog, node, preview, accent, id == destination);
             }
         }
         for (std::size_t i = usedLines; i < lines.size(); ++i)
@@ -327,6 +345,7 @@ namespace gts::tools
                                     const DialogueDraft&          draft,
                                     const DialogueToolCatalog&    catalog,
                                     const dialogue::DialogueNode& node,
+                                    const DialoguePreview&        playback,
                                     UiColor                       accent,
                                     bool                          destination)
     {
@@ -349,7 +368,7 @@ namespace gts::tools
         }
 
         const auto& id       = node.id;
-        const bool  selected = id == draft.selection;
+        const bool  selected = id == (playback.active() ? playback.current : draft.selection);
         const bool  first    = id == draft.document.graph.startNode;
         const float zoom     = draft.zoom;
         const float height   = DialogueDraft::height(node);
@@ -385,20 +404,28 @@ namespace gts::tools
             context.ui.setPayload(context.surface, handle, UiCircleData{color});
         };
 
-        const auto border = destination ? ToolTheme::success : selected ? ToolTheme::accent : ToolTheme::border;
+        const bool visited = playback.visited.contains(id);
+        const auto border  = destination ? ToolTheme::success
+                             : selected  ? ToolTheme::accent
+                             : visited   ? ToolTheme::success
+                                         : ToolTheme::border;
         toolui::setPanelPayload(context.ui,
                                 context.surface,
                                 rootHandle,
                                 ToolTheme::cardBackground,
                                 border,
-                                selected || destination ? 2 : 1,
+                                selected && playback.active()        ? 4
+                                : selected || destination || visited ? 2
+                                                                     : 1,
                                 {},
                                 {},
                                 8 * zoom);
         place(stripe, 10, 9, 4, 18);
         toolui::setRectPayload(context.ui, context.surface, stripe, accent);
         std::string heading = node.speaker.empty() ? "Narration" : node.speaker;
-        if (first)
+        if (playback.active() && selected)
+            heading = "NOW  " + node.speaker;
+        else if (first)
             heading = "START  " + node.speaker;
         else if (node.end)
             heading = "END";
@@ -426,10 +453,13 @@ namespace gts::tools
                                   : choice                 ? ToolTheme::curveViolet
                                                            : ToolTheme::focus;
             place(row.background, 4, y - 22, Width - 8, Row - 4);
+            const bool taken = playback.route.contains({id, i});
             toolui::setRectPayload(context.ui,
                                    context.surface,
                                    row.background,
-                                   selected ? ToolTheme::buttonActive : ToolTheme::toolbarGroupBackground);
+                                   taken      ? ToolTheme::panelInset
+                                   : selected ? ToolTheme::buttonActive
+                                              : ToolTheme::toolbarGroupBackground);
             std::string caption = node.choices.empty() ? "Continue" : "Fallback";
             if (choice)
                 caption = choice->conditions.empty() ? choice->text : "[?] " + choice->text;
@@ -469,7 +499,7 @@ namespace gts::tools
             else if (choice && !choice->actions.empty())
                 badge = "ACTION";
             const float top = detail.empty() ? y - 12 : y - 22;
-            text(row.caption, caption, 14, top, Width - 106, 23, 14, ToolTheme::text);
+            text(row.caption, caption, 14, top, Width - 106, 23, 14, taken ? ToolTheme::success : ToolTheme::text);
             text(row.badge, badge, Width - 97, top, 77, 23, 13, color, UiHorizontalAlign::Right);
             text(row.detail, detail, 14, y, Width - 30, 18, 13, handoff ? ToolTheme::success : ToolTheme::curveViolet);
             ui::setWidgetState(context, row.port, !node.end && !handoff, false, false);

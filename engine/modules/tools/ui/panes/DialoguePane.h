@@ -5,6 +5,7 @@
 
 #include "DialogueCanvas.h"
 #include "DialogueInspector.h"
+#include "DialoguePreviewPanel.h"
 #include "UiTextFieldWidget.h"
 #include "ToolPaneBase.h"
 
@@ -45,6 +46,13 @@ namespace gts::tools
         bool                       displayedDirty = false;
         bool                       saved          = false;
         UiHandle                   rail           = UI_INVALID_HANDLE;
+        DialoguePreview            preview;
+        DialoguePreviewPanel       playback;
+        gts::ui::UiButtonWidget    previewButton, restart, playtest;
+        bool                       confirmPlaytest = false;
+        glm::vec2                  editPan{};
+        float                      editZoom = 1;
+        void                       stopPreview();
         DialogueCanvas             canvas;
         std::vector<std::string>   displayedFiles;
         std::string                displayedFile, displayedNode;

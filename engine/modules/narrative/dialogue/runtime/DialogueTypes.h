@@ -11,12 +11,16 @@ namespace gts::dialogue
     {
         std::string                                  id;
         std::unordered_map<std::string, std::string> args;
+
+        bool operator==(const DialogueAction&) const = default;
     };
 
     struct DialogueCondition
     {
         std::string                                  id;
         std::unordered_map<std::string, std::string> args;
+
+        bool operator==(const DialogueCondition&) const = default;
     };
 
     struct DialogueChoice
@@ -25,6 +29,8 @@ namespace gts::dialogue
         std::string                    targetNode;
         std::vector<DialogueCondition> conditions;
         std::vector<DialogueAction>    actions;
+
+        bool operator==(const DialogueChoice&) const = default;
     };
 
     struct DialogueNode
@@ -37,6 +43,8 @@ namespace gts::dialogue
         std::vector<DialogueAction> onEnterActions;
         std::vector<DialogueAction> onExitActions;
         bool                        end = false;
+
+        bool operator==(const DialogueNode&) const = default;
     };
 
     struct DialogueGraph
@@ -46,6 +54,8 @@ namespace gts::dialogue
         std::unordered_map<std::string, DialogueNode> nodes;
 
         const DialogueNode* findNode(const std::string& nodeId) const;
+
+        bool operator==(const DialogueGraph&) const = default;
     };
 
     struct DialogueVisibleChoice

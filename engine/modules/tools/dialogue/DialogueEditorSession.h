@@ -11,6 +11,7 @@
 
 #include "DialogueGraphDocument.h"
 #include "DirectoryListing.h"
+#include "DialoguePreviewConfig.h"
 #include "DialogueToolCatalog.h"
 #include "EditHistory.h"
 #include "GlmConfig.h"
@@ -62,7 +63,9 @@ namespace gts::tools
     class DialogueEditorSession
     {
         public:
-        DialogueEditorSession(std::filesystem::path directory, DialogueToolCatalog catalog);
+        DialogueEditorSession(std::filesystem::path directory,
+                              DialogueToolCatalog   catalog,
+                              DialoguePreviewConfig preview);
 
         void           refresh();
         void           open(const std::string& file, bool reload = false);
@@ -71,6 +74,7 @@ namespace gts::tools
         DialogueDraft* current();
 
         DialogueToolCatalog      catalog;
+        DialoguePreviewConfig    dialoguePreview;
         std::vector<std::string> files;
         std::string              selected;
         std::string              error;

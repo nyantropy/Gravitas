@@ -217,7 +217,7 @@ namespace gts::tools
                 if (playtesting)
                     worldEditor.restoreLayout(ctx, state);
             }
-            playtesting   = !state.visible && startPlaytest;
+            playtesting   = !state.visible && startPlaytest && activeWorkspace == ToolWorkspace::World;
             startPlaytest = false;
         }
 
