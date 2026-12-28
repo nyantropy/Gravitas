@@ -8,6 +8,11 @@
 namespace gts::tools
 {
 
+    bool EngineToolWorkspaceComponent::runsScene() const
+    {
+        return !active || activeWorkspace == ToolWorkspace::World;
+    }
+
     void publishEngineToolWorkspace(ECSWorld&               world,
                                     const UiSurfaceMetrics& metrics,
                                     bool                    active,
@@ -68,7 +73,7 @@ namespace gts::tools
                                            ? world.getSingleton<RenderViewportRequestComponent>()
                                            : world.createSingleton<RenderViewportRequestComponent>();
         renderViewport.bounds        = sceneViewport;
-        renderViewport.sceneVisible  = !active || activeWorkspace == ToolWorkspace::World;
+        renderViewport.sceneVisible  = workspace.runsScene();
     }
 
 } // namespace gts::tools

@@ -6,6 +6,8 @@ namespace gts::tools
 {
     struct EngineToolWorkspaceComponent
     {
+        bool runsScene() const;
+
         bool active = false;
         ToolWorkspace activeWorkspace = ToolWorkspace::World;
 

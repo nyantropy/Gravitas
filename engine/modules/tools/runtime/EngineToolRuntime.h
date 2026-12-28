@@ -8,6 +8,7 @@
 
 struct EcsControllerContext;
 class UiSystem;
+class ECSWorld;
 
 namespace gts::tools
 {
@@ -24,9 +25,10 @@ namespace gts::tools
         void        registerInputBindings(InputBindingRegistry& input) override;
         void        beforeSceneLoad(GtsScene&, EcsControllerContext&) override;
         void        prepare(const EcsControllerContext& ctx);
+        bool        runsScene(const ECSWorld& world) const;
         bool        updateExclusiveFrame(UiSystem& ui, float dt);
         bool        applyCommands(const EcsControllerContext& ctx);
-        void        updateBeforeScene(const EcsControllerContext& ctx, bool sceneVisible);
+        void        updateBeforeScene(const EcsControllerContext& ctx, bool runScene);
         void        updateAfterScene(const EcsControllerContext& ctx);
         uint32_t    controllerSystemCount() const;
         void        shutdown();

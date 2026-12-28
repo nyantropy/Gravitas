@@ -59,7 +59,7 @@ namespace gts::rendering
         void setVisibilityFrozen(bool frozen);
         bool applyExtensionCommand(const GtsExtensionCommand& command);
 
-        bool prepareViewport(EcsControllerContext& ctx);
+        void prepareViewport(EcsControllerContext& ctx);
         void dispatchUiInput(const InputBindingRegistry* input, const RenderViewportRect& window, uint64_t frameId);
 
         void renderFrame(float                     dt,

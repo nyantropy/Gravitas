@@ -19,6 +19,7 @@
 #include "EngineToolShellSystem.h"
 #include "DialogueEditorSession.h"
 #include "EngineToolStateComponent.h"
+#include "EngineToolWorkspaceComponent.h"
 #include "EngineToolWorldPickerSystem.h"
 #include "ToolLaunchPreset.h"
 #include "IEngineModule.h"
@@ -220,6 +221,11 @@ namespace gts::tools
     {
         impl->prepare(ctx);
     }
+    bool EngineToolRuntime::runsScene(const ECSWorld& world) const
+    {
+        return world.getSingleton<EngineToolWorkspaceComponent>().runsScene();
+    }
+
     bool EngineToolRuntime::updateExclusiveFrame(UiSystem& ui, float dt)
     {
         return impl->shellSystem.updateDialoguePreview(ui, dt);
@@ -230,10 +236,10 @@ namespace gts::tools
         return impl->shellSystem.applyCommands(ctx);
     }
 
-    void EngineToolRuntime::updateBeforeScene(const EcsControllerContext& ctx, bool sceneVisible)
+    void EngineToolRuntime::updateBeforeScene(const EcsControllerContext& ctx, bool runScene)
     {
         impl->runSystem(impl->shellSystem, ctx);
-        if (sceneVisible)
+        if (runScene)
             impl->runSystem(impl->cameraSystem, ctx);
         else
             impl->capturePersistentState(ctx.world);

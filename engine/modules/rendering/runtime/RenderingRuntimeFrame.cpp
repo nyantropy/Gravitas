@@ -32,7 +32,7 @@
 
 namespace gts::rendering
 {
-    bool RenderingRuntime::prepareViewport(EcsControllerContext& ctx)
+    void RenderingRuntime::prepareViewport(EcsControllerContext& ctx)
     {
         auto&       rendering  = controllerContext(ctx);
         const auto& window     = rendering.window;
@@ -62,7 +62,6 @@ namespace gts::rendering
             desc.visible = viewports.sceneVisible;
             uiSystem->setSurfaceDesc(surface, desc);
         }
-        return viewports.sceneVisible;
     }
 
     void RenderingRuntime::renderFrame(float                     dt,

@@ -936,11 +936,12 @@ input each frame. Workspace requests are internal. Scene code reads the resolved
 `RenderingControllerContext::sceneViewport`. The runtime's `RenderViewportFrame`
 supplies the output rectangle for
 camera aspect, picking, the default UI surface and final composition. The backend
-maps that rectangle to the internal render target. In the Assets and Particles
-workspaces the rectangle belongs to the active preview. The runtime skips
-game-world extraction and drawing, hides the game UI and supplies null `input`
-to game simulation and controller updates. The scene keeps its execution profile
-and mounted UI, including open modals.
+maps that rectangle to the internal render target. In Assets and Particles
+the rectangle belongs to the active preview. Assets, Particles and Dialogue
+suspend scene execution and hide game rendering and UI. Tool workspace state
+determines execution before fixed ticks and again after workspace changes
+before controllers. Viewport visibility alone does not pause a scene.
+The scene keeps its execution profile and mounted UI, including open modals.
 
 Backend factories, broad resource allocation, native windows, shader paths, preview
 packets and CPU lighting math are engine-private. Their include directories are

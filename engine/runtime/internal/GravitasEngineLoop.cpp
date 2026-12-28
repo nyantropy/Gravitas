@@ -126,7 +126,7 @@ void GravitasEngine::Impl::start()
         world.beginControllerFrame(ctrlCtx);
         if (toolRuntime)
             toolRuntime->prepare(ctrlCtx);
-        bool sceneVisible = renderingRuntime->prepareViewport(ctrlCtx);
+        renderingRuntime->prepareViewport(ctrlCtx);
         renderingRuntime->dispatchUiInput(&input, window, timeContext.frame);
         // Escape is shared with UI cancel. Only an unconsumed close ends the loop.
         if (closeRequested && !renderingRuntime->ui()->dispatchResult().cancelConsumed)
@@ -134,7 +134,7 @@ void GravitasEngine::Impl::start()
 
         // Exclusive editor surfaces own the frame. Consume fixed input edges without advancing the scene.
         const bool editorFrame   = toolRuntime && toolRuntime->updateExclusiveFrame(*renderingRuntime->ui(), realDt);
-        const bool simulateScene = sceneVisible && !editorFrame;
+        const bool simulateScene = !editorFrame && (!toolRuntime || toolRuntime->runsScene(world));
         lastSimulationTickCount  = simulateScene ? static_cast<uint32_t>(std::max(0, ticks)) : 0;
         {
             const auto simStart = std::chrono::steady_clock::now();
@@ -156,14 +156,18 @@ void GravitasEngine::Impl::start()
         if (!editorFrame)
         {
             const auto           ctrlStart = std::chrono::steady_clock::now();
+            bool runScene = simulateScene;
             if (toolRuntime)
             {
                 if (toolRuntime->applyCommands(ctrlCtx))
-                    sceneVisible = renderingRuntime->prepareViewport(ctrlCtx);
+                {
+                    runScene = toolRuntime->runsScene(world);
+                    renderingRuntime->prepareViewport(ctrlCtx);
+                }
                 // Author the tool camera before the scene resolves transforms and publishes the view.
-                toolRuntime->updateBeforeScene(ctrlCtx, sceneVisible);
+                toolRuntime->updateBeforeScene(ctrlCtx, runScene);
             }
-            if (sceneVisible)
+            if (runScene)
             {
                 sceneManager.getActiveScene()->onUpdateControllers(ctrlCtx);
                 gts::physics::advanceCloth(world, gameLoop.paused ? 0.0 : realDt);
