@@ -211,29 +211,62 @@ namespace gts::scene
         }
 
         std::vector<physics::ColliderShape>
-        resolveColliders(ECSWorld& world, assets::AssetManifest& definition, const ColliderOverride& shapes)
+        resolveColliders(ECSWorld& world, const assets::AssetManifest& definition, const ColliderOverride& shapes)
         {
-            auto active = shapes ? *shapes : std::move(definition.colliders);
-            return assets::resolveAssetColliders(world, definition, std::move(active));
+            return assets::resolveAssetColliders(world, definition, shapes ? *shapes : definition.colliders);
+        }
+
+        Entity instantiateVisual(const Visual&                visual,
+                                 const assets::AssetManifest& definition,
+                                 const EcsControllerContext&  context,
+                                 const TransformComponent&    local,
+                                 const ColliderOverride&      colliders,
+                                 Entity                       parent)
+        {
+            const auto             active = resolveColliders(context.world, definition, colliders);
+            rendering::VisualAsset asset(context, definition, glm::vec4(visual.tint, 1), visual.unlit);
+            asset.preload(context);
+            const Entity entity = asset.instantiate(context.world, local);
+            try
+            {
+                physics::setStaticColliders(context.world, entity, parent, active);
+            }
+            catch (...)
+            {
+                context.world.destroyEntity(entity);
+                throw;
+            }
+            return entity;
         }
 
         // One instantiation reads each definition once. Later loads pick up saved editor changes.
-        struct PrefabDefinitions
+        struct SpawnDefinitions
         {
-            std::unordered_map<std::string, Composition> loaded;
-            std::unordered_set<std::string>              active;
+            std::unordered_map<std::string, assets::AssetManifest> visuals;
+            std::unordered_map<std::string, Composition>           loaded;
+            std::unordered_set<std::string>                        active;
         };
 
         Entity instantiateNode(const Node&                  node,
                                const EcsControllerContext&  context,
                                Entity                       parent,
                                const std::filesystem::path& assetsRoot,
-                               PrefabDefinitions&           definitions)
+                               SpawnDefinitions&            definitions)
         {
-            auto&        world  = context.world;
-            const auto*  visual = std::get_if<Visual>(&node.source);
-            const Entity entity = visual ? visual->instantiate(context, node.local, assetsRoot, node.colliders, parent)
-                                         : world.createEntityWith(node.local);
+            auto&       world  = context.world;
+            const auto* visual = std::get_if<Visual>(&node.source);
+            Entity      entity;
+            if (visual)
+            {
+                if (definitions.visuals.empty())
+                    modelInstances(world, context);
+                const auto [entry, inserted] = definitions.visuals.try_emplace(visual->manifest);
+                if (inserted)
+                    entry->second = loadVisualManifest(assetsRoot, visual->manifest);
+                entity = instantiateVisual(*visual, entry->second, context, node.local, node.colliders, parent);
+            }
+            else
+                entity = world.createEntityWith(node.local);
             try
             {
                 if (!visual && node.colliders)
@@ -335,21 +368,7 @@ namespace gts::scene
                                Entity                       parent) const
     {
         modelInstances(context.world, context);
-        auto                   definition = loadVisualManifest(assetsRoot, manifest);
-        const auto             active     = resolveColliders(context.world, definition, colliders);
-        rendering::VisualAsset asset(context, definition, glm::vec4(tint, 1), unlit);
-        asset.preload(context);
-        const Entity entity = asset.instantiate(context.world, local);
-        try
-        {
-            physics::setStaticColliders(context.world, entity, parent, active);
-        }
-        catch (...)
-        {
-            context.world.destroyEntity(entity);
-            throw;
-        }
-        return entity;
+        return instantiateVisual(*this, loadVisualManifest(assetsRoot, manifest), context, local, colliders, parent);
     }
 
     void Effect::apply(ECSWorld& world, Entity entity, const std::filesystem::path& assetsRoot) const
@@ -367,7 +386,7 @@ namespace gts::scene
     Entity
     Node::instantiate(const EcsControllerContext& context, Entity parent, const std::filesystem::path& assetsRoot) const
     {
-        PrefabDefinitions definitions;
+        SpawnDefinitions definitions;
         return instantiateNode(*this, context, parent, assetsRoot, definitions);
     }
 
@@ -377,7 +396,7 @@ namespace gts::scene
         const Entity root  = world.createEntityWith(placement);
         try
         {
-            PrefabDefinitions definitions;
+            SpawnDefinitions definitions;
             for (const auto& child : children)
                 instantiateNode(child, context, root, assetsRoot, definitions);
         }

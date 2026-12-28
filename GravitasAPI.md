@@ -3146,8 +3146,9 @@ For example, this child places a copy of the gate at the south exit.
 letters, digits, hyphens and underscores. With `resources/assets` as the
 assets root, the example resolves to `resources/prefabs/Gate.json`. Its
 `local` replaces the definition's root `placement`. The gate's children keep
-their own local transforms. Each instantiation reads a referenced definition
-once and creates independent entities for every placement. Missing files and
+their own local transforms. Each instantiation reads each referenced prefab
+and visual manifest once, including nested placements. Each placement owns
+its entities and effective colliders. Later spawns read edited files. Missing files and
 circular references fail during instantiation. Saving preserves the references.
 
 `Composition::instantiate(ctx, assetsRoot)` creates a fresh root in
