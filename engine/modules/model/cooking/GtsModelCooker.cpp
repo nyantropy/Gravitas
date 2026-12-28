@@ -513,23 +513,35 @@ namespace gts::rendering
         // Stage in the destination filesystem; roll back replacements on reported I/O failure.
         // This protects a package from ordinary failures, not concurrent writers or process crashes.
         std::vector<std::vector<uint8_t>> bytes(result.outputs.size());
-        size_t                            materialOutputIndex = 0;
-        size_t                            textureOutputIndex  = 0;
         for (size_t i = 0; i < result.outputs.size(); ++i)
         {
             std::string error;
             bool        serialized = false;
-            switch (result.outputs[i].type)
+            const auto& output     = result.outputs[i];
+            const auto  encode     = [&](const auto& assets, auto serialize)
+            {
+                const auto asset = std::ranges::find_if(assets,
+                                                        [&](const auto& payload)
+                                                        {
+                                                            return payload.id == output.reference.id;
+                                                        });
+                if (asset == assets.end())
+                {
+                    error = "Missing payload for " + output.path.string();
+                    return false;
+                }
+                return serialize(*asset, bytes[i], &error);
+            };
+            switch (output.type)
             {
             case CookedAssetOutputType::Mesh:
-                serialized = MeshAssetSerializer::serialize(result.meshes.front(), bytes[i], &error);
+                serialized = encode(result.meshes, MeshAssetSerializer::serialize);
                 break;
             case CookedAssetOutputType::Material:
-                serialized =
-                    MaterialAssetSerializer::serialize(result.materials[materialOutputIndex++], bytes[i], &error);
+                serialized = encode(result.materials, MaterialAssetSerializer::serialize);
                 break;
             case CookedAssetOutputType::Texture:
-                serialized = TextureAssetSerializer::serialize(result.textures[textureOutputIndex++], bytes[i], &error);
+                serialized = encode(result.textures, TextureAssetSerializer::serialize);
                 break;
             case CookedAssetOutputType::Model:
                 try
@@ -550,7 +562,7 @@ namespace gts::rendering
                         }
                     }
                     prepareCloth(visual, options.cloth);
-                    bytes[i]   = serializeModelBundle(std::move(prepared), result.outputs[i].reference.id);
+                    bytes[i]   = serializeModelBundle(std::move(prepared), output.reference.id);
                     serialized = true;
                 }
                 catch (const std::exception& failure)
