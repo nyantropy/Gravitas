@@ -1,7 +1,9 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include "ECSControllerSystem.h"
 
@@ -17,5 +19,6 @@ namespace gts::dialogue
         bool        previouslyActive      = false;
         uint64_t    lastPublishedRevision = 0;
         std::string lastStartedGraphId;
+        std::vector<std::size_t> publishedChoices;
     };
 } // namespace gts::dialogue

@@ -2319,7 +2319,10 @@ during `DialogueSystem::update`.
 `start` copies or moves the supplied graph and replaces the previous graph without
 running its exit actions. Choice filtering preserves authored order, short-circuits
 on the first false/unknown condition and accepts choices with no conditions.
-`selectChoice` uses the filtered index and refreshes conditions before selecting;
+`selectChoice` uses the last visible list and rechecks conditions before selecting.
+It returns false without running actions if the row disappeared or now refers to
+another authored choice. Present the refreshed list before accepting a new click.
+Only submit input for the displayed node revision.
 `advance` refuses while a visible choice exists. Choice actions precede current-node
 exit actions and target-node entry actions. Each node exit runs its actions
 once, including an empty-target choice or a missing target that ends dialogue.
@@ -2331,7 +2334,8 @@ Graph/node/choice getters borrow runtime data; do not retain views across operat
 that replace or refresh it. Context variables and IDs are owned values; world/frame
 services are optional borrows and are never retained by the runtime. State events
 remain controller-update observations: start, then revised node/choices, then end.
-Choice refresh alone does not increment the revision. Replacing a graph while
+Choice refresh alone does not increment the revision. A different visible list
+publishes a choices event without repeating the node event. Replacing a graph while
 already active does not publish another start event; the eventual end event retains
 the graph ID observed at the last inactive-to-active transition.
 

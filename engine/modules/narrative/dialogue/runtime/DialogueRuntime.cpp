@@ -87,23 +87,24 @@ namespace gts::dialogue
 
     bool DialogueRuntime::selectChoice(std::size_t visibleChoiceIndex, DialogueContext context)
     {
-        if (!isActive())
+        if (!isActive() || visibleChoiceIndex >= visibleChoices.size())
             return false;
 
+        // A newly hidden choice can move a different action into the clicked row.
+        const auto sourceIndex = visibleChoices[visibleChoiceIndex].sourceIndex;
         refreshVisibleChoices(context);
-        if (visibleChoiceIndex >= visibleChoices.size())
+        if (visibleChoiceIndex >= visibleChoices.size() || visibleChoices[visibleChoiceIndex].sourceIndex != sourceIndex)
             return false;
 
-        const DialogueVisibleChoice visibleChoice = visibleChoices[visibleChoiceIndex];
-        const DialogueNode*         node          = getCurrentNode();
-        if (node == nullptr || visibleChoice.sourceIndex >= node->choices.size())
+        const DialogueNode* node = getCurrentNode();
+        if (node == nullptr || sourceIndex >= node->choices.size())
         {
             if (config.endOnMissingNode)
                 end(context);
             return false;
         }
 
-        const DialogueChoice choice = node->choices[visibleChoice.sourceIndex];
+        const DialogueChoice choice = node->choices[sourceIndex];
         context.graphId             = activeGraph.id;
         context.nodeId              = currentNodeId;
 

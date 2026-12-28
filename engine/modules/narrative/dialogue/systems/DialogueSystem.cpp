@@ -1,5 +1,6 @@
 #include "DialogueSystem.h"
 
+#include <algorithm>
 #include <utility>
 
 #include "DialogueContextHelpers.h"
@@ -53,14 +54,18 @@ namespace gts::dialogue
             ctx.world.publish(DialogueStartedEvent{runtime.getGraph().id, runtime.getCurrentNodeId()});
         }
 
-        if (active && revision != lastPublishedRevision)
+        if (const auto* node = runtime.getCurrentNode(); active && node)
         {
-            const DialogueNode* node = runtime.getCurrentNode();
-            if (node != nullptr)
-            {
+            const bool nodeChanged = revision != lastPublishedRevision;
+            if (nodeChanged)
                 ctx.world.publish(DialogueNodeChangedEvent{runtime.getGraph().id, node->id, node->speaker, node->text});
-                ctx.world.publish(
-                    DialogueChoicesChangedEvent{runtime.getGraph().id, node->id, runtime.getVisibleChoices()});
+            const auto& choices = runtime.getVisibleChoices();
+            if (nodeChanged || !std::ranges::equal(choices, publishedChoices, {}, &DialogueVisibleChoice::sourceIndex))
+            {
+                publishedChoices.clear();
+                for (const auto& choice : choices)
+                    publishedChoices.push_back(choice.sourceIndex);
+                ctx.world.publish(DialogueChoicesChangedEvent{runtime.getGraph().id, runtime.getCurrentNodeId(), choices});
             }
         }
 
