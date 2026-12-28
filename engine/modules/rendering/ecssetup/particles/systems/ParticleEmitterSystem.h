@@ -1,6 +1,5 @@
 #pragma once
 
-#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
@@ -22,29 +21,6 @@ struct WorldTransformComponent;
 class ParticleEmitterSystem : public ECSControllerSystem
 {
     public:
-    struct Metrics
-    {
-        float runtimeMaintenanceCpuMs = 0.0f;
-        float setupCpuMs              = 0.0f;
-        float policyCpuMs             = 0.0f;
-        float simulationCpuMs         = 0.0f;
-        float boundsVisibilityCpuMs   = 0.0f;
-        float extractionCpuMs         = 0.0f;
-        float frameBuildCpuMs         = 0.0f;
-        float totalCpuMs              = 0.0f;
-
-        uint32_t emitterCount               = 0;
-        uint32_t visibleEmitterCount        = 0;
-        uint32_t culledEmitterCount         = 0;
-        uint32_t simulatedParticleCount     = 0;
-        uint32_t renderedParticleCount      = 0;
-        uint32_t budgetClippedParticleCount = 0;
-    };
-
-    static void setDetailedMetricsEnabled(bool enabled);
-
-    static Metrics getLastMetrics();
-
     void update(const EcsControllerContext& ctx) override;
 
     private:
@@ -99,7 +75,6 @@ class ParticleEmitterSystem : public ECSControllerSystem
         const ParticleEmitterComponent&  emitter;
         ParticleEmitterRuntimeComponent& runtime;
         EmitterTransform                 transform;
-        Metrics                          timings{};
         std::exception_ptr               error{};
     };
 
@@ -120,16 +95,12 @@ class ParticleEmitterSystem : public ECSControllerSystem
                             const CameraInfo&                      camera);
     };
 
-    std::vector<EmitterWork> work;
+    std::vector<EmitterWork>           work;
     std::vector<EmitterOutput>         outputs;
     std::vector<ExtractedParticle>     alphaParticles;
     std::vector<ExtractedParticle>     additiveParticles;
     std::vector<ExtractedMeshParticle> alphaMeshParticles;
     std::vector<ExtractedMeshParticle> additiveMeshParticles;
-
-    static float elapsedMs(std::chrono::steady_clock::time_point start, std::chrono::steady_clock::time_point end);
-
-    static Metrics& lastMetricsStorage();
 
     static float emitterBudgetWeight(const ParticleEmitterComponent& emitter);
 
@@ -189,6 +160,4 @@ class ParticleEmitterSystem : public ECSControllerSystem
     static void appendParticles(ParticleFrameData& frameData, const std::vector<ExtractedParticle>& particles);
 
     static void appendMeshParticles(ParticleFrameData& frameData, const std::vector<ExtractedMeshParticle>& particles);
-
-    static bool detailedMetricsEnabled;
 };

@@ -3,7 +3,6 @@
 #include "IResourceProvider.h"
 #include "RenderingControllerContext.h"
 #include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <exception>
 #include <limits>
@@ -24,25 +23,8 @@
 #include "TransformMatrixHelpers.h"
 #include "WorldTransformComponent.h"
 
-void ParticleEmitterSystem::setDetailedMetricsEnabled(bool enabled)
-{
-    detailedMetricsEnabled = enabled;
-}
-
-ParticleEmitterSystem::Metrics ParticleEmitterSystem::getLastMetrics()
-{
-    return lastMetricsStorage();
-}
-
 void ParticleEmitterSystem::update(const EcsControllerContext& ctx)
 {
-    using Clock = std::chrono::steady_clock;
-
-    Metrics    metrics;
-    const bool detailed    = detailedMetricsEnabled;
-    const auto updateStart = detailed ? Clock::now() : Clock::time_point{};
-    auto       stageStart  = updateStart;
-
     ParticleFrameDataComponent& frameComponent  = ctx.world.hasAny<ParticleFrameDataComponent>()
                                                       ? ctx.world.getSingleton<ParticleFrameDataComponent>()
                                                       : ctx.world.createSingleton<ParticleFrameDataComponent>();
@@ -77,12 +59,6 @@ void ParticleEmitterSystem::update(const EcsControllerContext& ctx)
                 runtime.particles.reserve(emitter.maxParticles);
                 commands.addComponent<ParticleEmitterRuntimeComponent>(entity, runtime);
             });
-    }
-    if (detailed)
-    {
-        const auto now                  = Clock::now();
-        metrics.runtimeMaintenanceCpuMs = elapsedMs(stageStart, now);
-        stageStart                      = now;
     }
 
     float dt = 1.0f / 60.0f;
@@ -197,8 +173,6 @@ void ParticleEmitterSystem::update(const EcsControllerContext& ctx)
             for (auto& layer : effect.layers)
                 gather(layer.descriptor, layer.runtime, emitterTransform);
         });
-    if (detailed)
-        metrics.setupCpuMs = elapsedMs(stageStart, Clock::now());
 
     outputs.resize(work.size());
     const auto simulate = [&](uint32_t index)
@@ -206,7 +180,6 @@ void ParticleEmitterSystem::update(const EcsControllerContext& ctx)
         const auto& emitter          = work[index].emitter;
         auto&       runtime          = work[index].runtime;
         const auto& emitterTransform = work[index].transform;
-        auto&       timings          = work[index].timings;
         auto&       output           = outputs[index];
         output.sprites.clear();
         output.meshes.clear();
@@ -219,8 +192,6 @@ void ParticleEmitterSystem::update(const EcsControllerContext& ctx)
         runtime.cullReason                   = ParticleCullReason::None;
 
         EmitterFramePolicy policy;
-        const auto         policyStart = detailed ? Clock::now() : Clock::time_point{};
-
         applyVisibilityPolicy(emitter, runtime, emitterTransform, camera);
 
         policy.maxParticles = budgetShare(
@@ -239,30 +210,16 @@ void ParticleEmitterSystem::update(const EcsControllerContext& ctx)
         policy.spawnScale = scale * runtime.lodSpawnScale;
         policy.simulate   = runtime.visible || emitter.runtime.simulateWhenCulled;
 
-        if (detailed)
-            timings.policyCpuMs += elapsedMs(policyStart, Clock::now());
 
-        const float emitterDt       = runtime.playbackPaused ? 0.0f : dt * std::max(0.0f, runtime.playbackTimeScale);
-        const auto  simulationStart = detailed ? Clock::now() : Clock::time_point{};
-
+        const float emitterDt = runtime.playbackPaused ? 0.0f : dt * std::max(0.0f, runtime.playbackTimeScale);
         updateEmitter(emitter, runtime, emitterTransform, emitterDt, policy);
-        if (detailed)
-            timings.simulationCpuMs += elapsedMs(simulationStart, Clock::now());
-
-        const auto boundsStart = detailed ? Clock::now() : Clock::time_point{};
 
         output.refreshRuntimeBounds(emitter, runtime, emitterTransform);
         applyVisibilityPolicy(emitter, runtime, emitterTransform, camera);
-        if (detailed)
-            timings.boundsVisibilityCpuMs += elapsedMs(boundsStart, Clock::now());
 
         if (camera.viewID == 0 || runtime.textureID == 0 || !runtime.visible)
             return;
-        const auto extractionStart = detailed ? Clock::now() : Clock::time_point{};
-
         output.extractEmitter(emitter, runtime, emitterTransform, camera);
-        if (detailed)
-            timings.extractionCpuMs += elapsedMs(extractionStart, Clock::now());
     };
 
     const auto count = static_cast<uint32_t>(work.size());
@@ -298,13 +255,7 @@ void ParticleEmitterSystem::update(const EcsControllerContext& ctx)
         if (item.error)
             std::rethrow_exception(item.error);
         // Per-stage metrics sum emitter work. Total time measures the joined frame.
-        if (detailed)
-        {
-            metrics.policyCpuMs += item.timings.policyCpuMs;
-            metrics.simulationCpuMs += item.timings.simulationCpuMs;
-            metrics.boundsVisibilityCpuMs += item.timings.boundsVisibilityCpuMs;
-            metrics.extractionCpuMs += item.timings.extractionCpuMs;
-        }
+        // Only frame and budget counters are collected here now.
         const auto& runtime = item.runtime;
         frameData.simulatedParticleCount += static_cast<uint32_t>(runtime.particles.size());
         frameData.collisionEventCount += runtime.collisionEventsThisFrame;
@@ -337,35 +288,7 @@ void ParticleEmitterSystem::update(const EcsControllerContext& ctx)
         if (!output.meshes.empty())
             meshes.insert(meshes.end(), output.meshes.begin(), output.meshes.end());
     }
-    if (detailed)
-        stageStart = Clock::now();
     buildFrameData(frameData, budget);
-    if (detailed)
-    {
-        const auto now          = Clock::now();
-        metrics.frameBuildCpuMs = elapsedMs(stageStart, now);
-        metrics.totalCpuMs      = elapsedMs(updateStart, now);
-    }
-
-    metrics.emitterCount               = frameData.emitterCount;
-    metrics.visibleEmitterCount        = frameData.visibleEmitterCount;
-    metrics.culledEmitterCount         = frameData.culledEmitterCount;
-    metrics.simulatedParticleCount     = frameData.simulatedParticleCount;
-    metrics.renderedParticleCount      = frameData.renderedParticleCount;
-    metrics.budgetClippedParticleCount = frameData.budgetClippedParticleCount;
-    lastMetricsStorage()               = metrics;
-}
-
-float ParticleEmitterSystem::elapsedMs(std::chrono::steady_clock::time_point start,
-                                       std::chrono::steady_clock::time_point end)
-{
-    return std::chrono::duration<float, std::milli>(end - start).count();
-}
-
-ParticleEmitterSystem::Metrics& ParticleEmitterSystem::lastMetricsStorage()
-{
-    static Metrics metrics;
-    return metrics;
 }
 
 float ParticleEmitterSystem::emitterBudgetWeight(const ParticleEmitterComponent& emitter)
@@ -508,5 +431,3 @@ void ParticleEmitterSystem::applyVisibilityPolicy(const ParticleEmitterComponent
         runtime.cullReason = ParticleCullReason::Frustum;
     }
 }
-
-bool ParticleEmitterSystem::detailedMetricsEnabled = false;
