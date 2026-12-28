@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <filesystem>
+#include <utility>
 #include <vector>
 
 #include "ToolStringUtils.h"
@@ -56,6 +57,10 @@ namespace gts::tools
         inspect.build(context, content(), button("Edit", fill, ToolTheme::buttonTextScale));
         issue.build(context, content(), button("", fill, ToolTheme::smallTextScale));
         nextIssue.build(context, content(), button("Next issue", fill, ToolTheme::smallTextScale));
+        for (auto* control : {&newGraph, &rename, &selectCards, &copy, &paste, &apply, &cancel})
+            control->build(context, content(), button("", fill, ToolTheme::buttonTextScale));
+        fileName.build(context, content(), button("File path (folder/name)", fill, ToolTheme::smallTextScale));
+        identifier.build(context, content(), button("ID", fill, ToolTheme::smallTextScale));
         inspector.build(context, content(), font);
         canvas.build(context, content(), font);
         message.build(context,
@@ -81,7 +86,7 @@ namespace gts::tools
         auto*       draft   = editor.current();
         if (draft && !context.ui.hasTextInputFocus())
             draft->finishTyping();
-        const float      right = inspecting && draft ? std::clamp(width * .24f, 284.f, 386.f) : 0;
+        const float      right = inspecting && draft && !draft->marked ? std::clamp(width * .24f, 284.f, 386.f) : 0;
         const float      tools = std::min(736.f, width - left);
         const std::array controls{&start, &fit, &arrange, &add, &undo, &redo, &reload, &save, &inspect};
         const float      slot  = tools / controls.size();
@@ -103,12 +108,49 @@ namespace gts::tools
             place(control->root(), x, 8, slot - 5, 34);
             x += slot;
         }
-        const auto extent = glm::max(glm::vec2(1), glm::vec2(width - left - right, height - 86));
+        const bool  editing   = form != Form::None;
+        const bool  creating  = form == Form::NewGraph;
+        const bool  selecting = draft && draft->marked;
+        const auto  count     = selecting ? draft->marked->size() : (draft && !draft->selection.empty() ? 1u : 0u);
+        const float span      = std::min(720.f, width - left - 12);
+        const float part      = span / 6;
+        x                     = left + 6;
+        for (auto* control : {&newGraph, &rename, &selectCards, &copy, &paste})
+        {
+            const float w = control == &newGraph ? 2 * part : part;
+            place(control->root(), x, 49, w - 5, 32);
+            x += w;
+        }
+        syncToolButton(context, newGraph, !editing, "+ Conversation", true, false);
+        syncToolButton(context, rename, !editing, "Rename ID", count && !selecting, false);
+        syncToolButton(context, selectCards, !editing, selecting ? "Done" : "Select cards", draft, selecting);
+        syncToolButton(context, copy, !editing, "Copy (" + std::to_string(count) + ")", count, false);
+        syncToolButton(context, paste, !editing, "Paste", draft && !editor.clipboard.cards.empty(), false);
+        const float pathWidth = creating ? 2 * part : 0;
+        place(fileName.root(), left + 6, 49, 2 * part - 5, 32);
+        place(identifier.root(), left + 6 + pathWidth, 49, 4 * part - pathWidth - 5, 32);
+        place(apply.root(), left + 6 + 4 * part, 49, part - 5, 32);
+        place(cancel.root(), left + 6 + 5 * part, 49, part - 5, 32);
+        ui::setWidgetState(context, fileName.root(), creating, creating, creating);
+        ui::setWidgetState(context, identifier.root(), editing, editing, editing);
+        if (creating)
+        {
+            fileName.sync(context, inputPath);
+            styleToolField(context, fileName);
+        }
+        if (editing)
+        {
+            identifier.sync(context, inputId);
+            styleToolField(context, identifier);
+        }
+        syncToolButton(context, apply, editing, creating ? "Create" : "Rename", true, false);
+        syncToolButton(context, cancel, editing, "Cancel", true, false);
+        const auto extent = glm::max(glm::vec2(1), glm::vec2(width - left - right, height - 124));
         const bool valid  = draft && draft->validate(editor.catalog);
-        canvas.sync(context, toolui::rect(left / width, 50 / height, extent.x / width, extent.y / height), extent);
+        canvas.sync(context, toolui::rect(left / width, 88 / height, extent.x / width, extent.y / height), extent);
         inspector.sync(context,
-                       toolui::rect(1 - right / width, 50 / height, right / width, extent.y / height),
-                       inspecting ? draft : nullptr);
+                       toolui::rect(1 - right / width, 88 / height, right / width, extent.y / height),
+                       inspecting && !selecting ? draft : nullptr);
 
         search.sync(context, query);
         styleToolField(context, search);
@@ -199,17 +241,20 @@ namespace gts::tools
                        confirmReload);
         syncToolButton(context, save, true, "Save", valid, dirty);
         syncToolButton(context, inspect, true, "Edit", draft, inspecting);
-        title.setVisible(context, !compact || (!alert && !canvas.linking()));
+        title.setVisible(context, !compact || (!alert && !canvas.linking() && !selecting));
         title.setText(context,
                       draft ? draft->document.graph.id + "    /    " + toolui::fixed(draft->zoom * 100, 0) + "%" +
                                   (dirty   ? "    * Draft"
                                    : saved ? "    Saved"
                                            : "")
                             : "Dialogue");
-        hint.setVisible(
-            context, draft && !showIssues && editor.error.empty() && (!compact || confirmReload || canvas.linking()));
+        hint.setVisible(context,
+                        draft && !showIssues && editor.error.empty() &&
+                            (!compact || confirmReload || canvas.linking() || selecting));
         if (confirmReload)
             hint.setText(context, "Discard unsaved edits? Click Discard to reload or click elsewhere to cancel.");
+        else if (selecting)
+            hint.setText(context, "Click cards to add or remove them from the selection. Copy keeps internal links.");
         else if (canvas.linking())
             hint.setText(context, "Drop on a node to link   /   Drop on empty space to disconnect   /   Esc to cancel");
         else
@@ -231,6 +276,67 @@ namespace gts::tools
             confirmReload = false;
             if (draft)
                 editor.error.clear();
+        }
+        for (auto* control : {&newGraph, &rename, &selectCards, &copy, &paste, &apply, &cancel})
+            control->onEvent(context, event);
+        if (newGraph.consumePressed())
+        {
+            form = Form::NewGraph;
+            inputPath.clear();
+            inputId.clear();
+            editor.error.clear();
+            return;
+        }
+        if (rename.consumePressed() && draft)
+        {
+            form    = Form::Rename;
+            inputId = draft->selection;
+            return;
+        }
+        if (form != Form::None)
+        {
+            fileName.onEvent(context, event);
+            identifier.onEvent(context, event);
+            if (fileName.consumeTextChanged())
+                inputPath = fileName.text();
+            if (identifier.consumeTextChanged())
+                inputId = identifier.text();
+            if (apply.consumePressed())
+            {
+                if (form == Form::NewGraph)
+                {
+                    editor.create(inputPath, inputId);
+                    if (!editor.error.empty())
+                        return;
+                    saved = false;
+                }
+                else if (draft)
+                {
+                    if (inputId.find_first_not_of(" \t\r\n") == std::string::npos ||
+                        (draft->selection != inputId && draft->document.graph.nodes.contains(inputId)))
+                    {
+                        editor.error = "Choose a nonblank, unique node ID";
+                        return;
+                    }
+                    draft->rename(inputId);
+                }
+                form = Form::None;
+                query.clear();
+                refreshOutline = true;
+                canvas.cancel();
+                return;
+            }
+            if (cancel.consumePressed())
+            {
+                form = Form::None;
+                editor.error.clear();
+                return;
+            }
+            if (event.target == fileName.root() || event.target == identifier.root() || event.target == apply.root() ||
+                event.target == cancel.root())
+                return;
+            if (event.type == UiEventType::PointerDown || event.type == UiEventType::NavigationSubmit)
+                form = Form::None;
         }
         if (event.target == canvas.root())
         {
@@ -288,7 +394,34 @@ namespace gts::tools
         outline.onEvent(context, event);
         for (auto* control : {&start, &fit, &arrange, &add, &undo, &redo, &save, &inspect})
             control->onEvent(context, event);
-        if (outline.consumeRowPressed(index) && index < results.size())
+        if (selectCards.consumePressed())
+        {
+            if (draft->marked)
+                draft->marked.reset();
+            else
+            {
+                draft->marked.emplace();
+                if (!draft->selection.empty())
+                    draft->marked->insert(draft->selection);
+            }
+        }
+        else if (copy.consumePressed())
+        {
+            editor.clipboard = draft->copy();
+            draft->marked.reset();
+        }
+        else if (paste.consumePressed())
+        {
+            if ((editor.clipboard.mode == vn::DialogueMode::Ambient) !=
+                (draft->presentation.mode == vn::DialogueMode::Ambient))
+            {
+                editor.error = "Ambient speech can only be copied between Ambient conversations";
+                return;
+            }
+            draft->insertCards(editor.clipboard, size);
+            query.clear();
+        }
+        else if (outline.consumeRowPressed(index) && index < results.size())
             draft->focus(results[index], size);
         else if (start.consumePressed())
             draft->focus(draft->document.graph.startNode, size);
@@ -302,7 +435,9 @@ namespace gts::tools
         }
         else if (add.consumePressed())
         {
-            draft->addNode(false, size);
+            DialogueBranch branch;
+            branch.cards.emplace_back();
+            draft->insertCards(std::move(branch), size);
             query.clear();
         }
         else if (undo.consumePressed())
@@ -333,6 +468,10 @@ namespace gts::tools
         issue.destroy(context);
         nextIssue.destroy(context);
         search.destroy(context);
+        fileName.destroy(context);
+        identifier.destroy(context);
+        for (auto* control : {&newGraph, &rename, &selectCards, &copy, &paste, &apply, &cancel})
+            control->destroy(context);
         inspector.destroy(context);
         for (auto* control : {&start, &fit, &arrange, &add, &undo, &redo, &reload, &save, &inspect})
             control->destroy(context);

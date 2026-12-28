@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <exception>
+#include <stdexcept>
 #include <tuple>
 #include <unordered_set>
 #include <utility>
@@ -50,7 +51,7 @@ namespace gts::tools
 
     bool DialogueDraft::dirty() const
     {
-        return beforeTyping.has_value() || history.dirty();
+        return !sourceTime || beforeTyping.has_value() || history.dirty();
     }
 
     bool DialogueDraft::canRestore(bool redo) const
@@ -64,6 +65,7 @@ namespace gts::tools
     {
         finishTyping();
         needsValidation = true;
+        marked.reset();
         history.record({document, presentation, order, selection});
     }
 
@@ -77,49 +79,141 @@ namespace gts::tools
         std::swap(document, snapshot.document);
         std::swap(presentation, snapshot.presentation);
         order.swap(snapshot.order);
+        marked.reset();
         selection.swap(snapshot.selection);
         needsValidation = true;
     }
 
-    void DialogueDraft::addNode(bool duplicate, glm::vec2 size)
+    DialogueBranch DialogueDraft::copy() const
     {
-        auto&                  graph     = document.graph;
-        auto&                  positions = document.positions;
-        dialogue::DialogueNode node;
-        if (duplicate)
-            node = graph.nodes.at(selection);
-        const auto prefix = duplicate ? selection + "_copy" : std::string("node");
-        size_t     number = 1;
-        do
+        DialogueBranch branch;
+        branch.source = document.graph.id;
+        branch.mode   = presentation.mode;
+        for (const auto& id : order)
         {
-            node.id = prefix + "_" + std::to_string(number++);
-        } while (graph.nodes.contains(node.id));
+            if (marked ? !marked->contains(id) : id != selection)
+                continue;
+            const auto& cue = presentation.cue(id);
+            branch.cards.push_back({document.graph.nodes.at(id), document.positions.at(id), cue});
+            branch.stages.try_emplace(cue.stage, presentation.stages.at(cue.stage));
+        }
+        return branch;
+    }
 
-        auto point = (size * .5f - pan) / zoom - glm::vec2(Width, height(node)) * .5f;
-        if (duplicate)
-            point = positions.at(selection) + glm::vec2(0, height(node) + 32);
+    void DialogueDraft::insertCards(DialogueBranch branch, glm::vec2 size)
+    {
+        if (branch.cards.empty())
+            return;
+        auto&                              graph     = document.graph;
+        const bool                         sameGraph = branch.source == graph.id;
+        std::map<std::string, std::string> ids;
+        std::set<std::string>              allocated;
+        for (const auto& card : branch.cards)
+        {
+            const auto& original = card.node.id;
+            const auto  prefix   = original.empty() ? std::string("node") : original + "_copy";
+            auto        id       = original;
+            for (int n = 1; id.empty() || graph.nodes.contains(id) || allocated.contains(id); ++n)
+                id = prefix + "_" + std::to_string(n);
+            allocated.insert(id);
+            ids.emplace(original, id);
+        }
+
+        const auto& first  = branch.cards.front();
+        auto        offset = (size * .5f - pan) / zoom - first.position - glm::vec2(Width, height(first.node)) * .5f;
         // Keep new cards clear of authored positions, even after manual arrangement.
         for (;;)
         {
-            float bottom = point.y;
-            for (const auto& [id, p] : positions)
+            const float previous = offset.y;
+            for (const auto& card : branch.cards)
             {
-                if (std::abs(p.x - point.x) < Width + 24 && p.y < point.y + height(node) + 24)
-                    bottom = std::max(bottom, p.y + height(graph.nodes.at(id)) + 24);
+                const auto point = card.position + offset;
+                for (const auto& [id, p] : document.positions)
+                {
+                    if (std::abs(p.x - point.x) < Width + 24 && p.y < point.y + height(card.node) + 24)
+                        offset.y = std::max(offset.y, p.y + height(graph.nodes.at(id)) + 24 - card.position.y);
+                }
             }
-            if (bottom == point.y)
+            if (offset.y == previous)
                 break;
-            point.y = bottom;
         }
 
         checkpoint();
-        if (duplicate && presentation.nodes.contains(selection))
-            presentation.nodes.emplace(node.id, presentation.nodes.at(selection));
-        selection = node.id;
-        order.push_back(selection);
-        positions.emplace(selection, point);
-        graph.nodes.emplace(selection, std::move(node));
-        focus(selection, size);
+        const auto remap = [&](std::string& target)
+        {
+            if (target.empty())
+                return;
+            if (const auto found = ids.find(target); found != ids.end())
+                target = found->second;
+            else if (!sameGraph)
+                target.clear();
+        };
+        // Keep intentionally distinct stages separate even when their current settings match.
+        std::map<int, int> stageIds;
+        auto&              stages         = presentation.stages;
+        const auto         existingStages = stages.size();
+        for (const auto& [index, stage] : branch.stages)
+        {
+            if (std::cmp_less(index, existingStages) && stages[index] == stage)
+                stageIds[index] = index;
+            else
+            {
+                stageIds[index] = static_cast<int>(stages.size());
+                stages.push_back(stage);
+            }
+        }
+        const auto firstId = ids.at(first.node.id);
+        for (auto& [node, position, cue] : branch.cards)
+        {
+            const auto& id = ids.at(node.id);
+            if (!node.id.empty())
+            {
+                cue.stage = stageIds.at(cue.stage);
+                if (!cue.mode && branch.mode != presentation.mode)
+                    cue.mode = branch.mode;
+                presentation.nodes.emplace(id, cue);
+            }
+            node.id = id;
+            remap(node.nextNode);
+            for (auto& choice : node.choices)
+                remap(choice.targetNode);
+            order.push_back(id);
+            document.positions.emplace(id, position + offset);
+            graph.nodes.emplace(id, std::move(node));
+        }
+        focus(firstId, size);
+    }
+
+    void DialogueDraft::rename(const std::string& id)
+    {
+        auto& graph = document.graph;
+        if (selection == id || selection.empty())
+            return;
+        checkpoint();
+        auto node        = graph.nodes.extract(selection);
+        node.key()       = id;
+        node.mapped().id = id;
+        graph.nodes.insert(std::move(node));
+        auto position  = document.positions.extract(selection);
+        position.key() = id;
+        document.positions.insert(std::move(position));
+        if (auto cue = presentation.nodes.extract(selection))
+        {
+            cue.key() = id;
+            presentation.nodes.insert(std::move(cue));
+        }
+        if (graph.startNode == selection)
+            graph.startNode = id;
+        for (auto& [key, other] : graph.nodes)
+        {
+            if (other.nextNode == selection)
+                other.nextNode = id;
+            for (auto& choice : other.choices)
+                if (choice.targetNode == selection)
+                    choice.targetNode = id;
+        }
+        std::ranges::replace(order, selection, id);
+        selection = id;
     }
 
     void DialogueDraft::deleteNode()
@@ -236,6 +330,7 @@ namespace gts::tools
 
     void DialogueDraft::focus(const std::string& id, glm::vec2 size)
     {
+        marked.reset();
         selection        = id.empty() ? order.front() : id;
         const auto& node = document.graph.nodes.at(selection);
         zoom             = 1;
@@ -284,10 +379,93 @@ namespace gts::tools
         }
     }
 
+    void DialogueEditorSession::create(std::string file, const std::string& graphId)
+    {
+        namespace fs = std::filesystem;
+        if (file.ends_with(".json"))
+            file.resize(file.size() - 5);
+        if (root.empty())
+        {
+            error = "Configure separate dialogue and presentation directories first";
+            return;
+        }
+        if (file.empty() || file.front() == '/' || file.back() == '/' || file.find("//") != std::string::npos ||
+            file.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-./") !=
+                std::string::npos)
+        {
+            error = "Use a relative file name with letters, numbers, dots, _ or -";
+            return;
+        }
+        if (graphId.find_first_not_of(" \t\r\n") == std::string::npos)
+        {
+            error = "Enter a conversation ID";
+            return;
+        }
+
+        try
+        {
+            for (const auto& part : fs::path(file))
+                if (part == "." || part == "..")
+                    throw std::invalid_argument("Choose a file inside the dialogue directory");
+            file += ".json";
+            if (drafts.contains(file))
+                throw std::invalid_argument("A conversation already uses this file");
+            for (const auto& directory : {root, catalog.presentationDirectory})
+            {
+                auto path = directory;
+                for (const auto& part : fs::path(file))
+                {
+                    path /= part;
+                    if (fs::is_symlink(path))
+                        throw std::invalid_argument("Choose a path without symbolic links");
+                }
+                if (fs::exists(path))
+                    throw std::invalid_argument("A graph or presentation already uses this file");
+            }
+            refresh();
+            for (const auto& path : files)
+            {
+                const auto draft = drafts.find(path);
+                const auto id    = draft != drafts.end()
+                                       ? draft->second.document.graph.id
+                                       : GtsJsonParser::loadFile(root / path).requireNonBlankString("id");
+                if (id == graphId)
+                    throw std::invalid_argument("Conversation ID already used by " + path);
+            }
+
+            if (auto* previous = current())
+                previous->finishTyping();
+            auto& draft                     = drafts[file];
+            auto& graph                     = draft.document.graph;
+            graph.id                        = graphId;
+            graph.startNode                 = "start";
+            graph.nodes[graph.startNode].id = graph.startNode;
+            draft.arrange(false);
+            draft.selection = graph.startNode;
+            files.insert(std::ranges::lower_bound(files, file), file);
+            selected = file;
+            error.clear();
+        }
+        catch (const std::exception& failure)
+        {
+            error = failure.what();
+        }
+    }
+
     void DialogueEditorSession::open(const std::string& file, bool reload)
     {
         if (auto* draft = current())
             draft->finishTyping();
+        if (reload && current() && !current()->sourceTime)
+        {
+            drafts.erase(file);
+            std::erase(files, file);
+            selected.clear();
+            error.clear();
+            if (!files.empty())
+                open(files.front());
+            return;
+        }
         selected = file;
         error.clear();
         if (!reload && drafts.contains(file))
@@ -326,7 +504,8 @@ namespace gts::tools
             const auto path             = root / selected;
             const auto presentationPath = catalog.presentationDirectory / selected;
             const bool exists           = std::filesystem::exists(presentationPath);
-            if (std::filesystem::last_write_time(path) != draft->sourceTime ||
+            if (std::filesystem::exists(path) != draft->sourceTime.has_value() ||
+                (draft->sourceTime && std::filesystem::last_write_time(path) != draft->sourceTime) ||
                 exists != draft->presentationTime.has_value() ||
                 (exists && std::filesystem::last_write_time(presentationPath) != draft->presentationTime))
             {
@@ -336,6 +515,7 @@ namespace gts::tools
             draft->finishTyping();
             if (!draft->validate(catalog))
                 return;
+            std::filesystem::create_directories(path.parent_path());
             std::filesystem::create_directories(presentationPath.parent_path());
             const auto previous = exists ? GtsJsonParser::loadFile(presentationPath) : GtsJsonValue{};
             draft->presentation.save(presentationPath, draft->document.graph);

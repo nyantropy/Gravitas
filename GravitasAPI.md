@@ -321,7 +321,7 @@ The runtime polls raw input and derives actions before advancing fixed ticks.
 It prepares the workspace and resolves the viewport before UI input dispatch.
 Each completed simulation tick consumes its latched edges. The runtime applies
 editor commands before scene controllers and refreshes the viewport on a
-workspace change. The tool shell and camera run before scene controllers.
+workspace change. In World the tool shell and camera run before scene controllers.
 Gizmos, picking and debug drawing run after the scene has published its view.
 After world events flush, rendering extensions and scheduled screenshot requests
 run before rendering. Pause/scene/quit commands run afterward; capture exit is
@@ -3340,7 +3340,12 @@ An explicit workspace takes priority. Without one, a preset targeting a
 particle effect opens Particles and a manifest opens Assets. Opening the
 tools with **F6** always starts on World, including after closing another tab.
 
-The editor keeps the loaded scene across workspace changes. Click a tab
+The editor keeps the loaded scene in memory across workspace changes.
+Only **World** runs the host scene while the editor is open. **Assets**,
+**Particles** and **Dialogue** suspend scene ticks, controllers and cloth
+and hide the scene viewport. Asset and particle previews keep their own
+updates. Returning to World resumes the scene without replaying missed ticks.
+Click a tab
 or use **Tab** to focus the strip, **Left/Right** to move focus and
 **Enter** to activate the focused tab with the default bindings. The
 outline shows keyboard focus and the top accent marks the active workspace.
@@ -3351,6 +3356,13 @@ directory before constructing the engine. The browser lists `.json` files
 recursively, relative to that directory. An empty path disables discovery.
 Select `gts::tools::ToolWorkspace::Dialogue` in a startup preset or use
 [dialogue.json](presets/tooling/dialogue.json).
+
+Use **+ Conversation** to start a draft. Enter a relative file path
+such as `village/arrival` and a unique graph ID. The editor adds
+`.json` when omitted. **Create** gives the draft one card named
+`start` in World mode. **Save** creates the graph and its presentation
+in the corresponding source directories. Discarding an unsaved new
+conversation removes the draft.
 
 Select a conversation, then use **Start** or the node list to center a card.
 Drag the background to pan, scroll to zoom around the pointer and drag a
@@ -3400,6 +3412,18 @@ conditions and actions. Reordering a choice moves its target and callbacks
 with it. **Delete** clears incoming links and removes the card. Use **Set
 start** on another node before deleting the start. **Immediate end** is
 available on nodes without outgoing links or choices.
+
+**Rename ID** changes a card's ID, start reference, incoming links,
+layout key and presentation cue together. Action arguments remain host
+data. Use **Copy** for one card or **Select cards** to toggle cards in
+a group, starting with the current selection. **Copy** retains the group
+when switching files. **Paste** inserts the group as one undo step,
+preserving relative positions, internal links, callbacks and staging.
+It assigns fresh IDs on conflict. Links leaving the copied group keep
+their targets within the same conversation and disconnect when pasted
+into another. Inherited World and visual novel modes become explicit
+when the destination has a different default. Ambient cards can only
+be copied between Ambient conversations.
 
 Each file keeps its draft and **Undo** / **Redo** history across file, tab
 and scene changes. One field edit or completed drag is one undo step.

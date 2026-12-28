@@ -26,7 +26,7 @@ namespace gts::tools
         void        prepare(const EcsControllerContext& ctx);
         bool        updateExclusiveFrame(UiSystem& ui, float dt);
         bool        applyCommands(const EcsControllerContext& ctx);
-        void        updateBeforeScene(const EcsControllerContext& ctx);
+        void        updateBeforeScene(const EcsControllerContext& ctx, bool sceneVisible);
         void        updateAfterScene(const EcsControllerContext& ctx);
         uint32_t    controllerSystemCount() const;
         void        shutdown();

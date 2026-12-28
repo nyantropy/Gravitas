@@ -18,6 +18,21 @@
 
 namespace gts::tools
 {
+    struct DialogueBranch
+    {
+        struct Card
+        {
+            dialogue::DialogueNode node;
+            glm::vec2              position{};
+            vn::DialogueCue        cue;
+        };
+
+        std::string                      source;
+        vn::DialogueMode                 mode = vn::DialogueMode::World;
+        std::map<int, vn::DialogueStage> stages;
+        std::vector<Card>                cards;
+    };
+
     struct DialogueDraft
     {
         static constexpr float Width      = 288;
@@ -28,6 +43,7 @@ namespace gts::tools
         vn::DialoguePresentation                      presentation;
         std::vector<std::string>                      order;
         std::string                                   selection;
+        std::optional<std::set<std::string>>          marked;
         std::set<std::pair<std::string, std::size_t>> loops;
         std::vector<dialogue::DialogueIssue>          issues;
         glm::vec2                                     pan{68, 48};
@@ -41,7 +57,7 @@ namespace gts::tools
             std::string                     selection;
         };
         EditHistory<Snapshot>                          history;
-        std::filesystem::file_time_type                sourceTime;
+        std::optional<std::filesystem::file_time_type> sourceTime;
         std::optional<std::filesystem::file_time_type> presentationTime;
         void                                           editText(std::string& field, const std::string& text);
         void                                           finishTyping();
@@ -49,7 +65,9 @@ namespace gts::tools
         bool                                           canRestore(bool redo) const;
         void                                           checkpoint();
         void                                           restore(bool redo);
-        void                                           addNode(bool duplicate, glm::vec2 size);
+        DialogueBranch                                 copy() const;
+        void                                           insertCards(DialogueBranch branch, glm::vec2 size);
+        void                                           rename(const std::string& id);
         void                                           deleteNode();
 
         void               arrange(bool preservePositions);
@@ -70,6 +88,7 @@ namespace gts::tools
         public:
         DialogueEditorSession(std::filesystem::path directory, DialogueToolCatalog catalog);
 
+        void           create(std::string file, const std::string& graphId);
         void           refresh();
         void           open(const std::string& file, bool reload = false);
         void           save();
@@ -77,6 +96,7 @@ namespace gts::tools
         DialogueDraft* current();
 
         std::optional<glm::vec2> previewCanvasSize;
+        DialogueBranch           clipboard;
         DialogueToolCatalog      catalog;
         std::vector<std::string> files;
         std::string              selected;

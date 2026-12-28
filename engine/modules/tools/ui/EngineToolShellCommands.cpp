@@ -44,7 +44,8 @@ namespace gts::tools
             return false;
 
         auto& state = ctx.world.getSingleton<EngineToolStateComponent>();
-        worldEditor.syncScene(ctx.world, state);
+        if (activeWorkspace == ToolWorkspace::World)
+            worldEditor.syncScene(ctx.world, state);
         auto& ui    = *gts::ui::controllerContext(ctx).ui;
         auto* shell = dynamic_cast<EngineToolShellComposition*>(ui.findComposition(shellComposition));
         if (!shell)
@@ -58,6 +59,8 @@ namespace gts::tools
             {
             case ToolCommandType::SetWorkspace:
                 activeWorkspace = command.workspace;
+                if (activeWorkspace == ToolWorkspace::World && previous != ToolWorkspace::World)
+                    worldEditor.syncScene(ctx.world, state);
                 if (activeWorkspace == ToolWorkspace::Assets)
                     previewCoordinator.resetAssetPreview();
                 state.status.clear();
@@ -66,6 +69,7 @@ namespace gts::tools
             case ToolCommandType::PlaceAsset:
                 if (const auto* asset = assetSession.selected(); asset && asset->valid && !asset->colliderHistory.dirty())
                 {
+                    worldEditor.syncScene(ctx.world, state);
                     scene::Node node;
                     node.name        = asset->displayName;
                     node.source      = scene::Visual{asset->resourcePath};

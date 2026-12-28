@@ -230,10 +230,13 @@ namespace gts::tools
         return impl->shellSystem.applyCommands(ctx);
     }
 
-    void EngineToolRuntime::updateBeforeScene(const EcsControllerContext& ctx)
+    void EngineToolRuntime::updateBeforeScene(const EcsControllerContext& ctx, bool sceneVisible)
     {
         impl->runSystem(impl->shellSystem, ctx);
-        impl->runSystem(impl->cameraSystem, ctx);
+        if (sceneVisible)
+            impl->runSystem(impl->cameraSystem, ctx);
+        else
+            impl->capturePersistentState(ctx.world);
     }
 
     void EngineToolRuntime::updateAfterScene(const EcsControllerContext& ctx)

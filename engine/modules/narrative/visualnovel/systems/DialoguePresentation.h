@@ -23,12 +23,16 @@ namespace gts::vn
         std::string image;
         glm::vec2   position{.5f, .5f};
         glm::vec2   size{.36f, .9f};
+
+        bool operator==(const DialoguePortrait&) const = default;
     };
 
     struct DialogueStage
     {
         std::string                   background;
         std::vector<DialoguePortrait> portraits;
+
+        bool operator==(const DialogueStage&) const = default;
     };
 
     struct DialogueCue

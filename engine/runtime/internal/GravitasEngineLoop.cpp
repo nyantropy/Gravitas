@@ -132,15 +132,16 @@ void GravitasEngine::Impl::start()
             break;
 
         // Exclusive editor surfaces own the frame. Consume fixed input edges without advancing the scene.
-        const bool editorFrame = toolRuntime && toolRuntime->updateExclusiveFrame(*renderingRuntime->ui(), realDt);
-        lastSimulationTickCount = editorFrame ? 0 : static_cast<uint32_t>(std::max(0, ticks));
+        const bool editorFrame   = toolRuntime && toolRuntime->updateExclusiveFrame(*renderingRuntime->ui(), realDt);
+        const bool simulateScene = sceneVisible && !editorFrame;
+        lastSimulationTickCount  = simulateScene ? static_cast<uint32_t>(std::max(0, ticks)) : 0;
         {
             const auto simStart = std::chrono::steady_clock::now();
             for (int i = 0; i < ticks; ++i)
             {
-                if (!editorFrame)
+                if (simulateScene)
                 {
-                    EcsSimulationContext simCtx{world, gameLoop.simulationDt(), sceneVisible ? &input : nullptr};
+                    EcsSimulationContext simCtx{world, gameLoop.simulationDt(), &input};
                     sceneManager.getActiveScene()->onUpdateSimulation(simCtx);
                 }
                 input.finishSimulationTick();
@@ -159,15 +160,14 @@ void GravitasEngine::Impl::start()
                 if (toolRuntime->applyCommands(ctrlCtx))
                     sceneVisible = renderingRuntime->prepareViewport(ctrlCtx);
                 // Author the tool camera before the scene resolves transforms and publishes the view.
-                toolRuntime->updateBeforeScene(ctrlCtx);
+                toolRuntime->updateBeforeScene(ctrlCtx, sceneVisible);
             }
-            ctrlCtx.input = sceneVisible ? &input : nullptr;
-            sceneManager.getActiveScene()->onUpdateControllers(ctrlCtx);
-            gts::physics::advanceCloth(world, gameLoop.paused ? 0.0 : realDt);
-            if (toolRuntime)
+            if (sceneVisible)
             {
-                ctrlCtx.input = &input;
-                toolRuntime->updateAfterScene(ctrlCtx);
+                sceneManager.getActiveScene()->onUpdateControllers(ctrlCtx);
+                gts::physics::advanceCloth(world, gameLoop.paused ? 0.0 : realDt);
+                if (toolRuntime)
+                    toolRuntime->updateAfterScene(ctrlCtx);
             }
             const auto ctrlEnd = std::chrono::steady_clock::now();
             lastCtrlCpuMs      = std::chrono::duration<float, std::milli>(ctrlEnd - ctrlStart).count();

@@ -102,8 +102,16 @@ namespace gts::tools
         }
         case UiEventType::DragStart:
         {
-            press = pointer  = point;
-            draft->selection = hit(*draft, point);
+            press = pointer = point;
+            const auto card = hit(*draft, point);
+            if (draft->marked && !card.empty())
+            {
+                if (!draft->marked->erase(card))
+                    draft->marked->insert(card);
+                break;
+            }
+            draft->marked.reset();
+            draft->selection = card;
             if (draft->selection.empty())
             {
                 drag = Drag::Pan;
@@ -360,7 +368,7 @@ namespace gts::tools
         }
 
         const auto& id       = node.id;
-        const bool  selected = id == draft.selection;
+        const bool  selected = draft.marked ? draft.marked->contains(id) : id == draft.selection;
         const bool  first    = id == draft.document.graph.startNode;
         const float zoom     = draft.zoom;
         const float height   = DialogueDraft::height(node);

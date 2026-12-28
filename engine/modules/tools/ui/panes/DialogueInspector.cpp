@@ -258,7 +258,7 @@ namespace gts::tools
         end.onEvent(context, event);
         addChoice.onEvent(context, event);
         if (duplicate.consumePressed())
-            draft.addNode(true, canvasSize);
+            draft.insertCards(draft.copy(), canvasSize);
         else if (remove.consumePressed())
             draft.deleteNode();
         else if (start.consumePressed())
