@@ -697,9 +697,6 @@ class ECSWorld
                               });
             });
     }
-
-    // No-op with immediate dispatch — kept for game-loop symmetry.
-    void flushEvents();
 };
 
 template <typename... Components> class ECSQuery

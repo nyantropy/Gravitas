@@ -625,5 +625,3 @@ size_t ECSWorld::getControllerSystemCount() const
 {
     return controllerSystems.size();
 }
-
-void ECSWorld::flushEvents() {}

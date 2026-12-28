@@ -174,7 +174,6 @@ void GravitasEngine::Impl::start()
             lastCtrlCpuMs      = std::chrono::duration<float, std::milli>(ctrlEnd - ctrlStart).count();
         }
 
-        world.flushEvents();
         GtsCommandConsumer::consumeMatchingExtensions(engineCommands,
                                                       [this](const GtsExtensionCommand& command)
                                                       {
