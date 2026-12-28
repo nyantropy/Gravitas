@@ -5,6 +5,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include "ColliderInspector.h"
 #include "EngineToolUiHelpers.h"
 #include "ToolPaneWidgets.h"
 #include "ToolPropertyTypes.h"
@@ -300,7 +301,8 @@ namespace gts::tools
     ToolCommand ToolPropertyRow::baseCommand() const
     {
         ToolCommand command = property.command;
-        if (command.value.empty())
+        if (command.value.empty() && command.type != ToolCommandType::EditCollider &&
+            command.type != ToolCommandType::SetColliderSource)
             command.value = property.id;
         return command;
     }
@@ -311,7 +313,10 @@ namespace gts::tools
         if (value == property.floatValue && property.kind != ToolPropertyKind::Timeline)
             return;
         ToolCommand command = baseCommand();
-        command.floatValue  = value;
+        if (command.type == ToolCommandType::EditCollider)
+            std::get<ColliderNumber>(command.collider).value = value;
+        else
+            command.floatValue = value;
         commands.push(command);
     }
 
@@ -320,8 +325,13 @@ namespace gts::tools
         if (value == property.uintValue)
             return;
         ToolCommand command = baseCommand();
-        command.uintValue   = value;
-        command.intValue    = static_cast<int32_t>(std::min<uint32_t>(value, std::numeric_limits<int32_t>::max()));
+        if (command.type == ToolCommandType::SetColliderSource || command.type == ToolCommandType::EditCollider)
+            ColliderInspector::selectOption(command.collider, value);
+        else
+        {
+            command.uintValue = value;
+            command.intValue = static_cast<int32_t>(std::min<uint32_t>(value, std::numeric_limits<int32_t>::max()));
+        }
         commands.push(command);
     }
 

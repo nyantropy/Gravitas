@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -23,12 +24,7 @@ namespace gts::tools
                                  ShapeChoice{"Sphere", physics::Sphere{}},
                                  ShapeChoice{"Capsule", physics::Capsule{}},
                                  ShapeChoice{"Mesh", physics::TriangleMesh{}}};
-        enum Action : uint32_t
-        {
-            Fit = 1,
-            Duplicate,
-            Remove
-        };
+        using Field = ColliderNumber::Field;
     } // namespace
 
     ToolPropertySection ColliderInspector::describe(std::span<const physics::ColliderShape> shapes,
@@ -54,8 +50,9 @@ namespace gts::tools
             return field;
         };
 
-        const auto shapeOptions = [&](ToolPropertyDescriptor& field)
+        const auto shapeOptions = [&](ToolPropertyDescriptor& field, bool addShape)
         {
+            field.command.collider = ColliderGeometry{addShape, field.uintValue};
             for (const auto& choice : choices)
                 if (!std::holds_alternative<physics::TriangleMesh>(choice.geometry) || !collisionNode.empty())
                     field.enumValues.push_back({static_cast<uint32_t>(choice.geometry.index() + 1), choice.name});
@@ -64,8 +61,9 @@ namespace gts::tools
         if (source == ColliderSource::Inherit || source == ColliderSource::Override ||
             source == ColliderSource::Disabled)
         {
-            auto& mode        = dropdown("collider.source", "Source", static_cast<uint32_t>(source));
-            mode.command.type = ToolCommandType::SetColliderSource;
+            auto& mode            = dropdown("collider.source", "Source", static_cast<uint32_t>(source));
+            mode.command.type     = ToolCommandType::SetColliderSource;
+            mode.command.collider = source;
             mode.enumValues.push_back({static_cast<uint32_t>(ColliderSource::Inherit), "Inherit"});
             if (!shapes.empty())
                 mode.enumValues.push_back({static_cast<uint32_t>(ColliderSource::Override), "Override"});
@@ -92,7 +90,7 @@ namespace gts::tools
 
         auto& add = dropdown("collider.add", "Add", 0);
         add.enumValues.push_back({0, "Choose shape..."});
-        shapeOptions(add);
+        shapeOptions(add, true);
         if (!selection)
             return section;
 
@@ -101,32 +99,35 @@ namespace gts::tools
         auto& actions = dropdown("collider.action", "Edit", 0).enumValues;
         actions.push_back({0, "Choose action..."});
         if (source != ColliderSource::Volume && !std::holds_alternative<physics::TriangleMesh>(shape.geometry))
-            actions.push_back({Fit, "Fit to bounds"});
-        actions.push_back({Duplicate, "Duplicate"});
-        actions.push_back({Remove, "Remove"});
-        shapeOptions(dropdown("collider.type", "Type", static_cast<uint32_t>(shape.geometry.index() + 1)));
-        dropdown("collider.role", "Role", static_cast<uint32_t>(shape.role)).enumValues = {
-            {static_cast<uint32_t>(physics::ColliderRole::Solid), "Solid"},
-            {static_cast<uint32_t>(physics::ColliderRole::Trigger), "Trigger"}};
+            actions.push_back({static_cast<uint32_t>(ColliderAction::Fit), "Fit to bounds"});
+        actions.push_back({static_cast<uint32_t>(ColliderAction::Duplicate), "Duplicate"});
+        actions.push_back({static_cast<uint32_t>(ColliderAction::Remove), "Remove"});
+        shapeOptions(dropdown("collider.type", "Type", static_cast<uint32_t>(shape.geometry.index() + 1)), false);
+        auto& role            = dropdown("collider.role", "Role", static_cast<uint32_t>(shape.role));
+        role.command.collider = shape.role;
+        role.enumValues       = {{static_cast<uint32_t>(physics::ColliderRole::Solid), "Solid"},
+                                 {static_cast<uint32_t>(physics::ColliderRole::Trigger), "Trigger"}};
 
-        const auto number = [&](const std::string& id, const std::string& label, float value, float step, int axis = 0)
+        const auto number =
+            [&](Field fieldType, const std::string& id, const std::string& label, float value, float step, int axis = 0)
         {
-            auto field          = floatProperty(id, label, value, -100000, 100000, step);
-            field.command.type  = ToolCommandType::EditCollider;
-            field.command.index = axis;
+            auto field             = floatProperty(id, label, value, -100000, 100000, step);
+            field.command          = ToolCommandType::EditCollider;
+            field.command.collider = ColliderNumber{fieldType, axis, value};
             fields.push_back(std::move(field));
         };
-        const auto vector = [&](const char* id, const char* label, const glm::vec3& values, float step)
+        const auto vector = [&](Field fieldType, const char* id, const char* label, const glm::vec3& values, float step)
         {
             constexpr std::array axes{"X", "Y", "Z"};
             for (int axis = 0; axis < 3; ++axis)
-                number(std::string(id) + axes[axis], std::string(label) + axes[axis], values[axis], step, axis);
+                number(
+                    fieldType, std::string(id) + axes[axis], std::string(label) + axes[axis], values[axis], step, axis);
         };
 
         if (const auto* box = std::get_if<physics::Box>(&shape.geometry))
-            vector("collider.size", "Size ", box->size, 0.05f);
+            vector(Field::Size, "collider.size", "Size ", box->size, 0.05f);
         else if (const auto* sphere = std::get_if<physics::Sphere>(&shape.geometry))
-            number("collider.radius", "Radius", sphere->radius, 0.05f);
+            number(Field::Radius, "collider.radius", "Radius", sphere->radius, 0.05f);
         else if (const auto* mesh = std::get_if<physics::TriangleMesh>(&shape.geometry))
         {
             fields.push_back(readOnlyProperty("collider.node", "GLB node", collisionNode));
@@ -137,65 +138,97 @@ namespace gts::tools
         else
         {
             const auto& capsule = std::get<physics::Capsule>(shape.geometry);
-            number("collider.radius", "Radius", capsule.radius, 0.05f);
-            number("collider.height", "Height", capsule.height, 0.05f);
+            number(Field::Radius, "collider.radius", "Radius", capsule.radius, 0.05f);
+            number(Field::Height, "collider.height", "Height", capsule.height, 0.05f);
         }
-        vector("collider.position", "Offset ", shape.position, 0.05f);
-        vector("collider.rotation", "Deg ", glm::degrees(shape.rotation), 5.0f);
+        vector(Field::Offset, "collider.position", "Offset ", shape.position, 0.05f);
+        vector(Field::RotationDegrees, "collider.rotation", "Deg ", glm::degrees(shape.rotation), 5.0f);
         return section;
+    }
+
+    void ColliderInspector::selectOption(ColliderChange& change, uint32_t value)
+    {
+        if (auto* geometry = std::get_if<ColliderGeometry>(&change))
+            geometry->choice = value;
+        else if (std::holds_alternative<ColliderSource>(change))
+            change = static_cast<ColliderSource>(value);
+        else if (std::holds_alternative<physics::ColliderRole>(change))
+            change = static_cast<physics::ColliderRole>(value);
+        else
+            change = static_cast<ColliderAction>(value);
     }
 
     uint32_t ColliderInspector::edit(std::vector<physics::ColliderShape>& shapes,
                                      uint32_t                             selection,
-                                     const ToolCommand&                   command,
+                                     const ColliderChange&                change,
                                      const assets::AssetManifestBounds*   bounds)
     {
-        const auto& field = command.value;
-        if (field == "collider.add")
+        if (const auto* geometry = std::get_if<ColliderGeometry>(&change))
         {
-            shapes.emplace_back().geometry = choices.at(command.uintValue - 1).geometry;
-            return static_cast<uint32_t>(shapes.size());
+            const auto& choice = choices.at(geometry->choice - 1);
+            if (geometry->add)
+            {
+                shapes.emplace_back().geometry = choice.geometry;
+                return static_cast<uint32_t>(shapes.size());
+            }
+            shapes.at(selection - 1).geometry = choice.geometry;
+            return selection;
         }
 
         auto& shape = shapes.at(selection - 1);
-        if (field == "collider.action")
+        if (const auto* action = std::get_if<ColliderAction>(&change))
         {
-            switch (command.uintValue)
+            switch (*action)
             {
-            case Fit:
+            case ColliderAction::Fit:
                 if (!bounds)
                     throw std::invalid_argument("Fitting requires visual bounds");
                 shape.fitToBounds(bounds->min, bounds->max);
-                break;
-            case Duplicate:
+                return selection;
+            case ColliderAction::Duplicate:
                 shapes.push_back(shape);
                 return static_cast<uint32_t>(shapes.size());
-            case Remove:
+            case ColliderAction::Remove:
                 shapes.erase(shapes.begin() + (selection - 1));
                 return std::min(selection, static_cast<uint32_t>(shapes.size()));
+            default:
+                throw std::invalid_argument("Unknown collider action");
             }
         }
-        else if (field == "collider.type")
-            shape.geometry = choices.at(command.uintValue - 1).geometry;
-        else if (field == "collider.role")
-            shape.role = static_cast<physics::ColliderRole>(command.uintValue);
-        else if (field.starts_with("collider.position"))
-            shape.position[command.index] = command.floatValue;
-        else if (field.starts_with("collider.rotation"))
-            shape.rotation[command.index] = glm::radians(command.floatValue);
-        else if (field.starts_with("collider.size"))
-            std::get<physics::Box>(shape.geometry).size[command.index] = command.floatValue;
-        else if (field == "collider.height")
-            std::get<physics::Capsule>(shape.geometry).height = command.floatValue;
-        else if (field == "collider.radius")
+        if (const auto* role = std::get_if<physics::ColliderRole>(&change))
         {
-            if (auto* sphere = std::get_if<physics::Sphere>(&shape.geometry))
-                sphere->radius = command.floatValue;
-            else
-                std::get<physics::Capsule>(shape.geometry).radius = command.floatValue;
+            if (*role != physics::ColliderRole::Solid && *role != physics::ColliderRole::Trigger)
+                throw std::invalid_argument("Unknown collider role");
+            shape.role = *role;
+            return selection;
         }
-        else
+
+        const auto [field, axis, value] = std::get<ColliderNumber>(change);
+        if (axis < 0 || axis >= 3 || !std::isfinite(value) || std::abs(value) > 100000)
+            throw std::invalid_argument("Invalid collider axis or value");
+        switch (field)
+        {
+        case Field::Offset:
+            shape.position[axis] = value;
+            break;
+        case Field::RotationDegrees:
+            shape.rotation[axis] = glm::radians(value);
+            break;
+        case Field::Size:
+            std::get<physics::Box>(shape.geometry).size[axis] = value;
+            break;
+        case Field::Height:
+            std::get<physics::Capsule>(shape.geometry).height = value;
+            break;
+        case Field::Radius:
+            if (auto* sphere = std::get_if<physics::Sphere>(&shape.geometry))
+                sphere->radius = value;
+            else
+                std::get<physics::Capsule>(shape.geometry).radius = value;
+            break;
+        default:
             throw std::invalid_argument("Unknown collider property");
+        }
         return selection;
     }
 } // namespace gts::tools

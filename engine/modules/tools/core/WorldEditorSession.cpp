@@ -574,7 +574,7 @@ namespace gts::tools
                 {
                     if (!visual)
                         break;
-                    const auto source = static_cast<ColliderSource>(command.uintValue);
+                    const auto source = std::get<ColliderSource>(command.collider);
                     if (source == ColliderSource::Disabled)
                         change.after.emplace();
                     else if (source == ColliderSource::Override)
@@ -600,7 +600,8 @@ namespace gts::tools
                         const auto& local = world.getComponent<BoundsComponent>(entity);
                         bounds.emplace(local.min, local.max);
                     }
-                    change.selection = ColliderInspector::edit(shapes, selection, command, bounds ? &*bounds : nullptr);
+                    change.selection =
+                        ColliderInspector::edit(shapes, selection, command.collider, bounds ? &*bounds : nullptr);
                     if (!visual && shapes.empty())
                         change.after.reset();
                 }

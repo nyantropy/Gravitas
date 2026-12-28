@@ -20,9 +20,10 @@ namespace gts::tools
                                             ToolCommand                             select,
                                             ColliderSource                          source,
                                             const std::string&                      collisionNode);
+        static void                selectOption(ColliderChange& change, uint32_t value);
         static uint32_t            edit(std::vector<physics::ColliderShape>& shapes,
                                         uint32_t                             selection,
-                                        const ToolCommand&                   command,
+                                        const ColliderChange&                change,
                                         const assets::AssetManifestBounds*   bounds);
     };
 } // namespace gts::tools

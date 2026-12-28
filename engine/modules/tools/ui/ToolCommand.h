@@ -4,9 +4,15 @@
 #include <cstdint>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "ToolWorkspace.h"
+
+namespace gts::physics
+{
+    enum class ColliderRole;
+}
 
 namespace gts::tools
 {
@@ -19,6 +25,39 @@ namespace gts::tools
         Disabled,
         Volume
     };
+
+    enum class ColliderAction : uint32_t
+    {
+        Choose,
+        Fit,
+        Duplicate,
+        Remove
+    };
+
+    struct ColliderGeometry
+    {
+        bool     add;
+        uint32_t choice;
+    };
+
+    struct ColliderNumber
+    {
+        enum class Field
+        {
+            Offset,
+            RotationDegrees,
+            Size,
+            Radius,
+            Height
+        };
+
+        Field field;
+        int   axis;
+        float value;
+    };
+
+    using ColliderChange =
+        std::variant<ColliderAction, ColliderGeometry, physics::ColliderRole, ColliderNumber, ColliderSource>;
 
     enum class ToolCommandType
     {
@@ -99,6 +138,7 @@ namespace gts::tools
         int32_t         intValue   = 0;
         uint32_t        uintValue  = 0;
         float           floatValue = 0.0f;
+        ColliderChange  collider{};
     };
 
     class ToolCommandQueue
