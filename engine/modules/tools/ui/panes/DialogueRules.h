@@ -44,7 +44,7 @@ namespace gts::tools
                 UiHandle                 parent,
                 BitmapFont*              font,
                 const std::string&       id,
-                const DialogueOperation* spec);
+                const dialogue::DialogueOperation* spec);
             UiHandle           root;
             std::string        id;
             ui::UiLabelWidget  title, description;

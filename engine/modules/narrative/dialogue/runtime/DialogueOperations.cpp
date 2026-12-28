@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <charconv>
 
-namespace gts::tools
+namespace gts::dialogue
 {
     const DialogueOperation* findOperation(const std::vector<DialogueOperation>& operations, const std::string& id)
     {
@@ -11,7 +11,7 @@ namespace gts::tools
         return found == operations.end() ? nullptr : &*found;
     }
 
-    const DialogueOperation* dialogueHandoff(const DialogueToolCatalog& catalog, const dialogue::DialogueChoice& choice)
+    const DialogueOperation* dialogueHandoff(const DialogueOperations& catalog, const DialogueChoice& choice)
     {
         if (!choice.targetNode.empty())
             return nullptr;
@@ -30,24 +30,42 @@ namespace gts::tools
         return argument.kind == DialogueArgumentKind::Boolean ? boolean : argument.options;
     }
 
+    std::optional<int> parseInteger(std::string_view value)
+    {
+        if (value.empty())
+            return std::nullopt;
+        int        number;
+        const auto end    = value.data() + value.size();
+        const auto result = std::from_chars(value.data(), end, number);
+        if (result.ec != std::errc{} || result.ptr != end)
+            return std::nullopt;
+        return number;
+    }
+
+    std::optional<bool> parseBoolean(std::string_view value)
+    {
+        if (value == "true")
+            return true;
+        if (value == "false")
+            return false;
+        return std::nullopt;
+    }
+
     bool validArgument(const DialogueArgument& argument, const std::string& value)
     {
         if (argument.kind == DialogueArgumentKind::Integer)
-        {
-            int        number;
-            const auto end    = value.data() + value.size();
-            const auto result = std::from_chars(value.data(), end, number);
-            return result.ec == std::errc{} && result.ptr == end;
-        }
+            return parseInteger(value).has_value();
+        if (argument.kind == DialogueArgumentKind::Boolean)
+            return parseBoolean(value).has_value();
         if (argument.kind == DialogueArgumentKind::Text)
             return value.find_first_not_of(" \t\r\n") != std::string::npos;
-        const auto& options = argumentOptions(argument);
+        const auto& options = argument.options;
         return std::ranges::find(options, value) != options.end();
     }
 
-    void collectOperationIssues(const DialogueToolCatalog&            catalog,
-                                const dialogue::DialogueGraph&        graph,
-                                std::vector<dialogue::DialogueIssue>& issues)
+    void collectOperationIssues(const DialogueOperations&   catalog,
+                                const DialogueGraph&        graph,
+                                std::vector<DialogueIssue>& issues)
     {
         if (catalog.conditions.empty() && catalog.actions.empty())
             return;
@@ -95,4 +113,4 @@ namespace gts::tools
             }
         }
     }
-} // namespace gts::tools
+} // namespace gts::dialogue

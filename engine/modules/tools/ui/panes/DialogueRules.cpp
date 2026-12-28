@@ -27,7 +27,7 @@ namespace gts::tools
                             UiHandle                 parent,
                             BitmapFont*              font,
                             const std::string&       inId,
-                            const DialogueOperation* spec)
+                            const dialogue::DialogueOperation* spec)
         : id(inId)
     {
         root = context.ui.createNode(context.surface, UiNodeType::Rect, parent);
@@ -64,11 +64,11 @@ namespace gts::tools
             field.label.build(
                 context, root, toolLabel(font, argument.label, rect(.03f, y, .26f, 34), ToolTheme::text, scale));
             const auto layout = rect(.30f, y, .67f, 34);
-            if (argument.kind == DialogueArgumentKind::Text || argument.kind == DialogueArgumentKind::Integer)
+            if (argument.kind == dialogue::DialogueArgumentKind::Text || argument.kind == dialogue::DialogueArgumentKind::Integer)
                 field.text.build(context,
                                  root,
                                  toolButton(font,
-                                            argument.kind == DialogueArgumentKind::Integer ? "Integer" : argument.label,
+                                            argument.kind == dialogue::DialogueArgumentKind::Integer ? "Integer" : argument.label,
                                             layout,
                                             ToolTheme::bodyTextScale));
             else
@@ -125,7 +125,7 @@ namespace gts::tools
             return;
         }
         const auto* branch  = onChoice ? &node.choices[choice] : nullptr;
-        const auto* handoff = branch ? dialogueHandoff(catalog, *branch) : nullptr;
+        const auto* handoff = branch ? dialogueHandoff(catalog.operations, *branch) : nullptr;
         syncToolButton(context, back, true, "< Back to node", true, false);
         heading.setText(context, branch ? std::to_string(choice + 1) + "   /   " + branch->text : node.id);
         std::string help;
@@ -150,7 +150,7 @@ namespace gts::tools
                 help = "Run in order, then end dialogue.";
             break;
         }
-        const auto& operations = group == Group::Conditions ? catalog.conditions : catalog.actions;
+        const auto& operations = group == Group::Conditions ? catalog.operations.conditions : catalog.operations.actions;
         std::vector<ui::UiDropdownOption> options;
         for (std::size_t i = 0; i < operations.size(); ++i)
         {
@@ -236,7 +236,7 @@ namespace gts::tools
             return false;
         }
         auto&      node   = draft.document.graph.nodes.at(draft.selection);
-        const auto change = [&](auto& items, const std::vector<DialogueOperation>& operations)
+        const auto change = [&](auto& items, const std::vector<dialogue::DialogueOperation>& operations)
         {
             add.onEvent(context, event);
             if (const auto index = add.consumeSelection())
@@ -250,12 +250,12 @@ namespace gts::tools
                     if (argument.optional)
                         continue;
                     const auto& options = argumentOptions(argument);
-                    if ((argument.kind == DialogueArgumentKind::Boolean ||
-                         argument.kind == DialogueArgumentKind::Selection) &&
+                    if ((argument.kind == dialogue::DialogueArgumentKind::Boolean ||
+                         argument.kind == dialogue::DialogueArgumentKind::Selection) &&
                         !options.empty())
                         item.args[argument.key] = options.front();
                     else
-                        item.args[argument.key] = argument.kind == DialogueArgumentKind::Integer ? "0" : "";
+                        item.args[argument.key] = argument.kind == dialogue::DialogueArgumentKind::Integer ? "0" : "";
                 }
                 reveal = true;
                 return true;
@@ -319,13 +319,13 @@ namespace gts::tools
             return false;
         };
         if (group == Group::Entry || group == Group::Exit)
-            return change(group == Group::Entry ? node.onEnterActions : node.onExitActions, catalog.actions);
+            return change(group == Group::Entry ? node.onEnterActions : node.onExitActions, catalog.operations.actions);
         if (choice >= node.choices.size())
             return false;
         auto& branch = node.choices[choice];
         if (group == Group::Actions)
-            return change(branch.actions, catalog.actions);
-        return change(branch.conditions, catalog.conditions);
+            return change(branch.actions, catalog.operations.actions);
+        return change(branch.conditions, catalog.operations.conditions);
     }
 
     void DialogueRules::clearRows(ui::UiWidgetContext& context)

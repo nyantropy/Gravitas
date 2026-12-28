@@ -296,7 +296,7 @@ namespace gts::tools
             auto topology = document.graph.topology();
             loops         = std::move(topology.loops);
             issues        = document.graph.linkIssues();
-            collectOperationIssues(catalog, document.graph, issues);
+            collectOperationIssues(catalog.operations, document.graph, issues);
             if (presentation.mode == vn::DialogueMode::Ambient)
                 for (const auto& [id, index] : loops)
                     issues.push_back({id, "Automatic loop in Ambient speech"});

@@ -3383,8 +3383,16 @@ The card shows its first condition and a count of additional requirements.
 
 Supply `config.tools.dialogueCatalog` before engine construction to enable
 the operation pickers. `DialogueToolCatalog.h` in `gravitas_tool_contracts`
-defines the owned `gts::tools::DialogueToolCatalog`. Its `actions` and
-`conditions` lists contain `DialogueOperation` values in menu order.
+defines the owned `gts::tools::DialogueToolCatalog`. Its `operations` field
+is a `gts::dialogue::DialogueOperations` value. The `actions` and
+`conditions` lists contain `gts::dialogue::DialogueOperation` values in menu order.
+Include `DialogueOperations.h` from `gravitas_dialogue` for the descriptions
+and checks without tools. In `gts::dialogue`, call
+`collectOperationIssues(operations, graph, issues)` to append the same
+diagnostics during loading. `findOperation`, `dialogueHandoff`,
+`argumentOptions` and `validArgument` inspect these declarations.
+`parseInteger` and `parseBoolean` return optional values using the same syntax.
+The host retains cross-field rules and validation against gameplay state.
 Use unique callback IDs within each list, a label, a description and
 ordered `DialogueArgument` entries. Use each argument's serialized key,
 display label and `DialogueArgumentKind`. The editor checks nonblank

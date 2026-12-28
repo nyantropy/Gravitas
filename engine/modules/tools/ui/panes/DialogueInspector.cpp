@@ -189,7 +189,7 @@ namespace gts::tools
             row.text.sync(context, choice.text);
             styleToolField(context, row.text, choice.text.find_first_not_of(" \t\r\n") == std::string::npos);
             std::string target = choice.targetNode.empty() ? "End" : choice.targetNode;
-            if (const auto* handoff = dialogueHandoff(catalog, choice))
+            if (const auto* handoff = dialogueHandoff(catalog.operations, choice))
                 target = handoff->returnGraphId == graph.id ? "Return to start" : "Return to " + handoff->returnGraphId;
             row.target.setText(context, std::to_string(i + 1) + "   >   " + target);
             syncToolButton(context,

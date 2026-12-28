@@ -133,7 +133,7 @@ namespace gts::tools
             if (!node.end && local.x >= Width - 25 && local.y >= Body)
             {
                 output = std::min(static_cast<std::size_t>((local.y - Body) / Row), DialogueDraft::rows(node) - 1);
-                if (output < node.choices.size() && dialogueHandoff(editor.catalog, node.choices[output]))
+                if (output < node.choices.size() && dialogueHandoff(editor.catalog.operations, node.choices[output]))
                     drag = Drag::None;
                 else
                     drag = Drag::Link;
@@ -233,7 +233,7 @@ namespace gts::tools
                 for (std::size_t i = 0; i < count; ++i)
                 {
                     const auto* choice  = i < node.choices.size() ? &node.choices[i] : nullptr;
-                    const auto* handoff = choice ? dialogueHandoff(editor.catalog, *choice) : nullptr;
+                    const auto* handoff = choice ? dialogueHandoff(editor.catalog.operations, *choice) : nullptr;
                     const auto& target  = handoff && handoff->returnGraphId == graph.id ? graph.startNode
                                           : choice                                      ? choice->targetNode
                                                                                         : node.nextNode;
@@ -430,7 +430,7 @@ namespace gts::tools
         if (preview.empty() && !node.onEnterActions.empty())
         {
             const auto& action = node.onEnterActions.front();
-            const auto* spec   = findOperation(catalog.actions, action.id);
+            const auto* spec   = findOperation(catalog.operations.actions, action.id);
             preview            = spec ? spec->label : action.id;
         }
         text(body, preview, 14, 34, Width - 28, 68, 16, ToolTheme::text, UiHorizontalAlign::Left, 3);
@@ -443,7 +443,7 @@ namespace gts::tools
             const float y       = outputY(i);
             const bool  missing = !target.empty() && !draft.document.graph.nodes.contains(target);
             const bool  loop    = draft.loops.contains({id, i});
-            const auto* handoff = choice ? dialogueHandoff(catalog, *choice) : nullptr;
+            const auto* handoff = choice ? dialogueHandoff(catalog.operations, *choice) : nullptr;
             const auto  color   = handoff                             ? ToolTheme::success
                                   : target.empty() || missing || loop ? ToolTheme::warning
                                   : choice                            ? ToolTheme::curveViolet
@@ -462,7 +462,7 @@ namespace gts::tools
             if (choice && !choice->conditions.empty())
             {
                 const auto& condition = choice->conditions.front();
-                const auto* spec      = findOperation(catalog.conditions, condition.id);
+                const auto* spec      = findOperation(catalog.operations.conditions, condition.id);
                 detail                = spec ? spec->label : condition.id;
                 if (spec)
                 {
