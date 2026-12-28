@@ -70,12 +70,12 @@ namespace gts::dialogue
         DialogueRuntimeStatus              status = DialogueRuntimeStatus::Idle;
         std::string                        currentNodeId;
         std::vector<DialogueVisibleChoice> visibleChoices;
-        uint64_t                           revision = 1;
-        bool                               ending   = false;
+        uint64_t                           revision    = 1;
+        bool                               exitingNode = false;
 
         bool enterNode(const std::string& nodeId, DialogueContext context);
 
-        void executeCurrentExitActions(DialogueContext& context);
+        bool exitCurrentNode(DialogueContext& context);
 
         bool executeActions(const std::vector<DialogueAction>& actionsToRun, DialogueContext& context);
     };

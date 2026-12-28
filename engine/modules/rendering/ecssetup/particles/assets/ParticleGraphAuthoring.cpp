@@ -387,6 +387,19 @@ namespace gts::particles
 
         std::vector<std::string> nodeIds;
         std::vector<std::string> moduleStableIds;
+        std::vector<std::string> commentIds;
+        for (const auto& comment : emitter.graph.comments)
+        {
+            if (comment.id.find_first_not_of(" \t\r\n") == std::string::npos)
+                addGraphDiagnostic(
+                    diagnostics, ParticleModuleGraphDiagnosticSeverity::Error, "graph comment has empty id");
+            else if (containsString(commentIds, comment.id))
+                addGraphDiagnostic(diagnostics,
+                                   ParticleModuleGraphDiagnosticSeverity::Error,
+                                   "graph comment id is duplicated: " + comment.id);
+            commentIds.push_back(comment.id);
+        }
+
         std::vector<std::string> frameIds;
         for (const ParticleGraphFrame& frame : emitter.graph.frames)
         {

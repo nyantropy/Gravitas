@@ -35,7 +35,6 @@ namespace gts::tools
         {
             glm::mat4                                     worldMatrix = glm::mat4(1.0f);
             BoundsComponent                               bounds;
-            gts::debugdraw::DebugDrawColor                color     = gts::debugdraw::DebugDrawColor::Grey;
             float                                         thickness = 0.0f;
             std::array<gts::debugdraw::DebugDrawLine, 12> lines{};
             size_t                                        lineCount     = 0;
@@ -51,11 +50,6 @@ namespace gts::tools
                            gts::debugdraw::DebugDrawQueueComponent& queue,
                            const EngineToolStateComponent&          state,
                            float                                    thickness);
-
-        static void drawSelectedBounds(ECSWorld&                                world,
-                                       gts::debugdraw::DebugDrawQueueComponent& queue,
-                                       const EngineToolStateComponent&          state,
-                                       float                                    thickness);
 
         static void drawCameras(ECSWorld& world, const EngineToolStateComponent& state, float thickness);
 
@@ -85,7 +79,6 @@ namespace gts::tools
                                 Entity                                   entity,
                                 const glm::mat4&                         worldMatrix,
                                 const BoundsComponent&                   bounds,
-                                gts::debugdraw::DebugDrawColor           color,
                                 float                                    thickness);
 
         void pruneBoundsCache();

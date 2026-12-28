@@ -18,14 +18,13 @@ namespace gts::debugdraw
 
     struct DebugDrawSettingsComponent
     {
-        bool enabled        = true;
-        bool selectedBounds = true;
-        bool allBounds      = false;
-        bool transformAxes  = true;
-        bool showCameras    = false;
-        bool showColliders  = false;
-        bool cameraFrustum  = false;
-        bool pickRay        = false;
+        bool enabled       = true;
+        bool allBounds     = false;
+        bool transformAxes = true;
+        bool showCameras   = false;
+        bool showColliders = false;
+        bool cameraFrustum = false;
+        bool pickRay       = false;
 
         ColliderHighlight colliderHighlight;
 

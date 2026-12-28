@@ -829,7 +829,8 @@ files. Definition-construction helpers and shared diagnostic plumbing are privat
 `gts::particles::saveParticleEffectAsset(path, asset)` use `GtsJsonParser` for
 file IO and return false on file or JSON errors. A failed load preserves the
 previous asset. Pass an optional `std::string*` as `error` for load diagnostics.
-Saving creates missing parent directories.
+Saving creates missing parent directories and uses `GtsJsonParser::replaceFile`
+to preserve the existing file if writing fails.
 
 Use `particleModuleDefinitions` and `makeDefaultModuleInstance` for authoring.
 Pass the result of `findParticleModuleDefinition(typeId)` to
@@ -862,8 +863,12 @@ and `graph`. A module stores its stable ID, type, display name, enabled state
 and a parameter object keyed by field ID. Its definition supplies field types.
 Graph nodes refer to modules by `moduleStableId`. Graph layout, links, frames
 and comments persist independently of compiled runtime state. One schema
-covers the entire document. The loader rejects unsupported versions, missing
-parameters, duplicate IDs and invalid graphs before replacing an effect.
+covers the entire document. The loader requires the current version. Loading
+and saving reject missing parameters, duplicate IDs (including comment IDs),
+blank emitter or module IDs and invalid graphs. Burst times and intervals
+must be nonnegative and each minimum count must be at most its maximum.
+Flipbook dimensions and frame counts must be positive signed 32-bit integers.
+The cell count must fit in an unsigned 32-bit integer and cover all frames.
 `saveParticleEffect` builds a complete single-layer document from a procedural
 emitter. Use the asset operations to preserve multiple layers and editor layout.
 
@@ -2200,9 +2205,10 @@ running its exit actions. Choice filtering preserves authored order, short-circu
 on the first false/unknown condition and accepts choices with no conditions.
 `selectChoice` uses the filtered index and refreshes conditions before selecting;
 `advance` refuses while a visible choice exists. Choice actions precede current-node
-exit actions and target-node entry actions. Existing exit timing is retained: an
-empty-target choice runs its exit pass before `end`, which runs that pass again.
-`end` retains its guard against recursively running exit actions. Each action
+exit actions and target-node entry actions. Each node exit runs its actions
+once, including an empty-target choice or a missing target that ends dialogue.
+With `endOnMissingNode` disabled, a missing target leaves the current node
+active without running its exit actions. Each action
 notifies `actionRequested` before looking up/executing its registered handler.
 
 Graph/node/choice getters borrow runtime data; do not retain views across operations
@@ -3502,6 +3508,8 @@ state before scene loading. Each frame prepares that state before input
 dispatch. A tab change also updates the viewport that frame. The shell and
 camera run before scene controllers. Gizmos, debug-draw authoring, picking,
 selection highlighting and debug-draw realization follow scene controllers.
+Selection uses a single bounds outline even when general debug drawing is
+disabled. Visible collider guides replace the outline for a selected collider.
 The runtime flushes and times each tool controller, then captures
 persistent state. Closing the editor releases both previews.
 

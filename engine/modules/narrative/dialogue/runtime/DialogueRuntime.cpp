@@ -59,17 +59,9 @@ namespace gts::dialogue
 
     void DialogueRuntime::end(DialogueContext context)
     {
-        if (!isActive())
+        if (!isActive() || !exitCurrentNode(context))
             return;
 
-        if (!ending)
-        {
-            ending          = true;
-            context.graphId = activeGraph.id;
-            context.nodeId  = currentNodeId;
-            executeCurrentExitActions(context);
-            ending = false;
-        }
         currentNodeId.clear();
         visibleChoices.clear();
         status = DialogueRuntimeStatus::Ended;
@@ -87,13 +79,7 @@ namespace gts::dialogue
 
         const DialogueNode* node = getCurrentNode();
         if (node != nullptr && !node->nextNode.empty())
-        {
-            const std::string targetNode = node->nextNode;
-            context.graphId              = activeGraph.id;
-            context.nodeId               = currentNodeId;
-            executeCurrentExitActions(context);
-            return enterNode(targetNode, context);
-        }
+            return enterNode(node->nextNode, context);
 
         end(context);
         return true;
@@ -124,7 +110,6 @@ namespace gts::dialogue
         if (!executeActions(choice.actions, context))
             return false;
 
-        executeCurrentExitActions(context);
         if (choice.targetNode.empty())
         {
             end(context);
@@ -212,6 +197,9 @@ namespace gts::dialogue
             return false;
         }
 
+        if (!exitCurrentNode(context))
+            return false;
+
         currentNodeId   = nodeId;
         context.graphId = activeGraph.id;
         context.nodeId  = currentNodeId;
@@ -230,15 +218,28 @@ namespace gts::dialogue
         return true;
     }
 
-    void DialogueRuntime::executeCurrentExitActions(DialogueContext& context)
+    bool DialogueRuntime::exitCurrentNode(DialogueContext& context)
     {
         const DialogueNode* node = getCurrentNode();
-        if (node == nullptr)
-            return;
+        if (node == nullptr || exitingNode)
+            return true;
 
-        context.graphId = activeGraph.id;
-        context.nodeId  = currentNodeId;
-        executeActions(node->onExitActions, context);
+        // An exit action can end dialogue itself. Do not apply a second transition afterward.
+        const auto previousRevision = revision;
+        context.graphId             = activeGraph.id;
+        context.nodeId              = currentNodeId;
+        exitingNode                 = true;
+        try
+        {
+            executeActions(node->onExitActions, context);
+        }
+        catch (...)
+        {
+            exitingNode = false;
+            throw;
+        }
+        exitingNode = false;
+        return revision == previousRevision;
     }
 
     bool DialogueRuntime::executeActions(const std::vector<DialogueAction>& actionsToRun, DialogueContext& context)

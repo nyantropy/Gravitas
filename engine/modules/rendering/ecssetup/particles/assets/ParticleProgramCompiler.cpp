@@ -8,6 +8,7 @@
 
 #include "ParticleGraphAuthoring.h"
 #include "ParticleGraphDiagnostics.h"
+#include "ParticleModuleExecution.h"
 
 namespace gts::particles
 {
@@ -18,34 +19,29 @@ namespace gts::particles
         program.runtimeDescriptor.flipbook   = emitter.flipbook;
         const bool graphValid                = validateParticleEffectGraph(emitter, &program.diagnostics);
 
-        uint32_t                            deadNodesEliminated = 0;
-        std::vector<ParticleModuleInstance> modules;
-        modules.reserve(emitter.modules.size());
+        std::vector<const ParticleModuleInstance*> executionPlan;
+        executionPlan.reserve(emitter.modules.size());
         for (const ParticleGraphNode& node : emitter.graph.nodes)
         {
             const auto* module = findParticleGraphModule(emitter, node.moduleStableId);
             if (!module)
                 continue;
             if (!module->enabled)
-                ++deadNodesEliminated;
-            modules.push_back(*module);
+                ++program.deadNodesEliminated;
+            executionPlan.push_back(module);
         }
-        if (modules.size() < emitter.modules.size())
-            deadNodesEliminated += static_cast<uint32_t>(emitter.modules.size() - modules.size());
-        if (modules.empty())
+        if (executionPlan.size() < emitter.modules.size())
+            program.deadNodesEliminated += static_cast<uint32_t>(emitter.modules.size() - executionPlan.size());
+        if (executionPlan.empty())
             addGraphDiagnostic(&program.diagnostics,
                                ParticleModuleGraphDiagnosticSeverity::Error,
                                "compiled particle program has no modules");
 
-        const std::vector<const ParticleModuleInstance*> executionPlan = buildParticleModuleExecutionPlan(modules);
-        std::vector<ParticleModuleInstance>              orderedModules;
-        orderedModules.reserve(executionPlan.size());
+        orderParticleModules(executionPlan);
+        applyParticleModuleExecutionPlan(executionPlan, program.runtimeDescriptor);
         program.modules.reserve(executionPlan.size());
         for (const ParticleModuleInstance* module : executionPlan)
         {
-            if (module == nullptr)
-                continue;
-            orderedModules.push_back(*module);
             ParticleCompiledModule record;
             record.stableId       = module->stableId;
             record.typeId         = module->typeId;
@@ -88,10 +84,7 @@ namespace gts::particles
                 }
             }
         }
-        if (!orderedModules.empty())
-            applyParticleModulesToEmitterDescriptor(orderedModules, program.runtimeDescriptor);
 
-        program.deadNodesEliminated    = deadNodesEliminated;
         std::array<bool, 4> usedStages = {false, false, false, false};
         uint32_t            stageCount = 0;
         for (const ParticleCompiledModule& module : program.modules)

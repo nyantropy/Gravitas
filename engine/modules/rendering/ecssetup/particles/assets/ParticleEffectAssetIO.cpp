@@ -2,7 +2,9 @@
 #include "GtsJsonParser.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <filesystem>
+#include <limits>
 #include <stdexcept>
 #include <string_view>
 #include <system_error>
@@ -104,7 +106,7 @@ namespace
             const auto repeat   = (*fields)[4].tryUInt32();
             if (!time || !countMin || !countMax || !interval || !repeat)
                 return false;
-            parsed.push_back({*time, *countMin, std::max(*countMin, *countMax), *interval, *repeat});
+            parsed.push_back({*time, *countMin, *countMax, *interval, *repeat});
         }
         bursts = std::move(parsed);
         return true;
@@ -367,14 +369,18 @@ namespace
         std::vector<std::string_view> ids;
         for (const auto& emitter : asset.emitters)
         {
-            if (emitter.stableId.empty() || std::ranges::find(ids, emitter.stableId) != ids.end())
+            if (emitter.stableId.find_first_not_of(" \t\r\n") == std::string::npos ||
+                std::ranges::find(ids, emitter.stableId) != ids.end())
                 throw std::invalid_argument("Missing or duplicate emitter ID " + emitter.stableId);
             ids.push_back(emitter.stableId);
             if (emitter.modules.empty())
                 throw std::invalid_argument("Missing modules for emitter " + emitter.stableId);
-            const auto& atlas = emitter.flipbook;
+            const auto&        atlas = emitter.flipbook;
+            constexpr uint32_t limit = std::numeric_limits<int32_t>::max();
+            const uint64_t     cells = uint64_t{atlas.columns} * atlas.rows;
             if (!atlas.columns || !atlas.rows || !atlas.frameCount || atlas.frameRate < 0 ||
-                atlas.frameCount > uint64_t{atlas.columns} * atlas.rows)
+                atlas.columns > limit || atlas.rows > limit || atlas.frameCount > limit ||
+                cells > std::numeric_limits<uint32_t>::max() || atlas.frameCount > cells)
                 throw std::invalid_argument("Invalid flipbook dimensions or frame rate for " + emitter.stableId);
         }
     }
@@ -495,9 +501,9 @@ namespace gts::particles
         }
         try
         {
-            GtsJsonParser::saveFile(path, root);
+            GtsJsonParser::replaceFile(path, root);
         }
-        catch (const GtsJsonFileError&)
+        catch (const std::runtime_error&)
         {
             return false;
         }

@@ -53,14 +53,13 @@ namespace gts::tools
                     persistentGizmoState.enabled = false;
                     persistentGizmoStateReady    = true;
 
-                    persistentDebugDrawSettings                = gts::debugdraw::DebugDrawSettingsComponent{};
-                    persistentDebugDrawSettings.enabled        = false;
-                    persistentDebugDrawSettings.selectedBounds = false;
-                    persistentDebugDrawSettings.allBounds      = false;
-                    persistentDebugDrawSettings.transformAxes  = false;
-                    persistentDebugDrawSettings.cameraFrustum  = false;
-                    persistentDebugDrawSettings.pickRay        = false;
-                    persistentDebugDrawReady                   = true;
+                    persistentDebugDrawSettings               = gts::debugdraw::DebugDrawSettingsComponent{};
+                    persistentDebugDrawSettings.enabled       = false;
+                    persistentDebugDrawSettings.allBounds     = false;
+                    persistentDebugDrawSettings.transformAxes = false;
+                    persistentDebugDrawSettings.cameraFrustum = false;
+                    persistentDebugDrawSettings.pickRay       = false;
+                    persistentDebugDrawReady                  = true;
                 }
 
                 if (startupOptions.hasGizmos)
@@ -78,11 +77,10 @@ namespace gts::tools
                     persistentDebugDrawSettings.enabled = startupOptions.debugDrawEnabled;
                     if (!startupOptions.debugDrawEnabled)
                     {
-                        persistentDebugDrawSettings.selectedBounds = false;
-                        persistentDebugDrawSettings.allBounds      = false;
-                        persistentDebugDrawSettings.transformAxes  = false;
-                        persistentDebugDrawSettings.cameraFrustum  = false;
-                        persistentDebugDrawSettings.pickRay        = false;
+                        persistentDebugDrawSettings.allBounds     = false;
+                        persistentDebugDrawSettings.transformAxes = false;
+                        persistentDebugDrawSettings.cameraFrustum = false;
+                        persistentDebugDrawSettings.pickRay       = false;
                     }
                     persistentDebugDrawReady = true;
                 }

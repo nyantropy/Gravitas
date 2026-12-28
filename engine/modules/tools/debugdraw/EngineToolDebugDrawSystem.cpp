@@ -68,9 +68,6 @@ namespace gts::tools
         if (settings.showCameras)
             drawCameras(ctx.world, state, thickness);
 
-        if (settings.selectedBounds)
-            drawSelectedBounds(ctx.world, queue, state, thickness * 1.35f);
-
         if (settings.transformAxes && !gizmoOwnsSelectedAxes(ctx.world, state))
             drawSelectedAxes(ctx.world, state, settings, thickness * 1.45f);
 
@@ -95,32 +92,13 @@ namespace gts::tools
         world.forEach<WorldTransformComponent, BoundsComponent>(
             [&](Entity entity, WorldTransformComponent& worldTransform, BoundsComponent& bounds)
             {
-                if (isToolInternalEntity(world, entity))
+                if (entity == state.selectedEntity || isToolInternalEntity(world, entity))
                     return;
 
-                const bool selected = isValidToolEntity(state.selectedEntity) && entity.id == state.selectedEntity.id;
-                const gts::debugdraw::DebugDrawColor color =
-                    selected ? gts::debugdraw::DebugDrawColor::Yellow : gts::debugdraw::DebugDrawColor::Grey;
-                const float effectiveThickness = selected ? thickness * 1.35f : thickness;
-                appendCachedBounds(queue, entity, worldTransform.matrix, bounds, color, effectiveThickness);
+                appendCachedBounds(queue, entity, worldTransform.matrix, bounds, thickness);
             });
 
         pruneBoundsCache();
-    }
-
-    void EngineToolDebugDrawSystem::drawSelectedBounds(ECSWorld&                                world,
-                                                       gts::debugdraw::DebugDrawQueueComponent& queue,
-                                                       const EngineToolStateComponent&          state,
-                                                       float                                    thickness)
-    {
-        if (!showSelectionBounds(world, state.selectedEntity))
-            return;
-
-        gts::debugdraw::bounds(queue,
-                               world.getComponent<WorldTransformComponent>(state.selectedEntity).matrix,
-                               world.getComponent<BoundsComponent>(state.selectedEntity),
-                               gts::debugdraw::DebugDrawColor::Yellow,
-                               thickness);
     }
 
     void EngineToolDebugDrawSystem::drawCameras(ECSWorld& world, const EngineToolStateComponent& state, float thickness)
@@ -271,17 +249,15 @@ namespace gts::tools
                                                        Entity                                   entity,
                                                        const glm::mat4&                         worldMatrix,
                                                        const BoundsComponent&                   bounds,
-                                                       gts::debugdraw::DebugDrawColor           color,
                                                        float                                    thickness)
     {
+        constexpr auto     color  = gts::debugdraw::DebugDrawColor::Grey;
         CachedBoundsLines& cached = boundsLineCache[entity.id];
         if (!cached.valid || cached.worldMatrix != worldMatrix ||
-            (cached.bounds.min != bounds.min || cached.bounds.max != bounds.max) || cached.color != color ||
-            cached.thickness != thickness)
+            (cached.bounds.min != bounds.min || cached.bounds.max != bounds.max) || cached.thickness != thickness)
         {
             cached.worldMatrix = worldMatrix;
             cached.bounds      = bounds;
-            cached.color       = color;
             cached.thickness   = thickness;
             cached.lineCount   = gts::debugdraw::buildBoundsLines(worldMatrix, bounds, color, thickness, cached.lines);
             cached.signature   = gts::debugdraw::debugDrawHashLines(

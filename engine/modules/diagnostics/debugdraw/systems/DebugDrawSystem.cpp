@@ -4,10 +4,7 @@
 #include "DynamicMeshComponent.h"
 #include "ECSWorld.h"
 #include "EcsControllerContext.h"
-#include "GeometryBindingLifecycle.h"
-#include "GraphicsConstants.h"
 #include "MaterialReferenceHelpers.h"
-#include "RenderDirtyComponent.h"
 #include "TransformComponent.h"
 #include "GtsStaticVertex.h"
 #include <algorithm>
@@ -61,14 +58,10 @@ namespace gts::debugdraw
                 batchEntities[i]   = entity;
 
                 gts::rendering::SurfaceMaterialDescriptor material;
-                material.texturePath     = GraphicsConstants::ENGINE_RESOURCES + "/textures/engine_debug_neutral.png";
                 material.baseColor       = {1.0f, 1.0f, 1.0f, (color == DebugDrawColor::Grey ? 0.55f : 0.92f)};
                 material.doubleSided     = true;
                 material.shaderFamily    = MaterialShaderFamily::Unlit;
                 material.vertexColorOnly = true;
-
-                DebugDrawRenderableComponent renderable;
-                renderable.color = color;
 
                 DynamicMeshComponent mesh;
 
@@ -80,15 +73,14 @@ namespace gts::debugdraw
                 world.addComponent(entity, gts::rendering::sharedSurfaceMaterialReference(world, material));
                 world.addComponent(entity, mesh);
                 world.addComponent(entity, bounds);
-                world.addComponent(entity, renderable);
+                world.addComponent(entity, DebugDrawRenderableComponent{});
             }
             const size_t signature = queue.batchSignatures[i];
             if (batchCacheValid[i] && batchHashes[i] == signature && batchLineCounts[i] == batch.size())
                 continue;
 
-            auto& mesh       = world.getComponent<DynamicMeshComponent>(entity);
-            auto& bounds     = world.getComponent<BoundsComponent>(entity);
-            auto& renderable = world.getComponent<DebugDrawRenderableComponent>(entity);
+            auto& mesh   = world.getComponent<DynamicMeshComponent>(entity);
+            auto& bounds = world.getComponent<BoundsComponent>(entity);
             mesh.vertices.clear();
             mesh.indices.clear();
             mesh.vertices.reserve(batch.size() * 8);
@@ -176,12 +168,7 @@ namespace gts::debugdraw
                 bounds.min = {-0.01f, -0.01f, -0.01f};
                 bounds.max = {0.01f, 0.01f, 0.01f};
             }
-            ++renderable.geometryVersion;
-            mesh.geometryVersion = renderable.geometryVersion;
-            if (world.hasComponent<RenderDirtyComponent>(entity))
-                world.getComponent<RenderDirtyComponent>(entity).meshDirty = true;
-            gts::rendering::queueRenderSnapshotDirty(world, entity);
-            gts::rendering::queueDynamicMeshGeometryRefresh(world, entity);
+            gts::rendering::markDynamicMeshChanged(world, entity);
             batchCacheValid[i] = true;
             batchHashes[i]     = signature;
             batchLineCounts[i] = batch.size();

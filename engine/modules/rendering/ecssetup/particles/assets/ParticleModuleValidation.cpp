@@ -2,10 +2,8 @@
 #include "ParticleGraphDiagnostics.h"
 
 #include <algorithm>
-#include <array>
-#include <cstddef>
-#include <sstream>
-#include <utility>
+#include <string>
+#include <vector>
 
 namespace gts::particles
 {
@@ -155,7 +153,7 @@ namespace gts::particles
         for (const ParticleModuleInstance& module : modules)
         {
             const ParticleModuleDefinition* definition = findParticleModuleDefinition(module.typeId);
-            if (module.stableId.empty())
+            if (module.stableId.find_first_not_of(" \t\r\n") == std::string::npos)
                 addGraphDiagnostic(diagnostics,
                                    ParticleModuleGraphDiagnosticSeverity::Error,
                                    "module instance has empty stable id",
@@ -218,6 +216,18 @@ namespace gts::particles
                                        "module parameter instance id is duplicated: " + parameter.id,
                                        module.typeId,
                                        module.stableId);
+                if (parameter.type == ParticleModuleParameterType::BurstTimeline)
+                {
+                    for (const auto& burst : parameter.burstTimelineValue)
+                    {
+                        if (burst.countMax < burst.countMin || burst.time < 0 || burst.repeatInterval < 0)
+                            addGraphDiagnostic(diagnostics,
+                                               ParticleModuleGraphDiagnosticSeverity::Error,
+                                               "invalid burst count range or negative timing",
+                                               module.typeId,
+                                               module.stableId);
+                    }
+                }
                 parameterIds.push_back(parameter.id);
             }
 
@@ -288,30 +298,5 @@ namespace gts::particles
         }
 
         return !graphDiagnosticsHaveErrors(*diagnostics);
-    }
-
-    std::vector<const ParticleModuleInstance*>
-    buildParticleModuleExecutionPlan(const std::vector<ParticleModuleInstance>& modules)
-    {
-        std::vector<const ParticleModuleInstance*> plan;
-        plan.reserve(modules.size());
-        for (const ParticleModuleInstance& module : modules)
-            plan.push_back(&module);
-
-        std::stable_sort(plan.begin(),
-                         plan.end(),
-                         [](const ParticleModuleInstance* lhs, const ParticleModuleInstance* rhs)
-                         {
-                             const ParticleModuleDefinition* lhsDefinition = findParticleModuleDefinition(lhs->typeId);
-                             const ParticleModuleDefinition* rhsDefinition = findParticleModuleDefinition(rhs->typeId);
-                             const uint32_t lhsStage = lhsDefinition == nullptr
-                                                           ? executionStageOrder(ParticleModuleExecutionStage::Update)
-                                                           : executionStageOrder(lhsDefinition->executionStage);
-                             const uint32_t rhsStage = rhsDefinition == nullptr
-                                                           ? executionStageOrder(ParticleModuleExecutionStage::Update)
-                                                           : executionStageOrder(rhsDefinition->executionStage);
-                             return lhsStage < rhsStage;
-                         });
-        return plan;
     }
 } // namespace gts::particles
