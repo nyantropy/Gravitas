@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <stdexcept>
+#include <string_view>
 #include <system_error>
 
 #include "ParticleGraphAuthoring.h"
@@ -12,31 +13,6 @@
 
 namespace
 {
-    const GtsJsonValue::Array* readObjectArray(const GtsJsonValue& source, const std::string& key)
-    {
-        const auto* array = source.findArray(key);
-        if (array == nullptr)
-            return nullptr;
-        for (const auto& item : *array)
-            if (!item.isObject())
-                return nullptr;
-        return array;
-    }
-
-    bool readVec3(const GtsJsonValue* source, glm::vec3& value)
-    {
-        const auto* array = source == nullptr ? nullptr : source->tryArray();
-        if (array == nullptr || array->size() != 3u)
-            return false;
-        const auto x = (*array)[0].tryFloat();
-        const auto y = (*array)[1].tryFloat();
-        const auto z = (*array)[2].tryFloat();
-        if (!x || !y || !z)
-            return false;
-        value = {*x, *y, *z};
-        return true;
-    }
-
     bool readVec2(const GtsJsonValue* source, glm::vec2& value)
     {
         const auto* array = source == nullptr ? nullptr : source->tryArray();
@@ -134,175 +110,6 @@ namespace
         return true;
     }
 
-    void readEmitter(const GtsJsonValue& source, ParticleEmitterComponent& emitter)
-    {
-        {
-            const auto* section          = source.find("simulation");
-            const auto& simulation       = section != nullptr && section->isObject() ? *section : source;
-            emitter.schemaVersion        = simulation.findUInt32("schemaVersion").value_or(emitter.schemaVersion);
-            emitter.enabled              = simulation.findBool("enabled").value_or(emitter.enabled);
-            emitter.localSpace           = simulation.findBool("localSpace").value_or(emitter.localSpace);
-            emitter.looping              = simulation.findBool("looping").value_or(emitter.looping);
-            emitter.duration             = simulation.findFloat("duration").value_or(emitter.duration);
-            emitter.startDelay           = simulation.findFloat("startDelay").value_or(emitter.startDelay);
-            emitter.intensity            = simulation.findFloat("intensity").value_or(emitter.intensity);
-            emitter.runtime.effectScale  = simulation.findFloat("effectScale").value_or(emitter.runtime.effectScale);
-            emitter.runtime.importance   = simulation.findFloat("importance").value_or(emitter.runtime.importance);
-            emitter.runtime.budgetWeight = simulation.findUInt32("budgetWeight").value_or(emitter.runtime.budgetWeight);
-            emitter.runtime.maxSpawnPerFrame =
-                simulation.findUInt32("maxSpawnPerFrame").value_or(emitter.runtime.maxSpawnPerFrame);
-        }
-
-        {
-            const auto* section  = source.find("renderer");
-            const auto& renderer = section != nullptr && section->isObject() ? *section : source;
-            if (const auto text = renderer.findString("blend"))
-                emitter.blend = gts::enumValue(particleBlendModeNames, *text).value_or(ParticleBlendMode::Alpha);
-            if (const auto text = renderer.findString("primitive"))
-                emitter.primitive =
-                    gts::enumValue(particlePrimitiveNames, *text).value_or(ParticlePrimitive::Billboard);
-            if (const auto text = renderer.findString("spriteShape"))
-                emitter.spriteShape =
-                    gts::enumValue(particleSpriteShapeNames, *text).value_or(ParticleSpriteShape::SoftCircle);
-            emitter.texturePath        = renderer.findString("texturePath").value_or(emitter.texturePath);
-            emitter.meshPath           = renderer.findString("meshPath").value_or(emitter.meshPath);
-            emitter.materialPath       = renderer.findString("materialPath").value_or(emitter.materialPath);
-            emitter.spriteEdgeSoftness = renderer.findFloat("spriteEdgeSoftness").value_or(emitter.spriteEdgeSoftness);
-            emitter.softness           = renderer.findFloat("softness").value_or(emitter.softness);
-            emitter.runtime.meshSoftness = renderer.findFloat("meshSoftness").value_or(emitter.runtime.meshSoftness);
-            emitter.runtime.lightingInfluence =
-                renderer.findFloat("lightingInfluence").value_or(emitter.runtime.lightingInfluence);
-            emitter.runtime.frustumCulling =
-                renderer.findBool("frustumCulling").value_or(emitter.runtime.frustumCulling);
-            emitter.runtime.distanceCulling =
-                renderer.findBool("distanceCulling").value_or(emitter.runtime.distanceCulling);
-            emitter.runtime.simulateWhenCulled =
-                renderer.findBool("simulateWhenCulled").value_or(emitter.runtime.simulateWhenCulled);
-            emitter.runtime.cullPadding = renderer.findFloat("cullPadding").value_or(emitter.runtime.cullPadding);
-            emitter.runtime.maxDrawDistance =
-                renderer.findFloat("maxDrawDistance").value_or(emitter.runtime.maxDrawDistance);
-            emitter.runtime.lodNearDistance =
-                renderer.findFloat("lodNearDistance").value_or(emitter.runtime.lodNearDistance);
-            emitter.runtime.lodFarDistance =
-                renderer.findFloat("lodFarDistance").value_or(emitter.runtime.lodFarDistance);
-            emitter.runtime.lodMinSpawnScale =
-                renderer.findFloat("lodMinSpawnScale").value_or(emitter.runtime.lodMinSpawnScale);
-            emitter.runtime.lodMinRenderScale =
-                renderer.findFloat("lodMinRenderScale").value_or(emitter.runtime.lodMinRenderScale);
-            emitter.runtime.velocityStretch =
-                renderer.findFloat("velocityStretch").value_or(emitter.runtime.velocityStretch);
-            emitter.runtime.velocityStretchMax =
-                renderer.findFloat("velocityStretchMax").value_or(emitter.runtime.velocityStretchMax);
-            readVec3(renderer.find("meshScale"), emitter.meshScale);
-        }
-
-        {
-            const auto* section  = source.find("spawn");
-            const auto& spawn    = section != nullptr && section->isObject() ? *section : source;
-            emitter.emissionRate = spawn.findFloat("emissionRate").value_or(emitter.emissionRate);
-            emitter.maxParticles = spawn.findUInt32("maxParticles").value_or(emitter.maxParticles);
-            emitter.lifetimeMin  = spawn.findFloat("lifetimeMin").value_or(emitter.lifetimeMin);
-            emitter.lifetimeMax  = spawn.findFloat("lifetimeMax").value_or(emitter.lifetimeMax);
-        }
-
-        {
-            const auto* section = source.find("shape");
-            const auto& shape   = section != nullptr && section->isObject() ? *section : source;
-            if (const auto text = shape.findString("shape"))
-                emitter.shape = gts::enumValue(particleEmitterShapeNames, *text).value_or(ParticleEmitterShape::Sphere);
-            emitter.sphereRadius = shape.findFloat("sphereRadius").value_or(emitter.sphereRadius);
-            readVec3(shape.find("boxExtents"), emitter.boxExtents);
-            emitter.discRadius      = shape.findFloat("discRadius").value_or(emitter.discRadius);
-            emitter.ringInnerRadius = shape.findFloat("ringInnerRadius").value_or(emitter.ringInnerRadius);
-            emitter.ringOuterRadius = shape.findFloat("ringOuterRadius").value_or(emitter.ringOuterRadius);
-            emitter.cylinderRadius  = shape.findFloat("cylinderRadius").value_or(emitter.cylinderRadius);
-            emitter.cylinderHeight  = shape.findFloat("cylinderHeight").value_or(emitter.cylinderHeight);
-        }
-
-        {
-            const auto* section  = source.find("velocity");
-            const auto& velocity = section != nullptr && section->isObject() ? *section : source;
-            readVec3(velocity.find("initialVelocity"), emitter.initialVelocity);
-            emitter.velocitySpread    = velocity.findFloat("velocitySpread").value_or(emitter.velocitySpread);
-            emitter.radialVelocityMin = velocity.findFloat("radialVelocityMin").value_or(emitter.radialVelocityMin);
-            emitter.radialVelocityMax = velocity.findFloat("radialVelocityMax").value_or(emitter.radialVelocityMax);
-            emitter.tangentVelocity   = velocity.findFloat("tangentVelocity").value_or(emitter.tangentVelocity);
-            emitter.drag              = velocity.findFloat("drag").value_or(emitter.drag);
-        }
-
-        {
-            const auto* section = source.find("forces");
-            const auto& forces  = section != nullptr && section->isObject() ? *section : source;
-            if (const auto text = forces.findString("collisionMode"))
-                emitter.collision.mode =
-                    gts::enumValue(particleCollisionModeNames, *text).value_or(ParticleCollisionMode::None);
-            readVec3(forces.find("forceAcceleration"), emitter.forces.acceleration);
-            readVec3(forces.find("forceWind"), emitter.forces.wind);
-            emitter.forces.vortex = forces.findFloat("forceVortex").value_or(emitter.forces.vortex);
-            emitter.forces.radial = forces.findFloat("forceRadial").value_or(emitter.forces.radial);
-            emitter.forces.noiseStrength =
-                forces.findFloat("forceNoiseStrength").value_or(emitter.forces.noiseStrength);
-            emitter.forces.noiseScale = forces.findFloat("forceNoiseScale").value_or(emitter.forces.noiseScale);
-            emitter.collision.groundY = forces.findFloat("collisionGroundY").value_or(emitter.collision.groundY);
-            emitter.collision.bounce  = forces.findFloat("collisionBounce").value_or(emitter.collision.bounce);
-            emitter.collision.damping = forces.findFloat("collisionDamping").value_or(emitter.collision.damping);
-            emitter.collision.killOnCollision =
-                forces.findBool("killOnCollision").value_or(emitter.collision.killOnCollision);
-            emitter.collision.spawnOnDeathCount =
-                forces.findUInt32("spawnOnDeathCount").value_or(emitter.collision.spawnOnDeathCount);
-            emitter.collision.spawnOnCollisionCount =
-                forces.findUInt32("spawnOnCollisionCount").value_or(emitter.collision.spawnOnCollisionCount);
-            emitter.collision.maxEventSpawnsPerFrame =
-                forces.findUInt32("maxEventSpawnsPerFrame").value_or(emitter.collision.maxEventSpawnsPerFrame);
-        }
-
-        {
-            const auto* section    = source.find("color");
-            const auto& color      = section != nullptr && section->isObject() ? *section : source;
-            emitter.hueVariation   = color.findFloat("hueVariation").value_or(emitter.hueVariation);
-            emitter.valueVariation = color.findFloat("valueVariation").value_or(emitter.valueVariation);
-            readVec4(color.find("baseTint"), emitter.baseTint);
-            readColorCurve(color.find("colorOverLifetime"), emitter.colorOverLifetime);
-            readFloatCurve(color.find("alphaOverLifetime"), emitter.alphaOverLifetime);
-        }
-
-        {
-            const auto* section    = source.find("size");
-            const auto& size       = section != nullptr && section->isObject() ? *section : source;
-            emitter.sizeRandomness = size.findFloat("sizeRandomness").value_or(emitter.sizeRandomness);
-            emitter.aspectRatioMin = size.findFloat("aspectRatioMin").value_or(emitter.aspectRatioMin);
-            emitter.aspectRatioMax = size.findFloat("aspectRatioMax").value_or(emitter.aspectRatioMax);
-            readFloatCurve(size.find("sizeOverLifetime"), emitter.sizeOverLifetime);
-        }
-
-        {
-            const auto* section  = source.find("rotation");
-            const auto& rotation = section != nullptr && section->isObject() ? *section : source;
-            emitter.spinMin      = rotation.findFloat("spinMin").value_or(emitter.spinMin);
-            emitter.spinMax      = rotation.findFloat("spinMax").value_or(emitter.spinMax);
-            readVec3(rotation.find("meshAngularVelocityMin"), emitter.meshAngularVelocityMin);
-            readVec3(rotation.find("meshAngularVelocityMax"), emitter.meshAngularVelocityMax);
-            emitter.randomMeshRotation = rotation.findBool("randomMeshRotation").value_or(emitter.randomMeshRotation);
-        }
-
-        {
-            const auto* section      = source.find("flipbook");
-            const auto& flipbook     = section != nullptr && section->isObject() ? *section : source;
-            emitter.flipbook.columns = flipbook.findUInt32("flipbookColumns").value_or(emitter.flipbook.columns);
-            emitter.flipbook.rows    = flipbook.findUInt32("flipbookRows").value_or(emitter.flipbook.rows);
-            emitter.flipbook.frameCount =
-                flipbook.findUInt32("flipbookFrameCount").value_or(emitter.flipbook.frameCount);
-            emitter.flipbook.frameRate = flipbook.findFloat("flipbookFrameRate").value_or(emitter.flipbook.frameRate);
-            emitter.flipbook.lifetimeDriven =
-                flipbook.findBool("flipbookLifetimeDriven").value_or(emitter.flipbook.lifetimeDriven);
-            emitter.flipbook.randomStart =
-                flipbook.findBool("flipbookRandomStart").value_or(emitter.flipbook.randomStart);
-        }
-
-        emitter.effectEmitterId = source.findString("effectEmitterId").value_or(emitter.effectEmitterId);
-        readBursts(source.find("bursts"), emitter.bursts);
-    }
-
     GtsJsonValue colorCurveJson(const ParticleColorCurve& curve)
     {
         GtsJsonValue::Array array;
@@ -357,23 +164,17 @@ namespace
             value = burstsJson(parameter.burstTimelineValue);
             break;
         }
-        return GtsJsonValue::Object{
-            {"id", parameter.id},
-            {"type",
-             std::string(
-                 gts::enumName(gts::particles::particleModuleParameterTypeNames, parameter.type).value_or("float"))},
-            {"value", std::move(value)}};
+        return value;
     }
 
     GtsJsonValue moduleJson(const gts::particles::ParticleModuleInstance& module)
     {
-        GtsJsonValue::Array parameters;
+        GtsJsonValue::Object parameters;
         for (const auto& parameter : module.parameters)
-            parameters.push_back(moduleParameterJson(parameter));
+            parameters.emplace_back(parameter.id, moduleParameterJson(parameter));
         return GtsJsonValue::Object{{"id", module.stableId},
                                     {"type", module.typeId},
                                     {"displayName", module.displayName},
-                                    {"version", module.version},
                                     {"enabled", module.enabled},
                                     {"parameters", std::move(parameters)}};
     }
@@ -385,8 +186,6 @@ namespace
             nodes.emplace_back(
                 GtsJsonValue::Object{{"id", node.id},
                                      {"moduleStableId", node.moduleStableId},
-                                     {"type", node.typeId},
-                                     {"displayName", node.displayName},
                                      {"frameId", node.frameId},
                                      {"position", GtsJsonValue::Array{node.position.x, node.position.y}}});
         for (const auto& link : graph.links)
@@ -406,78 +205,16 @@ namespace
                 GtsJsonValue::Object{{"id", comment.id},
                                      {"text", comment.text},
                                      {"position", GtsJsonValue::Array{comment.position.x, comment.position.y}}});
-        return GtsJsonValue::Object{{"schemaVersion", graph.schemaVersion},
-                                    {"nodes", std::move(nodes)},
+        return GtsJsonValue::Object{{"nodes", std::move(nodes)},
                                     {"links", std::move(links)},
                                     {"frames", std::move(frames)},
                                     {"comments", std::move(comments)}};
     }
 
-    std::string defaultEmitterId(size_t index)
+    bool readModuleParameter(const GtsJsonValue* value, gts::particles::ParticleModuleParameter& parameter)
     {
-        return index == 0 ? "emitter" : "emitter_" + std::to_string(index + 1);
-    }
-
-    std::string defaultEmitterName(size_t index)
-    {
-        return index == 0 ? "Emitter" : "Emitter " + std::to_string(index + 1);
-    }
-
-    std::string defaultEffectNameFromPath(const std::string& path)
-    {
-        const std::filesystem::path filePath(path);
-        const std::string           stem = filePath.stem().string();
-        return stem.empty() ? "Particle Effect" : stem;
-    }
-
-    void readMetadata(const GtsJsonValue& source, ParticleEffectMetadata& metadata)
-    {
-        const auto* metadataObject = source.find("metadata");
-        if (metadataObject == nullptr || !metadataObject->isObject())
-            return;
-
-        metadata.name        = metadataObject->findString("name").value_or(metadata.name);
-        metadata.description = metadataObject->findString("description").value_or(metadata.description);
-        metadata.author      = metadataObject->findString("author").value_or(metadata.author);
-    }
-
-    void readPreview(const GtsJsonValue& source, ParticleEffectPreviewSettings& preview)
-    {
-        const auto* previewObject = source.find("preview");
-        if (previewObject == nullptr || !previewObject->isObject())
-            return;
-
-        readVec4(previewObject->find("backgroundColor"), preview.backgroundColor);
-        readVec3(previewObject->find("cameraPosition"), preview.cameraPosition);
-        readVec3(previewObject->find("cameraTarget"), preview.cameraTarget);
-        preview.orbitDistance = previewObject->findFloat("orbitDistance").value_or(preview.orbitDistance);
-    }
-
-    bool readModuleParameter(const GtsJsonValue&                             source,
-                             const gts::particles::ParticleModuleDefinition* definition,
-                             gts::particles::ParticleModuleParameter&        parameter)
-    {
-        const auto id = source.findString("id");
-        if (!id || id->empty())
+        if (!value)
             return false;
-
-        parameter.id = *id;
-        if (const auto typeString = source.findString("type"))
-        {
-            const auto type = gts::enumValue(gts::particles::particleModuleParameterTypeNames, *typeString);
-            if (!type)
-                return false;
-            parameter.type = *type;
-        }
-        else if (const auto* parameterDefinition = gts::particles::findParameterDefinition(definition, parameter.id))
-        {
-            parameter.type = parameterDefinition->type;
-        }
-
-        const GtsJsonValue* value = source.find("value");
-        if (value == nullptr)
-            return true;
-
         switch (parameter.type)
         {
         case gts::particles::ParticleModuleParameterType::Float:
@@ -515,324 +252,136 @@ namespace
         return false;
     }
 
-    bool readEmitterModules(const GtsJsonValue& source, std::vector<gts::particles::ParticleModuleInstance>& modules)
+    ParticleEffectEmitter readEmitter(const GtsJsonValue& source)
     {
-        const auto* moduleObjects = readObjectArray(source, "modules");
-        if (moduleObjects == nullptr)
-            return false;
+        source.requireOnlyKeys({"id", "name", "localSpace", "flipbook", "modules", "graph"});
+        ParticleEffectEmitter emitter;
+        emitter.stableId   = source.requireNonBlankString("id");
+        emitter.name       = source.requireString("name");
+        emitter.localSpace = source.requireBool("localSpace");
+        const auto& atlas  = source.requireObject("flipbook");
+        atlas.requireOnlyKeys({"columns", "rows", "frameCount", "frameRate", "lifetimeDriven", "randomStart"});
+        emitter.flipbook.columns        = atlas.requireInt32("columns", {.minimum = 1});
+        emitter.flipbook.rows           = atlas.requireInt32("rows", {.minimum = 1});
+        emitter.flipbook.frameCount     = atlas.requireInt32("frameCount", {.minimum = 1});
+        emitter.flipbook.frameRate      = atlas.requireFloat("frameRate", {.minimum = 0.0f});
+        emitter.flipbook.lifetimeDriven = atlas.requireBool("lifetimeDriven");
+        emitter.flipbook.randomStart    = atlas.requireBool("randomStart");
 
-        std::vector<gts::particles::ParticleModuleInstance> parsedModules;
-        parsedModules.reserve(moduleObjects->size());
-        for (const auto& moduleObject : *moduleObjects)
+        for (const auto& entry : source.requireArray("modules", 1))
         {
-            gts::particles::ParticleModuleInstance module;
-            module.stableId    = moduleObject.findString("id").value_or(module.stableId);
-            module.typeId      = moduleObject.findString("type").value_or(module.typeId);
-            module.displayName = moduleObject.findString("displayName").value_or(module.displayName);
-            module.version     = moduleObject.findUInt32("version").value_or(module.version);
-            module.enabled     = moduleObject.findBool("enabled").value_or(module.enabled);
-
-            const gts::particles::ParticleModuleDefinition* definition =
-                gts::particles::findParticleModuleDefinition(module.typeId);
-            if (const auto* parameterObjects = readObjectArray(moduleObject, "parameters"))
-            {
-                module.parameters.reserve(parameterObjects->size());
-                for (const auto& parameterObject : *parameterObjects)
-                {
-                    gts::particles::ParticleModuleParameter parameter;
-                    if (readModuleParameter(parameterObject, definition, parameter))
-                        module.parameters.push_back(std::move(parameter));
-                }
-            }
-
-            parsedModules.push_back(std::move(module));
+            entry.requireOnlyKeys({"id", "type", "displayName", "enabled", "parameters"});
+            const auto& type       = entry.requireNonBlankString("type");
+            const auto* definition = gts::particles::findParticleModuleDefinition(type);
+            if (!definition)
+                throw std::invalid_argument("Unknown particle module " + type);
+            auto& module       = emitter.modules.emplace_back(gts::particles::makeDefaultModuleInstance(*definition));
+            module.stableId    = entry.requireNonBlankString("id");
+            module.displayName = entry.requireString("displayName");
+            module.enabled     = entry.requireBool("enabled");
+            const auto& fields = entry.requireObject("parameters");
+            if (fields.asObject().size() != module.parameters.size())
+                throw std::invalid_argument("Unexpected parameter count for " + type);
+            for (auto& field : module.parameters)
+                if (!readModuleParameter(fields.find(field.id), field))
+                    throw std::invalid_argument("Invalid parameter " + type + "." + field.id);
+        }
+        const auto& graph = source.requireObject("graph");
+        graph.requireOnlyKeys({"nodes", "links", "frames", "comments"});
+        for (const auto& nodeObject : graph.requireArray("nodes", 1))
+        {
+            ParticleGraphNode node;
+            node.id             = nodeObject.requireString("id");
+            node.moduleStableId = nodeObject.requireString("moduleStableId");
+            nodeObject.requireOnlyKeys({"id", "moduleStableId", "position", "frameId"});
+            const auto* module = gts::particles::findParticleGraphModule(emitter, node.moduleStableId);
+            if (!module)
+                throw std::invalid_argument("Unknown particle module " + node.moduleStableId);
+            node.typeId      = module->typeId;
+            node.displayName = module->displayName;
+            node.frameId     = nodeObject.requireString("frameId");
+            if (!readVec2(nodeObject.find("position"), node.position))
+                throw std::invalid_argument("Invalid particle graph coordinates");
+            emitter.graph.nodes.push_back(std::move(node));
         }
 
-        modules = std::move(parsedModules);
-        return true;
+        for (const auto& linkObject : graph.requireArray("links"))
+        {
+            ParticleGraphLink link;
+            link.id         = linkObject.requireString("id");
+            link.fromNodeId = linkObject.requireString("from");
+            link.fromPortId = linkObject.requireString("fromPort");
+            link.toNodeId   = linkObject.requireString("to");
+            link.toPortId   = linkObject.requireString("toPort");
+            emitter.graph.links.push_back(std::move(link));
+        }
+
+        for (const auto& frameObject : graph.requireArray("frames"))
+        {
+            ParticleGraphFrame frame;
+            frame.id    = frameObject.requireString("id");
+            frame.title = frameObject.requireString("title");
+            if (!readVec2(frameObject.find("position"), frame.position))
+                throw std::invalid_argument("Invalid particle graph coordinates");
+            if (!readVec2(frameObject.find("size"), frame.size))
+                throw std::invalid_argument("Invalid particle graph coordinates");
+            emitter.graph.frames.push_back(std::move(frame));
+        }
+
+        for (const auto& commentObject : graph.requireArray("comments"))
+        {
+            ParticleGraphComment comment;
+            comment.id   = commentObject.requireString("id");
+            comment.text = commentObject.requireString("text");
+            if (!readVec2(commentObject.find("position"), comment.position))
+                throw std::invalid_argument("Invalid particle graph coordinates");
+            emitter.graph.comments.push_back(std::move(comment));
+        }
+
+        return emitter;
     }
 
-    bool readEmitterGraph(const GtsJsonValue& source, ParticleEffectGraph& graph)
+    GtsJsonValue emitterJson(const ParticleEffectEmitter& emitter)
     {
-        const auto* graphObject = source.find("graph");
-        if (graphObject == nullptr || !graphObject->isObject())
-            return false;
-
-        ParticleEffectGraph parsed;
-        parsed.schemaVersion = graphObject->findUInt32("schemaVersion").value_or(parsed.schemaVersion);
-
-        if (const auto* nodeObjects = readObjectArray(*graphObject, "nodes"))
-        {
-            parsed.nodes.reserve(nodeObjects->size());
-            for (const auto& nodeObject : *nodeObjects)
-            {
-                ParticleGraphNode node;
-                node.id             = nodeObject.findString("id").value_or(node.id);
-                node.moduleStableId = nodeObject.findString("moduleStableId").value_or(node.moduleStableId);
-                node.typeId         = nodeObject.findString("type").value_or(node.typeId);
-                node.displayName    = nodeObject.findString("displayName").value_or(node.displayName);
-                node.frameId        = nodeObject.findString("frameId").value_or(node.frameId);
-                readVec2(nodeObject.find("position"), node.position);
-                parsed.nodes.push_back(std::move(node));
-            }
-        }
-
-        if (const auto* linkObjects = readObjectArray(*graphObject, "links"))
-        {
-            parsed.links.reserve(linkObjects->size());
-            for (const auto& linkObject : *linkObjects)
-            {
-                ParticleGraphLink link;
-                link.id         = linkObject.findString("id").value_or(link.id);
-                link.fromNodeId = linkObject.findString("from").value_or(link.fromNodeId);
-                link.fromPortId = linkObject.findString("fromPort").value_or(link.fromPortId);
-                link.toNodeId   = linkObject.findString("to").value_or(link.toNodeId);
-                link.toPortId   = linkObject.findString("toPort").value_or(link.toPortId);
-                parsed.links.push_back(std::move(link));
-            }
-        }
-
-        if (const auto* frameObjects = readObjectArray(*graphObject, "frames"))
-        {
-            parsed.frames.reserve(frameObjects->size());
-            for (const auto& frameObject : *frameObjects)
-            {
-                ParticleGraphFrame frame;
-                frame.id    = frameObject.findString("id").value_or(frame.id);
-                frame.title = frameObject.findString("title").value_or(frame.title);
-                readVec2(frameObject.find("position"), frame.position);
-                readVec2(frameObject.find("size"), frame.size);
-                parsed.frames.push_back(std::move(frame));
-            }
-        }
-
-        if (const auto* commentObjects = readObjectArray(*graphObject, "comments"))
-        {
-            parsed.comments.reserve(commentObjects->size());
-            for (const auto& commentObject : *commentObjects)
-            {
-                ParticleGraphComment comment;
-                comment.id   = commentObject.findString("id").value_or(comment.id);
-                comment.text = commentObject.findString("text").value_or(comment.text);
-                readVec2(commentObject.find("position"), comment.position);
-                parsed.comments.push_back(std::move(comment));
-            }
-        }
-
-        graph = std::move(parsed);
-        return true;
-    }
-
-    bool readEffectEmitters(const GtsJsonValue& source, ParticleEffectAsset& asset)
-    {
-        const auto* emitterObjects = readObjectArray(source, "emitters");
-        if (emitterObjects == nullptr)
-            return false;
-
-        std::vector<ParticleEffectEmitter> emitters;
-        emitters.reserve(emitterObjects->size());
-        for (size_t i = 0; i < emitterObjects->size(); ++i)
-        {
-            ParticleEffectEmitter emitter;
-            emitter.stableId = (*emitterObjects)[i].findString("id").value_or(defaultEmitterId(i));
-            emitter.name     = (*emitterObjects)[i].findString("name").value_or(defaultEmitterName(i));
-            readEmitter((*emitterObjects)[i], emitter.descriptor);
-            readEmitterModules((*emitterObjects)[i], emitter.modules);
-            readEmitterGraph((*emitterObjects)[i], emitter.graph);
-            emitters.push_back(std::move(emitter));
-        }
-
-        asset.emitters = std::move(emitters);
-        return true;
-    }
-
-    GtsJsonValue emitterJson(const ParticleEffectEmitter& effectEmitter)
-    {
-        const auto&         emitter = effectEmitter.descriptor;
         GtsJsonValue::Array modules;
-        for (const auto& module : effectEmitter.modules)
+        for (const auto& module : emitter.modules)
             modules.push_back(moduleJson(module));
-        return GtsJsonValue::Object{
-            {"id", effectEmitter.stableId},
-            {"name", effectEmitter.name},
-            {"modules", std::move(modules)},
-            {"graph", graphJson(effectEmitter.graph)},
-            {"simulation",
-             GtsJsonValue::Object{{"schemaVersion", emitter.schemaVersion},
-                                  {"enabled", emitter.enabled},
-                                  {"localSpace", emitter.localSpace},
-                                  {"looping", emitter.looping},
-                                  {"duration", emitter.duration},
-                                  {"startDelay", emitter.startDelay},
-                                  {"intensity", emitter.intensity},
-                                  {"effectScale", emitter.runtime.effectScale},
-                                  {"importance", emitter.runtime.importance},
-                                  {"budgetWeight", emitter.runtime.budgetWeight},
-                                  {"maxSpawnPerFrame", emitter.runtime.maxSpawnPerFrame}}},
-            {"renderer",
-             GtsJsonValue::Object{
-                 {"primitive",
-                  std::string(gts::enumName(particlePrimitiveNames, emitter.primitive).value_or("billboard"))},
-                 {"blend", std::string(gts::enumName(particleBlendModeNames, emitter.blend).value_or("alpha"))},
-                 {"spriteShape",
-                  std::string(gts::enumName(particleSpriteShapeNames, emitter.spriteShape).value_or("softCircle"))},
-                 {"texturePath", emitter.texturePath},
-                 {"meshPath", emitter.meshPath},
-                 {"materialPath", emitter.materialPath},
-                 {"spriteEdgeSoftness", emitter.spriteEdgeSoftness},
-                 {"softness", emitter.softness},
-                 {"meshSoftness", emitter.runtime.meshSoftness},
-                 {"lightingInfluence", emitter.runtime.lightingInfluence},
-                 {"frustumCulling", emitter.runtime.frustumCulling},
-                 {"distanceCulling", emitter.runtime.distanceCulling},
-                 {"simulateWhenCulled", emitter.runtime.simulateWhenCulled},
-                 {"cullPadding", emitter.runtime.cullPadding},
-                 {"maxDrawDistance", emitter.runtime.maxDrawDistance},
-                 {"lodNearDistance", emitter.runtime.lodNearDistance},
-                 {"lodFarDistance", emitter.runtime.lodFarDistance},
-                 {"lodMinSpawnScale", emitter.runtime.lodMinSpawnScale},
-                 {"lodMinRenderScale", emitter.runtime.lodMinRenderScale},
-                 {"velocityStretch", emitter.runtime.velocityStretch},
-                 {"velocityStretchMax", emitter.runtime.velocityStretchMax},
-                 {"meshScale", GtsJsonValue::Array{emitter.meshScale.x, emitter.meshScale.y, emitter.meshScale.z}}}},
-            {"spawn",
-             GtsJsonValue::Object{{"emissionRate", emitter.emissionRate},
-                                  {"maxParticles", emitter.maxParticles},
-                                  {"lifetimeMin", emitter.lifetimeMin},
-                                  {"lifetimeMax", emitter.lifetimeMax}}},
-            {"shape",
-             GtsJsonValue::Object{
-                 {"shape", std::string(gts::enumName(particleEmitterShapeNames, emitter.shape).value_or("sphere"))},
-                 {"sphereRadius", emitter.sphereRadius},
-                 {"boxExtents", GtsJsonValue::Array{emitter.boxExtents.x, emitter.boxExtents.y, emitter.boxExtents.z}},
-                 {"discRadius", emitter.discRadius},
-                 {"ringInnerRadius", emitter.ringInnerRadius},
-                 {"ringOuterRadius", emitter.ringOuterRadius},
-                 {"cylinderRadius", emitter.cylinderRadius},
-                 {"cylinderHeight", emitter.cylinderHeight}}},
-            {"velocity",
-             GtsJsonValue::Object{
-                 {"initialVelocity",
-                  GtsJsonValue::Array{emitter.initialVelocity.x, emitter.initialVelocity.y, emitter.initialVelocity.z}},
-                 {"velocitySpread", emitter.velocitySpread},
-                 {"radialVelocityMin", emitter.radialVelocityMin},
-                 {"radialVelocityMax", emitter.radialVelocityMax},
-                 {"tangentVelocity", emitter.tangentVelocity},
-                 {"drag", emitter.drag}}},
-            {"forces",
-             GtsJsonValue::Object{
-                 {"forceAcceleration",
-                  GtsJsonValue::Array{
-                      emitter.forces.acceleration.x, emitter.forces.acceleration.y, emitter.forces.acceleration.z}},
-                 {"forceWind",
-                  GtsJsonValue::Array{emitter.forces.wind.x, emitter.forces.wind.y, emitter.forces.wind.z}},
-                 {"forceVortex", emitter.forces.vortex},
-                 {"forceRadial", emitter.forces.radial},
-                 {"forceNoiseStrength", emitter.forces.noiseStrength},
-                 {"forceNoiseScale", emitter.forces.noiseScale},
-                 {"collisionMode",
-                  std::string(gts::enumName(particleCollisionModeNames, emitter.collision.mode).value_or("none"))},
-                 {"collisionGroundY", emitter.collision.groundY},
-                 {"collisionBounce", emitter.collision.bounce},
-                 {"collisionDamping", emitter.collision.damping},
-                 {"killOnCollision", emitter.collision.killOnCollision},
-                 {"spawnOnDeathCount", emitter.collision.spawnOnDeathCount},
-                 {"spawnOnCollisionCount", emitter.collision.spawnOnCollisionCount},
-                 {"maxEventSpawnsPerFrame", emitter.collision.maxEventSpawnsPerFrame}}},
-            {"color",
-             GtsJsonValue::Object{
-                 {"baseTint",
-                  GtsJsonValue::Array{emitter.baseTint.x, emitter.baseTint.y, emitter.baseTint.z, emitter.baseTint.w}},
-                 {"hueVariation", emitter.hueVariation},
-                 {"valueVariation", emitter.valueVariation},
-                 {"colorOverLifetime", colorCurveJson(emitter.colorOverLifetime)},
-                 {"alphaOverLifetime", floatCurveJson(emitter.alphaOverLifetime)}}},
-            {"size",
-             GtsJsonValue::Object{{"sizeRandomness", emitter.sizeRandomness},
-                                  {"aspectRatioMin", emitter.aspectRatioMin},
-                                  {"aspectRatioMax", emitter.aspectRatioMax},
-                                  {"sizeOverLifetime", floatCurveJson(emitter.sizeOverLifetime)}}},
-            {"rotation",
-             GtsJsonValue::Object{{"spinMin", emitter.spinMin},
-                                  {"spinMax", emitter.spinMax},
-                                  {"meshAngularVelocityMin",
-                                   GtsJsonValue::Array{emitter.meshAngularVelocityMin.x,
-                                                       emitter.meshAngularVelocityMin.y,
-                                                       emitter.meshAngularVelocityMin.z}},
-                                  {"meshAngularVelocityMax",
-                                   GtsJsonValue::Array{emitter.meshAngularVelocityMax.x,
-                                                       emitter.meshAngularVelocityMax.y,
-                                                       emitter.meshAngularVelocityMax.z}},
-                                  {"randomMeshRotation", emitter.randomMeshRotation}}},
-            {"flipbook",
-             GtsJsonValue::Object{{"flipbookColumns", emitter.flipbook.columns},
-                                  {"flipbookRows", emitter.flipbook.rows},
-                                  {"flipbookFrameCount", emitter.flipbook.frameCount},
-                                  {"flipbookFrameRate", emitter.flipbook.frameRate},
-                                  {"flipbookLifetimeDriven", emitter.flipbook.lifetimeDriven},
-                                  {"flipbookRandomStart", emitter.flipbook.randomStart}}},
-            {"bursts", burstsJson(emitter.bursts)}};
+        return GtsJsonValue::Object{{"id", emitter.stableId},
+                                    {"name", emitter.name},
+                                    {"localSpace", emitter.localSpace},
+                                    {"flipbook",
+                                     GtsJsonValue::Object{{"columns", emitter.flipbook.columns},
+                                                          {"rows", emitter.flipbook.rows},
+                                                          {"frameCount", emitter.flipbook.frameCount},
+                                                          {"frameRate", emitter.flipbook.frameRate},
+                                                          {"lifetimeDriven", emitter.flipbook.lifetimeDriven},
+                                                          {"randomStart", emitter.flipbook.randomStart}}},
+                                    {"modules", std::move(modules)},
+                                    {"graph", graphJson(emitter.graph)}};
+    }
+
+    void validateEmitterSettings(const ParticleEffectAsset& asset)
+    {
+        if (asset.emitters.empty())
+            throw std::invalid_argument("Particle effect requires an emitter");
+        std::vector<std::string_view> ids;
+        for (const auto& emitter : asset.emitters)
+        {
+            if (emitter.stableId.empty() || std::ranges::find(ids, emitter.stableId) != ids.end())
+                throw std::invalid_argument("Missing or duplicate emitter ID " + emitter.stableId);
+            ids.push_back(emitter.stableId);
+            if (emitter.modules.empty())
+                throw std::invalid_argument("Missing modules for emitter " + emitter.stableId);
+            const auto& atlas = emitter.flipbook;
+            if (!atlas.columns || !atlas.rows || !atlas.frameCount || atlas.frameRate < 0 ||
+                atlas.frameCount > uint64_t{atlas.columns} * atlas.rows)
+                throw std::invalid_argument("Invalid flipbook dimensions or frame rate for " + emitter.stableId);
+        }
     }
 } // namespace
 
 namespace gts::particles
 {
-    bool migrateParticleEffectAsset(ParticleEffectAsset& asset, std::string* error)
-    {
-        if (asset.schemaVersion == 0)
-            asset.schemaVersion = 1;
-        if (asset.schemaVersion > CurrentParticleEffectSchemaVersion)
-        {
-            if (error != nullptr)
-                *error = "particle effect schema is newer than this engine";
-            return false;
-        }
-        if (asset.emitters.empty())
-        {
-            if (error != nullptr)
-                *error = "particle effect has no emitters";
-            return false;
-        }
-
-        asset.schemaVersion = CurrentParticleEffectSchemaVersion;
-        for (size_t i = 0; i < asset.emitters.size(); ++i)
-        {
-            ParticleEffectEmitter& emitter = asset.emitters[i];
-            if (emitter.stableId.empty())
-                emitter.stableId = defaultEmitterId(i);
-            if (emitter.name.empty())
-                emitter.name = defaultEmitterName(i);
-
-            if (emitter.descriptor.schemaVersion == 0)
-                emitter.descriptor.schemaVersion = 1;
-            if (emitter.descriptor.schemaVersion > CurrentParticleEmitterSchemaVersion)
-            {
-                if (error != nullptr)
-                    *error = "particle emitter schema is newer than this engine";
-                return false;
-            }
-            emitter.descriptor.schemaVersion = CurrentParticleEmitterSchemaVersion;
-            for (const gts::particles::ParticleModuleInstance& module : emitter.modules)
-            {
-                const gts::particles::ParticleModuleDefinition* definition =
-                    gts::particles::findParticleModuleDefinition(module.typeId);
-                if (definition != nullptr && module.version > definition->version)
-                {
-                    if (error != nullptr)
-                        *error = "particle module schema is newer than this engine";
-                    return false;
-                }
-            }
-            gts::particles::migrateParticleEmitterModules(emitter.modules, emitter.descriptor);
-            gts::particles::syncParticleGraphWithModules(emitter);
-            emitter.compiledProgram = gts::particles::compileParticleEffectEmitter(emitter);
-            if (emitter.compiledProgram.valid)
-                emitter.descriptor = emitter.compiledProgram.runtimeDescriptor;
-        }
-
-        return true;
-    }
-
     const ParticleEffectEmitter* selectParticleEffectEmitter(const ParticleEffectAsset& asset,
                                                              const std::string&         emitterId)
     {
@@ -848,91 +397,94 @@ namespace gts::particles
         return asset.emitters.empty() ? nullptr : &asset.emitters.front();
     }
 
-    bool loadParticleEffectAsset(const std::string& path, ParticleEffectAsset& asset)
+    bool loadParticleEffectAsset(const std::string& path, ParticleEffectAsset& asset, std::string* error)
     {
-        GtsJsonValue root;
         try
         {
-            root = GtsJsonParser::loadFile(path);
+            const auto root = GtsJsonParser::loadFile(path);
+            if (root.findUInt32("schemaVersion") != CurrentParticleEffectSchemaVersion)
+                throw std::invalid_argument("Expected particle effect schema " +
+                                            std::to_string(CurrentParticleEffectSchemaVersion));
+            root.requireOnlyKeys({"schemaVersion", "metadata", "preview", "emitters"});
+            ParticleEffectAsset loaded;
+            const auto&         metadata = root.requireObject("metadata");
+            loaded.metadata.name         = metadata.requireString("name");
+            loaded.metadata.description  = metadata.requireString("description");
+            loaded.metadata.author       = metadata.requireString("author");
+            const auto& preview          = root.requireObject("preview");
+            if (!readVec4(preview.find("backgroundColor"), loaded.preview.backgroundColor))
+                throw std::invalid_argument("Invalid particle preview color");
+            loaded.preview.cameraPosition = preview.requireVec3("cameraPosition");
+            loaded.preview.cameraTarget   = preview.requireVec3("cameraTarget");
+            loaded.preview.orbitDistance  = preview.requireFloat("orbitDistance");
+            for (const auto& source : root.requireArray("emitters", 1))
+                loaded.emitters.push_back(readEmitter(source));
+            validateEmitterSettings(loaded);
+            compileParticleEffectAsset(loaded);
+            for (const auto& emitter : loaded.emitters)
+                if (!emitter.compiledProgram.valid)
+                {
+                    const auto& diagnostics = emitter.compiledProgram.diagnostics;
+                    const auto  issue       = std::ranges::find(diagnostics,
+                                                                ParticleModuleGraphDiagnosticSeverity::Error,
+                                                                &ParticleModuleGraphDiagnostic::severity);
+                    throw std::invalid_argument("Invalid particle graph " + emitter.stableId + " - " + issue->message);
+                }
+            if (error)
+                error->clear();
+            asset = std::move(loaded);
+            return true;
         }
-        catch (const GtsJsonFileError&)
+        catch (const GtsJsonFileError& failure)
         {
-            return false;
+            if (error)
+                *error = failure.what();
+        }
+        catch (const std::invalid_argument& failure)
+        {
+            if (error)
+                *error = failure.what();
+        }
+        return false;
+    }
+
+    bool saveParticleEffectAsset(const std::string& path, const ParticleEffectAsset& asset)
+    {
+        try
+        {
+            validateEmitterSettings(asset);
+            for (const auto& emitter : asset.emitters)
+                if (!validateParticleEffectGraph(emitter))
+                    return false;
         }
         catch (const std::invalid_argument&)
         {
             return false;
         }
-        if (!root.isObject())
-            return false;
-
-        ParticleEffectAsset loaded;
-        const auto          schema     = root.findUInt32("schemaVersion");
-        const bool          schemaRead = schema.has_value();
-        if (schema)
-            loaded.schemaVersion = *schema;
-        readMetadata(root, loaded.metadata);
-        readPreview(root, loaded.preview);
-        if (root.find("emitters") != nullptr)
-        {
-            if (!readEffectEmitters(root, loaded))
-                return false;
-        }
-        else
-        {
-            ParticleEffectEmitter emitter;
-            emitter.stableId = "emitter";
-            emitter.name     = defaultEffectNameFromPath(path);
-            readEmitter(root, emitter.descriptor);
-            loaded.schemaVersion = schemaRead ? loaded.schemaVersion : emitter.descriptor.schemaVersion;
-            loaded.metadata.name =
-                loaded.metadata.name.empty() ? defaultEffectNameFromPath(path) : loaded.metadata.name;
-            loaded.emitters.push_back(std::move(emitter));
-        }
-
-        if (loaded.metadata.name.empty())
-            loaded.metadata.name = defaultEffectNameFromPath(path);
-
-        std::string migrationError;
-        if (!migrateParticleEffectAsset(loaded, &migrationError))
-            return false;
-
-        asset = std::move(loaded);
-        return true;
-    }
-
-    bool saveParticleEffectAsset(const std::string& path, const ParticleEffectAsset& asset)
-    {
-        ParticleEffectAsset migrated = asset;
-        std::string         migrationError;
-        if (!migrateParticleEffectAsset(migrated, &migrationError))
-            return false;
-
         GtsJsonValue::Array emitters;
-        for (const auto& emitter : migrated.emitters)
+        for (const auto& emitter : asset.emitters)
             emitters.push_back(emitterJson(emitter));
-        const GtsJsonValue root =
-            GtsJsonValue::Object{{"schemaVersion", migrated.schemaVersion},
-                                 {"metadata",
-                                  GtsJsonValue::Object{{"name", migrated.metadata.name},
-                                                       {"description", migrated.metadata.description},
-                                                       {"author", migrated.metadata.author}}},
-                                 {"preview",
-                                  GtsJsonValue::Object{{"backgroundColor",
-                                                        GtsJsonValue::Array{migrated.preview.backgroundColor.x,
-                                                                            migrated.preview.backgroundColor.y,
-                                                                            migrated.preview.backgroundColor.z,
-                                                                            migrated.preview.backgroundColor.w}},
-                                                       {"cameraPosition",
-                                                        GtsJsonValue::Array{migrated.preview.cameraPosition.x,
-                                                                            migrated.preview.cameraPosition.y,
-                                                                            migrated.preview.cameraPosition.z}},
-                                                       {"cameraTarget",
-                                                        GtsJsonValue::Array{migrated.preview.cameraTarget.x,
-                                                                            migrated.preview.cameraTarget.y,
-                                                                            migrated.preview.cameraTarget.z}},
-                                                       {"orbitDistance", migrated.preview.orbitDistance}}},
-                                 {"emitters", std::move(emitters)}};
+        const GtsJsonValue root = GtsJsonValue::Object{
+            {"schemaVersion", CurrentParticleEffectSchemaVersion},
+            {"metadata",
+             GtsJsonValue::Object{{"name", asset.metadata.name},
+                                  {"description", asset.metadata.description},
+                                  {"author", asset.metadata.author}}},
+            {"preview",
+             GtsJsonValue::Object{
+                 {"backgroundColor",
+                  GtsJsonValue::Array{asset.preview.backgroundColor.x,
+                                      asset.preview.backgroundColor.y,
+                                      asset.preview.backgroundColor.z,
+                                      asset.preview.backgroundColor.w}},
+                 {"cameraPosition",
+                  GtsJsonValue::Array{
+                      asset.preview.cameraPosition.x, asset.preview.cameraPosition.y, asset.preview.cameraPosition.z}},
+                 {"cameraTarget",
+                  GtsJsonValue::Array{
+                      asset.preview.cameraTarget.x, asset.preview.cameraTarget.y, asset.preview.cameraTarget.z}},
+                 {"orbitDistance", asset.preview.orbitDistance}}},
+            {"emitters", std::move(emitters)}};
         const std::filesystem::path parent = std::filesystem::path(path).parent_path();
         if (!parent.empty())
         {
@@ -968,7 +520,7 @@ namespace gts::particles
         if (selected == nullptr)
             return false;
 
-        ParticleEmitterComponent loaded = gts::particles::compiledParticleRuntimeDescriptor(*selected);
+        ParticleEmitterComponent loaded = selected->compiledProgram.runtimeDescriptor;
         loaded.effectPath               = path;
         loaded.effectEmitterId          = selected->stableId;
         loaded.randomSeed               = randomSeed;
@@ -981,14 +533,15 @@ namespace gts::particles
     bool saveParticleEffect(const std::string& path, const ParticleEmitterComponent& emitter)
     {
         ParticleEffectAsset asset;
-        asset.metadata.name = defaultEffectNameFromPath(path);
+        asset.metadata.name = std::filesystem::path(path).stem().string();
 
         ParticleEffectEmitter effectEmitter;
         effectEmitter.stableId   = emitter.effectEmitterId.empty() ? "emitter" : emitter.effectEmitterId;
         effectEmitter.name       = "Emitter";
-        effectEmitter.descriptor = emitter;
-        effectEmitter.descriptor.effectPath.clear();
-        effectEmitter.descriptor.effectEmitterId.clear();
+        effectEmitter.localSpace = emitter.localSpace;
+        effectEmitter.flipbook   = emitter.flipbook;
+        effectEmitter.modules    = buildModulesFromEmitterDescriptor(emitter);
+        syncParticleGraphWithModules(effectEmitter);
         asset.emitters.push_back(std::move(effectEmitter));
 
         return saveParticleEffectAsset(path, asset);

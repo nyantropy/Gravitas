@@ -1,5 +1,6 @@
 #include "ParticleEffectRegistry.h"
 
+#include <iostream>
 #include <stdexcept>
 #include <system_error>
 #include <utility>
@@ -16,7 +17,7 @@ const ParticleEffectRegistryEntry& ParticleEffectRegistryComponent::requireEffec
 {
     const auto& entry = resolve(path);
     if (!entry.loaded)
-        throw std::runtime_error("Cannot load particle effect: " + path);
+        throw std::runtime_error("Cannot load particle effect: " + path + " - " + entry.error);
     return entry;
 }
 
@@ -29,16 +30,23 @@ const ParticleEffectRegistryEntry& ParticleEffectRegistryComponent::resolve(cons
     entry.checked = true;
     std::error_code error;
     const auto      lastWrite = std::filesystem::last_write_time(path, error);
-    if (error || (entry.loaded && entry.lastWriteTime == lastWrite))
+    if (error)
+    {
+        entry.error = error.message();
+        return entry;
+    }
+    if ((entry.loaded || !entry.error.empty()) && entry.lastWriteTime == lastWrite)
         return entry;
 
+    entry.lastWriteTime = lastWrite;
     ParticleEffectAsset loaded;
-    if (gts::particles::loadParticleEffectAsset(path, loaded))
+    if (gts::particles::loadParticleEffectAsset(path, loaded, &entry.error))
     {
-        entry.asset         = std::move(loaded);
-        entry.lastWriteTime = lastWrite;
-        entry.loaded        = true;
+        entry.asset  = std::move(loaded);
+        entry.loaded = true;
         ++entry.version;
     }
+    else
+        std::cerr << "Cannot load particle effect " << path << " - " << entry.error << '\n';
     return entry;
 }

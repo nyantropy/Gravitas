@@ -13,6 +13,30 @@
 
 namespace gts::vn
 {
+    namespace
+    {
+        UiRect interactionSlotBounds(const VNOverlaySlotLayout& slot)
+        {
+            const float width  = std::max(0.0f, slot.width.value);
+            const float height = std::max(0.0f, slot.height.value);
+
+            float x = slot.margin.left;
+            if (slot.horizontalAlignment == UiLayoutAlignment::End)
+                x = 1.0f - slot.margin.right - width;
+            else if (slot.horizontalAlignment == UiLayoutAlignment::Center)
+                x = 0.5f - width * 0.5f + (slot.margin.left - slot.margin.right) * 0.5f;
+
+            float y = slot.margin.top;
+            if (slot.verticalAlignment == UiLayoutAlignment::End)
+                y = 1.0f - slot.margin.bottom - height;
+            else if (slot.verticalAlignment == UiLayoutAlignment::Center)
+                y = 0.5f - height * 0.5f + (slot.margin.top - slot.margin.bottom) * 0.5f;
+
+            return UiRect{x, y, width, height};
+        }
+
+    } // namespace
+
     VNFrontend::VNFrontend(VNDialogueUiConfig inConfig) : config(std::move(inConfig)) {}
 
     int VNFrontend::consumeSelectedChoice(const EcsControllerContext& ctx, bool acceptChoices)
@@ -26,9 +50,9 @@ namespace gts::vn
             dialogueCompositionId = ui->mountComposition(std::make_unique<VNDialogueUi>(config, presentation), desc);
             if (dialogueCompositionId != UI_INVALID_COMPOSITION)
             {
-                const UiSurfaceId         surface = ui->compositionSurface(dialogueCompositionId);
-                const VNInteractionLayout layout  = resolveVNInteractionLayout(config.profile);
-                interactionLayerId                = ui->createLayer(surface, "interaction-frontend-view", 300);
+                const UiSurfaceId surface = ui->compositionSurface(dialogueCompositionId);
+                const auto&       layout  = config.profile.interactionLayout;
+                interactionLayerId        = ui->createLayer(surface, "interaction-frontend-view", 300);
                 if (interactionLayerId != UI_INVALID_LAYER)
                 {
                     UiMountDesc interactionSlotDesc;
@@ -39,7 +63,7 @@ namespace gts::vn
                     const UiHandle interactionRoot = ui->mountRoot(surface, interactionSlotMountId);
                     if (interactionRoot != UI_INVALID_HANDLE)
                     {
-                        const UiRect rect = vnCompatibilityRectFromOverlaySlot(layout.interactionSlot);
+                        const UiRect rect = interactionSlotBounds(layout.interactionSlot);
                         UiLayoutSpec slotLayout;
                         slotLayout.positionMode = UiPositionMode::Anchored;
                         slotLayout.widthMode    = UiSizeMode::FromAnchors;
@@ -79,13 +103,12 @@ namespace gts::vn
         state.interactionSlotRoot  = ui == nullptr || interactionSlotMountId == UI_INVALID_MOUNT
                                          ? UI_INVALID_HANDLE
                                          : ui->mountRoot(state.surface, interactionSlotMountId);
-        state.interactionSlot =
-            vnCompatibilityRectFromOverlaySlot(resolveVNInteractionLayout(config.profile).interactionSlot);
-        state.modalLayer     = modalLayerId;
-        state.modalSlotMount = modalSlotMountId;
-        state.modalSlotRoot  = ui == nullptr || modalSlotMountId == UI_INVALID_MOUNT
-                                   ? UI_INVALID_HANDLE
-                                   : ui->mountRoot(state.surface, modalSlotMountId);
+        state.interactionSlot      = interactionSlotBounds(config.profile.interactionLayout.interactionSlot);
+        state.modalLayer           = modalLayerId;
+        state.modalSlotMount       = modalSlotMountId;
+        state.modalSlotRoot        = ui == nullptr || modalSlotMountId == UI_INVALID_MOUNT
+                                         ? UI_INVALID_HANDLE
+                                         : ui->mountRoot(state.surface, modalSlotMountId);
 
         if (!acceptChoices || ui == nullptr || dialogueCompositionId == UI_INVALID_COMPOSITION)
             return -1;

@@ -211,23 +211,23 @@ namespace gts::tools
         emitterSection.collapseKey = "particle.emitter";
         emitterSection.title       = "Emitter   /   " + (emitter->name.empty() ? emitter->stableId : emitter->name);
         emitterSection.properties.push_back(
-            boolProperty(PropertyEmitterEnabled, "Emitter enabled", emitter->descriptor.enabled));
+            boolProperty(PropertyEmitterEnabled, "Emitter enabled", emitter->compiledProgram.runtimeDescriptor.enabled));
         emitterSection.properties.push_back(uintProperty(
-            PropertyEmitterMaxParticles, "Max particles", emitter->descriptor.maxParticles, 1u, 4096u, 16u));
+            PropertyEmitterMaxParticles, "Max particles", emitter->compiledProgram.runtimeDescriptor.maxParticles, 1u, 4096u, 16u));
         auto rate = floatProperty(
-            PropertyEmitterEmissionRate, "Emission rate", emitter->descriptor.emissionRate, 0.0f, 512.0f, 1.0f);
+            PropertyEmitterEmissionRate, "Emission rate", emitter->compiledProgram.runtimeDescriptor.emissionRate, 0.0f, 512.0f, 1.0f);
         rate.showSlider = true;
         emitterSection.properties.push_back(std::move(rate));
         emitterSection.properties.push_back(floatProperty(PropertyEmitterLifetimeMin,
                                                           "Lifetime min",
-                                                          emitter->descriptor.lifetimeMin,
+                                                          emitter->compiledProgram.runtimeDescriptor.lifetimeMin,
                                                           0.01f,
-                                                          std::max(0.01f, emitter->descriptor.lifetimeMax),
+                                                          std::max(0.01f, emitter->compiledProgram.runtimeDescriptor.lifetimeMax),
                                                           0.10f));
         emitterSection.properties.push_back(floatProperty(PropertyEmitterLifetimeMax,
                                                           "Lifetime max",
-                                                          emitter->descriptor.lifetimeMax,
-                                                          emitter->descriptor.lifetimeMin,
+                                                          emitter->compiledProgram.runtimeDescriptor.lifetimeMax,
+                                                          emitter->compiledProgram.runtimeDescriptor.lifetimeMin,
                                                           60.0f,
                                                           0.10f));
         const auto& program = emitter->compiledProgram;
@@ -299,7 +299,7 @@ namespace gts::tools
         const bool shapeModule = module->typeId == "shape.basic";
         const auto shape = shapeModule
                                ? static_cast<ParticleEmitterShape>(gts::particles::uintParameter(*module, "shape"))
-                               : emitter->descriptor.shape;
+                               : emitter->compiledProgram.runtimeDescriptor.shape;
         for (const auto& parameter : module->parameters)
         {
             // These values already have controls in the emitter section.

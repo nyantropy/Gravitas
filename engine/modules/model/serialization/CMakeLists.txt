@@ -1,11 +1,5 @@
-add_library(gravitas_model_serialization STATIC ModelAssetSerializer.cpp)
-target_link_libraries(gravitas_model_serialization PUBLIC gravitas_cooked_assets PRIVATE gravitas_asset_encoding)
+add_library(gravitas_model_serialization STATIC ModelBundleSerializer.cpp)
+target_link_libraries(gravitas_model_serialization PUBLIC gravitas_model_import gravitas_cooked_assets PRIVATE gravitas_asset_encoding)
 target_compile_features(gravitas_model_serialization PUBLIC cxx_std_20)
 
 target_include_directories(gravitas_model_serialization PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
-
-add_library(gravitas_animated_model_encoding STATIC internal/AnimatedModelSerializer.cpp)
-target_link_libraries(gravitas_animated_model_encoding PUBLIC gravitas_model_import gravitas_cooked_assets
-    PRIVATE gravitas_model_serialization gravitas_asset_encoding)
-target_include_directories(gravitas_animated_model_encoding PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/internal")
-target_compile_features(gravitas_animated_model_encoding PUBLIC cxx_std_20)

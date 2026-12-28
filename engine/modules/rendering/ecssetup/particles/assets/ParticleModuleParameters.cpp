@@ -30,7 +30,6 @@ namespace gts::particles
         module.stableId    = definition.category;
         module.typeId      = definition.typeId;
         module.displayName = definition.displayName;
-        module.version     = definition.version;
         module.enabled     = true;
         module.parameters.reserve(definition.parameters.size());
         for (const ParticleModuleParameterDefinition& parameterDefinition : definition.parameters)
@@ -153,77 +152,4 @@ namespace gts::particles
         return parameter == nullptr ? fallback : parameter->burstTimelineValue;
     }
 
-    void completeModuleParameters(ParticleModuleInstance& module)
-    {
-        const ParticleModuleDefinition* definition = findParticleModuleDefinition(module.typeId);
-        if (definition == nullptr)
-            return;
-
-        const uint32_t sourceVersion = module.version == 0 ? V1ParticleModuleSchemaVersion : module.version;
-        if (module.stableId.empty())
-            module.stableId = definition->category;
-        if (module.displayName.empty())
-            module.displayName = definition->displayName;
-
-        std::vector<ParticleModuleParameter> migratedParameters;
-        migratedParameters.reserve(definition->parameters.size());
-        for (const ParticleModuleParameterDefinition& parameterDefinition : definition->parameters)
-        {
-            ParticleModuleParameter* parameter = findParameter(module, parameterDefinition.id);
-            if (parameter == nullptr)
-            {
-                ParticleModuleParameter migrated = makeDefaultParameter(parameterDefinition);
-                if (sourceVersion < CurrentParticleModuleSchemaVersion && module.typeId == "color.basic" &&
-                    parameterDefinition.id == "colorOverLifetime")
-                {
-                    migrated.colorGradientValue = {{0.0f,
-                                                    {floatParameter(module, "baseTintR", 1.0f),
-                                                     floatParameter(module, "baseTintG", 1.0f),
-                                                     floatParameter(module, "baseTintB", 1.0f),
-                                                     floatParameter(module, "baseTintA", 1.0f)}},
-                                                   {1.0f,
-                                                    {floatParameter(module, "baseTintR", 1.0f),
-                                                     floatParameter(module, "baseTintG", 1.0f),
-                                                     floatParameter(module, "baseTintB", 1.0f),
-                                                     floatParameter(module, "baseTintA", 1.0f)}}};
-                }
-                else if (sourceVersion < CurrentParticleModuleSchemaVersion && module.typeId == "color.basic" &&
-                         parameterDefinition.id == "alphaOverLifetime")
-                {
-                    const float alphaPeak    = std::clamp(floatParameter(module, "alphaPeak", 1.0f), 0.0f, 1.0f);
-                    migrated.floatCurveValue = {{0.0f, 0.0f}, {0.2f, alphaPeak}, {0.8f, alphaPeak}, {1.0f, 0.0f}};
-                }
-                else if (sourceVersion < CurrentParticleModuleSchemaVersion && module.typeId == "size.basic" &&
-                         parameterDefinition.id == "sizeOverLifetime")
-                {
-                    migrated.floatCurveValue = {{0.0f, std::max(0.001f, floatParameter(module, "sizeStart", 0.35f))},
-                                                {1.0f, std::max(0.001f, floatParameter(module, "sizeEnd", 0.75f))}};
-                }
-                else if (sourceVersion < CurrentParticleModuleSchemaVersion && module.typeId == "bursts.basic" &&
-                         parameterDefinition.id == "bursts")
-                {
-                    if (boolParameter(module, "burstEnabled", false))
-                    {
-                        ParticleBurst burst;
-                        burst.time     = std::max(0.0f, floatParameter(module, "burstTime", 0.0f));
-                        burst.countMin = uintParameter(module, "burstCountMin", 0u);
-                        burst.countMax =
-                            std::max(burst.countMin, uintParameter(module, "burstCountMax", burst.countMin));
-                        burst.repeatInterval = std::max(0.0f, floatParameter(module, "repeatInterval", 0.0f));
-                        burst.repeatCount    = uintParameter(module, "repeatCount", 0u);
-                        migrated.burstTimelineValue.push_back(burst);
-                    }
-                }
-                migratedParameters.push_back(std::move(migrated));
-                continue;
-            }
-
-            parameter->type = parameterDefinition.type;
-            migratedParameters.push_back(*parameter);
-        }
-
-        module.parameters = std::move(migratedParameters);
-        if (module.version <= definition->version)
-            module.version = definition->version;
-    }
 } // namespace gts::particles

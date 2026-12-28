@@ -14,51 +14,24 @@ namespace gts::particles
     ParticleCompiledParticleProgram compileParticleEffectEmitter(const ParticleEffectEmitter& emitter)
     {
         ParticleCompiledParticleProgram program;
-        program.schemaVersion                   = CurrentParticleProgramSchemaVersion;
-        program.backend                         = ParticleProgramBackend::CpuDescriptor;
-        program.runtimeDescriptor               = emitter.descriptor;
-        program.runtimeDescriptor.schemaVersion = CurrentParticleEmitterSchemaVersion;
-        const bool graphValid                   = validateParticleEffectGraph(emitter, &program.diagnostics);
+        program.runtimeDescriptor.localSpace = emitter.localSpace;
+        program.runtimeDescriptor.flipbook   = emitter.flipbook;
+        const bool graphValid                = validateParticleEffectGraph(emitter, &program.diagnostics);
 
         uint32_t                            deadNodesEliminated = 0;
         std::vector<ParticleModuleInstance> modules;
         modules.reserve(emitter.modules.size());
-        const auto appendCompletedModule = [&](const ParticleModuleInstance& module)
+        for (const ParticleGraphNode& node : emitter.graph.nodes)
         {
-            ParticleModuleInstance completed = module;
-            completeModuleParameters(completed);
-            if (!completed.enabled)
-                deadNodesEliminated += 1;
-            modules.push_back(std::move(completed));
-        };
-        if (!emitter.graph.nodes.empty())
-        {
-            for (const ParticleGraphNode& node : emitter.graph.nodes)
-            {
-                const ParticleModuleInstance* module = findParticleGraphModule(emitter, node.moduleStableId);
-                if (module == nullptr)
-                {
-                    deadNodesEliminated += 1;
-                    continue;
-                }
-                appendCompletedModule(*module);
-            }
-            for (const ParticleModuleInstance& module : emitter.modules)
-            {
-                if (std::none_of(modules.begin(),
-                                 modules.end(),
-                                 [&](const ParticleModuleInstance& candidate)
-                                 {
-                                     return candidate.stableId == module.stableId;
-                                 }))
-                    deadNodesEliminated += 1;
-            }
+            const auto* module = findParticleGraphModule(emitter, node.moduleStableId);
+            if (!module)
+                continue;
+            if (!module->enabled)
+                ++deadNodesEliminated;
+            modules.push_back(*module);
         }
-        else
-        {
-            for (const ParticleModuleInstance& module : emitter.modules)
-                appendCompletedModule(module);
-        }
+        if (modules.size() < emitter.modules.size())
+            deadNodesEliminated += static_cast<uint32_t>(emitter.modules.size() - modules.size());
         if (modules.empty())
             addGraphDiagnostic(&program.diagnostics,
                                ParticleModuleGraphDiagnosticSeverity::Error,
@@ -139,17 +112,7 @@ namespace gts::particles
 
     void compileParticleEffectAsset(ParticleEffectAsset& asset)
     {
-        for (ParticleEffectEmitter& emitter : asset.emitters)
-        {
-            syncParticleGraphWithModules(emitter);
+        for (auto& emitter : asset.emitters)
             emitter.compiledProgram = compileParticleEffectEmitter(emitter);
-            if (emitter.compiledProgram.valid)
-                emitter.descriptor = emitter.compiledProgram.runtimeDescriptor;
-        }
-    }
-
-    const ParticleEmitterComponent& compiledParticleRuntimeDescriptor(const ParticleEffectEmitter& emitter)
-    {
-        return emitter.compiledProgram.valid ? emitter.compiledProgram.runtimeDescriptor : emitter.descriptor;
     }
 } // namespace gts::particles

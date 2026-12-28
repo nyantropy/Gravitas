@@ -223,8 +223,7 @@ int main(int argc, char** argv)
         options.explicitImporter == "obj" || options.explicitImporter == "gltf" ||
         (options.explicitImporter.empty() && (extension == ".obj" || extension == ".gltf" || extension == ".glb"));
     const gts::rendering::AssetCookResult result =
-        isModelSource ? static_cast<gts::rendering::AssetCookResult>(
-                            gts::rendering::GtsModelCooker::cookSourceAsset(sourcePath, options))
+        isModelSource ? gts::rendering::GtsModelCooker::cookSourceAsset(sourcePath, options)
                       : gts::rendering::AssetCooker::cookSourceAsset(sourcePath, options);
 
     return report(result) ? 0 : 1;

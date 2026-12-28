@@ -7,9 +7,8 @@
 #include <utility>
 #include <variant>
 
-#include "AnimatedModelSerializer.h"
+#include "ModelBundleSerializer.h"
 #include "CookedAssetEncoding.h"
-#include "ModelAssetSerializer.h"
 #include "AssetSerializers.h"
 #include "RuntimeAssetPolicy.h"
 #include "GtsModelValidationMath.h"
@@ -56,8 +55,8 @@ namespace
     }
 } // namespace
 
-std::optional<GtsCookedModel>
-loadGtsCookedModel(const std::filesystem::path& path, bool allowStatic, std::vector<GtsModelDiagnostic>& diagnostics)
+std::optional<GtsCookedModel> loadGtsCookedModel(const std::filesystem::path&     path,
+                                                 std::vector<GtsModelDiagnostic>& diagnostics)
 {
     using namespace gts::rendering;
     auto fail = [&](const std::string& message) -> std::optional<GtsCookedModel>
@@ -65,122 +64,29 @@ loadGtsCookedModel(const std::filesystem::path& path, bool allowStatic, std::vec
         diagnostics.push_back({GtsModelDiagnosticSeverity::Error, "model.cooked.invalid", message, path.string()});
         return {};
     };
-    GtsPreparedModelDefinition result;
-    result.referenceDirectory = path.parent_path();
     std::string error;
-    const bool           meshOnly = gts::assets::isCookedMeshAssetPath(path);
-    std::vector<uint8_t> packageBytes;
-    if (!meshOnly)
+    if (gts::assets::isCookedMeshAssetPath(path))
     {
-        if (!detail::readFileBytes(path, packageBytes, &error))
+        GtsPreparedModelDefinition result;
+        if (!MeshAssetSerializer::readFile(path, result.mesh, &error) || !validPreparedMesh(result.mesh, error))
             return fail(error);
-        try
-        {
-            if (auto bundle = deserializeAnimatedModel(packageBytes))
-                return std::move(*bundle);
-        }
-        catch (const std::exception& exception)
-        {
-            return fail(exception.what());
-        }
-    }
-    if (!allowStatic)
-        return std::nullopt;
-    if (meshOnly)
-    {
-        MeshAssetData mesh;
-        if (!MeshAssetSerializer::readFile(path, mesh, &error) || !validPreparedMesh(mesh, error))
-            return fail(error);
-        result.dependencies = mesh.dependencies;
-        for (const auto& primitive : mesh.submeshes)
-        {
-            if (!primitive.material.empty())
-                result.materials.push_back(primitive.material);
-        }
-        GtsModelNode node;
-        node.name      = mesh.debugName;
-        node.meshIndex = 0;
-        result.nodes.push_back(std::move(node));
-        result.rootNodes.push_back(0);
-        result.meshReferences.push_back(AssetReference::fromLogicalPath(path.filename().generic_string()));
-        result.meshReferenceDirectories.push_back(path.parent_path());
-        result.meshes.push_back(std::move(mesh));
+        result.referenceDirectory      = path.parent_path();
+        result.nodes.front().name      = result.mesh.debugName;
+        result.nodes.front().meshIndex = 0;
         return result;
     }
 
-    ModelAssetData package;
-    if (!ModelAssetSerializer::deserialize(packageBytes, package, &error))
+    std::vector<uint8_t> bytes;
+    if (!detail::readFileBytes(path, bytes, &error))
         return fail(error);
-    if (package.nodes.empty())
-        return fail("Cooked model contains no nodes");
-    result.materials      = package.materials;
-    result.dependencies   = package.dependencies;
-    result.meshReferences = package.meshes;
-    for (const auto& reference : package.meshes)
+    try
     {
-        if (reference.logicalPath.empty())
-            return fail("Mesh reference has no resolvable logical path (ID-only resolution is unavailable)");
-        std::error_code pathError;
-        const auto meshPath = std::filesystem::weakly_canonical(path.parent_path() / reference.logicalPath, pathError);
-        if (pathError)
-            return fail("Mesh reference path: " + pathError.message());
-        if (!gts::assets::isCookedMeshAssetPath(meshPath))
-            return fail("Cooked model mesh reference must identify prepared mesh data: " + reference.logicalPath);
-        MeshAssetData mesh;
-        if (!MeshAssetSerializer::readFile(meshPath, mesh, &error) || !validPreparedMesh(mesh, error))
-        {
-            return fail("Mesh reference '" + reference.logicalPath + "': " + error);
-        }
-        result.meshReferenceDirectories.push_back(meshPath.parent_path());
-        result.meshes.push_back(std::move(mesh));
+        // Parent pointers can be forward references; retain source ordering and reject cycles.
+        // Bundle validation now handles the complete hierarchy in the codec.
+        return deserializeModelBundle(bytes);
     }
-    result.nodes.resize(package.nodes.size());
-    for (uint32_t i = 0; i < package.nodes.size(); ++i)
+    catch (const std::exception& exception)
     {
-        const auto& source  = package.nodes[i];
-        auto&       node    = result.nodes[i];
-        node.name           = source.name;
-        node.localTransform = source.localTransform;
-        if (!hasFiniteElements(node.localTransform))
-            return fail("Node " + std::to_string(i) + " has non-finite transform");
-        if (!hasAffineBottomRow(node.localTransform))
-        {
-            return fail("Node " + std::to_string(i) + " transform must be affine");
-        }
-        if (source.parentIndex < -1 || source.parentIndex >= static_cast<int64_t>(package.nodes.size()))
-        {
-            return fail("Node " + std::to_string(i) + " has invalid parent");
-        }
-        if (source.parentIndex == -1)
-            result.rootNodes.push_back(i);
-        else
-            result.nodes[source.parentIndex].children.push_back(i);
-        if (!source.mesh.empty())
-        {
-            auto found = std::find(package.meshes.begin(), package.meshes.end(), source.mesh);
-            if (found == package.meshes.end())
-                return fail("Node " + std::to_string(i) + " references an unlisted mesh");
-            node.meshIndex = static_cast<uint32_t>(found - package.meshes.begin());
-        }
+        return fail(exception.what());
     }
-    // Parent pointers can be forward references; retain source ordering and reject cycles.
-    std::vector<uint8_t> visited(package.nodes.size(), 0);
-    for (size_t i = 0; i < package.nodes.size(); ++i)
-    {
-        int64_t node = static_cast<int64_t>(i);
-        while (node >= 0 && visited[node] == 0)
-        {
-            visited[node] = 1;
-            node          = package.nodes[node].parentIndex;
-        }
-        if (node >= 0 && visited[node] == 1)
-            return fail("Cooked model hierarchy contains a cycle");
-        node = static_cast<int64_t>(i);
-        while (node >= 0 && visited[node] == 1)
-        {
-            visited[node] = 2;
-            node          = package.nodes[node].parentIndex;
-        }
-    }
-    return result;
 }

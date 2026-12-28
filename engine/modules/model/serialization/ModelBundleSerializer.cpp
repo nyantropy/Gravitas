@@ -1,9 +1,10 @@
-#include "AnimatedModelSerializer.h"
+#include "ModelBundleSerializer.h"
 
 #include <algorithm>
 #include <array>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <type_traits>
@@ -13,17 +14,15 @@
 #include "CookedAssetEncoding.h"
 #include "GtsAnimationHierarchy.h"
 #include "GtsModelImportBundleValidation.h"
-#include "ModelAssetSerializer.h"
 
 namespace gts::rendering
 {
     namespace
     {
-        constexpr uint16_t AnimatedModelVersion = 2;
-        constexpr uint32_t ImageSamplers        = 1u;
-        constexpr uint32_t MorphTargets         = 2u;
-        constexpr uint32_t ClothBindings        = 4u;
-        constexpr uint32_t AnimatedModelLayout  = ImageSamplers | MorphTargets;
+        constexpr uint32_t ImageSamplers = 1u;
+        constexpr uint32_t MorphTargets  = 2u;
+        constexpr uint32_t ClothBindings = 4u;
+        constexpr uint32_t ModelLayout   = ImageSamplers | MorphTargets;
 
         void validateBundle(const GtsModelImportBundle& bundle)
         {
@@ -220,7 +219,7 @@ namespace gts::rendering
             static void require(bool valid)
             {
                 if (!valid)
-                    throw std::runtime_error("Invalid animated model field");
+                    throw std::runtime_error("Invalid model field");
             }
 
             template <class... T> void fields(T&... values)
@@ -358,13 +357,13 @@ namespace gts::rendering
         };
     } // namespace
 
-    std::vector<uint8_t> serializeAnimatedModel(GtsModelImportBundle bundle, AssetId id)
+    std::vector<uint8_t> serializeModelBundle(GtsModelImportBundle bundle, AssetId id)
     {
         validateBundle(bundle);
         std::vector<uint8_t> bytes;
         detail::ByteWriter   writer(bytes);
-        const uint32_t       layout = AnimatedModelLayout | (bundle.model->cloth.empty() ? 0u : ClothBindings);
-        detail::writeHeader(writer, AnimatedModelVersion, CookedAssetType::Model, id, layout);
+        const uint32_t       layout = ModelLayout | (bundle.model->cloth.empty() ? 0u : ClothBindings);
+        detail::writeHeader(writer, ModelAssetFormatVersion, CookedAssetType::Model, id, layout);
         const auto start = writer.position();
         ModelArchive(writer).transfer(bundle, layout);
         const auto end = writer.position();
@@ -373,25 +372,22 @@ namespace gts::rendering
         return bytes;
     }
 
-    std::optional<GtsModelImportBundle> deserializeAnimatedModel(const std::vector<uint8_t>& bytes)
+    GtsModelImportBundle deserializeModelBundle(const std::vector<uint8_t>& bytes)
     {
-        std::string        error;
-        detail::Header     header;
-        detail::ByteReader prefix(bytes, 0, bytes.size());
-        if (prefix.readU32(header.magic) && prefix.readU16(header.version) && header.version == ModelAssetFormatVersion)
-            return std::nullopt;
+        std::string                 error;
+        detail::Header              header;
         std::vector<AssetReference> dependencies;
-        if (!detail::readHeader(bytes, CookedAssetType::Model, AnimatedModelVersion, header, &error) ||
+        if (!detail::readHeader(bytes, CookedAssetType::Model, ModelAssetFormatVersion, header, &error) ||
             !detail::readDependencies(bytes, header, dependencies, &error))
-            throw std::runtime_error(error);
-        if ((header.flags & ~ClothBindings) != AnimatedModelLayout)
-            throw std::runtime_error("Unsupported animated model layout. Recook the source asset.");
+            throw std::runtime_error(error + ". Recook the source asset.");
+        if ((header.flags & ~ClothBindings) != ModelLayout)
+            throw std::runtime_error("Unsupported model layout. Recook the source asset.");
         detail::ByteReader   reader(bytes, header.payloadOffset, header.payloadSize);
         GtsModelImportBundle bundle;
         bundle.model.emplace();
         ModelArchive(reader).transfer(bundle, header.flags);
         if (!reader.consumed() || !dependencies.empty())
-            throw std::runtime_error("Unexpected animated model payload or dependencies");
+            throw std::runtime_error("Unexpected model payload or dependencies");
         validateBundle(bundle);
         return bundle;
     }

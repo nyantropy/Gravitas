@@ -81,7 +81,7 @@ namespace gts::tools
 
         static void recompileEmitter(ParticleEffectEmitter& emitter);
 
-        static void syncSelectedEmitterModuleParameters(ParticleEffectEmitter& emitter);
+        gts::particles::ParticleModuleInstance* selectedEmitterModule(const std::string& type, std::string& status);
 
         bool                loaded            = false;
         bool                dirty             = false;

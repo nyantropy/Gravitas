@@ -1,8 +1,7 @@
 #pragma once
 
 #include <filesystem>
-#include <cstdint>
-#include <vector>
+#include <array>
 
 #include "AssetTypes.h"
 #include "GtsModelAsset.h"
@@ -11,12 +10,8 @@
 // material/dependency references remain unresolved until realization.
 struct GtsPreparedModelDefinition
 {
-    std::filesystem::path                       referenceDirectory;
-    std::vector<std::filesystem::path>          meshReferenceDirectories;
-    std::vector<GtsModelNode>                   nodes;
-    std::vector<uint32_t>                       rootNodes;
-    std::vector<gts::rendering::MeshAssetData>  meshes;
-    std::vector<gts::rendering::AssetReference> meshReferences;
-    std::vector<gts::rendering::AssetReference> materials;
-    std::vector<gts::rendering::AssetReference> dependencies;
+    std::filesystem::path         referenceDirectory;
+    std::array<GtsModelNode, 1>   nodes;
+    std::array<uint32_t, 1>       rootNodes{0};
+    gts::rendering::MeshAssetData mesh;
 };

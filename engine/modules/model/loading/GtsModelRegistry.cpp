@@ -65,7 +65,11 @@ GtsModelRequestResult GtsModelRegistry::requestModel(const GtsModelRequest& requ
     else
     {
         candidates.push_back(expectedCookedModelAssetPath(identity));
-        candidates.push_back(expectedCookedMeshAssetPath(identity));
+        // V1 cooked data is static. It has no manifest proving fidelity to a
+        // glTF source, so it cannot replace that source's full definition.
+        // Only standalone meshes have this restriction now.
+        if (extension == ".obj")
+            candidates.push_back(expectedCookedMeshAssetPath(identity));
     }
 
     const auto publish = [&](const fs::path&                 representation,
@@ -107,26 +111,8 @@ GtsModelRequestResult GtsModelRegistry::requestModel(const GtsModelRequest& requ
                 return failure("model.request.capabilities", "Cached cooked model lacks required capabilities");
             continue;
         }
-        // V1 cooked data is static. It has no manifest proving fidelity to a
-        // glTF source, so it cannot replace that source's full definition.
-        const bool staticCompatible =
-            !required.animationHierarchies && !required.skinBindings && !required.animations &&
-            (!required.hierarchy || extensionOf(candidate) == ".gmodel") && (explicitCooked || extension == ".obj");
         std::vector<GtsModelDiagnostic> loadDiagnostics;
-        auto                            cooked = loadGtsCookedModel(representation, staticCompatible, loadDiagnostics);
-        if (!cooked && loadDiagnostics.empty())
-        {
-            if (explicitCooked)
-                return failure("model.request.capabilities",
-                               "Static cooked content cannot satisfy required model capabilities");
-            diagnostics.push_back(
-                {GtsModelDiagnosticSeverity::Warning,
-                 "model.cooked.incompatible",
-                 "Static cooked artifact cannot preserve the requested definition/capabilities; skipping " +
-                     candidate.string(),
-                 identity.string()});
-            continue;
-        }
+        auto cooked = loadGtsCookedModel(representation, loadDiagnostics);
         if (!cooked)
         {
             diagnostics.insert(diagnostics.end(), loadDiagnostics.begin(), loadDiagnostics.end());

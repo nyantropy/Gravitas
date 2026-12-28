@@ -101,7 +101,7 @@ GPU state, resource caches or engine command consumers.
 | Model request/result values | `gravitas_model_contracts` | `GtsModelRequest.h`, `GtsModelRequestResult.h`, `GtsModelHandle.h`, `GtsModelClipReference.h` |
 | Canonical CPU model data and validation | `gravitas_model_domain`, `gravitas_hierarchy_assets`, `gravitas_skin_assets`, `gravitas_animation_assets` | `GtsModelAsset.h`, `GtsModelValidation.h`, hierarchy/skin/animation asset and validation headers |
 | CPU model import and geometry preparation | `gravitas_model_import`, `gravitas_obj_importer`, `gravitas_gltf_importer`, `gravitas_static_geometry`, `gravitas_skinned_geometry` | `IGtsModelImporter.h`, `GtsModelImportResult.h`, `GtsObjModelImporter.h`, `GtsGltfModelImporter.h`, static/skinned preparation headers |
-| Static model serialization and model cooking | `gravitas_model_serialization`, `gravitas_model_cooking` | `ModelAssetTypes.h`, `ModelAssetSerializer.h`, `GtsModelCooker.h` |
+| Model bundle serialization and cooking | `gravitas_model_serialization`, `gravitas_model_cooking` | `ModelBundleSerializer.h`, `GtsModelCooker.h` |
 | CPU material authoring | `gravitas_material_frontend` | `MaterialRuntime.h`, `MaterialReferenceHelpers.h`, `MaterialReferenceComponent.h` |
 | Rendering scene authoring | `gravitas_rendering` | `RendererSceneFeature.h`, camera/mesh/light/particle descriptors, `UiSystem.h`, `UiComposition.h`, `UiWidget.h` |
 | Rendering frame observations | `gravitas_rendering_controller_contracts` | `RenderingControllerContext.h` |
@@ -492,7 +492,7 @@ Custom input sources without an event stream return an empty span.
 implementations; applications continue to own defaults and persistence policy.
 `InputBindingSerializer.h` parses/serializes binding documents and provides generic
 file helpers. A failed load preserves its output document; save reports stream
-write/close failures. Version acceptance and migration belong to the application.
+write/close failures. The application selects and checks its document version.
 
 [InputBindingDisplay.h](engine/core/input/binding/InputBindingDisplay.h) exposes
 `formatInputTrigger(const InputTrigger&)`, returning an owned display string such
@@ -825,10 +825,11 @@ compiled results. `ParticleEffectAssetIO.h`, `ParticleModuleAuthoring.h`,
 module, graph and compilation operations through `gravitas_rendering`. Module
 definitions, validation, parameters and descriptor conversion have separate source
 files. Definition-construction helpers and shared diagnostic plumbing are private.
-`gts::particles::loadParticleEffectAsset(path, asset)` and
+`gts::particles::loadParticleEffectAsset(path, asset, error)` and
 `gts::particles::saveParticleEffectAsset(path, asset)` use `GtsJsonParser` for
 file IO and return false on file or JSON errors. A failed load preserves the
-previous asset. Saving creates missing parent directories.
+previous asset. Pass an optional `std::string*` as `error` for load diagnostics.
+Saving creates missing parent directories.
 
 Use `particleModuleDefinitions` and `makeDefaultModuleInstance` for authoring.
 Pass the result of `findParticleModuleDefinition(typeId)` to
@@ -838,8 +839,12 @@ returns null. Use `findParameter(module, parameterId)` for the authored value.
 `ParticleModuleParameterDefinition::applicableShape` identifies dimensions
 specific to one `ParticleEmitterShape`. An empty value means the parameter
 has no shape restriction. Keep inactive dimensions when saving the module.
-The compiler header exposes emitter/asset compilation and runtime-descriptor
-selection; include graph authoring directly when using graph operations.
+For a new emitter, use `buildModulesFromEmitterDescriptor` to initialize
+modules from a procedural emitter, then call `syncParticleGraphWithModules`
+to create its nodes and links. After editing parameters, call
+`compileParticleEffectAsset` or assign the result of `compileParticleEffectEmitter`
+to the emitter's `compiledProgram`. Check its `valid` flag and diagnostics
+before using `compiledProgram.runtimeDescriptor`.
 
 Definition pointers borrow immutable engine tables. Module/graph/emitter pointers
 and references borrow their owning values and must be reacquired after mutation.
@@ -849,12 +854,18 @@ hot reload preserve the caller's random seed and per-instance
 `ParticleEmitterComponent::emissionStrength`. This linear RGB multiplier
 defaults to 1 and can exceed 1 for bright HDR effects. It leaves particle
 counts, opacity and timing unchanged and is independent of the saved effect.
-Loading accepts legacy flat descriptors and current effect
-assets, migrates supported versions and retains graph diagnostics. When
-present, `emitters` must be a nonempty array of objects. For single-emitter
-selection an invalid compiled program falls back to the authored descriptor.
-Successful loading does not promise a valid compiled graph. File reads, directory creation, writes and
-close failures use the existing boolean IO results.
+
+Particle files require top-level `schemaVersion: 8`, `metadata`, `preview`
+and a nonempty `emitters` array. Use the same document for one layer.
+Each emitter owns its unique `id`, `name`, `localSpace`, `flipbook`, `modules`
+and `graph`. A module stores its stable ID, type, display name, enabled state
+and a parameter object keyed by field ID. Its definition supplies field types.
+Graph nodes refer to modules by `moduleStableId`. Graph layout, links, frames
+and comments persist independently of compiled runtime state. One schema
+covers the entire document. The loader rejects unsupported versions, missing
+parameters, duplicate IDs and invalid graphs before replacing an effect.
+`saveParticleEffect` builds a complete single-layer document from a procedural
+emitter. Use the asset operations to preserve multiple layers and editor layout.
 
 The renderer owns runtime particles, reload registries, budget singletons, frame
 packets and the scene subinstaller behind private include paths. The emitter,
@@ -1502,8 +1513,8 @@ results report reductions and ignored streams through diagnostics.
 `GtsPreparedStaticMesh::morphTargets` and `GtsPreparedSkinnedMesh::morphTargets`
 use the combined vertex order across primitives. Preparation fills omitted
 deltas with zero. Use a model instance for morph geometry, including rigid
-meshes with default weights. Flat mesh loading and static v1 cooking reject
-assets that require a pose.
+meshes with default weights. Assets that require a pose cook to a model
+bundle and cannot be loaded as flat meshes.
 Parser records, TinyOBJ adapters and primitive preparation helpers are private
 to the engine.
 
@@ -1805,6 +1816,12 @@ UI authoring follows **surface → layer → mount → composition → widget �
 ownership; keep its `UiCompositionId` to update/rebuild/destroy it. Destroying a
 composition releases mount focus/navigation/drag-drop/callback state. UI handles
 belong to the active document/surface/mount, not the application's saved data.
+
+Serialized UI assets, widget definitions, package manifests and localization
+catalogs require an explicit integer `schema` equal to 1. Parsing reports an
+unsupported schema through validation. Serialization throws `std::invalid_argument`
+for an unsupported schema. Widget and package `version` fields identify content
+revisions independently of the schema.
 
 Use reusable `UiWidget`/`UiWidgetAsset` controls, `UiTheme` tokens and container
 layout: Stack, Grid, Dock, Scroll, Constraint, Aspect and Overlay. Handle retained
@@ -2200,8 +2217,8 @@ the graph ID observed at the last inactive-to-active transition.
 adaptation. `VNSystem` owns runtime integration; `VNPresentationProfile` and
 frontend/playback/external-presentation/session components belong to UI/integration.
 The VN adapter presents dialogue choices and returns decisions to dialogue; it
-does not merge the two runtimes or own application business state. Prefer semantic
-`VNInteractionLayout` slots; older coordinate profiles remain compatibility inputs.
+does not merge the two runtimes or own application business state. Use the semantic
+slots in `VNPresentationProfile::interactionLayout` for every profile.
 Supply `VNExecutionInputs`/runtime profiles from composition so modal entry and
 return restore the intended simulation/controller participation.
 
@@ -2265,8 +2282,7 @@ applications must not include those implementation headers. No abstract renderer
 or backend registry is required for this composition. `gravitas_dialogue` remains
 independent of both VN and rendering. Include
 [VNSystem.h](engine/modules/narrative/visualnovel/systems/VNSystem.h) for system
-configuration and integration. `VNSystem.hpp` remains a forwarding compatibility
-include.
+configuration and integration.
 
 `VNSystemConfig::runtime.continueAction` names the action to advance dialogue
 (default `engine.ui_primary`). The application registers its bindings and supplies
@@ -2283,7 +2299,7 @@ never a fabricated default key.
 | `VNSystemConfig::ui.showContinuePrompt` | Enables the passive prompt; defaults to `true` |
 | `ui.continueCaption` | Text following the binding; defaults to `Continue`; empty shows only the binding |
 | `ui.unboundCaption` | Missing-binding text; defaults to `UNBOUND` |
-| `ui.profile.interactionLayout.continuePromptSlot` | Semantic placement/sizing relative to the dialogue area; select `VNLayoutAuthoringMode::Semantic` |
+| `ui.profile.interactionLayout.continuePromptSlot` | Semantic placement/sizing relative to the dialogue area |
 | `ui.profile.dialogueSkin.continuePrompt` | Independent panel skin, including its content padding |
 | `ui.profile.dialogueSkin.continueIndicator` | Prompt text color |
 | `ui.profile.dialogueSkin.continueTextScale` | Prompt text scale, default `0.018f` |
@@ -2307,7 +2323,6 @@ For example, during scene setup after preparing execution inputs and a font:
 gts::vn::VNSystemConfig config;
 config.runtime.continueAction = "example.interact";
 config.ui.font = dialogueFont; // Borrowed; must outlive the mounted UI.
-config.ui.profile.layoutAuthoring = gts::vn::VNLayoutAuthoringMode::Semantic;
 config.ui.profile.interactionLayout.continuePromptSlot = gts::vn::vnOverlaySlot(
     {UiLayoutUnit::Content, 0.0f},
     {UiLayoutUnit::Content, 0.0f},
@@ -2487,7 +2502,7 @@ asset folder containing `arch.glb` can use this `asset.json`.
 ```
 
 `sourceModel` accepts GLB, glTF or OBJ. `baseColorTexture` names an adjacent
-image for the default static material. The optional `materialMode` defaults
+image for the default flat mesh material. The optional `materialMode` defaults
 to `cooked_mesh_materials`.
 
 - `cooked_mesh_materials` uses the authored materials. Use this for animated
@@ -2619,7 +2634,7 @@ surface must be connected and consistently wound, without degenerate faces.
 Both use ordered `gts::assets::ClothBinding` values from `ClothBinding.h`.
 The importer stores `GtsClothAttributes` in `GtsModelPrimitive::cloth`. The cook
 consumes these streams, removes simulation geometry from visual submission and
-writes `GtsModelAsset::cloth` into an optional section of animated v2. Each
+writes `GtsModelAsset::cloth` into an optional section of the v2 model bundle. Each
 `GtsModelCloth` stores particles and indexed triangles plus a nearest triangle,
 barycentric weights, bind-space offset and influence per visible vertex in
 combined primitive order. Unbound streams fail cooking. Runtime source fallback
@@ -2823,7 +2838,7 @@ static GLB as the artwork. Use the object's node name in the manifest.
 `collisionNode` names one unique node with its own mesh. At least one other
 node must provide visible geometry. The cook bakes the node and ancestor
 transforms into the collision positions, excludes the mesh from the visual
-model and writes a separate cooked-v1 mesh in the same package. A declaration
+model and writes a separate `.collision.gmesh` beside the `.gmodel`. A declaration
 alone makes the surface available. Add a `mesh` entry to enable it by default
 or in a visual node override. It accepts the same role and pose fields as the
 primitives. A mesh always uses its visual's declared surface. Groups and
@@ -2959,14 +2974,15 @@ effect to an existing entity.
 Models follow **source → canonical import → optional cooking → model
 resource → world realization → per-entity instance → extraction**. Right-handed,
 Y-up, -Z-forward coordinates and authoritative entity placement are the common
-convention. Static cooked-v1 products are `.gmesh`, `.gmodel`, `.gmat` and `.gtex`.
-Bundles with animation, morph targets or skin bindings use a self-contained
-v2 `.gmodel`. It stores typed mesh streams, morph deltas, resolved node weights,
+convention. A single static mesh on one identity root cooks to a v1
+`.gmesh` with `.gmat` and `.gtex` dependencies. Transformed, hierarchical,
+multi-mesh, skinned, morphing and animated models all use the same
+self-contained v2 `.gmodel`. It stores typed mesh streams, morph deltas, resolved node weights,
 material and image data, nodes, hierarchy mappings, joint bindings and clip
 tracks. Cooking embeds external images. Runtime loading rebuilds
 compatibility contracts and validates the canonical bundle
-before publication. The static vertex-color and texture override options do
-not apply to animated packages.
+before publication. The cooker accepts vertex-color and base texture overrides
+only for flat mesh output.
 
 The OBJ/glTF importer implementations expose only their strategy headers; parser
 types and format-specific helpers remain private. OBJ validates source indices and
@@ -2985,20 +3001,19 @@ An explicit non-mipmapped minification filter uses only the base level.
 Invalid sampler references and enum values fail import. Metallic and
 roughness channels packed together must use the same sampler.
 
-Static v1 cooking reuses a `.gtex` for matching image, role and sampler.
+Flat mesh cooking reuses a `.gtex` for matching image, role and sampler.
 Different samplers produce separate texture files using the existing
-`defaultSampler` field. Animated v2 bundles store the sampler on each
-binding and share the embedded image. The loader requires the current v2
-layout with both sampler and morph fields. Recook older animated assets
-from their source models before loading them.
+`defaultSampler` field. Model bundles store the sampler on each
+binding and share the embedded image. The loader requires the v2 layout with both
+sampler and morph fields. Recook unsupported packages from their sources.
 
-`GtsModelCooker` selects an encoding from the validated bundle,
-then prepares and encodes the complete package before publication. A static mesh
-with one identity root may omit `.gmodel`. Transformed or hierarchical models keep
-their node transforms and references in that file. `ModelAssetSerializer` preserves
-the existing cooked-v1 encoding and replaces its destination value only on a
-successful read. Cooking failure clears the result's output entries while
-retaining owned diagnostics.
+`gravitas_model_serialization` exposes [ModelBundleSerializer.h](engine/modules/model/serialization/ModelBundleSerializer.h).
+In `gts::rendering`, `serializeModelBundle(bundle, id)` returns owned bytes.
+`deserializeModelBundle(bytes)` returns a validated `GtsModelImportBundle`.
+Encoding or decoding failure throws. The codec requires a primary model.
+`gravitas_model_cooking` exposes `GtsModelCooker::cookSourceAsset` and
+`cookModelBundle`. Both return `AssetCookResult`. Inspect `outputs` for the
+published files. Cooking failure clears output entries and retains diagnostics.
 
 `gravitas_asset_contracts` supplies the shared CPU vertex/geometry values,
 `MaterialInstanceHandle`, `TextureSampler.h` and `MeshGeometryProcessor.h`.
@@ -3086,7 +3101,7 @@ Model requests evaluate policy before consulting cached source representations.
 Successful immutable loads and derived geometry remain cached until their engine
 services shut down; failures are not cached. Source OBJ requests try compatible
 `.gmodel` then `.gmesh` artifacts before development fallback. Source glTF/GLB
-requests prefer a compatible v2 `.gmodel` and skip partial static v1 artifacts.
+requests use a complete v2 `.gmodel` before development fallback.
 Explicit cooked requests and selected corrupt artifacts report loading failures.
 World material associations publish their cache entries only after conversion, allocation
 and required texture/fallback synchronization succeed.

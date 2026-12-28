@@ -11,6 +11,7 @@ class ECSWorld;
 struct ParticleEffectRegistryEntry
 {
     ParticleEffectAsset             asset;
+    std::string                     error;
     std::filesystem::file_time_type lastWriteTime{};
     uint64_t                        version = 1;
     bool                            loaded  = false;

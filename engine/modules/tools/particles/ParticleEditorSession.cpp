@@ -72,9 +72,9 @@ namespace gts::tools
             return false;
 
         ParticleEffectAsset loadedAsset;
-        if (!gts::particles::loadParticleEffectAsset(path, loadedAsset))
+        if (!gts::particles::loadParticleEffectAsset(path, loadedAsset, &status))
         {
-            status = "OPEN PARTICLE EFFECT FAILED";
+            status = "OPEN PARTICLE EFFECT FAILED - " + status;
             return false;
         }
 
@@ -130,7 +130,11 @@ namespace gts::tools
         if (copyCurrent)
             asset = currentAsset;
         else
-            asset.emitters.emplace_back();
+        {
+            auto& emitter   = asset.emitters.emplace_back();
+            emitter.modules = gts::particles::buildModulesFromEmitterDescriptor({});
+            recompileEmitter(emitter);
+        }
         asset.metadata.name = name;
         if (!writeAsset(path.generic_string(), std::move(asset), status))
             return false;
@@ -156,19 +160,8 @@ namespace gts::tools
 
     bool ParticleEditorSession::writeAsset(std::string path, ParticleEffectAsset saveAsset, std::string& status)
     {
-        saveAsset.schemaVersion       = CurrentParticleEffectSchemaVersion;
         if (saveAsset.metadata.name.empty())
             saveAsset.metadata.name = std::filesystem::path(path).stem().string();
-
-        for (ParticleEffectEmitter& emitter : saveAsset.emitters)
-        {
-            recompileEmitter(emitter);
-            emitter.descriptor.effectPath.clear();
-            emitter.descriptor.effectEmitterId.clear();
-            emitter.descriptor.schemaVersion = CurrentParticleEmitterSchemaVersion;
-            emitter.compiledProgram.runtimeDescriptor.effectPath.clear();
-            emitter.compiledProgram.runtimeDescriptor.effectEmitterId.clear();
-        }
 
         if (!gts::particles::saveParticleEffectAsset(path, saveAsset))
         {
@@ -230,6 +223,8 @@ namespace gts::tools
         ParticleEffectEmitter emitter;
         if (duplicate)
             emitter = *selectedEmitter();
+        else
+            emitter.modules = gts::particles::buildModulesFromEmitterDescriptor({});
         emitter.name  = name;
         size_t number = emitters.size() + 1;
         do
@@ -279,14 +274,16 @@ namespace gts::tools
             return false;
         }
 
-        if (emitter->descriptor.enabled == enabled)
+        if (emitter->compiledProgram.runtimeDescriptor.enabled == enabled)
             return false;
 
-        emitter->descriptor.enabled = enabled;
-        syncSelectedEmitterModuleParameters(*emitter);
+        auto* module = selectedEmitterModule("spawn.basic", status);
+        if (!module)
+            return false;
+        gts::particles::setBoolParameter(*module, "emitterEnabled", enabled);
         recompileEmitter(*emitter);
         dirty  = true;
-        status = emitter->descriptor.enabled ? "EMITTER ENABLED" : "EMITTER DISABLED";
+        status = emitter->compiledProgram.runtimeDescriptor.enabled ? "EMITTER ENABLED" : "EMITTER DISABLED";
         return true;
     }
 
@@ -300,11 +297,13 @@ namespace gts::tools
         }
 
         const uint32_t clamped = std::max(1u, maxParticles);
-        if (emitter->descriptor.maxParticles == clamped)
+        if (emitter->compiledProgram.runtimeDescriptor.maxParticles == clamped)
             return false;
 
-        emitter->descriptor.maxParticles = clamped;
-        syncSelectedEmitterModuleParameters(*emitter);
+        auto* module = selectedEmitterModule("spawn.basic", status);
+        if (!module)
+            return false;
+        gts::particles::setUIntParameter(*module, "maxParticles", clamped);
         recompileEmitter(*emitter);
         dirty  = true;
         status = "MAX PARTICLES UPDATED";
@@ -321,11 +320,13 @@ namespace gts::tools
         }
 
         const float clamped = std::max(0.0f, emissionRate);
-        if (emitter->descriptor.emissionRate == clamped)
+        if (emitter->compiledProgram.runtimeDescriptor.emissionRate == clamped)
             return false;
 
-        emitter->descriptor.emissionRate = clamped;
-        syncSelectedEmitterModuleParameters(*emitter);
+        auto* module = selectedEmitterModule("spawn.basic", status);
+        if (!module)
+            return false;
+        gts::particles::setFloatParameter(*module, "emissionRate", clamped);
         recompileEmitter(*emitter);
         dirty  = true;
         status = "EMISSION RATE UPDATED";
@@ -341,12 +342,15 @@ namespace gts::tools
             return false;
         }
 
-        const float clamped = std::clamp(lifetimeMin, 0.01f, std::max(0.01f, emitter->descriptor.lifetimeMax));
-        if (emitter->descriptor.lifetimeMin == clamped)
+        const float clamped =
+            std::clamp(lifetimeMin, 0.01f, std::max(0.01f, emitter->compiledProgram.runtimeDescriptor.lifetimeMax));
+        if (emitter->compiledProgram.runtimeDescriptor.lifetimeMin == clamped)
             return false;
 
-        emitter->descriptor.lifetimeMin = clamped;
-        syncSelectedEmitterModuleParameters(*emitter);
+        auto* module = selectedEmitterModule("lifetime.basic", status);
+        if (!module)
+            return false;
+        gts::particles::setFloatParameter(*module, "lifetimeMin", clamped);
         recompileEmitter(*emitter);
         dirty  = true;
         status = "LIFETIME MIN UPDATED";
@@ -362,12 +366,14 @@ namespace gts::tools
             return false;
         }
 
-        const float clamped = std::max(emitter->descriptor.lifetimeMin, lifetimeMax);
-        if (emitter->descriptor.lifetimeMax == clamped)
+        const float clamped = std::max(emitter->compiledProgram.runtimeDescriptor.lifetimeMin, lifetimeMax);
+        if (emitter->compiledProgram.runtimeDescriptor.lifetimeMax == clamped)
             return false;
 
-        emitter->descriptor.lifetimeMax = clamped;
-        syncSelectedEmitterModuleParameters(*emitter);
+        auto* module = selectedEmitterModule("lifetime.basic", status);
+        if (!module)
+            return false;
+        gts::particles::setFloatParameter(*module, "lifetimeMax", clamped);
         recompileEmitter(*emitter);
         dirty  = true;
         status = "LIFETIME MAX UPDATED";
@@ -510,29 +516,20 @@ namespace gts::tools
 
     void ParticleEditorSession::recompileEmitter(ParticleEffectEmitter& emitter)
     {
-        gts::particles::migrateParticleEmitterModules(emitter.modules, emitter.descriptor);
         gts::particles::syncParticleGraphWithModules(emitter);
         emitter.compiledProgram = gts::particles::compileParticleEffectEmitter(emitter);
-        if (emitter.compiledProgram.valid)
-            emitter.descriptor = emitter.compiledProgram.runtimeDescriptor;
-        emitter.descriptor.schemaVersion = CurrentParticleEmitterSchemaVersion;
     }
 
-    void ParticleEditorSession::syncSelectedEmitterModuleParameters(ParticleEffectEmitter& emitter)
+    gts::particles::ParticleModuleInstance* ParticleEditorSession::selectedEmitterModule(const std::string& type,
+                                                                                         std::string&       status)
     {
-        for (gts::particles::ParticleModuleInstance& module : emitter.modules)
+        auto&      modules = selectedEmitter()->modules;
+        const auto module  = std::ranges::find(modules, type, &gts::particles::ParticleModuleInstance::typeId);
+        if (module == modules.end() || !module->enabled)
         {
-            if (module.typeId == "spawn.basic")
-            {
-                gts::particles::setBoolParameter(module, "emitterEnabled", emitter.descriptor.enabled);
-                gts::particles::setFloatParameter(module, "emissionRate", emitter.descriptor.emissionRate);
-                gts::particles::setUIntParameter(module, "maxParticles", emitter.descriptor.maxParticles);
-            }
-            else if (module.typeId == "lifetime.basic")
-            {
-                gts::particles::setFloatParameter(module, "lifetimeMin", emitter.descriptor.lifetimeMin);
-                gts::particles::setFloatParameter(module, "lifetimeMax", emitter.descriptor.lifetimeMax);
-            }
+            status = "REQUIRES ENABLED MODULE " + type;
+            return nullptr;
         }
+        return &*module;
     }
 } // namespace gts::tools

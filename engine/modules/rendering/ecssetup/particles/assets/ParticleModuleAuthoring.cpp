@@ -397,30 +397,4 @@ namespace gts::particles
         }
     }
 
-    void migrateParticleEmitterModules(std::vector<ParticleModuleInstance>& modules,
-                                       ParticleEmitterComponent&            descriptor)
-    {
-        if (modules.empty())
-        {
-            modules = buildModulesFromEmitterDescriptor(descriptor);
-            return;
-        }
-
-        for (ParticleModuleInstance& module : modules)
-            completeModuleParameters(module);
-
-        for (const ParticleModuleDefinition& definition : particleModuleDefinitions())
-        {
-            const auto it = std::find_if(modules.begin(),
-                                         modules.end(),
-                                         [&](const ParticleModuleInstance& module)
-                                         {
-                                             return module.typeId == definition.typeId;
-                                         });
-            if (it == modules.end())
-                modules.push_back(moduleFromDescriptor(definition, descriptor));
-        }
-
-        applyParticleModulesToEmitterDescriptor(modules, descriptor);
-    }
 } // namespace gts::particles

@@ -113,8 +113,8 @@ GtsModelRealizationResult realizeGtsModel(GtsModelHandle model)
             {
                 // Aliasing shared ownership keeps the original cooked arrays alive, without copying.
                 result->geometry.emplace_back(
-                    std::shared_ptr<const gts::rendering::MeshAssetData>(model, &cooked->meshes[meshIndex]),
-                    cooked->meshReferenceDirectories[meshIndex]);
+                    std::shared_ptr<const gts::rendering::MeshAssetData>(model, &cooked->mesh),
+                    cooked->referenceDirectory);
             }
             found = definitions.emplace(key, static_cast<uint32_t>(result->geometry.size() - 1)).first;
         }

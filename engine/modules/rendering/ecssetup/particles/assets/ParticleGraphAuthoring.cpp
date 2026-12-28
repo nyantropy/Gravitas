@@ -229,7 +229,6 @@ namespace gts::particles
     {
         ParticleEffectGraph& graph         = emitter.graph;
         const bool           graphWasEmpty = graph.nodes.empty();
-        graph.schemaVersion                = CurrentParticleGraphSchemaVersion;
 
         graph.nodes.erase(std::remove_if(graph.nodes.begin(),
                                          graph.nodes.end(),
@@ -243,7 +242,6 @@ namespace gts::particles
         for (size_t i = 0; i < emitter.modules.size(); ++i)
         {
             ParticleModuleInstance& module = emitter.modules[i];
-            completeModuleParameters(module);
             if (module.stableId.empty())
                 module.stableId = "module_" + std::to_string(i + 1);
 

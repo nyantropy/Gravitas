@@ -66,29 +66,6 @@ namespace gts::vn
         float            continueTextScale = 0.018f;
     };
 
-    struct VNLayoutProfile
-    {
-        // Compatibility layout seeds for existing VN content. New authoring
-        // should set VNPresentationProfile::layoutAuthoring to Semantic and
-        // fill interactionLayout instead of adding more raw rectangles here.
-        UiRect      dialogue          = {0.060f, 0.720f, 0.880f, 0.220f};
-        UiRect      nameplate         = {0.040f, -0.090f, 0.320f, 0.180f};
-        UiRect      speakerText       = {0.060f, 0.0f, 0.880f, 1.0f};
-        UiRect      bodyText          = {0.045f, 0.260f, 0.880f, 0.560f};
-        UiRect      continueIndicator = {0.690f, 0.890f, 0.310f, 0.150f};
-        UiRect      interaction       = {0.060f, 0.110f, 0.880f, 0.560f};
-        UiRect      choices           = {0.560f, 0.390f, 0.380f, 0.300f};
-        float       choiceRowGap      = 0.014f;
-        std::size_t maxChoices        = 6;
-        std::size_t maxSprites        = 8;
-    };
-
-    enum class VNLayoutAuthoringMode : uint8_t
-    {
-        CompatibilityRects = 0,
-        Semantic
-    };
-
     struct VNOverlaySlotLayout
     {
         UiLayoutLength    width               = {UiLayoutUnit::Percent, 1.0f};
@@ -116,21 +93,45 @@ namespace gts::vn
 
     struct VNInteractionLayout
     {
-        VNOverlaySlotLayout dialoguePanel;
-        VNOverlaySlotLayout nameplateSlot;
-        VNContentSlotLayout speakerTextSlot;
-        VNContentSlotLayout bodyTextSlot;
-        VNOverlaySlotLayout continuePromptSlot;
-        VNChoiceStackLayout choiceStack;
-        VNOverlaySlotLayout interactionSlot;
+        // Compatibility layout seeds for existing VN content. New authoring
+        // should set VNPresentationProfile::layoutAuthoring to Semantic and
+        // fill interactionLayout instead of adding more raw rectangles here.
+        // Semantic slots now define the defaults directly and are the only layout.
+        VNOverlaySlotLayout dialoguePanel{{UiLayoutUnit::Normalized, 0.88f},
+                                          {UiLayoutUnit::Normalized, 0.22f},
+                                          UiLayoutAlignment::Center,
+                                          UiLayoutAlignment::End,
+                                          {.bottom = 0.06f}};
+        VNOverlaySlotLayout nameplateSlot{{UiLayoutUnit::Percent, 0.32f},
+                                          {UiLayoutUnit::Percent, 0.18f},
+                                          UiLayoutAlignment::Start,
+                                          UiLayoutAlignment::Start,
+                                          {.left = 0.04f, .top = -0.09f}};
+        VNContentSlotLayout speakerTextSlot{{0.06f, 0.0f, 0.06f, 0.0f}};
+        VNContentSlotLayout bodyTextSlot{{0.045f, 0.26f, 0.075f, 0.18f}};
+        VNOverlaySlotLayout continuePromptSlot{{UiLayoutUnit::Percent, 0.31f},
+                                               {UiLayoutUnit::Percent, 0.15f},
+                                               UiLayoutAlignment::End,
+                                               UiLayoutAlignment::End,
+                                               {.bottom = -0.04f}};
+        VNChoiceStackLayout choiceStack{{UiLayoutUnit::Normalized, 0.38f},
+                                        {UiLayoutUnit::Normalized, 0.30f},
+                                        UiLayoutAlignment::End,
+                                        UiLayoutAlignment::Center,
+                                        {.right = 0.06f},
+                                        0.0042f,
+                                        6};
+        VNOverlaySlotLayout interactionSlot{{UiLayoutUnit::Percent, 0.88f},
+                                            {UiLayoutUnit::Percent, 0.56f},
+                                            UiLayoutAlignment::End,
+                                            UiLayoutAlignment::Start,
+                                            {.top = 0.11f, .right = 0.06f}};
         std::size_t         maxSprites = 8;
     };
 
     struct VNPresentationProfile
     {
         VNDialogueBoxSkin     dialogueSkin;
-        VNLayoutProfile       layout;
-        VNLayoutAuthoringMode layoutAuthoring = VNLayoutAuthoringMode::CompatibilityRects;
         VNInteractionLayout   interactionLayout;
         VNSpriteMotionProfile motionProfile;
     };
@@ -146,17 +147,6 @@ namespace gts::vn
                                       UiThickness       margin = {});
 
     VNContentSlotLayout vnContentSlot(UiThickness inset);
-
-    UiThickness vnInsetsFromCompatibilityRect(const UiRect& rect);
-
-    VNOverlaySlotLayout vnOverlaySlotFromCompatibilityRect(const UiRect& rect,
-                                                           UiLayoutUnit  sizeUnit = UiLayoutUnit::Percent);
-
-    VNInteractionLayout vnInteractionLayoutFromCompatibility(const VNLayoutProfile& rectProfile);
-
-    UiRect vnCompatibilityRectFromOverlaySlot(const VNOverlaySlotLayout& slot);
-
-    VNInteractionLayout resolveVNInteractionLayout(const VNPresentationProfile& profile);
 
     UiPanelSkin solidPanelSkin(UiColor color, UiThickness padding = {});
 

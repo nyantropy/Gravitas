@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cctype>
 #include <sstream>
+#include <stdexcept>
 #include <unordered_set>
 
 namespace
@@ -176,7 +177,7 @@ bool parseUiLocalizationAsset(const std::string&            json,
     }
 
     UiLocalizationAsset asset;
-    asset.schemaVersion = root.findInt32("schema").value_or(UI_LOCALIZATION_SCHEMA_VERSION);
+    asset.schemaVersion = root.findInt32("schema").value_or(0);
     asset.asset         = UiAssetReference{UiAssetType::Localization, root.findString("id").value_or("")};
     asset.packageId     = root.findString("package").value_or("");
     asset.namespaceId   = root.findString("namespace").value_or("");
@@ -242,6 +243,8 @@ bool parseUiLocalizationAsset(const std::string&            json,
 
 std::string serializeUiLocalizationAsset(const UiLocalizationAsset& asset)
 {
+    if (asset.schemaVersion != UI_LOCALIZATION_SCHEMA_VERSION)
+        throw std::invalid_argument("Unsupported localization asset schema");
     GtsJsonValue::Object root;
     root.emplace_back("schema", GtsJsonValue(asset.schemaVersion));
     root.emplace_back("id", GtsJsonValue(asset.asset.id));

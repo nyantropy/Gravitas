@@ -203,12 +203,12 @@ namespace gts::tools
             row.selected = view.emitters.size() == particleSession.selectedEmitterIndex();
             if (!emitter.compiledProgram.valid)
                 row.secondary = "Invalid";
-            else if (!emitter.descriptor.enabled)
+            else if (!emitter.compiledProgram.runtimeDescriptor.enabled)
                 row.secondary = "Disabled";
             else
             {
-                view.previewMaxParticles += emitter.descriptor.maxParticles;
-                view.previewLooping = view.previewLooping || emitter.descriptor.looping;
+                view.previewMaxParticles += emitter.compiledProgram.runtimeDescriptor.maxParticles;
+                view.previewLooping = view.previewLooping || emitter.compiledProgram.runtimeDescriptor.looping;
             }
             row.warning = !row.secondary.empty();
             view.emitters.push_back(std::move(row));

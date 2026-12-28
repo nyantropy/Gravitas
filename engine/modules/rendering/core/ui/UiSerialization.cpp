@@ -1503,7 +1503,7 @@ bool parseUiSerializedAsset(const std::string&            json,
     }
 
     UiSerializedAsset asset;
-    asset.schemaVersion = root.findInt32("schema").value_or(asset.schemaVersion);
+    asset.schemaVersion = root.findInt32("schema").value_or(0);
     asset.id            = root.findString("id").value_or(asset.id);
     asset.theme         = root.findString("theme").value_or(asset.theme);
     if (const GtsJsonValue* surface = root.find("surface"))
@@ -1521,15 +1521,6 @@ bool parseUiSerializedAsset(const std::string&            json,
     else
         validation.error("$.root", "root widget is required");
 
-    if (asset.schemaVersion < 1)
-    {
-        asset.schemaVersion = 1;
-        validation.warning("$.schema", "migrated UI asset schema to version 1");
-    }
-    else if (asset.schemaVersion > UI_SERIALIZATION_SCHEMA_VERSION)
-    {
-        validation.error("$.schema", "unsupported future UI asset schema");
-    }
 
     const UiSerializedValidationResult assetValidation = validateUiSerializedAsset(asset);
     validation.issues.insert(validation.issues.end(), assetValidation.issues.begin(), assetValidation.issues.end());
@@ -1541,6 +1532,8 @@ bool parseUiSerializedAsset(const std::string&            json,
 
 std::string serializeUiSerializedAsset(const UiSerializedAsset& asset)
 {
+    if (asset.schemaVersion != UI_SERIALIZATION_SCHEMA_VERSION)
+        throw std::invalid_argument("Unsupported UI asset schema");
     Object object = {{"schema", asset.schemaVersion},
                      {"id", asset.id},
                      {"theme", asset.theme},

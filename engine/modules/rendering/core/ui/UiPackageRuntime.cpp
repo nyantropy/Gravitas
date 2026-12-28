@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <charconv>
 #include <sstream>
+#include <stdexcept>
 #include <string_view>
 #include <unordered_set>
 
@@ -224,7 +225,7 @@ bool parseUiPackageManifest(const std::string&            json,
     }
 
     UiPackageManifest manifest;
-    manifest.schemaVersion        = root.findInt32("schema").value_or(UI_PACKAGE_MANIFEST_SCHEMA_VERSION);
+    manifest.schemaVersion        = root.findInt32("schema").value_or(0);
     manifest.id                   = root.findString("id").value_or("");
     manifest.displayName          = root.findString("displayName").value_or("");
     manifest.author               = root.findString("author").value_or("");
@@ -253,6 +254,8 @@ bool parseUiPackageManifest(const std::string&            json,
 
 std::string serializeUiPackageManifest(const UiPackageManifest& manifest)
 {
+    if (manifest.schemaVersion != UI_PACKAGE_MANIFEST_SCHEMA_VERSION)
+        throw std::invalid_argument("Unsupported package manifest schema");
     GtsJsonValue::Object root;
     root.emplace_back("schema", manifest.schemaVersion);
     root.emplace_back("id", manifest.id);

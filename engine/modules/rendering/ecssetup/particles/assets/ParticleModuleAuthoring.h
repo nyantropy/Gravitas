@@ -13,9 +13,6 @@
 
 namespace gts::particles
 {
-    inline constexpr uint32_t V1ParticleModuleSchemaVersion       = 1u;
-    inline constexpr uint32_t CurrentParticleModuleSchemaVersion  = 3u;
-    inline constexpr uint32_t CurrentParticleProgramSchemaVersion = 1u;
 
     enum class ParticleModuleParameterType
     {
@@ -138,7 +135,6 @@ namespace gts::particles
         std::string                                    category;
         std::string                                    displayName;
         std::string                                    description;
-        uint32_t                                       version = CurrentParticleModuleSchemaVersion;
         std::vector<ParticleModuleParameterDefinition> parameters;
         ParticleModuleExecutionStage                   executionStage = ParticleModuleExecutionStage::Update;
         ParticleModuleExecutionCategory       executionCategory = ParticleModuleExecutionCategory::ParticleUpdater;
@@ -165,7 +161,6 @@ namespace gts::particles
         std::string                          stableId;
         std::string                          typeId;
         std::string                          displayName;
-        uint32_t                             version = CurrentParticleModuleSchemaVersion;
         bool                                 enabled = true;
         std::vector<ParticleModuleParameter> parameters;
     };
@@ -191,9 +186,8 @@ namespace gts::particles
 
     struct ParticleCompiledParticleProgram
     {
-        uint32_t                                   schemaVersion = CurrentParticleProgramSchemaVersion;
-        ParticleProgramBackend                     backend       = ParticleProgramBackend::CpuDescriptor;
-        bool                                       valid         = false;
+        ParticleProgramBackend                     backend = ParticleProgramBackend::CpuDescriptor;
+        bool                                       valid   = false;
         ParticleEmitterComponent                   runtimeDescriptor;
         std::vector<ParticleCompiledModule>        modules;
         std::vector<ParticleModuleGraphDiagnostic> diagnostics;
@@ -283,11 +277,7 @@ namespace gts::particles
 
     std::vector<ParticleModuleInstance> buildModulesFromEmitterDescriptor(const ParticleEmitterComponent& emitter);
 
-    void completeModuleParameters(ParticleModuleInstance& module);
-
     void applyParticleModulesToEmitterDescriptor(const std::vector<ParticleModuleInstance>& modules,
                                                  ParticleEmitterComponent&                  emitter);
 
-    void migrateParticleEmitterModules(std::vector<ParticleModuleInstance>& modules,
-                                       ParticleEmitterComponent&            descriptor);
 } // namespace gts::particles

@@ -36,13 +36,16 @@ and important decisions visible at a glance, close to the data they govern.
 
 ### Cleanup and compatibility
 
-- Preserve public APIs, supported behavior, file formats, resources and integration
-  contracts unless the task explicitly replaces them.
+- Support one current version per serialized format. Change the writer, readers,
+  editor and owned content together. Convert authored files once and regenerate
+  derived assets from source. Reject unsupported versions explicitly.
+- Preserve distinct public operations even without a current caller. Preserve
+  supported behavior, resources and integration contracts unless the task replaces them.
 - Remove obsolete code within the changed path, including unused functions, dead
   branches, redundant fallbacks, temporary debug output and superseded
   implementations. Preserve existing comments, human documents and assets.
-- When compatibility is explicitly out of scope, remove compatibility-only aliases,
-  forwarding headers, legacy entry points, migration paths and redundant wrappers.
+- Remove compatibility-only aliases, forwarding headers, legacy entry points,
+  historical readers, migration paths and redundant wrappers.
   Do not maintain parallel implementations for hypothetical consumers.
 - Correct or revert the cause of a regression promptly. Never hide failures with
   silent fallbacks or layers of workarounds.
@@ -143,8 +146,8 @@ draw and tools; reduced configurations expose available leaf APIs instead.
 - Model handles retain immutable content; instances own independent playback and
   world-scoped materials. Clip references require their originating resource.
   Keep rigid and skinned animation on the same hierarchy, clip and pose path.
-  Preserve animated bundles in cooked-v2 .gmodel files. Static cooked-v1 rejects
-  skeletal/animated data rather than silently degrading it.
+  Use one v2 .gmodel format for hierarchical and animated bundles. Keep flat
+  static and collision geometry in .gmesh. Never silently discard animation data.
 - Headless dialogue remains independent of VN/UI. UI owns retained state and
   widget behavior. Acquire fonts and textures through `IUiResourceProvider`.
   Keep backend allocation private. Destroy retained borrowers before scene-owned data.
@@ -163,8 +166,7 @@ mounts and UI identities; its implementation include directory is PRIVATE.
 the frontend must not include or retain `VNRuntime`. Keep UI objects out of the
 system header. Public UI skin/layout configuration and `VNFrontendStateComponent`
 extension slots remain deliberate UI contracts for presentation coordinators.
-Use paired headers/sources for changed implementation and `VNSystem.h` for integration;
-`VNSystem.hpp` only forwards for compatibility. Keep headless dialogue independent.
+Use paired headers/sources for changed implementation and `VNSystem.h` for integration. Keep headless dialogue independent.
 The VN system resolves live bindings with core's `formatInputTrigger` and supplies
 owned prompt presentation values. The frontend never retains input services or advances
 dialogue itself. Show the passive prompt only after text reveal when continuation

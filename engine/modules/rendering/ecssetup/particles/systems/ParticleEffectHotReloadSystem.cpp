@@ -8,7 +8,6 @@
 #include "ParticleEffectRuntimeComponent.h"
 #include "ParticleEffectRegistry.h"
 #include "ParticleEmitterRuntimeComponent.h"
-#include "ParticleProgramCompiler.h"
 
 void ParticleEffectHotReloadSystem::update(const EcsControllerContext& ctx)
 {
@@ -91,7 +90,7 @@ void ParticleEffectHotReloadSystem::applyEffect(ParticleEmitterComponent& target
     if (selected == nullptr)
         return;
 
-    target                  = gts::particles::compiledParticleRuntimeDescriptor(*selected);
+    target                  = selected->compiledProgram.runtimeDescriptor;
     target.effectPath       = effectPath;
     target.effectEmitterId  = effectEmitterId.empty() ? selected->stableId : effectEmitterId;
     target.randomSeed       = randomSeed;

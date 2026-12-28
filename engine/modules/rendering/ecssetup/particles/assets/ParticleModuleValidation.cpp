@@ -178,15 +178,6 @@ namespace gts::particles
                 continue;
             }
 
-            if (module.version > definition->version)
-            {
-                addGraphDiagnostic(diagnostics,
-                                   ParticleModuleGraphDiagnosticSeverity::Error,
-                                   "module version is newer than this engine",
-                                   module.typeId,
-                                   module.stableId);
-            }
-
             if (containsString(typeIds, module.typeId))
             {
                 addGraphDiagnostic(diagnostics,
@@ -197,13 +188,28 @@ namespace gts::particles
             }
             typeIds.push_back(module.typeId);
 
+            if (module.parameters.size() != definition->parameters.size())
+                addGraphDiagnostic(diagnostics,
+                                   ParticleModuleGraphDiagnosticSeverity::Error,
+                                   "module parameters are incomplete",
+                                   module.typeId,
+                                   module.stableId);
             std::vector<std::string> parameterIds;
             for (const ParticleModuleParameter& parameter : module.parameters)
             {
-                if (parameter.id.empty())
+                const auto* field = findParameterDefinition(definition, parameter.id);
+                if (!field || field->type != parameter.type)
                     addGraphDiagnostic(diagnostics,
                                        ParticleModuleGraphDiagnosticSeverity::Error,
-                                       "module parameter instance has empty id",
+                                       "unknown module parameter or incorrect type: " + parameter.id,
+                                       module.typeId,
+                                       module.stableId);
+                else if (field->type == ParticleModuleParameterType::Enum &&
+                         std::ranges::find(field->enumOptions, parameter.uintValue, &ParticleModuleEnumOption::value) ==
+                             field->enumOptions.end())
+                    addGraphDiagnostic(diagnostics,
+                                       ParticleModuleGraphDiagnosticSeverity::Error,
+                                       "invalid module option: " + parameter.id,
                                        module.typeId,
                                        module.stableId);
                 else if (containsString(parameterIds, parameter.id))

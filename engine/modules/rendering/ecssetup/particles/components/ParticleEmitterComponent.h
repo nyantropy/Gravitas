@@ -12,8 +12,6 @@
 // engine particle systems own runtime state and backend resources
 struct ParticleEmitterComponent
 {
-    uint32_t schemaVersion = 2;
-
     // high-level emitter switches
     bool enabled          = true;
     bool localSpace       = true;

@@ -2,7 +2,6 @@
 
 #include "ParticleEffectAsset.h"
 #include "ParticleEffectComponent.h"
-#include "ParticleProgramCompiler.h"
 
 void ParticleEffectRuntimeComponent::bind(const ParticleEffectAsset&     asset,
                                           const ParticleEffectComponent& effect,
@@ -14,7 +13,7 @@ void ParticleEffectRuntimeComponent::bind(const ParticleEffectAsset&     asset,
     for (size_t i = 0; i < asset.emitters.size(); ++i)
     {
         const auto& source     = asset.emitters[i];
-        const auto& descriptor = gts::particles::compiledParticleRuntimeDescriptor(source);
+        const auto& descriptor = source.compiledProgram.runtimeDescriptor;
         if (!descriptor.enabled || !source.compiledProgram.valid)
             continue;
 
@@ -31,7 +30,7 @@ void ParticleEffectRuntimeComponent::applyOverrides(const ParticleEffectAsset&  
 {
     for (auto& layer : layers)
     {
-        const auto& source       = gts::particles::compiledParticleRuntimeDescriptor(asset.emitters[layer.sourceIndex]);
+        const auto& source       = asset.emitters[layer.sourceIndex].compiledProgram.runtimeDescriptor;
         auto&       emitter      = layer.descriptor;
         emitter.enabled          = effect.enabled;
         emitter.intensity        = effect.intensityOverride.value_or(source.intensity) * effect.intensityScale;

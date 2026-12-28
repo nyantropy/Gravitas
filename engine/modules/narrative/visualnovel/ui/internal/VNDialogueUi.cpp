@@ -24,7 +24,7 @@ namespace gts::vn
                             vnThemeFromPresentationProfile(config.profile, context.ui.theme(context.surface)));
         gts::ui::UiWidgetContext     widgetContext(context);
         const VNPresentationProfile& profile = config.profile;
-        const VNInteractionLayout    layout  = resolveVNInteractionLayout(profile);
+        const auto& layout = profile.interactionLayout;
 
         handles.root = widgetContext.ui.createNode(widgetContext.surface, UiNodeType::Container, context.root);
         UiLayoutSpec rootLayout = gts::ui::fillLayout();

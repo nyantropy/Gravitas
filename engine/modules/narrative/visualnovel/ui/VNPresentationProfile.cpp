@@ -36,88 +36,6 @@ namespace gts::vn
         return slot;
     }
 
-    UiThickness vnInsetsFromCompatibilityRect(const UiRect& rect)
-    {
-        return UiThickness{std::max(0.0f, rect.x),
-                           std::max(0.0f, rect.y),
-                           std::max(0.0f, 1.0f - rect.x - rect.width),
-                           std::max(0.0f, 1.0f - rect.y - rect.height)};
-    }
-
-    VNOverlaySlotLayout vnOverlaySlotFromCompatibilityRect(const UiRect& rect, UiLayoutUnit sizeUnit)
-    {
-        VNOverlaySlotLayout slot;
-        slot.width  = {sizeUnit, std::max(0.0f, rect.width)};
-        slot.height = {sizeUnit, std::max(0.0f, rect.height)};
-        slot.horizontalAlignment =
-            rect.x + rect.width * 0.5f >= 0.5f ? UiLayoutAlignment::End : UiLayoutAlignment::Start;
-        slot.verticalAlignment =
-            rect.y + rect.height * 0.5f >= 0.5f ? UiLayoutAlignment::End : UiLayoutAlignment::Start;
-
-        if (slot.horizontalAlignment == UiLayoutAlignment::End)
-            slot.margin.right = 1.0f - rect.x - rect.width;
-        else
-            slot.margin.left = rect.x;
-
-        if (slot.verticalAlignment == UiLayoutAlignment::End)
-            slot.margin.bottom = 1.0f - rect.y - rect.height;
-        else
-            slot.margin.top = rect.y;
-        return slot;
-    }
-
-    VNInteractionLayout vnInteractionLayoutFromCompatibility(const VNLayoutProfile& rectProfile)
-    {
-        VNInteractionLayout layout;
-        layout.dialoguePanel = vnOverlaySlot(
-            vnNormalized(std::max(0.0f, rectProfile.dialogue.width)),
-            vnNormalized(std::max(0.0f, rectProfile.dialogue.height)),
-            UiLayoutAlignment::Center,
-            UiLayoutAlignment::End,
-            UiThickness{0.0f, 0.0f, 0.0f, std::max(0.0f, 1.0f - rectProfile.dialogue.y - rectProfile.dialogue.height)});
-        layout.nameplateSlot                   = vnOverlaySlotFromCompatibilityRect(rectProfile.nameplate);
-        layout.speakerTextSlot                 = vnContentSlot(vnInsetsFromCompatibilityRect(rectProfile.speakerText));
-        layout.bodyTextSlot                    = vnContentSlot(vnInsetsFromCompatibilityRect(rectProfile.bodyText));
-        layout.continuePromptSlot              = vnOverlaySlotFromCompatibilityRect(rectProfile.continueIndicator);
-        layout.choiceStack.width               = vnNormalized(std::max(0.0f, rectProfile.choices.width));
-        layout.choiceStack.heightBudget        = vnNormalized(std::max(0.0f, rectProfile.choices.height));
-        layout.choiceStack.horizontalAlignment = UiLayoutAlignment::End;
-        layout.choiceStack.verticalAlignment   = UiLayoutAlignment::Center;
-        layout.choiceStack.margin.right = std::max(0.0f, 1.0f - rectProfile.choices.x - rectProfile.choices.width);
-        layout.choiceStack.gap          = std::max(0.0f, rectProfile.choiceRowGap * rectProfile.choices.height);
-        layout.choiceStack.maxChoices   = rectProfile.maxChoices;
-        layout.interactionSlot          = vnOverlaySlotFromCompatibilityRect(rectProfile.interaction);
-        layout.maxSprites               = rectProfile.maxSprites;
-        return layout;
-    }
-
-    UiRect vnCompatibilityRectFromOverlaySlot(const VNOverlaySlotLayout& slot)
-    {
-        const float width  = std::max(0.0f, slot.width.value);
-        const float height = std::max(0.0f, slot.height.value);
-
-        float x = slot.margin.left;
-        if (slot.horizontalAlignment == UiLayoutAlignment::End)
-            x = 1.0f - slot.margin.right - width;
-        else if (slot.horizontalAlignment == UiLayoutAlignment::Center)
-            x = 0.5f - width * 0.5f + (slot.margin.left - slot.margin.right) * 0.5f;
-
-        float y = slot.margin.top;
-        if (slot.verticalAlignment == UiLayoutAlignment::End)
-            y = 1.0f - slot.margin.bottom - height;
-        else if (slot.verticalAlignment == UiLayoutAlignment::Center)
-            y = 0.5f - height * 0.5f + (slot.margin.top - slot.margin.bottom) * 0.5f;
-
-        return UiRect{x, y, width, height};
-    }
-
-    VNInteractionLayout resolveVNInteractionLayout(const VNPresentationProfile& profile)
-    {
-        return profile.layoutAuthoring == VNLayoutAuthoringMode::Semantic
-                   ? profile.interactionLayout
-                   : vnInteractionLayoutFromCompatibility(profile.layout);
-    }
-
     UiPanelSkin solidPanelSkin(UiColor color, UiThickness padding)
     {
         UiPanelSkin skin;
@@ -151,7 +69,6 @@ namespace gts::vn
     VNPresentationProfile defaultVNPresentationProfile()
     {
         VNPresentationProfile profile;
-        profile.interactionLayout = vnInteractionLayoutFromCompatibility(profile.layout);
 
         profile.dialogueSkin.panelShadow = solidPanelSkin({0.0f, 0.0f, 0.0f, 0.34f});
         profile.dialogueSkin.panel       = solidPanelSkin({0.030f, 0.036f, 0.048f, 0.88f});
@@ -203,7 +120,7 @@ namespace gts::vn
     UiTheme vnThemeFromPresentationProfile(const VNPresentationProfile& profile, const UiTheme* parentTheme)
     {
         UiTheme                   theme;
-        const VNInteractionLayout layout = resolveVNInteractionLayout(profile);
+        const auto& layout = profile.interactionLayout;
         if (parentTheme != nullptr)
             theme.setParent(*parentTheme);
 

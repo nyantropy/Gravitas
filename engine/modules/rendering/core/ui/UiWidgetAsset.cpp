@@ -669,7 +669,7 @@ bool parseUiWidgetAssetDefinition(const std::string&            json,
     }
 
     UiWidgetAssetDefinition asset;
-    asset.schemaVersion = root.findInt32("schema").value_or(asset.schemaVersion);
+    asset.schemaVersion = root.findInt32("schema").value_or(0);
     asset.id            = root.findString("id").value_or(asset.id);
     asset.version       = root.findInt32("version").value_or(asset.version);
     asset.displayName   = root.findString("displayName").value_or(asset.displayName);
@@ -732,15 +732,8 @@ bool parseUiWidgetAssetDefinition(const std::string&            json,
     else if (asset.baseAsset.empty())
         validation.error("$.root", "root widget is required for non-derived widget assets");
 
-    if (asset.schemaVersion < 1)
-    {
-        asset.schemaVersion = 1;
-        validation.warning("$.schema", "migrated widget asset schema to version 1");
-    }
-    else if (asset.schemaVersion > UI_WIDGET_ASSET_SCHEMA_VERSION)
-    {
-        validation.error("$.schema", "unsupported future widget asset schema");
-    }
+    if (asset.schemaVersion != UI_WIDGET_ASSET_SCHEMA_VERSION)
+        validation.error("$.schema", "widget asset schema version is not supported");
     if (asset.id.empty())
         validation.error("$.id", "widget asset id is required");
 
@@ -752,6 +745,8 @@ bool parseUiWidgetAssetDefinition(const std::string&            json,
 
 std::string serializeUiWidgetAssetDefinition(const UiWidgetAssetDefinition& asset)
 {
+    if (asset.schemaVersion != UI_WIDGET_ASSET_SCHEMA_VERSION)
+        throw std::invalid_argument("Unsupported widget asset schema");
     Array tags;
     for (const std::string& tag : asset.tags)
         tags.push_back(tag);

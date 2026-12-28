@@ -8,9 +8,7 @@
 #include "ParticleEmitterComponent.h"
 #include "ParticleModuleAuthoring.h"
 
-inline constexpr uint32_t CurrentParticleEffectSchemaVersion  = 7u;
-inline constexpr uint32_t CurrentParticleEmitterSchemaVersion = 3u;
-inline constexpr uint32_t CurrentParticleGraphSchemaVersion   = 1u;
+inline constexpr uint32_t CurrentParticleEffectSchemaVersion = 8u;
 
 struct ParticleEffectMetadata
 {
@@ -63,7 +61,6 @@ struct ParticleGraphComment
 
 struct ParticleEffectGraph
 {
-    uint32_t                          schemaVersion = CurrentParticleGraphSchemaVersion;
     std::vector<ParticleGraphNode>    nodes;
     std::vector<ParticleGraphLink>    links;
     std::vector<ParticleGraphFrame>   frames;
@@ -72,9 +69,10 @@ struct ParticleEffectGraph
 
 struct ParticleEffectEmitter
 {
-    std::string                                         stableId = "emitter";
-    std::string                                         name     = "Emitter";
-    ParticleEmitterComponent                            descriptor;
+    std::string                                         stableId   = "emitter";
+    std::string                                         name       = "Emitter";
+    bool                                                localSpace = true;
+    ParticleFlipbook                                    flipbook;
     std::vector<gts::particles::ParticleModuleInstance> modules;
     ParticleEffectGraph                                 graph;
     gts::particles::ParticleCompiledParticleProgram     compiledProgram;
@@ -82,7 +80,6 @@ struct ParticleEffectEmitter
 
 struct ParticleEffectAsset
 {
-    uint32_t                           schemaVersion = CurrentParticleEffectSchemaVersion;
     ParticleEffectMetadata             metadata;
     ParticleEffectPreviewSettings      preview;
     std::vector<ParticleEffectEmitter> emitters;

@@ -61,7 +61,7 @@ std::span<const uint32_t> GtsModelResource::rootNodes() const
 
 std::size_t GtsModelResource::meshCount() const
 {
-    return definitions ? definitions->model->meshes.size() : prepared->meshes.size();
+    return definitions ? definitions->model->meshes.size() : 1u;
 }
 
 std::span<const GtsAnimationClipAsset> GtsModelResource::clips() const
