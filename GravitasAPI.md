@@ -3046,6 +3046,9 @@ call `gts::assets::saveAssetColliders(path, shapes)` with a span of
 `gts::physics::ColliderShape` values. It reads the existing manifest, updates
 `colliders`, validates the resulting document and replaces the file. Other
 fields retain their values. Formatting follows the compact JSON writer.
+The return value is the updated manifest. Pass a borrowed baseline as the
+optional third argument to reject changes to the asset ID, model source, scale,
+bounds, collision node or colliders before patching that same JSON document.
 
 For in-memory documents, [ColliderJson.h](engine/modules/physics/contracts/ColliderJson.h)
 exposes `gts::physics::readColliders(owner, placement)` and

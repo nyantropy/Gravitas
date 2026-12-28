@@ -248,11 +248,22 @@ namespace gts::assets
         }
     }
 
-    void saveAssetColliders(const std::filesystem::path& path, std::span<const physics::ColliderShape> shapes)
+    AssetManifest saveAssetColliders(const std::filesystem::path& path,
+                                     std::span<const physics::ColliderShape> shapes,
+                                     const AssetManifest* expected)
     {
         auto root = GtsJsonParser::loadFile(path);
+        if (expected)
+        {
+            const auto disk = readManifest(path, root);
+            if (disk.id != expected->id || disk.sourceModelPath != expected->sourceModelPath ||
+                disk.scale != expected->scale || disk.bounds != expected->bounds ||
+                disk.collisionNode != expected->collisionNode || disk.colliders != expected->colliders)
+                throw std::runtime_error("Asset changed on disk. Revert to load it before editing again.");
+        }
         root.set("colliders", physics::writeColliders(shapes));
-        readManifest(path, root);
+        auto updated = readManifest(path, root);
         GtsJsonParser::replaceFile(path, root);
+        return updated;
     }
 } // namespace gts::assets

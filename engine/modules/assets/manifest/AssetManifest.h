@@ -59,5 +59,7 @@ namespace gts::assets
 
     bool          loadAssetManifest(const std::string& path, AssetManifest& manifest, std::string* error = nullptr);
     AssetManifest loadAssetManifestOrThrow(const std::string& path);
-    void          saveAssetColliders(const std::filesystem::path& path, std::span<const physics::ColliderShape> shapes);
+    AssetManifest saveAssetColliders(const std::filesystem::path& path,
+                                     std::span<const physics::ColliderShape> shapes,
+                                     const AssetManifest* expected = nullptr);
 } // namespace gts::assets

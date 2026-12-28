@@ -72,14 +72,8 @@ namespace gts::tools
         {
             if (!colliderHistory.dirty())
                 return selection;
-            const auto disk = assets::loadAssetManifestOrThrow(manifestPath);
-            if (disk.colliders != manifest.colliders || disk.scale != manifest.scale ||
-                disk.bounds != manifest.bounds || disk.id != manifest.id ||
-                disk.collisionNode != manifest.collisionNode)
-                throw std::runtime_error("Asset changed on disk. Revert to load it before editing again.");
-
-            assets::saveAssetColliders(manifestPath, colliders());
-            manifest.colliders = colliders();
+            manifest = assets::saveAssetColliders(manifestPath, colliders(), &manifest);
+            displayName = manifest.displayName;
             colliderHistory.markSaved();
             colliderStatus = "Saved colliders. Rebuild to stage the manifest.";
             return selection;
