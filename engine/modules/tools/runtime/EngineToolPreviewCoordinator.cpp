@@ -199,7 +199,6 @@ namespace gts::tools
             }
             if (!failedManifest.empty())
                 resetAssetPreview();
-            assetPreviewWorld->ensure();
             break;
         case ToolWorkspace::World:
         default:
@@ -219,6 +218,7 @@ namespace gts::tools
         {
             try
             {
+                assetPreviewWorld->ensure(ctx);
                 assetPreviewWorld->syncAsset(ctx, asset->manifestPath, asset->manifest);
                 const auto&                             settings  = debugdraw::ensureSettings(ctx.world);
                 const auto&                             highlight = settings.colliderHighlight;

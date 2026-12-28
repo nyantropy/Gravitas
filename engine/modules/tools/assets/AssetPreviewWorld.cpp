@@ -62,13 +62,14 @@ namespace gts::tools
 
     AssetPreviewWorld::~AssetPreviewWorld() = default;
 
-    void AssetPreviewWorld::ensure()
+    void AssetPreviewWorld::ensure(const EcsControllerContext& context)
     {
         if (installed || !inputs.renderer.resources)
             return;
 
         // Consume this frame's lines before transform and geometry preparation.
         world.addControllerSystem<debugdraw::DebugDrawSystem>(inputs.execution.preparation);
+        modelInstances(world, context);
         installPreviewScene(world, inputs);
         installed = true;
 
@@ -194,7 +195,6 @@ namespace gts::tools
         if (!installed || matches(manifestPath, manifest))
             return;
 
-        modelInstances(world, context);
         const rendering::VisualAsset asset(context, manifest);
         clearAsset();
         TransformComponent transform;

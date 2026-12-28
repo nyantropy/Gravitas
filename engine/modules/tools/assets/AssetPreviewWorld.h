@@ -78,7 +78,7 @@ namespace gts::tools
         AssetPreviewWorld(const AssetPreviewWorld&)            = delete;
         AssetPreviewWorld& operator=(const AssetPreviewWorld&) = delete;
 
-        void ensure();
+        void ensure(const EcsControllerContext& context);
 
         void destroy();
         void clearAsset();
