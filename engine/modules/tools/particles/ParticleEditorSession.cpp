@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <system_error>
@@ -62,24 +63,37 @@ namespace gts::tools
         if (path.empty())
             return false;
 
-        if (protectDirty && dirty && path != currentPath)
+        std::string                   target;
+        std::optional<SourceRevision> observed;
+        try
+        {
+            target   = std::filesystem::canonical(path).generic_string();
+            observed = sourceRevision(target);
+        }
+        catch (const std::exception& failure)
+        {
+            status = failure.what();
+            return false;
+        }
+        if (protectDirty && dirty && target != currentPath)
         {
             status = "SAVE OR RELOAD PARTICLE EFFECT FIRST";
             return false;
         }
 
-        if (!forceReload && path == currentPath && loaded)
+        if (!forceReload && target == currentPath && loaded)
             return false;
 
         ParticleEffectAsset loadedAsset;
-        if (!gts::particles::loadParticleEffectAsset(path, loadedAsset, &status))
+        if (!gts::particles::loadParticleEffectAsset(target, loadedAsset, &status))
         {
             status = "OPEN PARTICLE EFFECT FAILED - " + status;
             return false;
         }
 
         currentAsset      = std::move(loadedAsset);
-        currentPath       = path;
+        currentPath       = std::move(target);
+        revision          = observed;
         loaded            = true;
         dirty             = false;
         playbackPaused    = false;
@@ -163,9 +177,20 @@ namespace gts::tools
         if (saveAsset.metadata.name.empty())
             saveAsset.metadata.name = std::filesystem::path(path).stem().string();
 
-        if (!gts::particles::saveParticleEffectAsset(path, saveAsset))
+        try
         {
-            status = "SAVE PARTICLE EFFECT FAILED";
+            const auto target = std::filesystem::weakly_canonical(path).generic_string();
+            if (path == currentPath && target != currentPath)
+                throw std::runtime_error("Effect destination changed. Reload before saving " + path);
+            PendingSave save(target, path == currentPath ? revision : std::nullopt);
+            if (!gts::particles::saveParticleEffectAsset(save.stagingPath().generic_string(), saveAsset))
+                throw std::runtime_error("Cannot save particle effect " + path);
+            revision = save.publish();
+            path     = target;
+        }
+        catch (const std::exception& failure)
+        {
+            status = failure.what();
             return false;
         }
 

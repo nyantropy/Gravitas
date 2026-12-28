@@ -2,9 +2,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <utility>
 #include <variant>
+#include "SourceFile.h"
 #include "ParticleEffectAsset.h"
 #include "ParticleModuleAuthoring.h"
 
@@ -78,7 +80,8 @@ namespace gts::tools
         float               playbackTimeScale = 1.0f;
         size_t              emitterIndex      = 0;
         size_t              moduleIndex       = 0;
+        std::optional<SourceRevision> revision;
         std::string         currentPath;
-        ParticleEffectAsset currentAsset;
+        ParticleEffectAsset           currentAsset;
     };
 } // namespace gts::tools

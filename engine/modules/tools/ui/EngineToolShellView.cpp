@@ -40,10 +40,11 @@
 namespace gts::tools
 {
     // Registry paths often include "./" while directory entries omit it.
-    static void normalizeEffectPath(std::string& path)
+    static std::string effectPath(const std::filesystem::path& path)
     {
-        if (path.starts_with("./"))
-            path.erase(0, 2);
+        std::error_code error;
+        const auto target = std::filesystem::weakly_canonical(path, error);
+        return (error ? path.lexically_normal() : target).generic_string();
     }
 
     ToolShellView EngineToolShellSystem::buildView(const EcsControllerContext&         ctx,
@@ -189,10 +190,13 @@ namespace gts::tools
         view.particleTitle    = particleSession.title();
         view.previewTimeScale = particleSession.timeScale();
 
-        normalizeEffectPath(view.particlePath);
         view.effects = effectRows;
         for (auto& row : view.effects)
-            row.selected = row.id == view.particlePath;
+        {
+            row.selected = row.id == particleSession.path();
+            if (row.selected)
+                view.particlePath = row.primary + ".json";
+        }
 
         if (!view.particleLoaded)
             return;
@@ -285,13 +289,15 @@ namespace gts::tools
             effectPaths.push_back(particleSession.path());
 
         for (auto& path : effectPaths)
-            normalizeEffectPath(path);
+            path = effectPath(path);
+        const auto runtime = effectPath("resources/particles") + "/";
+        const auto project = effectPath(projectDirectory) + "/";
         std::sort(effectPaths.begin(),
                   effectPaths.end(),
-                  [](const auto& left, const auto& right)
+                  [&](const auto& left, const auto& right)
                   {
-                      const bool local = left.starts_with("resources/");
-                      return local == right.starts_with("resources/") ? left < right : local;
+                      const bool local = left.starts_with(runtime);
+                      return local == right.starts_with(runtime) ? left < right : local;
                   });
         effectPaths.erase(std::unique(effectPaths.begin(), effectPaths.end()), effectPaths.end());
 
@@ -304,11 +310,10 @@ namespace gts::tools
         {
             std::filesystem::path label(path);
             label.replace_extension();
-            if (path.starts_with("resources/particles/"))
-                label = label.lexically_relative("resources/particles");
-            else if (const auto relative = label.lexically_relative(projectDirectory);
-                     !relative.empty() && *relative.begin() != "..")
-                label = "Project" / relative;
+            if (path.starts_with(runtime))
+                label = "Runtime" / label.lexically_relative(runtime);
+            else if (path.starts_with(project))
+                label = "Project" / label.lexically_relative(project);
             effectRows.push_back({path, label.generic_string()});
         }
     }

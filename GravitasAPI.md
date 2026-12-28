@@ -3786,8 +3786,10 @@ modulates the result, so the preview can differ from the swatch.
 
 Other module parameters, the stage and compiler diagnostics are read-only.
 
-The status bar identifies the open file and unsaved changes.
-**Save** writes to that file. **Reload** discards unsaved edits. Save
+The browser and status bar distinguish **Runtime** and **Project** files.
+The editor resolves the destination when it opens a file. **Save** checks
+the original modification time and size before replacing it. Conflicts
+preserve the draft. **Reload** discards unsaved edits. Save
 or reload before opening another effect. Files in the build tree and
 the source tree are separate editing targets.
 
