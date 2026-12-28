@@ -2,54 +2,18 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <unordered_map>
 
-#include "ECSWorld.h"
+#include "WorldStorage.h"
 #include "TransformWorldState.h"
 
 namespace gts::transform
 {
-    namespace
-    {
-        struct TransformWorldRegistry;
-        TransformWorldRegistry* liveRegistry = nullptr;
-
-        struct TransformWorldRegistry
-        {
-            std::unordered_map<const ECSWorld*, TransformWorldState> worlds;
-
-            TransformWorldRegistry()
-            {
-                liveRegistry = this;
-            }
-
-            ~TransformWorldRegistry()
-            {
-                liveRegistry = nullptr;
-            }
-        };
-
-    } // namespace
-
-    void releaseTransformWorldState(ECSWorld& world) noexcept
-    {
-        // A static world may outlive the registries during process shutdown.
-        if (liveRegistry == nullptr)
-            return;
-        liveRegistry->worlds.erase(&world);
-    }
-
     TransformWorldState& transformWorldState(ECSWorld& world)
     {
-        static TransformWorldRegistry registry;
-        auto&                         worlds   = registry.worlds;
-        const auto                    existing = worlds.find(&world);
-        if (existing != worlds.end())
-            return existing->second;
-
+        // A static world may outlive the registries during process shutdown.
         // Do not leave lazily created state without a teardown owner.
-        world.registerTeardownCallback(releaseTransformWorldState);
-        return worlds.try_emplace(&world).first->second;
+        static constexpr ecs::WorldSlot<TransformWorldState> state;
+        return state.get(world);
     }
 
     void registerWorldTransformPublishedCallback(ECSWorld& world, WorldTransformPublishedCallback callback)

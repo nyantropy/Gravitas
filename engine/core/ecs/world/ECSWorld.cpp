@@ -61,8 +61,13 @@ void ECSWorld::TeardownCallbacks::run() noexcept
 {
     auto pending = std::move(callbacks);
     callbacks.clear();
-    for (TeardownCallback callback : pending)
-        callback(world);
+    for (auto& entry : pending)
+    {
+        if (entry.callback)
+            entry.callback(world);
+        else
+            entry.state.reset();
+    }
 }
 
 ECSWorld::NonstructuralTraversalScope::NonstructuralTraversalScope(ECSWorld& world) : world(world)
@@ -308,8 +313,8 @@ ECSWorld::~ECSWorld()
 void ECSWorld::registerTeardownCallback(TeardownCallback callback)
 {
     auto& callbacks = teardownCallbacks.callbacks;
-    if (callback != nullptr && std::find(callbacks.begin(), callbacks.end(), callback) == callbacks.end())
-        callbacks.push_back(callback);
+    if (callback && std::ranges::find(callbacks, callback, &TeardownEntry::callback) == callbacks.end())
+        callbacks.push_back({callback, nullptr, {nullptr, nullptr}});
 }
 
 Entity ECSWorld::createEntity()

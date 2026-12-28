@@ -1,7 +1,7 @@
 #include "RenderLifecycleState.h"
 #include "RenderControllerMetrics.h"
 
-#include "ECSWorld.h"
+#include "WorldStorage.h"
 
 namespace gts::rendering
 {
@@ -16,50 +16,26 @@ namespace gts::rendering
         };
 
         // Static worlds may outlive this storage during process shutdown.
-        bool registryAlive = true;
-        struct Registry
-        {
-            std::unordered_map<ECSWorld*, RenderLifecycleState> worlds;
-            ~Registry()
-            {
-                registryAlive = false;
-            }
-        };
-
-        RenderLifecycleState& renderLifecycleState(ECSWorld& world)
-        {
-            static Registry registry;
-            auto [it, inserted] = registry.worlds.try_emplace(&world);
-            if (inserted)
-            {
-                world.registerTeardownCallback(
-                    [](ECSWorld& retiringWorld) noexcept
-                    {
-                        if (registryAlive)
-                            registry.worlds.erase(&retiringWorld);
-                    });
-            }
-            return it->second;
-        }
+        constexpr ecs::WorldSlot<RenderLifecycleState> lifecycle;
     } // namespace
 
     RenderControllerMetrics& renderControllerMetrics(ECSWorld& world)
     {
-        return renderLifecycleState(world).metrics;
+        return lifecycle.get(world).metrics;
     }
 
     CameraBindingLifecycleState& cameraBindingLifecycleState(ECSWorld& world)
     {
-        return renderLifecycleState(world).camera;
+        return lifecycle.get(world).camera;
     }
 
     GeometryBindingLifecycleState& geometryBindingLifecycleState(ECSWorld& world)
     {
-        return renderLifecycleState(world).geometry;
+        return lifecycle.get(world).geometry;
     }
 
     RenderInvalidationState& renderInvalidationState(ECSWorld& world)
     {
-        return renderLifecycleState(world).invalidation;
+        return lifecycle.get(world).invalidation;
     }
 } // namespace gts::rendering

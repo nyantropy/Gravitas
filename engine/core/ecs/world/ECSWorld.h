@@ -24,6 +24,11 @@
 #include "EcsExecutionSelection.h"
 #include "SubscriptionToken.h"
 
+namespace gts::ecs
+{
+    class WorldStorage;
+}
+
 // Integrated ECS world with component storage, systems, and an event bus.
 // Simulation systems run at a fixed tick rate; controller systems run every frame.
 // The event bus uses immediate dispatch: publish<E>() calls handlers synchronously.
@@ -102,10 +107,19 @@ class ECSWorld
         void (*appendValue)(IArchetypeColumn&, const void*) = nullptr;
     };
 
+    friend class gts::ecs::WorldStorage;
+
+    struct TeardownEntry
+    {
+        TeardownCallback                       callback;
+        const gts::ecs::WorldStorage*          owner;
+        std::unique_ptr<void, void (*)(void*)> state;
+    };
+
     struct TeardownCallbacks
     {
-        ECSWorld&                     world;
-        std::vector<TeardownCallback> callbacks;
+        ECSWorld&                  world;
+        std::vector<TeardownEntry> callbacks;
 
         ~TeardownCallbacks();
 

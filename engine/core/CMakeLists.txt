@@ -8,6 +8,10 @@ file(GLOB_RECURSE CORE_SOURCES
 list(FILTER CORE_SOURCES EXCLUDE REGEX "/internal/command/")
 add_library(gravitas_core STATIC ${CORE_SOURCES})
 
+add_library(gravitas_world_storage INTERFACE)
+target_include_directories(gravitas_world_storage INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/internal/world")
+target_link_libraries(gravitas_world_storage INTERFACE gravitas_core)
+
 # Only engine consumers opt into queue access; application links remain enqueue-only.
 add_library(gravitas_command_consumer STATIC internal/command/GtsCommandConsumer.cpp)
 target_include_directories(gravitas_command_consumer PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/internal/command")

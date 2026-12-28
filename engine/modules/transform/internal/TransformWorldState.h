@@ -20,6 +20,5 @@ namespace gts::transform
     };
 
     TransformWorldState& transformWorldState(ECSWorld& world);
-    void                 releaseTransformWorldState(ECSWorld& world) noexcept;
     void                 queueTransformDirty(ECSWorld& world, Entity entity);
 } // namespace gts::transform
