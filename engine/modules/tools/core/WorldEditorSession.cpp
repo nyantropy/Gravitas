@@ -735,8 +735,9 @@ namespace gts::tools
                         throw std::runtime_error("Name in use. Load it first or choose another name.");
                     if (!world.hasComponent<TransformComponent>(root))
                         throw std::runtime_error("No document to save");
-                    std::filesystem::create_directories(path.parent_path());
-                    document.save(path);
+                    PendingSave save(path, openedName == fileName ? openedRevision : std::nullopt);
+                    document.save(save.stagingPath());
+                    openedRevision = save.publish();
                     state.status = "Saved " + path.filename().string();
                 }
                 else
@@ -744,11 +745,15 @@ namespace gts::tools
                     if (!confirmDiscard(switching ? "switch" : create ? "new" : "load:" + fileName, state.status))
                         break;
                     const Entity nextAnchor = create || editingScene ? INVALID_ENTITY : prefabAnchor(world, fileName);
-                    scene::Composition loaded;
-                    Entity             replacement = INVALID_ENTITY;
+                    scene::Composition            loaded;
+                    std::optional<SourceRevision> revision;
+                    Entity                        replacement = INVALID_ENTITY;
                     if (!create)
                     {
-                        loaded      = scene::Composition::load(path);
+                        revision = sourceRevision(path);
+                        loaded   = scene::Composition::load(path);
+                        if (!revision || revision != sourceRevision(path))
+                            throw std::runtime_error("Source changed during load. Load it again.");
                         replacement = spawnDocument(ctx, loaded, fileName, nextAnchor);
                     }
 
@@ -789,8 +794,9 @@ namespace gts::tools
                     details     = false;
                     revealed    = INVALID_ENTITY;
                     attachmentName.clear();
-                    root     = replacement;
-                    document = std::move(loaded);
+                    root           = replacement;
+                    document       = std::move(loaded);
+                    openedRevision = revision;
                     history        = {};
                     page           = 0;
                     refreshSeconds = 0;

@@ -3633,7 +3633,9 @@ only. Edit the file itself in **Particles**.
 Enter a name using ASCII letters, digits, hyphens or underscores in
 **Hierarchy**. **Save** writes `resources/prefabs/<name>.json` or
 `resources/scenes/<name>.json` under the project root. To update an existing
-file, load it first. **Load** builds the replacement before removing the
+file, load it first. World stages saves and rejects a missing source or
+a change in size or modification time since loading or saving. The open
+edits remain available after rejection. **Load** builds the replacement before removing the
 current document. **New** clears the document for the next placement.
 New, Load, switching document types and changing host scenes through the
 browser require a second click to discard unsaved edits.

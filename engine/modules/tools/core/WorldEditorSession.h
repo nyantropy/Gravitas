@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <variant>
 #include <vector>
@@ -11,6 +12,7 @@
 #include "EditHistory.h"
 #include "Entity.h"
 #include "SceneComposition.h"
+#include "SourceFile.h"
 #include "TransformComponent.h"
 #include "NodeInspector.h"
 #include "UiDropdownWidget.h"
@@ -94,6 +96,7 @@ namespace gts::tools
         std::vector<gts::ui::UiDropdownOption> prefabChoices;
         std::string                            fileName;
         std::string                            openedName;
+        std::optional<SourceRevision>          openedRevision;
         std::string                            pendingDiscard;
         EditHistory<Edit>                      history;
 
