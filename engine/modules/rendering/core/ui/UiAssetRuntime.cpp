@@ -184,11 +184,7 @@ bool UiAssetRuntime::queueSerializedAssetReload(const UiSerializedAsset& asset, 
 {
     if (asset.id.empty())
         return false;
-    PendingReload reload;
-    reload.type            = UiAssetType::SerializedUi;
-    reload.serializedAsset = asset;
-    reload.sourcePath      = std::move(sourcePath);
-    pendingReloads.push_back(std::move(reload));
+    pendingReloads.push_back({asset, std::move(sourcePath)});
     return true;
 }
 
@@ -196,11 +192,7 @@ bool UiAssetRuntime::queueWidgetAssetReload(const UiWidgetAssetDefinition& asset
 {
     if (asset.id.empty())
         return false;
-    PendingReload reload;
-    reload.type        = UiAssetType::WidgetAsset;
-    reload.widgetAsset = asset;
-    reload.sourcePath  = std::move(sourcePath);
-    pendingReloads.push_back(std::move(reload));
+    pendingReloads.push_back({asset, std::move(sourcePath)});
     return true;
 }
 
@@ -211,13 +203,7 @@ bool UiAssetRuntime::queueThemeReload(const std::string&            id,
 {
     if (id.empty())
         return false;
-    PendingReload reload;
-    reload.type         = UiAssetType::Theme;
-    reload.themeId      = id;
-    reload.theme        = theme;
-    reload.dependencies = std::move(dependencies);
-    reload.sourcePath   = std::move(sourcePath);
-    pendingReloads.push_back(std::move(reload));
+    pendingReloads.push_back({ThemeReload{id, theme, std::move(dependencies)}, std::move(sourcePath)});
     return true;
 }
 
@@ -225,11 +211,7 @@ bool UiAssetRuntime::queueReloadFromSource(const UiAssetReference& reference)
 {
     if (!reference.valid())
         return false;
-    PendingReload reload;
-    reload.type            = reference.type;
-    reload.sourceReference = reference;
-    reload.fromSource      = true;
-    pendingReloads.push_back(std::move(reload));
+    pendingReloads.push_back({reference, {}});
     return true;
 }
 
@@ -245,24 +227,18 @@ UiAssetReloadResult UiAssetRuntime::processReloads(UiSystem& ui)
     for (const PendingReload& reload : queue)
     {
         bool applied = false;
-        if (reload.fromSource)
+        if (const auto* source = std::get_if<UiAssetReference>(&reload.payload))
+            applied = applyReloadFromSource(ui, *source, result, changed);
+        else if (const auto* document = std::get_if<UiSerializedAsset>(&reload.payload))
+            applied = applySerializedAsset(ui, *document, reload.sourcePath, nullptr, &result, &changed);
+        else if (const auto* widget = std::get_if<UiWidgetAssetDefinition>(&reload.payload))
+            applied = applyWidgetAsset(ui, *widget, reload.sourcePath, nullptr, &result, &changed);
+        else
         {
-            applied = applyReloadFromSource(ui, reload.sourceReference, result, changed);
-        }
-        else if (reload.type == UiAssetType::SerializedUi && reload.serializedAsset)
-        {
-            applied = applySerializedAsset(ui, *reload.serializedAsset, reload.sourcePath, nullptr, &result, &changed);
-        }
-        else if (reload.type == UiAssetType::WidgetAsset && reload.widgetAsset)
-        {
-            applied = applyWidgetAsset(ui, *reload.widgetAsset, reload.sourcePath, nullptr, &result, &changed);
-        }
-        else if (reload.type == UiAssetType::Theme && reload.theme)
-        {
+            const auto& theme = std::get<ThemeReload>(reload.payload);
             applied = applyThemeAsset(
-                ui, reload.themeId, *reload.theme, reload.dependencies, reload.sourcePath, &result, &changed);
+                ui, theme.id, theme.theme, theme.dependencies, reload.sourcePath, &result, &changed);
         }
-
         result.success = result.success && applied;
     }
 

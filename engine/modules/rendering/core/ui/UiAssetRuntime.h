@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <variant>
 #include <vector>
 
 #include "UiMount.h"
@@ -165,17 +166,17 @@ class UiAssetRuntime
     std::vector<UiAssetReloadEvent>        drainEvents();
 
     private:
+    struct ThemeReload
+    {
+        std::string                   id;
+        UiTheme                       theme;
+        std::vector<UiAssetReference> dependencies;
+    };
+
     struct PendingReload
     {
-        UiAssetType                            type = UiAssetType::Unknown;
-        std::optional<UiSerializedAsset>       serializedAsset;
-        std::optional<UiWidgetAssetDefinition> widgetAsset;
-        std::optional<UiTheme>                 theme;
-        std::string                            themeId;
-        std::vector<UiAssetReference>          dependencies;
-        std::filesystem::path                  sourcePath;
-        UiAssetReference                       sourceReference;
-        bool                                   fromSource = false;
+        std::variant<UiAssetReference, UiSerializedAsset, UiWidgetAssetDefinition, ThemeReload> payload;
+        std::filesystem::path                                                                   sourcePath;
     };
 
     bool applySerializedAsset(UiSystem&                      ui,
