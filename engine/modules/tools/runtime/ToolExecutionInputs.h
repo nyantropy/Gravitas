@@ -1,8 +1,7 @@
 #pragma once
 
 #include "RendererExecutionInputs.h"
-
-class IResourceProvider;
+#include "RendererWorldInstaller.h"
 
 namespace gts::tools
 {
@@ -10,12 +9,12 @@ namespace gts::tools
     {
         gts::rendering::RendererExecutionInputs execution;
         // The graphics backend supplies this borrow at startup and outlives both preview worlds.
-        IResourceProvider* resources = nullptr;
+        gts::rendering::RendererWorldInstaller renderer;
     };
 
     struct ToolExecutionInputs
     {
-        EcsSystemGroup                          timingGroup;
-        ToolPreviewInputs                       preview;
+        EcsSystemGroup    timingGroup;
+        ToolPreviewInputs preview;
     };
 } // namespace gts::tools

@@ -241,9 +241,6 @@ namespace gts::rendering
         }
 
         const ParticleFrameData  emptyParticleData;
-        const ParticleFrameData& particleData = world.hasAny<ParticleFrameDataComponent>()
-                                                    ? world.getSingleton<ParticleFrameDataComponent>().frameData
-                                                    : emptyParticleData;
         const RenderPassVisibilityComponent passVisibility = world.hasAny<RenderPassVisibilityComponent>()
                                                                  ? world.getSingleton<RenderPassVisibilityComponent>()
                                                                  : RenderPassVisibilityComponent::allVisible();
@@ -253,7 +250,7 @@ namespace gts::rendering
         const auto& submittedRenderList =
             submitScene ? renderPipeline->getExtractor().getLastCommands() : emptyRenderList;
         const ParticleFrameData& submittedParticleData =
-            passVisibility.renderParticles && buildWorld ? particleData : emptyParticleData;
+            passVisibility.renderParticles && buildWorld ? particleFrame(world) : emptyParticleData;
 
         const auto pipelineMetrics =
             buildWorld ? renderPipeline->getLastPipelineMetrics() : RenderPipeline::PipelineMetrics{};

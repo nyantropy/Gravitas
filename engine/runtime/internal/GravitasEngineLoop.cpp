@@ -45,15 +45,16 @@ EcsControllerContext GravitasEngine::Impl::buildControllerContext(ECSWorld& worl
     GtsScene* activeScene = sceneManager.getActiveScene();
 
     EcsControllerContext ctx{.world = world, .frameData = {}};
-    auto&                rendering                       = gts::rendering::controllerContext(ctx);
-    rendering.resources                                  = renderingRuntime->resources();
-    rendering.uiResources                                = rendering.resources;
-    gts::model::controllerContext(ctx).models            = &modelRegistry;
-    gts::model::controllerContext(ctx).modelRealizations = &modelRealizations;
-    ctx.input                                            = &platform.inputBindings();
-    ctx.time                                             = &timeContext;
-    ctx.engineCommands                                   = &engineCommands;
-    gts::ui::controllerContext(ctx).ui                   = renderingRuntime->ui();
+    auto&                rendering                                      = gts::rendering::controllerContext(ctx);
+    rendering.resources                                                 = renderingRuntime->resources();
+    rendering.uiResources                                               = rendering.resources;
+    gts::model::controllerContext(ctx).models                           = &modelRegistry;
+    gts::model::controllerContext(ctx).installer                        = &modelInstaller;
+    ctx.frameData.edit<const gts::rendering::RendererWorldInstaller*>() = &rendererInstaller;
+    ctx.input                                                           = &platform.inputBindings();
+    ctx.time                                                            = &timeContext;
+    ctx.engineCommands                                                  = &engineCommands;
+    gts::ui::controllerContext(ctx).ui                                  = renderingRuntime->ui();
     gts::physics::controllerContext(ctx).physics =
         activeScene == nullptr ? nullptr : gts::physics::findScenePhysics(*activeScene);
     ctx.registeredScenes               = &sceneManager.getRegisteredScenes();

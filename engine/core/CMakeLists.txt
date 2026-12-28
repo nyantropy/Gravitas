@@ -5,12 +5,12 @@ file(GLOB_RECURSE CORE_SOURCES
     CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp"
 )
-list(FILTER CORE_SOURCES EXCLUDE REGEX "/command/internal/")
+list(FILTER CORE_SOURCES EXCLUDE REGEX "/internal/command/")
 add_library(gravitas_core STATIC ${CORE_SOURCES})
 
 # Only engine consumers opt into queue access; application links remain enqueue-only.
-add_library(gravitas_command_consumer STATIC command/internal/GtsCommandConsumer.cpp)
-target_include_directories(gravitas_command_consumer PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/command/internal")
+add_library(gravitas_command_consumer STATIC internal/command/GtsCommandConsumer.cpp)
+target_include_directories(gravitas_command_consumer PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/internal/command")
 target_link_libraries(gravitas_command_consumer PUBLIC gravitas_core)
 
 target_compile_features(gravitas_core PUBLIC cxx_std_20)
@@ -23,10 +23,12 @@ target_compile_definitions(gravitas_core PUBLIC
     GRAVITAS_ENGINE_RESOURCES="${GTS_ENGINE_ROOT}/resources"
 )
 
+target_include_directories(gravitas_core PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/internal/command")
+
 target_include_directories(gravitas_core PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/json"
-    # Core root
-    "${CMAKE_CURRENT_SOURCE_DIR}"
+    # Core root is private. Export only the individual leaves.
+    "${CMAKE_CURRENT_SOURCE_DIR}/types"
 
     # Command buffer
     "${CMAKE_CURRENT_SOURCE_DIR}/command"

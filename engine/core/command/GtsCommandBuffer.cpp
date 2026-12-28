@@ -2,7 +2,7 @@
 
 #include <utility>
 
-#include "internal/GtsCommandStorage.h"
+#include "GtsCommandStorage.h"
 
 GtsCommandBuffer::GtsCommandBuffer()                                       = default;
 GtsCommandBuffer::~GtsCommandBuffer()                                      = default;

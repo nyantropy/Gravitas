@@ -3,7 +3,7 @@
 #include <array>
 
 #include <cstddef>
-#include "types/EnumName.h"
+#include "EnumName.h"
 
 #include <cstdint>
 #include <string>

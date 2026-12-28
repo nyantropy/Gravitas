@@ -1,10 +1,9 @@
 #pragma once
 
 #include <chrono>
-#include <memory>
 #include <vector>
 
-#include "IVisibilityStrategy.h"
+#include "FrustumCullingStrategy.h"
 #include "RenderCommand.h"
 #include "RenderCommandExtractor.h"
 #include "RenderExtractionSnapshotBuilder.h"
@@ -23,7 +22,7 @@ class RenderPipeline
         float visibilityCpuMs    = 0.0f;
     };
 
-    explicit RenderPipeline(std::unique_ptr<IVisibilityStrategy> strategy);
+    explicit RenderPipeline(bool frustumCullingEnabled = true);
 
     const std::vector<RenderCommand>& build(ECSWorld& world);
 
@@ -43,8 +42,8 @@ class RenderPipeline
     void resetSceneState();
 
     private:
-    RenderExtractionSnapshotBuilder      snapshotBuilder;
-    std::unique_ptr<IVisibilityStrategy> visibilityStrategy;
-    RenderCommandExtractor               extractor;
-    PipelineMetrics                      lastPipelineMetrics;
+    RenderExtractionSnapshotBuilder snapshotBuilder;
+    FrustumCullingStrategy          visibility;
+    RenderCommandExtractor          extractor;
+    PipelineMetrics                 lastPipelineMetrics;
 };

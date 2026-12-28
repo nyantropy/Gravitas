@@ -2,7 +2,7 @@
 #include "ECSWorld.h"
 #include "GtsModelMaterialRealization.h"
 #include "GtsModelRealizationCache.h"
-#include "GtsModelInstanceInstallation.h"
+#include "GtsModelControllerContext.h"
 #include <stdexcept>
 #include <utility>
 
@@ -55,8 +55,7 @@ namespace
         std::shared_ptr<GtsModelInstanceRuntime> runtime;
     };
 } // namespace
-GtsModelInstanceRuntime&
-modelInstances(ECSWorld& world, GtsModelRealizationCache& geometry, IResourceProvider* resources)
+GtsModelInstanceRuntime& gts::model::ModelWorldInstaller::install(ECSWorld& world) const
 {
     if (!world.hasAny<GtsModelInstanceRuntimeComponent>())
         world.createSingleton<GtsModelInstanceRuntimeComponent>();

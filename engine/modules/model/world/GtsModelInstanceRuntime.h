@@ -6,6 +6,11 @@ class ECSWorld;
 class IResourceProvider;
 class GtsModelRealizationCache;
 
+namespace gts::model
+{
+    struct ModelWorldInstaller;
+}
+
 struct GtsModelInstanceCreationResult
 {
     std::unique_ptr<GtsModelInstance> instance;
@@ -24,8 +29,7 @@ class GtsModelInstanceRuntime
     [[nodiscard]] GtsModelInstanceStatus         rebindMaterials(GtsModelInstance& instance);
 
     private:
-    friend GtsModelInstanceRuntime&
-    modelInstances(ECSWorld& world, GtsModelRealizationCache& geometry, IResourceProvider* resources);
+    friend struct gts::model::ModelWorldInstaller;
     GtsModelInstanceRuntime(ECSWorld& world, GtsModelRealizationCache& geometry, IResourceProvider* resources);
     ECSWorld&                 world;
     GtsModelRealizationCache& geometry;

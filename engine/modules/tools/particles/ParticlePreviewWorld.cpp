@@ -12,12 +12,9 @@
 #include "EcsControllerContext.h"
 #include "EditorPreviewRenderData.h"
 #include "EngineToolViewportCameraControl.h"
-#include "FrustumCullingStrategy.h"
 #include "GlmConfig.h"
 #include "MaterialReferenceHelpers.h"
 #include "ParticleEffectAsset.h"
-#include "ParticleEffectComponent.h"
-#include "ParticleEffectRuntimeComponent.h"
 #include "ParticleFrameData.h"
 #include "RenderPipeline.h"
 #include "RendererParticleSceneFeature.h"
@@ -29,7 +26,7 @@
 namespace gts::tools
 {
     ParticlePreviewWorld::ParticlePreviewWorld(const ToolPreviewInputs& preview)
-        : inputs(preview), renderPipeline(std::make_unique<FrustumCullingStrategy>(true))
+        : inputs(preview)
     {
     }
 
@@ -37,7 +34,7 @@ namespace gts::tools
 
     void ParticlePreviewWorld::ensure()
     {
-        if (installed || !inputs.resources)
+        if (installed || !inputs.renderer.resources)
             return;
 
         installPreviewScene(world, inputs);
@@ -47,7 +44,6 @@ namespace gts::tools
         createCamera();
         effectEntity = world.createEntity();
         world.addComponent(effectEntity, TransformComponent{});
-        world.addComponent(effectEntity, ParticleEffectRuntimeComponent{});
         const Entity gridEntity = world.createEntity();
 
         DynamicMeshComponent mesh;
@@ -124,7 +120,7 @@ namespace gts::tools
         if (path != currentPath)
             cameraState = {};
         currentPath = path;
-        world.getComponent<ParticleEffectRuntimeComponent>(effectEntity).bind(asset, {}, 1u);
+        gts::rendering::bindParticlePreview(world, effectEntity, asset);
         resetPending = false;
     }
 
@@ -173,12 +169,7 @@ namespace gts::tools
         camera.target                      = cameraState.target;
         camera.up                          = {0.0f, 1.0f, 0.0f};
         camera.active                      = true;
-        const bool playbackPaused = !playing;
-        for (auto& layer : world.getComponent<ParticleEffectRuntimeComponent>(effectEntity).layers)
-        {
-            layer.runtime.playbackTimeScale = playbackTimeScale;
-            layer.runtime.playbackPaused    = playbackPaused;
-        }
+        gts::rendering::setParticlePreviewPlayback(world, effectEntity, playing, playbackTimeScale);
 
         TimeContext previewTime;
         previewTime.unscaledDeltaTime = std::clamp(dt, 0.0f, 0.1f);
@@ -188,7 +179,7 @@ namespace gts::tools
 
         EcsControllerContext previewCtx{.world = world, .frameData = {}};
         auto&                rendering = gts::rendering::controllerContext(previewCtx);
-        rendering.resources            = inputs.resources;
+        rendering.resources            = inputs.renderer.resources;
         previewCtx.time                = &previewTime;
         rendering.window               = viewport;
         rendering.sceneViewport        = rendering.window;
@@ -202,8 +193,7 @@ namespace gts::tools
         data.materialFrameData = renderPipeline.getLatestSnapshot().materialFrameData;
         data.objectUploads     = renderPipeline.getLatestSnapshot().objectUploads;
         data.cameraUploads     = renderPipeline.getLatestSnapshot().cameraUploads;
-        if (world.hasAny<ParticleFrameDataComponent>())
-            data.particleData = world.getSingleton<ParticleFrameDataComponent>().frameData;
+        data.particleData = gts::rendering::particleFrame(world);
         return data;
     }
 

@@ -32,6 +32,5 @@ void CameraGpuSystem::update(const EcsControllerContext& ctx)
             gpu.projMatrix    = glm::perspective(desc.fov, desc.aspectRatio, desc.nearClip, desc.farClip);
             gpu.projMatrix[1][1] *= -1; // renderer clip-space Y-flip
             gpu.active = desc.active;
-            gpu.dirty  = true;
         });
 }

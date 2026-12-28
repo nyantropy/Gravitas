@@ -57,11 +57,13 @@ void ParticleEffectHotReloadSystem::update(const EcsControllerContext& ctx)
             {
                 ParticleEmitterRuntimeComponent& runtime =
                     ctx.world.getComponent<ParticleEmitterRuntimeComponent>(entity);
-                if (runtime.appliedEffectVersion == entry.version)
+                if (runtime.appliedEffectVersion == entry.version && runtime.appliedEffectPath == emitter.effectPath &&
+                    runtime.appliedEmitterId == emitter.effectEmitterId)
                     return;
 
                 applyEffect(emitter, entry.asset);
                 runtime.particles.clear();
+                runtime.hasBounds        = false;
                 runtime.spawnAccumulator = 0.0f;
                 runtime.emitterAge       = 0.0f;
                 runtime.burstRepeatCounts.clear();
@@ -69,6 +71,8 @@ void ParticleEffectHotReloadSystem::update(const EcsControllerContext& ctx)
                 runtime.meshID    = 0;
                 runtime.boundTexturePath.clear();
                 runtime.boundMeshPath.clear();
+                runtime.appliedEffectPath    = emitter.effectPath;
+                runtime.appliedEmitterId     = emitter.effectEmitterId;
                 runtime.appliedEffectVersion = entry.version;
                 return;
             }

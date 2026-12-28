@@ -5,7 +5,7 @@
 #include "WindowSettings.h"
 #include "PresentationSettings.h"
 #include "RenderSettings.h"
-#include "time/FramePacingSettings.h"
+#include "FramePacingSettings.h"
 
 // actual graphics settings, changing these changes how the engine behaves
 struct GraphicsSettings

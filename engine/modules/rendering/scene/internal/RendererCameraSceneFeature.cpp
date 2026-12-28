@@ -9,7 +9,6 @@
 #include "CameraGpuComponent.h"
 #include "CameraGpuSystem.h"
 #include "CameraLifecycleSystem.h"
-#include "DefaultCameraControlSystem.h"
 #include "ECSWorld.h"
 #include "IResourceProvider.h"
 #include "RenderCameraSelectionComponent.h"
@@ -44,9 +43,9 @@ namespace gts::rendering
             });
 
         world.addControllerSystem<CameraLifecycleSystem>(execution.camera);
-        world.addControllerSystem<DefaultCameraControlSystem>(execution.camera);
         world.addControllerSystem<CameraGpuSystem>(execution.camera);
-        world.addControllerSystem<CameraBindingSystem>(execution.camera);
+        if (resources)
+            world.addControllerSystem<CameraBindingSystem>(execution.camera, *resources);
         world.addControllerSystem<ActiveCameraViewSystem>(execution.camera);
 
         world.forEachSnapshot<CameraDescriptionComponent>(

@@ -6,7 +6,7 @@
 #include <string_view>
 
 #include "GtsKey.h"
-#include "types/EnumName.h"
+#include "EnumName.h"
 
 namespace
 {

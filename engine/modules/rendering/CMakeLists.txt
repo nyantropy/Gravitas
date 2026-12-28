@@ -14,10 +14,7 @@ target_include_directories(gravitas_rendering_backend_access INTERFACE
     "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/lighting/systems"
     "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/internal"
     "${CMAKE_CURRENT_SOURCE_DIR}/scene/internal"
-    "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/particles/assets/internal"
-    "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/particles/components/internal"
     "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/particles/extraction"
-    "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/particles/systems"
     # Engine-owned rendering runtime integration
     "${CMAKE_CURRENT_SOURCE_DIR}/runtime"
     # Abstract interfaces (IGtsGraphicsModule, IResourceProvider)
@@ -127,7 +124,11 @@ target_link_libraries(gravitas_rendering PRIVATE gravitas_rendering_request_comp
 
 target_link_libraries(gravitas_rendering PRIVATE glfw gravitas_rendering_backend_access)
 
-target_include_directories(gravitas_rendering PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/core/ui/internal")
+target_include_directories(gravitas_rendering PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/core/ui/internal"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/particles/internal"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ecssetup/particles/systems"
+)
 
 target_link_libraries(gravitas_rendering PRIVATE gravitas_profiling_access)
 

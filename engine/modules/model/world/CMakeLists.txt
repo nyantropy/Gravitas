@@ -7,6 +7,6 @@ target_include_directories(gravitas_model_materials PUBLIC "${CMAKE_CURRENT_SOUR
 add_library(gravitas_model_world STATIC GtsModelInstanceRuntime.cpp ../public/GtsModels.cpp)
 target_link_libraries(gravitas_model_world PUBLIC gravitas_model_instances gravitas_model_contracts
     PRIVATE gravitas_model_materials gravitas_model_loading_access gravitas_model_realization_access
-    gravitas_rendering_controller_contracts gravitas_model_controller_contracts)
+    gravitas_model_controller_contracts)
 target_compile_features(gravitas_model_world PUBLIC cxx_std_20)
 target_include_directories(gravitas_model_world PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}" PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/internal")

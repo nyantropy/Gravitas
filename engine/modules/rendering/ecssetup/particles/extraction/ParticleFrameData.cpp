@@ -1,5 +1,15 @@
 #include "ParticleFrameData.h"
 
+#include "ECSWorld.h"
+#include "ParticleFrameDataComponent.h"
+
+const ParticleFrameData& gts::rendering::particleFrame(const ECSWorld& world)
+{
+    static const ParticleFrameData empty;
+    return world.hasAny<ParticleFrameDataComponent>() ? world.getSingleton<ParticleFrameDataComponent>().frameData
+                                                       : empty;
+}
+
 bool ParticleFrameData::empty() const
 {
     return drawCommands.empty() && meshDrawCommands.empty();

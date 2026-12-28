@@ -1,10 +1,8 @@
 #include "GtsModels.h"
-#include "RenderingControllerContext.h"
 #include "GtsModelControllerContext.h"
 #include "GtsModelRegistry.h"
 #include "GtsModelResource.h"
 #include "GtsModelAsset.h"
-#include "GtsModelInstanceInstallation.h"
 #include "EcsControllerContext.h"
 #include <stdexcept>
 
@@ -21,10 +19,10 @@ GtsModelRequestResult requestGtsModel(const EcsControllerContext& context, const
 }
 GtsModelInstanceRuntime& modelInstances(ECSWorld& world, const EcsControllerContext& context)
 {
-    auto* const realizations = gts::model::controllerContext(context).modelRealizations;
-    if (realizations == nullptr)
+    const auto* installer = gts::model::controllerContext(context).installer;
+    if (installer == nullptr)
         throw std::logic_error("Model instances require the engine realization service");
-    return modelInstances(world, *realizations, gts::rendering::controllerContext(context).resources);
+    return installer->install(world);
 }
 std::size_t gtsModelHierarchyUseCount(const GtsModelHandle& model)
 {

@@ -22,6 +22,7 @@
 //   The separate override path above has been retired. Rendering uses CameraGpuSystem::sync
 //   for both ordinary and late camera updates, including the matching eye position.
 //   The shared synchronization now runs once in CameraGpuSystem::update after all pose writers.
+//   Per-frame uploads retired the dirty flag described above.
 //
 //   CameraBindingSystem (controller):
 //     Allocates viewID on first encounter. The renderer uploads active camera
@@ -39,6 +40,5 @@ struct CameraGpuComponent
 
     glm::vec3 worldPosition{0.0f};
 
-    bool dirty  = true;
     bool active = false; // true = RenderCommandExtractor should use this camera
 };

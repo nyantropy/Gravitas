@@ -1,5 +1,6 @@
 #include "GravitasEngineImpl.h"
 #include <algorithm>
+#include <exception>
 #include <iostream>
 #include <memory>
 #include <utility>
@@ -72,7 +73,9 @@ bool GravitasEngine::Impl::switchScene(std::string name, const GtsSceneTransitio
 }
 
 GravitasEngine::Impl::Impl(EngineConfig config)
-    : engineConfig(std::move(config)), platform(engineConfig.graphics), gameLoop(engineConfig.simulation)
+    : engineConfig(std::move(config)), platform(engineConfig.graphics), gameLoop(engineConfig.simulation),
+      rendererInstaller{platform.graphics().getResourceProvider()},
+      modelInstaller{modelRealizations, rendererInstaller.resources}
 {
     if (engineConfig.tools.debugOverlayEnabledByDefault)
         platform.graphics().toggleDebugOverlay();
@@ -101,7 +104,7 @@ GravitasEngine::Impl::Impl(EngineConfig config)
     if (engineConfig.tools.enabled)
     {
         toolRuntime = std::make_unique<gts::tools::EngineToolRuntime>(gts::tools::ToolExecutionInputs{
-            gts::execution::groups::Tools, {gts::execution::rendererExecutionInputs(), renderingRuntime->resources()}});
+            gts::execution::groups::Tools, {gts::execution::rendererExecutionInputs(), rendererInstaller}});
         installEngineModule(*toolRuntime);
     }
 }
@@ -130,7 +133,14 @@ void GravitasEngine::Impl::shutdown()
 {
     if (shutdownComplete)
         return;
-    platform.graphics().waitIdle();
+    try
+    {
+        platform.graphics().waitIdle();
+    }
+    catch (const std::exception& error)
+    {
+        std::cerr << "Graphics shutdown wait failed: " << error.what() << '\n';
+    }
     unloadActiveScene();
     if (toolRuntime != nullptr)
     {

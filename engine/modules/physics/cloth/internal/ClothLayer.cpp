@@ -10,7 +10,7 @@
 #include "ClothPattern.h"
 #include "GtsModelCloth.h"
 #include "TriangleProjection.h"
-#include "threading/ThreadPool.h"
+#include "ThreadPool.h"
 
 namespace gts::physics
 {

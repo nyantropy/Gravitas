@@ -340,6 +340,7 @@ Core also provides these foundational utilities through `gravitas_core`:
 | [EnginePaths.h](engine/core/paths/EnginePaths.h) | Read-only compiled engine/resource paths; `ENGINE_ROOT_CSTR` and `ENGINE_RESOURCES_CSTR` are constant pointers. |
 | [Timer.h](engine/core/time/Timer.h) | `tick()` advances elapsed seconds/frame count and returns frame delta seconds; `getElapsedTime()` and `getFrameCount()` observe that timer. Replaces `Timer.hpp`. |
 | [ThreadPool.h](engine/core/threading/ThreadPool.h) | `parallelFor(count, task)` invokes a borrowed callable once per index and returns after completion. Accepts temporary, named and const callables. The calling thread participates; zero workers runs serially. Dispatches must not overlap or nest on the same pool; tasks must not throw. |
+| [EnumName.h](engine/core/types/EnumName.h) | `gts::enumValue` and `gts::enumName` search an array of `gts::EnumName<Enum>` and return the first match or `std::nullopt`. Names borrow the underlying strings. |
 | [Tween.h](engine/core/tween/Tween.h) | `gts::tween::Tween<T>` owns interpolation state; `lerp` and `applyEase` provide shared interpolation/easing. Template definitions remain in the header; easing links through core. |
 | [MotionPath.h](engine/core/tween/MotionPath.h) | `gts::tween::MotionPath` owns a 3D path. `length()` gives its approximate length in world units. `sample(progress)` returns a position and a unit direction in point order. |
 | [EngineServiceRegistry.h](engine/core/module/EngineServiceRegistry.h) | Registration borrows a service by type; lookup returns an optional non-owning pointer. Unregister/clear remove borrows without deleting services. |
@@ -581,8 +582,10 @@ change callback registration during notification.
 Rendering installs through
 [installRendererFeature](engine/modules/rendering/scene/RendererSceneFeature.h).
 It owns the concrete registration order, scene/world resource borrowing,
-descriptor companions and teardown. Resource providers must outlive installed
-consumers. Public authoring does not entail explicit renderer cache resets.
+descriptor companions and teardown. The runtime supplies a resource provider
+that outlives the world. Installation in an isolated world without a provider
+skips camera buffer allocation and leaves the active-camera view invalid.
+Public authoring does not entail explicit renderer cache resets.
 
 | Authoring surface | What the application supplies |
 | --- | --- |
@@ -613,7 +616,10 @@ companions/buffers and uploads after the appropriate frame fence. Do not allocat
 camera/object slots, write GPU components or manually reproduce that pipeline.
 Editing camera active/target/lens values requires no private GPU dirty flag.
 Use the observed active-camera view for UI projection, not as a mutable camera.
-Tools author the camera pose and lens before scene controllers. Rendering
+Tools author the camera pose and lens before scene controllers. Let the
+renderer install transform resolution when using its default camera controls.
+It registers those controls first so movement affects the current frame.
+Register application pose writers before transform resolution. Rendering
 resolves transforms, updates camera matrices and publishes the selected view
 in the scene camera pass. Register camera-dependent UI after the renderer
 feature so it sees the same view as gizmos, picking and drawing. The renderer
@@ -854,7 +860,9 @@ The renderer owns runtime particles, reload registries, budget singletons, frame
 packets and the scene subinstaller behind private include paths. The emitter,
 math and reload systems use paired `.h`/`.cpp` implementations; simulation and
 render extraction have separate source files. Failed reload/stat operations leave
-the active descriptor unchanged. Successful reloads reset live particles, emitter
+the active descriptor unchanged. With `reloadFromEffect` enabled, changing
+`effectPath` or `effectEmitterId` rebinds a single emitter even when the file
+versions match. Successful reloads reset live particles, emitter
 time, burst counts and resource bindings. Single-emitter reloads preserve
 random state. Whole effects restart from their binding seeds. Frame services
 remain current-call borrows.
@@ -1264,8 +1272,9 @@ The engine's model registry/realization context is private. Applications request
 models and create occurrences through `GtsModels.h` without accessing those services.
 Loading and realization caches, cooked definitions, realized geometry/material
 associations and palette state also have private engine include paths. The world
-creation service is configured through `modelInstances(world, ctx)`; applications
-do not construct it or supply engine caches/resource providers.
+creation service is configured through `modelInstances(world, ctx)`. The host
+supplies caches and resource providers that outlive the world. The service
+does not retain the frame context or its frame-scoped services.
 It is world-owned and noncopyable; retain instances, not the borrowed service.
 
 The handle is a shared immutable `GtsModelResource`. Instance creation returns a

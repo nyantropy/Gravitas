@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "types/EnumName.h"
+#include "EnumName.h"
 #include "GlmConfig.h"
 #include "ParticleEmitterComponent.h"
 #include "ParticleTypes.h"

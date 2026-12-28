@@ -16,7 +16,7 @@
 #include "GtsModelInstance.h"
 #include "ModelInstanceComponent.h"
 #include "WorldTransformComponent.h"
-#include "threading/ThreadPool.h"
+#include "ThreadPool.h"
 
 namespace gts::physics
 {

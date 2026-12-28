@@ -1,5 +1,4 @@
 #include "EngineToolShellSystem.h"
-#include "ParticleEffectRegistry.h"
 #include "RenderingControllerContext.h"
 #include "UiControllerContext.h"
 #include <cstdint>

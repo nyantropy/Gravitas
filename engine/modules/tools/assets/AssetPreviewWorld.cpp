@@ -27,7 +27,6 @@
 #include "EcsControllerContext.h"
 #include "EditorPreviewRenderData.h"
 #include "EngineToolViewportCameraControl.h"
-#include "FrustumCullingStrategy.h"
 #include "GlmConfig.h"
 #include "MaterialReferenceHelpers.h"
 #include "ModelInstanceComponent.h"
@@ -57,7 +56,7 @@ namespace gts::tools
         float     radius = 0.75f;
     };
     AssetPreviewWorld::AssetPreviewWorld(const ToolPreviewInputs& preview)
-        : inputs(preview), renderPipeline(std::make_unique<FrustumCullingStrategy>(true))
+        : inputs(preview)
     {
     }
 
@@ -65,7 +64,7 @@ namespace gts::tools
 
     void AssetPreviewWorld::ensure()
     {
-        if (installed || !inputs.resources)
+        if (installed || !inputs.renderer.resources)
             return;
 
         // Consume this frame's lines before transform and geometry preparation.
@@ -406,7 +405,7 @@ namespace gts::tools
 
         EcsControllerContext previewCtx{.world = world, .frameData = {}};
         auto&                rendering = gts::rendering::controllerContext(previewCtx);
-        rendering.resources            = inputs.resources;
+        rendering.resources            = inputs.renderer.resources;
         previewCtx.time                = &previewTime;
         rendering.window               = viewport;
         rendering.sceneViewport        = rendering.window;
@@ -488,7 +487,7 @@ namespace gts::tools
         data.objectUploads     = snapshot.objectUploads;
         data.cameraUploads     = snapshot.cameraUploads;
         if (!clothSelection || clothView != ClothView::Isolate)
-            data.modelFrame = renderPipeline.extractModels(world, inputs.resources);
+            data.modelFrame = renderPipeline.extractModels(world, inputs.renderer.resources);
         return data;
     }
 

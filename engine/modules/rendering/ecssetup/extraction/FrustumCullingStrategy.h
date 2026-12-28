@@ -1,24 +1,21 @@
 #pragma once
 
-#include <cstddef>
+#include <cstdint>
 
-#include "FrustumCuller.h"
-#include "IVisibilityStrategy.h"
+#include "RenderExtractionSnapshot.h"
 
-class FrustumCullingStrategy : public IVisibilityStrategy
+class FrustumCullingStrategy
 {
     public:
     explicit FrustumCullingStrategy(bool enabled = true);
 
-    void filter(RenderExtractionSnapshot& snapshot) override;
+    void filter(RenderExtractionSnapshot& snapshot);
 
-    void setEnabled(bool newEnabled) override;
+    void setEnabled(bool newEnabled);
 
-    void toggleFreeze() override;
+    void setFrozen(bool frozen);
 
-    bool isFrozen() const override;
-
-    void resetCache() override;
+    void resetCache();
 
     private:
     bool          enabled = true;

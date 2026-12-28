@@ -71,7 +71,8 @@ struct ParticleFrameData
     void clear();
 };
 
-struct ParticleFrameDataComponent
+class ECSWorld;
+namespace gts::rendering
 {
-    ParticleFrameData frameData;
-};
+    const ParticleFrameData& particleFrame(const ECSWorld& world);
+} // namespace gts::rendering

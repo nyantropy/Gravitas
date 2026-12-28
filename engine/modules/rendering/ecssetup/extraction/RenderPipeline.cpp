@@ -55,7 +55,7 @@ namespace
     }
 } // namespace
 
-RenderPipeline::RenderPipeline(std::unique_ptr<IVisibilityStrategy> strategy) : visibilityStrategy(std::move(strategy))
+RenderPipeline::RenderPipeline(bool frustumCullingEnabled) : visibility(frustumCullingEnabled)
 {
 }
 
@@ -65,8 +65,7 @@ const std::vector<RenderCommand>& RenderPipeline::build(ECSWorld& world)
     RenderExtractionSnapshot& snapshot = snapshotBuilder.build(world);
     const auto                t1       = std::chrono::steady_clock::now();
 
-    if (visibilityStrategy)
-        visibilityStrategy->filter(snapshot);
+    visibility.filter(snapshot);
     const auto t2 = std::chrono::steady_clock::now();
 
     const auto& result = extractor.extract(snapshot);
@@ -123,24 +122,18 @@ const RenderExtractionSnapshot& RenderPipeline::getLatestSnapshot() const
 
 void RenderPipeline::setVisibilityEnabled(bool enabled)
 {
-    if (visibilityStrategy)
-        visibilityStrategy->setEnabled(enabled);
+    visibility.setEnabled(enabled);
 }
 
 void RenderPipeline::setVisibilityFrozen(bool frozen)
 {
-    if (!visibilityStrategy)
-        return;
-
-    if (visibilityStrategy->isFrozen() != frozen)
-        visibilityStrategy->toggleFreeze();
+    visibility.setFrozen(frozen);
 }
 
 void RenderPipeline::resetSceneState()
 {
     snapshotBuilder.resetSceneState();
     extractor.reset();
-    if (visibilityStrategy)
-        visibilityStrategy->resetCache();
+    visibility.resetCache();
     lastPipelineMetrics = {};
 }

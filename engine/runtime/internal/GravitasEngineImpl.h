@@ -10,10 +10,12 @@
 #include "GtsCommandBuffer.h"
 #include "EngineServiceRegistry.h"
 #include "GtsModelRegistry.h"
+#include "GtsModelControllerContext.h"
 #include "GtsModelRealizationCache.h"
 #include "SceneManager.h"
 #include "ProfileAccumulator.h"
 #include "RenderViewport.h"
+#include "RendererWorldInstaller.h"
 #include "ToolLaunchPreset.h"
 struct EcsControllerContext;
 class ECSWorld;
@@ -42,9 +44,11 @@ struct GravitasEngine::Impl
     GtsGameLoop gameLoop;
 
     // installed engine-level service registry and module lifecycle hooks
-    EngineServiceRegistry    serviceRegistry;
-    GtsModelRegistry         modelRegistry;
-    GtsModelRealizationCache modelRealizations;
+    EngineServiceRegistry                        serviceRegistry;
+    GtsModelRegistry                             modelRegistry;
+    GtsModelRealizationCache                     modelRealizations;
+    const gts::rendering::RendererWorldInstaller rendererInstaller;
+    const gts::model::ModelWorldInstaller        modelInstaller;
     // Entries borrow the runtime modules until reverse unregistration during shutdown.
     std::vector<IEngineModule*> engineModules;
 
@@ -58,11 +62,11 @@ struct GravitasEngine::Impl
     std::unique_ptr<gts::tools::EngineToolRuntime> toolRuntime;
 
     // Per-frame state — persistent fields for building EcsControllerContext
-    TimeContext      timeContext;
-    GtsCommandBuffer engineCommands;
+    TimeContext        timeContext;
+    GtsCommandBuffer   engineCommands;
     RenderViewportRect window;
-    bool             uiEnabled         = true;
-    int              maxFrameRate      = 0;
+    bool               uiEnabled    = true;
+    int                maxFrameRate = 0;
 
     bool engineRunning = true;
 

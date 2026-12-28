@@ -18,6 +18,7 @@
 #include "ParticleEffectRuntimeComponent.h"
 #include "ParticleEmitterRuntimeComponent.h"
 #include "ParticleFrameData.h"
+#include "ParticleFrameDataComponent.h"
 #include "ActiveCameraViewSystem.h"
 #include "ThreadPool.h"
 #include "TransformMatrixHelpers.h"

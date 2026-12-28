@@ -4,7 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <system_error>
-#include "types/EnumName.h"
+#include "EnumName.h"
 #include <limits>
 #include <cctype>
 #include <cstdint>

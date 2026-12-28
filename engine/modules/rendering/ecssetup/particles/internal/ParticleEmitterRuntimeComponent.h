@@ -39,6 +39,8 @@ struct ParticleEmitterRuntimeComponent
     mesh_id_type    meshID    = 0;
     std::string     boundTexturePath;
     std::string     boundMeshPath;
+    std::string     appliedEffectPath;
+    std::string     appliedEmitterId;
     uint64_t        appliedEffectVersion = 0;
 
     bool               hasBounds             = false;

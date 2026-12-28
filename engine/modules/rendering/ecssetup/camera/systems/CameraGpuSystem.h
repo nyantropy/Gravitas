@@ -16,6 +16,7 @@
 //   - Computes projection matrix via glm::perspective with renderer clip-space Y-flip
 //   - Syncs the active flag from CameraDescriptionComponent
 //   - Writes matrices into CameraGpuComponent and sets dirty = true
+//     Per-frame uploads have since replaced dirty tracking.
 //
 // Does not allocate GPU resources or descriptor sets — that is
 // CameraBindingSystem's exclusive responsibility.

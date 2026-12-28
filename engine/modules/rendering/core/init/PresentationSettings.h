@@ -1,7 +1,7 @@
 #pragma once
 
 #include <array>
-#include "types/EnumName.h"
+#include "EnumName.h"
 
 enum class PresentModePreference
 {

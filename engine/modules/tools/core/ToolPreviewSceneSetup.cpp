@@ -1,7 +1,5 @@
 #include "ToolPreviewSceneSetup.h"
 #include "GtsStaticVertex.h"
-#include "RendererCameraSceneFeature.h"
-#include "RendererGeometrySceneFeature.h"
 #include "ToolExecutionInputs.h"
 #include "TransformSceneFeature.h"
 
@@ -11,8 +9,7 @@ namespace gts::tools
     {
         const auto& execution = inputs.execution;
         gts::transform::installTransformFeature(world, execution.defaultSelection, execution.preparation);
-        gts::rendering::installRendererGeometrySceneFeature(world, inputs.resources, execution);
-        gts::rendering::installRendererCameraSceneFeature(world, inputs.resources, execution);
+        inputs.renderer.install(world, execution);
     }
 
     void appendPreviewGridLine(std::vector<GtsStaticVertex>& vertices,

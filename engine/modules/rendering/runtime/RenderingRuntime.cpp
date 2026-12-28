@@ -2,7 +2,6 @@
 #include "CameraDefaultBindings.h"
 #include "input/UiDefaultBindings.h"
 #include "EngineServiceRegistry.h"
-#include "FrustumCullingStrategy.h"
 #include "IGtsGraphicsModule.h"
 #include "IResourceProvider.h"
 #include "InputBindingRegistry.h"
@@ -20,8 +19,7 @@ namespace gts::rendering
                                        GraphicsSettingsCallback graphicsSettingsCallback)
         : graphics(graphics), frameBuildModeSelector(frameBuildModeSelector),
           graphicsSettingsCallback(std::move(graphicsSettingsCallback)),
-          renderPipeline(
-              std::make_unique<RenderPipeline>(std::make_unique<FrustumCullingStrategy>(frustumCullingEnabled))),
+          renderPipeline(std::make_unique<RenderPipeline>(frustumCullingEnabled)),
           uiSystem(std::make_unique<UiSystem>(graphics.getResourceProvider(), graphics.textClipboard()))
     {
         if (frameBuildModeSelector == nullptr)

@@ -247,7 +247,7 @@ void VulkanGraphics::shutdown()
 {
     if (!backendContext)
         return;
-    vkDeviceWaitIdle(backendContext->device());
+    // ForwardRenderer waits and reports failures before destroying frame resources.
     resizeEventToken = {};
 
     renderer.reset();
@@ -402,7 +402,7 @@ bool VulkanGraphics::recreateSwapchainResourcesIfPossible()
     if (width <= 0 || height <= 0 || vContext == nullptr || renderer == nullptr)
         return false;
 
-    vkDeviceWaitIdle(backendContext->device());
+    waitIdle();
     renderer->releaseFrameResources();
     vContext->recreateSwapChain(requested.presentation.mode);
     const auto output = vContext->getFrameOutputExtent();

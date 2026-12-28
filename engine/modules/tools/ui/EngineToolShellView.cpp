@@ -1,5 +1,5 @@
 #include "EngineToolShellSystem.h"
-#include "ParticleEffectRegistry.h"
+#include "RendererParticleSceneFeature.h"
 #include "RenderingControllerContext.h"
 #include "UiControllerContext.h"
 #include <algorithm>
@@ -270,12 +270,7 @@ namespace gts::tools
         for (const auto& file : particleFiles.files())
             effectPaths.push_back(file.generic_string());
 
-        if (world.hasAny<ParticleEffectRegistryComponent>())
-        {
-            const ParticleEffectRegistryComponent& registry = world.getSingleton<ParticleEffectRegistryComponent>();
-            for (const auto& entry : registry.effects)
-                effectPaths.push_back(entry.first);
-        }
+        gts::rendering::appendParticleEffectPaths(world, effectPaths);
 
         world.forEach<ParticleEmitterComponent>(
             [&](Entity, ParticleEmitterComponent& emitter)

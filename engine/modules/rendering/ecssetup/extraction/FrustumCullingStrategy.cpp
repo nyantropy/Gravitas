@@ -1,4 +1,5 @@
 #include "FrustumCullingStrategy.h"
+#include "FrustumCuller.h"
 
 FrustumCullingStrategy::FrustumCullingStrategy(bool enabled) : enabled(enabled) {}
 
@@ -39,15 +40,11 @@ void FrustumCullingStrategy::setEnabled(bool newEnabled)
     enabled = newEnabled;
 }
 
-void FrustumCullingStrategy::toggleFreeze()
+void FrustumCullingStrategy::setFrozen(bool newFrozen)
 {
-    frozen     = !frozen;
-    cacheValid = false;
-}
-
-bool FrustumCullingStrategy::isFrozen() const
-{
-    return frozen;
+    if (frozen != newFrozen)
+        cacheValid = false;
+    frozen = newFrozen;
 }
 
 void FrustumCullingStrategy::resetCache()

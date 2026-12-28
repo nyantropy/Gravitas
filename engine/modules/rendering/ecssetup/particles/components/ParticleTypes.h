@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <vector>
 
-#include "types/EnumName.h"
+#include "EnumName.h"
 #include "GlmConfig.h"
 
 enum class ParticleEmitterShape
