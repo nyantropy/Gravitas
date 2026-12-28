@@ -12,6 +12,22 @@
 
 namespace gts::tools
 {
+    namespace
+    {
+        std::filesystem::path sourcePath(std::filesystem::path root, const std::filesystem::path& file)
+        {
+            for (const auto& part : file)
+            {
+                if (part == "." || part == ".." || part.has_root_path())
+                    throw std::invalid_argument("Choose a file inside the dialogue directory");
+                root /= part;
+                if (std::filesystem::is_symlink(root))
+                    throw std::invalid_argument("Choose a path without symbolic links");
+            }
+            return root;
+        }
+    } // namespace
+
     std::size_t DialogueDraft::rows(const dialogue::DialogueNode& node)
     {
         // A continuation can also be the fallback when no choice is visible.
@@ -51,7 +67,7 @@ namespace gts::tools
 
     bool DialogueDraft::dirty() const
     {
-        return !sourceTime || beforeTyping.has_value() || history.dirty();
+        return !graphRevision || beforeTyping.has_value() || history.dirty();
     }
 
     bool DialogueDraft::canRestore(bool redo) const
@@ -404,22 +420,12 @@ namespace gts::tools
 
         try
         {
-            for (const auto& part : fs::path(file))
-                if (part == "." || part == "..")
-                    throw std::invalid_argument("Choose a file inside the dialogue directory");
             file += ".json";
             if (drafts.contains(file))
                 throw std::invalid_argument("A conversation already uses this file");
             for (const auto& directory : {root, catalog.presentationDirectory})
             {
-                auto path = directory;
-                for (const auto& part : fs::path(file))
-                {
-                    path /= part;
-                    if (fs::is_symlink(path))
-                        throw std::invalid_argument("Choose a path without symbolic links");
-                }
-                if (fs::exists(path))
+                if (sourceRevision(sourcePath(directory, file)))
                     throw std::invalid_argument("A graph or presentation already uses this file");
             }
             refresh();
@@ -456,7 +462,7 @@ namespace gts::tools
     {
         if (auto* draft = current())
             draft->finishTyping();
-        if (reload && current() && !current()->sourceTime)
+        if (reload && current() && !current()->graphRevision)
         {
             drafts.erase(file);
             std::erase(files, file);
@@ -474,13 +480,13 @@ namespace gts::tools
         try
         {
             DialogueDraft draft;
-            draft.sourceTime = std::filesystem::last_write_time(root / file);
+            draft.graphRevision = sourceRevision(sourcePath(root, file));
             draft.document   = dialogue::DialogueGraphDocument::load(root / file, dialogue::DialogueReadMode::Editing);
-            const auto presentationPath = catalog.presentationDirectory / file;
-            if (std::filesystem::exists(presentationPath))
+            const auto presentationPath = sourcePath(catalog.presentationDirectory, file);
+            draft.presentationRevision  = sourceRevision(presentationPath);
+            if (draft.presentationRevision)
             {
-                draft.presentationTime = std::filesystem::last_write_time(presentationPath);
-                draft.presentation     = vn::DialoguePresentation::load(
+                draft.presentation = vn::DialoguePresentation::load(
                     presentationPath, draft.document.graph, dialogue::DialogueReadMode::Editing);
             }
             draft.arrange(true);
@@ -501,41 +507,48 @@ namespace gts::tools
             return;
         try
         {
-            const auto path             = root / selected;
-            const auto presentationPath = catalog.presentationDirectory / selected;
-            const bool exists           = std::filesystem::exists(presentationPath);
-            if (std::filesystem::exists(path) != draft->sourceTime.has_value() ||
-                (draft->sourceTime && std::filesystem::last_write_time(path) != draft->sourceTime) ||
-                exists != draft->presentationTime.has_value() ||
-                (exists && std::filesystem::last_write_time(presentationPath) != draft->presentationTime))
-            {
-                error = "Source file changed on disk. Reload before saving.";
-                return;
-            }
+            const auto path             = sourcePath(root, selected);
+            const auto presentationPath = sourcePath(catalog.presentationDirectory, selected);
             draft->finishTyping();
             if (!draft->validate(catalog))
                 return;
-            std::filesystem::create_directories(path.parent_path());
-            std::filesystem::create_directories(presentationPath.parent_path());
-            const auto previous = exists ? GtsJsonParser::loadFile(presentationPath) : GtsJsonValue{};
-            draft->presentation.save(presentationPath, draft->document.graph);
+
+            PendingSave graph(path, draft->graphRevision);
+            PendingSave presentation(presentationPath, draft->presentationRevision);
+            draft->document.save(graph.stagingPath());
+            draft->presentation.save(presentation.stagingPath(), draft->document.graph);
+            graph.checkSource();
+            presentation.checkSource();
+
+            const auto previous =
+                draft->presentationRevision ? GtsJsonParser::loadFile(presentationPath) : GtsJsonValue{};
+            const auto published = presentation.publish();
             try
             {
-                draft->document.save(path);
+                draft->graphRevision = graph.publish();
             }
-            catch (...)
+            catch (const std::exception& failure)
             {
-                if (exists)
+                try
                 {
-                    GtsJsonParser::replaceFile(presentationPath, previous);
-                    draft->presentationTime = std::filesystem::last_write_time(presentationPath);
+                    if (sourceRevision(presentationPath) != published)
+                        throw std::runtime_error("Presentation changed after publication");
+                    if (draft->presentationRevision)
+                    {
+                        GtsJsonParser::replaceFile(presentationPath, previous);
+                        draft->presentationRevision = sourceRevision(presentationPath);
+                    }
+                    else
+                        std::filesystem::remove(presentationPath);
                 }
-                else
-                    std::filesystem::remove(presentationPath);
+                catch (const std::exception& recovery)
+                {
+                    throw std::runtime_error(std::string(failure.what()) + ". Could not restore " +
+                                             presentationPath.string() + " / " + recovery.what());
+                }
                 throw;
             }
-            draft->presentationTime = std::filesystem::last_write_time(presentationPath);
-            draft->sourceTime       = std::filesystem::last_write_time(path);
+            draft->presentationRevision = published;
             draft->history.markSaved();
             error.clear();
         }

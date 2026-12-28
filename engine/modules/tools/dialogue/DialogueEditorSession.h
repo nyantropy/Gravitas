@@ -14,6 +14,7 @@
 #include "DirectoryListing.h"
 #include "DialogueToolCatalog.h"
 #include "EditHistory.h"
+#include "SourceFile.h"
 #include "GlmConfig.h"
 
 namespace gts::tools
@@ -57,8 +58,8 @@ namespace gts::tools
             std::string                     selection;
         };
         EditHistory<Snapshot>                          history;
-        std::optional<std::filesystem::file_time_type> sourceTime;
-        std::optional<std::filesystem::file_time_type> presentationTime;
+        std::optional<SourceRevision> graphRevision;
+        std::optional<SourceRevision> presentationRevision;
         void                                           editText(std::string& field, const std::string& text);
         void                                           finishTyping();
         bool                                           dirty() const;

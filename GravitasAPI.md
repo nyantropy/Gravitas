@@ -3460,7 +3460,11 @@ tree. Its default is a sibling directory named `presentations`. Each
 [companion file](#dialogue-presentation-files) has the graph's relative path.
 Supply runtime image paths in `dialogueCatalog.images` for the backdrop and
 character pickers. A graph without a companion starts in World mode.
-**Save** checks both modification times and writes both files. **Reload**,
+**Save** stages both files, checks modification times and sizes against the
+opened revisions and publishes the presentation before the graph. A failed
+graph replacement triggers presentation recovery. Save errors leave the draft
+unsaved and report recovery failures. This does not lock out other writers
+or guarantee recovery after a process crash. **Reload**,
 **Undo** and **Redo** cover both. Duplicating a card copies its cues and
 shares its stage. Deleting a card removes its cues.
 
