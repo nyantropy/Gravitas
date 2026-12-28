@@ -7,6 +7,7 @@
 #include "IEngineModule.h"
 
 struct EcsControllerContext;
+class UiSystem;
 
 namespace gts::tools
 {
@@ -23,6 +24,7 @@ namespace gts::tools
         void        registerInputBindings(InputBindingRegistry& input) override;
         void        beforeSceneLoad(GtsScene&, EcsControllerContext&) override;
         void        prepare(const EcsControllerContext& ctx);
+        bool        updateExclusiveFrame(UiSystem& ui, float dt);
         bool        applyCommands(const EcsControllerContext& ctx);
         void        updateBeforeScene(const EcsControllerContext& ctx);
         void        updateAfterScene(const EcsControllerContext& ctx);

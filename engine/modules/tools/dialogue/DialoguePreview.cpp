@@ -6,20 +6,18 @@
 #include "DialogueEditorSession.h"
 #include "ToolPaneWidgets.h"
 #include "UiSystem.h"
+#include "VNDialogueUiConfig.h"
 
 namespace gts::tools
 {
-    DialoguePreview::DialoguePreview(UiSystem&              ui,
-                                     UiSurfaceId            surface,
-                                     const DialogueDraft&   draft,
-                                     BitmapFont&            inFont,
-                                     vn::VNDialogueUiConfig config)
+    DialoguePreview::DialoguePreview(UiSystem& ui, UiSurfaceId surface, const DialogueDraft& draft, BitmapFont& inFont)
         : font(inFont)
     {
         auto graph      = draft.document.graph;
         graph.startNode = draft.selection;
         // Every route is inspectable. This runtime has no handlers or world.
-        auto& capacity = config.profile.interactionLayout.choiceStack.maxChoices;
+        vn::VNDialogueUiConfig config;
+        auto&                  capacity = config.profile.interactionLayout.choiceStack.maxChoices;
         for (auto& [id, node] : graph.nodes)
         {
             capacity = std::max(capacity, node.choices.size());
@@ -28,8 +26,10 @@ namespace gts::tools
         }
         dialogue.start(std::move(graph));
 
-        if (!config.font)
-            config.font = &font;
+        const auto backdrop = ui.createNode(surface, UiNodeType::Rect, ui.getRoot(surface));
+        ui.setLayout(surface, backdrop, gts::ui::fillLayout());
+        toolui::setRectPayload(ui, surface, backdrop, ToolTheme::barBackground);
+        config.font               = &font;
         config.showContinuePrompt = false;
         view.mount(ui, surface, config);
     }

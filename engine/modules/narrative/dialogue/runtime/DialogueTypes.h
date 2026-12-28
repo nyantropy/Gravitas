@@ -1,8 +1,10 @@
 #pragma once
 
 #include <cstddef>
+#include <set>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace gts::dialogue
@@ -44,7 +46,27 @@ namespace gts::dialogue
         std::vector<DialogueAction> onExitActions;
         bool                        end = false;
 
+        bool canContinue() const;
         bool operator==(const DialogueNode&) const = default;
+    };
+
+    enum class DialogueReadMode
+    {
+        Playback,
+        Editing
+    };
+
+    struct DialogueIssue
+    {
+        std::string nodeId;
+        std::string message;
+        bool        warning = false;
+    };
+
+    struct DialogueTopology
+    {
+        std::set<std::pair<std::string, std::size_t>> loops;
+        std::vector<std::string>                      unreachable;
     };
 
     struct DialogueGraph
@@ -53,7 +75,9 @@ namespace gts::dialogue
         std::string                                   startNode;
         std::unordered_map<std::string, DialogueNode> nodes;
 
-        const DialogueNode* findNode(const std::string& nodeId) const;
+        const DialogueNode*        findNode(const std::string& nodeId) const;
+        DialogueTopology           topology() const;
+        std::vector<DialogueIssue> linkIssues() const;
 
         bool operator==(const DialogueGraph&) const = default;
     };

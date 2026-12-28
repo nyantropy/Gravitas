@@ -325,10 +325,7 @@ namespace gts::tools
         auto& branch = node.choices[choice];
         if (group == Group::Actions)
             return change(branch.actions, catalog.actions);
-        if (!change(branch.conditions, catalog.conditions))
-            return false;
-        draft.updateLoops();
-        return true;
+        return change(branch.conditions, catalog.conditions);
     }
 
     void DialogueRules::clearRows(ui::UiWidgetContext& context)

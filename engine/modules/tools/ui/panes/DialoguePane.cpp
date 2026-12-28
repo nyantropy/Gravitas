@@ -54,6 +54,8 @@ namespace gts::tools
         reload.build(context, content(), button("Reload", fill, ToolTheme::buttonTextScale));
         save.build(context, content(), button("Save", fill, ToolTheme::buttonTextScale));
         inspect.build(context, content(), button("Edit", fill, ToolTheme::buttonTextScale));
+        issue.build(context, content(), button("", fill, ToolTheme::smallTextScale));
+        nextIssue.build(context, content(), button("Next issue", fill, ToolTheme::smallTextScale));
         inspector.build(context, content(), font);
         canvas.build(context, content(), font);
         message.build(context,
@@ -102,6 +104,7 @@ namespace gts::tools
             x += slot;
         }
         const auto extent = glm::max(glm::vec2(1), glm::vec2(width - left - right, height - 86));
+        const bool valid  = draft && draft->validate(editor.catalog);
         canvas.sync(context, toolui::rect(left / width, 50 / height, extent.x / width, extent.y / height), extent);
         inspector.sync(context,
                        toolui::rect(1 - right / width, 50 / height, right / width, extent.y / height),
@@ -150,11 +153,37 @@ namespace gts::tools
             }
             outline.sync(context, rows);
         }
-        const bool alert = !editor.error.empty() || confirmReload;
+        const bool showIssues =
+            draft && !draft->issues.empty() && editor.error.empty() && !confirmReload && !canvas.linking();
+        const bool  alert    = !editor.error.empty() || confirmReload || showIssues;
+        const bool  multiple = showIssues && draft->issues.size() > 1;
+        std::string description;
+        if (showIssues)
+        {
+            if (changed || issueIndex >= draft->issues.size())
+                issueIndex = 0;
+            const auto& problem = draft->issues[issueIndex];
+            description         = std::to_string(issueIndex + 1) + "/" + std::to_string(draft->issues.size()) +
+                                  (problem.warning ? "   Warning   /   " : "   Error   /   ") +
+                                  (problem.nodeId.empty() ? "" : problem.nodeId + "   /   ") + problem.message;
+            if (problem.nodeId.empty())
+                description += ". Select a card and use Set start";
+        }
+        else
+            issueIndex = 0;
+        place(issue.root(), left + 10, height - 34, width - left - 20 - (multiple ? 120 : 0), 32);
+        place(nextIssue.root(), width - 124, height - 34, 114, 32);
+        syncToolButton(context, issue, showIssues, description, true, false, ToolButtonStyle::Action, true);
+        syncToolButton(context, nextIssue, multiple, "Next issue", true, false);
         place(message.root(), left + 10, height - 36, width - left - 20, 36);
         message.setVisible(context, !editor.error.empty());
         message.setText(context, editor.error);
-        syncToolButton(context, start, true, "Start", draft, false);
+        syncToolButton(context,
+                       start,
+                       true,
+                       "Start",
+                       draft && draft->document.graph.nodes.contains(draft->document.graph.startNode),
+                       false);
         syncToolButton(context, fit, true, "Fit", draft, false);
         syncToolButton(context, arrange, true, "Arrange", draft, false);
         syncToolButton(context, add, true, "+ Node", draft, false);
@@ -168,7 +197,7 @@ namespace gts::tools
                        false,
                        ToolButtonStyle::Action,
                        confirmReload);
-        syncToolButton(context, save, true, "Save", draft, dirty);
+        syncToolButton(context, save, true, "Save", valid, dirty);
         syncToolButton(context, inspect, true, "Edit", draft, inspecting);
         title.setVisible(context, !compact || (!alert && !canvas.linking()));
         title.setText(context,
@@ -177,7 +206,8 @@ namespace gts::tools
                                    : saved ? "    Saved"
                                            : "")
                             : "Dialogue");
-        hint.setVisible(context, draft && editor.error.empty() && (!compact || confirmReload || canvas.linking()));
+        hint.setVisible(
+            context, draft && !showIssues && editor.error.empty() && (!compact || confirmReload || canvas.linking()));
         if (confirmReload)
             hint.setText(context, "Discard unsaved edits? Click Discard to reload or click elsewhere to cancel.");
         else if (canvas.linking())
@@ -245,6 +275,16 @@ namespace gts::tools
         const auto      bounds  = context.document.findNode(canvas.root())->computedLayout.bounds;
         const auto&     metrics = context.document.surfaceMetrics();
         const glm::vec2 size{bounds.width * metrics.pixelWidth(), bounds.height * metrics.pixelHeight()};
+        issue.onEvent(context, event);
+        nextIssue.onEvent(context, event);
+        const bool advance = nextIssue.consumePressed();
+        if ((issue.consumePressed() || advance) && !draft->issues.empty())
+        {
+            issueIndex = (issueIndex + (advance ? 1 : 0)) % draft->issues.size();
+            draft->focus(draft->issues[issueIndex].nodeId, size);
+            canvas.cancel();
+            return;
+        }
         outline.onEvent(context, event);
         for (auto* control : {&start, &fit, &arrange, &add, &undo, &redo, &save, &inspect})
             control->onEvent(context, event);
@@ -290,6 +330,8 @@ namespace gts::tools
         title.destroy(context);
         hint.destroy(context);
         message.destroy(context);
+        issue.destroy(context);
+        nextIssue.destroy(context);
         search.destroy(context);
         inspector.destroy(context);
         for (auto* control : {&start, &fit, &arrange, &add, &undo, &redo, &reload, &save, &inspect})

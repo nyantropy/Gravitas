@@ -117,7 +117,6 @@ void GravitasEngine::Impl::start()
 
         // Fixed timestep simulation ticks — timed for CPU profiling
         const int ticks             = gameLoop.advance(realDt);
-        lastSimulationTickCount     = static_cast<uint32_t>(std::max(0, ticks));
         timeContext.deltaTime       = gameLoop.simulationDt();
         timeContext.frame           = timer.getFrameCount();
         timeContext.simulationAlpha = gameLoop.alpha();
@@ -132,12 +131,18 @@ void GravitasEngine::Impl::start()
         if (closeRequested && !renderingRuntime->ui()->dispatchResult().cancelConsumed)
             break;
 
+        // Exclusive editor surfaces own the frame. Consume fixed input edges without advancing the scene.
+        const bool editorFrame = toolRuntime && toolRuntime->updateExclusiveFrame(*renderingRuntime->ui(), realDt);
+        lastSimulationTickCount = editorFrame ? 0 : static_cast<uint32_t>(std::max(0, ticks));
         {
             const auto simStart = std::chrono::steady_clock::now();
             for (int i = 0; i < ticks; ++i)
             {
-                EcsSimulationContext simCtx{world, gameLoop.simulationDt(), sceneVisible ? &input : nullptr};
-                sceneManager.getActiveScene()->onUpdateSimulation(simCtx);
+                if (!editorFrame)
+                {
+                    EcsSimulationContext simCtx{world, gameLoop.simulationDt(), sceneVisible ? &input : nullptr};
+                    sceneManager.getActiveScene()->onUpdateSimulation(simCtx);
+                }
                 input.finishSimulationTick();
             }
             const auto simEnd = std::chrono::steady_clock::now();
@@ -145,6 +150,8 @@ void GravitasEngine::Impl::start()
         }
 
         // Controller systems — timed for CPU profiling
+        lastCtrlCpuMs = 0;
+        if (!editorFrame)
         {
             const auto           ctrlStart = std::chrono::steady_clock::now();
             if (toolRuntime)

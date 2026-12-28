@@ -36,6 +36,7 @@ namespace gts::tools
 
         void resetScene(const ToolPreviewInputs& preview);
 
+        bool updateDialoguePreview(UiSystem& ui, float dt);
         void update(const EcsControllerContext& ctx) override;
 
         void prepare(const EcsControllerContext& ctx, EngineToolStateComponent& state);

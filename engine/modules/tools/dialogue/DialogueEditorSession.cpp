@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <exception>
+#include <tuple>
 #include <unordered_set>
 #include <utility>
 
@@ -15,11 +16,7 @@ namespace gts::tools
         // A continuation can also be the fallback when no choice is visible.
         if (node.choices.empty())
             return 1;
-        const bool fallback = !node.nextNode.empty() || std::ranges::all_of(node.choices,
-                                                                            [](const auto& choice)
-                                                                            {
-                                                                                return !choice.conditions.empty();
-                                                                            });
+        const bool fallback = !node.nextNode.empty() || node.canContinue();
         return node.choices.size() + (fallback ? 1 : 0);
     }
 
@@ -36,7 +33,8 @@ namespace gts::tools
             originalText = field;
             beforeTyping.emplace(document, presentation, order, selection);
         }
-        field = text;
+        needsValidation = true;
+        field           = text;
         if (field == originalText)
             beforeTyping.reset();
     }
@@ -65,6 +63,7 @@ namespace gts::tools
     void DialogueDraft::checkpoint()
     {
         finishTyping();
+        needsValidation = true;
         history.record({document, presentation, order, selection});
     }
 
@@ -79,7 +78,7 @@ namespace gts::tools
         std::swap(presentation, snapshot.presentation);
         order.swap(snapshot.order);
         selection.swap(snapshot.selection);
-        updateLoops();
+        needsValidation = true;
     }
 
     void DialogueDraft::addNode(bool duplicate, glm::vec2 size)
@@ -120,14 +119,13 @@ namespace gts::tools
         order.push_back(selection);
         positions.emplace(selection, point);
         graph.nodes.emplace(selection, std::move(node));
-        updateLoops();
         focus(selection, size);
     }
 
     void DialogueDraft::deleteNode()
     {
         auto& graph = document.graph;
-        if (selection.empty() || selection == graph.startNode)
+        if (selection.empty() || selection == graph.startNode || graph.nodes.size() == 1)
             return;
         checkpoint();
         graph.nodes.erase(selection);
@@ -143,7 +141,6 @@ namespace gts::tools
                     choice.targetNode.clear();
         }
         selection.clear();
-        updateLoops();
     }
 
     void DialogueDraft::arrange(bool preservePositions)
@@ -153,7 +150,7 @@ namespace gts::tools
         std::unordered_set<std::string> seen;
         const auto                      enqueue = [&](const std::string& id)
         {
-            if (!id.empty() && seen.insert(id).second)
+            if (graph.nodes.contains(id) && seen.insert(id).second)
                 order.push_back(id);
         };
         enqueue(graph.startNode);
@@ -168,8 +165,6 @@ namespace gts::tools
         for (const auto& [id, node] : graph.nodes)
             enqueue(id);
         std::sort(order.begin() + reachable, order.end());
-
-        updateLoops();
 
         // Wrap long conversations into reading rows. Keep missing positions below authored cards.
         auto& positions = document.positions;
@@ -200,40 +195,29 @@ namespace gts::tools
         }
     }
 
-    void DialogueDraft::updateLoops()
+    bool DialogueDraft::validate(const DialogueToolCatalog& catalog)
     {
-        // Only a link to an ancestor closes a loop. Card placement and joins don't determine this.
-        loops.clear();
-        std::unordered_set<std::string>                  visited;
-        std::unordered_set<std::string>                  path;
-        std::vector<std::pair<std::string, std::size_t>> stack;
-        for (const auto& root : order)
+        if (needsValidation)
         {
-            if (!visited.insert(root).second)
-                continue;
-            stack.emplace_back(root, 0);
-            path.insert(root);
-            while (!stack.empty())
-            {
-                auto& [id, output] = stack.back();
-                const auto& node   = document.graph.nodes.at(id);
-                if (output > node.choices.size())
-                {
-                    path.erase(id);
-                    stack.pop_back();
-                    continue;
-                }
-                const auto  index  = output++;
-                const auto& target = index < node.choices.size() ? node.choices[index].targetNode : node.nextNode;
-                if (path.contains(target))
-                    loops.emplace(id, index);
-                else if (!target.empty() && visited.insert(target).second)
-                {
-                    stack.emplace_back(target, 0);
-                    path.insert(target);
-                }
-            }
+            auto topology = document.graph.topology();
+            loops         = std::move(topology.loops);
+            issues        = document.graph.linkIssues();
+            collectOperationIssues(catalog, document.graph, issues);
+            if (presentation.mode == vn::DialogueMode::Ambient)
+                for (const auto& [id, index] : loops)
+                    issues.push_back({id, "Automatic loop in Ambient speech"});
+            if (document.graph.nodes.contains(document.graph.startNode))
+                for (const auto& id : topology.unreachable)
+                    issues.push_back({id, "Unreachable from the start", true});
+            std::ranges::sort(issues,
+                              [](const auto& a, const auto& b)
+                              {
+                                  return std::tie(a.warning, a.nodeId, a.message) <
+                                         std::tie(b.warning, b.nodeId, b.message);
+                              });
+            needsValidation = false;
         }
+        return issues.empty() || issues.front().warning;
     }
 
     void DialogueDraft::fit(glm::vec2 size)
@@ -252,10 +236,10 @@ namespace gts::tools
 
     void DialogueDraft::focus(const std::string& id, glm::vec2 size)
     {
-        selection        = id;
-        const auto& node = document.graph.nodes.at(id);
+        selection        = id.empty() ? order.front() : id;
+        const auto& node = document.graph.nodes.at(selection);
         zoom             = 1;
-        pan              = (size - glm::vec2(Width, height(node))) * 0.5f - document.positions.at(id);
+        pan              = (size - glm::vec2(Width, height(node))) * 0.5f - document.positions.at(selection);
     }
 
     DialogueEditorSession::DialogueEditorSession(std::filesystem::path directory, DialogueToolCatalog inCatalog)
@@ -312,16 +296,17 @@ namespace gts::tools
         try
         {
             DialogueDraft draft;
-            draft.sourceTime            = std::filesystem::last_write_time(root / file);
-            draft.document              = dialogue::DialogueGraphDocument::load(root / file);
+            draft.sourceTime = std::filesystem::last_write_time(root / file);
+            draft.document   = dialogue::DialogueGraphDocument::load(root / file, dialogue::DialogueReadMode::Editing);
             const auto presentationPath = catalog.presentationDirectory / file;
             if (std::filesystem::exists(presentationPath))
             {
                 draft.presentationTime = std::filesystem::last_write_time(presentationPath);
-                draft.presentation     = vn::DialoguePresentation::load(presentationPath, draft.document.graph);
+                draft.presentation     = vn::DialoguePresentation::load(
+                    presentationPath, draft.document.graph, dialogue::DialogueReadMode::Editing);
             }
             draft.arrange(true);
-            draft.selection = draft.document.graph.startNode;
+            draft.selection = draft.order.front();
             draft.pan -= draft.document.positions.at(draft.selection);
             drafts.insert_or_assign(file, std::move(draft));
         }
@@ -349,7 +334,8 @@ namespace gts::tools
                 return;
             }
             draft->finishTyping();
-            validateDialogueOperations(catalog, draft->document.graph);
+            if (!draft->validate(catalog))
+                return;
             std::filesystem::create_directories(presentationPath.parent_path());
             const auto previous = exists ? GtsJsonParser::loadFile(presentationPath) : GtsJsonValue{};
             draft->presentation.save(presentationPath, draft->document.graph);

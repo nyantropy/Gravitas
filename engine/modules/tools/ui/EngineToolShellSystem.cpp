@@ -1,6 +1,5 @@
 #include "EngineToolShellSystem.h"
 #include "DialoguePreview.h"
-#include "VNFrontendStateComponent.h"
 #include <exception>
 #include "RenderingControllerContext.h"
 #include "UiControllerContext.h"
@@ -58,6 +57,43 @@ namespace gts::tools
         *this                     = std::move(next);
     }
 
+    bool EngineToolShellSystem::updateDialoguePreview(UiSystem& ui, float dt)
+    {
+        auto& previewSize = dialogueSession.previewCanvasSize;
+        if (!previewSize || !shellActive || activeWorkspace != ToolWorkspace::Dialogue)
+            return false;
+        auto& draft = *dialogueSession.current();
+        if (previewSurface == UI_INVALID_SURFACE)
+        {
+            try
+            {
+                draft.presentation.validate(draft.document.graph);
+                UiSurfaceDesc desc;
+                desc.name             = "dialogue-preview";
+                desc.kind             = UiSurfaceKind::Window;
+                desc.order            = 2;
+                desc.passThroughEmpty = false;
+                previewSurface        = ui.createSurface(desc);
+                auto controls         = std::make_unique<DialoguePreview>(ui, previewSurface, draft, font);
+                previewControls       = ui.mountComposition(previewSurface, std::move(controls));
+                ui.setState(shellSurface, ui.getRoot(shellSurface), {.visible = false});
+            }
+            catch (const std::exception& failure)
+            {
+                dialogueSession.error = failure.what();
+            }
+        }
+        auto* preview = dynamic_cast<DialoguePreview*>(ui.findComposition(previewControls));
+        if (preview && preview->tick(ui, draft, dt))
+        {
+            ui.updateComposition(previewControls);
+            return true;
+        }
+        draft.focus(draft.selection, *previewSize);
+        previewSize.reset();
+        return true;
+    }
+
     void EngineToolShellSystem::update(const EcsControllerContext& ctx)
     {
         if (gts::ui::controllerContext(ctx).ui == nullptr)
@@ -106,44 +142,6 @@ namespace gts::tools
         {
             state.status = "TOOLS UI NOT READY";
             return;
-        }
-
-        auto& previewSize = dialogueSession.previewCanvasSize;
-        if (previewSize && activeWorkspace == ToolWorkspace::Dialogue)
-        {
-            auto& draft = *dialogueSession.current();
-            if (previewSurface == UI_INVALID_SURFACE)
-            {
-                try
-                {
-                    draft.presentation.validate(draft.document.graph);
-                    vn::VNDialogueUiConfig config;
-                    if (ctx.world.hasAny<vn::VNFrontendStateComponent>())
-                        config = ctx.world.getSingleton<vn::VNFrontendStateComponent>().config;
-                    UiSurfaceDesc desc;
-                    desc.name             = "dialogue-preview";
-                    desc.kind             = UiSurfaceKind::Window;
-                    desc.order            = 2;
-                    desc.passThroughEmpty = false;
-                    previewSurface        = ui.createSurface(desc);
-                    auto controls =
-                        std::make_unique<DialoguePreview>(ui, previewSurface, draft, font, std::move(config));
-                    previewControls = ui.mountComposition(previewSurface, std::move(controls));
-                    ui.setState(shellSurface, ui.getRoot(shellSurface), {.visible = false});
-                }
-                catch (const std::exception& failure)
-                {
-                    dialogueSession.error = failure.what();
-                }
-            }
-            auto* preview = dynamic_cast<DialoguePreview*>(ui.findComposition(previewControls));
-            if (preview && preview->tick(ui, draft, ctx.time ? ctx.time->unscaledDeltaTime : 0))
-            {
-                ui.updateComposition(previewControls);
-                return;
-            }
-            draft.focus(draft.selection, *previewSize);
-            previewSize.reset();
         }
 
         if (activeWorkspace != ToolWorkspace::World && ctx.time)
@@ -306,11 +304,7 @@ namespace gts::tools
     void EngineToolShellSystem::publishWorkspace(const EcsControllerContext& ctx, bool active)
     {
         const auto& window = gts::rendering::controllerContext(ctx).window;
-        publishEngineToolWorkspace(ctx.world,
-                                   UiSurfaceMetrics(window.width, window.height),
-                                   active,
-                                   activeWorkspace,
-                                   dialogueSession.previewCanvasSize.has_value());
+        publishEngineToolWorkspace(ctx.world, UiSurfaceMetrics(window.width, window.height), active, activeWorkspace);
     }
 
 } // namespace gts::tools

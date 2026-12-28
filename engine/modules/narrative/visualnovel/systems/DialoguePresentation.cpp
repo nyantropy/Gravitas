@@ -25,7 +25,10 @@ namespace gts::vn
             return *mode;
         }
 
-        DialoguePresentation readPresentation(const GtsJsonValue& json, const dialogue::DialogueGraph& graph)
+        DialoguePresentation
+        readPresentation(const GtsJsonValue&            json,
+                         const dialogue::DialogueGraph& graph,
+                         dialogue::DialogueReadMode     validationMode = dialogue::DialogueReadMode::Playback)
         {
             DialoguePresentation result;
             json.requireOnlyKeys({"version", "graph", "mode", "stages", "nodes"});
@@ -64,7 +67,7 @@ namespace gts::vn
                 entry.amplitude     = source.floatOr("amplitude", entry.amplitude, {0, .2f});
                 entry.frequency     = source.floatOr("frequency", entry.frequency, {1, 60});
             }
-            result.validate(graph);
+            result.validate(graph, validationMode);
             return result;
         }
     } // namespace
@@ -87,7 +90,8 @@ namespace gts::vn
         return {};
     }
 
-    void DialoguePresentation::validate(const dialogue::DialogueGraph& graph) const
+    void DialoguePresentation::validate(const dialogue::DialogueGraph& graph,
+                                        dialogue::DialogueReadMode     validationMode) const
     {
         if (stages.empty())
             throw std::invalid_argument("Missing default stage");
@@ -96,6 +100,12 @@ namespace gts::vn
             const auto conflict = ambientConflict(graph);
             if (!conflict.empty())
                 throw std::invalid_argument(conflict);
+            if (validationMode == dialogue::DialogueReadMode::Playback)
+            {
+                const auto topology = graph.topology();
+                if (!topology.loops.empty())
+                    throw std::invalid_argument(topology.loops.begin()->first + " closes an automatic Ambient loop");
+            }
         }
         for (const auto& [id, entry] : nodes)
         {
@@ -112,11 +122,12 @@ namespace gts::vn
     }
 
     DialoguePresentation DialoguePresentation::load(const std::filesystem::path&   path,
-                                                    const dialogue::DialogueGraph& graph)
+                                                    const dialogue::DialogueGraph& graph,
+                                                    dialogue::DialogueReadMode     validationMode)
     {
         try
         {
-            return readPresentation(GtsJsonParser::loadFile(path), graph);
+            return readPresentation(GtsJsonParser::loadFile(path), graph, validationMode);
         }
         catch (const std::invalid_argument& error)
         {

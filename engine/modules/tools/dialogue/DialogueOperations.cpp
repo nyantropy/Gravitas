@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <charconv>
-#include <stdexcept>
 
 namespace gts::tools
 {
@@ -46,39 +45,53 @@ namespace gts::tools
         return std::ranges::find(options, value) != options.end();
     }
 
-    void validateDialogueOperations(const DialogueToolCatalog& catalog, const dialogue::DialogueGraph& graph)
+    void collectOperationIssues(const DialogueToolCatalog&            catalog,
+                                const dialogue::DialogueGraph&        graph,
+                                std::vector<dialogue::DialogueIssue>& issues)
     {
+        if (catalog.conditions.empty() && catalog.actions.empty())
+            return;
+
         for (const auto& [id, node] : graph.nodes)
         {
-            const auto validate = [&](const auto& list, const auto& operations, bool allowHandoff)
+            const auto validate =
+                [&](const auto& list, const auto& operations, const std::string& location, bool allowHandoff = false)
             {
                 for (const auto& item : list)
                 {
                     const auto* operation = findOperation(operations, item.id);
                     if (!operation)
+                    {
+                        issues.push_back({id, location + " / Unknown callback '" + item.id + "'"});
                         continue;
+                    }
+                    const auto where = location + " / " + operation->label;
                     if (!operation->returnGraphId.empty())
                     {
                         if (!allowHandoff)
-                            throw std::runtime_error(id + " / " + operation->label +
-                                                     " needs a terminal choice with one handoff.");
+                            issues.push_back({id, where + " needs a terminal choice with one handoff"});
                         allowHandoff = false;
                     }
                     for (const auto& argument : operation->arguments)
                     {
                         const auto found = item.args.find(argument.key);
                         if (found == item.args.end() ? !argument.optional : !validArgument(argument, found->second))
-                            throw std::runtime_error(id + " / " + operation->label + " / " + argument.label +
-                                                     " is missing or invalid.");
+                            issues.push_back({id, where + " / " + argument.label + " is missing or invalid"});
                     }
+                    for (const auto& [key, value] : item.args)
+                        if (std::ranges::find(operation->arguments, key, &DialogueArgument::key) ==
+                            operation->arguments.end())
+                            issues.push_back({id, where + " / Unlisted argument '" + key + "'", true});
                 }
             };
-            validate(node.onEnterActions, catalog.actions, false);
-            validate(node.onExitActions, catalog.actions, false);
-            for (const auto& choice : node.choices)
+            validate(node.onEnterActions, catalog.actions, "On entry");
+            validate(node.onExitActions, catalog.actions, "On exit");
+            for (std::size_t i = 0; i < node.choices.size(); ++i)
             {
-                validate(choice.conditions, catalog.conditions, false);
-                validate(choice.actions, catalog.actions, choice.targetNode.empty());
+                const auto& choice = node.choices[i];
+                const auto  where  = "Choice " + std::to_string(i + 1);
+                validate(choice.conditions, catalog.conditions, where + " conditions");
+                validate(choice.actions, catalog.actions, where + " actions", choice.targetNode.empty());
             }
         }
     }

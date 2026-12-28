@@ -49,11 +49,15 @@ namespace gts::vn
         std::vector<DialogueStage>         stages{1};
         std::map<std::string, DialogueCue> nodes;
 
-        const DialogueCue&          cue(const std::string& id) const;
-        std::string                 ambientConflict(const dialogue::DialogueGraph& graph) const;
-        void                        validate(const dialogue::DialogueGraph& graph) const;
-        static DialoguePresentation load(const std::filesystem::path& path, const dialogue::DialogueGraph& graph);
-        void                        save(const std::filesystem::path& path, const dialogue::DialogueGraph& graph) const;
+        const DialogueCue& cue(const std::string& id) const;
+        std::string        ambientConflict(const dialogue::DialogueGraph& graph) const;
+        void validate(const dialogue::DialogueGraph& graph,
+                      dialogue::DialogueReadMode     validationMode = dialogue::DialogueReadMode::Playback) const;
+        static DialoguePresentation
+             load(const std::filesystem::path&   path,
+                  const dialogue::DialogueGraph& graph,
+                  dialogue::DialogueReadMode     validationMode = dialogue::DialogueReadMode::Playback);
+        void save(const std::filesystem::path& path, const dialogue::DialogueGraph& graph) const;
     };
 
     struct DialoguePresentationsComponent

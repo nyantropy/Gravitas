@@ -14,7 +14,8 @@ namespace gts::dialogue
         DialogueGraph                    graph;
         std::map<std::string, glm::vec2> positions;
 
-        static DialogueGraphDocument load(const std::filesystem::path& path);
+        static DialogueGraphDocument load(const std::filesystem::path& path,
+                                          DialogueReadMode             mode = DialogueReadMode::Playback);
         void                         save(const std::filesystem::path& path) const;
     };
 } // namespace gts::dialogue

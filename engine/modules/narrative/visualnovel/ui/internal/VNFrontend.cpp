@@ -91,8 +91,6 @@ namespace gts::vn
             ctx.world.createSingleton<VNFrontendStateComponent>();
 
         VNFrontendStateComponent& state = ctx.world.getSingleton<VNFrontendStateComponent>();
-        if (!state.mounted && uiBuilt)
-            state.config = config;
         state.mounted              = uiBuilt && ui != nullptr;
         state.surface              = ui == nullptr ? UI_DEFAULT_SURFACE : ui->compositionSurface(dialogueCompositionId);
         state.composition          = dialogueCompositionId;

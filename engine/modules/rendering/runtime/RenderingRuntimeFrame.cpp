@@ -38,15 +38,13 @@ namespace gts::rendering
         auto&       rendering  = controllerContext(ctx);
         const auto& window     = rendering.window;
         auto        requested  = window;
-        bool sceneInteractive = true;
         viewports.sceneVisible = true;
         if (ctx.world.hasAny<RenderViewportRequestComponent>())
         {
             const auto& viewport = ctx.world.getSingleton<RenderViewportRequestComponent>();
             if (viewport.bounds.valid())
                 requested = viewport.bounds.clampedTo(window.width, window.height);
-            sceneInteractive = viewport.sceneVisible;
-            viewports.sceneVisible = sceneInteractive || viewport.sceneBackdrop;
+            viewports.sceneVisible = viewport.sceneVisible;
         }
 
         viewports.constrained    = requested != window;
@@ -56,16 +54,16 @@ namespace gts::rendering
         const auto  surface = uiSystem->getDefaultSurface();
         const auto& current = uiSystem->findSurface(surface)->desc();
         const auto  bounds  = UiSurfaceMetrics(window.width, window.height).fromPixels(viewports.outputViewport);
-        if (current.rect != bounds || current.visible != sceneInteractive ||
+        if (current.rect != bounds || current.visible != viewports.sceneVisible ||
             current.kind != UiSurfaceKind::Viewport)
         {
             auto desc    = current;
             desc.kind    = UiSurfaceKind::Viewport;
             desc.rect    = bounds;
-            desc.visible = sceneInteractive;
+            desc.visible = viewports.sceneVisible;
             uiSystem->setSurfaceDesc(surface, desc);
         }
-        return sceneInteractive;
+        return viewports.sceneVisible;
     }
 
     void RenderingRuntime::renderFrame(float                     dt,

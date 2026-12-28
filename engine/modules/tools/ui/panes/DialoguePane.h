@@ -36,6 +36,8 @@ namespace gts::tools
         gts::ui::UiButtonWidget    fit, start, arrange;
         gts::ui::UiButtonWidget    add, undo, redo, reload, save, inspect;
         gts::ui::UiTextFieldWidget search;
+        gts::ui::UiButtonWidget    issue, nextIssue;
+        std::size_t                issueIndex = 0;
         DialogueInspector          inspector;
         std::string                query;
         std::vector<std::string>   results;

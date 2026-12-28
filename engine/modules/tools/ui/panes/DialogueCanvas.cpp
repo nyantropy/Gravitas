@@ -114,7 +114,10 @@ namespace gts::tools
             if (local.x >= Width - 58 && local.y <= 36)
             {
                 draft->finishTyping();
-                editor.previewCanvasSize = size;
+                if (draft->validate(editor.catalog))
+                    editor.previewCanvasSize = size;
+                else
+                    draft->focus(draft->issues.front().nodeId, size);
                 cancel();
                 break;
             }
@@ -154,7 +157,6 @@ namespace gts::tools
                 {
                     draft->checkpoint();
                     target = next;
-                    draft->updateLoops();
                 }
             }
             cancel();
@@ -233,7 +235,7 @@ namespace gts::tools
                         line(from, pointer, ToolTheme::focus, 3);
                         continue;
                     }
-                    if (target.empty())
+                    if (!graph.nodes.contains(target))
                         continue;
                     const auto  to       = position(*draft, target) + glm::vec2(0, InputY) * zoom;
                     const bool  active   = id == draft->selection || target == draft->selection;
@@ -431,12 +433,13 @@ namespace gts::tools
             const auto* choice  = i < node.choices.size() ? &node.choices[i] : nullptr;
             const auto& target  = choice ? choice->targetNode : node.nextNode;
             const float y       = outputY(i);
+            const bool  missing = !target.empty() && !draft.document.graph.nodes.contains(target);
             const bool  loop    = draft.loops.contains({id, i});
             const auto* handoff = choice ? dialogueHandoff(catalog, *choice) : nullptr;
-            const auto  color   = handoff                  ? ToolTheme::success
-                                  : target.empty() || loop ? ToolTheme::warning
-                                  : choice                 ? ToolTheme::curveViolet
-                                                           : ToolTheme::focus;
+            const auto  color   = handoff                             ? ToolTheme::success
+                                  : target.empty() || missing || loop ? ToolTheme::warning
+                                  : choice                            ? ToolTheme::curveViolet
+                                                                      : ToolTheme::focus;
             place(row.background, 4, y - 22, Width - 8, Row - 4);
             toolui::setRectPayload(context.ui,
                                    context.surface,
@@ -476,6 +479,8 @@ namespace gts::tools
             }
             else if (target.empty())
                 badge = choice && !choice->actions.empty() ? "ACT + END" : "END";
+            else if (missing)
+                badge = "MISSING";
             else if (loop)
                 badge = "LOOP";
             else if (choice && !choice->actions.empty())

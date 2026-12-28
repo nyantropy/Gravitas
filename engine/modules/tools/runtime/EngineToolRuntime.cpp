@@ -220,6 +220,11 @@ namespace gts::tools
     {
         impl->prepare(ctx);
     }
+    bool EngineToolRuntime::updateExclusiveFrame(UiSystem& ui, float dt)
+    {
+        return impl->shellSystem.updateDialoguePreview(ui, dt);
+    }
+
     bool EngineToolRuntime::applyCommands(const EcsControllerContext& ctx)
     {
         return impl->shellSystem.applyCommands(ctx);

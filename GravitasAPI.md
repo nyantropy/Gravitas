@@ -2245,6 +2245,22 @@ It checks the result with the same reader as `load` before using
 Invalid documents, unknown fields and unsupported versions throw
 `std::invalid_argument`. File and replacement errors propagate to the caller.
 
+The default `DialogueReadMode::Playback` checks links and choice text.
+Use `DialogueGraphDocument::load(path, DialogueReadMode::Editing)` to
+repair unknown start, continuation or choice targets and blank choice
+text. All other schema checks still apply. `DialogueGraph::linkIssues()`
+returns a list of `DialogueIssue` values with `nodeId`, `message` and
+`warning`. An empty node ID identifies a graph-wide issue. Saving always
+uses the playback checks.
+
+`DialogueGraph::topology()` reports `unreachable` node IDs and `loops`
+as pairs of source ID and output index. Choice indices start at zero,
+and the continuation index equals the choice count. The traversal
+includes disconnected components when finding loops. It assumes each
+conditional choice can pass or fail without running game code.
+`DialogueNode::canContinue()` identifies nodes that can reach the
+continuation or end by advancing when no choice is visible.
+
 ### Headless dialogue versus VN
 
 `gts::dialogue::DialogueGraph` owns nodes, choices, condition/action identifiers
@@ -2377,7 +2393,11 @@ presented by `VNSystem`. Headless `DialogueRuntime` needs no presentation.
 - `save(path, graph)` and `load` check the same schema, graph ID, node IDs
   and stage and animation references. Invalid data raises
   `std::invalid_argument`. Use `validate(graph)` to check references and
-  mode constraints in an edited presentation.
+  mode constraints in an edited presentation. Ambient speech advances
+  automatically, so a cycle anywhere in an Ambient graph is an error.
+  Pass `gts::dialogue::DialogueReadMode::Editing` as the last argument
+  to `load` or `validate` to defer that cycle check while repairing links.
+  World and visual novel conversations allow interactive loops.
 
 [DialoguePlayback](engine/modules/narrative/visualnovel/systems/DialoguePlayback.h)
 is the shared presentation adapter. Use one per playback session. Call
@@ -2492,8 +2512,7 @@ mounts the same retained view on a supplied surface for scene and editor use.
 `mount` returns the composition ID. `present` takes an owned snapshot and
 `consumeChoice` returns the selected index or -1. The UI system owns the
 composition. Use the same UI system for all three calls and keep the configured
-font alive until the composition is destroyed. The scene publishes its UI
-configuration in `VNFrontendStateComponent::config` for preview styling.
+font alive until the composition is destroyed.
 
 For game-owned UI embedded in VN, `VNFrontendStateComponent` remains the explicit
 UI extension contract. It publishes the current interaction/modal slot identities
@@ -3321,7 +3340,7 @@ An explicit workspace takes priority. Without one, a preset targeting a
 particle effect opens Particles and a manifest opens Assets. Opening the
 tools with **F6** always starts on World, including after closing another tab.
 
-The World, Particles, Assets and Dialogue tabs share the loaded scene. Click a tab
+The editor keeps the loaded scene across workspace changes. Click a tab
 or use **Tab** to focus the strip, **Left/Right** to move focus and
 **Enter** to activate the focused tab with the default bindings. The
 outline shows keyboard focus and the top accent marks the active workspace.
@@ -3356,9 +3375,15 @@ separately. The catalogue contains only owned descriptions and options.
 
 Use **On entry** and **On exit** for node actions. Each choice has
 **Conditions** (all must pass) and **Actions**. Add, reorder or remove
-operations in these lists. **Save** checks declared arguments and
-preserves unlisted operations and extra arguments. An empty catalogue
-still allows graph editing.
+operations in these lists. With a nonempty catalogue, the editor flags
+unknown callback IDs, invalid declared arguments and incorrect handoffs.
+An empty catalogue leaves operation validation to the host.
+
+Click a diagnostic in the footer to center its card. **Next issue**
+cycles through the remaining messages. A broken port shows **MISSING**.
+Reconnect or disconnect it, or use **Set start** for a missing start.
+Errors block **Save** and **Play**. Unreachable cards and unlisted
+arguments remain editable and saveable with warnings.
 
 For an action that hands control to the host, set `returnGraphId` to the
 graph the host later restarts. Add one such action to a choice with no
@@ -3409,9 +3434,12 @@ Click **Play** on a card to preview the unsaved draft there. **Continue**
 and choices follow the graph. Every conditional choice is available.
 No game handlers run. A terminal choice ends preview, including a handoff.
 **Stop**, **Esc** and reaching the end center the editor on the last card.
-Preview uses a separate window surface. World and ambient speech can show
-the loaded scene without routing input to gameplay. Use normal scene
-playtesting for conditions, state changes and interaction screens.
+Preview uses a separate UI surface with the editor font and a neutral
+backdrop. Visual novel stages use their authored backgrounds and portraits.
+During preview the engine suspends scene simulation, controllers and cloth
+and skips rendering the World viewport. Returning to the graph resumes
+the scene. Use normal scene playtesting for in-world visuals, game UI
+styling, conditions, state changes and interaction screens.
 
 World lists all registered scenes and highlights the loaded one. Use the
 wheel over the list, or focus the tools with **Tab** and move with

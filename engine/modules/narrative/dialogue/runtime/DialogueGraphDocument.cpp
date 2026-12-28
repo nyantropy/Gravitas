@@ -56,7 +56,7 @@ namespace gts::dialogue
             target.set(key, std::move(entries));
         }
 
-        DialogueGraphDocument readDocument(const GtsJsonValue& json)
+        DialogueGraphDocument readDocument(const GtsJsonValue& json, DialogueReadMode mode = DialogueReadMode::Playback)
         {
             if (json.requireInt32("version") != GraphVersion)
                 throw std::invalid_argument("Unsupported dialogue graph version");
@@ -95,7 +95,7 @@ namespace gts::dialogue
                         {
                             option.requireOnlyKeys({"text", "targetNode", "conditions", "actions"});
                             auto& choice = node.choices.emplace_back();
-                            choice.text  = option.requireNonBlankString("text");
+                            choice.text  = option.requireString("text");
                             if (option.find("targetNode"))
                                 choice.targetNode = option.requireString("targetNode");
                             readOperations(option, "conditions", choice.conditions);
@@ -112,17 +112,14 @@ namespace gts::dialogue
             }
 
             // Resolve links only after all nodes are known, including forward references and loops.
-            if (!graph.nodes.contains(graph.startNode))
-                throw std::invalid_argument("Unknown dialogue start node '" + graph.startNode + "'");
-            for (const auto& [id, node] : graph.nodes)
+            if (mode == DialogueReadMode::Playback)
             {
-                if (!node.nextNode.empty() && !graph.nodes.contains(node.nextNode))
-                    throw std::invalid_argument(id + " links to unknown node '" + node.nextNode + "'");
-                for (const auto& choice : node.choices)
+                const auto issues = graph.linkIssues();
+                if (!issues.empty())
                 {
-                    if (!choice.targetNode.empty() && !graph.nodes.contains(choice.targetNode))
-                        throw std::invalid_argument(id + " choice '" + choice.text + "' links to unknown node '" +
-                                                    choice.targetNode + "'");
+                    const auto& issue = issues.front();
+                    throw std::invalid_argument(issue.nodeId.empty() ? issue.message
+                                                                     : issue.nodeId + " / " + issue.message);
                 }
             }
 
@@ -147,11 +144,11 @@ namespace gts::dialogue
         }
     } // namespace
 
-    DialogueGraphDocument DialogueGraphDocument::load(const std::filesystem::path& path)
+    DialogueGraphDocument DialogueGraphDocument::load(const std::filesystem::path& path, DialogueReadMode mode)
     {
         try
         {
-            return readDocument(GtsJsonParser::loadFile(path));
+            return readDocument(GtsJsonParser::loadFile(path), mode);
         }
         catch (const std::invalid_argument& error)
         {

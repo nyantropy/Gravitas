@@ -29,6 +29,7 @@ namespace gts::tools
         std::vector<std::string>                      order;
         std::string                                   selection;
         std::set<std::pair<std::string, std::size_t>> loops;
+        std::vector<dialogue::DialogueIssue>          issues;
         glm::vec2                                     pan{68, 48};
         float                                         zoom = 1;
 
@@ -52,13 +53,14 @@ namespace gts::tools
         void                                           deleteNode();
 
         void               arrange(bool preservePositions);
-        void               updateLoops();
+        bool               validate(const DialogueToolCatalog& catalog);
         void               fit(glm::vec2 size);
         void               focus(const std::string& id, glm::vec2 size);
         static std::size_t rows(const dialogue::DialogueNode& node);
         static float       height(const dialogue::DialogueNode& node);
 
         private:
+        bool                    needsValidation = true;
         std::optional<Snapshot> beforeTyping;
         std::string             originalText;
     };

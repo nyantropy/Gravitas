@@ -11,8 +11,7 @@ namespace gts::tools
     void publishEngineToolWorkspace(ECSWorld&               world,
                                     const UiSurfaceMetrics& metrics,
                                     bool                    active,
-                                    ToolWorkspace           activeWorkspace,
-                                    bool                    dialoguePreview)
+                                    ToolWorkspace           activeWorkspace)
     {
         EngineToolWorkspaceComponent workspace;
         workspace.active          = active;
@@ -68,8 +67,7 @@ namespace gts::tools
         auto& renderViewport         = world.hasAny<RenderViewportRequestComponent>()
                                            ? world.getSingleton<RenderViewportRequestComponent>()
                                            : world.createSingleton<RenderViewportRequestComponent>();
-        renderViewport.bounds        = dialoguePreview ? metrics.output() : sceneViewport;
-        renderViewport.sceneBackdrop = active && dialoguePreview;
+        renderViewport.bounds        = sceneViewport;
         renderViewport.sceneVisible  = !active || activeWorkspace == ToolWorkspace::World;
     }
 

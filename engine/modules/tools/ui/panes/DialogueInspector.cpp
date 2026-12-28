@@ -124,7 +124,8 @@ namespace gts::tools
             context, entry, true, "On entry (" + std::to_string(node.onEnterActions.size()) + ")", true, false);
         syncToolButton(context, exit, true, "On exit (" + std::to_string(node.onExitActions.size()) + ")", true, false);
         syncToolButton(context, duplicate, true, "Duplicate", true, false);
-        syncToolButton(context, remove, true, "Delete", !first, false, ToolButtonStyle::Action, true);
+        syncToolButton(
+            context, remove, true, "Delete", !first && graph.nodes.size() > 1, false, ToolButtonStyle::Action, true);
         syncToolButton(context, start, true, first ? "Start node" : "Set start", !first, first);
         syncToolButton(context, end, true, "Immediate end", node.nextNode.empty() && node.choices.empty(), node.end);
         syncToolButton(context, addChoice, true, "+ Choice", !node.end && mode != vn::DialogueMode::Ambient, false);
@@ -304,7 +305,6 @@ namespace gts::tools
                     std::swap(node.choices[i], node.choices[up ? i - 1 : i + 1]);
                 else
                     node.choices.erase(node.choices.begin() + i);
-                draft.updateLoops();
                 return true;
             }
             return false;

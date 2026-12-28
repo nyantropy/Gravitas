@@ -12,11 +12,7 @@ namespace gts::tools
     class DialoguePreview final : public UiComposition
     {
         public:
-        DialoguePreview(UiSystem&              ui,
-                        UiSurfaceId            surface,
-                        const DialogueDraft&   draft,
-                        BitmapFont&            font,
-                        vn::VNDialogueUiConfig config);
+        DialoguePreview(UiSystem& ui, UiSurfaceId surface, const DialogueDraft& draft, BitmapFont& font);
         void build(UiCompositionContext& context) override;
         void update(UiCompositionContext& context) override;
         void onEvent(UiCompositionContext& context, UiEvent& event) override;
