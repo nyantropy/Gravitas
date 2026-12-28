@@ -1,4 +1,9 @@
-add_library(gravitas_cloth STATIC cloth/ClothComponent.cpp cloth/internal/ClothPattern.cpp cloth/internal/ClothLayer.cpp)
+add_library(gravitas_cloth STATIC
+    cloth/ClothComponent.cpp
+    cloth/internal/ClothFrame.cpp
+    cloth/internal/ClothPattern.cpp
+    cloth/internal/ClothLayer.cpp
+)
 target_compile_features(gravitas_cloth PUBLIC cxx_std_20)
 gravitas_enable_warnings(gravitas_cloth)
 target_include_directories(gravitas_cloth PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/cloth"
