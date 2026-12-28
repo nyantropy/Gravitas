@@ -112,6 +112,8 @@ struct UiAssetConsumerDesc
     const IUiSerializedBindingResolver* bindingResolver = nullptr;
     bool                                preserveFocus   = true;
     bool                                enabled         = true;
+    // Registered trees follow this ID. Inline trees own serializedAsset instead.
+    std::string serializedAssetId;
 };
 
 struct UiAssetConsumerState

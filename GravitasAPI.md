@@ -2147,6 +2147,12 @@ Package references for serialized trees, widgets and localization must match
 their payload IDs. Registration rejects mismatches before changing providers.
 Failed asset reloads retain the previous effective provider when available.
 
+`UiSystem::instantiateUiAsset` tracks a registered tree by ID when given its
+definition or an equivalent serialized value. Anonymous trees and distinct
+inline trees keep their own definition, even when an ID is later registered.
+Reloads resolve the current registered tree before replacing the mount.
+An unavailable source reports a consumer failure and keeps the existing mount.
+
 `gravitas_ui` owns the compiled CPU document, surface and interaction services.
 Ordinary value operations, context access and default input installation are also
 compiled; use `input/UiDefaultBindings.h` in place of the removed `.hpp` include.

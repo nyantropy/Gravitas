@@ -358,8 +358,16 @@ UiSerializedLoadResult UiSystem::instantiateUiAsset(UiSurfaceId                 
         consumer.surface         = surfaceId;
         consumer.mount           = mountId;
         consumer.mountDesc       = mountDescFromMount(findMount(surfaceId, mountId));
-        consumer.serializedAsset = asset;
         consumer.bindingResolver = bindingResolver;
+
+        // A caller can pass either the registered definition, its original value, or an unrelated inline tree.
+        const auto* record = asset.id.empty() ? nullptr : uiAssetRuntime.findAsset({UiAssetType::SerializedUi, asset.id});
+        if (record && record->serializedAsset &&
+            (&asset == &*record->serializedAsset ||
+             serializeUiSerializedAsset(asset) == serializeUiSerializedAsset(*record->serializedAsset)))
+            consumer.serializedAssetId = asset.id;
+        else
+            consumer.serializedAsset = asset;
         uiAssetRuntime.trackConsumer(consumer, &result);
     }
     return result;

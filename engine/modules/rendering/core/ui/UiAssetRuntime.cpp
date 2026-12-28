@@ -603,31 +603,18 @@ void UiAssetRuntime::rebuildConsumerDependencies(UiAssetConsumerState& consumer)
 std::vector<UiAssetReference> UiAssetRuntime::dependenciesForConsumer(const UiAssetConsumerDesc& desc) const
 {
     std::vector<UiAssetReference> refs;
-    if (desc.kind == UiAssetConsumerKind::WidgetAsset && !desc.widgetAsset.assetId.empty())
-    {
-        UiAssetReference root{UiAssetType::WidgetAsset, desc.widgetAsset.assetId};
-        appendUnique(refs, root);
-        appendUnique(refs, dependenciesOf(root, true));
-    }
-    else if (desc.kind == UiAssetConsumerKind::SerializedUi)
-    {
-        if (!desc.serializedAsset.id.empty())
-        {
-            UiAssetReference root{UiAssetType::SerializedUi, desc.serializedAsset.id};
-            appendUnique(refs, root);
-            appendUnique(refs, dependenciesOf(root, true));
-        }
-        appendUnique(refs, collectSerializedAssetDependencies(desc.serializedAsset));
-        std::vector<UiAssetReference> direct = refs;
-        for (const UiAssetReference& ref : direct)
-            appendUnique(refs, dependenciesOf(ref, true));
-    }
-    else if (desc.kind == UiAssetConsumerKind::SurfaceTheme && !desc.themeAssetId.empty())
-    {
-        UiAssetReference root{UiAssetType::Theme, desc.themeAssetId};
-        appendUnique(refs, root);
-        appendUnique(refs, dependenciesOf(root, true));
-    }
+    if (desc.kind == UiAssetConsumerKind::WidgetAsset)
+        appendUnique(refs, {UiAssetType::WidgetAsset, desc.widgetAsset.assetId});
+    else if (desc.kind == UiAssetConsumerKind::SurfaceTheme)
+        appendUnique(refs, {UiAssetType::Theme, desc.themeAssetId});
+    else if (!desc.serializedAssetId.empty())
+        appendUnique(refs, {UiAssetType::SerializedUi, desc.serializedAssetId});
+    else
+        refs = collectSerializedAssetDependencies(desc.serializedAsset);
+
+    const auto directCount = refs.size();
+    for (std::size_t i = 0; i < directCount; ++i)
+        appendUnique(refs, dependenciesOf(refs[i], true));
     return refs;
 }
 
@@ -669,6 +656,22 @@ bool UiAssetRuntime::rebuildConsumer(UiSystem& ui, const std::string& consumerId
         return true;
     }
 
+    const auto* definition = &previous.desc.serializedAsset;
+    if (previous.desc.kind == UiAssetConsumerKind::SerializedUi && !previous.desc.serializedAssetId.empty())
+    {
+        const UiAssetReference reference{UiAssetType::SerializedUi, previous.desc.serializedAssetId};
+        const auto* record = findAsset(reference);
+        if (!record || !record->serializedAsset)
+        {
+            result.success = false;
+            result.failedConsumers++;
+            result.events.push_back(makeReloadEvent(UiAssetReloadEventKind::ConsumerFailed, reference, consumerId,
+                                                     "serialized UI source is unavailable"));
+            return false;
+        }
+        definition = &*record->serializedAsset;
+    }
+
     const std::string focusedId = focusedWidgetId(ui, previous);
     if (previous.desc.mount != UI_INVALID_MOUNT)
         ui.destroyMount(previous.desc.surface, previous.desc.mount);
@@ -706,7 +709,7 @@ bool UiAssetRuntime::rebuildConsumer(UiSystem& ui, const std::string& consumerId
         previous.loadResult = UiSerializationRuntime::instantiate(ui,
                                                                   previous.desc.surface,
                                                                   previous.desc.mount,
-                                                                  previous.desc.serializedAsset,
+                                                                  *definition,
                                                                   previous.desc.bindingResolver,
                                                                   ui.theme(previous.desc.surface),
                                                                   &ui.widgetAssets());
