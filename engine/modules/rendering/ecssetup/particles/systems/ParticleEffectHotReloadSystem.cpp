@@ -1,7 +1,5 @@
 #include "ParticleEffectHotReloadSystem.h"
 
-#include <string>
-
 #include "ECSWorld.h"
 #include "ParticleEffectAssetIO.h"
 #include "ParticleEffectComponent.h"
@@ -52,48 +50,27 @@ void ParticleEffectHotReloadSystem::update(const EcsControllerContext& ctx)
             if (!entry.loaded)
                 return;
 
-            if (ctx.world.hasComponent<ParticleEmitterRuntimeComponent>(entity))
-            {
-                ParticleEmitterRuntimeComponent& runtime =
-                    ctx.world.getComponent<ParticleEmitterRuntimeComponent>(entity);
-                if (runtime.appliedEffectVersion == entry.version && runtime.appliedEffectPath == emitter.effectPath &&
-                    runtime.appliedEmitterId == emitter.effectEmitterId)
-                    return;
-
-                applyEffect(emitter, entry.asset);
-                runtime.particles.clear();
-                runtime.hasBounds        = false;
-                runtime.spawnAccumulator = 0.0f;
-                runtime.emitterAge       = 0.0f;
-                runtime.burstRepeatCounts.clear();
-                runtime.textureID = 0;
-                runtime.meshID    = 0;
-                runtime.boundTexturePath.clear();
-                runtime.boundMeshPath.clear();
-                runtime.appliedEffectPath    = emitter.effectPath;
-                runtime.appliedEmitterId     = emitter.effectEmitterId;
-                runtime.appliedEffectVersion = entry.version;
+            auto* runtime = ctx.world.hasComponent<ParticleEmitterRuntimeComponent>(entity)
+                                ? &ctx.world.getComponent<ParticleEmitterRuntimeComponent>(entity)
+                                : nullptr;
+            if (runtime && runtime->appliedEffectVersion == entry.version &&
+                runtime->appliedEffectPath == emitter.effectPath && runtime->appliedEmitterId == emitter.effectEmitterId)
                 return;
-            }
-            applyEffect(emitter, entry.asset);
+
+            if (!gts::particles::bindParticleEffectEmitter(entry.asset, emitter.effectPath, emitter) || !runtime)
+                return;
+
+            runtime->particles.clear();
+            runtime->hasBounds        = false;
+            runtime->spawnAccumulator = 0.0f;
+            runtime->emitterAge       = 0.0f;
+            runtime->burstRepeatCounts.clear();
+            runtime->textureID = 0;
+            runtime->meshID    = 0;
+            runtime->boundTexturePath.clear();
+            runtime->boundMeshPath.clear();
+            runtime->appliedEffectPath    = emitter.effectPath;
+            runtime->appliedEmitterId     = emitter.effectEmitterId;
+            runtime->appliedEffectVersion = entry.version;
         });
-}
-
-void ParticleEffectHotReloadSystem::applyEffect(ParticleEmitterComponent& target, const ParticleEffectAsset& asset)
-{
-    const std::string effectPath       = target.effectPath;
-    const std::string effectEmitterId  = target.effectEmitterId;
-    const uint32_t    randomSeed       = target.randomSeed;
-    const float       emissionStrength = target.emissionStrength;
-
-    const ParticleEffectEmitter* selected = gts::particles::selectParticleEffectEmitter(asset, effectEmitterId);
-    if (selected == nullptr)
-        return;
-
-    target                  = selected->compiledProgram.runtimeDescriptor;
-    target.effectPath       = effectPath;
-    target.effectEmitterId  = effectEmitterId.empty() ? selected->stableId : effectEmitterId;
-    target.randomSeed       = randomSeed;
-    target.emissionStrength = emissionStrength;
-    target.reloadFromEffect = true;
 }

@@ -11,6 +11,9 @@ namespace gts::particles
                                                              const std::string&         emitterId);
     bool loadParticleEffectAsset(const std::string& path, ParticleEffectAsset& asset, std::string* error = nullptr);
     bool saveParticleEffectAsset(const std::string& path, const ParticleEffectAsset& asset);
+    bool bindParticleEffectEmitter(const ParticleEffectAsset& asset,
+                                   const std::string&         path,
+                                   ParticleEmitterComponent&  emitter);
     bool loadParticleEffect(const std::string& path, ParticleEmitterComponent& emitter);
     bool saveParticleEffect(const std::string& path, const ParticleEmitterComponent& emitter);
 } // namespace gts::particles

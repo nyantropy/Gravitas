@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include <string_view>
 #include <system_error>
+#include <utility>
 
 #include "ParticleGraphAuthoring.h"
 #include "ParticleModuleAuthoring.h"
@@ -516,23 +517,25 @@ namespace gts::particles
 
     bool loadParticleEffect(const std::string& path, ParticleEmitterComponent& emitter)
     {
-        const uint32_t randomSeed = emitter.randomSeed;
-
         ParticleEffectAsset asset;
-        if (!loadParticleEffectAsset(path, asset))
-            return false;
+        return loadParticleEffectAsset(path, asset) && bindParticleEffectEmitter(asset, path, emitter);
+    }
 
+    bool bindParticleEffectEmitter(const ParticleEffectAsset& asset,
+                                   const std::string&         path,
+                                   ParticleEmitterComponent&  emitter)
+    {
         const ParticleEffectEmitter* selected = selectParticleEffectEmitter(asset, emitter.effectEmitterId);
         if (selected == nullptr)
             return false;
 
         ParticleEmitterComponent loaded = selected->compiledProgram.runtimeDescriptor;
         loaded.effectPath               = path;
-        loaded.effectEmitterId          = selected->stableId;
-        loaded.randomSeed               = randomSeed;
-        loaded.emissionStrength         = emitter.emissionStrength;
-        loaded.reloadFromEffect         = true;
-        emitter                         = loaded;
+        loaded.effectEmitterId  = emitter.effectEmitterId.empty() ? selected->stableId : emitter.effectEmitterId;
+        loaded.randomSeed       = emitter.randomSeed;
+        loaded.emissionStrength = emitter.emissionStrength;
+        loaded.reloadFromEffect = true;
+        emitter                 = std::move(loaded);
         return true;
     }
 

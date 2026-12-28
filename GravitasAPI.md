@@ -854,8 +854,12 @@ before using `compiledProgram.runtimeDescriptor`.
 Definition pointers borrow immutable engine tables. Module/graph/emitter pointers
 and references borrow their owning values and must be reacquired after mutation.
 `selectParticleEffectEmitter` falls back to the first emitter when the requested
-ID is absent. `loadParticleEffect` selects the loaded emitter ID. Loading and
-hot reload preserve the caller's random seed and per-instance
+ID is absent. `bindParticleEffectEmitter(asset, path, emitter)` binds an
+already loaded effect and returns false without modifying the emitter when
+there is no layer. It shares the selection rule with `loadParticleEffect` and
+hot reload. An empty ID selects and stores the first layer's ID. A nonempty
+ID stays bound by name even while the fallback is in use, so restoring that
+layer reselects it. Loading and hot reload preserve the caller's random seed and per-instance
 `ParticleEmitterComponent::emissionStrength`. This linear RGB multiplier
 defaults to 1 and can exceed 1 for bright HDR effects. It leaves particle
 counts, opacity and timing unchanged and is independent of the saved effect.
