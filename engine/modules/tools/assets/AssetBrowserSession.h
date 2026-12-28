@@ -23,6 +23,7 @@ namespace gts::tools
         };
         EditHistory<ColliderEdit> colliderHistory;
         bool                      editable = false;
+        bool                      sourceMissing = false;
         std::string               colliderStatus;
 
         const std::vector<physics::ColliderShape>& colliders() const;

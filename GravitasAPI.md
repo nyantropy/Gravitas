@@ -3702,6 +3702,9 @@ An asterisk marks each unsaved asset. Switching rows or tabs retains drafts.
 per asset. **Save** writes just the collider defaults through the manifest
 writer and retains undo history. A conflicting change on disk blocks saving.
 **Revert** reloads the manifest from disk and clears that asset's history.
+If the project manifest disappears, its draft retains the row and history.
+Restore that file to resume saving or choose **Discard** to release the row.
+A staged copy cannot replace the draft or receive its edits.
 Collider edits, saves and reverts preserve the orbit, zoom and playback
 when the visual inputs stay the same. Save or revert before using **Add to
 World**. Existing placements keep their instantiated shapes until rebuilt.

@@ -7,7 +7,7 @@
 #include "ToolStringUtils.h"
 #include <algorithm>
 #include <iterator>
-#include <set>
+#include <map>
 #include <stdexcept>
 #include <system_error>
 #include <unordered_map>
@@ -70,7 +70,7 @@ namespace gts::tools
         }
         case ToolCommandType::SaveAssetColliders:
         {
-            if (!colliderHistory.dirty())
+            if (sourceMissing || !colliderHistory.dirty())
                 return selection;
             manifest = assets::saveAssetColliders(manifestPath, colliders(), &manifest);
             displayName = manifest.displayName;
@@ -79,6 +79,12 @@ namespace gts::tools
             return selection;
         }
         case ToolCommandType::RevertAssetColliders:
+            if (sourceMissing)
+            {
+                colliderHistory = {};
+                valid           = false;
+                return 0;
+            }
             manifest        = assets::loadAssetManifestOrThrow(manifestPath);
             colliderHistory = {};
             colliderStatus  = "Reloaded colliders from disk";
@@ -92,10 +98,11 @@ namespace gts::tools
     {
         namespace fs = std::filesystem;
         bool changed = listing.refresh(roots);
-        if (changed)
+        // Discarding an orphan also releases its row to a staged copy on the next refresh.
+        if (changed || std::ranges::any_of(entries, [](const auto& entry) { return entry.sourceMissing && !entry.valid; }))
         {
-            std::vector<std::pair<fs::path, std::string>> manifestPaths;
-            std::set<std::string>                         seen;
+            changed = true;
+            std::map<std::string, fs::path> manifestPaths;
             for (const auto& file : listing.files())
             {
                 if (file.filename() != "asset.json")
@@ -106,18 +113,27 @@ namespace gts::tools
                     path = file.lexically_normal();
                 const auto        relative = assets::pathRelativeToResourceAssets(path);
                 const std::string key      = relative ? relative->generic_string() : normalizedPathString(path);
-                if (seen.insert(key).second)
-                    manifestPaths.emplace_back(std::move(path), key);
+                manifestPaths.try_emplace(key, std::move(path));
             }
-            std::sort(manifestPaths.begin(), manifestPaths.end());
 
             std::unordered_map<std::string, AssetBrowserEntry> previous;
             for (auto& entry : entries)
+            {
+                if (entry.sourceMissing && !entry.valid)
+                    continue;
+                // A staged copy must never take ownership of an edited project manifest.
+                if (entry.colliderHistory.dirty() || entry.sourceMissing)
+                {
+                    auto& path          = manifestPaths[entry.resourcePath];
+                    entry.sourceMissing = path != entry.manifestPath;
+                    path                = entry.manifestPath;
+                }
                 previous.emplace(entry.manifestPath, std::move(entry));
+            }
             entries.clear();
             entries.reserve(manifestPaths.size());
             const auto projectAssets = fs::weakly_canonical(GtsPaths::getProjectRoot() / "resources/assets");
-            for (auto& [path, resourcePath] : manifestPaths)
+            for (const auto& [resourcePath, path] : manifestPaths)
             {
                 auto& entry        = entries.emplace_back();
                 auto  manifestPath = path.generic_string();
@@ -126,14 +142,15 @@ namespace gts::tools
                 else
                     entry.manifestPath = std::move(manifestPath);
                 entry.editable     = !fs::path(resourcePath).is_absolute() && path == projectAssets / resourcePath;
-                entry.resourcePath = std::move(resourcePath);
+                entry.resourcePath = resourcePath;
             }
+            std::ranges::sort(entries, {}, &AssetBrowserEntry::manifestPath);
         }
 
         for (auto& entry : entries)
         {
             // A dirty entry keeps its saved baseline until Save or Revert resolves external changes.
-            if (entry.colliderHistory.dirty())
+            if (entry.sourceMissing || entry.colliderHistory.dirty())
                 continue;
             const fs::path  path(entry.manifestPath);
             std::error_code error;

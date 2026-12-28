@@ -67,7 +67,8 @@ namespace gts::tools
                 break;
 
             case ToolCommandType::PlaceAsset:
-                if (const auto* asset = assetSession.selected(); asset && asset->valid && !asset->colliderHistory.dirty())
+                if (const auto* asset = assetSession.selected(); asset && asset->valid &&
+                    !asset->sourceMissing && !asset->colliderHistory.dirty())
                 {
                     worldEditor.syncScene(ctx.world, state);
                     scene::Node node;

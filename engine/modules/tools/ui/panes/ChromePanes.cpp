@@ -196,8 +196,9 @@ namespace gts::tools
         sceneLabel.setVisible(context, visible);
         if (colliderEditing)
         {
-            actions.sync(context, 0, showActions, "Save", view.documentDirty, false);
-            actions.sync(context, 1, showActions, "Revert", view.documentDirty, false);
+            actions.sync(context, 0, showActions, "Save", view.documentDirty && !view.assetMissing, false);
+            actions.sync(context, 1, showActions, view.assetMissing ? "Discard" : "Revert",
+                         view.assetMissing || view.documentDirty, false);
             actions.sync(context, 2, showActions, "Undo", view.canUndo, false);
             actions.sync(context, 3, showActions, "Redo", view.canRedo, false);
         }

@@ -107,6 +107,7 @@ namespace gts::tools
         bool                                   canRedo       = false;
         bool                                   canRemove     = false;
         bool                                   canPlace      = false;
+        bool                                   assetMissing  = false;
         bool                                   documentDirty = false;
         bool                                   hasDocument   = false;
         std::string                            documentName;
