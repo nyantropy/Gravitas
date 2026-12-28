@@ -130,8 +130,8 @@ namespace gts::tools
                 draft->pan += delta;
             else if (drag == Drag::Move && delta != glm::vec2(0))
             {
+                draft->checkpoint();
                 draft->document.positions.at(draft->selection) += delta / draft->zoom;
-                draft->dirty = true;
             }
             else if (linking() && glm::length(delta) > 5 && point.x >= 0 && point.x < size.x && point.y >= 0 &&
                      point.y < size.y)
@@ -141,9 +141,9 @@ namespace gts::tools
                 const auto next   = hit(*draft, point);
                 if (next != target)
                 {
+                    draft->checkpoint();
                     target = next;
                     draft->updateLoops();
-                    draft->dirty = true;
                 }
             }
             cancel();

@@ -20,10 +20,19 @@ namespace gts::ui
         float      focusWidth = 0.0f;
     };
 
+    enum class UiTextFieldMode
+    {
+        SingleLine,
+        Multiline
+    };
+
     class UiTextFieldWidget : public UiWidget
     {
         public:
-        void build(UiWidgetContext& context, UiHandle parent, UiButtonDesc desc);
+        void build(UiWidgetContext& context,
+                   UiHandle         parent,
+                   UiButtonDesc     desc,
+                   UiTextFieldMode  mode = UiTextFieldMode::SingleLine);
         void sync(UiWidgetContext& context, std::string_view value);
         void applyStyle(UiWidgetContext& context, const UiTextFieldStyle& style, bool invalid = false) const;
         void beginEditing(UiWidgetContext& context);
@@ -41,16 +50,30 @@ namespace gts::ui
         private:
         void replaceSelection(std::string insertion);
 
-        UiButtonWidget     control;
-        UiHandle           marker = UI_INVALID_HANDLE;
-        const BitmapFont*  font   = nullptr;
-        std::string        placeholder;
-        std::string        draft;
-        std::string        original;
-        std::vector<float> caretOffsets;
-        size_t             anchor  = 0;
-        size_t             caret   = 0;
-        bool               active  = false;
-        bool               changed = false;
+        struct Line
+        {
+            size_t             start;
+            std::vector<float> offsets;
+        };
+        void   layoutLines(const std::string& text, float width, float scale, float spacing);
+        size_t nearestCaret(size_t line, float x) const;
+        size_t caretLine() const;
+
+        std::vector<Line>     lines;
+        std::string           measuredText;
+        float                 measuredWidth = 0, measuredScale = 0, measuredSpacing = 0;
+        std::vector<UiHandle> markers;
+        bool                  multiline    = false;
+        float                 lineHeight   = 0;
+        size_t                firstVisible = 0;
+        UiButtonWidget        control;
+        const BitmapFont*     font = nullptr;
+        std::string           placeholder;
+        std::string           draft;
+        std::string           original;
+        size_t                anchor  = 0;
+        size_t                caret   = 0;
+        bool                  active  = false;
+        bool                  changed = false;
     };
 } // namespace gts::ui

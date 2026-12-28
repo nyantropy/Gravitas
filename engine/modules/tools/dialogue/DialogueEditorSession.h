@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -10,6 +11,7 @@
 
 #include "DialogueGraphDocument.h"
 #include "DirectoryListing.h"
+#include "EditHistory.h"
 #include "GlmConfig.h"
 
 namespace gts::tools
@@ -25,8 +27,24 @@ namespace gts::tools
         std::string                                   selection;
         std::set<std::pair<std::string, std::size_t>> loops;
         glm::vec2                                     pan{68, 48};
-        float                                         zoom  = 1;
-        bool                                          dirty = false;
+        float                                         zoom = 1;
+
+        struct Snapshot
+        {
+            dialogue::DialogueGraphDocument document;
+            std::vector<std::string>        order;
+            std::string                     selection;
+        };
+        EditHistory<Snapshot>           history;
+        std::filesystem::file_time_type sourceTime;
+        void                            editText(std::string& field, const std::string& text);
+        void                            finishTyping();
+        bool                            dirty() const;
+        bool                            canRestore(bool redo) const;
+        void                            checkpoint();
+        void                            restore(bool redo);
+        void                            addNode(bool duplicate, glm::vec2 size);
+        void                            deleteNode();
 
         void               arrange(bool preservePositions);
         void               updateLoops();
@@ -34,6 +52,10 @@ namespace gts::tools
         void               focus(const std::string& id, glm::vec2 size);
         static std::size_t rows(const dialogue::DialogueNode& node);
         static float       height(const dialogue::DialogueNode& node);
+
+        private:
+        std::optional<Snapshot> beforeTyping;
+        std::string             originalText;
     };
 
     class DialogueEditorSession
@@ -42,7 +64,9 @@ namespace gts::tools
         explicit DialogueEditorSession(std::filesystem::path directory);
 
         void           refresh();
-        void           open(const std::string& file);
+        void           open(const std::string& file, bool reload = false);
+        void           save();
+        bool           dirty(const std::string& file) const;
         DialogueDraft* current();
 
         std::vector<std::string> files;

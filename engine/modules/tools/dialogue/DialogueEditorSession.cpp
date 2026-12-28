@@ -1,6 +1,7 @@
 #include "DialogueEditorSession.h"
 
 #include <algorithm>
+#include <cmath>
 #include <exception>
 #include <unordered_set>
 #include <utility>
@@ -23,6 +24,120 @@ namespace gts::tools
     float DialogueDraft::height(const dialogue::DialogueNode& node)
     {
         return BodyHeight + RowHeight * static_cast<float>(rows(node));
+    }
+
+    void DialogueDraft::editText(std::string& field, const std::string& text)
+    {
+        // Defer recording until the field loses focus so cancelling also preserves the redo branch.
+        if (!beforeTyping)
+        {
+            originalText = field;
+            beforeTyping.emplace(document, order, selection);
+        }
+        field = text;
+        if (field == originalText)
+            beforeTyping.reset();
+    }
+
+    void DialogueDraft::finishTyping()
+    {
+        if (beforeTyping)
+        {
+            history.record(std::move(*beforeTyping));
+            beforeTyping.reset();
+        }
+    }
+
+    bool DialogueDraft::dirty() const
+    {
+        return beforeTyping.has_value() || history.dirty();
+    }
+
+    bool DialogueDraft::canRestore(bool redo) const
+    {
+        if (beforeTyping)
+            return !redo;
+        return history.pending(redo) != nullptr;
+    }
+
+    void DialogueDraft::checkpoint()
+    {
+        finishTyping();
+        history.record({document, order, selection});
+    }
+
+    void DialogueDraft::restore(bool redo)
+    {
+        finishTyping();
+        if (!history.pending(redo))
+            return;
+        // A single snapshot per step swaps sides on undo and redo. Navigation stays local to the view.
+        auto& snapshot = history.advance(redo);
+        std::swap(document, snapshot.document);
+        order.swap(snapshot.order);
+        selection.swap(snapshot.selection);
+        updateLoops();
+    }
+
+    void DialogueDraft::addNode(bool duplicate, glm::vec2 size)
+    {
+        auto&                  graph     = document.graph;
+        auto&                  positions = document.positions;
+        dialogue::DialogueNode node;
+        if (duplicate)
+            node = graph.nodes.at(selection);
+        const auto prefix = duplicate ? selection + "_copy" : std::string("node");
+        size_t     number = 1;
+        do
+        {
+            node.id = prefix + "_" + std::to_string(number++);
+        } while (graph.nodes.contains(node.id));
+
+        auto point = (size * .5f - pan) / zoom - glm::vec2(Width, height(node)) * .5f;
+        if (duplicate)
+            point = positions.at(selection) + glm::vec2(0, height(node) + 32);
+        // Keep new cards clear of authored positions, even after manual arrangement.
+        for (;;)
+        {
+            float bottom = point.y;
+            for (const auto& [id, p] : positions)
+            {
+                if (std::abs(p.x - point.x) < Width + 24 && p.y < point.y + height(node) + 24)
+                    bottom = std::max(bottom, p.y + height(graph.nodes.at(id)) + 24);
+            }
+            if (bottom == point.y)
+                break;
+            point.y = bottom;
+        }
+
+        checkpoint();
+        selection = node.id;
+        order.push_back(selection);
+        positions.emplace(selection, point);
+        graph.nodes.emplace(selection, std::move(node));
+        updateLoops();
+        focus(selection, size);
+    }
+
+    void DialogueDraft::deleteNode()
+    {
+        auto& graph = document.graph;
+        if (selection.empty() || selection == graph.startNode)
+            return;
+        checkpoint();
+        graph.nodes.erase(selection);
+        document.positions.erase(selection);
+        std::erase(order, selection);
+        for (auto& [id, node] : graph.nodes)
+        {
+            if (node.nextNode == selection)
+                node.nextNode.clear();
+            for (auto& choice : node.choices)
+                if (choice.targetNode == selection)
+                    choice.targetNode.clear();
+        }
+        selection.clear();
+        updateLoops();
     }
 
     void DialogueDraft::arrange(bool preservePositions)
@@ -154,7 +269,7 @@ namespace gts::tools
         // Keep an edited document accessible if its source moves during this session.
         for (const auto& [file, draft] : drafts)
         {
-            if (draft.dirty && std::ranges::find(files, file) == files.end())
+            if (draft.dirty() && std::ranges::find(files, file) == files.end())
                 files.push_back(file);
         }
         std::ranges::sort(files);
@@ -168,26 +283,60 @@ namespace gts::tools
         }
     }
 
-    void DialogueEditorSession::open(const std::string& file)
+    void DialogueEditorSession::open(const std::string& file, bool reload)
     {
+        if (auto* draft = current())
+            draft->finishTyping();
         selected = file;
         error.clear();
-        if (drafts.contains(file))
+        if (!reload && drafts.contains(file))
             return;
 
         try
         {
             DialogueDraft draft;
-            draft.document = dialogue::DialogueGraphDocument::load(root / file);
+            draft.sourceTime = std::filesystem::last_write_time(root / file);
+            draft.document   = dialogue::DialogueGraphDocument::load(root / file);
             draft.arrange(true);
             draft.selection = draft.document.graph.startNode;
             draft.pan -= draft.document.positions.at(draft.selection);
-            drafts.emplace(file, std::move(draft));
+            drafts.insert_or_assign(file, std::move(draft));
         }
         catch (const std::exception& failure)
         {
             error = failure.what();
         }
+    }
+
+    void DialogueEditorSession::save()
+    {
+        auto* draft = current();
+        if (!draft)
+            return;
+        try
+        {
+            const auto path = root / selected;
+            if (std::filesystem::last_write_time(path) != draft->sourceTime)
+            {
+                error = "Source file changed on disk. Reload before saving.";
+                return;
+            }
+            draft->finishTyping();
+            draft->document.save(path);
+            draft->sourceTime = std::filesystem::last_write_time(path);
+            draft->history.markSaved();
+            error.clear();
+        }
+        catch (const std::exception& failure)
+        {
+            error = failure.what();
+        }
+    }
+
+    bool DialogueEditorSession::dirty(const std::string& file) const
+    {
+        const auto found = drafts.find(file);
+        return found != drafts.end() && found->second.dirty();
     }
 
     DialogueDraft* DialogueEditorSession::current()

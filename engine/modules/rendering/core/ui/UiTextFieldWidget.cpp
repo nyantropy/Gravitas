@@ -16,9 +16,15 @@
 
 namespace gts::ui
 {
-    void UiTextFieldWidget::build(UiWidgetContext& context, UiHandle parent, UiButtonDesc desc)
+    void UiTextFieldWidget::build(UiWidgetContext& context, UiHandle parent, UiButtonDesc desc, UiTextFieldMode mode)
     {
-        placeholder          = desc.text;
+        multiline = mode == UiTextFieldMode::Multiline;
+        if (multiline)
+        {
+            desc.verticalAlign = UiVerticalAlign::Top;
+            desc.maxLines      = 0;
+        }
+        placeholder = desc.text;
         if (desc.accessibilityName.empty())
             desc.accessibilityName = placeholder;
         font                 = desc.font;
@@ -30,62 +36,177 @@ namespace gts::ui
         desc.labelLayout     = fillLayout();
         control.build(context, parent, desc);
         rootHandle = control.root();
-        marker     = context.ui.createNode(context.surface, UiNodeType::Rect, rootHandle);
-        setWidgetState(context, marker, false, false, false);
+    }
+
+    void UiTextFieldWidget::layoutLines(const std::string& text, float width, float scale, float spacing)
+    {
+        if (!font || width <= 0 ||
+            (!lines.empty() && text == measuredText && width == measuredWidth && scale == measuredScale &&
+             spacing == measuredSpacing))
+            return;
+        measuredText    = text;
+        measuredWidth   = width;
+        measuredScale   = scale;
+        measuredSpacing = spacing;
+        std::vector<float> offsets;
+        size_t             count = 0;
+        size_t             begin = 0;
+        do
+        {
+            GlyphLayoutEngine::measureUiTextLine(*font, std::string_view(text).substr(begin), scale, spacing, &offsets);
+            const size_t length = offsets.size() - 1;
+            size_t       start  = 0;
+            do
+            {
+                size_t end  = start;
+                size_t word = start;
+                while (end < length && (end == start || offsets[end + 1] - offsets[start] <= width))
+                {
+                    if (text[begin + end] == ' ')
+                        word = end + 1;
+                    ++end;
+                }
+                if (end < length && word > start)
+                    end = word;
+                if (count == lines.size())
+                    lines.emplace_back();
+                auto& row = lines[count++];
+                row.start = begin + start;
+                row.offsets.resize(end - start + 1);
+                for (size_t i = start; i <= end; ++i)
+                    row.offsets[i - start] = offsets[i] - offsets[start];
+                start = end;
+            } while (start < length);
+            begin += length + 1;
+        } while (begin <= text.size());
+        lines.resize(count);
+    }
+
+    size_t UiTextFieldWidget::caretLine() const
+    {
+        const auto next = std::ranges::upper_bound(lines, caret, {}, &Line::start);
+        return next == lines.begin() ? 0 : static_cast<size_t>(next - lines.begin() - 1);
+    }
+
+    size_t UiTextFieldWidget::nearestCaret(size_t line, float x) const
+    {
+        const auto& row   = lines[line];
+        const auto  right = std::ranges::lower_bound(row.offsets, x);
+        auto        index = static_cast<size_t>(right - row.offsets.begin());
+        if (right != row.offsets.begin() && (right == row.offsets.end() || x - *std::prev(right) < *right - x))
+            --index;
+        // Key events may have shortened the draft since the last layout.
+        auto position = std::min(row.start + index, draft.size());
+        if (line + 1 < lines.size() && position == lines[line + 1].start)
+            --position;
+        return position;
     }
 
     void UiTextFieldWidget::sync(UiWidgetContext& context, std::string_view value)
     {
         active = context.ui.findSurface(context.surface)->focusManager().textInputFocusedNode() == rootHandle;
         if (!active)
-            draft = value;
-        const auto& caption = !active && draft.empty() ? placeholder : draft;
-        const auto* label   = context.document.findNode(control.label());
-        if (std::get<UiTextData>(label->payload).text != caption)
-            control.setText(context, caption);
-
-        // The placeholder and a user-entered value can have identical captions.
-        auto*       accessibility = context.ui.accessibilityManager(context.surface);
-        const auto* semantic      = accessibility->semanticDesc(rootHandle);
-        if (semantic && semantic->value != draft)
-            accessibility->applyBindingValue(context.document, rootHandle, UiBindableProperty::Text, draft);
-
-        auto layout        = fillLayout();
-        layout.anchorMin.x = 0.08f;
-        setWidgetState(context, marker, active, false, false);
-        if (!active)
         {
+            draft        = value;
+            firstVisible = 0;
+        }
+        const auto* label = context.document.findNode(control.label());
+        const auto& text  = !active && draft.empty() ? placeholder : draft;
+        const auto  show  = [&](const std::string& caption)
+        {
+            if (std::get<UiTextData>(label->payload).text != caption)
+                control.setText(context, caption);
+            // The placeholder and a user-entered value can have identical captions.
+            auto*       accessibility = context.ui.accessibilityManager(context.surface);
+            const auto* semantic      = accessibility->semanticDesc(rootHandle);
+            if (semantic && semantic->value != draft)
+                accessibility->applyBindingValue(context.document, rootHandle, UiBindableProperty::Text, draft);
+        };
+        auto        layout = fillLayout();
+        const float inset  = multiline ? .035f : .08f;
+        layout.anchorMin.x = inset;
+        if (!multiline && !active)
+        {
+            show(text);
             context.ui.setLayout(context.surface, control.label(), layout);
+            for (const auto handle : markers)
+                setWidgetState(context, handle, false, false, false);
             return;
         }
-
-        const auto data = context.document.resolveTextData(*label, context.ui.theme(context.surface));
-        if (font)
+        const auto  data   = context.document.resolveTextData(*label, context.ui.theme(context.surface));
+        const auto  bounds = context.document.findNode(rootHandle)->computedLayout.bounds;
+        const auto  scale  = context.document.textScale(data);
+        const float width  = bounds.width * (1 - 2 * inset);
+        std::string visible;
+        size_t      visibleCount = 1;
+        if (multiline && font && width > 0 && scale.y > 0 && font->lineHeight > 0)
         {
-            const auto scale = context.document.textScale(data);
-            GlyphLayoutEngine::measureUiTextLine(*font, draft, scale.x, data.letterSpacing, &caretOffsets);
+            // Keep source offsets and whitespace intact. Soft breaks only appear in the rendered label.
+            lineHeight = font->lineHeight * scale.y * std::max(.1f, data.lineHeight);
+            layoutLines(text, width, scale.x, data.letterSpacing);
+            const auto current = caretLine();
+            visibleCount       = std::max<size_t>(1, static_cast<size_t>(bounds.height * .9f / lineHeight));
+            if (active)
+                firstVisible =
+                    std::clamp(firstVisible, current + 1 > visibleCount ? current + 1 - visibleCount : 0, current);
+            layout.anchorMin.y = .05f;
+            for (size_t i = firstVisible; i < std::min(lines.size(), firstVisible + visibleCount); ++i)
+            {
+                if (i != firstVisible)
+                    visible += '\n';
+                visible.append(text, lines[i].start, lines[i].offsets.size() - 1);
+            }
         }
-
-        const float width  = context.document.findNode(rootHandle)->computedLayout.bounds.width;
-        const float cursor = caret < caretOffsets.size() ? caretOffsets[caret] : 0.0f;
-        const float offset = std::max(0.0f, cursor - width * 0.84f);
-        layout.offsetMin.x = -offset;
+        else
+        {
+            visible = text;
+            if (active && font)
+            {
+                lines.resize(1);
+                lines.front().start = 0;
+                auto& offsets       = lines.front().offsets;
+                GlyphLayoutEngine::measureUiTextLine(*font, draft, scale.x, data.letterSpacing, &offsets);
+                if (caret < offsets.size())
+                    layout.offsetMin.x = -std::max(0.f, offsets[caret] - width);
+            }
+        }
+        show(visible);
         context.ui.setLayout(context.surface, control.label(), layout);
 
-        const float start     = anchor < caretOffsets.size() ? caretOffsets[anchor] : 0.0f;
-        auto        highlight = fillLayout();
-        highlight.anchorMin   = {layout.anchorMin.x, 0.16f};
-        highlight.anchorMax   = {layout.anchorMin.x, 0.84f};
-        highlight.offsetMin.x = std::min(start, cursor) - offset;
-        highlight.offsetMax.x = std::max(start, cursor) - offset;
-        if (anchor == caret)
+        size_t     used    = 0;
+        const auto first   = std::min(anchor, caret);
+        const auto last    = std::max(anchor, caret);
+        const auto current = caretLine();
+        for (size_t i = firstVisible; active && i < std::min(lines.size(), firstVisible + visibleCount); ++i)
+        {
+            const auto& row = lines[i];
+            const auto  end = row.start + row.offsets.size() - 1;
+            if (first == last ? i != current : first > end || last <= row.start)
+                continue;
+            if (used == markers.size())
+                markers.push_back(context.ui.createNode(context.surface, UiNodeType::Rect, rootHandle));
+            const auto marker = markers[used++];
+            setWidgetState(context, marker, true, false, false);
+            auto highlight        = fillLayout();
+            highlight.anchorMin   = {inset, multiline ? .05f : .16f};
+            highlight.anchorMax   = {inset, multiline ? .05f : .84f};
+            highlight.offsetMin.x = layout.offsetMin.x + row.offsets[std::clamp(first, row.start, end) - row.start];
+            highlight.offsetMax.x = layout.offsetMin.x + row.offsets[std::clamp(last, row.start, end) - row.start];
+            if (multiline)
+            {
+                highlight.offsetMin.y = (i - firstVisible) * lineHeight;
+                highlight.offsetMax.y = highlight.offsetMin.y + lineHeight;
+            }
             highlight.constraints.minWidth = {UiLayoutUnit::Pixels, 1.5f};
-        context.ui.setLayout(context.surface, marker, highlight);
-        UiRectData rect;
-        rect.color = data.color;
-        if (anchor != caret)
-            rect.color.a *= 0.28f;
-        context.ui.setPayload(context.surface, marker, rect);
+            context.ui.setLayout(context.surface, marker, highlight);
+            UiRectData rect;
+            rect.color = data.color;
+            if (anchor != caret)
+                rect.color.a *= .28f;
+            context.ui.setPayload(context.surface, marker, rect);
+        }
+        for (; used < markers.size(); ++used)
+            setWidgetState(context, markers[used], false, false, false);
     }
 
     void UiTextFieldWidget::applyStyle(UiWidgetContext& context, const UiTextFieldStyle& style, bool invalid) const
@@ -130,15 +251,15 @@ namespace gts::ui
         {
             if (active && event.type == UiEventType::PointerClick)
             {
-                const float x = event.pointerX - context.document.findNode(control.label())->computedLayout.bounds.x;
-                const auto  right = std::ranges::lower_bound(caretOffsets, x);
-                caret             = static_cast<size_t>(right - caretOffsets.begin());
-                if (right != caretOffsets.begin() &&
-                    (right == caretOffsets.end() || x - *std::prev(right) < *right - x))
-                    --caret;
-                // Key events may have shortened the draft since the last layout.
-                caret  = std::min(caret, draft.size());
-                anchor = caret;
+                const auto bounds = context.document.findNode(control.label())->computedLayout.bounds;
+                if (!lines.empty())
+                {
+                    const float y = std::max(0.f, event.pointerY - bounds.y);
+                    const auto  line =
+                        multiline && lineHeight > 0 ? firstVisible + static_cast<size_t>(y / lineHeight) : 0;
+                    caret  = nearestCaret(std::min(line, lines.size() - 1), event.pointerX - bounds.x);
+                    anchor = caret;
+                }
             }
             else
                 beginEditing(context);
@@ -206,17 +327,38 @@ namespace gts::ui
                 return;
             }
         }
+        if (multiline &&
+            (key == GtsKey::ArrowUp || key == GtsKey::ArrowDown || key == GtsKey::Home || key == GtsKey::End))
+            layoutLines(draft, measuredWidth, measuredScale, measuredSpacing);
+        const auto line = caretLine();
         switch (key)
         {
         case GtsKey::Enter:
-            if (submit())
+            if (multiline)
+                replaceSelection("\n");
+            else if (submit())
                 focus.clearTextInputFocus(context.document);
             return;
+        case GtsKey::ArrowUp:
+        case GtsKey::ArrowDown:
+        {
+            if (!multiline || lines.empty())
+                return;
+            const auto& row = lines[line];
+            const auto  x   = row.offsets[std::min(caret - row.start, row.offsets.size() - 1)];
+            if (key == GtsKey::ArrowUp)
+                caret = line == 0 ? 0 : nearestCaret(line - 1, x);
+            else
+                caret = line + 1 >= lines.size() ? draft.size() : nearestCaret(line + 1, x);
+            break;
+        }
         case GtsKey::Home:
-            caret = 0;
+            caret = multiline && !lines.empty() ? lines[line].start : 0;
             break;
         case GtsKey::End:
             caret = draft.size();
+            if (multiline && line + 1 < lines.size())
+                caret = std::min(caret, lines[line + 1].start - 1);
             break;
         case GtsKey::ArrowLeft:
             if (!extend && first != last)
@@ -264,10 +406,21 @@ namespace gts::ui
     bool UiTextFieldWidget::prepareInsertion(std::string& insertion) const
     {
         // The current bitmap renderer advances one byte per glyph.
+        if (multiline)
+        {
+            size_t written = 0;
+            for (size_t i = 0; i < insertion.size(); ++i)
+            {
+                if (insertion[i] == '\r' && i + 1 < insertion.size() && insertion[i + 1] == '\n')
+                    continue;
+                insertion[written++] = insertion[i] == '\r' ? '\n' : insertion[i];
+            }
+            insertion.resize(written);
+        }
         return std::ranges::all_of(insertion,
-                                   [](unsigned char ch)
+                                   [this](unsigned char ch)
                                    {
-                                       return ch >= ' ' && ch <= '~';
+                                       return (ch >= ' ' && ch <= '~') || (multiline && ch == '\n');
                                    });
     }
 
@@ -295,11 +448,12 @@ namespace gts::ui
     {
         control.destroy(context);
         rootHandle = UI_INVALID_HANDLE;
-        marker     = UI_INVALID_HANDLE;
-        active     = false;
-        changed    = false;
+        markers.clear();
+        active  = false;
+        changed = false;
         draft.clear();
         original.clear();
-        caretOffsets.clear();
+        lines.clear();
+        firstVisible = 0;
     }
 } // namespace gts::ui

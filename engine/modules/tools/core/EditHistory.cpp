@@ -4,6 +4,7 @@
 
 #include "AssetBrowserSession.h"
 #include "WorldEditorSession.h"
+#include "DialogueEditorSession.h"
 
 namespace gts::tools
 {
@@ -26,11 +27,12 @@ namespace gts::tools
         return &entries[redo ? cursor : cursor - 1].edit;
     }
 
-    template <class Edit> void EditHistory<Edit>::advance(bool redo)
+    template <class Edit> Edit& EditHistory<Edit>::advance(bool redo)
     {
-        const auto& entry = entries[redo ? cursor : cursor - 1];
-        revision          = redo ? entry.after : entry.before;
-        cursor            = redo ? cursor + 1 : cursor - 1;
+        auto& entry = entries[redo ? cursor : cursor - 1];
+        revision    = redo ? entry.after : entry.before;
+        cursor      = redo ? cursor + 1 : cursor - 1;
+        return entry.edit;
     }
 
     template <class Edit> void EditHistory<Edit>::discard(bool redo)
@@ -50,6 +52,7 @@ namespace gts::tools
         return revision != savedRevision;
     }
 
+    template class EditHistory<DialogueDraft::Snapshot>;
     template class EditHistory<WorldEditorSession::Edit>;
     template class EditHistory<AssetBrowserEntry::ColliderEdit>;
 } // namespace gts::tools

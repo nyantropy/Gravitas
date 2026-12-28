@@ -4,6 +4,8 @@
 #include <vector>
 
 #include "DialogueCanvas.h"
+#include "DialogueInspector.h"
+#include "UiTextFieldWidget.h"
 #include "ToolPaneBase.h"
 
 namespace gts::tools
@@ -27,14 +29,24 @@ namespace gts::tools
         void destroy(gts::ui::UiWidgetContext& context) override;
 
         private:
-        DialogueEditorSession&   editor;
-        ToolListSection          files;
-        ToolListSection          outline;
-        gts::ui::UiLabelWidget   title, hint, message;
-        gts::ui::UiButtonWidget  fit, start, arrange;
-        UiHandle                 rail = UI_INVALID_HANDLE;
-        DialogueCanvas           canvas;
-        std::vector<std::string> displayedFiles;
-        std::string              displayedFile, displayedNode;
+        DialogueEditorSession&     editor;
+        ToolListSection            files;
+        ToolListSection            outline;
+        gts::ui::UiLabelWidget     title, hint, message;
+        gts::ui::UiButtonWidget    fit, start, arrange;
+        gts::ui::UiButtonWidget    add, undo, redo, reload, save, inspect;
+        gts::ui::UiTextFieldWidget search;
+        DialogueInspector          inspector;
+        std::string                query;
+        std::vector<std::string>   results;
+        bool                       refreshOutline = true;
+        bool                       inspecting     = true;
+        bool                       confirmReload  = false;
+        bool                       displayedDirty = false;
+        bool                       saved          = false;
+        UiHandle                   rail           = UI_INVALID_HANDLE;
+        DialogueCanvas             canvas;
+        std::vector<std::string>   displayedFiles;
+        std::string                displayedFile, displayedNode;
     };
 } // namespace gts::tools

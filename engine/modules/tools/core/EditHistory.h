@@ -11,10 +11,11 @@ namespace gts::tools
         void        record(Edit edit, bool changesDocument = true);
         const Edit* pending(bool redo) const;
         // Move only after the owner has successfully applied the edit.
-        void advance(bool redo);
-        void discard(bool redo);
-        void markSaved();
-        bool dirty() const;
+        // For a nonthrowing swap, exchange the returned snapshot with the current document.
+        Edit& advance(bool redo);
+        void  discard(bool redo);
+        void  markSaved();
+        bool  dirty() const;
 
         private:
         struct Entry

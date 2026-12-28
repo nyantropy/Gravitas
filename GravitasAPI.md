@@ -1927,7 +1927,7 @@ tool visibility, debug overlay visibility and screenshot actions receive
 keyboard bindings. Application input gates still own gameplay restrictions
 such as dialogue and inventory.
 
-For live, single-line editing, build a
+For live text editing, build a
 [`gts::ui::UiTextFieldWidget`](engine/modules/rendering/core/ui/UiTextFieldWidget.h)
 with a `UiButtonDesc`. Its `text` is the placeholder. Supply a font
 and an accessible name. Call `sync(context, value)` during updates.
@@ -1936,7 +1936,7 @@ To focus a newly opened field and select its contents, call
 Forward events through `onEvent`. When `consumeTextChanged()` returns
 true, copy `text()` into the owning feature's state. The field keeps
 its draft while editing and reads the model again after focus leaves.
-**Enter** ends editing. **Esc** restores the value from the start of
+In the default single-line mode, **Enter** ends editing. **Esc** restores the value from the start of
 the edit and reports the change. The accessible value follows the draft.
 The placeholder supplies a fallback name when no accessible name is given.
 For explicit styling, call `applyStyle(context, style, invalid)` after
@@ -1945,9 +1945,17 @@ hover and editing fills, and focus and invalid borders. An invalid border
 retains the focus width. Use `editing()` to observe whether the field is
 accepting input.
 
-The current bitmap layout supports printable ASCII input. A paste
-containing unsupported characters or line breaks leaves the selection
-untouched. **Shift** extends selection with arrows, **Home** or **End**.
+Pass `gts::ui::UiTextFieldMode::Multiline` as the fourth argument to
+`build` for a multiline field. **Enter** inserts a newline. **Up** and
+**Down** move between visual lines, and the visible area follows the
+caret. Wrapping leaves the original whitespace and explicit newlines in
+`text()`. Click outside the field or press **Tab** to finish editing.
+
+The bitmap layout supports printable ASCII input. Multiline fields also
+accept line breaks and normalize pasted CRLF and CR to LF. A paste
+containing unsupported characters, including line breaks in single-line
+fields, leaves the selection untouched. **Shift** extends selection with
+arrows, **Home** or **End**.
 **Ctrl** or **Super** with **A**, **C**, **X** or **V** selects all,
 copies, cuts or pastes. Adding **Alt** suppresses these shortcuts so
 **AltGr** can produce text. These shortcuts also work in number fields.
@@ -3259,16 +3267,32 @@ Select `gts::tools::ToolWorkspace::Dialogue` in a startup preset or use
 
 Select a conversation, then use **Start** or the node list to center a card.
 Drag the background to pan, scroll to zoom around the pointer and drag a
-card to move it. **Fit graph** frames the conversation. **Arrange** replaces
+card to move it. **Fit** frames the conversation. **Arrange** replaces
 the current layout, including authored positions. Drag a right port onto a
 card to connect it, onto empty canvas to disconnect, or press **Esc** to
 cancel. Gold return links mark loops. `[?]` marks a conditional choice.
 Action labels describe the presence of callbacks without running them.
 
-Drafts retain edits across file, tab and scene changes for the engine session.
-They do not write files, modify a scene's registered graphs or access its
-callback registries. A load error stays in the browser so another file can
-still be opened.
+**Find in conversation** filters the node list by ID, speaker, dialogue
+or choice text. **Edit** toggles the selected node's inspector. Leave the
+speaker blank for narration. Use **+ Node** or **Duplicate** to create a
+card with a unique ID. Duplicating copies the node's outgoing links,
+conditions and actions. Reordering a choice moves its target and callbacks
+with it. **Delete** clears incoming links and removes the card. Use **Set
+start** on another node before deleting the start. **Immediate end** is
+available on nodes without outgoing links or choices.
+
+Each file keeps its draft and **Undo** / **Redo** history across file, tab
+and scene changes. One field edit or completed drag is one undo step.
+An asterisk marks unsaved work. **Save** validates the graph and replaces
+its source JSON, including card positions. If the file's modification time
+changed since opening or saving, the editor refuses to overwrite it.
+**Reload** reads the file again and clears history on success. With unsaved
+changes, click **Discard** to confirm. A failed operation leaves the draft
+available. Unsaved edits are lost when the application exits.
+
+Editing and saving never update a scene's registered graphs or invoke game
+callbacks. The host chooses how to stage and load the saved files for playback.
 
 World lists all registered scenes and highlights the loaded one. Use the
 wheel over the list, or focus the tools with **Tab** and move with
