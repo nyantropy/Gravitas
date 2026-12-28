@@ -123,6 +123,7 @@ void GravitasEngine::Impl::start()
 
         ECSWorld& world = sceneManager.getActiveScene()->getWorld();
         EcsControllerContext ctrlCtx = buildControllerContext(world);
+        world.beginControllerFrame(ctrlCtx);
         if (toolRuntime)
             toolRuntime->prepare(ctrlCtx);
         bool sceneVisible = renderingRuntime->prepareViewport(ctrlCtx);

@@ -189,6 +189,8 @@ class ECSWorld
                                     std::vector<std::pair<std::string_view, SystemProfile>>&   rows,
                                     std::string_view                                           heading);
 
+    void resetControllerTimings();
+
     void recordControllerTimingSample(
         std::string_view name, EcsSystemGroup group, uint32_t instanceIndex, float updateMs, float commandFlushMs);
 
@@ -496,6 +498,8 @@ class ECSWorld
     void updateSimulation(const EcsSimulationContext& ctx);
 
     void printSimulationProfiles() const;
+
+    void beginControllerFrame(EcsControllerContext& ctx);
 
     void updateControllers(const EcsControllerContext& ctx);
 

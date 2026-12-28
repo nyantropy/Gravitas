@@ -1,4 +1,5 @@
 #include "ECSWorld.h"
+#include "EcsControllerContext.h"
 
 #include <algorithm>
 #include <bit>
@@ -9,6 +10,11 @@
 
 namespace
 {
+    struct ControllerFrame
+    {
+        bool started = false;
+    };
+
     void forEachComponentBit(const ComponentSignature& signature, const auto& visit)
     {
         // Visit only populated bits, preserving the original ascending callback order.
@@ -419,11 +425,23 @@ void ECSWorld::printSimulationProfiles() const
     printSystemProfiles(simulationProfiles, simulationProfilePrintScratch, "SIMULATION");
 }
 
-void ECSWorld::updateControllers(const EcsControllerContext& ctx)
+void ECSWorld::beginControllerFrame(EcsControllerContext& ctx)
+{
+    resetControllerTimings();
+    ctx.frameData.edit<ControllerFrame>().started = true;
+}
+
+void ECSWorld::resetControllerTimings()
 {
     lastControllerTimingSamples.clear();
     lastControllerTimingSamples.reserve(controllerSystems.size());
     controllerInstanceScratch.clear();
+}
+
+void ECSWorld::updateControllers(const EcsControllerContext& ctx)
+{
+    if (!ctx.frameData.get<ControllerFrame>().started)
+        resetControllerTimings();
 
     for (const auto& entry : controllerSystems)
     {
@@ -570,8 +588,7 @@ void ECSWorld::clear()
     simulationProfilePrintScratch.clear();
     controllerProfiles.clear();
     controllerProfilePrintScratch.clear();
-    lastControllerTimingSamples.clear();
-    controllerInstanceScratch.clear();
+    resetControllerTimings();
     executionSelectionStack.clear();
     executionSelectionStack.push_back(defaultExecutionSelection);
     forEachScratch.clear();

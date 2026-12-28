@@ -403,8 +403,12 @@ definitions remain in headers. `Entity::id` uses the 32-bit `EntityId` alias.
 Archetype columns and component-operation registries are storage implementation,
 not an application integration API.
 
-`getLastControllerTimingSamples()` observes the last frame's samples. Host-owned
-controllers contribute through `recordExternalControllerTimingSample`; individual
+`getLastControllerTimingSamples()` observes the last frame's samples. Hosts combining
+external and registered controllers call `world.beginControllerFrame(ctx)` once
+with that world's frame context before either runs, including frames that skip
+scene updates. This resets samples and per-name indices. Standalone
+`updateControllers(ctx)` starts a fresh collection on each call with an unmarked
+context. Host-owned controllers contribute through `recordExternalControllerTimingSample`. Individual
 profile accumulation and internal sample recording remain private.
 
 `publish(event)` calls subscribers synchronously before returning on the engine
