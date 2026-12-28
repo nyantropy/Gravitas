@@ -100,8 +100,6 @@ GravitasEngine::Impl::Impl(EngineConfig config)
                 std::cerr << "Graphics settings rejected: " << result.message << '\n';
             return result;
         });
-    serviceRegistry.registerService(modelRegistry);
-    serviceRegistry.registerService(modelRealizations);
     installEngineModule(*renderingRuntime);
     if (engineConfig.tools.enabled)
     {
