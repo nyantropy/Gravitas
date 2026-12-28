@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <map>
 #include <set>
 #include <string>
 #include <unordered_map>
@@ -47,6 +48,13 @@ namespace gts::dialogue
         bool                        end = false;
 
         bool canContinue() const;
+
+        enum class ExternalLinks
+        {
+            Keep,
+            Disconnect
+        };
+        void remapTargets(const std::map<std::string, std::string>& ids, ExternalLinks external = ExternalLinks::Keep);
         bool operator==(const DialogueNode&) const = default;
     };
 

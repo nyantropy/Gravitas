@@ -2264,6 +2264,12 @@ returns a list of `DialogueIssue` values with `nodeId`, `message` and
 `warning`. An empty node ID identifies a graph-wide issue. Saving always
 uses the playback checks.
 
+`DialogueNode::remapTargets(ids)` rewrites nonempty continuation and choice
+targets from a map of old to new IDs. Map a destination to the empty string
+to disconnect it. Unlisted targets remain intact unless the caller passes
+`DialogueNode::ExternalLinks::Disconnect`. The caller owns node IDs, the
+graph start, action arguments, editor layout and presentation cues.
+
 `DialogueGraph::topology()` reports `unreachable` node IDs and `loops`
 as pairs of source ID and output index. Choice indices start at zero,
 and the continuation index equals the choice count. The traversal

@@ -15,6 +15,22 @@ namespace gts::dialogue
                                            });
     }
 
+    void DialogueNode::remapTargets(const std::map<std::string, std::string>& ids, ExternalLinks external)
+    {
+        const auto remap = [&](std::string& target)
+        {
+            if (target.empty())
+                return;
+            if (const auto found = ids.find(target); found != ids.end())
+                target = found->second;
+            else if (external == ExternalLinks::Disconnect)
+                target.clear();
+        };
+        remap(nextNode);
+        for (auto& choice : choices)
+            remap(choice.targetNode);
+    }
+
     const DialogueNode* DialogueGraph::findNode(const std::string& nodeId) const
     {
         const auto it = nodes.find(nodeId);

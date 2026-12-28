@@ -155,15 +155,7 @@ namespace gts::tools
         }
 
         checkpoint();
-        const auto remap = [&](std::string& target)
-        {
-            if (target.empty())
-                return;
-            if (const auto found = ids.find(target); found != ids.end())
-                target = found->second;
-            else if (!sameGraph)
-                target.clear();
-        };
+        using ExternalLinks = dialogue::DialogueNode::ExternalLinks;
         // Keep intentionally distinct stages separate even when their current settings match.
         std::map<int, int> stageIds;
         auto&              stages         = presentation.stages;
@@ -190,9 +182,7 @@ namespace gts::tools
                 presentation.nodes.emplace(id, cue);
             }
             node.id = id;
-            remap(node.nextNode);
-            for (auto& choice : node.choices)
-                remap(choice.targetNode);
+            node.remapTargets(ids, sameGraph ? ExternalLinks::Keep : ExternalLinks::Disconnect);
             order.push_back(id);
             document.positions.emplace(id, position + offset);
             graph.nodes.emplace(id, std::move(node));
@@ -220,14 +210,9 @@ namespace gts::tools
         }
         if (graph.startNode == selection)
             graph.startNode = id;
+        const std::map<std::string, std::string> rename{{selection, id}};
         for (auto& [key, other] : graph.nodes)
-        {
-            if (other.nextNode == selection)
-                other.nextNode = id;
-            for (auto& choice : other.choices)
-                if (choice.targetNode == selection)
-                    choice.targetNode = id;
-        }
+            other.remapTargets(rename);
         std::ranges::replace(order, selection, id);
         selection = id;
     }
@@ -242,14 +227,9 @@ namespace gts::tools
         presentation.nodes.erase(selection);
         document.positions.erase(selection);
         std::erase(order, selection);
+        const std::map<std::string, std::string> removed{{selection, ""}};
         for (auto& [id, node] : graph.nodes)
-        {
-            if (node.nextNode == selection)
-                node.nextNode.clear();
-            for (auto& choice : node.choices)
-                if (choice.targetNode == selection)
-                    choice.targetNode.clear();
-        }
+            node.remapTargets(removed);
         selection.clear();
     }
 
