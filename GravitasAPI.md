@@ -3018,8 +3018,10 @@ primitives. A mesh always uses its visual's declared surface. Groups and
 other nodes without a visual can use primitive colliders.
 
 The JSON codec stores an unbound mesh reference. When using the codec
-directly, call `AssetManifest::bindColliderMeshes(world, shapes)` on a mutable
-shape span before installation or queries. The first binding loads the
+directly, include `AssetColliders.h` from `gravitas_asset_manifest` and use the
+owned shapes returned by `gts::assets::resolveAssetColliders(world, manifest, shapes)`
+before installation or queries. Pass the selected vector by value or move it
+when the authored copy is no longer needed. The first binding loads the
 cooked surface. Placements in that world share the geometry and BVH until
 world clear. A missing declaration, missing product, wrong node or invalid
 geometry fails binding. The renderer never supplies collision triangles.

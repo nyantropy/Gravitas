@@ -6,6 +6,7 @@
 #include <utility>
 #include <variant>
 
+#include "AssetColliders.h"
 #include "AssetManifest.h"
 #include "ColliderComponent.h"
 #include "ColliderJson.h"
@@ -213,8 +214,7 @@ namespace gts::scene
         resolveColliders(ECSWorld& world, assets::AssetManifest& definition, const ColliderOverride& shapes)
         {
             auto active = shapes ? *shapes : std::move(definition.colliders);
-            definition.bindColliderMeshes(world, active);
-            return active;
+            return assets::resolveAssetColliders(world, definition, std::move(active));
         }
 
         // One instantiation reads each definition once. Later loads pick up saved editor changes.

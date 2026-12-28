@@ -1,4 +1,5 @@
 #include "ToolPreviewSceneSetup.h"
+#include "AssetColliders.h"
 #include "AssetPreviewWorld.h"
 
 #include "RenderingControllerContext.h"
@@ -466,8 +467,7 @@ namespace gts::tools
                 if (previewColliders.empty() || !std::ranges::equal(currentManifest.colliders, colliders))
                 {
                     currentManifest.colliders.assign(colliders.begin(), colliders.end());
-                    previewColliders = currentManifest.colliders;
-                    currentManifest.bindColliderMeshes(world, previewColliders);
+                    previewColliders = assets::resolveAssetColliders(world, currentManifest, currentManifest.colliders);
                 }
                 colliders = previewColliders;
             }

@@ -9,8 +9,6 @@
 #include "ColliderShape.h"
 #include "GlmConfig.h"
 
-class ECSWorld;
-
 namespace gts::assets
 {
     enum class AssetMaterialMode
@@ -52,7 +50,6 @@ namespace gts::assets
         std::vector<ClothBinding>           cloth;
 
         std::string runtimeModelPath() const;
-        void        bindColliderMeshes(ECSWorld& world, std::span<physics::ColliderShape> shapes) const;
 
         bool operator==(const AssetManifest&) const = default;
     };
