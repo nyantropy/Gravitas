@@ -19,6 +19,7 @@ namespace gts::tools
         ToolToolbar,
         SceneBrowser,
         AssetBrowser,
+        Dialogue,
         EffectHierarchy,
         Preview,
         PropertyInspector,
@@ -51,6 +52,7 @@ namespace gts::tools
         float        minimumSize              = 0.0f;
         float        leadingOffset            = 0.0f;
         float        preferredSizeInAssets    = 0.0f;
+        bool         visibleInDialogue        = false;
     };
 
     bool paneVisibleInWorkspace(const PaneDescriptor& descriptor, ToolWorkspace workspace);

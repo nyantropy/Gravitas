@@ -1,5 +1,7 @@
 #pragma once
 
+#include <filesystem>
+
 #include "RendererExecutionInputs.h"
 #include "RendererWorldInstaller.h"
 
@@ -14,7 +16,8 @@ namespace gts::tools
 
     struct ToolExecutionInputs
     {
-        EcsSystemGroup    timingGroup;
-        ToolPreviewInputs preview;
+        EcsSystemGroup        timingGroup;
+        ToolPreviewInputs     preview;
+        std::filesystem::path dialogueDirectory;
     };
 } // namespace gts::tools

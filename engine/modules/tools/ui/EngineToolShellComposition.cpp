@@ -4,6 +4,7 @@
 #include <vector>
 #include "ToolDockLayout.h"
 #include "EngineToolPanes.h"
+#include "panes/DialoguePane.h"
 #include "EngineToolUiHelpers.h"
 #include "ToolTheme.h"
 #include "ToolWorkspaceLayout.h"
@@ -12,7 +13,8 @@
 
 namespace gts::tools
 {
-    EngineToolShellComposition::EngineToolShellComposition(BitmapFont& inFont) : font(inFont)
+    EngineToolShellComposition::EngineToolShellComposition(BitmapFont& inFont, DialogueEditorSession& dialogue)
+        : font(inFont)
     {
         panes.emplace_back(std::make_unique<WorkspaceTabsPane>());
         panes.emplace_back(std::make_unique<ToolToolbarPane>());
@@ -22,6 +24,7 @@ namespace gts::tools
         panes.emplace_back(std::make_unique<PreviewPane>());
         panes.emplace_back(std::make_unique<PropertyInspectorPane>());
         panes.emplace_back(std::make_unique<StatusBarPane>());
+        panes.emplace_back(std::make_unique<DialoguePane>(dialogue));
     }
 
     void EngineToolShellComposition::setView(ToolShellView inView)

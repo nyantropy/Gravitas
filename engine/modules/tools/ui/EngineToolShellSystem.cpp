@@ -38,12 +38,15 @@
 
 namespace gts::tools
 {
-    EngineToolShellSystem::EngineToolShellSystem(const ToolPreviewInputs& preview) : previewCoordinator(preview) {}
+    EngineToolShellSystem::EngineToolShellSystem(const ToolPreviewInputs& preview, DialogueEditorSession dialogue)
+        : dialogueSession(std::move(dialogue)), previewCoordinator(preview)
+    {
+    }
 
     void EngineToolShellSystem::resetScene(const ToolPreviewInputs& preview)
     {
         // Only owned editor values can cross worlds. Rebuild the preview from the in-memory effect.
-        EngineToolShellSystem next(preview);
+        EngineToolShellSystem next(preview, std::move(dialogueSession));
         next.activeWorkspace      = activeWorkspace;
         next.initialEffectPending = initialEffectPending;
         next.particleSession      = std::move(particleSession);
@@ -91,9 +94,9 @@ namespace gts::tools
         {
             UiMountDesc desc;
             desc.name        = "engine-tool-shell";
-            shellComposition =
-                ui.mountComposition(shellSurface, std::make_unique<EngineToolShellComposition>(font), desc);
-            shell            = dynamic_cast<EngineToolShellComposition*>(ui.findComposition(shellComposition));
+            shellComposition = ui.mountComposition(
+                shellSurface, std::make_unique<EngineToolShellComposition>(font, dialogueSession), desc);
+            shell = dynamic_cast<EngineToolShellComposition*>(ui.findComposition(shellComposition));
         }
         if (shell == nullptr)
         {
@@ -110,6 +113,8 @@ namespace gts::tools
                                       "resources/assets",
                                       "../resources/assets",
                                       "../../resources/assets"});
+            else if (activeWorkspace == ToolWorkspace::Dialogue)
+                dialogueSession.refresh();
             else
                 refreshEffectRows(ctx.world);
             listingRefreshSeconds = 1.0f;

@@ -11,10 +11,12 @@
 
 namespace gts::tools
 {
+    class DialogueEditorSession;
+
     class EngineToolShellComposition : public UiComposition
     {
         public:
-        explicit EngineToolShellComposition(BitmapFont& inFont);
+        EngineToolShellComposition(BitmapFont& inFont, DialogueEditorSession& dialogue);
 
         void setView(ToolShellView inView);
 

@@ -6,7 +6,8 @@ namespace gts::tools
     {
         World,
         Particles,
-        Assets
+        Assets,
+        Dialogue
     };
 
 } // namespace gts::tools

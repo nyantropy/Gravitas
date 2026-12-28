@@ -3,11 +3,15 @@
 #include <string>
 #include "ToolPaneBase.h"
 #include "ToolStringUtils.h"
+#include "ToolWorkspaceLayout.h"
 
 namespace gts::tools
 {
     WorkspaceTabsPane::WorkspaceTabsPane()
-        : ToolPaneBase({ToolPaneId::WorkspaceTabs, ToolDockArea::MenuBar, "Workspaces", true, true, true})
+        : ToolPaneBase({.id                = ToolPaneId::WorkspaceTabs,
+                        .dockArea          = ToolDockArea::MenuBar,
+                        .title             = "Workspaces",
+                        .visibleInDialogue = true})
     {
     }
 
@@ -24,6 +28,7 @@ namespace gts::tools
 
         auto item                       = gts::ui::fillLayout();
         item.constraints.preferredWidth = {UiLayoutUnit::Pixels, 120.0f};
+        item.constraints.maxWidth       = {UiLayoutUnit::SurfaceWidth, WorkspaceTabsWidth / (tabs.size() + 1)};
         title.build(context,
                     strip.root(),
                     label("GRAVITAS", item, ToolTheme::focus, ToolTheme::titleTextScale, UiHorizontalAlign::Center));

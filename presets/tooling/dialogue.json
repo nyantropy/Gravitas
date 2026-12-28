@@ -1,0 +1,14 @@
+{
+  "tools": {
+    "visible": true,
+    "workspace": "dialogue"
+  },
+  "screenshots": {
+    "enabled": true,
+    "afterSeconds": 2.0,
+    "intervalSeconds": 1.0,
+    "count": 1,
+    "directory": "screenshots/tooling/dialogue",
+    "exitAfterCapture": true
+  }
+}

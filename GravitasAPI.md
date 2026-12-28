@@ -113,7 +113,7 @@ GPU state, resource caches or engine command consumers.
 | VN playback without UI | `gravitas_vn_runtime` | `VNRuntime.h`, `VNTypes.h`, `VNStage.h`, `VNCommandRegistry.h`, `VNPresentationState.h` |
 | VN presentation configuration and UI extension slots | `gravitas_vn_frontend` | `VNDialogueUiConfig.h`, `VNPresentationProfile.h`, `VNFrontendStateComponent.h` |
 | Complete VN integration | `gravitas_visualnovel` | `VNSystem.h`, frontend/playback/external-presentation/session components |
-| Tool metadata/startup observations | `gravitas_tool_contracts` | `ToolEntityLabelComponent.h`, `ToolPrefabAnchorComponent.h`, `EngineToolQueries.h`, `ToolCameraHandoff.h`, `ToolLaunchPreset.h` |
+| Tool metadata/startup observations | `gravitas_tool_contracts` | `ToolEntityLabelComponent.h`, `ToolPrefabAnchorComponent.h`, `EngineToolQueries.h`, `ToolCameraHandoff.h`, `ToolLaunchPreset.h`, `ToolSettings.h`, `ToolWorkspace.h` |
 | CPU asset manifests | `gravitas_asset_manifest` | `AssetManifest.h`, `AssetManifestPaths.h` |
 | Prepared visual assets | `gravitas_visual_assets` | `VisualAsset.h` |
 | Authored scenes and prefabs | `gravitas_composition` | `SceneComposition.h` |
@@ -3216,6 +3216,7 @@ Visualization leaves simulation and contacts unchanged.
 | `engineToolsVisibility(const ECSWorld&)` | Owned `optional<bool>` observation: absent, hidden or visible; absence does not install tools |
 | `isToolCameraActive(const ECSWorld&)` | Observe camera takeover without internal state access |
 | `replaceToolCameraReturnTarget(world, retiring, replacement)` | Replace matching/unset return target while tool camera is active; missing/inactive state is a no-op |
+| `ToolSettings`, `gts::tools::ToolWorkspace` | Configure tools on the host and select a workspace for startup |
 | `ToolLaunchPreset`, `loadToolLaunchPreset(path, output, error)` | Owned startup/capture values; load failure preserves prior output, with no runtime effects |
 
 Camera identities must belong to the same live world, and a replacement must
@@ -3236,7 +3237,7 @@ engine command-line parser. Maintained example presets live in
 [presets/tooling](presets/tooling). These presets keep the host's initial scene
 and use workspace discovery. Keep presets that target a specific scene, model
 or effect in the application. A preset has optional `tools` and `screenshots`
-objects. Tools fields include visible, workspace (world/particles/assets), scene,
+objects. Tools fields include visible, workspace (world/particles/assets/dialogue), scene,
 visualEvaluation, debugDraw, gizmos, particleEffect, assetManifest and selected
 emitter/module. Screenshot fields are enabled, afterSeconds, intervalSeconds,
 count, directory and exitAfterCapture. The default workspace is **World**.
@@ -3244,10 +3245,30 @@ An explicit workspace takes priority. Without one, a preset targeting a
 particle effect opens Particles and a manifest opens Assets. Opening the
 tools with **F6** always starts on World, including after closing another tab.
 
-The World, Particles and Assets tabs share the loaded scene. Click a tab
+The World, Particles, Assets and Dialogue tabs share the loaded scene. Click a tab
 or use **Tab** to focus the strip, **Left/Right** to move focus and
 **Enter** to activate the focused tab with the default bindings. The
 outline shows keyboard focus and the top accent marks the active workspace.
+
+**Dialogue** opens [dialogue graph files](#dialogue-graph-files) in a 2D
+workspace. Set `config.tools.dialogueDirectory` on your `EngineConfig` to the host's source
+directory before constructing the engine. The browser lists `.json` files
+recursively, relative to that directory. An empty path disables discovery.
+Select `gts::tools::ToolWorkspace::Dialogue` in a startup preset or use
+[dialogue.json](presets/tooling/dialogue.json).
+
+Select a conversation, then use **Start** or the node list to center a card.
+Drag the background to pan, scroll to zoom around the pointer and drag a
+card to move it. **Fit graph** frames the conversation. **Arrange** replaces
+the current layout, including authored positions. Drag a right port onto a
+card to connect it, onto empty canvas to disconnect, or press **Esc** to
+cancel. Gold return links mark loops. `[?]` marks a conditional choice.
+Action labels describe the presence of callbacks without running them.
+
+Drafts retain edits across file, tab and scene changes for the engine session.
+They do not write files, modify a scene's registered graphs or access its
+callback registries. A load error stays in the browser so another file can
+still be opened.
 
 World lists all registered scenes and highlights the loaded one. Use the
 wheel over the list, or focus the tools with **Tab** and move with

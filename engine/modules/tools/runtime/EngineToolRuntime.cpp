@@ -17,6 +17,7 @@
 #include "EngineToolSelectionHighlightSystem.h"
 #include "EngineToolSelectionHelpers.h"
 #include "EngineToolShellSystem.h"
+#include "DialogueEditorSession.h"
 #include "EngineToolStateComponent.h"
 #include "EngineToolWorldPickerSystem.h"
 #include "ToolLaunchPreset.h"
@@ -29,7 +30,8 @@ namespace gts::tools
     {
         public:
         explicit Impl(ToolExecutionInputs inExecution)
-            : execution(std::move(inExecution)), shellSystem(execution.preview)
+            : execution(std::move(inExecution)),
+              shellSystem(execution.preview, DialogueEditorSession(std::move(execution.dialogueDirectory)))
         {
         }
 

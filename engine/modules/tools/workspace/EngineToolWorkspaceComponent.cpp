@@ -35,6 +35,15 @@ namespace gts::tools
             workspace.rightPaneWidth        = metrics.normalizedWidth(rightPanePixels);
             workspace.bottomBarHeight       = metrics.normalizedHeight(bottomBarPixels);
 
+            // Dialogue uses one clipped 2D workspace below the tabs, with its own browser and controls.
+            if (activeWorkspace == ToolWorkspace::Dialogue)
+            {
+                workspace.viewportToolbarHeight = 0;
+                workspace.leftRailWidth         = 0;
+                workspace.rightPaneWidth        = 0;
+                workspace.bottomBarHeight       = 0;
+            }
+
             workspace.viewportX     = workspace.leftRailWidth;
             workspace.viewportY     = workspace.topBarHeight + workspace.viewportToolbarHeight;
             workspace.viewportWidth = std::max(0.05f, 1.0f - workspace.viewportX - workspace.rightPaneWidth);

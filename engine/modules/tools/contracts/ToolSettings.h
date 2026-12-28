@@ -1,5 +1,7 @@
 #pragma once
 
+#include <filesystem>
+
 // settings for our shitty tooling
 struct ToolSettings
 {
@@ -8,4 +10,7 @@ struct ToolSettings
 
     // whether the F3 debug overlay is visible by default on startup
     bool debugOverlayEnabledByDefault = false;
+
+    // Host-owned source directory. Empty disables dialogue discovery.
+    std::filesystem::path dialogueDirectory;
 };

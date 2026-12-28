@@ -11,6 +11,7 @@
 #include "EngineToolInputCaptureSystem.h"
 #include "EngineToolPreviewCoordinator.h"
 #include "DirectoryListing.h"
+#include "DialogueEditorSession.h"
 #include "ParticleEditorSession.h"
 #include "ToolCommand.h"
 #include "ToolPane.h"
@@ -31,7 +32,7 @@ namespace gts::tools
     class EngineToolShellSystem : public ECSControllerSystem
     {
         public:
-        explicit EngineToolShellSystem(const ToolPreviewInputs& preview);
+        EngineToolShellSystem(const ToolPreviewInputs& preview, DialogueEditorSession dialogue);
 
         void resetScene(const ToolPreviewInputs& preview);
 
@@ -72,6 +73,7 @@ namespace gts::tools
 
         float                        listingRefreshSeconds = 0.0f;
         AssetBrowserSession          assetSession;
+        DialogueEditorSession        dialogueSession;
         WorldEditorSession           worldEditor;
         ParticleEditorSession        particleSession;
         EngineToolInputCaptureSystem inputCapture;

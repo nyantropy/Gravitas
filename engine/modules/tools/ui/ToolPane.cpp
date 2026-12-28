@@ -18,6 +18,8 @@ namespace gts::tools
             return descriptor.visibleInParticles;
         case ToolWorkspace::Assets:
             return descriptor.visibleInAssets;
+        case ToolWorkspace::Dialogue:
+            return descriptor.visibleInDialogue;
         }
         return false;
     }

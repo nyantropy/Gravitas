@@ -50,6 +50,8 @@ namespace gts::tools
             case ToolWorkspace::Assets:
                 workspaceSize = descriptor.preferredSizeInAssets;
                 break;
+            case ToolWorkspace::Dialogue:
+                break;
             }
             return workspaceSize > 0.0f ? workspaceSize : descriptor.preferredSize;
         }

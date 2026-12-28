@@ -64,6 +64,8 @@ namespace gts::tools
         view.viewportHeight        = workspace.viewportHeight;
         view.activeSceneName       = ctx.activeSceneName == nullptr ? "" : *ctx.activeSceneName;
         view.status                = state.status;
+        if (activeWorkspace == ToolWorkspace::Dialogue)
+            return view;
         view.previewTexture        = previewCoordinator.texture();
 
         auto& settings             = debugdraw::ensureSettings(ctx.world);

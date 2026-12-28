@@ -28,6 +28,7 @@ namespace gts::tools
         constexpr std::array toolWorkspaceNames{gts::EnumName{ToolWorkspace::World, "world"},
                                                 gts::EnumName{ToolWorkspace::Particles, "particles"},
                                                 gts::EnumName{ToolWorkspace::Assets, "assets"},
+                                                gts::EnumName{ToolWorkspace::Dialogue, "dialogue"},
                                                 gts::EnumName{ToolWorkspace::World, "world_viewer"},
                                                 gts::EnumName{ToolWorkspace::World, "viewer"},
                                                 gts::EnumName{ToolWorkspace::Particles, "particle"},

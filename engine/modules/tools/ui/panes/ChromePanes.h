@@ -41,9 +41,10 @@ namespace gts::tools
 
         gts::ui::UiStackWidget      strip;
         gts::ui::UiLabelWidget      title;
-        std::array<WorkspaceTab, 3> tabs{{{ToolWorkspace::World, "World"},
+        std::array<WorkspaceTab, 4> tabs{{{ToolWorkspace::World, "World"},
                                           {ToolWorkspace::Particles, "Particles"},
-                                          {ToolWorkspace::Assets, "Assets"}}};
+                                          {ToolWorkspace::Assets, "Assets"},
+                                          {ToolWorkspace::Dialogue, "Dialogue"}}};
     };
 
     class ToolToolbarPane final : public ToolPaneBase

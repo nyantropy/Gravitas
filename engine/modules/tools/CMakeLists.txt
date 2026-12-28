@@ -18,6 +18,7 @@ target_include_directories(gravitas_tools PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/core"
     "${CMAKE_CURRENT_SOURCE_DIR}/ui"
     "${CMAKE_CURRENT_SOURCE_DIR}/assets"
+    "${CMAKE_CURRENT_SOURCE_DIR}/dialogue"
     "${CMAKE_CURRENT_SOURCE_DIR}/particles"
     "${CMAKE_CURRENT_SOURCE_DIR}/selection"
     "${CMAKE_CURRENT_SOURCE_DIR}/debugdraw"
@@ -34,7 +35,7 @@ target_link_libraries(gravitas_tools PUBLIC
     gravitas_transform
     gravitas_rendering
     gravitas_debugdraw
-    PRIVATE gravitas_physics gravitas_cloth gravitas_visual_assets gravitas_composition
+    PRIVATE gravitas_physics gravitas_cloth gravitas_visual_assets gravitas_composition gravitas_dialogue
 )
 
 target_link_libraries(gravitas_tools PRIVATE gravitas_material_runtime_access)

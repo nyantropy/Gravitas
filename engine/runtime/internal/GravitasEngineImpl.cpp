@@ -104,7 +104,9 @@ GravitasEngine::Impl::Impl(EngineConfig config)
     if (engineConfig.tools.enabled)
     {
         toolRuntime = std::make_unique<gts::tools::EngineToolRuntime>(gts::tools::ToolExecutionInputs{
-            gts::execution::groups::Tools, {gts::execution::rendererExecutionInputs(), rendererInstaller}});
+            gts::execution::groups::Tools,
+            {gts::execution::rendererExecutionInputs(), rendererInstaller},
+            engineConfig.tools.dialogueDirectory});
         installEngineModule(*toolRuntime);
     }
 }
