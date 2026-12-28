@@ -13,6 +13,12 @@ ParticleEffectRegistryComponent& ParticleEffectRegistryComponent::ensure(ECSWorl
                                                            : world.createSingleton<ParticleEffectRegistryComponent>();
 }
 
+void ParticleEffectRegistryComponent::beginRefresh()
+{
+    for (auto& [path, entry] : effects)
+        entry.checked = false;
+}
+
 const ParticleEffectRegistryEntry& ParticleEffectRegistryComponent::requireEffect(const std::string& path)
 {
     const auto& entry = resolve(path);

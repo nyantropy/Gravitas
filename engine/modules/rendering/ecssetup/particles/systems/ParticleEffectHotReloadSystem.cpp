@@ -10,9 +10,7 @@
 void ParticleEffectHotReloadSystem::update(const EcsControllerContext& ctx)
 {
     auto& registry = ParticleEffectRegistryComponent::ensure(ctx.world);
-
-    for (auto& [path, entry] : registry.effects)
-        entry.checked = false;
+    registry.beginRefresh();
 
     auto& commands = ctx.world.commands();
     ctx.world.forEach<ParticleEffectRuntimeComponent>(

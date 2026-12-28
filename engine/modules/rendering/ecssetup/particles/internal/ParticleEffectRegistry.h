@@ -21,6 +21,7 @@ struct ParticleEffectRegistryEntry
 struct ParticleEffectRegistryComponent
 {
     static ParticleEffectRegistryComponent& ensure(ECSWorld& world);
+    void                                    beginRefresh();
     const ParticleEffectRegistryEntry&      requireEffect(const std::string& path);
     const ParticleEffectRegistryEntry&      resolve(const std::string& path);
 
