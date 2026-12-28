@@ -38,14 +38,16 @@ class BufferUtil
                                         VkBufferUsageFlags    usage,
                                         VkMemoryPropertyFlags properties,
                                         VkBuffer&             buffer,
-                                        VkDeviceMemory&       bufferMemory);
-    static void            createMappedBuffer(VkDevice           device,
-                                              VkPhysicalDevice   physicalDevice,
-                                              VkDeviceSize       size,
-                                              VkBufferUsageFlags usage,
-                                              VkBuffer&          buffer,
-                                              VkDeviceMemory&    memory,
-                                              void*&             mapped);
+                                        VkDeviceMemory&       bufferMemory,
+                                        VkMemoryPropertyFlags preferred = 0);
+    static void            createMappedBuffer(VkDevice              device,
+                                              VkPhysicalDevice      physicalDevice,
+                                              VkDeviceSize          size,
+                                              VkBufferUsageFlags    usage,
+                                              VkBuffer&             buffer,
+                                              VkDeviceMemory&       memory,
+                                              void*&                mapped,
+                                              VkMemoryPropertyFlags preferred = 0);
     static void            copyBuffer(VkDevice      device,
                                       VkCommandPool commandPool,
                                       VkQueue       graphicsQueue,

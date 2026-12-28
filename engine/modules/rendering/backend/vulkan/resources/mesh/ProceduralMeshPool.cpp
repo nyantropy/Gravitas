@@ -17,13 +17,15 @@ ProceduralMeshPool::Page::Page(VulkanBackendContext& context, VkDeviceSize capac
     available.reserve(slotCount);
     for (size_t i = slotCount; i > 0; --i)
         available.push_back((i - 1) * capacity);
+    // The scene and shadow passes repeatedly read these pages between CPU updates.
     BufferUtil::createMappedBuffer(device,
                                    context.physicalDevice(),
                                    slotCount * capacity,
                                    VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT,
                                    buffer,
                                    memory,
-                                   mapped);
+                                   mapped,
+                                   VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
 }
 
 ProceduralMeshPool::Page::~Page()

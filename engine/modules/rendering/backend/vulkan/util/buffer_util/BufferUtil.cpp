@@ -127,7 +127,8 @@ void BufferUtil::createBuffer(VkDevice              device,
                               VkBufferUsageFlags    usage,
                               VkMemoryPropertyFlags properties,
                               VkBuffer&             buffer,
-                              VkDeviceMemory&       bufferMemory)
+                              VkDeviceMemory&       bufferMemory,
+                              VkMemoryPropertyFlags preferred)
 {
     if (size == 0)
         throw std::invalid_argument("cannot create an empty Vulkan buffer");
@@ -143,13 +144,7 @@ void BufferUtil::createBuffer(VkDevice              device,
     {
         VkMemoryRequirements requirements{};
         vkGetBufferMemoryRequirements(device, created, &requirements);
-        VkMemoryAllocateInfo allocation{};
-        allocation.sType          = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-        allocation.allocationSize = requirements.size;
-        allocation.memoryTypeIndex =
-            MemoryUtil::findMemoryType(physicalDevice, requirements.memoryTypeBits, properties);
-        requireVulkanSuccess(vkAllocateMemory(device, &allocation, nullptr, &memory),
-                             "failed to allocate buffer memory");
+        memory = MemoryUtil::allocateMemory(device, physicalDevice, requirements, properties, preferred);
         requireVulkanSuccess(vkBindBufferMemory(device, created, memory, 0), "failed to bind buffer memory");
     }
     catch (...)
@@ -162,13 +157,14 @@ void BufferUtil::createBuffer(VkDevice              device,
     bufferMemory = memory;
 }
 
-void BufferUtil::createMappedBuffer(VkDevice           device,
-                                    VkPhysicalDevice   physicalDevice,
-                                    VkDeviceSize       size,
-                                    VkBufferUsageFlags usage,
-                                    VkBuffer&          buffer,
-                                    VkDeviceMemory&    memory,
-                                    void*&             mapped)
+void BufferUtil::createMappedBuffer(VkDevice              device,
+                                    VkPhysicalDevice      physicalDevice,
+                                    VkDeviceSize          size,
+                                    VkBufferUsageFlags    usage,
+                                    VkBuffer&             buffer,
+                                    VkDeviceMemory&       memory,
+                                    void*&                mapped,
+                                    VkMemoryPropertyFlags preferred)
 {
     VkBuffer       created   = VK_NULL_HANDLE;
     VkDeviceMemory allocated = VK_NULL_HANDLE;
@@ -178,7 +174,8 @@ void BufferUtil::createMappedBuffer(VkDevice           device,
                  usage,
                  VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
                  created,
-                 allocated);
+                 allocated,
+                 preferred);
     void*          data   = nullptr;
     const VkResult result = vkMapMemory(device, allocated, 0, size, 0, &data);
     if (result != VK_SUCCESS)
