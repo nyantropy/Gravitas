@@ -388,6 +388,14 @@ GtsModelInstanceStatus GtsModelInstance::stepSample(uint32_t use, bool reverse)
     return seek(use, target);
 }
 
+GtsModelInstanceStatus GtsModelInstance::commitPose(GtsAnimationOccurrence&& next)
+{
+    if (auto result = evaluatePalettes(next); !result.succeeded())
+        return result;
+    publishPose(std::move(next));
+    return {};
+}
+
 void GtsModelInstance::publishPose(GtsAnimationOccurrence&& next)
 {
     // A surface is relative to one evaluated pose. Other hierarchy uses can keep theirs.
@@ -411,10 +419,7 @@ GtsModelInstanceStatus GtsModelInstance::sampleClip(GtsAnimationOccurrence next,
     {
         return failure("model.instance.playback", error.what(), use);
     }
-    if (auto result = evaluatePalettes(next); !result.succeeded())
-        return result;
-    publishPose(std::move(next));
-    return {};
+    return commitPose(std::move(next));
 }
 
 GtsModelInstanceStatus GtsModelInstance::stop(uint32_t use)
@@ -431,10 +436,7 @@ GtsModelInstanceStatus GtsModelInstance::stop(uint32_t use)
     next.clipBinding.reset();
     next.state             = {};
     next.state.pose        = *pose.pose();
-    if (auto result = evaluatePalettes(next); !result.succeeded())
-        return result;
-    publishPose(std::move(next));
-    return {};
+    return commitPose(std::move(next));
 }
 
 GtsModelInstanceStatus GtsModelInstance::updateAnimations(double deltaSeconds)

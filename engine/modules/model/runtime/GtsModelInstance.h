@@ -106,6 +106,7 @@ class GtsModelInstance
                                                         uint32_t                    primitiveIndex) const;
     bool                   validOverride(const MaterialOverride& replacement) const;
     GtsModelInstanceStatus initialize();
+    GtsModelInstanceStatus commitPose(GtsAnimationOccurrence&& next);
     void                   publishPose(GtsAnimationOccurrence&& next);
     GtsModelInstanceStatus sampleClip(GtsAnimationOccurrence next, double timeSeconds);
     GtsModelInstanceStatus evaluatePalettes(GtsAnimationOccurrence& occurrence) const;
