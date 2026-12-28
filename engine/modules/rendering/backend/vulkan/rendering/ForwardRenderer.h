@@ -40,8 +40,13 @@ class ForwardRenderer
     std::unique_ptr<Attachment>             sceneColorAttachment;
     std::unique_ptr<Attachment>             bloomAttachment;
     std::unique_ptr<Attachment>             depthAttachment;
-    std::unique_ptr<Attachment>             editorPreviewColorAttachment;
-    std::unique_ptr<Attachment>             editorPreviewDepthAttachment;
+    struct PreviewTarget
+    {
+        std::unique_ptr<Attachment> color;
+        std::unique_ptr<Attachment> depth;
+        VkSampler                   sampler = VK_NULL_HANDLE;
+        texture_id_type             texture = 0;
+    } previewTarget;
     std::unique_ptr<IFrameOutputTarget>     frameOutputTarget;
     std::unique_ptr<RenderResourceManager>  resourceSystem;
     std::unique_ptr<FrameManager>           frameManager;
@@ -87,9 +92,6 @@ class ForwardRenderer
     bool                 minIntervalWarningLogged   = false;
     ScreenshotManager    screenshotManager;
     GtsPlatformEventBus& eventBus;
-    VkSampler            editorPreviewSampler   = VK_NULL_HANDLE;
-    texture_id_type      editorPreviewTextureID = 0;
-    VkExtent2D           editorPreviewExtent{0, 0};
 
     static float elapsedMs(std::chrono::steady_clock::time_point start, std::chrono::steady_clock::time_point end);
 
