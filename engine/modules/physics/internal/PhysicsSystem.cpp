@@ -154,20 +154,7 @@ void PhysicsSystem::update(const EcsSimulationContext& ctx)
     const auto narrowStart = Clock::now();
     for (const auto& [first, second] : candidates)
     {
-        const auto&    a = bodies[first];
-        const auto&    b = bodies[second];
-        CollisionEvent contact{a.entity, b.entity};
-        for (auto i = a.first; i < a.end; ++i)
-        {
-            for (auto j = b.first; j < b.end; ++j)
-            {
-                const bool trigger  = shapes[i].role == gts::physics::ColliderRole::Trigger ||
-                                      shapes[j].role == gts::physics::ColliderRole::Trigger;
-                bool&      detected = trigger ? contact.hasTriggerContact : contact.hasSolidContact;
-                if (!detected)
-                    detected = shapes[i].overlaps(shapes[j]);
-            }
-        }
+        const auto contact = physicsWorld.contacts(first, second);
         if (contact.hasSolidContact || contact.hasTriggerContact)
             physicsWorld.collisions.push_back(contact);
     }

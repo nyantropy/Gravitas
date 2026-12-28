@@ -34,6 +34,27 @@ void PhysicsWorld::resolveBody(Body& body, const WorldTransformComponent& transf
     }
 }
 
+CollisionEvent PhysicsWorld::contacts(std::size_t first, std::size_t second) const
+{
+    const auto&    a = bodies[first];
+    const auto&    b = bodies[second];
+    CollisionEvent contact{a.entity, b.entity};
+    for (auto i = a.first; i < a.end; ++i)
+    {
+        for (auto j = b.first; j < b.end; ++j)
+        {
+            const bool trigger  = shapes[i].role == gts::physics::ColliderRole::Trigger ||
+                                  shapes[j].role == gts::physics::ColliderRole::Trigger;
+            bool&      detected = trigger ? contact.hasTriggerContact : contact.hasSolidContact;
+            if (!detected)
+                detected = shapes[i].overlaps(shapes[j]);
+            if (contact.hasSolidContact && contact.hasTriggerContact)
+                return contact;
+        }
+    }
+    return contact;
+}
+
 const std::vector<CollisionEvent>& PhysicsWorld::getCollisions() const
 {
     return collisions;

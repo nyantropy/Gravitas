@@ -29,6 +29,8 @@ class PhysicsWorld final : public IGtsPhysicsModule
                                                               const glm::dvec3&                          displacement,
                                                               Entity                                     ignore) const;
 
+    CollisionEvent contacts(std::size_t first, std::size_t second) const;
+
     private:
     friend class PhysicsSystem;
     friend void gts::physics::recordPhysicsDebugProfile(IGtsPhysicsModule&, std::size_t, std::size_t, double);
