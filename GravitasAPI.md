@@ -292,6 +292,8 @@ These are generic ownership operations; feature access belongs to its feature AP
 On a switch the runtime validates the destination, synchronizes graphics,
 runs module unload hooks, clears retained UI borrowers, unloads/resets/destroys
 the old scene, then constructs and loads the destination through its module hooks.
+UI is cleared once before `onUnload`. Release scene state there and mount
+new compositions during the next load.
 Unknown IDs leave the old scene intact. A registered factory/load exception can
 occur after teardown and propagates; there is no general rollback. Direct
 destruction of an isolated scene does not invoke its virtual `onUnload`.
@@ -323,7 +325,7 @@ Each completed simulation tick consumes its latched edges. The runtime applies
 editor commands before scene controllers and refreshes the viewport on a
 workspace change. In World the tool shell and camera run before scene controllers.
 Gizmos, picking and debug drawing run after the scene has published its view.
-After world events flush, rendering extensions and scheduled screenshot requests
+After controllers finish, rendering extensions and scheduled screenshot requests
 run before rendering. Pause/scene/quit commands run afterward; capture exit is
 honored after that render. Coordinated shutdown synchronizes graphics, unloads
 scene/UI borrowers, unregisters modules in reverse order and then shuts down

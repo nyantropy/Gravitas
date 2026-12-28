@@ -24,7 +24,10 @@ void GravitasEngine::Impl::unloadActiveScene()
 {
     GtsScene* activeScene = sceneManager.getActiveScene();
     if (activeScene == nullptr)
+    {
+        renderingRuntime->clearUi();
         return;
+    }
 
     ECSWorld&            world     = activeScene->getWorld();
     EcsControllerContext unloadCtx = buildControllerContext(world);
@@ -50,7 +53,6 @@ bool GravitasEngine::Impl::switchScene(std::string name, const GtsSceneTransitio
     }
     platform.graphics().waitIdle();
     unloadActiveScene();
-    renderingRuntime->clearUi();
     platform.inputBindings().clearContextStack();
     sceneManager.setActiveScene(std::move(name));
     renderingRuntime->setUiEnabled(uiEnabled);
@@ -149,7 +151,6 @@ void GravitasEngine::Impl::shutdown()
     {
         toolRuntime->shutdown();
     }
-    renderingRuntime->clearUi();
     for (auto it = engineModules.rbegin(); it != engineModules.rend(); ++it)
         (*it)->unregisterServices(serviceRegistry);
     engineModules.clear();
