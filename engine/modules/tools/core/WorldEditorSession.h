@@ -36,7 +36,8 @@ namespace gts::tools
                    scene::Node                        node,
                    const assets::AssetManifestBounds* bounds = nullptr);
         void restoreLayout(const EcsControllerContext& ctx, EngineToolStateComponent& state);
-        void fillView(const EcsControllerContext& ctx, const EngineToolStateComponent& state, ToolShellView& view);
+        const scene::Node* updateHierarchy(const EcsControllerContext& ctx, Entity selection);
+        void fillView(const ECSWorld& world, const scene::Node* selected, ToolShellView& view) const;
         bool confirmDiscard(const std::string& action, std::string& status);
 
         private:
@@ -99,6 +100,8 @@ namespace gts::tools
         std::optional<SourceRevision>          openedRevision;
         std::string                            pendingDiscard;
         EditHistory<Edit>                      history;
+
+        std::size_t pageCount() const;
 
         bool                hierarchy = false;
         std::string         search;

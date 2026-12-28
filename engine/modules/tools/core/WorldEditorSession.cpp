@@ -37,6 +37,9 @@ namespace gts::tools
 {
     namespace
     {
+        // Bound retained widget work even when a procedural scene contains thousands of tiles.
+        constexpr std::size_t pageSize = 32;
+
         std::filesystem::path assetsRoot()
         {
             return GtsPaths::getProjectRoot() / "resources/assets";
@@ -817,57 +820,24 @@ namespace gts::tools
         }
     }
 
-    void WorldEditorSession::fillView(const EcsControllerContext&     ctx,
-                                      const EngineToolStateComponent& state,
-                                      ToolShellView&                  view)
+    std::size_t WorldEditorSession::pageCount() const
     {
-        auto& world = ctx.world;
-        if (world.hasAny<EngineGizmoStateComponent>())
-        {
-            const auto& gizmo = world.getSingleton<EngineGizmoStateComponent>();
-            view.gizmoMode    = gizmo.mode;
-            view.gizmos       = gizmo.enabled;
-            view.snap         = gizmo.snapEnabled;
-        }
-        view.canUndo         = history.pending(false) != nullptr;
-        view.canRedo         = history.pending(true) != nullptr;
-        const auto* selected = findNode(world, state.selectedEntity);
-        view.canRemove       = selected != nullptr;
-        details              = details && view.canRemove;
-        view.details         = details;
-        view.hierarchy       = hierarchy;
-        view.editingScene    = editingScene;
-        view.documentDirty   = history.dirty();
-        if (!hierarchy)
-            return;
+        return std::max<std::size_t>(1, (objects.size() + pageSize - 1) / pageSize);
+    }
 
-        view.hierarchySearch = search;
-        view.documentName    = fileName;
-        view.hasDocument     = root != INVALID_ENTITY;
-        if (selected)
-            view.nodeName = selected->name;
+    const scene::Node* WorldEditorSession::updateHierarchy(const EcsControllerContext& ctx, Entity selection)
+    {
+        auto&       world    = ctx.world;
+        const auto* selected = findNode(world, selection);
+        details              = details && selected;
+        if (!hierarchy)
+            return selected;
+
+        const bool changedSelection = selection != revealed;
+        revealed                    = selection;
         if (details)
         {
-            if (std::holds_alternative<scene::Visual>(selected->source))
-            {
-                if (!selected->colliders)
-                    view.colliderSource = ColliderSource::Inherit;
-                else
-                    view.colliderSource =
-                        selected->colliders->empty() ? ColliderSource::Disabled : ColliderSource::Override;
-            }
-            view.canAttach       = NodeInspector::canAttach(*selected);
-            view.attachmentName  = attachmentName;
-            auto& hierarchy      = view.propertySections.emplace_back();
-            hierarchy.title      = "Hierarchy";
-            hierarchy.labelWidth = 0.30f;
-            auto& parent         = hierarchy.properties.emplace_back();
-            parent.id            = "parent";
-            parent.displayName   = "Parent";
-            parent.kind          = ToolPropertyKind::Enum;
-            parent.command.type  = ToolCommandType::ReparentNode;
-            parent.uintValue     = parentOf(world, state.selectedEntity).id;
-            if (state.selectedEntity != revealed || parentChoices.empty())
+            if (changedSelection || parentChoices.empty())
             {
                 parentChoices          = {{root.id, "Root"}};
                 const auto listParents = [&](const auto& self, Entity owner, const std::string& prefix) -> void
@@ -876,7 +846,7 @@ namespace gts::tools
                         return;
                     for (const Entity child : world.getComponent<HierarchyComponent>(owner).children)
                     {
-                        if (child == state.selectedEntity || world.hasComponent<ToolPrefabInstanceComponent>(child) ||
+                        if (child == selection || world.hasComponent<ToolPrefabInstanceComponent>(child) ||
                             !world.hasComponent<ToolEntityLabelComponent>(child))
                             continue;
                         const auto label = prefix + world.getComponent<HierarchyComponent>(child).ownedAttachmentName;
@@ -885,16 +855,19 @@ namespace gts::tools
                     }
                 };
                 listParents(listParents, root, "");
-                revealed = state.selectedEntity;
             }
-            parent.enumValues = parentChoices;
-            inspector.describe(*selected, view.propertySections, view.collisionNode);
-            return;
+            return selected;
         }
 
-        // Bound retained widget work even when a procedural scene contains thousands of tiles.
-        constexpr std::size_t pageSize         = 32;
-        const bool            changedSelection = state.selectedEntity != revealed;
+        const std::size_t first = page * pageSize;
+        for (std::size_t i = first; i < std::min(first + pageSize, objects.size()); ++i)
+        {
+            if (!world.hasComponent<TransformComponent>(objects[i]))
+            {
+                refreshSeconds = 0;
+                break;
+            }
+        }
         refreshSeconds -= ctx.time ? ctx.time->unscaledDeltaTime : 0.0f;
         if (refreshSeconds <= 0 || changedSelection)
         {
@@ -949,32 +922,79 @@ namespace gts::tools
             refreshSeconds = 0.5f;
         }
 
-        if (editingScene)
-            view.prefabChoices = prefabChoices;
         if (changedSelection)
         {
-            revealed         = state.selectedEntity;
             const auto found = std::ranges::find(objects, revealed);
             if (found != objects.end())
                 page = static_cast<std::size_t>(found - objects.begin()) / pageSize;
         }
+        page = std::min(page, pageCount() - 1);
+        return selected;
+    }
+
+    void WorldEditorSession::fillView(const ECSWorld& world, const scene::Node* selected, ToolShellView& view) const
+    {
+        if (world.hasAny<EngineGizmoStateComponent>())
+        {
+            const auto& gizmo = world.getSingleton<EngineGizmoStateComponent>();
+            view.gizmoMode    = gizmo.mode;
+            view.gizmos       = gizmo.enabled;
+            view.snap         = gizmo.snapEnabled;
+        }
+        view.canUndo       = history.pending(false) != nullptr;
+        view.canRedo       = history.pending(true) != nullptr;
+        view.canRemove     = selected != nullptr;
+        view.details       = details;
+        view.hierarchy     = hierarchy;
+        view.editingScene  = editingScene;
+        view.documentDirty = history.dirty();
+        if (!hierarchy)
+            return;
+
+        view.hierarchySearch = search;
+        view.documentName    = fileName;
+        view.hasDocument     = root != INVALID_ENTITY;
+        if (selected)
+            view.nodeName = selected->name;
+        if (details)
+        {
+            if (std::holds_alternative<scene::Visual>(selected->source))
+            {
+                if (!selected->colliders)
+                    view.colliderSource = ColliderSource::Inherit;
+                else
+                    view.colliderSource =
+                        selected->colliders->empty() ? ColliderSource::Disabled : ColliderSource::Override;
+            }
+            view.canAttach       = NodeInspector::canAttach(*selected);
+            view.attachmentName  = attachmentName;
+            auto& hierarchy      = view.propertySections.emplace_back();
+            hierarchy.title      = "Hierarchy";
+            hierarchy.labelWidth = 0.30f;
+            auto& parent         = hierarchy.properties.emplace_back();
+            parent.id            = "parent";
+            parent.displayName   = "Parent";
+            parent.kind          = ToolPropertyKind::Enum;
+            parent.command.type  = ToolCommandType::ReparentNode;
+            parent.uintValue     = parentOf(world, revealed).id;
+            parent.enumValues    = parentChoices;
+            inspector.describe(*selected, view.propertySections, view.collisionNode);
+            return;
+        }
+
+        if (editingScene)
+            view.prefabChoices = prefabChoices;
         view.objectCount        = objects.size();
-        view.pages              = std::max<std::size_t>(1, (objects.size() + pageSize - 1) / pageSize);
-        page                    = std::min(page, view.pages - 1);
+        view.pages              = pageCount();
         view.page               = page;
         const std::size_t first = page * pageSize;
         for (std::size_t i = first; i < std::min(first + pageSize, objects.size()); ++i)
         {
             const Entity entity = objects[i];
-            if (!world.hasComponent<TransformComponent>(entity))
-            {
-                refreshSeconds = 0;
-                continue;
-            }
-            auto& row    = view.objects.emplace_back();
-            row.entity   = entity;
-            row.selected = entity == state.selectedEntity;
-            row.primary  = entityDisplayName(world, entity);
+            auto&        row    = view.objects.emplace_back();
+            row.entity          = entity;
+            row.selected        = entity == revealed;
+            row.primary         = entityDisplayName(world, entity);
             if (entity == root)
                 row.primary = std::string(editingScene ? "Scene  /  " : "Prefab  /  ") +
                               (openedName.empty() ? std::string("Untitled") : openedName);
