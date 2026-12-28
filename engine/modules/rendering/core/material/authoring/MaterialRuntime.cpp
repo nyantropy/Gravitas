@@ -152,13 +152,9 @@ namespace gts::rendering
         if (slot == nullptr)
             return false;
 
-        MaterialInstance copy = next;
-        if (getDefinition(copy.definition) == nullptr)
-            copy.definition = defaultDefinitionHandle;
-        sanitizeMaterialInstance(copy);
-        copy.version   = slot->instance.version + 1;
-        slot->instance = copy;
-        queueMaterialSync(handle);
+        const auto previousVersion = slot->instance.version;
+        slot->instance = next;
+        commitInstance(handle, slot->instance, previousVersion);
         return true;
     }
 
@@ -169,18 +165,23 @@ namespace gts::rendering
         if (slot == nullptr)
             return false;
 
-        const bool changed = modify(slot->instance);
-        if (!changed)
+        const auto previousVersion = slot->instance.version;
+        if (!modify(slot->instance))
             return false;
 
-        if (getDefinition(slot->instance.definition) == nullptr)
-            slot->instance.definition = defaultDefinitionHandle;
-        sanitizeMaterialInstance(slot->instance);
-        slot->instance.version += 1;
-        if (slot->instance.version == 0)
-            slot->instance.version = 1;
-        queueMaterialSync(handle);
+        commitInstance(handle, slot->instance, previousVersion);
         return true;
+    }
+
+    void MaterialRuntime::commitInstance(MaterialInstanceHandle handle, MaterialInstance& instance, uint64_t previousVersion)
+    {
+        if (getDefinition(instance.definition) == nullptr)
+            instance.definition = defaultDefinitionHandle;
+        sanitizeMaterialInstance(instance);
+        instance.version = previousVersion + 1;
+        if (instance.version == 0)
+            instance.version = 1;
+        queueMaterialSync(handle);
     }
 
     MaterialInstanceHandle MaterialRuntime::defaultMaterial() const

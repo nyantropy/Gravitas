@@ -107,6 +107,7 @@ namespace gts::rendering
 
         MaterialInstanceHandle createInstanceInternal(MaterialInstance instance, bool builtIn);
 
+        void commitInstance(MaterialInstanceHandle handle, MaterialInstance& instance, uint64_t previousVersion);
         static void sanitizeMaterialInstance(MaterialInstance& instance);
 
         const DefinitionSlot* findDefinitionSlot(MaterialDefinitionHandle handle) const;
