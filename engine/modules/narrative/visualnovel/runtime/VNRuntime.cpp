@@ -100,12 +100,23 @@ namespace gts::vn
         return externalDialogueActive;
     }
 
-    void VNRuntime::update(const EcsControllerContext& ctx, const VNRuntimeInput& input)
+    VNPresentationState VNRuntime::presentationState() const
     {
-        if (status == VNRuntimeStatus::Idle || status == VNRuntimeStatus::Complete)
-            return;
+        VNPresentationState state;
+        state.active = isActive();
+        if (state.active)
+        {
+            state.background = stage.getBackground();
+            state.dimming    = stage.getDimming();
+            state.sprites    = stage.spritesForRender();
+            state.dialogue   = dialogue;
+        }
+        return state;
+    }
 
-        const float dt = std::max(0.0f, input.dt);
+    void VNRuntime::updatePresentation(float dt)
+    {
+        dt = std::max(0.f, dt);
         stage.update(dt);
         if (dialogue.visible && !dialogue.text.empty())
         {
@@ -132,6 +143,14 @@ namespace gts::vn
                     status == VNRuntimeStatus::WaitingForInput && dialogue.visibleCharacters >= dialogue.text.size();
             }
         }
+    }
+
+    void VNRuntime::update(const EcsControllerContext& ctx, const VNRuntimeInput& input)
+    {
+        if (status == VNRuntimeStatus::Idle || status == VNRuntimeStatus::Complete)
+            return;
+
+        updatePresentation(input.dt);
 
         switch (status)
         {

@@ -111,9 +111,9 @@ GPU state, resource caches or engine command consumers.
 | Retained UI values and services | `gravitas_ui` | `UiEvent.h`, `UiLayout.h`, `UiTheme.h`, `UiMountTypes.h`, `UiBindingTypes.h`, `UiControllerContext.h` |
 | Headless dialogue | `gravitas_dialogue` | `DialogueTypes.h`, `DialogueGraphDocument.h`, `DialogueRegistry.h`, `DialogueRuntime.h`, `DialogueSystem.h` |
 | VN playback without UI | `gravitas_vn_runtime` | `VNRuntime.h`, `VNTypes.h`, `VNStage.h`, `VNCommandRegistry.h`, `VNPresentationState.h` |
-| VN presentation configuration and UI extension slots | `gravitas_vn_frontend` | `VNDialogueUiConfig.h`, `VNPresentationProfile.h`, `VNFrontendStateComponent.h` |
-| Complete VN integration | `gravitas_visualnovel` | `VNSystem.h`, frontend/playback/external-presentation/session components |
-| Tool metadata/startup observations | `gravitas_tool_contracts` | `ToolEntityLabelComponent.h`, `ToolPrefabAnchorComponent.h`, `EngineToolQueries.h`, `ToolCameraHandoff.h`, `ToolLaunchPreset.h`, `ToolSettings.h`, `ToolWorkspace.h`, `DialogueToolCatalog.h`, `DialoguePreviewConfig.h` |
+| VN presentation configuration and UI extension slots | `gravitas_vn_frontend` | `VNDialogueView.h`, `VNDialogueUiConfig.h`, `VNPresentationProfile.h`, `VNFrontendStateComponent.h` |
+| Complete VN integration | `gravitas_visualnovel` | `VNSystem.h`, `DialoguePresentation.h`, `DialoguePlayback.h`, frontend/playback/external-presentation/session components |
+| Tool metadata/startup observations | `gravitas_tool_contracts` | `ToolEntityLabelComponent.h`, `ToolPrefabAnchorComponent.h`, `EngineToolQueries.h`, `ToolCameraHandoff.h`, `ToolLaunchPreset.h`, `ToolSettings.h`, `ToolWorkspace.h`, `DialogueToolCatalog.h` |
 | CPU asset manifests | `gravitas_asset_manifest` | `AssetManifest.h`, `AssetManifestPaths.h` |
 | Prepared visual assets | `gravitas_visual_assets` | `VisualAsset.h` |
 | Authored scenes and prefabs | `gravitas_composition` | `SceneComposition.h` |
@@ -2323,15 +2323,70 @@ Both script-start overloads share the same reset path; starting preserves the st
 while `stop` clears it. These existing playback rules remain unchanged.
 
 The full system prioritizes active dialogue, then an accepted interaction session,
-then standalone script playback. Dialogue input is gated on an already-active
-external presentation. When a choice or advance ends a graph, `VNSystem` processes
+then standalone script playback. Only the displayed dialogue revision accepts
+input, and input pauses during fades. When a choice or advance ends a graph, `VNSystem` processes
 one requested successor before deciding whether to restore gameplay. A successful
 handoff presents the successor in the same frame without applying the triggering
 input twice. Synchronous dialogue callbacks can also hand off to an interaction
-session in the same update. Presentation revisions control stage
-rebuilding; pending animation requests also rebuild it and are consumed once.
+session in the same update. The interaction screen alone uses
+`VNExternalPresentationComponent`. Its revisions and one-shot animation
+requests control the interaction stage.
 Execution-profile restoration retains stack ownership: a failed pop leaves the
 system's profile marked as pushed so it can retry.
+
+### Dialogue presentation files
+
+[DialoguePresentation.h](engine/modules/narrative/visualnovel/systems/DialoguePresentation.h)
+belongs to `gravitas_visualnovel`. Load the graph first. Use
+`gts::vn::DialoguePresentation::load(path, graph)` and insert the result in
+the scene's `DialoguePresentationsComponent::graphs` under `graph.id`.
+The application chooses the path. Unregistered graphs use World when
+presented by `VNSystem`. Headless `DialogueRuntime` needs no presentation.
+
+```json
+{
+  "version": 1,
+  "graph": "memory",
+  "mode": "world",
+  "stages": [
+    { "background": "room.png", "portraits": [
+      { "image": "speaker.png", "x": 0.65, "y": 0.5, "width": 0.35, "height": 0.9 }
+    ] }
+  ],
+  "nodes": {
+    "remember": { "mode": "vn", "fade": 0.6, "appear": 0.3 },
+    "return": { "fade": 0.6 }
+  }
+}
+```
+
+- `world` presents text and choices over the scene. `vn` uses a full-screen
+  stage. `ambient` shows timed speech over the scene without blocking gameplay.
+  `ambientConflict(graph)` explains any choices, overrides or fades that
+  prevent selecting Ambient. Ambient is a conversation-wide mode.
+- Each entry in `nodes` targets a stable node ID. Omitted modes resolve
+  directly to the conversation mode. `stage` indexes the complete stage
+  in `stages`, starting at zero. Stage zero is the default. An empty
+  background selects black. Portraits draw in array order with normalized
+  centers in [0, 1] and sizes in [0.01, 2].
+- `fade` is the total duration through black. The scene changes halfway.
+  `portrait` selects the zero-based target for `appear` and `shake`.
+  Durations default to zero and range up to 10 seconds. Shake uses
+  normalized `amplitude` (default 0.006, range 0–0.2) and `frequency`
+  (default 24 Hz, range 1–60). Entry cues run once per visit.
+- `save(path, graph)` and `load` check the same schema, graph ID, node IDs
+  and stage and animation references. Invalid data raises
+  `std::invalid_argument`. Use `validate(graph)` to check references and
+  mode constraints in an edited presentation.
+
+[DialoguePlayback](engine/modules/narrative/visualnovel/systems/DialoguePlayback.h)
+is the shared presentation adapter. Use one per playback session. Call
+`update` with the target VN runtime, the active dialogue runtime, its
+presentation and elapsed seconds. It stages the current node and calls
+`VNRuntime::updatePresentation` to advance tweens and text. The caller
+owns traversal. Check `acceptsInput` and `autoAdvance` before advancing.
+`snapshot` adds the current fade and ambient state to the owned
+`VNRuntime::presentationState()` result.
 
 ### VN continuation prompt
 
@@ -2426,12 +2481,19 @@ is not implemented by this prompt.
 `VNPresentationState::continuePrompt` contains `available` and an owned
 `bindingLabel` (empty uses `unboundCaption`). The default state hides the prompt.
 The frontend additionally checks dialogue visibility, text completion and absence
-of choices. Its mounted composition borrows the frontend's owned snapshot, never
-the runtime or frame/input services. Destroy retained UI before its owning scene
+of choices. Its mounted composition owns the snapshot. Destroy retained UI before its owning scene
 systems, as the engine's normal scene teardown does. The former `VNDialogueUi`
 direct-building helpers are now private implementation, not a consumer API.
 The private `VNDialogueUi` composition owns its widgets and choice-event handling;
 there is no separate forwarding composition or default-surface builder.
+
+[VNDialogueView](engine/modules/narrative/visualnovel/ui/VNDialogueView.h)
+mounts the same retained view on a supplied surface for scene and editor use.
+`mount` returns the composition ID. `present` takes an owned snapshot and
+`consumeChoice` returns the selected index or -1. The UI system owns the
+composition. Use the same UI system for all three calls and keep the configured
+font alive until the composition is destroyed. The scene publishes its UI
+configuration in `VNFrontendStateComponent::config` for preview styling.
 
 For game-owned UI embedded in VN, `VNFrontendStateComponent` remains the explicit
 UI extension contract. It publishes the current interaction/modal slot identities
@@ -3326,36 +3388,30 @@ available. Unsaved edits are lost when the application exits.
 Editing and saving never update a scene's registered graphs or invoke game
 callbacks. The host chooses how to stage and load the saved files for playback.
 
-**Preview** starts a copy of the current draft at the selected card. The
-canvas follows playback and highlights the route in green. Choose a response
-or continue in the right pane. The left pane shows the isolated state and
-the latest actions. **Initial values** lets you configure ordered setup
-actions. **Apply and restart** and **Restart** rebuild the preview from
-scratch and run those actions before entering the selected card. **Stop
-preview** discards the setup and restores the editing view. Preview never
-writes to the graph, undo history or scene.
+**Presentation** opens the conversation mode picker in the node inspector.
+Set `config.tools.dialogueCatalog.presentationDirectory` to a separate source
+tree. Its default is a sibling directory named `presentations`. Each
+[companion file](#dialogue-presentation-files) has the graph's relative path.
+Supply runtime image paths in `dialogueCatalog.images` for the backdrop and
+character pickers. A graph without a companion starts in World mode.
+**Save** checks both modification times and writes both files. **Reload**,
+**Undo** and **Redo** cover both. Duplicating a card copies its cues and
+shares its stage. Deleting a card removes its cues.
 
-Set `config.tools.dialoguePreview` with `gts::tools::DialoguePreviewConfig`
-from `DialoguePreviewConfig.h`. Its optional `prepare` function receives a
-fresh `ECSWorld&` and `gts::dialogue::DialogueRuntime&`. Install only
-isolated state and safe handlers there. The optional `describe` function
-reads that world's state and returns an owned string. Both functions
-borrow their arguments for the call. Keep scene references, live services
-and external side effects out of these functions and handlers.
-The preview requires handlers for all conditions. Actions without preview
-handlers appear as simulated cues. A handoff can resume at the same
-graph's start with the current preview state. A return to a different
-graph displays its destination and ends the preview route.
+Choose **Inherit**, **World** or **Visual novel** per node. Set **Fade (s)**
+to zero for a cut. **Copy stage** gives the current node its own editable
+copy. Edits to a shared stage affect all nodes using it. Select a character
+to edit its image, center and size. **Animate** selects the target for
+this node's appearance and shake. The **Ambient** option becomes available
+on linear graphs without mode overrides or fades.
 
-**Play in game** asks for confirmation. **Run live** publishes
-`gts::tools::DialoguePlaytestRequested` synchronously in the active scene.
-The scene's subscriber borrows the draft graph and a refusal message for
-that call. Check whether the graph and scene are ready, request normal
-gameplay from the graph start and clear `refusal` only on acceptance.
-Leaving a message keeps the editor open. With no subscriber, the request
-is refused. Acceptance closes tools and returns control to the game.
-Preview values never transfer. Live actions can change gameplay and
-reopening tools does not roll them back.
+Click **Play** on a card to preview the unsaved draft there. **Continue**
+and choices follow the graph. Every conditional choice is available.
+No game handlers run. A terminal choice ends preview, including a handoff.
+**Stop**, **Esc** and reaching the end center the editor on the last card.
+Preview uses a separate window surface. World and ambient speech can show
+the loaded scene without routing input to gameplay. Use normal scene
+playtesting for conditions, state changes and interaction screens.
 
 World lists all registered scenes and highlights the loaded one. Use the
 wheel over the list, or focus the tools with **Tab** and move with

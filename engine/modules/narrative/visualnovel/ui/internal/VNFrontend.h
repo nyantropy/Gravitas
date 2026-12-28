@@ -5,7 +5,7 @@
 #include "UiLayer.h"
 #include "UiMountTypes.h"
 #include "VNDialogueUiConfig.h"
-#include "VNPresentationState.h"
+#include "VNDialogueView.h"
 
 namespace gts::vn
 {
@@ -14,12 +14,11 @@ namespace gts::vn
         public:
         explicit VNFrontend(VNDialogueUiConfig inConfig);
 
-        int  consumeSelectedChoice(const EcsControllerContext& ctx, bool acceptChoices);
-        void present(const EcsControllerContext& ctx, VNPresentationState inPresentation);
+        int            consumeSelectedChoice(const EcsControllerContext& ctx, bool acceptChoices);
+        VNDialogueView view;
 
         private:
         const VNDialogueUiConfig config;
-        VNPresentationState      presentation;
         UiCompositionId          dialogueCompositionId  = UI_INVALID_COMPOSITION;
         UiLayerId                interactionLayerId     = UI_INVALID_LAYER;
         UiMountId                interactionSlotMountId = UI_INVALID_MOUNT;

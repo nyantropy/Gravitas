@@ -52,6 +52,8 @@ namespace gts::tools
 
         heading.build(
             context, stack.root(), toolLabel(font, "", row(40), ToolTheme::focus, ToolTheme::headerTextScale));
+        presentation.build(
+            context, stack.root(), toolButton(font, "Presentation", row(34), ToolTheme::buttonTextScale));
         const auto left    = toolui::rect(0, 0, .49f, 1);
         const auto right   = toolui::rect(.51f, 0, .49f, 1);
         const auto actions = group(34);
@@ -89,6 +91,7 @@ namespace gts::tools
         if (!draft || draft->selection.empty())
         {
             rules.close(context);
+            staging.close(context);
             scroll.setVisible(context, false);
             selected.clear();
             return;
@@ -99,16 +102,24 @@ namespace gts::tools
         if (selected != node.id || graphId != graph.id)
         {
             rules.close(context);
+            staging.close(context);
             graphId  = graph.id;
             selected = node.id;
             scroll.setContentOffset(context, {});
         }
         if (rules.active())
             rules.sync(context, graph, node);
-        scroll.setVisible(context, !rules.active());
-        if (rules.active())
+        if (staging.active())
+            staging.sync(context, *draft);
+        scroll.setVisible(context, !rules.active() && !staging.active());
+        if (rules.active() || staging.active())
             return;
         heading.setText(context, node.id);
+        const auto mode = draft->presentation.cue(node.id).mode.value_or(draft->presentation.mode);
+        const auto name = mode == vn::DialogueMode::World     ? "World"
+                          : mode == vn::DialogueMode::Ambient ? "Ambient"
+                                                              : "Visual novel";
+        syncToolButton(context, presentation, true, std::string("Presentation   /   ") + name, true, false);
         syncToolButton(
             context, entry, true, "On entry (" + std::to_string(node.onEnterActions.size()) + ")", true, false);
         syncToolButton(context, exit, true, "On exit (" + std::to_string(node.onExitActions.size()) + ")", true, false);
@@ -116,7 +127,7 @@ namespace gts::tools
         syncToolButton(context, remove, true, "Delete", !first, false, ToolButtonStyle::Action, true);
         syncToolButton(context, start, true, first ? "Start node" : "Set start", !first, first);
         syncToolButton(context, end, true, "Immediate end", node.nextNode.empty() && node.choices.empty(), node.end);
-        syncToolButton(context, addChoice, true, "+ Choice", !node.end, false);
+        syncToolButton(context, addChoice, true, "+ Choice", !node.end && mode != vn::DialogueMode::Ambient, false);
         speaker.sync(context, node.speaker);
         text.sync(context, node.text);
         styleToolField(context, speaker);
@@ -205,6 +216,8 @@ namespace gts::tools
             return false;
         if (rules.active())
             return rules.edit(context, event, draft);
+        if (staging.active())
+            return staging.edit(context, event, draft);
         if (!ui::eventTargetsHandle(event, panel))
             return false;
         scroll.onEvent(context, event);
@@ -223,6 +236,12 @@ namespace gts::tools
         if (write(speaker, node.speaker) || write(text, node.text))
             return true;
 
+        presentation.onEvent(context, event);
+        if (presentation.consumePressed())
+        {
+            staging.open(context, panel, font, catalog);
+            return false;
+        }
         entry.onEvent(context, event);
         exit.onEvent(context, event);
         if (entry.consumePressed())
@@ -296,6 +315,7 @@ namespace gts::tools
     void DialogueInspector::destroy(ui::UiWidgetContext& context)
     {
         rules.close(context);
+        staging.close(context);
         context.ui.removeNode(context.surface, panel);
         panel = UI_INVALID_HANDLE;
         rows.clear();

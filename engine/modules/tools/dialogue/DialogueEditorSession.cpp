@@ -1,5 +1,6 @@
 #include "DialogueEditorSession.h"
 #include "DialogueOperations.h"
+#include "GtsJsonParser.h"
 
 #include <algorithm>
 #include <cmath>
@@ -33,7 +34,7 @@ namespace gts::tools
         if (!beforeTyping)
         {
             originalText = field;
-            beforeTyping.emplace(document, order, selection);
+            beforeTyping.emplace(document, presentation, order, selection);
         }
         field = text;
         if (field == originalText)
@@ -64,7 +65,7 @@ namespace gts::tools
     void DialogueDraft::checkpoint()
     {
         finishTyping();
-        history.record({document, order, selection});
+        history.record({document, presentation, order, selection});
     }
 
     void DialogueDraft::restore(bool redo)
@@ -75,6 +76,7 @@ namespace gts::tools
         // A single snapshot per step swaps sides on undo and redo. Navigation stays local to the view.
         auto& snapshot = history.advance(redo);
         std::swap(document, snapshot.document);
+        std::swap(presentation, snapshot.presentation);
         order.swap(snapshot.order);
         selection.swap(snapshot.selection);
         updateLoops();
@@ -112,6 +114,8 @@ namespace gts::tools
         }
 
         checkpoint();
+        if (duplicate && presentation.nodes.contains(selection))
+            presentation.nodes.emplace(node.id, presentation.nodes.at(selection));
         selection = node.id;
         order.push_back(selection);
         positions.emplace(selection, point);
@@ -127,6 +131,7 @@ namespace gts::tools
             return;
         checkpoint();
         graph.nodes.erase(selection);
+        presentation.nodes.erase(selection);
         document.positions.erase(selection);
         std::erase(order, selection);
         for (auto& [id, node] : graph.nodes)
@@ -253,13 +258,21 @@ namespace gts::tools
         pan              = (size - glm::vec2(Width, height(node))) * 0.5f - document.positions.at(id);
     }
 
-    DialogueEditorSession::DialogueEditorSession(std::filesystem::path directory,
-                                                 DialogueToolCatalog   inCatalog,
-                                                 DialoguePreviewConfig preview)
-        : catalog(std::move(inCatalog)), dialoguePreview(preview), root(std::move(directory))
+    DialogueEditorSession::DialogueEditorSession(std::filesystem::path directory, DialogueToolCatalog inCatalog)
+        : catalog(std::move(inCatalog)), root(std::move(directory))
     {
+        if (root.has_relative_path() && !root.has_filename())
+            root = root.parent_path();
+        if (catalog.presentationDirectory.empty())
+            catalog.presentationDirectory = root.parent_path() / "presentations";
         if (root.empty())
             error = "No dialogue directory configured";
+        else if (std::filesystem::weakly_canonical(root) ==
+                 std::filesystem::weakly_canonical(catalog.presentationDirectory))
+        {
+            root.clear();
+            error = "Dialogue and presentation directories must be distinct";
+        }
     }
 
     void DialogueEditorSession::refresh()
@@ -299,8 +312,14 @@ namespace gts::tools
         try
         {
             DialogueDraft draft;
-            draft.sourceTime = std::filesystem::last_write_time(root / file);
-            draft.document   = dialogue::DialogueGraphDocument::load(root / file);
+            draft.sourceTime            = std::filesystem::last_write_time(root / file);
+            draft.document              = dialogue::DialogueGraphDocument::load(root / file);
+            const auto presentationPath = catalog.presentationDirectory / file;
+            if (std::filesystem::exists(presentationPath))
+            {
+                draft.presentationTime = std::filesystem::last_write_time(presentationPath);
+                draft.presentation     = vn::DialoguePresentation::load(presentationPath, draft.document.graph);
+            }
             draft.arrange(true);
             draft.selection = draft.document.graph.startNode;
             draft.pan -= draft.document.positions.at(draft.selection);
@@ -319,16 +338,38 @@ namespace gts::tools
             return;
         try
         {
-            const auto path = root / selected;
-            if (std::filesystem::last_write_time(path) != draft->sourceTime)
+            const auto path             = root / selected;
+            const auto presentationPath = catalog.presentationDirectory / selected;
+            const bool exists           = std::filesystem::exists(presentationPath);
+            if (std::filesystem::last_write_time(path) != draft->sourceTime ||
+                exists != draft->presentationTime.has_value() ||
+                (exists && std::filesystem::last_write_time(presentationPath) != draft->presentationTime))
             {
                 error = "Source file changed on disk. Reload before saving.";
                 return;
             }
             draft->finishTyping();
             validateDialogueOperations(catalog, draft->document.graph);
-            draft->document.save(path);
-            draft->sourceTime = std::filesystem::last_write_time(path);
+            std::filesystem::create_directories(presentationPath.parent_path());
+            const auto previous = exists ? GtsJsonParser::loadFile(presentationPath) : GtsJsonValue{};
+            draft->presentation.save(presentationPath, draft->document.graph);
+            try
+            {
+                draft->document.save(path);
+            }
+            catch (...)
+            {
+                if (exists)
+                {
+                    GtsJsonParser::replaceFile(presentationPath, previous);
+                    draft->presentationTime = std::filesystem::last_write_time(presentationPath);
+                }
+                else
+                    std::filesystem::remove(presentationPath);
+                throw;
+            }
+            draft->presentationTime = std::filesystem::last_write_time(presentationPath);
+            draft->sourceTime       = std::filesystem::last_write_time(path);
             draft->history.markSaved();
             error.clear();
         }

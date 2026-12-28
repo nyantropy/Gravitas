@@ -5,6 +5,7 @@
 #include <string>
 
 #include "ECSControllerSystem.h"
+#include "DialoguePlayback.h"
 #include "VNDialogueUiConfig.h"
 #include "VNExecutionInputs.h"
 #include "VNRuntime.h"
@@ -40,6 +41,7 @@ namespace gts::vn
         void update(const EcsControllerContext& ctx) override;
 
         private:
+        DialoguePlayback            playback;
         VNExecutionInputs           execution;
         VNRuntime                   runtime;
         std::unique_ptr<VNFrontend> frontend;
@@ -59,6 +61,8 @@ namespace gts::vn
         void updateInteractionPresentation(const EcsControllerContext& ctx);
 
         bool applyExternalPresentation(ECSWorld& world);
+
+        void setRenderVisibility(ECSWorld& world, bool scene, bool particles);
 
         void resetRenderPassVisibilityIfNeeded(ECSWorld& world);
 

@@ -47,14 +47,13 @@ namespace gts::tools
         std::string applyStartupOptions(const ToolStartupOptions& options);
 
         private:
-
-        static constexpr const char* PropertyEmitterEnabled      = "particle.emitter.enabled";
-        static constexpr const char* PropertyEmitterMaxParticles = "particle.emitter.maxParticles";
-        static constexpr const char* PropertyEmitterEmissionRate = "particle.emitter.emissionRate";
-        static constexpr const char* PropertyEmitterLifetimeMin  = "particle.emitter.lifetimeMin";
-        static constexpr const char* PropertyEmitterLifetimeMax  = "particle.emitter.lifetimeMax";
-        static constexpr const char* PropertyModuleEnabled       = "particle.module.enabled";
-        static constexpr std::string_view PropertyModuleParameter = "particle.module.parameter.";
+        static constexpr const char*      PropertyEmitterEnabled      = "particle.emitter.enabled";
+        static constexpr const char*      PropertyEmitterMaxParticles = "particle.emitter.maxParticles";
+        static constexpr const char*      PropertyEmitterEmissionRate = "particle.emitter.emissionRate";
+        static constexpr const char*      PropertyEmitterLifetimeMin  = "particle.emitter.lifetimeMin";
+        static constexpr const char*      PropertyEmitterLifetimeMax  = "particle.emitter.lifetimeMax";
+        static constexpr const char*      PropertyModuleEnabled       = "particle.module.enabled";
+        static constexpr std::string_view PropertyModuleParameter     = "particle.module.parameter.";
         static constexpr std::string_view PropertyModuleEnum          = "particle.module.enum.";
 
         BitmapFont      font;
@@ -63,6 +62,8 @@ namespace gts::tools
         bool            playtesting               = false;
         bool            shellActive               = false;
         uint64_t        lastVisibilityToggleFrame = std::numeric_limits<uint64_t>::max();
+        UiSurfaceId     previewSurface            = UI_INVALID_SURFACE;
+        UiCompositionId previewControls           = UI_INVALID_COMPOSITION;
         UiSurfaceId     shellSurface              = UI_INVALID_SURFACE;
         UiCompositionId shellComposition          = UI_INVALID_COMPOSITION;
         ToolWorkspace   activeWorkspace           = ToolWorkspace::World;
@@ -86,7 +87,6 @@ namespace gts::tools
                                 const EngineToolWorkspaceComponent& workspace);
 
         void fillAssetRows(ToolShellView& view) const;
-
 
         void fillParticleRows(ToolShellView& view) const;
 

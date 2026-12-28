@@ -5,6 +5,7 @@
 
 #include "DialogueEditorSession.h"
 #include "DialogueRules.h"
+#include "DialogueStaging.h"
 #include "UiTextFieldWidget.h"
 #include "UiWidget.h"
 
@@ -30,6 +31,8 @@ namespace gts::tools
 
         const DialogueToolCatalog& catalog;
         DialogueRules              rules;
+        DialogueStaging            staging;
+        ui::UiButtonWidget         presentation;
         BitmapFont*                font  = nullptr;
         UiHandle                   panel = UI_INVALID_HANDLE;
         ui::UiLabelWidget          empty, heading, speakerTitle, textTitle, choicesTitle;

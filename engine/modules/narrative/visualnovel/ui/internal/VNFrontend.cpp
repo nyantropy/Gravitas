@@ -1,14 +1,12 @@
 #include "VNFrontend.h"
 
 #include <algorithm>
-#include <memory>
 #include <utility>
 
 #include "ECSWorld.h"
 #include "UiControllerContext.h"
 #include "UiLayout.h"
 #include "UiSystem.h"
-#include "VNDialogueUi.h"
 #include "VNFrontendStateComponent.h"
 
 namespace gts::vn
@@ -45,9 +43,7 @@ namespace gts::vn
         UiSystem* const ui = gts::ui::controllerContext(ctx).ui;
         if (!uiBuilt && ui != nullptr)
         {
-            UiMountDesc desc;
-            desc.name             = "vn-dialogue";
-            dialogueCompositionId = ui->mountComposition(std::make_unique<VNDialogueUi>(config, presentation), desc);
+            dialogueCompositionId = view.mount(*ui, ui->getDefaultSurface(), config);
             if (dialogueCompositionId != UI_INVALID_COMPOSITION)
             {
                 const UiSurfaceId surface = ui->compositionSurface(dialogueCompositionId);
@@ -95,7 +91,9 @@ namespace gts::vn
             ctx.world.createSingleton<VNFrontendStateComponent>();
 
         VNFrontendStateComponent& state = ctx.world.getSingleton<VNFrontendStateComponent>();
-        state.mounted                   = uiBuilt && ui != nullptr;
+        if (!state.mounted && uiBuilt)
+            state.config = config;
+        state.mounted              = uiBuilt && ui != nullptr;
         state.surface              = ui == nullptr ? UI_DEFAULT_SURFACE : ui->compositionSurface(dialogueCompositionId);
         state.composition          = dialogueCompositionId;
         state.interactionLayer     = interactionLayerId;
@@ -113,16 +111,6 @@ namespace gts::vn
         if (!acceptChoices || ui == nullptr || dialogueCompositionId == UI_INVALID_COMPOSITION)
             return -1;
 
-        if (auto* composition = dynamic_cast<VNDialogueUi*>(ui->findComposition(dialogueCompositionId)))
-            return composition->consumeClickedChoiceIndex();
-        return -1;
-    }
-
-    void VNFrontend::present(const EcsControllerContext& ctx, VNPresentationState inPresentation)
-    {
-        presentation       = std::move(inPresentation);
-        UiSystem* const ui = gts::ui::controllerContext(ctx).ui;
-        if (ui != nullptr && uiBuilt)
-            ui->updateComposition(dialogueCompositionId);
+        return view.consumeChoice(*ui);
     }
 } // namespace gts::vn

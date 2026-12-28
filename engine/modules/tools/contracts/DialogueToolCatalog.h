@@ -1,5 +1,6 @@
 #pragma once
 
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -36,5 +37,7 @@ namespace gts::tools
     {
         std::vector<DialogueOperation> actions;
         std::vector<DialogueOperation> conditions;
+        std::filesystem::path          presentationDirectory;
+        std::vector<std::string>       images;
     };
 } // namespace gts::tools

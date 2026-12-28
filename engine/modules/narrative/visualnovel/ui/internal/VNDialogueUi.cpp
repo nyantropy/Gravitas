@@ -13,10 +13,7 @@
 
 namespace gts::vn
 {
-    VNDialogueUi::VNDialogueUi(VNDialogueUiConfig inConfig, const VNPresentationState& inPresentation)
-        : config(std::move(inConfig)), presentation(inPresentation)
-    {
-    }
+    VNDialogueUi::VNDialogueUi(VNDialogueUiConfig inConfig) : config(std::move(inConfig)) {}
 
     void VNDialogueUi::build(UiCompositionContext& context)
     {
@@ -24,7 +21,7 @@ namespace gts::vn
                             vnThemeFromPresentationProfile(config.profile, context.ui.theme(context.surface)));
         gts::ui::UiWidgetContext     widgetContext(context);
         const VNPresentationProfile& profile = config.profile;
-        const auto& layout = profile.interactionLayout;
+        const auto&                  layout  = profile.interactionLayout;
 
         handles.root = widgetContext.ui.createNode(widgetContext.surface, UiNodeType::Container, context.root);
         UiLayoutSpec rootLayout = gts::ui::fillLayout();
@@ -116,6 +113,25 @@ namespace gts::vn
         bodyDesc.visible    = false;
         handles.bodyText.build(widgetContext, handles.panel.content(), bodyDesc);
 
+        gts::ui::UiPanelDesc bubble;
+        bubble.styleClass.clear();
+        bubble.layout  = overlaySlotLayout(vnOverlaySlot(
+            vnPercent(.41f), vnPercent(.14f), UiLayoutAlignment::Center, UiLayoutAlignment::Start, {0, .17f, 0, 0}));
+        bubble.visible = false;
+        handles.bubble.build(widgetContext, handles.root, bubble);
+        context.ui.setPayload(context.surface,
+                              handles.bubble.root(),
+                              UiRectData{.color           = {.03f, .036f, .048f, .88f},
+                                         .borderColor     = {.8f, .83f, .92f, .33f},
+                                         .borderThickness = 1,
+                                         .cornerRadius    = 14,
+                                         .usePixelMetrics = true});
+        bodyDesc.layout          = anchored(.05f, .06f, .9f, .88f);
+        bodyDesc.horizontalAlign = UiHorizontalAlign::Center;
+        bodyDesc.verticalAlign   = UiVerticalAlign::Middle;
+        bodyDesc.visible         = true;
+        handles.speech.build(widgetContext, handles.bubble.content(), bodyDesc);
+
         gts::ui::UiPanelDesc continuePanelDesc;
         continuePanelDesc.layout     = overlaySlotLayout(layout.continuePromptSlot);
         continuePanelDesc.styleClass = VNThemeClass::ContinuePanel;
@@ -176,6 +192,8 @@ namespace gts::vn
             choiceDesc.accessibilityHint = "Select dialogue choice";
             handles.choiceButtons[i].build(widgetContext, handles.choiceLayer.root(), choiceDesc);
         }
+        dimmingDesc.styleClass.clear();
+        handles.fade.build(widgetContext, handles.root, dimmingDesc);
     }
 
     void VNDialogueUi::update(UiCompositionContext& context)
@@ -189,6 +207,20 @@ namespace gts::vn
         setState(widgetContext, handles.root, active, false);
         if (!active)
             return;
+
+        handles.fade.setVisible(widgetContext, presentation.fade > 0);
+        context.ui.setPayload(context.surface, handles.fade.root(), UiRectData{UiColor{0, 0, 0, presentation.fade}});
+        handles.bubble.setVisible(widgetContext, presentation.ambient);
+        setState(widgetContext, handles.stageLayer, !presentation.ambient, false);
+        if (presentation.ambient)
+        {
+            setState(widgetContext, handles.dialogueLayer, false, false);
+            setState(widgetContext, handles.choiceLayer.root(), false, false);
+            const auto& line = presentation.dialogue;
+            handles.speech.setText(widgetContext,
+                                   line.speaker.empty() ? line.visibleText : line.speaker + "\n" + line.visibleText);
+            return;
+        }
 
         const VNBackground& background = presentation.background;
         const bool showImage = background.mode == VNBackgroundMode::FullscreenImage && !background.imageAsset.empty();
@@ -296,7 +328,7 @@ namespace gts::vn
 
     void VNDialogueUi::onEvent(UiCompositionContext& context, UiEvent& event)
     {
-        if (event.phase != UiEventPhase::Target)
+        if (presentation.fade > 0 || event.phase != UiEventPhase::Target)
             return;
         gts::ui::UiWidgetContext widgetContext(context);
         if (event.type != UiEventType::PointerClick && event.type != UiEventType::NavigationSubmit)

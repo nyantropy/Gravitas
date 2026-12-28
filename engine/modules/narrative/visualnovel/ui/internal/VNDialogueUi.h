@@ -14,12 +14,15 @@ namespace gts::vn
     class VNDialogueUi : public UiComposition
     {
         public:
-        VNDialogueUi(VNDialogueUiConfig inConfig, const VNPresentationState& inPresentation);
-        void build(UiCompositionContext& context) override;
-        void update(UiCompositionContext& context) override;
-        void onEvent(UiCompositionContext& context, UiEvent& event) override;
-        void destroy(UiCompositionContext& context) override;
-        int  consumeClickedChoiceIndex();
+        explicit VNDialogueUi(VNDialogueUiConfig inConfig);
+        // Borrows the owning frontend snapshot; retained UI must be destroyed first.
+        // The snapshot is now owned here. Only the configured font must outlive the retained UI.
+        VNPresentationState presentation;
+        void                build(UiCompositionContext& context) override;
+        void                update(UiCompositionContext& context) override;
+        void                onEvent(UiCompositionContext& context, UiEvent& event) override;
+        void                destroy(UiCompositionContext& context) override;
+        int                 consumeClickedChoiceIndex();
 
         private:
         struct VNDialogueUiHandles
@@ -28,11 +31,13 @@ namespace gts::vn
             UiHandle                            stageLayer = UI_INVALID_HANDLE;
             gts::ui::UiPanelWidget              backgroundColor;
             gts::ui::UiImageWidget              backgroundImage;
-            gts::ui::UiPanelWidget              dimming;
+            gts::ui::UiPanelWidget              dimming, fade;
             UiHandle                            spriteLayer = UI_INVALID_HANDLE;
             std::vector<gts::ui::UiImageWidget> spriteImages;
 
             UiHandle               dialogueLayer = UI_INVALID_HANDLE;
+            gts::ui::UiPanelWidget bubble;
+            gts::ui::UiLabelWidget speech;
             gts::ui::UiPanelWidget panelShadow;
             gts::ui::UiPanelWidget panel;
             gts::ui::UiPanelWidget nameplate;
@@ -46,10 +51,8 @@ namespace gts::vn
         };
 
         const VNDialogueUiConfig config;
-        // Borrows the owning frontend snapshot; retained UI must be destroyed first.
-        const VNPresentationState& presentation;
-        VNDialogueUiHandles        handles;
-        int                        clickedChoiceIndex = -1;
+        VNDialogueUiHandles      handles;
+        int                      clickedChoiceIndex = -1;
 
         static UiLayoutSpec overlaySlotLayout(const VNOverlaySlotLayout& slot);
         static UiLayoutSpec contentSlotLayout(const VNContentSlotLayout& slot);

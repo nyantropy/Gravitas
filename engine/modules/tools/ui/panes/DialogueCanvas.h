@@ -5,7 +5,6 @@
 #include <vector>
 
 #include "DialogueEditorSession.h"
-#include "DialoguePreview.h"
 #include "UiTypes.h"
 #include "UiWidget.h"
 
@@ -14,7 +13,7 @@ namespace gts::tools
     class DialogueCanvas final : public ui::UiWidget
     {
         public:
-        DialogueCanvas(DialogueEditorSession& editor, const DialoguePreview& preview);
+        explicit DialogueCanvas(DialogueEditorSession& editor);
         void build(ui::UiWidgetContext& context, UiHandle parent, BitmapFont* font);
         void sync(ui::UiWidgetContext& context, const UiLayoutSpec& layout, glm::vec2 pixels);
         void onEvent(ui::UiWidgetContext& context, UiEvent& event) override;
@@ -36,7 +35,6 @@ namespace gts::tools
                       const DialogueDraft&          draft,
                       const DialogueToolCatalog&    catalog,
                       const dialogue::DialogueNode& node,
-                      const DialoguePreview&        preview,
                       UiColor                       accent,
                       bool                          destination);
 
@@ -47,13 +45,11 @@ namespace gts::tools
                 UiHandle background, caption, detail, badge, port;
             };
             BitmapFont*             font;
-            UiHandle                stripe, speaker, identifier, body, input;
+            UiHandle                stripe, speaker, identifier, play, playLabel, body, input;
             std::vector<RowWidgets> outputs;
         };
 
         DialogueEditorSession& editor;
-        const DialoguePreview& preview;
-        std::string            centered;
         BitmapFont*            font = nullptr;
         glm::vec2              size{};
         Drag                   drag = Drag::None;

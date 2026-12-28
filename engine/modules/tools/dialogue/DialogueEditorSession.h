@@ -10,8 +10,8 @@
 #include <vector>
 
 #include "DialogueGraphDocument.h"
+#include "DialoguePresentation.h"
 #include "DirectoryListing.h"
-#include "DialoguePreviewConfig.h"
 #include "DialogueToolCatalog.h"
 #include "EditHistory.h"
 #include "GlmConfig.h"
@@ -25,6 +25,7 @@ namespace gts::tools
         static constexpr float RowHeight  = 46;
 
         dialogue::DialogueGraphDocument               document;
+        vn::DialoguePresentation                      presentation;
         std::vector<std::string>                      order;
         std::string                                   selection;
         std::set<std::pair<std::string, std::size_t>> loops;
@@ -34,19 +35,21 @@ namespace gts::tools
         struct Snapshot
         {
             dialogue::DialogueGraphDocument document;
+            vn::DialoguePresentation        presentation;
             std::vector<std::string>        order;
             std::string                     selection;
         };
-        EditHistory<Snapshot>           history;
-        std::filesystem::file_time_type sourceTime;
-        void                            editText(std::string& field, const std::string& text);
-        void                            finishTyping();
-        bool                            dirty() const;
-        bool                            canRestore(bool redo) const;
-        void                            checkpoint();
-        void                            restore(bool redo);
-        void                            addNode(bool duplicate, glm::vec2 size);
-        void                            deleteNode();
+        EditHistory<Snapshot>                          history;
+        std::filesystem::file_time_type                sourceTime;
+        std::optional<std::filesystem::file_time_type> presentationTime;
+        void                                           editText(std::string& field, const std::string& text);
+        void                                           finishTyping();
+        bool                                           dirty() const;
+        bool                                           canRestore(bool redo) const;
+        void                                           checkpoint();
+        void                                           restore(bool redo);
+        void                                           addNode(bool duplicate, glm::vec2 size);
+        void                                           deleteNode();
 
         void               arrange(bool preservePositions);
         void               updateLoops();
@@ -63,9 +66,7 @@ namespace gts::tools
     class DialogueEditorSession
     {
         public:
-        DialogueEditorSession(std::filesystem::path directory,
-                              DialogueToolCatalog   catalog,
-                              DialoguePreviewConfig preview);
+        DialogueEditorSession(std::filesystem::path directory, DialogueToolCatalog catalog);
 
         void           refresh();
         void           open(const std::string& file, bool reload = false);
@@ -73,8 +74,8 @@ namespace gts::tools
         bool           dirty(const std::string& file) const;
         DialogueDraft* current();
 
+        std::optional<glm::vec2> previewCanvasSize;
         DialogueToolCatalog      catalog;
-        DialoguePreviewConfig    dialoguePreview;
         std::vector<std::string> files;
         std::string              selected;
         std::string              error;

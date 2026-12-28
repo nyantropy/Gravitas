@@ -6,7 +6,7 @@ namespace gts::tools
 {
     struct EngineToolWorkspaceComponent
     {
-        bool active = false;
+        bool          active          = false;
         ToolWorkspace activeWorkspace = ToolWorkspace::World;
 
         float topBarHeight          = 0.0f;
@@ -25,5 +25,6 @@ namespace gts::tools
     void publishEngineToolWorkspace(ECSWorld&               world,
                                     const UiSurfaceMetrics& metrics,
                                     bool                    active,
-                                    ToolWorkspace           activeWorkspace);
+                                    ToolWorkspace           activeWorkspace,
+                                    bool                    dialoguePreview);
 } // namespace gts::tools

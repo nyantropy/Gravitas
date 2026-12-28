@@ -1,138 +1,112 @@
 #include "DialoguePreview.h"
 
-#include <stdexcept>
+#include <algorithm>
 #include <utility>
 
-#include "DialogueOperations.h"
-#include "ECSWorld.h"
+#include "DialogueEditorSession.h"
+#include "ToolPaneWidgets.h"
+#include "UiSystem.h"
 
 namespace gts::tools
 {
-    DialoguePreview::DialoguePreview(const DialogueToolCatalog& inCatalog, DialoguePreviewConfig inConfig)
-        : catalog(inCatalog), config(inConfig)
+    DialoguePreview::DialoguePreview(UiSystem&              ui,
+                                     UiSurfaceId            surface,
+                                     const DialogueDraft&   draft,
+                                     BitmapFont&            inFont,
+                                     vn::VNDialogueUiConfig config)
+        : font(inFont)
     {
-    }
-
-    DialoguePreview::~DialoguePreview() = default;
-
-    bool DialoguePreview::active() const
-    {
-        return world != nullptr;
-    }
-
-    void DialoguePreview::stop()
-    {
-        runtime = {};
-        world.reset();
-        setup.clear();
-        visited.clear();
-        route.clear();
-        options.clear();
-        current.clear();
-        handoff.clear();
-        returnGraph.clear();
-    }
-
-    dialogue::DialogueContext DialoguePreview::context()
-    {
-        dialogue::DialogueContext result;
-        result.world           = world.get();
-        result.actionRequested = [this](const auto& action, const auto&)
+        auto graph      = draft.document.graph;
+        graph.startNode = draft.selection;
+        // Every route is inspectable. This runtime has no handlers or world.
+        auto& capacity = config.profile.interactionLayout.choiceStack.maxChoices;
+        for (auto& [id, node] : graph.nodes)
         {
-            const auto* spec = findOperation(catalog.actions, action.id);
-            if (!actions.empty())
-                actions += "\n";
-            actions += spec ? spec->label : action.id;
-            if (!runtime.actions().hasAction(action.id))
-                actions += "   (simulated)";
-            if (spec && !spec->returnGraphId.empty())
+            capacity = std::max(capacity, node.choices.size());
+            for (auto& choice : node.choices)
+                choice.conditions.clear();
+        }
+        dialogue.start(std::move(graph));
+
+        if (!config.font)
+            config.font = &font;
+        config.showContinuePrompt = false;
+        view.mount(ui, surface, config);
+    }
+
+    void DialoguePreview::update(UiCompositionContext& context)
+    {
+        ui::UiWidgetContext widgets(context);
+        const bool continuation = dialogue.getVisibleChoices().empty() && playback.mode != vn::DialogueMode::Ambient;
+        syncToolButton(widgets, next, continuation, "Continue", playback.acceptsInput(dialogue), false);
+        syncToolButton(widgets, stop, true, "Stop  /  Esc", true, false);
+    }
+
+    void DialoguePreview::build(UiCompositionContext& context)
+    {
+        ui::UiWidgetContext widgets(context);
+        context.ui.setLayout(context.surface, context.root, ui::fillLayout());
+        UiModalDesc modal;
+        modal.owner           = context.root;
+        modal.dismissOnCancel = false;
+        context.ui.pushModal(context.surface, modal);
+        stop.build(
+            widgets,
+            context.root,
+            toolButton(&font, "Stop  /  Esc", toolui::rect(.012f, .02f, .115f, .045f), ToolTheme::buttonTextScale));
+        next.build(widgets,
+                   context.root,
+                   toolButton(&font, "Continue", toolui::rect(.134f, .02f, .11f, .045f), ToolTheme::buttonTextScale));
+    }
+
+    void DialoguePreview::onEvent(UiCompositionContext& context, UiEvent& event)
+    {
+        if (event.phase != UiEventPhase::Target)
+            return;
+        if (event.type == UiEventType::NavigationCancel)
+        {
+            closing = true;
+            event.consume();
+            return;
+        }
+        ui::UiWidgetContext widgets(context);
+        stop.onEvent(widgets, event);
+        next.onEvent(widgets, event);
+        closing |= stop.consumePressed();
+        advance |= next.consumePressed();
+    }
+
+    bool DialoguePreview::tick(UiSystem& ui, DialogueDraft& draft, float dt)
+    {
+        if (closing || !dialogue.isActive())
+            return false;
+        // Remember the destination before entry. Immediate ends clear the runtime cursor during entry.
+        const int  selected = view.consumeChoice(ui);
+        const bool ready    = playback.acceptsInput(dialogue);
+        if (ready && selected >= 0)
+        {
+            const auto& choices = dialogue.getVisibleChoices();
+            const auto  index   = static_cast<std::size_t>(selected);
+            if (index < choices.size())
             {
-                handoff     = spec->label;
-                returnGraph = spec->returnGraphId;
+                if (!choices[index].targetNode.empty())
+                    draft.selection = choices[index].targetNode;
+                dialogue.selectChoice(index);
             }
-        };
-        return result;
-    }
-
-    void DialoguePreview::restart(const dialogue::DialogueGraph& graph, const std::string& start)
-    {
-        validateDialogueOperations(catalog, graph, setup);
-        auto                      isolated = std::make_unique<ECSWorld>();
-        dialogue::DialogueRuntime fresh;
-        if (config.prepare)
-            config.prepare(*isolated, fresh);
-        for (const auto& [id, node] : graph.nodes)
-            for (const auto& choice : node.choices)
-                for (const auto& condition : choice.conditions)
-                    if (!fresh.conditions().hasCondition(condition.id))
-                        throw std::runtime_error(id + " / No preview condition for " + condition.id);
-
-        runtime = std::move(fresh);
-        world   = std::move(isolated);
-        setupCatalog.actions.clear();
-        for (const auto& spec : catalog.actions)
-            if (runtime.actions().hasAction(spec.id) && spec.returnGraphId.empty())
-                setupCatalog.actions.push_back(spec);
-        auto ctx = context();
-        for (const auto& action : setup)
-            runtime.actions().execute(action, ctx);
-
-        visited.clear();
-        route.clear();
-        actions.clear();
-        handoff.clear();
-        returnGraph.clear();
-        current        = start;
-        auto copy      = graph;
-        copy.startNode = start;
-        runtime.start(std::move(copy), ctx);
-        showStep(graph);
-    }
-
-    void DialoguePreview::advance(const dialogue::DialogueGraph& graph, std::size_t choice)
-    {
-        actions.clear();
-        if (!handoff.empty())
-        {
-            handoff.clear();
-            returnGraph.clear();
-            current = graph.startNode;
-            runtime.start(graph, context());
         }
-        else
+        else if (playback.autoAdvance(dialogue) || (ready && advance && dialogue.getVisibleChoices().empty()))
         {
-            const auto& node    = graph.nodes.at(current);
-            const auto& visible = runtime.getVisibleChoices();
-            const auto  output  = visible.empty() ? node.choices.size() : visible.at(choice).sourceIndex;
-            route.emplace(current, output);
-            const auto& next = visible.empty() ? node.nextNode : node.choices[output].targetNode;
-            // Immediate ends clear the runtime cursor during entry.
-            if (!next.empty())
-                current = next;
-            if (visible.empty())
-                runtime.advance(context());
-            else
-                runtime.selectChoice(choice, context());
+            const auto& target = dialogue.getCurrentNode()->nextNode;
+            if (!target.empty())
+                draft.selection = target;
+            dialogue.advance();
         }
-        showStep(graph);
-    }
+        advance = false;
+        if (!dialogue.isActive())
+            return false;
 
-    void DialoguePreview::showStep(const dialogue::DialogueGraph& graph)
-    {
-        visited.insert(current);
-        story = config.describe ? config.describe(*world) : "";
-        options.clear();
-        if (!handoff.empty())
-        {
-            if (returnGraph == graph.id)
-                options.push_back("Return to " + graph.startNode);
-            return;
-        }
-        if (!runtime.isActive())
-            return;
-        for (const auto& choice : runtime.getVisibleChoices())
-            options.push_back(choice.text);
-        if (options.empty())
-            options.push_back(runtime.getCurrentNode()->nextNode.empty() ? "Finish" : "Continue");
+        playback.update(runtime, dialogue, draft.presentation, dt);
+        view.present(ui, playback.snapshot(runtime));
+        return true;
     }
 } // namespace gts::tools

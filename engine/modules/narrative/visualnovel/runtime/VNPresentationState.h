@@ -15,7 +15,9 @@ namespace gts::vn
 
     struct VNPresentationState
     {
-        bool                      active = false;
+        bool                      active  = false;
+        float                     fade    = 0;
+        bool                      ambient = false;
         VNBackground              background;
         float                     dimming = 0.0f;
         std::vector<VNSpriteView> sprites;

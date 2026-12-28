@@ -6,6 +6,7 @@
 
 #include "VNCommandRegistry.h"
 #include "VNStage.h"
+#include "VNPresentationState.h"
 #include "VNTypes.h"
 
 namespace gts::vn
@@ -57,6 +58,10 @@ namespace gts::vn
         void stopExternalDialogue();
 
         bool isExternalDialogueActive() const;
+
+        void updatePresentation(float dt);
+
+        VNPresentationState presentationState() const;
 
         void update(const EcsControllerContext& ctx, const VNRuntimeInput& input);
 

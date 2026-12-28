@@ -31,10 +31,9 @@ namespace gts::tools
         public:
         explicit Impl(ToolExecutionInputs inExecution)
             : execution(std::move(inExecution)),
-              shellSystem(execution.preview,
-                          DialogueEditorSession(std::move(execution.dialogueDirectory),
-                                                std::move(execution.dialogueCatalog),
-                                                execution.dialoguePreview))
+              shellSystem(
+                  execution.preview,
+                  DialogueEditorSession(std::move(execution.dialogueDirectory), std::move(execution.dialogueCatalog)))
         {
         }
 

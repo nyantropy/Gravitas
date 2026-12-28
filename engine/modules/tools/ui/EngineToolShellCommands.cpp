@@ -13,7 +13,6 @@
 #include <vector>
 #include "AssetBrowserSession.h"
 #include "DebugDrawSettingsComponent.h"
-#include "DialoguePreviewConfig.h"
 #include "ECSControllerSystem.h"
 #include "ECSWorld.h"
 #include "EditorPreviewRenderData.h"
@@ -79,15 +78,6 @@ namespace gts::tools
             case ToolCommandType::Playtest:
                 if (activeWorkspace == ToolWorkspace::World)
                     startPlaytest = true;
-                else if (activeWorkspace == ToolWorkspace::Dialogue)
-                {
-                    const auto* draft = dialogueSession.current();
-                    if (!draft || dialogueSession.selected != command.value)
-                        break;
-                    dialogueSession.error = "This scene does not support dialogue playtests.";
-                    ctx.world.publish(DialoguePlaytestRequested{draft->document.graph, dialogueSession.error});
-                    startPlaytest = dialogueSession.error.empty();
-                }
                 break;
 
             case ToolCommandType::CreateGroup:

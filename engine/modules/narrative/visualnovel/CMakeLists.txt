@@ -13,6 +13,7 @@ if(GTS_ENABLE_RENDERING)
         ui/internal/VNFrontend.cpp
         ui/internal/VNDialogueUi.cpp
         ui/VNPresentationProfile.cpp
+        ui/VNDialogueView.cpp
         components/InteractionFrontendSessionComponent.cpp
         components/VNExternalPresentationComponent.cpp
     )
@@ -23,7 +24,11 @@ if(GTS_ENABLE_RENDERING)
     )
     target_link_libraries(gravitas_vn_frontend PUBLIC gravitas_vn_runtime gravitas_rendering)
 
-    add_library(gravitas_visualnovel STATIC systems/VNSystem.cpp)
+    add_library(gravitas_visualnovel STATIC
+        systems/VNSystem.cpp
+        systems/DialoguePresentation.cpp
+        systems/DialoguePlayback.cpp
+    )
     target_compile_features(gravitas_visualnovel PUBLIC cxx_std_20)
     target_include_directories(gravitas_visualnovel
         PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/systems"

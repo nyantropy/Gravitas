@@ -46,50 +46,39 @@ namespace gts::tools
         return std::ranges::find(options, value) != options.end();
     }
 
-    namespace
+    void validateDialogueOperations(const DialogueToolCatalog& catalog, const dialogue::DialogueGraph& graph)
     {
-        template <class Item>
-        void validate(const std::string&                    id,
-                      const std::vector<Item>&              list,
-                      const std::vector<DialogueOperation>& operations,
-                      bool                                  allowHandoff)
-        {
-            for (const auto& item : list)
-            {
-                const auto* operation = findOperation(operations, item.id);
-                if (!operation)
-                    continue;
-                if (!operation->returnGraphId.empty())
-                {
-                    if (!allowHandoff)
-                        throw std::runtime_error(id + " / " + operation->label +
-                                                 " needs a terminal choice with one handoff.");
-                    allowHandoff = false;
-                }
-                for (const auto& argument : operation->arguments)
-                {
-                    const auto found = item.args.find(argument.key);
-                    if (found == item.args.end() ? !argument.optional : !validArgument(argument, found->second))
-                        throw std::runtime_error(id + " / " + operation->label + " / " + argument.label +
-                                                 " is missing or invalid.");
-                }
-            }
-        }
-    } // namespace
-
-    void validateDialogueOperations(const DialogueToolCatalog&                   catalog,
-                                    const dialogue::DialogueGraph&               graph,
-                                    const std::vector<dialogue::DialogueAction>& setup)
-    {
-        validate("Initial values", setup, catalog.actions, false);
         for (const auto& [id, node] : graph.nodes)
         {
-            validate(id, node.onEnterActions, catalog.actions, false);
-            validate(id, node.onExitActions, catalog.actions, false);
+            const auto validate = [&](const auto& list, const auto& operations, bool allowHandoff)
+            {
+                for (const auto& item : list)
+                {
+                    const auto* operation = findOperation(operations, item.id);
+                    if (!operation)
+                        continue;
+                    if (!operation->returnGraphId.empty())
+                    {
+                        if (!allowHandoff)
+                            throw std::runtime_error(id + " / " + operation->label +
+                                                     " needs a terminal choice with one handoff.");
+                        allowHandoff = false;
+                    }
+                    for (const auto& argument : operation->arguments)
+                    {
+                        const auto found = item.args.find(argument.key);
+                        if (found == item.args.end() ? !argument.optional : !validArgument(argument, found->second))
+                            throw std::runtime_error(id + " / " + operation->label + " / " + argument.label +
+                                                     " is missing or invalid.");
+                    }
+                }
+            };
+            validate(node.onEnterActions, catalog.actions, false);
+            validate(node.onExitActions, catalog.actions, false);
             for (const auto& choice : node.choices)
             {
-                validate(id, choice.conditions, catalog.conditions, false);
-                validate(id, choice.actions, catalog.actions, choice.targetNode.empty());
+                validate(choice.conditions, catalog.conditions, false);
+                validate(choice.actions, catalog.actions, choice.targetNode.empty());
             }
         }
     }

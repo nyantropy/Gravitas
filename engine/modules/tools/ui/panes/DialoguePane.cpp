@@ -2,9 +2,7 @@
 
 #include <algorithm>
 #include <array>
-#include <exception>
 #include <filesystem>
-#include <utility>
 #include <vector>
 
 #include "ToolStringUtils.h"
@@ -20,8 +18,7 @@ namespace gts::tools
                         .visibleInParticles = false,
                         .visibleInAssets    = false,
                         .visibleInDialogue  = true}),
-          editor(session), inspector(session.catalog), preview(session.catalog, session.dialoguePreview),
-          playback(preview), canvas(session, preview)
+          editor(session), inspector(session.catalog), canvas(session)
     {
     }
 
@@ -57,10 +54,6 @@ namespace gts::tools
         reload.build(context, content(), button("Reload", fill, ToolTheme::buttonTextScale));
         save.build(context, content(), button("Save", fill, ToolTheme::buttonTextScale));
         inspect.build(context, content(), button("Edit", fill, ToolTheme::buttonTextScale));
-        previewButton.build(context, content(), button("Preview", fill, ToolTheme::buttonTextScale));
-        restart.build(context, content(), button("Restart", fill, ToolTheme::buttonTextScale));
-        playtest.build(context, content(), button("Play in game", fill, ToolTheme::buttonTextScale));
-        playback.build(context, content(), font);
         inspector.build(context, content(), font);
         canvas.build(context, content(), font);
         message.build(context,
@@ -77,7 +70,6 @@ namespace gts::tools
         if (!visible)
         {
             canvas.cancel();
-            confirmPlaytest = false;
             return;
         }
         const auto& metrics = context.document.surfaceMetrics();
@@ -87,17 +79,10 @@ namespace gts::tools
         auto*       draft   = editor.current();
         if (draft && !context.ui.hasTextInputFocus())
             draft->finishTyping();
-        if (preview.active() && (!draft || editor.selected != displayedFile))
-        {
-            stopPreview();
-            canvas.cancel();
-        }
-        const bool       playing = preview.active();
-        const float      right   = (playing || inspecting) && draft ? std::clamp(width * .24f, 284.f, 386.f) : 0;
-        const float      tools   = std::min(playing ? 480.f : 818.f, width - left);
-        const std::array controls{&previewButton, &start, &fit, &arrange, &add, &undo, &redo, &reload, &save, &inspect};
-        const std::array previewControls{&fit, &restart, &playtest, &previewButton};
-        const float      slot  = tools / (playing ? previewControls.size() : controls.size());
+        const float      right = inspecting && draft ? std::clamp(width * .24f, 284.f, 386.f) : 0;
+        const float      tools = std::min(736.f, width - left);
+        const std::array controls{&start, &fit, &arrange, &add, &undo, &redo, &reload, &save, &inspect};
+        const float      slot  = tools / controls.size();
         const auto       place = [&](UiHandle handle, float x, float y, float w, float h)
         {
             context.ui.setLayout(context.surface, handle, toolui::rect(x / width, y / height, w / width, h / height));
@@ -110,59 +95,17 @@ namespace gts::tools
               compact ? width - left - 20 : width - left - tools - 24,
               compact ? 36 : 50);
         place(hint.root(), left + 12, height - 36, width - left - 20, 36);
-        float      x       = width - tools;
-        const auto toolbar = [&](const auto& buttons)
+        float x = width - tools;
+        for (auto* control : controls)
         {
-            for (auto* control : buttons)
-            {
-                place(control->root(), x, 8, slot - 5, 34);
-                x += slot;
-            }
-        };
-        if (playing)
-            toolbar(previewControls);
-        else
-            toolbar(controls);
+            place(control->root(), x, 8, slot - 5, 34);
+            x += slot;
+        }
         const auto extent = glm::max(glm::vec2(1), glm::vec2(width - left - right, height - 86));
         canvas.sync(context, toolui::rect(left / width, 50 / height, extent.x / width, extent.y / height), extent);
-        const auto panel = toolui::rect(1 - right / width, 50 / height, right / width, extent.y / height);
-        inspector.sync(context, panel, !playing && inspecting ? draft : nullptr);
-        playback.sync(context, toolui::rect(0, 0, left / width, 1), panel, draft);
-        ui::setWidgetState(context, rail, !playing, !playing, !playing);
-        syncToolButton(context,
-                       previewButton,
-                       true,
-                       playing ? "Stop preview" : "Preview",
-                       draft && !draft->selection.empty(),
-                       playing);
-        syncToolButton(context, restart, playing, "Restart", true, false);
-        syncToolButton(context,
-                       playtest,
-                       playing,
-                       confirmPlaytest ? "Run live" : "Play in game",
-                       true,
-                       false,
-                       ToolButtonStyle::Action,
-                       confirmPlaytest);
-        place(message.root(), left + 10, height - 36, width - left - 20, 36);
-        message.setVisible(context, !editor.error.empty() || confirmPlaytest);
-        message.setText(
-            context,
-            confirmPlaytest
-                ? "Run from the graph start with real game state? Actions can change progress, trade or start combat."
-                : editor.error);
-        if (playing)
-        {
-            for (auto* control : {&start, &arrange, &add, &undo, &redo, &reload, &save, &inspect})
-                control->setVisible(context, false);
-            syncToolButton(context, fit, true, "Fit", true, false);
-            title.setVisible(context, !compact);
-            title.setText(context, "Preview   /   " + draft->document.graph.id);
-            hint.setVisible(context, editor.error.empty() && !confirmPlaytest);
-            hint.setText(context,
-                         "Isolated preview   /   Green shows the route taken   /   Restart from " + draft->selection);
-            return;
-        }
+        inspector.sync(context,
+                       toolui::rect(1 - right / width, 50 / height, right / width, extent.y / height),
+                       inspecting ? draft : nullptr);
 
         search.sync(context, query);
         styleToolField(context, search);
@@ -208,6 +151,9 @@ namespace gts::tools
             outline.sync(context, rows);
         }
         const bool alert = !editor.error.empty() || confirmReload;
+        place(message.root(), left + 10, height - 36, width - left - 20, 36);
+        message.setVisible(context, !editor.error.empty());
+        message.setText(context, editor.error);
         syncToolButton(context, start, true, "Start", draft, false);
         syncToolButton(context, fit, true, "Fit", draft, false);
         syncToolButton(context, arrange, true, "Arrange", draft, false);
@@ -242,10 +188,7 @@ namespace gts::tools
                 "Drag to pan   /   Wheel to zoom   /   Drag a right port to link   /   Save writes to the source file");
     }
 
-    void DialoguePane::onEvent(ui::UiWidgetContext& context,
-                               UiEvent&             event,
-                               ToolCommandQueue&    commands,
-                               const ToolShellView&)
+    void DialoguePane::onEvent(ui::UiWidgetContext& context, UiEvent& event, ToolCommandQueue&, const ToolShellView&)
     {
         if (event.phase != UiEventPhase::Target)
             return;
@@ -256,67 +199,12 @@ namespace gts::tools
             event.target != reload.root())
         {
             confirmReload = false;
-            if (event.target != playtest.root())
-                confirmPlaytest = false;
             if (draft)
                 editor.error.clear();
         }
         if (event.target == canvas.root())
         {
             canvas.onEvent(context, event);
-            return;
-        }
-        const auto      bounds  = context.document.findNode(canvas.root())->computedLayout.bounds;
-        const auto&     metrics = context.document.surfaceMetrics();
-        const glm::vec2 size{bounds.width * metrics.pixelWidth(), bounds.height * metrics.pixelHeight()};
-        previewButton.onEvent(context, event);
-        try
-        {
-            if (previewButton.consumePressed() && draft && !draft->selection.empty())
-            {
-                confirmPlaytest = false;
-                canvas.cancel();
-                if (preview.active())
-                    stopPreview();
-                else
-                {
-                    editPan  = draft->pan;
-                    editZoom = draft->zoom;
-                    draft->finishTyping();
-                    playback.restart(context, *draft);
-                    draft->zoom = 1;
-                }
-                return;
-            }
-            if (preview.active() && draft)
-            {
-                fit.onEvent(context, event);
-                playtest.onEvent(context, event);
-                restart.onEvent(context, event);
-                if (playtest.consumePressed())
-                {
-                    if (confirmPlaytest)
-                    {
-                        ToolCommand request(ToolCommandType::Playtest);
-                        request.value = editor.selected;
-                        commands.push(std::move(request));
-                    }
-                    confirmPlaytest = !confirmPlaytest;
-                    return;
-                }
-                if (fit.consumePressed())
-                    draft->fit(size);
-                else if (restart.consumePressed())
-                    playback.restart(context, *draft);
-                else if (!playback.edit(context, event, *draft))
-                    return;
-                canvas.cancel();
-                return;
-            }
-        }
-        catch (const std::exception& failure)
-        {
-            editor.error = failure.what();
             return;
         }
         search.onEvent(context, event);
@@ -354,6 +242,9 @@ namespace gts::tools
         }
         if (!draft)
             return;
+        const auto      bounds  = context.document.findNode(canvas.root())->computedLayout.bounds;
+        const auto&     metrics = context.document.surfaceMetrics();
+        const glm::vec2 size{bounds.width * metrics.pixelWidth(), bounds.height * metrics.pixelHeight()};
         outline.onEvent(context, event);
         for (auto* control : {&start, &fit, &arrange, &add, &undo, &redo, &save, &inspect})
             control->onEvent(context, event);
@@ -392,19 +283,6 @@ namespace gts::tools
         canvas.cancel();
     }
 
-    void DialoguePane::stopPreview()
-    {
-        if (!preview.active())
-            return;
-        if (auto* draft = editor.current(); draft && editor.selected == displayedFile)
-        {
-            draft->pan  = editPan;
-            draft->zoom = editZoom;
-        }
-        preview.stop();
-        confirmPlaytest = false;
-    }
-
     void DialoguePane::destroy(ui::UiWidgetContext& context)
     {
         files.destroy(context);
@@ -414,11 +292,6 @@ namespace gts::tools
         message.destroy(context);
         search.destroy(context);
         inspector.destroy(context);
-        playback.destroy(context);
-        stopPreview();
-        previewButton.destroy(context);
-        playtest.destroy(context);
-        restart.destroy(context);
         for (auto* control : {&start, &fit, &arrange, &add, &undo, &redo, &reload, &save, &inspect})
             control->destroy(context);
         canvas.destroy(context);

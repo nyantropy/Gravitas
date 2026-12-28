@@ -1,41 +1,35 @@
 #pragma once
 
-#include <cstddef>
-#include <memory>
-#include <set>
-#include <string>
-#include <utility>
-#include <vector>
-
-#include "DialoguePreviewConfig.h"
-#include "DialogueRuntime.h"
-#include "DialogueToolCatalog.h"
+#include "DialoguePlayback.h"
+#include "UiComposition.h"
+#include "UiWidget.h"
+#include "VNDialogueView.h"
 
 namespace gts::tools
 {
-    class DialoguePreview
+    struct DialogueDraft;
+
+    class DialoguePreview final : public UiComposition
     {
         public:
-        DialoguePreview(const DialogueToolCatalog& catalog, DialoguePreviewConfig config);
-        ~DialoguePreview();
-        void restart(const dialogue::DialogueGraph& graph, const std::string& start);
-        void advance(const dialogue::DialogueGraph& graph, std::size_t choice);
-        void stop();
-        bool active() const;
-
-        DialogueToolCatalog                           setupCatalog;
-        std::vector<dialogue::DialogueAction>         setup;
-        std::set<std::string>                         visited;
-        std::set<std::pair<std::string, std::size_t>> route;
-        std::string                                   current, story, actions, handoff, returnGraph;
-        std::vector<std::string>                      options;
+        DialoguePreview(UiSystem&              ui,
+                        UiSurfaceId            surface,
+                        const DialogueDraft&   draft,
+                        BitmapFont&            font,
+                        vn::VNDialogueUiConfig config);
+        void build(UiCompositionContext& context) override;
+        void update(UiCompositionContext& context) override;
+        void onEvent(UiCompositionContext& context, UiEvent& event) override;
+        bool tick(UiSystem& ui, DialogueDraft& draft, float dt);
 
         private:
-        const DialogueToolCatalog& catalog;
-        DialoguePreviewConfig      config;
-        std::unique_ptr<ECSWorld>  world;
-        dialogue::DialogueRuntime  runtime;
-        dialogue::DialogueContext  context();
-        void                       showStep(const dialogue::DialogueGraph& graph);
+        BitmapFont&               font;
+        dialogue::DialogueRuntime dialogue;
+        vn::DialoguePlayback      playback;
+        vn::VNRuntime             runtime;
+        vn::VNDialogueView        view;
+        ui::UiButtonWidget        stop, next;
+        bool                      closing = false;
+        bool                      advance = false;
     };
 } // namespace gts::tools
