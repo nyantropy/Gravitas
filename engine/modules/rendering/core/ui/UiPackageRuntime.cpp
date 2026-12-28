@@ -322,11 +322,11 @@ UiPackageLoadResult UiPackageRuntime::registerPackage(UiSystem& ui, const UiPack
         }
     }
 
-    const std::unordered_map<std::string, EffectiveAsset> nextEffective = buildEffectiveAssetMap(result.events);
-    applyEffectiveAssetChanges(ui, nextEffective, package.manifest.id, result);
-    result.events.push_back(makePackageEvent(
-        existed ? UiPackageEventKind::PackageReloaded : UiPackageEventKind::PackageLoaded, package.manifest.id));
+    applyEffectiveAssetChanges(ui, package.manifest.id, result);
     result.success = result.success && result.validation.valid() && result.assetReload.success;
+    if (result.success)
+        result.events.push_back(makePackageEvent(
+            existed ? UiPackageEventKind::PackageReloaded : UiPackageEventKind::PackageLoaded, package.manifest.id));
     lastEvents     = result.events;
     return result;
 }
@@ -351,10 +351,9 @@ UiPackageLoadResult UiPackageRuntime::unregisterPackage(UiSystem& ui, const std:
 
     packages.erase(it);
     loadOrder.erase(std::remove(loadOrder.begin(), loadOrder.end(), packageId), loadOrder.end());
-    const std::unordered_map<std::string, EffectiveAsset> nextEffective = buildEffectiveAssetMap(result.events);
-    applyEffectiveAssetChanges(ui, nextEffective, packageId, result);
+    applyEffectiveAssetChanges(ui, packageId, result);
     result.events.push_back(makePackageEvent(UiPackageEventKind::PackageUnloaded, packageId));
-    result.success = result.assetReload.success;
+    result.success = result.success && result.assetReload.success;
     lastEvents     = result.events;
     return result;
 }
@@ -552,10 +551,20 @@ UiSerializedValidationResult UiPackageRuntime::validatePackageAssets(const UiPac
             validation.error(path, "asset '" + key + "' already exists and no override policy was provided");
         }
 
-        if (asset.reference.type == UiAssetType::SerializedUi && !asset.serializedAsset)
-            validation.error(path, "serialized UI package asset is missing serialized data");
-        if (asset.reference.type == UiAssetType::WidgetAsset && !asset.widgetAsset)
-            validation.error(path, "widget package asset is missing widget asset data");
+        if (asset.reference.type == UiAssetType::SerializedUi)
+        {
+            if (!asset.serializedAsset)
+                validation.error(path, "serialized UI package asset is missing serialized data");
+            else if (asset.serializedAsset->id != asset.reference.id)
+                validation.error(path, "serialized UI id must match " + asset.reference.id);
+        }
+        if (asset.reference.type == UiAssetType::WidgetAsset)
+        {
+            if (!asset.widgetAsset)
+                validation.error(path, "widget package asset is missing widget asset data");
+            else if (asset.widgetAsset->id != asset.reference.id)
+                validation.error(path, "widget asset id must match " + asset.reference.id);
+        }
         if (asset.reference.type == UiAssetType::Theme && !asset.theme)
             validation.error(path, "theme package asset is missing theme data");
         if (asset.reference.type == UiAssetType::Localization)
@@ -621,11 +630,11 @@ UiPackageRuntime::buildEffectiveAssetMap(std::vector<UiPackageEvent>& events) co
     return result;
 }
 
-void UiPackageRuntime::applyEffectiveAssetChanges(UiSystem&                                              ui,
-                                                  const std::unordered_map<std::string, EffectiveAsset>& nextEffective,
-                                                  const std::string&   changedPackageId,
+void UiPackageRuntime::applyEffectiveAssetChanges(UiSystem& ui, const std::string& changedPackageId,
                                                   UiPackageLoadResult& result)
 {
+    auto nextEffective = buildEffectiveAssetMap(result.events);
+    std::unordered_set<std::string> rejected;
     for (const auto& [key, current] : effectiveAssets)
     {
         if (nextEffective.find(key) == nextEffective.end())
@@ -643,33 +652,61 @@ void UiPackageRuntime::applyEffectiveAssetChanges(UiSystem&                     
         const bool changedProvider = currentIt == effectiveAssets.end() ||
                                      currentIt->second.origin.packageId != next.origin.packageId ||
                                      next.origin.packageId == changedPackageId;
-        if (changedProvider)
+        if (!changedProvider)
+            continue;
+
+        const auto& asset = next.asset;
+        UiSerializedValidationResult validation;
+        bool accepted = false;
+        switch (asset.reference.type)
         {
-            if (next.asset.reference.type == UiAssetType::Localization && next.asset.localizationAsset)
-            {
-                UiSerializedValidationResult validation;
-                const bool registered = ui.localization().registerCatalog(*next.asset.localizationAsset, &validation);
-                if (!registered || !validation.valid())
-                {
-                    result.success = false;
-                    result.validation.issues.insert(
-                        result.validation.issues.end(), validation.issues.begin(), validation.issues.end());
-                    result.events.push_back(makePackageEvent(UiPackageEventKind::PackageValidationFailed,
-                                                             next.origin.packageId,
-                                                             {},
-                                                             next.asset.reference,
-                                                             "localization catalog failed validation",
-                                                             validation));
-                }
-            }
-            else
-            {
-                queuePackageAssetReload(ui, next.asset);
-            }
+        case UiAssetType::SerializedUi:
+            accepted = ui.uiAssets().queueSerializedAssetReload(*asset.serializedAsset, asset.sourcePath);
+            break;
+        case UiAssetType::WidgetAsset:
+            accepted = ui.uiAssets().queueWidgetAssetReload(*asset.widgetAsset, asset.sourcePath);
+            break;
+        case UiAssetType::Theme:
+            accepted = ui.uiAssets().queueThemeReload(asset.reference.id, *asset.theme, asset.dependencies, asset.sourcePath);
+            break;
+        case UiAssetType::Localization:
+            accepted = ui.localization().registerCatalog(*asset.localizationAsset, &validation);
+            break;
+        case UiAssetType::Unknown:
+            break;
+        }
+        if (!accepted || !validation.valid())
+        {
+            rejected.insert(key);
+            result.success = false;
+            if (validation.valid())
+                validation.error(key, "package asset reload rejected");
+            result.validation.issues.insert(
+                result.validation.issues.end(), validation.issues.begin(), validation.issues.end());
+            result.events.push_back(makePackageEvent(UiPackageEventKind::PackageValidationFailed,
+                                                     next.origin.packageId, {}, asset.reference,
+                                                     "package asset rejected", validation));
         }
     }
 
     UiAssetReloadResult reload = ui.processUiAssetReloads();
+    // A failed replacement leaves the previous definition in the asset registry.
+    for (const auto& event : reload.events)
+    {
+        if (event.kind == UiAssetReloadEventKind::AssetFailedValidation)
+            rejected.insert(uiAssetKey(event.asset));
+        else if (event.kind == UiAssetReloadEventKind::AssetLoaded || event.kind == UiAssetReloadEventKind::AssetReloaded)
+            rejected.erase(uiAssetKey(event.asset));
+    }
+    for (const auto& key : rejected)
+    {
+        if (!nextEffective.contains(key))
+            continue;
+        if (const auto previous = effectiveAssets.find(key); previous != effectiveAssets.end())
+            nextEffective[key] = std::move(previous->second);
+        else
+            nextEffective.erase(key);
+    }
     result.assetReload.success = result.assetReload.success && reload.success;
     result.assetReload.events.insert(result.assetReload.events.end(), reload.events.begin(), reload.events.end());
     result.assetReload.invalidatedAssets.insert(
@@ -677,23 +714,7 @@ void UiPackageRuntime::applyEffectiveAssetChanges(UiSystem&                     
     result.assetReload.rebuiltConsumers += reload.rebuiltConsumers;
     result.assetReload.failedConsumers += reload.failedConsumers;
     result.success  = result.success && reload.success;
-    effectiveAssets = nextEffective;
-}
-
-bool UiPackageRuntime::queuePackageAssetReload(UiSystem& ui, const UiPackageAssetDesc& asset)
-{
-    if (asset.reference.type == UiAssetType::SerializedUi && asset.serializedAsset)
-        return ui.uiAssets().queueSerializedAssetReload(*asset.serializedAsset, asset.sourcePath);
-    if (asset.reference.type == UiAssetType::WidgetAsset && asset.widgetAsset)
-        return ui.uiAssets().queueWidgetAssetReload(*asset.widgetAsset, asset.sourcePath);
-    if (asset.reference.type == UiAssetType::Theme && asset.theme)
-        return ui.uiAssets().queueThemeReload(asset.reference.id, *asset.theme, asset.dependencies, asset.sourcePath);
-    if (asset.reference.type == UiAssetType::Localization && asset.localizationAsset)
-    {
-        UiSerializedValidationResult validation;
-        return ui.localization().registerCatalog(*asset.localizationAsset, &validation);
-    }
-    return false;
+    effectiveAssets = std::move(nextEffective);
 }
 
 const std::vector<UiPackageEvent>& UiPackageRuntime::events() const

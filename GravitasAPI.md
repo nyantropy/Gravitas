@@ -2143,6 +2143,9 @@ surfaces and consumers while retaining registered widget assets, packages and
 localization catalogs. Reloads preserve existing validation, dependency and
 consumer-rebuild order; localization preserves namespace and locale fallback
 precedence. Serialized UI and widget-asset saves also report close failures.
+Package references for serialized trees, widgets and localization must match
+their payload IDs. Registration rejects mismatches before changing providers.
+Failed asset reloads retain the previous effective provider when available.
 
 `gravitas_ui` owns the compiled CPU document, surface and interaction services.
 Ordinary value operations, context access and default input installation are also

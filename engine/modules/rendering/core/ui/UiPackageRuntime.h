@@ -166,11 +166,7 @@ class UiPackageRuntime
                                                                      std::vector<std::string>& stack) const;
     UiSerializedValidationResult                    validatePackageAssets(const UiPackageDesc& package) const;
     std::unordered_map<std::string, EffectiveAsset> buildEffectiveAssetMap(std::vector<UiPackageEvent>& events) const;
-    void applyEffectiveAssetChanges(UiSystem&                                              ui,
-                                    const std::unordered_map<std::string, EffectiveAsset>& nextEffective,
-                                    const std::string&                                     changedPackageId,
-                                    UiPackageLoadResult&                                   result);
-    bool queuePackageAssetReload(UiSystem& ui, const UiPackageAssetDesc& asset);
+    void applyEffectiveAssetChanges(UiSystem& ui, const std::string& changedPackageId, UiPackageLoadResult& result);
 
     std::unordered_map<std::string, UiPackageRecord> packages;
     std::vector<std::string>                         loadOrder;
