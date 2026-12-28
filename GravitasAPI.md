@@ -511,8 +511,10 @@ buttons only.
 ## Transforms, camera and rendering descriptors
 
 Author [TransformComponent](engine/modules/transform/components/TransformComponent.h)
-local position/rotation/scale. After changing an existing live transform, call
-`gts::transform::markDirty(world, entity)` from `TransformDirtyHelpers.h`.
+local position/rotation/scale. Use `gts::transform::setLocalPosition(world, entity, position)`
+from `TransformDirtyHelpers.h` to write an existing transform and invalidate
+it once, even for the same position. After direct or batched edits call
+`gts::transform::markDirty(world, entity)` once.
 `WorldTransformComponent` is resolved/published state for readers. Hierarchy
 attachment/detachment uses `TransformHierarchyHelpers.h`, including explicit
 preserve-local/preserve-world behavior; do not maintain a second hierarchy resolver.

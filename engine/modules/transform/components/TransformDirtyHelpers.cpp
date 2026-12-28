@@ -13,14 +13,27 @@ namespace gts::transform
         return version == std::numeric_limits<uint32_t>::max() ? 1 : version + 1;
     }
 
+    namespace
+    {
+        void invalidate(ECSWorld& world, Entity entity, TransformComponent& transform)
+        {
+            transform.version = nextTransformVersion(transform.version);
+            queueTransformDirty(world, entity);
+        }
+    } // namespace
+
+    void setLocalPosition(ECSWorld& world, Entity entity, const glm::vec3& position)
+    {
+        auto& transform    = world.getComponent<TransformComponent>(entity);
+        transform.position = position;
+        invalidate(world, entity, transform);
+    }
+
     void markDirty(ECSWorld& world, Entity entity)
     {
         if (world.hasComponent<TransformComponent>(entity))
-        {
-            TransformComponent& transform = world.getComponent<TransformComponent>(entity);
-            transform.version             = nextTransformVersion(transform.version);
-        }
-
-        queueTransformDirty(world, entity);
+            invalidate(world, entity, world.getComponent<TransformComponent>(entity));
+        else
+            queueTransformDirty(world, entity);
     }
 } // namespace gts::transform

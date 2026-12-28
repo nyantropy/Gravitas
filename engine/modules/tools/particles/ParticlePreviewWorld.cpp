@@ -160,9 +160,7 @@ namespace gts::tools
         if (inputCapture != nullptr)
             applyOrbitCameraInput(cameraState, *inputCapture, true);
 
-        TransformComponent& transform = world.getComponent<TransformComponent>(cameraEntity);
-        transform.position            = orbitCameraPosition(cameraState);
-        gts::transform::markDirty(world, cameraEntity);
+        gts::transform::setLocalPosition(world, cameraEntity, orbitCameraPosition(cameraState));
 
         CameraDescriptionComponent& camera = world.getComponent<CameraDescriptionComponent>(cameraEntity);
         camera.target                      = cameraState.target;
