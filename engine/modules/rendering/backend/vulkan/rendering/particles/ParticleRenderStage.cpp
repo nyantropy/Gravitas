@@ -36,9 +36,9 @@ ParticleRenderStage::ParticleRenderStage(RenderResourceManager&          resourc
                                          GtsResourceHandle               depthHandle,
                                          VkImageLayout                   colorInitialLayout,
                                          VkImageLayout                   colorFinalLayout,
-                                         DataSource                      dataSource)
-    : GtsRenderStage(dataSource == DataSource::EditorPreview ? "EditorPreviewParticleRenderStage"
-                                                             : "ParticleRenderStage"),
+                                         SceneSource                     dataSource)
+    : GtsRenderStage(dataSource == SceneSource::EditorPreview ? "EditorPreviewParticleRenderStage"
+                                                              : "ParticleRenderStage"),
       resources(resources), backendContext(backendContext), descriptorSetManager(descriptorSetManager),
       renderExtent(renderExtent), outputHandle(outputHandle), depthHandle(depthHandle),
       colorFinalLayout(colorFinalLayout), dataSource(dataSource),

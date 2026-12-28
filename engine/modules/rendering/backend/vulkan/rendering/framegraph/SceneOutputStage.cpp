@@ -1,3 +1,4 @@
+#include "SceneRenderInputs.h"
 #include "SceneOutputStage.h"
 #include "Attachment.h"
 #include "RenderCommand.h"
@@ -189,7 +190,7 @@ void SceneOutputStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint32_
 
     if (bloomPrefilter || bloomHandle != GTS_INVALID_RESOURCE)
     {
-        const auto& views = graph.getData<std::vector<CameraUploadCommand>>();
+        const auto& views = graph.getData<SceneRenderInputs>().cameraUploads;
         if (!views.empty())
         {
             const auto& lighting        = views.front().lighting;

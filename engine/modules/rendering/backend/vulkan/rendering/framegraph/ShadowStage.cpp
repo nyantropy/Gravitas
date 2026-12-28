@@ -1,3 +1,4 @@
+#include "SceneRenderInputs.h"
 #include "ShadowStage.h"
 #include "../skinning/VulkanSkinnedSceneRenderer.h"
 
@@ -58,7 +59,7 @@ void ShadowStage::declareResources(GtsFrameGraph& graph)
 
 void ShadowStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint32_t, const uint32_t currentFrame)
 {
-    const auto&  views   = graph.getData<std::vector<CameraUploadCommand>>();
+    const auto&  views   = graph.getData<SceneRenderInputs>().cameraUploads;
     const auto&  models  = graph.getData<VulkanModelFrame>();
     const auto&  maps    = resources.getShadowMaps();
     const auto   layout  = pipeline->getPipelineLayout();

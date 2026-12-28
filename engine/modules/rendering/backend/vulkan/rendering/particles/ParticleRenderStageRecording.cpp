@@ -4,7 +4,7 @@
 #include "FramebufferManager.h"
 #include "CameraBufferResource.h"
 #include "ParticleFrameData.h"
-#include "EditorPreviewRenderData.h"
+#include "ScenePassInputs.h"
 #include "RenderResourceManager.h"
 #include "RenderViewport.h"
 #include "MeshResource.h"
@@ -13,13 +13,8 @@
 
 void ParticleRenderStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint32_t imageIndex, uint32_t currentFrame)
 {
-    const ParticleFrameData& frameData = dataSource == DataSource::EditorPreview
-                                             ? graph.getData<EditorPreviewRenderData>().particleData
-                                             : graph.getData<ParticleFrameData>();
-    const RenderViewportRect viewportRect =
-        (dataSource == DataSource::EditorPreview ? graph.getData<EditorPreviewRenderData>().viewport
-                                                 : graph.getData<RenderViewportFrame>().sceneRenderViewport)
-            .clampedTo(static_cast<int>(renderExtent.width), static_cast<int>(renderExtent.height));
+    const auto [scene, viewportRect] = scenePassInputs(graph, dataSource, renderExtent);
+    const auto& frameData            = scene.particles;
     lastParticleCount = static_cast<uint32_t>(frameData.instances.size() + frameData.meshInstances.size());
     lastDrawCalls     = 0;
 

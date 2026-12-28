@@ -43,17 +43,12 @@ class VulkanGraphics : public IGtsGraphicsModule
 
     // whenever the graphics module renders a frame, we poll the window events, and direct
     // the draw call to the renderer
-    void renderFrame(float                                   dt,
-                     const std::vector<RenderCommand>&       renderList,
-                     const MaterialFrameData&                materialFrameData,
-                     const std::vector<ObjectUploadCommand>& objectUploads,
-                     const std::vector<CameraUploadCommand>& cameraUploads,
-                     const ParticleFrameData&                particleData,
-                     RenderViewportFrame                     viewports,
-                     const UiCommandBuffer&                  uiBuffer,
-                     const EditorPreviewRenderData&          editorPreview,
-                     const GtsFrameStats&                    stats,
-                     const GtsModelFrameData&                modelData = {}) override;
+    void renderFrame(float                          dt,
+                     const SceneRenderInputs&       inputs,
+                     RenderViewportFrame            viewports,
+                     const UiCommandBuffer&         uiBuffer,
+                     const EditorPreviewRenderData& editorPreview,
+                     const GtsFrameStats&           stats) override;
 
     GtsFrameStats getLastFrameStats() const override;
 

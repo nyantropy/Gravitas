@@ -1,4 +1,5 @@
 #pragma once
+#include "ScenePassInputs.h"
 #include "GlmConfig.h"
 #include "GtsFrameGraph.h"
 #include "GtsRenderStage.h"
@@ -31,11 +32,6 @@ class ParticleRenderStage : public GtsRenderStage
     };
 
     public:
-    enum class DataSource
-    {
-        RuntimeWorld,
-        EditorPreview
-    };
     ParticleRenderStage(RenderResourceManager&          resources,
                         VulkanBackendContext&           backendContext,
                         DescriptorSetManager&           descriptorSetManager,
@@ -49,7 +45,7 @@ class ParticleRenderStage : public GtsRenderStage
                         GtsResourceHandle               depthHandle,
                         VkImageLayout                   colorInitialLayout,
                         VkImageLayout                   colorFinalLayout,
-                        DataSource                      dataSource = DataSource::RuntimeWorld);
+                        SceneSource                     dataSource = SceneSource::RuntimeWorld);
     ~ParticleRenderStage() override;
     void     declareResources(GtsFrameGraph& graph) override;
     void     record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint32_t imageIndex, uint32_t currentFrame) override;
@@ -72,7 +68,7 @@ class ParticleRenderStage : public GtsRenderStage
     GtsResourceHandle                   outputHandle;
     GtsResourceHandle                   depthHandle;
     VkImageLayout                       colorFinalLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
-    DataSource                          dataSource       = DataSource::RuntimeWorld;
+    SceneSource                         dataSource       = SceneSource::RuntimeWorld;
     VkSampler                           depthSampler     = VK_NULL_HANDLE;
 
     VulkanDynamicBuffer                  instanceBuffer;

@@ -97,17 +97,12 @@ void ForwardRenderer::logHeadlessFrameDiagnostics(const std::vector<RenderComman
               << outputExtent.height << " triangles=" << frameStats.triangleCount << std::endl;
 }
 
-void ForwardRenderer::renderFrame(float                                   dt,
-                                  const std::vector<RenderCommand>&       renderList,
-                                  const MaterialFrameData&                materialFrameData,
-                                  const std::vector<ObjectUploadCommand>& objectUploads,
-                                  const std::vector<CameraUploadCommand>& cameraUploads,
-                                  const ParticleFrameData&                particleData,
-                                  const RenderViewportFrame&              viewports,
-                                  const UiCommandBuffer&                  uiBuffer,
-                                  const EditorPreviewRenderData&          editorPreview,
-                                  const GtsFrameStats&                    stats,
-                                  const GtsModelFrameData&                modelData)
+void ForwardRenderer::renderFrame(float                          dt,
+                                  const SceneRenderInputs&       inputs,
+                                  RenderViewportFrame            viewports,
+                                  const UiCommandBuffer&         uiBuffer,
+                                  const EditorPreviewRenderData& editorPreview,
+                                  const GtsFrameStats&           stats)
 {
     const auto frameStart = std::chrono::steady_clock::now();
     renderedFrameCount += 1;
@@ -170,7 +165,8 @@ void ForwardRenderer::renderFrame(float                                   dt,
             std::chrono::duration<float, std::milli>(imageWaitEnd - imageWaitStart).count();
     }
 
-    resourceSystem->beginFrame(currentFrame, modelData, editorPreview.enabled ? &editorPreview.modelFrame : nullptr);
+    resourceSystem->beginFrame(
+        currentFrame, inputs.models, editorPreview.enabled ? &editorPreview.modelFrame : nullptr);
 
     // Object data is buffered per frame. Upload commands write the
     // active frame immediately and mark other frame slots stale; stale
@@ -181,7 +177,7 @@ void ForwardRenderer::renderFrame(float                                   dt,
     frameStats.backendObjectWriteContiguousRuns = 0;
     frameStats.backendObjectWrites              = 0;
     frameStats.backendObjectWritesSkipped       = 0;
-    uploadObjectData(objectUploads);
+    uploadObjectData(inputs.objectUploads);
     if (editorPreview.enabled)
         uploadObjectData(editorPreview.objectUploads);
     frameStats.backendObjectWrites += resourceSystem->writePendingObjectDataForFrame(currentFrame);
@@ -227,12 +223,9 @@ void ForwardRenderer::renderFrame(float                                   dt,
 
         const SceneAnimationTime animation{static_cast<float>(sceneSeconds)};
         frameGraph.provideData(animation);
-        frameGraph.provideData(cameraUploads);
-        frameGraph.provideData(renderList);
-        frameGraph.provideData(materialFrameData);
-        const auto models = sceneStage->prepareModels(modelData, renderList, materialFrameData, currentFrame);
+        frameGraph.provideData(inputs);
+        const auto models = sceneStage->prepareModels(inputs.models, inputs.commands, inputs.materials, currentFrame);
         frameGraph.provideData(models);
-        frameGraph.provideData(particleData);
         frameGraph.provideData(viewports);
         frameGraph.provideData(uiBuffer);
         frameGraph.provideData(editorPreview);
@@ -306,7 +299,7 @@ void ForwardRenderer::renderFrame(float                                   dt,
     {
         const bool scheduled = frameStats.screenshotScheduledCount > screenshotsScheduledBefore;
         if (scheduled && config.headless)
-            logHeadlessFrameDiagnostics(renderList);
+            logHeadlessFrameDiagnostics(inputs.commands);
         screenshotRequested = false;
         screenshotOutputDirectory.clear();
         if (scheduled)
@@ -318,7 +311,7 @@ void ForwardRenderer::renderFrame(float                                   dt,
 
     if (config.headless && diagnosticFramesLogged < 5)
     {
-        logHeadlessFrameDiagnostics(renderList);
+        logHeadlessFrameDiagnostics(inputs.commands);
         diagnosticFramesLogged += 1;
     }
 

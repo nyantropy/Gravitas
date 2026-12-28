@@ -33,29 +33,29 @@
 #include "GraphicsConstants.h"
 #include "BufferUtil.h"
 #include "DescriptorSetManager.h"
-#include "EditorPreviewRenderData.h"
+#include "ScenePassInputs.h"
 #include "VulkanBackendContext.h"
 #include "VulkanSceneMaterialPushConstants.h"
 #include "../skinning/VulkanSkinnedSceneRenderer.h"
 #include "VulkanModelStaticDraws.h"
 #include "VulkanModelFrame.h"
 
-SceneRenderStage::SceneRenderStage(RenderResourceManager&          resources,
-                                   ThreadPool&                     threadPool,
-                                   VulkanBackendContext&           backendContext,
-                                   DescriptorSetManager&           descriptorSetManager,
-                                   const std::vector<VkImageView>& colorImageViews,
-                                   uint32_t                        framebufferCount,
-                                   VkFormat                        colorFormat,
-                                   VkExtent2D                      renderExtent,
-                                   VkImageView                     depthImageView,
-                                   VkFormat                        depthFormat,
-                                   GtsResourceHandle               outputHandle,
-                                   GtsResourceHandle               depthHandle,
+SceneRenderStage::SceneRenderStage(RenderResourceManager&                                        resources,
+                                   ThreadPool&                                                   threadPool,
+                                   VulkanBackendContext&                                         backendContext,
+                                   DescriptorSetManager&                                         descriptorSetManager,
+                                   const std::vector<VkImageView>&                               colorImageViews,
+                                   uint32_t                                                      framebufferCount,
+                                   VkFormat                                                      colorFormat,
+                                   VkExtent2D                                                    renderExtent,
+                                   VkImageView                                                   depthImageView,
+                                   VkFormat                                                      depthFormat,
+                                   GtsResourceHandle                                             outputHandle,
+                                   GtsResourceHandle                                             depthHandle,
                                    std::array<GtsResourceHandle, gts::rendering::ShadowMapCount> shadowHandles,
-                                   VkImageLayout                   colorFinalLayout,
-                                   DataSource                      dataSource)
-    : GtsRenderStage(dataSource == DataSource::EditorPreview ? "EditorPreviewSceneRenderStage" : "SceneRenderStage"),
+                                   VkImageLayout                                                 colorFinalLayout,
+                                   SceneSource                                                   dataSource)
+    : GtsRenderStage(dataSource == SceneSource::EditorPreview ? "EditorPreviewSceneRenderStage" : "SceneRenderStage"),
       sceneFormat(colorFormat), sceneDepthFormat(depthFormat), resources(resources), threadPool(threadPool),
       backendContext(backendContext), descriptorSetManager(descriptorSetManager), renderExtent(renderExtent),
       outputHandle(outputHandle), depthHandle(depthHandle), shadowHandles(shadowHandles),
@@ -273,23 +273,13 @@ VulkanModelFrame SceneRenderStage::prepareModels(const GtsModelFrameData&       
 
 void SceneRenderStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint32_t imageIndex, uint32_t currentFrame)
 {
-    const auto&      originalCommands  = dataSource == DataSource::EditorPreview
-                                             ? graph.getData<EditorPreviewRenderData>().renderList
-                                             : graph.getData<std::vector<RenderCommand>>();
-    const auto&      originalMaterials = dataSource == DataSource::EditorPreview
-                                             ? graph.getData<EditorPreviewRenderData>().materialFrameData
-                                             : graph.getData<MaterialFrameData>();
+    const auto [scene, viewport] = scenePassInputs(graph, dataSource, renderExtent);
     VulkanModelFrame preview;
-    if (dataSource == DataSource::EditorPreview)
-        preview = prepareModels(
-            graph.getData<EditorPreviewRenderData>().modelFrame, originalCommands, originalMaterials, currentFrame);
-    const auto& models     = dataSource == DataSource::EditorPreview ? preview : graph.getData<VulkanModelFrame>();
-    const auto& renderList = models.commands.empty() ? originalCommands : models.commands;
-    const auto& materialFrameData = models.commands.empty() ? originalMaterials : models.materials;
-    const RenderViewportRect viewport =
-        (dataSource == DataSource::EditorPreview ? graph.getData<EditorPreviewRenderData>().viewport
-                                                 : graph.getData<RenderViewportFrame>().sceneRenderViewport)
-            .clampedTo(static_cast<int>(renderExtent.width), static_cast<int>(renderExtent.height));
+    if (dataSource == SceneSource::EditorPreview)
+        preview = prepareModels(scene.models, scene.commands, scene.materials, currentFrame);
+    const auto& models     = dataSource == SceneSource::EditorPreview ? preview : graph.getData<VulkanModelFrame>();
+    const auto& renderList = models.commands.empty() ? scene.commands : models.commands;
+    const auto& materialFrameData = models.commands.empty() ? scene.materials : models.materials;
 
     lastTriangleCount      = 0;
     lastDrawCalls          = 0;
@@ -304,8 +294,7 @@ void SceneRenderStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint32_
 
     prepareBatches(renderList, materialFrameData, currentFrame);
 
-    const auto& views = dataSource == DataSource::EditorPreview ? graph.getData<EditorPreviewRenderData>().cameraUploads
-                                                                : graph.getData<std::vector<CameraUploadCommand>>();
+    const auto& views = scene.cameraUploads;
     for (const auto& view : views)
     {
         if (view.lighting.pointCount <= CameraUBO::PointCapacity)

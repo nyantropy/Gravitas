@@ -144,17 +144,12 @@ VulkanGraphics::VulkanGraphics(const GraphicsConfig& inConfig) : config(inConfig
 
 // whenever the graphics module renders a frame, we poll the window events, and direct
 // the draw call to the renderer
-void VulkanGraphics::renderFrame(float                                   dt,
-                                 const std::vector<RenderCommand>&       renderList,
-                                 const MaterialFrameData&                materialFrameData,
-                                 const std::vector<ObjectUploadCommand>& objectUploads,
-                                 const std::vector<CameraUploadCommand>& cameraUploads,
-                                 const ParticleFrameData&                particleData,
-                                 RenderViewportFrame                     viewports,
-                                 const UiCommandBuffer&                  uiBuffer,
-                                 const EditorPreviewRenderData&          editorPreview,
-                                 const GtsFrameStats&                    stats,
-                                 const GtsModelFrameData&                modelData)
+void VulkanGraphics::renderFrame(float                          dt,
+                                 const SceneRenderInputs&       inputs,
+                                 RenderViewportFrame            viewports,
+                                 const UiCommandBuffer&         uiBuffer,
+                                 const EditorPreviewRenderData& editorPreview,
+                                 const GtsFrameStats&           stats)
 {
     if (swapchainRecreatePending && !recreateSwapchainResourcesIfPossible())
         return;
@@ -177,17 +172,7 @@ void VulkanGraphics::renderFrame(float                                   dt,
         viewports.sceneRenderViewport = scaled.clampedTo(scene.width, scene.height);
     }
 
-    renderer->renderFrame(dt,
-                          renderList,
-                          materialFrameData,
-                          objectUploads,
-                          cameraUploads,
-                          particleData,
-                          viewports,
-                          uiBuffer,
-                          editorPreview,
-                          stats,
-                          modelData);
+    renderer->renderFrame(dt, inputs, viewports, uiBuffer, editorPreview, stats);
 
     if (renderer->consumeFrameOutputRecreateRequested())
     {

@@ -121,7 +121,7 @@ ForwardFrameGraphStageRefs ForwardFrameGraphBuilder::build(GtsFrameGraph&       
                                                                     editorPreviewDepthHandle,
                                                                     shadows,
                                                                     VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-                                                                    SceneRenderStage::DataSource::EditorPreview);
+                                                                    SceneSource::EditorPreview);
         graph.addStage(std::move(ownedPreviewScene));
 
         auto ownedPreviewParticles =
@@ -138,7 +138,7 @@ ForwardFrameGraphStageRefs ForwardFrameGraphBuilder::build(GtsFrameGraph&       
                                                   editorPreviewDepthHandle,
                                                   VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
                                                   VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-                                                  ParticleRenderStage::DataSource::EditorPreview);
+                                                  SceneSource::EditorPreview);
         graph.addStage(std::move(ownedPreviewParticles));
     }
 

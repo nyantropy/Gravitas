@@ -10,8 +10,7 @@
 #include <vulkan/vulkan.h>
 #include "RendererConfig.h"
 #include "RenderCommand.h"
-#include "GtsModelFrameData.h"
-#include "ParticleFrameData.h"
+#include "SceneRenderInputs.h"
 #include "EditorPreviewRenderData.h"
 #include "RenderViewport.h"
 #include "GtsFrameStats.h"
@@ -137,17 +136,12 @@ class ForwardRenderer
 
     bool consumeFrameOutputRecreateRequested();
 
-    void renderFrame(float                                   dt,
-                     const std::vector<RenderCommand>&       renderList,
-                     const MaterialFrameData&                materialFrameData,
-                     const std::vector<ObjectUploadCommand>& objectUploads,
-                     const std::vector<CameraUploadCommand>& cameraUploads,
-                     const ParticleFrameData&                particleData,
-                     const RenderViewportFrame&              viewports,
-                     const UiCommandBuffer&                  uiBuffer,
-                     const EditorPreviewRenderData&          editorPreview,
-                     const GtsFrameStats&                    stats,
-                     const GtsModelFrameData&                modelData = {});
+    void renderFrame(float                          dt,
+                     const SceneRenderInputs&       inputs,
+                     RenderViewportFrame            viewports,
+                     const UiCommandBuffer&         uiBuffer,
+                     const EditorPreviewRenderData& editorPreview,
+                     const GtsFrameStats&           stats);
 
     GtsFrameStats getLastFrameStats() const;
 

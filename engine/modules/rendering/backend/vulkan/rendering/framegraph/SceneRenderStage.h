@@ -1,4 +1,5 @@
 #pragma once
+#include "ScenePassInputs.h"
 
 #include <array>
 #include <cstdint>
@@ -39,27 +40,21 @@ class SceneRenderStage : public GtsRenderStage
     using ScenePushConstants = VulkanSceneMaterialPushConstants;
 
     public:
-    enum class DataSource
-    {
-        RuntimeWorld,
-        EditorPreview
-    };
-
-    SceneRenderStage(RenderResourceManager&          resources,
-                     ThreadPool&                     threadPool,
-                     VulkanBackendContext&           backendContext,
-                     DescriptorSetManager&           descriptorSetManager,
-                     const std::vector<VkImageView>& colorImageViews,
-                     uint32_t                        framebufferCount,
-                     VkFormat                        colorFormat,
-                     VkExtent2D                      renderExtent,
-                     VkImageView                     depthImageView,
-                     VkFormat                        depthFormat,
-                     GtsResourceHandle               outputHandle,
-                     GtsResourceHandle               depthHandle,
+    SceneRenderStage(RenderResourceManager&                                        resources,
+                     ThreadPool&                                                   threadPool,
+                     VulkanBackendContext&                                         backendContext,
+                     DescriptorSetManager&                                         descriptorSetManager,
+                     const std::vector<VkImageView>&                               colorImageViews,
+                     uint32_t                                                      framebufferCount,
+                     VkFormat                                                      colorFormat,
+                     VkExtent2D                                                    renderExtent,
+                     VkImageView                                                   depthImageView,
+                     VkFormat                                                      depthFormat,
+                     GtsResourceHandle                                             outputHandle,
+                     GtsResourceHandle                                             depthHandle,
                      std::array<GtsResourceHandle, gts::rendering::ShadowMapCount> shadowHandles,
-                     VkImageLayout                   colorFinalLayout,
-                     DataSource                      dataSource = DataSource::RuntimeWorld);
+                     VkImageLayout                                                 colorFinalLayout,
+                     SceneSource dataSource = SceneSource::RuntimeWorld);
 
     ~SceneRenderStage();
 
@@ -178,7 +173,7 @@ class SceneRenderStage : public GtsRenderStage
     GtsResourceHandle                           depthHandle;
     std::array<GtsResourceHandle, gts::rendering::ShadowMapCount> shadowHandles;
     VkImageLayout                               colorFinalLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
-    DataSource                                  dataSource       = DataSource::RuntimeWorld;
+    SceneSource                                                   dataSource       = SceneSource::RuntimeWorld;
 
     std::array<VkBuffer, GraphicsConstants::MAX_FRAMES_IN_FLIGHT>       instanceBuffers{};
     std::array<VkDeviceMemory, GraphicsConstants::MAX_FRAMES_IN_FLIGHT> instanceBufferMemory{};

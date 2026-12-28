@@ -1,3 +1,4 @@
+#include "SceneRenderInputs.h"
 #include "LightingPreparationStage.h"
 
 #include <vector>
@@ -20,7 +21,7 @@ void LightingPreparationStage::declareResources(GtsFrameGraph&)
 
 void LightingPreparationStage::record(VkCommandBuffer, GtsFrameGraph& graph, uint32_t, const uint32_t currentFrame)
 {
-    uploadLitViews(graph.getData<std::vector<CameraUploadCommand>>(), currentFrame, true);
+    uploadLitViews(graph.getData<SceneRenderInputs>().cameraUploads, currentFrame, true);
     const auto& preview = graph.getData<EditorPreviewRenderData>();
     if (preview.enabled)
         uploadLitViews(preview.cameraUploads, currentFrame, false);

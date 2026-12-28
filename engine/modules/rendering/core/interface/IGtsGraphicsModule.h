@@ -15,7 +15,7 @@
 #include "EditorPreviewRenderData.h"
 #include "ParticleFrameData.h"
 #include "RenderCommand.h"
-#include "GtsModelFrameData.h"
+#include "SceneRenderInputs.h"
 #include "RenderViewport.h"
 #include "UiCommand.h"
 
@@ -28,17 +28,12 @@ class IGtsGraphicsModule
     public:
     virtual ~IGtsGraphicsModule();
 
-    virtual void                             renderFrame(float                                   dt,
-                                                         const std::vector<RenderCommand>&       renderList,
-                                                         const MaterialFrameData&                materialFrameData,
-                                                         const std::vector<ObjectUploadCommand>& objectUploads,
-                                                         const std::vector<CameraUploadCommand>& cameraUploads,
-                                                         const ParticleFrameData&                particleData,
-                                                         RenderViewportFrame                     viewports,
-                                                         const UiCommandBuffer&                  uiBuffer,
-                                                         const EditorPreviewRenderData&          editorPreview,
-                                                         const GtsFrameStats&                    stats,
-                                                         const GtsModelFrameData&                modelData = {}) = 0;
+    virtual void                             renderFrame(float                          dt,
+                                                         const SceneRenderInputs&       inputs,
+                                                         RenderViewportFrame            viewports,
+                                                         const UiCommandBuffer&         uiBuffer,
+                                                         const EditorPreviewRenderData& editorPreview,
+                                                         const GtsFrameStats&           stats)                   = 0;
     virtual texture_id_type                  ensureEditorPreviewTarget(uint32_t width, uint32_t height)          = 0;
     virtual void                             releaseEditorPreviewTarget()                                        = 0;
     virtual void                             toggleDebugOverlay()                                                = 0;

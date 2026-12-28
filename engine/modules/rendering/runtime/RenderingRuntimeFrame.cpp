@@ -14,6 +14,7 @@
 #include "GtsScene.h"
 #include "ISceneFrameStats.h"
 #include "IGtsGraphicsModule.h"
+#include "SceneRenderInputs.h"
 #include "RenderControllerMetrics.h"
 #include "ParticleFrameData.h"
 #include "ProfileAccumulator.h"
@@ -307,17 +308,18 @@ namespace gts::rendering
         stats.materialFullScanCount             = materialMetrics.fullMaterialScans;
 
         const auto submitStart = std::chrono::steady_clock::now();
+        const SceneRenderInputs inputs{submittedRenderList,
+                                       submitScene ? snapshot.materialFrameData : emptySnapshot.materialFrameData,
+                                       snapshot.objectUploads,
+                                       snapshot.cameraUploads,
+                                       submittedParticleData,
+                                       submitScene ? modelFrame : emptyModelFrame};
         graphics.renderFrame(dt,
-                             submittedRenderList,
-                             submitScene ? snapshot.materialFrameData : emptySnapshot.materialFrameData,
-                             snapshot.objectUploads,
-                             snapshot.cameraUploads,
-                             submittedParticleData,
+                             inputs,
                              viewports,
                              *uiBuffer,
                              editorPreview != nullptr && editorPreview->enabled ? *editorPreview : emptyEditorPreview,
-                             stats,
-                             submitScene ? modelFrame : emptyModelFrame);
+                             stats);
         if (pendingGraphicsRequest)
         {
             const auto observed = graphics.getGraphicsRuntimeState();
