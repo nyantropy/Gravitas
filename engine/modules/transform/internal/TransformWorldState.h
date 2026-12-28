@@ -5,6 +5,7 @@
 
 #include "Entity.h"
 #include "TransformInvalidationLifecycle.h"
+#include "TransformWorldResolver.h"
 
 class ECSWorld;
 
@@ -12,6 +13,7 @@ namespace gts::transform
 {
     struct TransformWorldState
     {
+        TransformResolveMetrics                      controllerMetrics;
         std::vector<EntityId>                        transformDirtyEntities;
         std::vector<uint8_t>                         transformDirtyFlags;
         std::vector<WorldTransformPublishedCallback> publicationCallbacks;

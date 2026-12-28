@@ -1,13 +1,9 @@
 #include "DynamicMeshBindingSystem.h"
+#include "RenderControllerMetrics.h"
 
 void DynamicMeshBindingSystem::setDetailedMetricsEnabled(bool enabled)
 {
     detailedMetricsEnabled = enabled;
-}
-
-DynamicMeshBindingSystem::Metrics DynamicMeshBindingSystem::getLastMetrics()
-{
-    return lastMetricsStorage();
 }
 
 void DynamicMeshBindingSystem::update(const EcsControllerContext& ctx)
@@ -24,7 +20,7 @@ void DynamicMeshBindingSystem::update(const EcsControllerContext& ctx)
     {
         metrics.cpuTimeMs =
             std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - systemStart).count();
-        lastMetricsStorage() = metrics;
+        gts::rendering::renderControllerMetrics(ctx.world).dynamicMeshes = metrics;
         return;
     }
 
@@ -132,13 +128,7 @@ void DynamicMeshBindingSystem::update(const EcsControllerContext& ctx)
 
     metrics.cpuTimeMs =
         std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - systemStart).count();
-    lastMetricsStorage() = metrics;
-}
-
-DynamicMeshBindingSystem::Metrics& DynamicMeshBindingSystem::lastMetricsStorage()
-{
-    static Metrics metrics{};
-    return metrics;
+    gts::rendering::renderControllerMetrics(ctx.world).dynamicMeshes = metrics;
 }
 
 bool DynamicMeshBindingSystem::detailedMetricsEnabled = false;

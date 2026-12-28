@@ -55,12 +55,8 @@ class DynamicMeshBindingSystem : public ECSControllerSystem
 
     static void setDetailedMetricsEnabled(bool enabled);
 
-    static Metrics getLastMetrics();
-
     void update(const EcsControllerContext& ctx) override;
 
     private:
-    static Metrics& lastMetricsStorage();
-
     static bool detailedMetricsEnabled;
 };

@@ -3282,6 +3282,11 @@ and required texture/fallback synchronization succeed.
 reduced builds. `GtsFrameStats` remains a plain observation value. A scene can
 implement `ISceneFrameStats`: `populateFrameStats` runs before frame extraction,
 and `onFrameStats` receives final submission statistics before profile accumulation.
+Controller work counts for transforms, GPU synchronization, dynamic meshes and
+material binding belong to the submitting world. Skipped updates contribute zero.
+Standalone hosts can consume the latest transform controller result once with
+`gts::transform::TransformSystem::takeMetrics(world)`. In a composed frame the
+renderer consumes it for the scene statistics.
 The optional hooks have compiled no-op defaults. Borrowed statistics last only for
 the call; copy values needed later. Accumulation state and console printing remain
 engine-private behind `gravitas_profiling_access`. Console reporting retains its

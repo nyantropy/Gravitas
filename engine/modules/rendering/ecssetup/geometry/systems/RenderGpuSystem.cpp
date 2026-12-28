@@ -1,9 +1,5 @@
 #include "RenderGpuSystem.h"
-
-RenderGpuSystem::Metrics RenderGpuSystem::getLastMetrics()
-{
-    return lastMetricsStorage();
-}
+#include "RenderControllerMetrics.h"
 
 void RenderGpuSystem::setDetailedMetricsEnabled(bool enabled)
 {
@@ -216,13 +212,7 @@ void RenderGpuSystem::update(const EcsControllerContext& ctx)
     metrics.modelSyncCpuMs      = metrics.batchProcessingCpuMs + metrics.outputMergeCpuMs + metrics.matrixCopyCpuMs +
                                   metrics.objectUploadEnqueueCpuMs + metrics.snapshotInvalidationCpuMs;
     metrics.cpuTimeMs = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - startTime).count();
-    lastMetricsStorage() = metrics;
-}
-
-RenderGpuSystem::Metrics& RenderGpuSystem::lastMetricsStorage()
-{
-    static Metrics metrics{};
-    return metrics;
+    gts::rendering::renderControllerMetrics(ctx.world).gpu = metrics;
 }
 
 bool RenderGpuSystem::detailedMetricsEnabled = false;

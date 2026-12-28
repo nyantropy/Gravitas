@@ -17,9 +17,4 @@ class MaterialBindingSystem : public ECSControllerSystem
     using Metrics = gts::rendering::MaterialBindingMetrics;
 
     void update(const EcsControllerContext& ctx) override;
-
-    static Metrics getLastMetrics();
-
-    private:
-    static Metrics lastMetrics;
 };

@@ -1,4 +1,5 @@
 #include "RenderLifecycleState.h"
+#include "RenderControllerMetrics.h"
 
 #include "ECSWorld.h"
 
@@ -11,6 +12,7 @@ namespace gts::rendering
             CameraBindingLifecycleState   camera;
             GeometryBindingLifecycleState geometry;
             RenderInvalidationState       invalidation;
+            RenderControllerMetrics       metrics;
         };
 
         // Static worlds may outlive this storage during process shutdown.
@@ -40,6 +42,11 @@ namespace gts::rendering
             return it->second;
         }
     } // namespace
+
+    RenderControllerMetrics& renderControllerMetrics(ECSWorld& world)
+    {
+        return renderLifecycleState(world).metrics;
+    }
 
     CameraBindingLifecycleState& cameraBindingLifecycleState(ECSWorld& world)
     {

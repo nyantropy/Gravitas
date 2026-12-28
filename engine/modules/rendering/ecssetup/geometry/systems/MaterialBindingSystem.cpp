@@ -1,4 +1,7 @@
 #include "MaterialBindingSystem.h"
+#include "RenderControllerMetrics.h"
+
+#include <utility>
 
 void MaterialBindingSystem::update(const EcsControllerContext& ctx)
 {
@@ -92,13 +95,5 @@ void MaterialBindingSystem::update(const EcsControllerContext& ctx)
         }
     }
 
-    lastMetrics                    = metrics;
-    lifecycleState.materialMetrics = {};
+    gts::rendering::renderControllerMetrics(ctx.world).materials = std::exchange(metrics, {});
 }
-
-MaterialBindingSystem::Metrics MaterialBindingSystem::getLastMetrics()
-{
-    return lastMetrics;
-}
-
-MaterialBindingSystem::Metrics MaterialBindingSystem::lastMetrics{};

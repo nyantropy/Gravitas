@@ -1,12 +1,13 @@
 #include "TransformSystem.h"
+#include "TransformWorldState.h"
+
+#include <utility>
 
 namespace gts::transform
 {
-    TransformSystem::Metrics TransformSystem::lastMetrics{};
-
-    TransformSystem::Metrics TransformSystem::getLastMetrics()
+    TransformSystem::Metrics TransformSystem::takeMetrics(ECSWorld& world)
     {
-        return lastMetrics;
+        return std::exchange(transformWorldState(world).controllerMetrics, {});
     }
 
     void TransformSystem::setDetailedMetricsEnabled(bool enabled)
@@ -16,6 +17,6 @@ namespace gts::transform
 
     void TransformSystem::update(const EcsControllerContext& ctx)
     {
-        lastMetrics = resolver.resolve(ctx.world);
+        transformWorldState(ctx.world).controllerMetrics = resolver.resolve(ctx.world);
     }
 } // namespace gts::transform

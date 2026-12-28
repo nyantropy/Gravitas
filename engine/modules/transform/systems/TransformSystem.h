@@ -10,14 +10,13 @@ namespace gts::transform
         public:
         using Metrics = TransformResolveMetrics;
 
-        static Metrics getLastMetrics();
+        static Metrics takeMetrics(ECSWorld& world);
 
         static void setDetailedMetricsEnabled(bool enabled);
 
         void update(const EcsControllerContext& ctx) override;
 
         private:
-        static Metrics         lastMetrics;
         TransformWorldResolver resolver;
     };
 } // namespace gts::transform

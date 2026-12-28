@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <utility>
 #include <vector>
 
 #include "ECSWorld.h"
@@ -13,15 +14,13 @@
 #include "GtsScene.h"
 #include "ISceneFrameStats.h"
 #include "IGtsGraphicsModule.h"
-#include "MaterialBindingSystem.h"
+#include "RenderControllerMetrics.h"
 #include "ParticleFrameData.h"
 #include "ProfileAccumulator.h"
-#include "DynamicMeshBindingSystem.h"
 #include "GraphicsSettingsRequestCompletion.h"
 #include "RenderCommandExtractor.h"
 #include "RenderExtractionSnapshot.h"
 #include "RenderExtractionSnapshotBuilder.h"
-#include "RenderGpuSystem.h"
 #include "RenderPassVisibilityComponent.h"
 #include "RenderPipeline.h"
 #include "RenderViewportRequestComponent.h"
@@ -94,9 +93,10 @@ namespace gts::rendering
         stats.controllerSystemCount =
             static_cast<uint32_t>(world.getControllerSystemCount()) + extraControllerSystemCount;
         stats.simulationSystemCount                  = static_cast<uint32_t>(world.getSimulationSystemCount());
-        const auto renderMetrics                     = RenderGpuSystem::getLastMetrics();
-        const auto transformMetrics                  = gts::transform::TransformSystem::getLastMetrics();
-        const auto dynamicMeshMetrics                = DynamicMeshBindingSystem::getLastMetrics();
+        const auto controllerMetrics = std::exchange(renderControllerMetrics(world), {});
+        const auto& renderMetrics = controllerMetrics.gpu;
+        const auto& dynamicMeshMetrics = controllerMetrics.dynamicMeshes;
+        const auto transformMetrics = gts::transform::TransformSystem::takeMetrics(world);
         stats.renderGpuUpdatedCount                  = renderMetrics.updatedRenderables;
         stats.renderGpuTotalCount                    = renderMetrics.totalRenderables;
         stats.renderGpuVersionMatchCount             = renderMetrics.readyVersionMatches;
@@ -298,7 +298,7 @@ namespace gts::rendering
         stats.renderCommandTotalCount           = extractorMetrics.cachedCommands;
         stats.renderCommandUpdatedCount         = extractorMetrics.updatedCommands;
         stats.renderCommandSortedCount          = extractorMetrics.sortedThisFrame ? 1u : 0u;
-        const auto materialMetrics              = MaterialBindingSystem::getLastMetrics();
+        const auto& materialMetrics             = controllerMetrics.materials;
         stats.materialQueuedCount               = materialMetrics.queuedMaterials;
         stats.materialSynchronizedCount         = materialMetrics.synchronizedMaterials;
         stats.materialUserInvalidationCount     = materialMetrics.userInvalidations;

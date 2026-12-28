@@ -62,8 +62,6 @@ class RenderGpuSystem : public ECSControllerSystem
         float    queueCleanupCpuMs              = 0.0f;
     };
 
-    static Metrics getLastMetrics();
-
     static void setDetailedMetricsEnabled(bool enabled);
 
     void update(const EcsControllerContext& ctx) override;
@@ -102,8 +100,6 @@ class RenderGpuSystem : public ECSControllerSystem
     std::vector<RenderTransformSyncItem> syncItems;
     std::vector<BatchRange>              batchRanges;
     RenderSyncBatchOutput                batchOutput;
-
-    static Metrics& lastMetricsStorage();
 
     static bool detailedMetricsEnabled;
 };
