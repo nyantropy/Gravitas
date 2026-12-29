@@ -703,6 +703,8 @@ namespace gts::tools
                 {
                     if (command.value == "brush.tool")
                         brush.tool = static_cast<scene::TerrainTool>(command.uintValue);
+                    else if (command.value.starts_with("brush.color") && command.index < 3)
+                        brush.color[command.index] = command.floatValue;
                     else if (command.value == "brush.radius")
                         brush.radius = command.floatValue;
                     else if (command.value == "brush.strength")

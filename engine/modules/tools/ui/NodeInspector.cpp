@@ -11,14 +11,17 @@ namespace gts::tools
 {
     namespace
     {
-        void addColor(std::vector<ToolPropertySection>& sections, const glm::vec3& color)
+        void addColor(std::vector<ToolPropertySection>& sections,
+                      const glm::vec3&                  color,
+                      const std::string&                title = "Color",
+                      const std::string&                id    = "color")
         {
             auto& group       = sections.emplace_back();
-            group.title       = "Color";
-            group.collapseKey = "prefab.color";
+            group.title       = title;
+            group.collapseKey = "prefab." + id;
             for (int i = 0; i < 3; ++i)
             {
-                auto channel          = colorProperty("color" + std::to_string(i), i, color[i]);
+                auto channel          = colorProperty(id + std::to_string(i), i, color[i]);
                 channel.command.index = i;
                 group.properties.push_back(std::move(channel));
             }
@@ -106,7 +109,8 @@ namespace gts::tools
             tool.displayName = "Brush";
             tool.kind        = ToolPropertyKind::Enum;
             tool.uintValue   = static_cast<uint32_t>(brush.tool);
-            tool.enumValues  = {{0, "Off"}, {1, "Raise"}, {2, "Lower"}, {3, "Smooth"}, {4, "Flatten"}, {5, "Restore"}};
+            tool.enumValues  = {
+                {0, "Off"}, {1, "Raise"}, {2, "Lower"}, {3, "Smooth"}, {4, "Flatten"}, {5, "Restore"}, {6, "Paint"}};
             if (brush.tool != scene::TerrainTool::Off)
             {
                 fields.push_back(floatProperty("brush.radius", "Radius (m)", brush.radius, 0.05f, 32, 0.1f));
@@ -120,6 +124,9 @@ namespace gts::tools
             fields.push_back(floatProperty("depth", "Depth (m)", terrain->size.y, 0.5f, 256, 0.5f));
             fields.push_back(uintProperty("cellsX", "Cells X", terrain->cells.x, 1, 256, 1));
             fields.push_back(uintProperty("cellsZ", "Cells Z", terrain->cells.y, 1, 256, 1));
+            if (brush.tool == scene::TerrainTool::Paint)
+                addColor(sections, brush.color, "Paint", "brush.color");
+            addColor(sections, terrain->tint, "Tint");
         }
         else if (const auto* light = std::get_if<PointLightComponent>(&node.source))
         {
@@ -196,6 +203,8 @@ namespace gts::tools
                 terrain->size.x = command.floatValue;
             else if (command.value == "depth")
                 terrain->size.y = command.floatValue;
+            else if (command.value.starts_with("color") && command.index < 3)
+                terrain->tint[command.index] = command.floatValue;
             else if (command.value == "cellsX")
                 terrain->resample({command.uintValue, terrain->cells.y});
             else if (command.value == "cellsZ")

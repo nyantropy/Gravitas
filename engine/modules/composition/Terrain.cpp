@@ -11,6 +11,15 @@
 
 namespace gts::scene
 {
+    namespace
+    {
+        bool validColor(const glm::vec3& color)
+        {
+            return glm::all(glm::greaterThanEqual(color, glm::vec3(0))) &&
+                   glm::all(glm::lessThanEqual(color, glm::vec3(1)));
+        }
+    } // namespace
+
     void Terrain::validate() const
     {
         if (!(size.x >= 0.5f && size.x <= 256 && size.y >= 0.5f && size.y <= 256) || cells.x < 1 || cells.x > 256 ||
@@ -21,6 +30,9 @@ namespace gts::scene
                                      return std::isfinite(h);
                                  }))
             throw std::invalid_argument("Invalid terrain dimensions or height samples");
+        if (!validColor(tint) || (!colors.empty() && colors.size() != heights.size()) ||
+            !std::ranges::all_of(colors, validColor))
+            throw std::invalid_argument("Expected one RGB color in [0,1] per terrain sample");
     }
 
     float Terrain::heightAt(glm::vec2 local) const
@@ -43,7 +55,7 @@ namespace gts::scene
             return false;
         if (!(brush.radius > 0 && std::isfinite(brush.radius) && brush.strength > 0 && brush.strength <= 1 &&
               brush.falloff >= 0 && brush.falloff <= 1 && brush.border >= 0 && std::isfinite(brush.level) &&
-              std::isfinite(centre.x) && std::isfinite(centre.y)))
+              std::isfinite(centre.x) && std::isfinite(centre.y) && validColor(brush.color)))
             throw std::invalid_argument("Invalid terrain brush");
         const auto spacing  = size / glm::vec2(cells);
         const auto grid     = (centre + size * 0.5f) / spacing;
@@ -70,6 +82,15 @@ namespace gts::scene
                 const float before = h;
                 switch (brush.tool)
                 {
+                case TerrainTool::Paint:
+                {
+                    if (colors.empty())
+                        colors.resize(heights.size(), glm::vec3(1));
+                    const auto color = glm::mix(colors.at(i), brush.color, weight);
+                    changed |= color != colors[i];
+                    colors[i] = color;
+                    break;
+                }
                 case TerrainTool::Raise:
                     h += weight * 0.2f;
                     break;
@@ -103,22 +124,30 @@ namespace gts::scene
         validate();
         if (resolution.x < 1 || resolution.x > 256 || resolution.y < 1 || resolution.y > 256)
             throw std::invalid_argument("Terrain needs between 1 and 256 cells per axis");
-        std::vector<float> samples;
+        std::vector<float>     samples;
+        std::vector<glm::vec3> paint;
         samples.reserve((resolution.x + 1) * (resolution.y + 1));
         for (int z = 0; z <= resolution.y; ++z)
             for (int x = 0; x <= resolution.x; ++x)
             {
-                const auto p      = glm::vec2(x * cells.x, z * cells.y) / glm::vec2(resolution);
-                const auto base   = glm::min(glm::ivec2(p), cells - 1);
-                const auto w      = p - glm::vec2(base);
-                const int  stride = cells.x + 1;
-                const int  i      = base.y * stride + base.x;
-                samples.push_back(glm::mix(glm::mix(heights[i], heights[i + 1], w.x),
-                                           glm::mix(heights[i + stride], heights[i + stride + 1], w.x),
-                                           w.y));
+                const auto p           = glm::vec2(x * cells.x, z * cells.y) / glm::vec2(resolution);
+                const auto base        = glm::min(glm::ivec2(p), cells - 1);
+                const auto w           = p - glm::vec2(base);
+                const int  stride      = cells.x + 1;
+                const int  i           = base.y * stride + base.x;
+                const auto interpolate = [&](const auto& data)
+                {
+                    return glm::mix(glm::mix(data[i], data[i + 1], w.x),
+                                    glm::mix(data[i + stride], data[i + stride + 1], w.x),
+                                    w.y);
+                };
+                samples.push_back(interpolate(heights));
+                if (!colors.empty())
+                    paint.push_back(interpolate(colors));
             }
         cells   = resolution;
         heights = std::move(samples);
+        colors  = std::move(paint);
     }
 
     DynamicMeshComponent Terrain::geometry() const
@@ -134,6 +163,7 @@ namespace gts::scene
             {
                 const uint32_t i = z * stride + x;
                 auto&          v = mesh.vertices[i];
+                v.color          = glm::vec4(colors.empty() ? tint : tint * colors[i], 1);
                 v.texCoord       = glm::vec2(x, z) / glm::vec2(cells) * size;
                 const auto p     = v.texCoord - size * 0.5f;
                 v.pos            = {p.x, heights[i], p.y};
@@ -146,15 +176,22 @@ namespace gts::scene
 
     void Terrain::apply(ECSWorld& world, Entity entity, Entity parent) const
     {
-        auto                   mesh = geometry();
-        std::vector<glm::vec3> positions;
-        positions.reserve(mesh.vertices.size());
-        for (const auto& vertex : mesh.vertices)
-            positions.push_back(vertex.pos);
-        physics::setStaticColliders(
-            world, entity, parent, {{physics::TriangleMesh{std::move(positions), mesh.indices}}});
+        auto        mesh     = geometry();
+        const auto* previous = world.hasComponent<DynamicMeshComponent>(entity)
+                                   ? &world.getComponent<DynamicMeshComponent>(entity)
+                                   : nullptr;
+        if (!previous || previous->indices != mesh.indices ||
+            !std::ranges::equal(previous->vertices, mesh.vertices, {}, &GtsStaticVertex::pos, &GtsStaticVertex::pos))
+        {
+            std::vector<glm::vec3> positions;
+            positions.reserve(mesh.vertices.size());
+            for (const auto& vertex : mesh.vertices)
+                positions.push_back(vertex.pos);
+            physics::setStaticColliders(
+                world, entity, parent, {{physics::TriangleMesh{std::move(positions), mesh.indices}}});
+        }
 
-        if (world.hasComponent<DynamicMeshComponent>(entity))
+        if (previous)
         {
             auto& current        = world.getComponent<DynamicMeshComponent>(entity);
             mesh.geometryVersion = current.geometryVersion;

@@ -103,9 +103,9 @@ namespace gts::scene
                 }
                 else if (type == "terrain")
                 {
-                    auto& patch = node.source.emplace<Terrain>();
-                    patch.size = {entry.requireFloat("width"), entry.requireFloat("depth")};
-                    patch.cells = {entry.requireInt32("cellsX"), entry.requireInt32("cellsZ")};
+                    auto& patch         = node.source.emplace<Terrain>();
+                    patch.size          = {entry.requireFloat("width"), entry.requireFloat("depth")};
+                    patch.cells         = {entry.requireInt32("cellsX"), entry.requireInt32("cellsZ")};
                     const auto& samples = entry.requireArray("heights");
                     patch.heights.clear();
                     for (const auto& value : samples)
@@ -115,6 +115,16 @@ namespace gts::scene
                             throw std::invalid_argument("Invalid terrain height in " + node.name);
                         patch.heights.push_back(*height);
                     }
+                    if (entry.find("tint"))
+                        patch.tint = entry.requireVec3("tint");
+                    if (entry.find("colors"))
+                        for (const auto& sample : entry.requireArray("colors", 1))
+                        {
+                            const auto& rgb = sample.asArray();
+                            if (rgb.size() != 3)
+                                throw std::invalid_argument("Expected RGB samples in " + node.name);
+                            patch.colors.emplace_back(rgb[0].asNumber(),rgb[1].asNumber(),rgb[2].asNumber());
+                        }
                     patch.validate();
                 }
                 else if (type == "pointLight")
@@ -195,6 +205,10 @@ namespace gts::scene
                 {
                     patch->validate();
                     entry.emplace_back("type", "terrain");
+                    if (patch->tint!=glm::vec3(1))
+                        entry.emplace_back("tint",patch->tint);
+                    if (!patch->colors.empty())
+                        entry.emplace_back("colors",GtsJsonValue::Array(patch->colors.begin(),patch->colors.end()));
                     entry.emplace_back("width", patch->size.x);
                     entry.emplace_back("depth", patch->size.y);
                     entry.emplace_back("cellsX", patch->cells.x);

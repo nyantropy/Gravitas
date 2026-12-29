@@ -3196,6 +3196,12 @@ heights towards zero. Strength 1 raises or lowers by 0.2 m per stamp.
 `Terrain::stamp(centre, brush)` reports whether samples changed.
 `heightAt(localXZ)` follows the actual triangle diagonal and clamps at the edge.
 
+**Paint** blends linear RGB into each vertex. Choose the brush color
+in **Paint** and adjust **Tint** to multiply the entire patch. The optional
+`colors` field holds one RGB triple per height. Missing paint and `tint`
+default to white. UV0 repeats once per local metre along X and Z.
+Color edits leave the existing collision mesh intact.
+
 #### Scene composition
 
 Use [`gts::scene::Composition`](engine/modules/composition/SceneComposition.h)
