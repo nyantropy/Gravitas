@@ -2223,6 +2223,8 @@ and queues announcements in document order. Input dispatch and binding
 updates use this operation. Unchanged document and semantic inputs reuse
 the previous snapshot and report the current number of queued announcements.
 A standalone manager's `update(document)` always evaluates the supplied document.
+`UiSemanticDesc` and `UiSemanticRelationship` compare by value. Assigning
+an equal descriptor preserves the snapshot.
 
 Animation and binding runtime records are private; their former `find(id)` record
 accessors are removed. Retain the returned IDs for cancellation/unbinding and use

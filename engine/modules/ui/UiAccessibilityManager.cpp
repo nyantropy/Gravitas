@@ -24,8 +24,14 @@ bool UiAccessibilityManager::setSemantic(UiHandle handle, UiSemanticDesc desc)
     if (handle == UI_INVALID_HANDLE)
         return false;
 
+    const auto [it, inserted] = semantics.try_emplace(handle, std::move(desc));
+    if (!inserted)
+    {
+        if (it->second == desc)
+            return true;
+        it->second = std::move(desc);
+    }
     surfaceRevision.reset();
-    semantics[handle] = std::move(desc);
     return true;
 }
 

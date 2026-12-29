@@ -114,6 +114,8 @@ struct UiSemanticRelationship
     UiHandle              activeDescendant = UI_INVALID_HANDLE;
     UiHandle              popup            = UI_INVALID_HANDLE;
     UiHandle              tooltip          = UI_INVALID_HANDLE;
+
+    bool operator==(const UiSemanticRelationship&) const = default;
 };
 
 struct UiSemanticDesc
@@ -140,6 +142,8 @@ struct UiSemanticDesc
     int                       level      = 0;
     int                       index      = 0;
     int                       count      = 0;
+
+    bool operator==(const UiSemanticDesc&) const = default;
 };
 
 struct UiSemanticNode
