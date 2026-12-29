@@ -592,6 +592,8 @@ audio runtime, device or workers. Choose `Device` for live playback or
 `Audio({Output::Device})` and call `update()` once per frame. Check
 `outputStatus().error` on startup and during playback. A failed device
 does not silently switch to offline. The status includes the backend name.
+If a live device stops or its mix clock stalls for a full second between
+updates, active voices fail. Recreate the runtime to reopen the device.
 
 In scene load and controllers include
 [AudioControllerContext.h](engine/modules/audio/api/AudioControllerContext.h)
@@ -616,7 +618,7 @@ Omit the source for non-spatial playback.
 and priority zero. Set `loop` for repeated playback. Choose Effects, Voice,
 Ambience or Music under Master. `setGain(voice, gain, seconds)` and
 `setBusGain(bus, gain, seconds)` accept finite nonnegative linear gain.
-Durations default to zero. A positive duration ramps to the new level.
+Durations default to zero. Positive ramps take 1 to 4,294,967,295 mix frames.
 `stop(voice, seconds)` fades a playing voice before stopping. Pending and
 paused voices stop immediately. An explicit stop fade runs to completion
 on the mix clock. Edits return false for invalid values or unavailable
@@ -635,6 +637,37 @@ scene voices and clears the listener. `Lifetime::Engine` allows non-spatial
 playback to continue across scenes. Unsubmitted starts are discarded on
 reset. Keep handles in memory only. There is no service during scene unload.
 Shutdown stops outstanding voices and invalidates clip handles.
+
+### Streams and music transitions
+
+`openStream(path, error)` validates a nonempty local track with a known
+length and returns a clip handle. Keep the file available while playing.
+Each `play` opens an independent cursor on the audio
+resource worker. Loops up to one second long decode into memory to avoid
+refill gaps. Longer tracks use paged streaming. A request can still fail
+after validation. Observe the returned voice on the control thread.
+A pending voice can be stopped before it starts. Keep updating while
+streams prepare. Closing a stream can wait for an outstanding file read
+on the control thread.
+
+```cpp
+const auto track = audio.openStream(path, error);
+if (!track)
+    throw std::runtime_error(error);
+const auto music = audio.play(track, {.bus = gts::audio::Bus::Music,
+                                      .lifetime = gts::audio::Lifetime::Engine,
+                                      .loop = true}, error);
+if (!music)
+    throw std::runtime_error(error);
+```
+
+Once a non-spatial voice is playing, `audio.crossfade(music, next, 1.5f, error)`
+returns a new voice for the prepared clip or stream handle `next`. It inherits
+the previous play options, including the target gain. Reserve a spare voice
+and specify a positive duration. Preparation can take several frames.
+The old track begins fading out only once the incoming track starts.
+Stopping the pending replacement or a preparation failure leaves the old
+track playing. Keep both handles to observe their independent results.
 
 ## Transforms, camera and rendering descriptors
 

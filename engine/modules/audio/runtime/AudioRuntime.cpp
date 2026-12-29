@@ -32,6 +32,7 @@ namespace gts::audio
 
     void AudioRuntime::supply(GtsScene& scene, EcsControllerContext& ctx)
     {
+        audio.collectFinished();
         if (!scene.findSceneResource<ScenePlayback>())
             scene.createSceneResource<ScenePlayback>(audio);
         ctx.frameData.edit<AudioControllerContext>().audio = &audio;

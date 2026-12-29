@@ -101,6 +101,8 @@ namespace gts::audio
         Audio& operator=(const Audio&) = delete;
 
         ClipHandle          loadClip(const std::filesystem::path& path, std::string& error);
+        ClipHandle          openStream(const std::filesystem::path& path, std::string& error);
+        Voice               crossfade(const Voice& outgoing, const ClipHandle& next, float seconds, std::string& error);
         Voice               play(const ClipHandle& clip, const PlayOptions& options, std::string& error);
         bool                stop(const Voice& voice, float seconds = 0);
         bool                setGain(const Voice& voice, float gain, float seconds = 0);
@@ -114,6 +116,7 @@ namespace gts::audio
 
         private:
         friend class AudioRuntime;
+        void collectFinished();
         void closeScene();
         void suspendScene(bool suspended);
         struct Impl;
