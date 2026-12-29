@@ -325,7 +325,7 @@ namespace gts::tools
                 ctx.input->popContext(gts::input::defaults::tools::Context);
             }
             gts::debugdraw::ensureSettings(ctx.world).resetGuides();
-            worldEditor.finishStroke(ctx.world);
+            worldEditor.leaveWorld(ctx.world);
             inputCapture.clear(ctx.world);
             previewCoordinator.clear(ctx.world);
             previewCoordinator.destroy();

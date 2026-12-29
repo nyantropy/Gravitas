@@ -7,6 +7,9 @@
 #include "ActiveCameraViewStateComponent.h"
 #include "ColliderComponent.h"
 #include "DebugDrawPrimitives.h"
+#include "DebugDrawBatchPrimitives.h"
+#include "HiddenVisualComponent.h"
+#include "KinematicWalkerComponent.h"
 #include "ECSWorld.h"
 #include "EngineToolInputCaptureComponent.h"
 #include "EngineToolRaycast.h"
@@ -39,11 +42,35 @@ namespace gts::tools
         const auto entity  = state.selectedEntity;
         if (!capture.primaryDown || capture.primaryReleased || entity != strokeEntity)
             finishStroke(world);
-        if (!details || brush.tool == scene::TerrainTool::Off || !world.hasAny<ActiveCameraViewStateComponent>())
+        if (!details || (!showSlopes && brush.tool == scene::TerrainTool::Off) ||
+            !world.hasAny<ActiveCameraViewStateComponent>())
             return;
         auto* node  = findNode(world, entity);
         auto* patch = node ? std::get_if<scene::Terrain>(&node->source) : nullptr;
-        if (!patch)
+        if (!patch || world.hasComponent<rendering::HiddenVisualComponent>(entity))
+            return;
+        const auto matrix = transform::resolvedWorldMatrix(world, entity);
+        if (showSlopes)
+        {
+            auto&       queue = debugdraw::ensureQueue(world);
+            const auto& mesh  = world.getComponent<DynamicMeshComponent>(entity);
+            const float limit = std::cos(KinematicWalkerComponent{}.maxSlope);
+            const auto  point = [&](size_t i)
+            {
+                return glm::vec3(matrix * glm::vec4(mesh.vertices[mesh.indices[i]].pos, 1)) + glm::vec3(0, 0.008f, 0);
+            };
+            for (size_t i = 0; i < mesh.indices.size(); i += 3)
+            {
+                const auto a = point(i), b = point(i + 1), c = point(i + 2);
+                const auto normal = glm::normalize(glm::cross(b - a, c - a));
+                if (std::abs(normal.y) >= limit)
+                    continue;
+                debugdraw::line(queue, a, b, debugdraw::DebugDrawColor::Orange, 0.009f);
+                debugdraw::line(queue, b, c, debugdraw::DebugDrawColor::Orange, 0.009f);
+                debugdraw::line(queue, c, a, debugdraw::DebugDrawColor::Orange, 0.009f);
+            }
+        }
+        if (brush.tool == scene::TerrainTool::Off)
             return;
         capture.worldConsumed = true;
         const auto& camera    = world.getSingleton<ActiveCameraViewStateComponent>();
@@ -56,8 +83,7 @@ namespace gts::tools
         const auto ray = buildToolPickRay(camera, capture.viewportPointerX, capture.viewportPointerY);
         if (!ray)
             return;
-        const auto  matrix = transform::resolvedWorldMatrix(world, entity);
-        const auto& shape  = world.getComponent<ColliderComponent>(entity).shapes.front();
+        const auto& shape = world.getComponent<ColliderComponent>(entity).shapes.front();
         const auto  hit =
             physics::raycastTriangleMesh(shape, matrix, ray->origin, ray->direction, std::numeric_limits<float>::max());
         if (!hit)

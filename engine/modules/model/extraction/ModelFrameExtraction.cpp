@@ -7,6 +7,7 @@
 
 #include "ECSWorld.h"
 #include "ModelInstanceComponent.h"
+#include "HiddenVisualComponent.h"
 #include "WorldTransformComponent.h"
 #include "GtsModelRenderExtraction.h"
 #include "GtsRealizedGeometry.h"
@@ -39,6 +40,8 @@ extractModelFrame(ECSWorld& world, view_id_type camera, IResourceProvider* resou
     world.forEach<ModelInstanceComponent, WorldTransformComponent>(
         [&](Entity entity, const ModelInstanceComponent& model, const WorldTransformComponent& transform)
         {
+            if (world.hasComponent<gts::rendering::HiddenVisualComponent>(entity))
+                return;
             auto result = extractModelRenderState(
                 model.instance, transform.matrix, gts::rendering::materialRuntime(world), resources);
             if (!result.succeeded())

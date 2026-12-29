@@ -31,6 +31,7 @@ namespace gts::tools
         public:
         void updatePlacement(const EcsControllerContext& ctx, EngineToolStateComponent& state);
         void updateBrush(ECSWorld& world, EngineToolStateComponent& state);
+        void leaveWorld(ECSWorld& world);
         void finishStroke(ECSWorld& world);
         void syncScene(ECSWorld& world, EngineToolStateComponent& state);
         void execute(const EcsControllerContext& ctx, const ToolCommand& command, EngineToolStateComponent& state);
@@ -87,6 +88,8 @@ namespace gts::tools
         void         record(Edit edit);
         void apply(const EcsControllerContext& ctx, const Edit& edit, bool forward, EngineToolStateComponent& state);
 
+        bool                                   showSlopes = false;
+        std::vector<Entity>                    hidden;
         Entity                                 placing    = INVALID_ENTITY;
         bool                                   alignSlope = false;
         bool                                   drop       = false;

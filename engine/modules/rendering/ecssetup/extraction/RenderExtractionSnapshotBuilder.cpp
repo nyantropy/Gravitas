@@ -5,6 +5,7 @@
 #include "CameraGpuComponent.h"
 #include "LightingFrameData.h"
 #include "ShadowExtraction.h"
+#include "HiddenVisualComponent.h"
 
 RenderExtractionSnapshotBuilder::RenderExtractionSnapshotBuilder()
     : slotToIndex(GraphicsConstants::MAX_RENDERABLE_OBJECTS, InvalidIndex)
@@ -101,6 +102,12 @@ RenderExtractionSnapshot& RenderExtractionSnapshotBuilder::build(ECSWorld& world
 
         if (rc.objectSSBOSlot == RENDERABLE_SLOT_UNALLOCATED)
             continue;
+
+        if (world.hasComponent<gts::rendering::HiddenVisualComponent>(e))
+        {
+            removeRenderable(e, rc.objectSSBOSlot);
+            continue;
+        }
 
         if (!rc.readyToRender)
             continue;

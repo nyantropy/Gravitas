@@ -7,6 +7,7 @@
 #include "DebugDrawPrimitives.h"
 #include "DebugDrawSettingsComponent.h"
 #include "ECSWorld.h"
+#include "HiddenVisualComponent.h"
 #include "EcsControllerContext.h"
 #include "EngineToolSelectionHelpers.h"
 #include "EngineToolStateComponent.h"
@@ -23,7 +24,7 @@ namespace gts::tools
 
         const auto& state  = world.getSingleton<EngineToolStateComponent>();
         const auto  entity = state.selectedEntity;
-        if (!state.visible || !isValidToolEntity(entity) || isToolInternalEntity(world, entity) ||
+        if (!state.visible || world.hasComponent<rendering::HiddenVisualComponent>(entity) || !isValidToolEntity(entity) || isToolInternalEntity(world, entity) ||
             !world.hasComponent<WorldTransformComponent>(entity) || !world.hasComponent<BoundsComponent>(entity))
             return;
 

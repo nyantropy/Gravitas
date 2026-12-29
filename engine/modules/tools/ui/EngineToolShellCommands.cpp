@@ -303,6 +303,8 @@ namespace gts::tools
         if (activeWorkspace == previous)
             return false;
 
+        if (previous == ToolWorkspace::World)
+            worldEditor.leaveWorld(ctx.world);
         listingRefreshSeconds = 0.0f;
         publishWorkspace(ctx, true);
         return true;

@@ -3202,6 +3202,17 @@ in **Paint** and adjust **Tint** to multiply the entire patch. The optional
 default to white. UV0 repeats once per local metre along X and Z.
 Color edits leave the existing collision mesh intact.
 
+In World, **Details → Hide** temporarily removes the selected terrain
+or visual from drawing and picking. Reveal it from Hierarchy or leave World
+to restore hidden objects. This does not affect collision or saved files.
+**Slopes** marks terrain triangles steeper than the default kinematic
+walker's maximum incline in orange. It does not check overhead clearance.
+
+Call `gts::rendering::setVisualVisible(world, entity, visible)` from
+`VisualVisibility.h` to change a mesh or model's camera and shadow
+visibility. The renderer maintains `HiddenVisualComponent` and invalidates
+draw snapshots. Children retain their own visibility.
+
 #### Scene composition
 
 Use [`gts::scene::Composition`](engine/modules/composition/SceneComposition.h)

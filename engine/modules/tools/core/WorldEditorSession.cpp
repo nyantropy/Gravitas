@@ -32,6 +32,8 @@
 #include "TransformMatrixHelpers.h"
 #include "UiDropdownWidget.h"
 #include "VisualTint.h"
+#include "VisualVisibility.h"
+#include "HiddenVisualComponent.h"
 
 namespace gts::tools
 {
@@ -165,6 +167,16 @@ namespace gts::tools
         const bool changesDocument = edit.liveTarget == INVALID_ENTITY;
         history.record(std::move(edit), changesDocument);
         refreshSeconds = 0;
+    }
+
+    void WorldEditorSession::leaveWorld(ECSWorld& world)
+    {
+        finishStroke(world);
+        placing = INVALID_ENTITY;
+        for (const auto entity : hidden)
+            if (world.hasComponent<rendering::HiddenVisualComponent>(entity))
+                rendering::setVisualVisible(world, entity, true);
+        hidden.clear();
     }
 
     void WorldEditorSession::syncScene(ECSWorld& world, EngineToolStateComponent& state)
@@ -699,6 +711,24 @@ namespace gts::tools
                     }
                     edit.change = TransformEdit{node.local, local};
                 }
+                else if (command.value == "editor.hide")
+                {
+                    rendering::setVisualVisible(world, state.selectedEntity, !command.boolValue);
+                    if (command.boolValue)
+                        hidden.push_back(state.selectedEntity);
+                    else
+                        std::erase(hidden, state.selectedEntity);
+                    placing      = INVALID_ENTITY;
+                    state.status = command.boolValue ? "Hidden until leaving World" : "Visible";
+                    break;
+                }
+                else if (command.value == "editor.slopes")
+                {
+                    showSlopes = command.boolValue;
+                    state.status =
+                        showSlopes ? "Orange marks slopes above the default walker limit" : "Slope guide off";
+                    break;
+                }
                 else if (command.value == "surface.align")
                 {
                     alignSlope = command.boolValue;
@@ -1041,6 +1071,18 @@ namespace gts::tools
                 ground.textValue    = "Drop";
                 ground.command.type = ToolCommandType::EditSource;
             }
+            if (std::holds_alternative<scene::Visual>(selected->source) ||
+                std::holds_alternative<scene::Terrain>(selected->source))
+            {
+                auto& hide        = hierarchy.properties.emplace_back(boolProperty(
+                    "editor.hide", "Hide", world.hasComponent<rendering::HiddenVisualComponent>(revealed)));
+                hide.command.type = ToolCommandType::EditSource;
+            }
+            if (std::holds_alternative<scene::Terrain>(selected->source))
+            {
+                auto& slopes = hierarchy.properties.emplace_back(boolProperty("editor.slopes", "Slopes", showSlopes));
+                slopes.command.type = ToolCommandType::EditSource;
+            }
             inspector.describe(*selected, brush, view.propertySections, view.collisionNode);
             return;
         }
@@ -1058,6 +1100,8 @@ namespace gts::tools
             row.entity          = entity;
             row.selected        = entity == revealed;
             row.primary         = entityDisplayName(world, entity);
+            if (world.hasComponent<rendering::HiddenVisualComponent>(entity))
+                row.primary = "[hidden] " + row.primary;
             if (entity == root)
                 row.primary = std::string(editingScene ? "Scene  /  " : "Prefab  /  ") +
                               (openedName.empty() ? std::string("Untitled") : openedName);
