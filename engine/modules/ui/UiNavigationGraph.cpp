@@ -53,13 +53,10 @@ void UiNavigationGraph::unregisterSubtree(const UiDocument& document, UiHandle r
     if (root == UI_INVALID_HANDLE)
         return;
 
-    for (auto it = nodes.begin(); it != nodes.end();)
-    {
-        if (it->first == root || document.isDescendantOf(it->first, root))
-            it = nodes.erase(it);
-        else
-            ++it;
-    }
+    unregisterNode(root);
+    if (const auto* node = document.findNode(root))
+        for (UiHandle child : node->children)
+            unregisterSubtree(document, child);
 }
 
 void UiNavigationGraph::pruneInvalidNodes(const UiDocument& document)
