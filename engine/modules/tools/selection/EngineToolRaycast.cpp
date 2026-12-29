@@ -49,7 +49,8 @@ namespace gts::tools
         bool                         inDocument = false;
         const auto consider = [&](Entity entity, std::optional<float> distance, bool volume, glm::vec3 normal)
         {
-            if (world.hasComponent<rendering::HiddenVisualComponent>(entity) || entity == exclude || isToolInternalEntity(world, entity) || !entitySelectable(world, entity))
+            if (world.hasComponent<rendering::HiddenVisualComponent>(entity) || entity == exclude ||
+                isToolInternalEntity(world, entity) || !entitySelectable(world, entity))
                 return;
 
             if (!distance || *distance < 0.0001f)

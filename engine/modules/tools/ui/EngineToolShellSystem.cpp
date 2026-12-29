@@ -195,7 +195,8 @@ namespace gts::tools
                 const bool  validAsset = asset && asset->valid && highlight.manifest == asset->manifestPath &&
                                          highlight.shape <= asset->colliders().size();
                 const bool  validEntity =
-                    view.details && highlight.entity == entity && ctx.world.hasComponent<ColliderComponent>(entity) &&
+                    view.details && view.colliderSource != ColliderSource::ReadOnly && highlight.entity == entity &&
+                    ctx.world.hasComponent<ColliderComponent>(entity) &&
                     highlight.shape <= ctx.world.getComponent<ColliderComponent>(entity).shapes.size();
                 if (!view.debugGuidesAvailable || !view.colliderGuidesVisible || !(validAsset || validEntity))
                     highlight = {};
@@ -205,7 +206,7 @@ namespace gts::tools
         const auto  capture  = inputCapture.update(ctx, dispatch, worldActive);
         if (worldActive)
         {
-            worldEditor.updatePlacement(ctx,state);
+            worldEditor.updatePlacement(ctx, state);
             worldEditor.updateBrush(ctx.world, state);
         }
         // Read the timeline and texture from the same frame as the preview pose.

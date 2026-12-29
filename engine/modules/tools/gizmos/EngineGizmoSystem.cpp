@@ -130,7 +130,8 @@ namespace gts::tools
         const auto& workspace = ctx.world.getSingleton<EngineToolWorkspaceComponent>();
         const bool  meshScale = shape && gizmo.mode == EngineGizmoMode::Scale &&
                                 std::holds_alternative<physics::TriangleMesh>(shape->geometry);
-        if (ctx.world.hasComponent<rendering::HiddenVisualComponent>(selected) || capture.worldConsumed || meshScale || !toolState.visible || !gizmo.enabled || !camera.valid ||
+        if (ctx.world.hasComponent<rendering::HiddenVisualComponent>(selected) || capture.worldConsumed || meshScale ||
+            !toolState.visible || !gizmo.enabled || !camera.valid ||
             workspace.activeWorkspace != ToolWorkspace::World || !isValidToolEntity(selected) ||
             isToolInternalEntity(ctx.world, selected) || !ctx.world.hasComponent<TransformComponent>(selected) ||
             !ctx.world.hasComponent<WorldTransformComponent>(selected))

@@ -3173,7 +3173,8 @@ The centred XZ patch spans `size` metres (0.5–256 per axis) with `cells`
 subdivisions (1–256 per axis). Supply one finite height per intersection
 in rows from minimum to maximum Z, X varying fastest. The default is an
 8 m square with 64 cells per side. `validate()` rejects invalid grids.
-`geometry()` produces upward-facing triangles, with UV0 in metres.
+`geometry()` produces upward-facing triangles with UV0 in metres.
+Validate a manually populated grid before sampling or stamping it.
 
 Use `Terrain::apply(world, entity, parent)` on a dedicated transformed
 entity. It installs a lit dynamic mesh and static solid collider from the
@@ -3263,7 +3264,7 @@ and nonzero scale. The node's `source` selects its contents.
 |---|---|---|
 | `group` | `std::monostate` | A transform for grouping or for a named location. The host interprets markers. |
 | `visual` | `gts::scene::Visual` | A `manifest` path to an `asset.json` relative to the assets root. Optional `appearance` selects a named manifest variant. Use either `tint` or `unlitTint` for RGB values in [0, 1]. The default is white with manifest shading. |
-| `terrain` | [`gts::scene::Terrain`](#terrain) | `width`, `depth`, `cellsX`, `cellsZ` and row-major `heights`. Terrain owns its collision. Explicit `colliders` are rejected. |
+| `terrain` | [`gts::scene::Terrain`](#terrain) | `width`, `depth`, `cellsX`, `cellsZ` and row-major `heights`. Terrain owns its collision. Explicit `colliders` are rejected. The collider follows the surface and has no separate editing controls. |
 | `pointLight` | `PointLightComponent` | RGB `color` and optional `range`, `intensity`, `falloff`, `enabled`, `priority` and `castsShadows`. Light range and intensity are independent of parent scale. |
 | `effect` | `gts::scene::Effect` | A JSON `path` relative to the particles directory beside the assets root, plus optional `enabled`, `intensityScale` and `emissionStrength`. |
 | `prefab` | `gts::scene::PrefabReference` | Set `prefab` to the definition's file stem. Omit `children`. The placement owns its name and local transform. |
@@ -3728,7 +3729,7 @@ and click a surface to move the object. The outline previews the visual bounds.
 Toggle **Place** off to cancel. **Ground → Drop** casts down from 0.75 m
 above the base to recover slightly buried props. These operations exclude
 the selected subtree. Groups use their pivot. **Align** follows the surface
-normal, otherwise placement keeps the object upright. Picking ignores bounds enclosing
+normal. Otherwise placement keeps the object upright. Picking ignores bounds enclosing
 the camera ray's origin and gives the active document priority over the host
 scene. The handles stay centered on the object's bounds as you move the
 camera. For a group without bounds, the editor follows owned branches to

@@ -95,7 +95,7 @@ namespace gts::tools
             fillPropertySections(view);
 
         const auto* asset      = activeWorkspace == ToolWorkspace::Assets ? assetSession.selected() : nullptr;
-        const bool  canInspect = view.details || (asset && asset->valid);
+        const bool  canInspect = asset ? asset->valid : view.details && view.colliderSource != ColliderSource::ReadOnly;
         if (!view.debugGuidesAvailable || !view.colliderGuidesVisible || !canInspect)
             return;
 

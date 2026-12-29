@@ -120,10 +120,17 @@ namespace gts::scene
                     if (entry.find("colors"))
                         for (const auto& sample : entry.requireArray("colors", 1))
                         {
-                            const auto& rgb = sample.asArray();
-                            if (rgb.size() != 3)
+                            const auto* rgb = sample.tryArray();
+                            if (!rgb || rgb->size() != 3)
                                 throw std::invalid_argument("Expected RGB samples in " + node.name);
-                            patch.colors.emplace_back(rgb[0].asNumber(),rgb[1].asNumber(),rgb[2].asNumber());
+                            auto& color = patch.colors.emplace_back();
+                            for (int i = 0; i < 3; ++i)
+                            {
+                                const auto value = (*rgb)[i].tryFloat();
+                                if (!value)
+                                    throw std::invalid_argument("Expected RGB numbers in " + node.name);
+                                color[i] = *value;
+                            }
                         }
                     patch.validate();
                 }
@@ -205,10 +212,10 @@ namespace gts::scene
                 {
                     patch->validate();
                     entry.emplace_back("type", "terrain");
-                    if (patch->tint!=glm::vec3(1))
-                        entry.emplace_back("tint",patch->tint);
+                    if (patch->tint != glm::vec3(1))
+                        entry.emplace_back("tint", patch->tint);
                     if (!patch->colors.empty())
-                        entry.emplace_back("colors",GtsJsonValue::Array(patch->colors.begin(),patch->colors.end()));
+                        entry.emplace_back("colors", GtsJsonValue::Array(patch->colors.begin(), patch->colors.end()));
                     entry.emplace_back("width", patch->size.x);
                     entry.emplace_back("depth", patch->size.y);
                     entry.emplace_back("cellsX", patch->cells.x);
@@ -382,18 +389,17 @@ namespace gts::scene
     void
     Node::setColliders(ECSWorld& world, Entity entity, const std::filesystem::path& assetsRoot, ColliderOverride shapes)
     {
-        if (std::holds_alternative<Terrain>(source))
-            throw std::invalid_argument("Terrain provides its own collision surface");
         std::vector<physics::ColliderShape> active;
         if (const auto* visual = std::get_if<Visual>(&source))
         {
             auto definition = loadVisualManifest(assetsRoot, visual->manifest);
             active          = resolveColliders(world, definition, shapes);
         }
-        else if (shapes)
+        else
         {
-            validateColliderSource(source, *shapes);
-            active = *shapes;
+            if (shapes)
+                active = *shapes;
+            validateColliderSource(source, active);
         }
         const Entity parent = world.getComponent<HierarchyComponent>(entity).parent;
         physics::setStaticColliders(world, entity, parent, active);

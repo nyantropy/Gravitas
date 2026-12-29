@@ -24,7 +24,8 @@ namespace gts::tools
 
         const auto& state  = world.getSingleton<EngineToolStateComponent>();
         const auto  entity = state.selectedEntity;
-        if (!state.visible || world.hasComponent<rendering::HiddenVisualComponent>(entity) || !isValidToolEntity(entity) || isToolInternalEntity(world, entity) ||
+        if (!state.visible || world.hasComponent<rendering::HiddenVisualComponent>(entity) ||
+            !isValidToolEntity(entity) || isToolInternalEntity(world, entity) ||
             !world.hasComponent<WorldTransformComponent>(entity) || !world.hasComponent<BoundsComponent>(entity))
             return;
 

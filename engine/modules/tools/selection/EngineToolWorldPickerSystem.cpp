@@ -8,6 +8,7 @@
 #include "EngineToolRaycast.h"
 #include "EngineToolSelectionHelpers.h"
 #include "EngineToolStateComponent.h"
+#include "HiddenVisualComponent.h"
 #include "WorldTransformComponent.h"
 
 namespace gts::tools
@@ -58,6 +59,7 @@ namespace gts::tools
             if ((!isValidToolEntity(cachedHoveredEntity) ||
                  (ctx.world.hasComponent<WorldTransformComponent>(cachedHoveredEntity) &&
                   ctx.world.hasComponent<BoundsComponent>(cachedHoveredEntity) &&
+                  !ctx.world.hasComponent<rendering::HiddenVisualComponent>(cachedHoveredEntity) &&
                   !isToolInternalEntity(ctx.world, cachedHoveredEntity) &&
                   entitySelectable(ctx.world, cachedHoveredEntity))))
             {

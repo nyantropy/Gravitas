@@ -57,14 +57,25 @@ namespace gts::scene
               brush.falloff >= 0 && brush.falloff <= 1 && brush.border >= 0 && std::isfinite(brush.level) &&
               std::isfinite(centre.x) && std::isfinite(centre.y) && validColor(brush.color)))
             throw std::invalid_argument("Invalid terrain brush");
-        const auto spacing  = size / glm::vec2(cells);
-        const auto grid     = (centre + size * 0.5f) / spacing;
-        const auto extent   = brush.radius / spacing;
-        const auto first    = glm::ivec2(glm::clamp(glm::ceil(grid - extent), glm::vec2(0), glm::vec2(cells)));
-        const auto last     = glm::ivec2(glm::clamp(glm::floor(grid + extent), glm::vec2(0), glm::vec2(cells)));
-        const int  stride   = cells.x + 1;
-        const auto original = brush.tool == TerrainTool::Smooth ? heights : std::vector<float>{};
-        bool       changed  = false;
+        const auto spacing = size / glm::vec2(cells);
+        const auto grid    = (centre + size * 0.5f) / spacing;
+        const auto extent  = brush.radius / spacing;
+        const auto first   = glm::ivec2(glm::clamp(glm::ceil(grid - extent), glm::vec2(0), glm::vec2(cells)));
+        const auto last    = glm::ivec2(glm::clamp(glm::floor(grid + extent), glm::vec2(0), glm::vec2(cells)));
+        if (first.x > last.x || first.y > last.y)
+            return false;
+        const int stride = cells.x + 1;
+        // Smooth from the untouched rows under the brush, including the neighbours on both sides.
+        const int          start = std::max(0, first.y - 1) * stride;
+        std::vector<float> original;
+        if (brush.tool == TerrainTool::Smooth)
+        {
+            const int end = std::min(cells.y + 1, last.y + 2) * stride;
+            if (heights.size() < static_cast<size_t>(end))
+                throw std::invalid_argument("Missing terrain samples");
+            original.assign(heights.begin() + start, heights.begin() + end);
+        }
+        bool changed = false;
         for (int z = first.y; z <= last.y; ++z)
             for (int x = first.x; x <= last.x; ++x)
             {
@@ -84,10 +95,13 @@ namespace gts::scene
                 {
                 case TerrainTool::Paint:
                 {
+                    const auto current = colors.empty() ? glm::vec3(1) : colors.at(i);
+                    const auto color   = glm::mix(current, brush.color, weight);
+                    if (color == current)
+                        break;
                     if (colors.empty())
                         colors.resize(heights.size(), glm::vec3(1));
-                    const auto color = glm::mix(colors.at(i), brush.color, weight);
-                    changed |= color != colors[i];
+                    changed   = true;
                     colors[i] = color;
                     break;
                 }
@@ -105,8 +119,9 @@ namespace gts::scene
                     break;
                 case TerrainTool::Smooth:
                 {
-                    const float average = (original[x ? i - 1 : i] + original[x < cells.x ? i + 1 : i] +
-                                           original[z ? i - stride : i] + original[z < cells.y ? i + stride : i]) *
+                    const int   j       = i - start;
+                    const float average = (original[x ? j - 1 : j] + original[x < cells.x ? j + 1 : j] +
+                                           original[z ? j - stride : j] + original[z < cells.y ? j + stride : j]) *
                                           0.25f;
                     h                   = glm::mix(h, average, weight);
                     break;
@@ -176,12 +191,17 @@ namespace gts::scene
 
     void Terrain::apply(ECSWorld& world, Entity entity, Entity parent) const
     {
-        auto        mesh     = geometry();
-        const auto* previous = world.hasComponent<DynamicMeshComponent>(entity)
-                                   ? &world.getComponent<DynamicMeshComponent>(entity)
-                                   : nullptr;
-        if (!previous || previous->indices != mesh.indices ||
-            !std::ranges::equal(previous->vertices, mesh.vertices, {}, &GtsStaticVertex::pos, &GtsStaticVertex::pos))
+        auto       mesh     = geometry();
+        const bool updating = world.hasComponent<DynamicMeshComponent>(entity);
+        bool       rebuild  = !updating;
+        if (updating)
+        {
+            const auto& previous = world.getComponent<DynamicMeshComponent>(entity);
+            rebuild =
+                previous.indices != mesh.indices ||
+                !std::ranges::equal(previous.vertices, mesh.vertices, {}, &GtsStaticVertex::pos, &GtsStaticVertex::pos);
+        }
+        if (rebuild)
         {
             std::vector<glm::vec3> positions;
             positions.reserve(mesh.vertices.size());
@@ -191,7 +211,7 @@ namespace gts::scene
                 world, entity, parent, {{physics::TriangleMesh{std::move(positions), mesh.indices}}});
         }
 
-        if (previous)
+        if (updating)
         {
             auto& current        = world.getComponent<DynamicMeshComponent>(entity);
             mesh.geometryVersion = current.geometryVersion;
