@@ -8,6 +8,7 @@ add_subdirectory(physics/contracts)
 add_subdirectory(tools/contracts)
 add_subdirectory(diagnostics/profiling)
 add_subdirectory(ui)
+add_subdirectory(audio)
 
 # Layered CPU/model and reusable animation/material services precede rendering.
 add_subdirectory(assets)
@@ -43,6 +44,7 @@ target_compile_features(gravitas_modules INTERFACE cxx_std_20)
 
 target_link_libraries(gravitas_modules INTERFACE
     gravitas_core
+    gravitas_audio
     gravitas_rendering_contracts
     gravitas_physics_contracts
     gravitas_profiling

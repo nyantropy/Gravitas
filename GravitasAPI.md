@@ -15,6 +15,7 @@ current API; new implementations follow the paired-header/source coding standard
 Jump to [startup](#start-an-application),
 [ownership and scenes](#ownership-scenes-and-execution),
 [ECS/input](#ecs-state-events-and-input),
+[audio](#audio),
 [transforms/rendering](#transforms-camera-and-rendering-descriptors),
 [materials](#materials), [models/animation](#models-instances-and-animation),
 [physics](#physics-contacts), [UI/narrative](#retained-ui-and-narrative),
@@ -548,6 +549,40 @@ formats modifiers in Ctrl, Shift, Alt, Super order. It does not query bindings,
 choose an action, load defaults or persist settings. Formatting a gamepad trigger
 does not imply input support: the current registry evaluates keyboard and mouse
 buttons only.
+
+## Audio
+
+Link `gravitas_audio` alone or use `GravitasEngine`. Include
+[Audio.h](engine/modules/audio/api/Audio.h). Use one control thread for all
+operations, handle destruction and observations. Each audio instance owns its
+output and resources. No graphics, world or window is needed for offline use.
+
+```cpp
+gts::audio::Audio audio;
+std::string error;
+const auto clip = audio.loadClip(path, error);
+if (!clip)
+    throw std::runtime_error(error);
+const auto voice = audio.play(clip, {.loop = true, .gain = 0.5f}, error);
+if (!voice)
+    throw std::runtime_error(error);
+std::array<float, 960> stereo{};
+if (!audio.renderOffline(stereo, error))
+    throw std::runtime_error(error);
+audio.stop(voice);
+```
+
+`loadClip` decodes a mono or stereo file at load time. Use PCM WAV for
+portable fixtures. Each `play` retains the samples with an independent cursor.
+Both operations return an empty handle and fill the error string on rejection.
+A voice belongs to its originating instance. Dropping its handle permits
+playback to continue. `voice->state` distinguishes pending, playing, finished,
+stopped and failed playback. Inspect `voice->error` on failure. Terminal results
+survive voice retirement. Stopping an inactive or foreign voice returns false.
+
+`renderOffline` mixes interleaved stereo floats at 48 kHz, rejects partial
+frames and calls `update()` to start pending voices and collect completions.
+A finished voice has reached the end of its source in the mix.
 
 ## Transforms, camera and rendering descriptors
 
