@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <limits>
 #include <stdexcept>
+#include <tuple>
 #include <utility>
 #include <variant>
 
@@ -83,6 +84,8 @@ namespace gts::physics
     MeshPlacement::castRay(const glm::dvec3& start, const glm::dvec3& ray, double maxDistance) const
     {
         std::optional<MeshRayHit> result;
+        glm::uvec3                closest{};
+        double                    limit = maxDistance;
         const auto                visit = [&](const glm::uvec3& indices)
         {
             const MeshTriangle triangle(*this, indices);
@@ -90,13 +93,30 @@ namespace gts::physics
             if (std::abs(alignment) <= DirectionTolerance)
                 return false;
             const double t = glm::dot(triangle.vertices[0] - start, triangle.normal) / alignment;
-            if (t < 0.0 || t > maxDistance || !triangle.projectsInside(start + t * ray))
+            if (t < 0.0 || t > maxDistance)
                 return false;
+
+            // Adjacent faces evaluate their shared edge with opposite signs. Projecting
+            // two independently rounded plane intersections can instead reject both.
+            for (int i = 0; i < 3; ++i)
+            {
+                const auto a = triangle.vertices[i] - start;
+                const auto b = triangle.vertices[(i + 1) % 3] - start;
+                if (glm::dot(ray, glm::cross(a, b)) * alignment < 0.0)
+                    return false;
+            }
+
+            // Equal-distance hits must be independent of BVH partition and traversal order.
+            if (result && t == maxDistance &&
+                std::tie(indices.x, indices.y, indices.z) >= std::tie(closest.x, closest.y, closest.z))
+                return false;
+            closest     = indices;
             maxDistance = t;
+            limit       = t + DirectionTolerance * std::max(1.0, t);
             result      = MeshRayHit{start + t * ray, alignment < 0.0 ? triangle.normal : -triangle.normal, t};
-            return t == 0.0;
+            return false;
         };
-        traversePath(*this, start, ray, nullptr, maxDistance, visit);
+        traversePath(*this, start, ray, nullptr, limit, visit);
         return result;
     }
 

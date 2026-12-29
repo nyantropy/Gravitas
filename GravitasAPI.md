@@ -1852,7 +1852,9 @@ returns the nearest `MeshRayHit` within the inclusive range or `std::nullopt`.
 The world-space `point` and `distance` use the normalized ray. The unit
 `normal` faces against it. Supply a bound mesh, finite world-space origin,
 finite nonzero direction and finite nonnegative range. Invalid inputs throw
-`std::invalid_argument`. Coplanar rays have no crossing.
+`std::invalid_argument`. Coplanar rays have no crossing. When multiple
+triangles hit at exactly the same distance, the lexicographically smallest
+vertex index triple supplies the normal, independent of BVH ordering.
 `rayBoundsEntry(origin, direction, minimum, maximum)` returns the first
 nonnegative parameter in an axis-aligned box or `std::nullopt`. It preserves
 direction length so a transformed ray retains its original parameter.
