@@ -3230,6 +3230,7 @@ and nonzero scale. The node's `source` selects its contents.
 |---|---|---|
 | `group` | `std::monostate` | A transform for grouping or for a named location. The host interprets markers. |
 | `visual` | `gts::scene::Visual` | A `manifest` path to an `asset.json` relative to the assets root. Optional `appearance` selects a named manifest variant. Use either `tint` or `unlitTint` for RGB values in [0, 1]. The default is white with manifest shading. |
+| `terrain` | [`gts::scene::Terrain`](#terrain) | `width`, `depth`, `cellsX`, `cellsZ` and row-major `heights`. Terrain owns its collision. Explicit `colliders` are rejected. |
 | `pointLight` | `PointLightComponent` | RGB `color` and optional `range`, `intensity`, `falloff`, `enabled`, `priority` and `castsShadows`. Light range and intensity are independent of parent scale. |
 | `effect` | `gts::scene::Effect` | A JSON `path` relative to the particles directory beside the assets root, plus optional `enabled`, `intensityScale` and `emissionStrength`. |
 | `prefab` | `gts::scene::PrefabReference` | Set `prefab` to the definition's file stem. Omit `children`. The placement owns its name and local transform. |

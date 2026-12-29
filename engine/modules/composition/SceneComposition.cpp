@@ -61,6 +61,8 @@ namespace gts::scene
 
         void validateColliderSource(const NodeSource& source, const std::vector<physics::ColliderShape>& shapes)
         {
+            if (std::holds_alternative<Terrain>(source))
+                throw std::invalid_argument("Terrain provides its own collision surface");
             if (std::holds_alternative<Visual>(source))
                 return;
             for (const auto& shape : shapes)
@@ -98,6 +100,22 @@ namespace gts::scene
                             glm::any(glm::greaterThan(visual.tint, glm::vec3(1))))
                             throw std::runtime_error("Visual tint must be between zero and one");
                     }
+                }
+                else if (type == "terrain")
+                {
+                    auto& patch = node.source.emplace<Terrain>();
+                    patch.size = {entry.requireFloat("width"), entry.requireFloat("depth")};
+                    patch.cells = {entry.requireInt32("cellsX"), entry.requireInt32("cellsZ")};
+                    const auto& samples = entry.requireArray("heights");
+                    patch.heights.clear();
+                    for (const auto& value : samples)
+                    {
+                        const auto height = value.tryFloat();
+                        if (!height)
+                            throw std::invalid_argument("Invalid terrain height in " + node.name);
+                        patch.heights.push_back(*height);
+                    }
+                    patch.validate();
                 }
                 else if (type == "pointLight")
                 {
@@ -172,6 +190,16 @@ namespace gts::scene
                         entry.emplace_back("appearance", visual->appearance);
                     if (visual->unlit || visual->tint != glm::vec3(1))
                         entry.emplace_back(visual->unlit ? "unlitTint" : "tint", visual->tint);
+                }
+                else if (const auto* patch = std::get_if<Terrain>(&node.source))
+                {
+                    patch->validate();
+                    entry.emplace_back("type", "terrain");
+                    entry.emplace_back("width", patch->size.x);
+                    entry.emplace_back("depth", patch->size.y);
+                    entry.emplace_back("cellsX", patch->cells.x);
+                    entry.emplace_back("cellsZ", patch->cells.y);
+                    entry.emplace_back("heights", GtsJsonValue::Array(patch->heights.begin(), patch->heights.end()));
                 }
                 else if (const auto* light = std::get_if<PointLightComponent>(&node.source))
                 {
@@ -278,7 +306,9 @@ namespace gts::scene
                     validateColliderSource(node.source, *node.colliders);
                     physics::setStaticColliders(world, entity, parent, *node.colliders);
                 }
-                if (const auto* light = std::get_if<PointLightComponent>(&node.source))
+                if (const auto* terrain = std::get_if<Terrain>(&node.source))
+                    terrain->apply(world, entity, parent);
+                else if (const auto* light = std::get_if<PointLightComponent>(&node.source))
                     world.addComponent(entity, *light);
                 else if (const auto* effect = std::get_if<Effect>(&node.source))
                     effect->apply(world, entity, assetsRoot);
@@ -338,6 +368,8 @@ namespace gts::scene
     void
     Node::setColliders(ECSWorld& world, Entity entity, const std::filesystem::path& assetsRoot, ColliderOverride shapes)
     {
+        if (std::holds_alternative<Terrain>(source))
+            throw std::invalid_argument("Terrain provides its own collision surface");
         std::vector<physics::ColliderShape> active;
         if (const auto* visual = std::get_if<Visual>(&source))
         {

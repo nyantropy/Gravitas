@@ -11,6 +11,7 @@
 #include "Entity.h"
 #include "PointLightComponent.h"
 #include "TransformComponent.h"
+#include "Terrain.h"
 #include "VisualAsset.h"
 
 class ECSWorld;
@@ -54,7 +55,7 @@ namespace gts::scene
         std::string name;
     };
 
-    using NodeSource = std::variant<std::monostate, Visual, PointLightComponent, Effect, PrefabReference>;
+    using NodeSource = std::variant<std::monostate, Visual, PointLightComponent, Effect, PrefabReference, Terrain>;
 
     struct Node
     {
