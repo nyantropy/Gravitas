@@ -68,6 +68,7 @@ namespace gts::assets
         bool operator==(const PartStyle&) const = default;
     };
 
+    void validateAppearances(std::span<const AppearancePart> parts, const AssetAppearances& appearances);
     std::vector<PartStyle> resolveAppearance(std::span<const AppearancePart> parts,
                                              const AssetAppearances&         appearances,
                                              const std::string&              variant = {});

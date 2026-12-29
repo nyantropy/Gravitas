@@ -1,6 +1,7 @@
 #pragma once
 #include <string>
 #include <vector>
+#include "Appearance.h"
 #include "AssetCooker.h"
 #include "ClothBinding.h"
 struct GtsModelImportBundle;
@@ -13,6 +14,7 @@ namespace gts::rendering
         std::string                       collisionNode;
         bool                              validateOnly = false;
         std::vector<assets::ClothBinding> cloth;
+        assets::AssetAppearances appearances;
     };
     class GtsModelCooker
     {

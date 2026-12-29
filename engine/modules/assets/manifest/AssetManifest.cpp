@@ -1,5 +1,8 @@
 #include "AssetManifest.h"
 
+#include <array>
+#include <algorithm>
+#include <set>
 #include <filesystem>
 #include <variant>
 #include <stdexcept>
@@ -14,6 +17,74 @@ namespace gts::assets
 {
     namespace
     {
+        constexpr std::array colorNames{"combined", "solid", "vertex_color", "texture"};
+
+        MaterialColorSource readSource(const std::string& value)
+        {
+            const auto found = std::ranges::find(colorNames, value);
+            if (found == colorNames.end())
+                throw std::invalid_argument("Unknown color source '" + value + "'");
+            return static_cast<MaterialColorSource>(found - colorNames.begin());
+        }
+
+        Appearance readAppearance(const GtsJsonValue& value, bool named)
+        {
+            Appearance result;
+            if (named)
+            {
+                value.requireOnlyKeys({"name", "colorSource", "materials", "parts"});
+                result.name = value.requireNonBlankString("name");
+            }
+            else
+                value.requireOnlyKeys({"colorSource", "materials", "parts"});
+            if (value.find("colorSource"))
+                result.colorSource = readSource(value.requireString("colorSource"));
+            std::set<std::string> materials;
+            if (value.find("materials"))
+                for (const auto& entry : value.requireArray("materials"))
+                {
+                    entry.requireOnlyKeys({"material", "source"});
+                    const auto& name = entry.requireNonBlankString("material");
+                    if (!materials.insert(name).second)
+                        throw std::invalid_argument("Duplicate color source for " + name);
+                    result.materials.push_back({name, readSource(entry.requireString("source"))});
+                }
+            std::set<std::pair<std::string, std::string>> parts;
+            if (value.find("parts"))
+                for (const auto& entry : value.requireArray("parts"))
+                {
+                    entry.requireOnlyKeys({"node", "material", "visible"});
+                    const auto& node     = entry.requireString("node");
+                    const auto& material = entry.requireNonBlankString("material");
+                    if (!parts.emplace(node, material).second)
+                        throw std::invalid_argument("Duplicate visibility for " + node + " / " + material);
+                    result.parts.push_back({node, material, entry.requireBool("visible")});
+                }
+            return result;
+        }
+
+        GtsJsonValue writeAppearance(const Appearance& appearance)
+        {
+            GtsJsonValue result(GtsJsonValue::Object{});
+            if (!appearance.name.empty())
+                result.set("name", appearance.name);
+            if (appearance.colorSource)
+                result.set("colorSource", colorNames.at(static_cast<size_t>(*appearance.colorSource)));
+            GtsJsonValue::Array materials;
+            for (const auto& color : appearance.materials)
+                materials.emplace_back(GtsJsonValue::Object{
+                    {"material", color.material}, {"source", colorNames.at(static_cast<size_t>(color.source))}});
+            if (!materials.empty())
+                result.set("materials", std::move(materials));
+            GtsJsonValue::Array parts;
+            for (const auto& part : appearance.parts)
+                parts.emplace_back(
+                    GtsJsonValue::Object{{"node", part.node}, {"material", part.material}, {"visible", part.visible}});
+            if (!parts.empty())
+                result.set("parts", std::move(parts));
+            return result;
+        }
+
         AssetManifest readManifest(const std::filesystem::path& path, const GtsJsonValue& root)
         {
             AssetManifest parsed;
@@ -58,6 +129,25 @@ namespace gts::assets
                     throw std::invalid_argument("Unknown asset material mode '" + name + "'");
             }
 
+            if (root.find("appearances"))
+            {
+                const auto& section = root.requireObject("appearances");
+                section.requireOnlyKeys({"defaults", "variants"});
+                if (section.find("defaults"))
+                    parsed.appearances.defaults = readAppearance(section.requireObject("defaults"), false);
+                std::set<std::string> names;
+                if (section.find("variants"))
+                    for (const auto& variant : section.requireArray("variants"))
+                    {
+                        auto value = readAppearance(variant, true);
+                        if (!names.insert(value.name).second)
+                            throw std::invalid_argument("Duplicate appearance '" + value.name + "'");
+                        parsed.appearances.variants.push_back(std::move(value));
+                    }
+                if (parsed.materialMode == AssetMaterialMode::UnlitTextureOverride &&
+                    parsed.appearances != AssetAppearances{})
+                    throw std::invalid_argument("Appearance selection requires authored mesh materials");
+            }
             parsed.scale       = root.requireVec3("scale");
             const auto& bounds = root.requireObject("bounds");
             parsed.bounds.min  = bounds.requireVec3("min");
@@ -190,22 +280,57 @@ namespace gts::assets
         }
     }
 
-    AssetManifest saveAssetColliders(const std::filesystem::path& path,
-                                     std::span<const physics::ColliderShape> shapes,
-                                     const AssetManifest* expected)
+    namespace
     {
-        auto root = GtsJsonParser::loadFile(path);
-        if (expected)
+        AssetManifest saveEdits(const std::filesystem::path&            path,
+                                std::span<const physics::ColliderShape> shapes,
+                                const AssetManifest*                    expected,
+                                const AssetAppearances*                 appearances,
+                                std::span<const AppearancePart>         parts)
         {
-            const auto disk = readManifest(path, root);
-            if (disk.id != expected->id || disk.sourceModelPath != expected->sourceModelPath ||
-                disk.scale != expected->scale || disk.bounds != expected->bounds ||
-                disk.collisionNode != expected->collisionNode || disk.colliders != expected->colliders)
-                throw std::runtime_error("Asset changed on disk. Revert to load it before editing again.");
+            auto root = GtsJsonParser::loadFile(path);
+            if (expected)
+            {
+                const auto disk = readManifest(path, root);
+                if (disk.id != expected->id || disk.sourceModelPath != expected->sourceModelPath ||
+                    disk.scale != expected->scale || disk.bounds != expected->bounds ||
+                    disk.collisionNode != expected->collisionNode || disk.colliders != expected->colliders ||
+                    (appearances && (disk.materialMode != expected->materialMode ||
+                                     disk.baseColorTexturePath != expected->baseColorTexturePath ||
+                                     disk.appearances != expected->appearances)))
+                    throw std::runtime_error("Asset changed on disk. Revert to load it before editing again.");
+            }
+            if (!expected || !std::ranges::equal(shapes, expected->colliders))
+                root.set("colliders", physics::writeColliders(shapes));
+            if (appearances)
+            {
+                validateAppearances(parts, *appearances);
+                GtsJsonValue::Array variants;
+                for (const auto& variant : appearances->variants)
+                    variants.push_back(writeAppearance(variant));
+                root.set("appearances",
+                         GtsJsonValue::Object{{"defaults", writeAppearance(appearances->defaults)},
+                                              {"variants", std::move(variants)}});
+            }
+            auto updated = readManifest(path, root);
+            GtsJsonParser::replaceFile(path, root);
+            return updated;
         }
-        root.set("colliders", physics::writeColliders(shapes));
-        auto updated = readManifest(path, root);
-        GtsJsonParser::replaceFile(path, root);
-        return updated;
+    } // namespace
+
+    AssetManifest saveAssetEdits(const std::filesystem::path&            path,
+                                 std::span<const physics::ColliderShape> shapes,
+                                 const AssetAppearances&                 appearances,
+                                 std::span<const AppearancePart>         parts,
+                                 const AssetManifest&                    expected)
+    {
+        return saveEdits(path, shapes, &expected, appearances == expected.appearances ? nullptr : &appearances, parts);
+    }
+
+    AssetManifest saveAssetColliders(const std::filesystem::path&            path,
+                                     std::span<const physics::ColliderShape> shapes,
+                                     const AssetManifest*                    expected)
+    {
+        return saveEdits(path, shapes, expected, nullptr, {});
     }
 } // namespace gts::assets

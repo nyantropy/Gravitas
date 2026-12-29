@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "Appearance.h"
 #include "ClothBinding.h"
 #include "ColliderShape.h"
 #include "GlmConfig.h"
@@ -49,6 +50,8 @@ namespace gts::assets
         std::string                         collisionNode;
         std::vector<ClothBinding>           cloth;
 
+        AssetAppearances appearances;
+
         std::string runtimeModelPath() const;
 
         bool operator==(const AssetManifest&) const = default;
@@ -56,6 +59,11 @@ namespace gts::assets
 
     bool          loadAssetManifest(const std::string& path, AssetManifest& manifest, std::string* error = nullptr);
     AssetManifest loadAssetManifestOrThrow(const std::string& path);
+    AssetManifest saveAssetEdits(const std::filesystem::path&            path,
+                                 std::span<const physics::ColliderShape> shapes,
+                                 const AssetAppearances&                 appearances,
+                                 std::span<const AppearancePart>         parts,
+                                 const AssetManifest&                    expected);
     AssetManifest saveAssetColliders(const std::filesystem::path& path,
                                      std::span<const physics::ColliderShape> shapes,
                                      const AssetManifest* expected = nullptr);

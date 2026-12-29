@@ -113,13 +113,15 @@ namespace
                 if (!fs::is_regular_file(texture))
                     throw std::runtime_error("Missing texture " + texture.string() + " for " + path.string());
             }
-            if (!validateOnly || !asset.collisionNode.empty() || !asset.cloth.empty())
+            if (!validateOnly || !asset.collisionNode.empty() || !asset.cloth.empty() ||
+                asset.appearances != gts::assets::AssetAppearances{})
             {
                 auto& options           = inputs.emplace_back(source, gts::rendering::GtsModelCookerOptions{}).second;
                 options.outputDirectory = source.parent_path();
                 options.baseColorTextureOverride = texture;
                 options.collisionNode            = asset.collisionNode;
                 options.cloth                    = asset.cloth;
+                options.appearances              = asset.appearances;
                 options.validateOnly             = validateOnly;
             }
         }

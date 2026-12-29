@@ -5,6 +5,22 @@
 
 namespace gts::assets
 {
+    void validateAppearances(std::span<const AppearancePart> parts, const AssetAppearances& appearances)
+    {
+        resolveAppearance(parts, appearances);
+        for (const auto& variant : appearances.variants)
+        {
+            try
+            {
+                resolveAppearance(parts, appearances, variant.name);
+            }
+            catch (const std::invalid_argument& error)
+            {
+                throw std::invalid_argument("Appearance '" + variant.name + "': " + error.what());
+            }
+        }
+    }
+
     std::vector<PartStyle> resolveAppearance(std::span<const AppearancePart> parts,
                                              const AssetAppearances&         appearances,
                                              const std::string&              variant)

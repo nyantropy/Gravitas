@@ -2731,6 +2731,38 @@ asset folder containing `arch.glb` can use this `asset.json`.
 `sourceModel` accepts GLB, glTF or OBJ. `baseColorTexture` names an adjacent
 image for the default flat mesh material. The optional `materialMode` defaults
 to `cooked_mesh_materials`.
+The optional `appearances` object belongs to mesh materials. A flat mesh uses
+an empty node name. For a model, use the exported node name, including spaces.
+A part identifies all ranges sharing that node and material. Use unique
+authored names. The cooker checks choices against drawable geometry after
+removing simulation and collision proxies, including in `--validate-only`.
+A forced texture requires a base image and UV0. Forced vertex color requires
+COLOR_0. Combined accepts missing inputs as white. A whole-asset unlit
+texture replacement has no authored parts to select.
+
+```json
+{
+  "appearances": {
+    "defaults": { "colorSource": "combined" },
+    "variants": [
+      {
+        "name": "Light",
+        "materials": [{ "material": "Fabric", "source": "vertex_color" }],
+        "parts": [{ "node": "Hood", "material": "Fabric", "visible": false }]
+      }
+    ]
+  }
+}
+```
+
+The other source values are `solid` and `texture`. A variant stores overrides
+of the defaults. Names are case-sensitive. Duplicate names, part entries
+or material entries in a layer are errors. `validateAppearances` checks
+all variants against a part catalogue. `gts::assets::saveAssetEdits(path,
+shapes, appearances, parts, expected)` checks the saved baseline, validates
+edits, replaces the manifest once and returns the new baseline. It preserves
+unrelated fields. The collider-only operation uses the same writer.
+
 
 - `cooked_mesh_materials` uses the authored materials. Use this for animated
   models and static model packages.
