@@ -14,6 +14,7 @@ layout(location = 4) in vec2 inTexCoord;
 
 layout(location = 0) out vec2 fragTexCoord;
 layout(location = 1) out vec4 fragColor;
+layout(location = 5) flat out vec4 fragTint;
 layout(location = 2) out vec3 fragWorldPosition;
 layout(location = 3) out vec3 fragWorldNormal;
 layout(location = 4) out vec4 fragWorldTangent;
@@ -64,6 +65,7 @@ void writeSceneVertex(ObjectData objectData, mat4 worldFromGeometry, mat3 modelB
     gl_Position       = cam.proj * cam.view * worldPosition;
     fragTexCoord      = inTexCoord * objectData.uvTransform.xy + objectData.uvTransform.zw;
     fragColor         = vec4(inColor.rgb, 1.0) * objectData.tint;
+    fragTint          = objectData.tint;
     fragWorldPosition = worldPosition.xyz;
     fragWorldNormal   = safeNormalize(normalMatrix * localNormal, vec3(0.0, 0.0, 1.0));
 

@@ -192,6 +192,7 @@ uint32_t VulkanSkinnedSceneRenderer::prepare(const GtsModelFrameData& data, uint
                             placement,
                             palette,
                             material,
+                            draw.colorSource,
                             draw.primitiveIndex,
                             clothBindings,
                             VK_NULL_HANDLE,
@@ -217,6 +218,7 @@ uint32_t VulkanSkinnedSceneRenderer::prepare(const GtsModelFrameData& data, uint
                         placement,
                         palette,
                         material,
+                        draw.colorSource,
                         draw.primitiveIndex,
                         clothBindings,
                         textureSets->at(frame),
@@ -360,7 +362,10 @@ void VulkanSkinnedSceneRenderer::record(VkCommandBuffer command, uint32_t frame)
         vkCmdBindDescriptorSets(
             command, VK_PIPELINE_BIND_POINT_GRAPHICS, selected.getPipelineLayout(), 0, 4, sets, 0, nullptr);
         VulkanSceneMaterialPushConstants push;
-        push.materialFlags = {material.vertexColorOnly ? 1 : 0, static_cast<int32_t>(material.featureFlags), 0, 0};
+        push.materialFlags = {material.vertexColorOnly ? 1 : 0,
+                              static_cast<int32_t>(material.featureFlags),
+                              static_cast<int32_t>(draw.colorSource),
+                              0};
         push.parameters    = material.parameters;
         vkCmdPushConstants(command, selected.getPipelineLayout(), VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(push), &push);
         drawPrimitive(command, selected.getPipelineLayout(), frame, draw);

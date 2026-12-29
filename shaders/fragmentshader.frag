@@ -21,15 +21,9 @@ layout(push_constant) uniform PushConstants
 }
 pc;
 
+#include "scene_color.glsl"
+
 void main()
 {
-    vec4 color = pc.baseColor * fragColor;
-    if (pc.materialFlags.x == 0)
-    {
-        vec4 sampled = texture(texSampler, fragTexCoord);
-        if (sampled.a < 0.1)
-            discard;
-        color *= sampled;
-    }
-    outColor = applyDistanceFog(color, fragWorldPosition);
+    outColor = applyDistanceFog(sceneBaseColor(texSampler), fragWorldPosition);
 }

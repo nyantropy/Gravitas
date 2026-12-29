@@ -200,9 +200,11 @@ void SceneRenderStage::recordBatchRange(
         else
         {
             ScenePushConstants pushConstants;
-            pushConstants.materialFlags = {
-                batch.material.vertexColorOnly ? 1 : 0, static_cast<int32_t>(batch.effectiveFeatureFlags), 0, 0};
-            pushConstants.parameters = batch.material.parameters;
+            pushConstants.materialFlags = {batch.material.vertexColorOnly ? 1 : 0,
+                                           static_cast<int32_t>(batch.effectiveFeatureFlags),
+                                           static_cast<int32_t>(batch.colorSource),
+                                           0};
+            pushConstants.parameters    = batch.material.parameters;
 
             if (!hasBoundPushConstants || pushConstants != boundPushConstants)
             {

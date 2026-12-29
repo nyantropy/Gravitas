@@ -36,6 +36,8 @@ layout(push_constant) uniform PushConstants
 }
 pc;
 
+#include "scene_color.glsl"
+
 const float PI                                 = 3.14159265358979323846;
 const float EPSILON                            = 0.00001;
 const float MIN_ROUGHNESS                      = 0.04;
@@ -300,15 +302,11 @@ void main()
 {
     if (pc.materialFlags.x != 0)
     {
-        outColor = applyDistanceFog(pc.baseColor * fragColor, fragWorldPosition);
+        outColor = applyDistanceFog(sceneBaseColor(baseColorSampler), fragWorldPosition);
         return;
     }
 
-    vec4 textureColor = texture(baseColorSampler, fragTexCoord);
-    if (textureColor.a < 0.1)
-        discard;
-
-    vec4 base = pc.baseColor * textureColor * fragColor;
+    vec4 base = sceneBaseColor(baseColorSampler);
     vec3 metallicRoughnessSample = hasFeature(FEATURE_METALLIC_ROUGHNESS_TEXTURE)
         ? texture(metallicRoughnessSampler, fragTexCoord).rgb : vec3(1.0);
     float metallic  = clamp(pc.surfaceFactors.x * metallicRoughnessSample.b, 0.0, 1.0);

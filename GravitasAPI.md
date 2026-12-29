@@ -2688,6 +2688,11 @@ Defaults start visible with combined color. Each layer applies its optional colo
 source to all parts, then named material colors and node/material visibility.
 A named variant applies after the defaults. An empty name selects defaults.
 Unknown selections or missing required inputs throw `std::invalid_argument`.
+Combined multiplies vertex and texture RGB. Solid uses neither. VertexColor and
+Texture select one input. Each keeps the material factor, object tint, texture
+alpha and shading model. Selection travels with the draw, so shared material
+handles can serve different appearances. The explicit vertex-only unlit
+material operation remains independent.
 
 #### Asset manifests
 

@@ -1,4 +1,5 @@
 #pragma once
+#include "Appearance.h"
 
 #include <array>
 #include <map>
@@ -44,6 +45,7 @@ class VulkanSkinnedSceneRenderer
         std::shared_ptr<Placement> placement;
         std::shared_ptr<Palette>   palette;
         MaterialFrameState         material;
+        gts::assets::MaterialColorSource colorSource = gts::assets::MaterialColorSource::Combined;
         uint32_t                   primitive     = 0;
         VkBuffer                   clothBindings = VK_NULL_HANDLE;
         VkDescriptorSet            textureSet    = VK_NULL_HANDLE;

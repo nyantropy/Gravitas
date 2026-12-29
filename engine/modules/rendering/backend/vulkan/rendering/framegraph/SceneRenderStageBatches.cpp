@@ -92,10 +92,13 @@ void SceneRenderStage::prepareBatches(const std::vector<RenderCommand>& renderLi
         hashCombine(nextKey.commandHash, command.variantKey.value);
         hashCombine(nextKey.commandHash, static_cast<uint64_t>(command.renderQueue));
         hashCombine(nextKey.commandHash, command.sortKey);
+        hashCombine(nextKey.commandHash, static_cast<uint64_t>(command.colorSource));
         hashCombine(nextKey.commandHash, command.submeshMaterials.size());
         for (const SubmeshMaterialRuntimeBinding& binding : command.submeshMaterials)
         {
             hashMaterialHandle(nextKey.commandHash, binding.material);
+            hashCombine(nextKey.commandHash, static_cast<uint64_t>(binding.style.source));
+            hashCombine(nextKey.commandHash, binding.style.visible);
             hashMaterialGpuHandle(nextKey.commandHash, binding.materialGpu);
             hashCombine(nextKey.commandHash, binding.variantKey.value);
             hashCombine(nextKey.commandHash, static_cast<uint64_t>(binding.renderQueue));
@@ -169,9 +172,10 @@ void SceneRenderStage::prepareBatches(const std::vector<RenderCommand>& renderLi
         auto appendBatch =
             [&](uint32_t firstIndex, uint32_t indexCount, const SubmeshMaterialRuntimeBinding* submeshMaterial)
         {
-            if (indexCount == 0)
+            if (indexCount == 0 || (submeshMaterial && !submeshMaterial->style.visible))
                 return;
 
+            const auto         colorSource = submeshMaterial ? submeshMaterial->style.source : command.colorSource;
             MaterialGpuHandle  materialGpu = command.materialGpu;
             MaterialVariantKey variantKey  = command.variantKey;
             RenderQueue        renderQueue = command.renderQueue;
@@ -191,7 +195,8 @@ void SceneRenderStage::prepareBatches(const std::vector<RenderCommand>& renderLi
                 PreparedBatch& previous = preparedBatches.back();
                 if (previous.meshID == command.meshID && previous.materialGpu == materialGpu &&
                     previous.variantKey == variantKey && previous.renderQueue == renderQueue &&
-                    previous.firstIndex == firstIndex && previous.indexCount == indexCount)
+                    previous.colorSource == colorSource && previous.firstIndex == firstIndex &&
+                    previous.indexCount == indexCount)
                 {
                     instanceData[instanceHead] = command.objectSSBOSlot;
                     cachedInstanceSlots.push_back(command.objectSSBOSlot);
@@ -207,6 +212,7 @@ void SceneRenderStage::prepareBatches(const std::vector<RenderCommand>& renderLi
             batch.variantKey          = variantKey;
             batch.renderQueue         = renderQueue;
             batch.material            = *material;
+            batch.colorSource         = colorSource;
             batch.firstIndex          = firstIndex;
             batch.indexCount          = indexCount;
             batch.instanceOffset      = instanceHead;

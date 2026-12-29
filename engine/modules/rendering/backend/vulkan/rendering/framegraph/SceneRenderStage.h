@@ -1,4 +1,5 @@
 #pragma once
+#include "Appearance.h"
 #include "ScenePassInputs.h"
 
 #include <array>
@@ -94,6 +95,7 @@ class SceneRenderStage : public GtsRenderStage
         MaterialVariantKey                  variantKey{};
         RenderQueue                         renderQueue = RenderQueue::Opaque;
         MaterialFrameState                  material{};
+        gts::assets::MaterialColorSource colorSource = gts::assets::MaterialColorSource::Combined;
         uint32_t                            firstIndex            = 0;
         uint32_t                            indexCount            = 0;
         uint32_t                            instanceOffset        = 0;

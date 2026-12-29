@@ -74,6 +74,7 @@ void VulkanModelStaticDraws::append(const GtsModelFrameData& frame, uint32_t fra
         command.variantKey   = draw.material.variantKey;
         command.renderQueue  = draw.material.renderQueue;
         command.cameraDepth  = draw.cameraDepth;
+        command.colorSource  = draw.colorSource;
         commands.push_back(command);
         output.materials.upsert(draw.material);
     }

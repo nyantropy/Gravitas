@@ -6,6 +6,7 @@
 #include "GlmConfig.h"
 #include "ResourceTypes.h"
 #include "MaterialTypes.h"
+#include "Appearance.h"
 #include "GtsClothDeformation.h"
 
 class GtsRealizedGeometry;
@@ -27,6 +28,7 @@ struct GtsModelDraw
     uint32_t shadowFaces = 0;
     // All primitives of a single mesh occurrence share this frame's immutable sample.
     std::shared_ptr<const std::vector<float>> morphWeights;
+    gts::assets::MaterialColorSource colorSource = gts::assets::MaterialColorSource::Combined;
 };
 
 struct GtsSkinnedDraw : GtsModelDraw

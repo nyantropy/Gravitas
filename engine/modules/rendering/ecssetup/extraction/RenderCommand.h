@@ -8,6 +8,7 @@
 
 #include "LightingFrameData.h"
 #include "MaterialTypes.h"
+#include "Appearance.h"
 #include "ResourceTypes.h"
 
 // Consumed by the renderer to produce one frame.
@@ -20,6 +21,8 @@ struct SubmeshMaterialRuntimeBinding
     MaterialGpuHandle      materialGpu;
     MaterialVariantKey     variantKey{};
     RenderQueue            renderQueue = RenderQueue::Opaque;
+
+    gts::assets::PartStyle style{};
 
     bool valid() const;
 
@@ -40,6 +43,7 @@ struct RenderCommand
     std::vector<SubmeshMaterialRuntimeBinding> submeshMaterials;
     uint64_t                                   sortKey     = 0;
     float                                      cameraDepth = 0;
+    gts::assets::MaterialColorSource colorSource = gts::assets::MaterialColorSource::Combined;
 };
 
 struct ObjectUploadCommand
