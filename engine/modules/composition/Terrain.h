@@ -15,5 +15,6 @@ namespace gts::scene
         void                 validate() const;
         DynamicMeshComponent geometry() const;
         bool                 operator==(const Terrain&) const = default;
+        void                 apply(ECSWorld& world, Entity entity, Entity parent) const;
     };
 } // namespace gts::scene

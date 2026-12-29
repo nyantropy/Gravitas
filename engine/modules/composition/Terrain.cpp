@@ -3,6 +3,11 @@
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
+#include <utility>
+#include "ColliderComponent.h"
+#include "ECSWorld.h"
+#include "MaterialReferenceHelpers.h"
+#include "TriangleMesh.h"
 
 namespace gts::scene
 {
@@ -39,5 +44,29 @@ namespace gts::scene
             }
         }
         return mesh;
+    }
+
+    void Terrain::apply(ECSWorld& world, Entity entity, Entity parent) const
+    {
+        auto                   mesh = geometry();
+        std::vector<glm::vec3> positions;
+        positions.reserve(mesh.vertices.size());
+        for (const auto& vertex : mesh.vertices)
+            positions.push_back(vertex.pos);
+        physics::setStaticColliders(
+            world, entity, parent, {{physics::TriangleMesh{std::move(positions), mesh.indices}}});
+
+        if (world.hasComponent<DynamicMeshComponent>(entity))
+        {
+            auto& current        = world.getComponent<DynamicMeshComponent>(entity);
+            mesh.geometryVersion = current.geometryVersion;
+            current              = std::move(mesh);
+            rendering::markDynamicMeshChanged(world, entity);
+        }
+        else
+        {
+            world.addComponent(entity, rendering::sharedSurfaceMaterialReference(world, {}));
+            world.addComponent(entity, std::move(mesh));
+        }
     }
 } // namespace gts::scene

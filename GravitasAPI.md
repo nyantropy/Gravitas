@@ -3175,6 +3175,11 @@ in rows from minimum to maximum Z, X varying fastest. The default is an
 8 m square with 64 cells per side. `validate()` rejects invalid grids.
 `geometry()` produces upward-facing triangles, with UV0 in metres.
 
+Use `Terrain::apply(world, entity, parent)` on a dedicated transformed
+entity. It installs a lit dynamic mesh and static solid collider from the
+same triangles. Reapply after editing to update both in place. Pass the
+intended parent before attachment or `INVALID_ENTITY` at the root.
+
 #### Scene composition
 
 Use [`gts::scene::Composition`](engine/modules/composition/SceneComposition.h)
