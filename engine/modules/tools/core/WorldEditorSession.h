@@ -14,6 +14,7 @@
 #include "SceneComposition.h"
 #include "SourceFile.h"
 #include "TransformComponent.h"
+#include "TriangleMesh.h"
 #include "NodeInspector.h"
 #include "UiDropdownWidget.h"
 
@@ -88,6 +89,19 @@ namespace gts::tools
         void         record(Edit edit);
         void apply(const EcsControllerContext& ctx, const Edit& edit, bool forward, EngineToolStateComponent& state);
 
+        struct SlopeOverlay
+        {
+            struct Triangle
+            {
+                glm::vec3 a, b, c;
+            };
+
+            physics::TriangleMesh surface;
+            glm::mat4             transform;
+            std::vector<Triangle> steep;
+        };
+
+        std::optional<SlopeOverlay>            slopes;
         bool                                   showSlopes = false;
         std::vector<Entity>                    hidden;
         Entity                                 placing    = INVALID_ENTITY;

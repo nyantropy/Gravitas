@@ -172,6 +172,7 @@ namespace gts::tools
     void WorldEditorSession::leaveWorld(ECSWorld& world)
     {
         finishStroke(world);
+        slopes.reset();
         placing = INVALID_ENTITY;
         for (const auto entity : hidden)
             if (world.hasComponent<rendering::HiddenVisualComponent>(entity))
