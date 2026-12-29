@@ -946,7 +946,9 @@ namespace gts::tools
             }
         }
         refreshSeconds -= ctx.time ? ctx.time->unscaledDeltaTime : 0.0f;
-        if (refreshSeconds <= 0 || changedSelection)
+        const bool revealMissing = changedSelection && selection != INVALID_ENTITY &&
+                                   std::ranges::find(objects, selection) == objects.end();
+        if (refreshSeconds <= 0 || revealMissing)
         {
             if (editingScene)
             {
@@ -971,10 +973,9 @@ namespace gts::tools
                 }
             }
             objects.clear();
-            const auto append = [&](const auto& self, Entity entity) -> void
+            const auto append = [&](const auto& self, Entity entity, const ToolEntityLabelComponent& label) -> void
             {
-                const auto& label = world.getComponent<ToolEntityLabelComponent>(entity);
-                if (entitySelectable(world, entity) && !isToolInternalEntity(world, entity) &&
+                if (label.selectable && !isToolInternalEntity(world, entity) &&
                     (toolui::matchesSearch(label.name, search) || toolui::matchesSearch(label.category, search)))
                     objects.push_back(entity);
                 if (world.hasComponent<HierarchyComponent>(entity))
@@ -982,19 +983,19 @@ namespace gts::tools
                     for (Entity child : world.getComponent<HierarchyComponent>(entity).children)
                         if (world.hasComponent<ToolEntityLabelComponent>(child) &&
                             world.hasComponent<TransformComponent>(child))
-                            self(self, child);
+                            self(self, child, world.getComponent<ToolEntityLabelComponent>(child));
                 }
             };
             if (root != INVALID_ENTITY && world.hasComponent<ToolEntityLabelComponent>(root))
-                append(append, root);
-            world.forEach<ToolEntityLabelComponent, TransformComponent>(
-                [&](Entity entity, const ToolEntityLabelComponent&, const TransformComponent&)
+                append(append, root, world.getComponent<ToolEntityLabelComponent>(root));
+            world.forEachNonstructural<const ToolEntityLabelComponent, const TransformComponent>(
+                [&](Entity entity, const ToolEntityLabelComponent& label, const TransformComponent&)
                 {
                     if (entity == root)
                         return;
                     const Entity parent = parentOf(world, entity);
                     if (parent == INVALID_ENTITY || !world.hasComponent<ToolEntityLabelComponent>(parent))
-                        append(append, entity);
+                        append(append, entity, label);
                 });
             refreshSeconds = 0.5f;
         }
