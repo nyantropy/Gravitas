@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 
+#include "Appearance.h"
 #include "GlmConfig.h"
 #include "MaterialInstanceHandle.h"
 
@@ -22,6 +23,7 @@ struct StaticMeshComponent
     // Set unlit for that effect. Tint alone preserves the authored lighting.
     glm::vec4 tint{1.0f};
     bool      unlit = false;
+    std::vector<gts::assets::PartStyle> partStyles;
 
     bool operator==(const StaticMeshComponent&) const = default;
 };

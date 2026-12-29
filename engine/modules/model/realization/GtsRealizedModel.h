@@ -1,4 +1,5 @@
 #pragma once
+#include "Appearance.h"
 #include <string>
 #include <variant>
 #include "GtsRealizedGeometry.h"
@@ -12,6 +13,7 @@ struct GtsRealizedModelOccurrence
     std::optional<uint32_t> hierarchyUseIndex;
     std::optional<uint32_t> poseNodeIndex;
     std::optional<uint32_t> garmentIndex;
+    size_t                  firstPart = 0;
 };
 
 struct GtsRealizedCloth
@@ -25,6 +27,7 @@ struct GtsRealizedCloth
 struct GtsRealizedModel
 {
     GtsModelHandle model;
+    std::vector<gts::assets::AppearancePart> parts;
     // Prepared before const publication; deterministic hierarchy errors remain extraction errors.
     std::variant<std::vector<glm::mat4>, std::string> authoredNodeTransforms;
     std::vector<GtsRealizedGeometry>                  geometry;

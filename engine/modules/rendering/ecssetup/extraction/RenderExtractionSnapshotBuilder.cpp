@@ -115,34 +115,30 @@ RenderExtractionSnapshot& RenderExtractionSnapshotBuilder::build(ECSWorld& world
         const uint32_t     existingIndex   = slotToIndex[rc.objectSSBOSlot];
         const bool         inserted        = existingIndex == InvalidIndex;
 
-        std::vector<SubmeshMaterialRuntimeBinding> submeshMaterials;
-        submeshMaterials.reserve(meshGpu.submeshMaterials.size());
-        for (MaterialInstanceHandle submeshMaterial : meshGpu.submeshMaterials)
-        {
-            if (!submeshMaterial.valid())
-            {
-                submeshMaterials.push_back({});
-                continue;
-            }
-
-            const MaterialGpuState* submeshMaterialGpu =
-                gts::rendering::MaterialRuntimeAccess::getGpuState(materials, submeshMaterial);
-            if (submeshMaterialGpu == nullptr)
-            {
-                submeshMaterials.push_back({});
-                continue;
-            }
-
-            submeshMaterials.push_back({submeshMaterialGpu->instance,
-                                        submeshMaterialGpu->gpuHandle,
-                                        submeshMaterialGpu->variantKey,
-                                        renderQueueForAlphaMode(submeshMaterialGpu->renderState.alphaMode)});
-        }
-
         if (!inserted && !anyDirty)
         {
             reusedCount += 1;
             continue;
+        }
+
+        std::vector<SubmeshMaterialRuntimeBinding> submeshMaterials;
+        submeshMaterials.reserve(meshGpu.submeshMaterials.size());
+        const auto& styles = meshGpu.boundStaticMesh.partStyles;
+        for (const auto handle : meshGpu.submeshMaterials)
+        {
+            const auto part = submeshMaterials.size();
+            auto& binding = submeshMaterials.emplace_back();
+            if (!styles.empty())
+                binding.style = styles.at(part);
+            if (!handle.valid() || !binding.style.visible)
+                continue;
+            const auto* state = gts::rendering::MaterialRuntimeAccess::getGpuState(materials, handle);
+            if (!state)
+                continue;
+            binding.material    = state->instance;
+            binding.materialGpu = state->gpuHandle;
+            binding.variantKey  = state->variantKey;
+            binding.renderQueue = renderQueueForAlphaMode(state->renderState.alphaMode);
         }
 
         uint32_t index = existingIndex;

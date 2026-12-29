@@ -1383,6 +1383,15 @@ associations even if a shared instance object survives. Rebinding is explicit.
 the base color of every rigid and skinned part after resolving material
 overrides. It leaves the material bindings and animation state intact.
 
+`instance.appearanceParts()` borrows the model’s visible node and material
+catalogue in draw order, including parts currently switched off.
+`instance.setAppearance(appearances, variant, preview)` resolves the selection
+before replacing instance-local styles. The optional temporary color source
+overrides the resolved colors. Hidden ranges skip both camera and shadow
+submission. Animation, transforms and world material handles are unchanged.
+Flat meshes with `useMeshMaterials` accept `StaticMeshComponent::partStyles`
+in submesh order. An empty list selects the original appearance.
+
 `instance.materialBindings()` returns an owned list of `GtsModelMaterialBinding`
 values (declared in `GtsModelInstance.h`), one entry per assigned
 logical slot, or an empty list when the material scope is invalid. Each entry

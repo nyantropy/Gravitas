@@ -110,6 +110,8 @@ namespace gts::rendering
             return;
         }
 
+        if (!mesh.partStyles.empty() && mesh.partStyles.size() != submeshes->size())
+            throw std::invalid_argument("Appearance range count mismatch for " + mesh.meshPath);
         meshGpu.submeshMaterials.reserve(submeshes->size());
         for (const SubmeshAssetData& submesh : *submeshes)
         {
@@ -180,6 +182,14 @@ namespace gts::rendering
             if (current.meshID != 0 && !current.ownsProceduralMeshResource && bound.meshPath == mesh.meshPath &&
                 bound.useMeshMaterials == mesh.useMeshMaterials && bound.unlit == mesh.unlit)
             {
+                if (bound.partStyles != mesh.partStyles)
+                {
+                    if (!mesh.partStyles.empty() && mesh.partStyles.size() != current.submeshMaterials.size())
+                        throw std::invalid_argument("Appearance range count mismatch for " + mesh.meshPath);
+                    bound.partStyles = mesh.partStyles;
+                    markMeshRepresentationDirty(world, entity);
+                    queueRenderObjectRefresh(world, entity);
+                }
                 if (bound.tint != mesh.tint)
                 {
                     bound.tint = mesh.tint;

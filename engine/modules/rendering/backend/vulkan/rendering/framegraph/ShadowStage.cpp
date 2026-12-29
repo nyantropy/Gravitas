@@ -1,3 +1,4 @@
+#include <optional>
 #include "SceneRenderInputs.h"
 #include "ShadowStage.h"
 #include "../skinning/VulkanSkinnedSceneRenderer.h"
@@ -117,13 +118,23 @@ void ShadowStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint32_t, co
                 vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 1, 1, &objects, 0, nullptr);
                 vkCmdPushConstants(cmd, layout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(glm::mat4), &face.viewProjection);
                 mesh_id_type bound = 0;
-                const auto   draw  = [&](mesh_id_type id, ssbo_id_type objectSlot, uint32_t first, uint32_t count)
+                const auto   draw  = [&](mesh_id_type          id,
+                                         ssbo_id_type          objectSlot,
+                                         uint32_t              first,
+                                         uint32_t              count,
+                                         std::optional<size_t> submesh)
                 {
                     const auto* mesh = resources.getMesh(id);
                     if (!mesh)
                     {
                         target.cacheValid = false;
                         return;
+                    }
+                    if (submesh)
+                    {
+                        const auto& range = mesh->submeshes.at(*submesh);
+                        first = range.firstIndex;
+                        count = range.indexCount;
                     }
                     if (bound != id)
                     {
@@ -133,10 +144,10 @@ void ShadowStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint32_t, co
                     vkCmdDrawIndexed(cmd, count ? count : mesh->metadata.indexCount, 1, first, 0, objectSlot);
                 };
                 for (const auto& caster : face.casters)
-                    draw(caster.meshID, caster.objectSlot, 0, 0);
+                    draw(caster.meshID, caster.objectSlot, 0, 0, caster.submesh);
                 for (const auto& caster : rigid)
                     if (caster.faces & bit)
-                        draw(caster.mesh, caster.slot, caster.firstIndex, caster.indexCount);
+                        draw(caster.mesh, caster.slot, caster.firstIndex, caster.indexCount, {});
                 if (models.skinned && (deforming & bit))
                     models.skinned->recordShadow(
                         cmd, currentFrame, renderPass->getRenderPass(), bit << shift, face.viewProjection);

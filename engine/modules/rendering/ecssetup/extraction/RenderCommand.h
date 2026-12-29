@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <array>
 #include <cstdint>
 #include <vector>
@@ -60,6 +61,8 @@ struct ShadowCaster
     ssbo_id_type objectSlot;
     uint64_t     geometryVersion;
     glm::mat4    modelMatrix;
+
+    std::optional<size_t> submesh;
 
     bool operator==(const ShadowCaster&) const = default;
 };

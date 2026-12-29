@@ -64,6 +64,9 @@ GtsModelRealizationResult realizeGtsModel(GtsModelHandle model)
                           model->identityPath().string()}}};
         }
     }
+    if (canonical)
+        result->parts = canonical->appearanceParts(false);
+    size_t firstPart = 0;
     for (uint32_t nodeIndex = 0; nodeIndex < model->nodes().size(); ++nodeIndex)
     {
         const auto& node = model->nodes()[nodeIndex];
@@ -126,6 +129,8 @@ GtsModelRealizationResult realizeGtsModel(GtsModelHandle model)
         }
         else if (node.skinBindingIndex)
             occurrence.hierarchyUseIndex = canonical->skinBindings[*node.skinBindingIndex].hierarchyUseIndex;
+        occurrence.firstPart = firstPart;
+        firstPart += result->geometry[occurrence.geometryIndex].primitives().size();
         result->occurrences.push_back(occurrence);
     }
     if (result->occurrences.empty())

@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "Appearance.h"
 #include "GlmConfig.h"
 #include "GtsModelHandle.h"
 #include "GtsModelCloth.h"
@@ -48,6 +49,11 @@ class GtsModelInstance
     ~GtsModelInstance();
     GtsModelInstance(const GtsModelInstance&)            = delete;
     GtsModelInstance& operator=(const GtsModelInstance&) = delete;
+
+    std::span<const gts::assets::AppearancePart> appearanceParts() const;
+    void setAppearance(const gts::assets::AssetAppearances& appearances,
+                       const std::string& variant = {},
+                       std::optional<gts::assets::MaterialColorSource> preview = {});
 
     const GtsModelHandle&                  model() const;
     std::span<const GtsAnimationOccurrence> animationOccurrences() const;
@@ -113,6 +119,7 @@ class GtsModelInstance
     GtsModelInstanceStatus
     failure(const std::string& code, const std::string& message, std::optional<uint32_t> use = {}) const;
 
+    std::vector<gts::assets::PartStyle> partStyles;
     GtsModelHandle                                   resource;
     std::shared_ptr<const GtsRealizedModel>          realized;
     std::shared_ptr<const GtsRealizedModelMaterials> materialSet;

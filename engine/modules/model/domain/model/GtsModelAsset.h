@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "Appearance.h"
 #include "GlmConfig.h"
 #include "GtsModelImage.h"
 #include "GtsModelCloth.h"
@@ -89,4 +90,6 @@ struct GtsModelAsset
     std::vector<GtsModelHierarchyUse> hierarchyUses;
     std::vector<GtsModelSkinBinding> skinBindings;
     std::vector<GtsModelCloth>        cloth;
+
+    std::vector<gts::assets::AppearancePart> appearanceParts(bool flat) const;
 };

@@ -6,6 +6,8 @@
 #include "GtsSkinPalette.h"
 #include "GtsAnimationPose.h"
 #include "GtsModelValidationMath.h"
+#include <algorithm>
+#include <span>
 #include <optional>
 #include <unordered_map>
 #include <stdexcept>
@@ -42,6 +44,10 @@ GtsModelExtractionResult extractModelRenderState(std::shared_ptr<const GtsModelI
                 throw std::runtime_error("Invalid occurrence geometry/node reference");
             auto geometry =
                 std::shared_ptr<const GtsRealizedGeometry>(model, &model->geometry[occurrence.geometryIndex]);
+            const auto styles = std::span(instance->partStyles);
+            const auto parts = styles.empty() ? styles : styles.subspan(occurrence.firstPart, geometry->primitives().size());
+            if (!parts.empty() && std::ranges::none_of(parts, &gts::assets::PartStyle::visible))
+                continue;
             const bool                            skinned = geometry->profile() == GtsGeometryProfile::Skinned;
             const auto* pose = occurrence.poseNodeIndex
                                    ? &instance->occurrences.at(occurrence.hierarchyUseIndex.value()).pose()
@@ -83,6 +89,9 @@ GtsModelExtractionResult extractModelRenderState(std::shared_ptr<const GtsModelI
             const auto cloth = occurrence.garmentIndex ? instance->clothSurfaces.at(*occurrence.garmentIndex) : nullptr;
             for (uint32_t primitive = 0; primitive < geometry->primitives().size(); ++primitive)
             {
+                const auto style = parts.empty() ? gts::assets::PartStyle{} : parts[primitive];
+                if (!style.visible)
+                    continue;
                 const auto handle = instance->materialFor(index, primitive);
                 if (!handle.valid())
                     throw std::runtime_error("Invalid material for primitive " + std::to_string(primitive));
@@ -105,7 +114,8 @@ GtsModelExtractionResult extractModelRenderState(std::shared_ptr<const GtsModelI
                                   .primitiveIndex    = primitive,
                                   .material          = found->second,
                                   .worldFromGeometry = worldFromGeometry,
-                                  .morphWeights      = weights};
+                                  .morphWeights      = weights,
+                                  .colorSource       = style.source};
                 if (skinned)
                     result.frame.skinnedDraws.push_back(
                         {std::move(draw), *occurrence.skinBindingIndex, palette, cloth});

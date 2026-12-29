@@ -7,6 +7,7 @@
 #include "FrustumCuller.h"
 #include "GlmConfig.h"
 #include "LightingFrameData.h"
+#include <algorithm>
 #include "MeshGpuComponent.h"
 #include "RenderCommand.h"
 #include "RenderExtractionSnapshot.h"
@@ -71,10 +72,20 @@ namespace gts::rendering
                 if (renderable.hasBounds && !FrustumCuller::isVisible(frustums[i], bounds.min, bounds.max))
                     continue;
                 const auto& mesh = world.getComponent<MeshGpuComponent>(renderable.entity);
-                faces[i].casters.push_back({renderable.meshID,
-                                            renderable.objectSSBOSlot,
-                                            mesh.boundDynamicGeometryVersion,
-                                            renderable.modelMatrix});
+                ShadowCaster caster{renderable.meshID, renderable.objectSSBOSlot,
+                                    mesh.boundDynamicGeometryVersion, renderable.modelMatrix, {}};
+                const auto& styles = mesh.boundStaticMesh.partStyles;
+                if (std::ranges::all_of(styles, &assets::PartStyle::visible))
+                {
+                    faces[i].casters.push_back(caster);
+                    continue;
+                }
+                for (size_t part = 0; part < styles.size(); ++part)
+                    if (styles[part].visible)
+                    {
+                        caster.submesh = part;
+                        faces[i].casters.push_back(caster);
+                    }
             }
         }
     }
