@@ -2680,6 +2680,15 @@ const auto& entries = document.requireArray("entries", 1);
 const auto count = document.int32Or("count", 1, {.minimum = 1});
 ```
 
+#### Appearance selection
+
+`Appearance.h` from `gravitas_asset_contracts` defines `gts::assets::AssetAppearances`.
+`resolveAppearance(parts, appearances, variant)` returns one `PartStyle` per input range.
+Defaults start visible with combined color. Each layer applies its optional color
+source to all parts, then named material colors and node/material visibility.
+A named variant applies after the defaults. An empty name selects defaults.
+Unknown selections or missing required inputs throw `std::invalid_argument`.
+
 #### Asset manifests
 
 Use the path to `asset.json` for preview, prefab parts and game setup. The
