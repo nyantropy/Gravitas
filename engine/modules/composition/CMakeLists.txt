@@ -1,4 +1,4 @@
-add_library(gravitas_composition STATIC SceneComposition.cpp)
+add_library(gravitas_composition STATIC SceneComposition.cpp Terrain.cpp)
 target_compile_features(gravitas_composition PUBLIC cxx_std_20)
 gravitas_enable_warnings(gravitas_composition)
 target_include_directories(gravitas_composition PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")

@@ -3166,6 +3166,15 @@ exposes `gts::physics::readColliders(owner, placement)` and
 the owning object and checks each shape against the supplied matrix. The
 writer returns the array value. Shape errors throw `std::invalid_argument`.
 
+#### Terrain
+
+`Terrain.h` in `gravitas_composition` defines `gts::scene::Terrain`.
+The centred XZ patch spans `size` metres (0.5–256 per axis) with `cells`
+subdivisions (1–256 per axis). Supply one finite height per intersection
+in rows from minimum to maximum Z, X varying fastest. The default is an
+8 m square with 64 cells per side. `validate()` rejects invalid grids.
+`geometry()` produces upward-facing triangles, with UV0 in metres.
+
 #### Scene composition
 
 Use [`gts::scene::Composition`](engine/modules/composition/SceneComposition.h)
