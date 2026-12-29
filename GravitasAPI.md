@@ -820,7 +820,7 @@ at their center so additive particles do not add another layer of haze.
 
 HDR scene color also requires linear filtering support for the floating-point
 target. The renderer reserves a bloom image at one quarter of the scene width
-and height. Positive `bloomStrength` enables a bright-pass draw into that image.
+and height. With `settings.rendering.lighting.bloomEnabled` (default true), positive `bloomStrength` enables a bright-pass draw into that image.
 The output shader blurs the highlights and adds them to scene color before
 exposure and tone mapping. The strength scales that contribution. UI and
 separate tool previews bypass bloom. Both `fogDensity` and `bloomStrength`
@@ -961,6 +961,14 @@ output dimensions; fixed mode also requires nonzero authored dimensions; scale
 mode requires a finite positive scale and rejects results beyond 32-bit extents.
 Scaled dimensions round to the nearest integer and are at least one pixel.
 `GraphicsSettingsApplyResult::accepted` accepts both Applied and Pending results.
+
+Use `requestApplyGraphicsSettings` for live changes. The accepted
+`GraphicsSettings::rendering.lighting` policy is read during main-view extraction
+and reported in `GraphicsRuntimeState::lighting`. Disabling bloom skips the
+bright-pass draw and blur while preserving scene exposure, authored strength
+and final composition. Lighting changes need no output recreation. A windowed
+scene extent change rebuilds scene attachments and their frame graph, retaining
+the output and synchronization resources. Headless output size is fixed at startup.
 
 `gravitas_rendering_contracts` provides `RenderViewportRect` in `RenderViewport.h`.
 `gravitas_rendering` provides `RenderPassVisibilityComponent::allVisible`.

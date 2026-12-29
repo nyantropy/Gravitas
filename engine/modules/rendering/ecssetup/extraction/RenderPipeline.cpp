@@ -59,10 +59,10 @@ RenderPipeline::RenderPipeline(bool frustumCullingEnabled) : visibility(frustumC
 {
 }
 
-const std::vector<RenderCommand>& RenderPipeline::build(ECSWorld& world)
+const std::vector<RenderCommand>& RenderPipeline::build(ECSWorld& world, const LightingSettings& lightingSettings)
 {
     const auto                t0       = std::chrono::steady_clock::now();
-    RenderExtractionSnapshot& snapshot = snapshotBuilder.build(world);
+    RenderExtractionSnapshot& snapshot = snapshotBuilder.build(world, lightingSettings);
     const auto                t1       = std::chrono::steady_clock::now();
 
     visibility.filter(snapshot);

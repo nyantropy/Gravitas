@@ -24,7 +24,7 @@ class RenderPipeline
 
     explicit RenderPipeline(bool frustumCullingEnabled = true);
 
-    const std::vector<RenderCommand>& build(ECSWorld& world);
+    const std::vector<RenderCommand>& build(ECSWorld& world, const LightingSettings& lightingSettings);
 
     GtsModelFrameData extractModels(ECSWorld& world, IResourceProvider* resources) const;
 

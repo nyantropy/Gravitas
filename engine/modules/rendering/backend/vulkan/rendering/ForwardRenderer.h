@@ -67,13 +67,13 @@ class ForwardRenderer
 
     // Depth format — resolved once in createDepthAttachment(), reused by
     // buildFrameGraph() and SceneRenderStage.
-    // Depth creation is now part of createFrameResources().
+    // Depth creation is now part of resizeSceneTargets().
     VkFormat   sceneColorFormat = VK_FORMAT_UNDEFINED;
     VkFormat   depthFormat = VK_FORMAT_UNDEFINED;
     VkExtent2D sceneRenderExtent{1, 1};
 
     // Frame graph — built once in createResources(), executed every frame.
-    // Frame setup is now createFrameResources().
+    // Frame setup is now rebuildFrameResources().
     // Declared after frame resources so stages are destroyed before attachments.
     GtsFrameGraph frameGraph;
 
@@ -98,15 +98,11 @@ class ForwardRenderer
 
     static float elapsedMs(std::chrono::steady_clock::time_point start, std::chrono::steady_clock::time_point end);
 
-    bool useInternalScaling() const;
-
     void uploadObjectData(std::span<const ObjectUploadCommand> uploads);
     void clearFrameGraph();
     void buildFrameGraph();
 
-    void createFrameResources();
-
-    void destroyFrameResources();
+    void releaseSceneTargets();
 
     void destroyEditorPreviewTarget();
 
@@ -128,15 +124,13 @@ class ForwardRenderer
 
     void requestScreenshot(const std::string& outputDirectory = {});
 
-    void setRenderResolution(uint32_t width, uint32_t height);
+    void resizeSceneTargets(uint32_t width, uint32_t height, bool scaled);
 
     VkExtent2D getSceneRenderExtent() const;
 
-    void setInternalScalingEnabled(bool enabled);
-
     void releaseFrameResources();
 
-    void rebuildFrameResources();
+    void rebuildFrameResources(uint32_t width, uint32_t height, bool scaled);
 
     texture_id_type ensureEditorPreviewTarget(uint32_t width, uint32_t height);
 

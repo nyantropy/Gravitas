@@ -80,7 +80,7 @@ class VulkanGraphics : public IGtsGraphicsModule
 
     void getViewportSize(int& width, int& height) const override;
 
-    GraphicsSettings getRequestedGraphicsSettings() const override;
+    const GraphicsSettings& getRequestedGraphicsSettings() const override;
 
     GraphicsRuntimeState getGraphicsRuntimeState() const override;
 

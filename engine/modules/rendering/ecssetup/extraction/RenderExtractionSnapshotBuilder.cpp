@@ -20,7 +20,7 @@ RenderExtractionSnapshotBuilder::~RenderExtractionSnapshotBuilder()
     unregisterFromWorld();
 }
 
-RenderExtractionSnapshot& RenderExtractionSnapshotBuilder::build(ECSWorld& world)
+RenderExtractionSnapshot& RenderExtractionSnapshotBuilder::build(ECSWorld& world, const LightingSettings& lightingSettings)
 {
     const auto start = std::chrono::steady_clock::now();
     registerWithWorld(world);
@@ -54,8 +54,8 @@ RenderExtractionSnapshot& RenderExtractionSnapshotBuilder::build(ECSWorld& world
     {
         snapshot.cameraUploads.resize(1);
         auto&      camera = snapshot.cameraUploads.front();
-        const auto lighting =
-            gts::rendering::extractLightingFrameData(world, snapshot.cameraWorldPosition, snapshot.frustum);
+        const auto lighting = gts::rendering::extractLightingFrameData(
+            world, snapshot.cameraWorldPosition, snapshot.frustum, lightingSettings);
         shadowVolumeChanged[0] =
             (camera.lighting.shadowSpot >= 0) != (lighting.shadowSpot >= 0) ||
             (lighting.shadowSpot >= 0 && camera.lighting.shadowViewProjection != lighting.shadowViewProjection);

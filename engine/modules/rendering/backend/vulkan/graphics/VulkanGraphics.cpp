@@ -282,7 +282,7 @@ void VulkanGraphics::getViewportSize(int& width, int& height) const
     windowManager->getOutputWindow()->getSize(width, height);
 }
 
-GraphicsSettings VulkanGraphics::getRequestedGraphicsSettings() const
+const GraphicsSettings& VulkanGraphics::getRequestedGraphicsSettings() const
 {
     return requested;
 }
@@ -311,6 +311,7 @@ GraphicsRuntimeState VulkanGraphics::getGraphicsRuntimeState() const
             break;
         }
     }
+    state.lighting = requested.rendering.lighting;
     state.pending = swapchainRecreatePending;
     return state;
 }
@@ -337,11 +338,12 @@ GraphicsSettingsApplyResult VulkanGraphics::applyGraphicsSettings(const Graphics
     if (config.startup.headless && *extent != Extent2D{output.width, output.height})
         return {GraphicsSettingsApplyStatus::Rejected, "Headless output resizing requires restart"};
 
-    const bool windowChanged    = requested.window != settings.window;
-    const bool resourcesChanged = windowChanged || *extent != renderExtent ||
-                                  requested.presentation.mode != settings.presentation.mode ||
-                                  requested.rendering.resolution.mode != settings.rendering.resolution.mode;
-    requested                   = settings;
+    const bool windowChanged       = requested.window != settings.window;
+    const bool presentationChanged = requested.presentation.mode != settings.presentation.mode;
+    const bool scaled              = settings.rendering.resolution.mode != RenderResolutionMode::MatchOutput;
+    const bool wasScaled           = requested.rendering.resolution.mode != RenderResolutionMode::MatchOutput;
+    const bool targetsChanged      = *extent != renderExtent || (!config.startup.hdrSceneColor && scaled != wasScaled);
+    requested                      = settings;
 
     if (windowChanged && windowManager)
     {
@@ -353,7 +355,13 @@ GraphicsSettingsApplyResult VulkanGraphics::applyGraphicsSettings(const Graphics
                                     requested.window.monitorName);
     }
 
-    swapchainRecreatePending = swapchainRecreatePending || resourcesChanged;
+    swapchainRecreatePending = swapchainRecreatePending || windowChanged || presentationChanged;
+    if (!config.startup.headless && !swapchainRecreatePending && targetsChanged)
+    {
+        waitIdle();
+        renderExtent = *extent;
+        renderer->resizeSceneTargets(renderExtent.width, renderExtent.height, scaled);
+    }
     if (!recreateSwapchainResourcesIfPossible())
         return {GraphicsSettingsApplyStatus::Pending, "Waiting for a drawable output"};
     return {GraphicsSettingsApplyStatus::Applied, {}};
@@ -396,9 +404,9 @@ bool VulkanGraphics::recreateSwapchainResourcesIfPossible()
     if (!extent)
         throw std::runtime_error("Cannot resolve render extent after output resize");
     renderExtent = *extent;
-    renderer->setInternalScalingEnabled(requested.rendering.resolution.mode != RenderResolutionMode::MatchOutput);
-    renderer->setRenderResolution(renderExtent.width, renderExtent.height);
-    renderer->rebuildFrameResources();
+    renderer->rebuildFrameResources(renderExtent.width,
+                                    renderExtent.height,
+                                    requested.rendering.resolution.mode != RenderResolutionMode::MatchOutput);
     swapchainRecreatePending = false;
     return true;
 }

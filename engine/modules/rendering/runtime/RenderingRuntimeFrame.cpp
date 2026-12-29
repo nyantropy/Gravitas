@@ -201,7 +201,7 @@ namespace gts::rendering
         static const std::vector<RenderCommand> emptyRenderList;
         if (buildWorld)
         {
-            renderPipeline->build(world);
+            renderPipeline->build(world, graphics.getRequestedGraphicsSettings().rendering.lighting);
             modelFrame = renderPipeline->extractModels(world, resources());
         }
 

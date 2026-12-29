@@ -74,8 +74,10 @@ namespace gts::rendering
         }
 
     } // namespace
-    LightingFrameData
-    extractLightingFrameData(ECSWorld& world, const glm::vec3& activeCameraPosition, const FrustumPlanes& frustum)
+    LightingFrameData extractLightingFrameData(ECSWorld&               world,
+                                               const glm::vec3&        activeCameraPosition,
+                                               const FrustumPlanes&    frustum,
+                                               const LightingSettings& settings)
     {
         struct RankedDirectional
         {
@@ -111,7 +113,8 @@ namespace gts::rendering
             frame.exposureEV    = std::isfinite(scene.exposureEV) ? std::clamp(scene.exposureEV, -10.0f, 10.0f) : 0.0f;
             frame.fogColor      = sanitizeLightColor(scene.fogColor);
             frame.fogDensity    = sanitizeLightIntensity(scene.fogDensity);
-            frame.bloomStrength = sanitizeLightIntensity(scene.bloomStrength);
+            if (settings.bloomEnabled)
+                frame.bloomStrength = sanitizeLightIntensity(scene.bloomStrength);
         }
 
         for (Entity entity : world.getAllEntitiesWith<DirectionalLightComponent>())

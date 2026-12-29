@@ -49,7 +49,7 @@ class IGtsGraphicsModule
     virtual RenderViewportRect sceneOutputViewport(RenderViewportRect viewport, int width, int height) const = 0;
 
     virtual void                             getViewportSize(int& width, int& height) const                      = 0;
-    virtual GraphicsSettings                 getRequestedGraphicsSettings() const                                = 0;
+    virtual const GraphicsSettings& getRequestedGraphicsSettings() const                                = 0;
     virtual GraphicsRuntimeState             getGraphicsRuntimeState() const                                     = 0;
     virtual std::vector<GraphicsMonitorInfo> getAvailableMonitors() const                                        = 0;
     virtual GraphicsSettingsApplyResult      applyGraphicsSettings(const GraphicsSettings& settings)             = 0;

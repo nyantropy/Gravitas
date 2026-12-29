@@ -36,11 +36,6 @@
 #include "output/HeadlessFrameOutputTarget.h"
 #include "output/WindowedFrameOutputTarget.h"
 
-bool ForwardRenderer::useInternalScaling() const
-{
-    return !config.headless && config.internalScalingEnabled;
-}
-
 void ForwardRenderer::buildFrameGraph()
 {
     frameGraph.setTimestampManager(timestampManager.get());
@@ -66,7 +61,7 @@ void ForwardRenderer::buildFrameGraph()
     uiStage                                    = stageRefs.uiStage;
 }
 
-void ForwardRenderer::createFrameResources()
+void ForwardRenderer::rebuildFrameResources(uint32_t width, uint32_t height, bool scaled)
 {
     if (config.headless)
     {
@@ -78,7 +73,7 @@ void ForwardRenderer::createFrameResources()
                                                                 VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT |
                                                                     VK_FORMAT_FEATURE_TRANSFER_SRC_BIT);
         frameOutputTarget     = std::make_unique<HeadlessFrameOutputTarget>(
-            backendContext, config.renderWidth, config.renderHeight, format);
+            backendContext, width, height, format);
     }
     else
         frameOutputTarget = std::make_unique<WindowedFrameOutputTarget>(backendContext);
@@ -86,9 +81,19 @@ void ForwardRenderer::createFrameResources()
                                                        frameOutputTarget->getFormat(),
                                                        frameOutputTarget->getExtent(),
                                                        frameOutputTarget->getPresentMode());
-    sceneRenderExtent = useInternalScaling()
-                            ? VkExtent2D{std::max(1u, config.renderWidth), std::max(1u, config.renderHeight)}
-                            : frameOutputTarget->getExtent();
+    frameManager = std::make_unique<FrameManager>(
+        backendContext, frameOutputTarget->getImages().size(), frameOutputTarget->requiresRenderFinishedSemaphore());
+    timestampManager = std::make_unique<VulkanTimestampManager>(
+        backendContext, GraphicsConstants::MAX_FRAMES_IN_FLIGHT, config.enableGpuTimestamps);
+    resizeSceneTargets(width, height, scaled);
+    frameOutputRecreateRequested = false;
+}
+
+void ForwardRenderer::resizeSceneTargets(uint32_t width, uint32_t height, bool scaled)
+{
+    if (depthAttachment)
+        releaseSceneTargets();
+    sceneRenderExtent = scaled ? VkExtent2D{width, height} : frameOutputTarget->getExtent();
     sceneColorFormat  = frameOutputTarget->getFormat();
     if (config.hdrSceneColor)
         sceneColorFormat = FormatUtil::findSupportedFormat(
@@ -98,7 +103,7 @@ void ForwardRenderer::createFrameResources()
             VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT | VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT |
                 VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT);
 
-    if (useInternalScaling() || config.hdrSceneColor)
+    if (scaled || config.hdrSceneColor)
     {
         AttachmentConfig colorConfig;
         colorConfig.width               = sceneRenderExtent.width;
@@ -133,14 +138,10 @@ void ForwardRenderer::createFrameResources()
     depthConfig.memoryPropertyFlags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
     depthConfig.imageAspectFlags    = VK_IMAGE_ASPECT_DEPTH_BIT;
     depthAttachment                 = std::make_unique<Attachment>(backendContext, depthConfig);
-    frameManager                    = std::make_unique<FrameManager>(
-        backendContext, frameOutputTarget->getImages().size(), frameOutputTarget->requiresRenderFinishedSemaphore());
-    timestampManager = std::make_unique<VulkanTimestampManager>(
-        backendContext, GraphicsConstants::MAX_FRAMES_IN_FLIGHT, config.enableGpuTimestamps);
     buildFrameGraph();
 }
 
-void ForwardRenderer::destroyFrameResources()
+void ForwardRenderer::releaseFrameResources()
 {
     try
     {
@@ -154,12 +155,9 @@ void ForwardRenderer::destroyFrameResources()
     {
         std::cerr << "Screenshot drain failed during frame-resource teardown: unknown error" << std::endl;
     }
-    clearFrameGraph();
+    releaseSceneTargets();
     frameManager.reset();
     timestampManager.reset();
-    depthAttachment.reset();
-    bloomAttachment.reset();
-    sceneColorAttachment.reset();
     frameOutputTarget.reset();
     currentFrame = 0;
 }
@@ -171,7 +169,7 @@ ForwardRenderer::ForwardRenderer(RendererConfig        config,
     : config(config), jobs(jobs), backendContext(backendContext), screenshotManager(backendContext), eventBus(eventBus)
 {
     resourceSystem = std::make_unique<RenderResourceManager>(backendContext);
-    createFrameResources();
+    rebuildFrameResources(config.renderWidth, config.renderHeight, config.internalScalingEnabled);
 }
 
 ForwardRenderer::~ForwardRenderer()
@@ -181,7 +179,7 @@ ForwardRenderer::~ForwardRenderer()
         std::cerr << "Renderer teardown wait failed (VkResult " << idle << ")\n";
     clearFrameGraph();
     destroyEditorPreviewTarget();
-    destroyFrameResources();
+    releaseFrameResources();
     resourceSystem.reset();
 }
 
@@ -204,31 +202,17 @@ void ForwardRenderer::requestScreenshot(const std::string& outputDirectory)
     screenshotOutputDirectory = outputDirectory;
 }
 
-void ForwardRenderer::setRenderResolution(uint32_t width, uint32_t height)
+void ForwardRenderer::releaseSceneTargets()
 {
-    config.renderWidth  = std::max(1u, width);
-    config.renderHeight = std::max(1u, height);
+    clearFrameGraph();
+    depthAttachment.reset();
+    bloomAttachment.reset();
+    sceneColorAttachment.reset();
 }
 
 VkExtent2D ForwardRenderer::getSceneRenderExtent() const
 {
     return sceneRenderExtent;
-}
-
-void ForwardRenderer::setInternalScalingEnabled(bool enabled)
-{
-    config.internalScalingEnabled = enabled;
-}
-
-void ForwardRenderer::releaseFrameResources()
-{
-    destroyFrameResources();
-}
-
-void ForwardRenderer::rebuildFrameResources()
-{
-    createFrameResources();
-    frameOutputRecreateRequested = false;
 }
 
 bool ForwardRenderer::consumeFrameOutputRecreateRequested()

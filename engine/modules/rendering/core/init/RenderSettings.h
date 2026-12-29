@@ -18,6 +18,11 @@ struct RenderResolutionSettings
     float                scale       = 1.0f;
 };
 
+struct LightingSettings
+{
+    bool bloomEnabled = true;
+};
+
 // how the scene is rendered
 struct RenderSettings
 {
@@ -27,7 +32,8 @@ struct RenderSettings
     // set to false to disable culling globally (useful for debugging)
     // belongs here because it is not part of the main draw pipeline as of right now, instead being a cpu pass before
     // drawcalls execute
-    bool frustumCullingEnabled = true;
+    bool             frustumCullingEnabled = true;
+    LightingSettings lighting;
 };
 
 std::optional<Extent2D> resolveRenderExtent(const RenderResolutionSettings& settings, Extent2D output);

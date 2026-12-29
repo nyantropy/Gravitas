@@ -13,6 +13,7 @@ struct GraphicsRuntimeState
     Extent2D                             renderExtent;
     std::optional<PresentModePreference> presentMode;
     bool                                 pending = false;
+    LightingSettings                     lighting;
 };
 
 // used when applying new graphics settings

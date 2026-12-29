@@ -57,7 +57,7 @@ class RenderExtractionSnapshotBuilder
     RenderExtractionSnapshotBuilder(const RenderExtractionSnapshotBuilder&)            = delete;
     RenderExtractionSnapshotBuilder& operator=(const RenderExtractionSnapshotBuilder&) = delete;
 
-    RenderExtractionSnapshot& build(ECSWorld& world);
+    RenderExtractionSnapshot& build(ECSWorld& world, const LightingSettings& lightingSettings);
 
     Metrics getLastMetrics() const;
 
