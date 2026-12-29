@@ -1,7 +1,9 @@
 #include "Audio.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <limits>
 #include <utility>
 #include <vector>
 #include <miniaudio.h>
@@ -13,6 +15,19 @@ namespace gts::audio
         bool finiteVector(const glm::vec3& value)
         {
             return std::isfinite(glm::dot(value, value));
+        }
+
+        constexpr auto   busCount   = static_cast<std::size_t>(Bus::Music) + 1;
+        constexpr double sampleRate = 48000;
+
+        bool validDuration(float seconds)
+        {
+            return seconds >= 0 && seconds * sampleRate <= std::numeric_limits<ma_uint32>::max();
+        }
+
+        bool validGain(float gain)
+        {
+            return std::isfinite(gain) && gain >= 0;
         }
 
         struct SoundDeleter
@@ -30,7 +45,8 @@ namespace gts::audio
         {
             Sound                     sound;
             std::shared_ptr<Playback> result;
-            bool                      spatial;
+            PlayOptions               options;
+            bool                      stopping = false;
         };
     } // namespace
 
@@ -50,7 +66,13 @@ namespace gts::audio
         std::vector<std::weak_ptr<Clip>> clips;
         std::vector<ActiveVoice>         voices;
 
-        explicit Impl(Output output);
+        std::array<Sound, busCount> buses;
+        std::array<bool, busCount>  paused{};
+        std::size_t                 maxVoices;
+        bool                        sceneSuspended = false;
+
+        explicit Impl(AudioConfig settings);
+        void collectFinished();
         ~Impl()
         {
             if (!initialized)
@@ -60,6 +82,8 @@ namespace gts::audio
             for (const auto& voice : voices)
                 voice.result->state = PlaybackState::Stopped;
             voices.clear();
+            for (auto i = buses.size(); i > 0; --i)
+                buses[i - 1].reset();
             // Resource handles can outlive the resource manager that owns their PCM.
             for (const auto& weak : clips)
                 if (const auto clip = weak.lock())
@@ -68,8 +92,14 @@ namespace gts::audio
         }
     };
 
-    Audio::Impl::Impl(Output output)
+    Audio::Impl::Impl(AudioConfig settings) : maxVoices(settings.maxVoices)
     {
+        const auto output = settings.output;
+        if (maxVoices == 0)
+        {
+            status.error = "Audio requires a positive voice limit";
+            return;
+        }
         status.output = output;
         if (output == Output::Disabled)
         {
@@ -83,7 +113,18 @@ namespace gts::audio
         config.sampleRate  = 48000;
         auto result        = ma_engine_init(&config, &engine);
         initialized        = result == MA_SUCCESS;
-        if (initialized && output == Output::Device)
+        if (initialized)
+        {
+            for (auto& bus : buses)
+            {
+                auto group = std::make_unique<ma_sound_group>();
+                result     = ma_sound_group_init(&engine, MA_SOUND_FLAG_NO_PITCH, buses.front().get(), group.get());
+                if (result != MA_SUCCESS)
+                    break;
+                bus.reset(group.release());
+            }
+        }
+        if (result == MA_SUCCESS && output == Output::Device)
         {
             status.backend = ma_get_backend_name(ma_engine_get_device(&engine)->pContext->backend);
             result         = ma_engine_start(&engine);
@@ -92,7 +133,7 @@ namespace gts::audio
             status.error = ma_result_description(result);
     }
 
-    Audio::Audio(AudioConfig config) : impl(std::make_unique<Impl>(config.output)) {}
+    Audio::Audio(AudioConfig config) : impl(std::make_unique<Impl>(config)) {}
 
     Audio::~Audio() = default;
 
@@ -120,7 +161,7 @@ namespace gts::audio
     bool Audio::setPosition(const Voice& voice, const glm::vec3& position)
     {
         const auto it = std::ranges::find(impl->voices, voice, &ActiveVoice::result);
-        if (it == impl->voices.end() || !it->spatial || !finiteVector(position))
+        if (it == impl->voices.end() || !it->options.source || !finiteVector(position))
             return false;
         ma_sound_set_position(it->sound.get(), position.x, position.y, position.z);
         return true;
@@ -164,6 +205,21 @@ namespace gts::audio
         return clip;
     }
 
+    void Audio::Impl::collectFinished()
+    {
+        std::erase_if(voices,
+                      [](const ActiveVoice& voice)
+                      {
+                          if (ma_sound_at_end(voice.sound.get()))
+                              voice.result->state = PlaybackState::Finished;
+                          else if (voice.stopping && !ma_sound_is_playing(voice.sound.get()))
+                              voice.result->state = PlaybackState::Stopped;
+                          else
+                              return false;
+                          return true;
+                      });
+    }
+
     Voice Audio::play(const ClipHandle& clip, const PlayOptions& options, std::string& error)
     {
         error = impl->status.error;
@@ -174,12 +230,18 @@ namespace gts::audio
             error = "Clip does not belong to this audio runtime";
             return {};
         }
-        if (!std::isfinite(options.gain) || options.gain < 0)
+        if (!validGain(options.gain))
         {
             error = "Invalid voice gain";
             return {};
         }
 
+        const auto bus = static_cast<std::size_t>(options.bus);
+        if (bus >= busCount || (options.lifetime == Lifetime::Engine && options.source))
+        {
+            error = "Invalid bus or spatial engine-lifetime voice";
+            return {};
+        }
         if (options.source)
         {
             const auto& source = *options.source;
@@ -190,12 +252,31 @@ namespace gts::audio
                 return {};
             }
         }
-        auto       sound  = std::make_unique<ma_sound>();
-        const auto result = ma_sound_init_copy(&impl->engine,
-                                               clip->source.get(),
-                                               options.source ? 0 : MA_SOUND_FLAG_NO_SPATIALIZATION,
-                                               nullptr,
-                                               sound.get());
+        if (impl->voices.size() >= impl->maxVoices)
+            impl->collectFinished();
+        auto victim = impl->voices.end();
+        if (impl->voices.size() >= impl->maxVoices)
+        {
+            // Voices stay in start order, so a tie picks the oldest.
+            victim = std::ranges::min_element(impl->voices,
+                                              {},
+                                              [](const ActiveVoice& voice)
+                                              {
+                                                  return voice.options.priority;
+                                              });
+            if (victim->options.priority >= options.priority)
+            {
+                error = "Audio voice limit reached";
+                return {};
+            }
+        }
+        auto       sound = std::make_unique<ma_sound>();
+        const auto result =
+            ma_sound_init_copy(&impl->engine,
+                               clip->source.get(),
+                               MA_SOUND_FLAG_NO_PITCH | (options.source ? 0 : MA_SOUND_FLAG_NO_SPATIALIZATION),
+                               impl->buses[bus].get(),
+                               sound.get());
         if (result != MA_SUCCESS)
         {
             error = ma_result_description(result);
@@ -212,17 +293,81 @@ namespace gts::audio
             ma_sound_set_position(sound.get(), p.x, p.y, p.z);
         }
         ma_sound_set_looping(sound.get(), options.loop);
-        ma_sound_set_volume(sound.get(), options.gain);
-        ActiveVoice voice{Sound(sound.release()), std::make_shared<Playback>(), options.source.has_value()};
+        ma_sound_set_fade_in_pcm_frames(sound.get(), options.gain, options.gain, 0);
+        ActiveVoice voice{Sound(sound.release()), std::make_shared<Playback>(), options};
+        if (victim != impl->voices.end())
+        {
+            victim->result->state = PlaybackState::Preempted;
+            impl->voices.erase(victim);
+        }
         impl->voices.push_back(std::move(voice));
         return impl->voices.back().result;
     }
 
-    bool Audio::stop(const Voice& voice)
+    void Audio::closeScene()
+    {
+        impl->hasListener    = false;
+        impl->sceneSuspended = false;
+        std::erase_if(impl->voices,
+                      [](const ActiveVoice& voice)
+                      {
+                          if (voice.options.lifetime == Lifetime::Engine &&
+                              voice.result->state != PlaybackState::Pending)
+                              return false;
+                          voice.result->state = PlaybackState::Stopped;
+                          return true;
+                      });
+    }
+
+    void Audio::suspendScene(bool suspended)
+    {
+        impl->sceneSuspended = suspended;
+    }
+
+    bool Audio::setBusPaused(Bus bus, bool paused)
+    {
+        const auto index = static_cast<std::size_t>(bus);
+        if (index >= busCount || !impl->status.error.empty())
+            return false;
+        impl->paused[index] = paused;
+        return true;
+    }
+
+    bool Audio::setBusGain(Bus bus, float gain, float seconds)
+    {
+        const auto index = static_cast<std::size_t>(bus);
+        if (index >= busCount || !impl->status.error.empty() || !validGain(gain) || !validDuration(seconds))
+            return false;
+        ma_sound_group_set_fade_in_pcm_frames(
+            impl->buses[index].get(), seconds == 0 ? gain : -1, gain, static_cast<ma_uint64>(seconds * sampleRate));
+        return true;
+    }
+
+    bool Audio::setGain(const Voice& voice, float gain, float seconds)
     {
         const auto it = std::ranges::find(impl->voices, voice, &ActiveVoice::result);
-        if (it == impl->voices.end())
+        if (it == impl->voices.end() || it->stopping || !validGain(gain) || !validDuration(seconds))
             return false;
+        float start = seconds == 0 ? gain : -1;
+        if (seconds > 0 && voice->state == PlaybackState::Pending)
+            start = it->options.gain;
+        ma_sound_set_fade_in_pcm_frames(it->sound.get(), start, gain, static_cast<ma_uint64>(seconds * sampleRate));
+        return true;
+    }
+
+    bool Audio::stop(const Voice& voice, float seconds)
+    {
+        const auto it = std::ranges::find(impl->voices, voice, &ActiveVoice::result);
+        if (it == impl->voices.end() || !validDuration(seconds))
+            return false;
+        if (seconds > 0 && voice->state == PlaybackState::Playing)
+        {
+            if (ma_sound_stop_with_fade_in_pcm_frames(it->sound.get(), static_cast<ma_uint64>(seconds * sampleRate)) !=
+                MA_SUCCESS)
+                return false;
+            it->stopping = true;
+            return true;
+        }
         it->result->state = PlaybackState::Stopped;
         impl->voices.erase(it);
         return true;
@@ -243,26 +388,29 @@ namespace gts::audio
             impl->voices.clear();
             return;
         }
+        impl->collectFinished();
         std::erase_if(impl->voices,
                       [this](const ActiveVoice& voice)
                       {
-                          if (voice.spatial && !impl->hasListener)
+                          if (voice.stopping || (voice.options.source && !impl->hasListener))
                               return false;
-                          if (voice.result->state == PlaybackState::Pending)
+                          auto*      sound  = voice.sound.get();
+                          auto&      state  = voice.result->state;
+                          const bool paused = impl->paused.front() ||
+                                              impl->paused[static_cast<std::size_t>(voice.options.bus)] ||
+                                              (impl->sceneSuspended && voice.options.lifetime == Lifetime::Scene);
+                          const auto target = paused ? PlaybackState::Paused : PlaybackState::Playing;
+                          if (state == target)
+                              return false;
+                          const auto result = paused ? ma_sound_stop(sound) : ma_sound_start(sound);
+                          if (result != MA_SUCCESS)
                           {
-                              const auto result = ma_sound_start(voice.sound.get());
-                              if (result != MA_SUCCESS)
-                              {
-                                  voice.result->state = PlaybackState::Failed;
-                                  voice.result->error = ma_result_description(result);
-                                  return true;
-                              }
-                              voice.result->state = PlaybackState::Playing;
+                              state               = PlaybackState::Failed;
+                              voice.result->error = ma_result_description(result);
+                              return true;
                           }
-                          if (!ma_sound_at_end(voice.sound.get()))
-                              return false;
-                          voice.result->state = PlaybackState::Finished;
-                          return true;
+                          state = target;
+                          return false;
                       });
     }
 

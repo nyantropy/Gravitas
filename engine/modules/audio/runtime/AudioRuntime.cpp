@@ -5,9 +5,20 @@
 #include <iostream>
 #include "AudioControllerContext.h"
 #include "EcsControllerContext.h"
+#include "GtsScene.h"
 
 namespace gts::audio
 {
+    // The installed module outlives the scene, including during load failure.
+    struct AudioRuntime::ScenePlayback
+    {
+        Audio& owner;
+        ~ScenePlayback()
+        {
+            owner.closeScene();
+        }
+    };
+
     AudioRuntime::AudioRuntime(AudioConfig config) : audio(config)
     {
         if (!audio.outputStatus().error.empty())
@@ -19,15 +30,30 @@ namespace gts::audio
         return "Audio";
     }
 
-    void AudioRuntime::supply(EcsControllerContext& ctx)
+    void AudioRuntime::supply(GtsScene& scene, EcsControllerContext& ctx)
     {
+        if (!scene.findSceneResource<ScenePlayback>())
+            scene.createSceneResource<ScenePlayback>(audio);
         ctx.frameData.edit<AudioControllerContext>().audio = &audio;
     }
 
-    void AudioRuntime::advance(double elapsedSeconds)
+    void AudioRuntime::afterSceneLoad(GtsScene& scene, EcsControllerContext& ctx)
+    {
+        // A scene may have cleared its initial resources in onLoad.
+        supply(scene, ctx);
+    }
+
+    void AudioRuntime::beforeSceneUnload(GtsScene&, EcsControllerContext& ctx)
+    {
+        ctx.frameData.edit<AudioControllerContext>().audio = nullptr;
+        audio.closeScene();
+    }
+
+    void AudioRuntime::advance(double elapsedSeconds, bool suspended)
     {
         if (!audio.outputStatus().error.empty())
             return;
+        audio.suspendScene(suspended);
         if (audio.outputStatus().output == Output::Device)
         {
             audio.update();

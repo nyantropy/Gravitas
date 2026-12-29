@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <filesystem>
 #include <memory>
 #include <optional>
@@ -18,7 +19,8 @@ namespace gts::audio
 
     struct AudioConfig
     {
-        Output output = Output::Disabled;
+        Output      output    = Output::Disabled;
+        std::size_t maxVoices = 64;
     };
 
     struct OutputStatus
@@ -49,8 +51,10 @@ namespace gts::audio
     {
         Pending,
         Playing,
+        Paused,
         Finished,
         Stopped,
+        Preempted,
         Failed
     };
 
@@ -62,10 +66,28 @@ namespace gts::audio
 
     using Voice = std::shared_ptr<const Playback>;
 
+    enum class Bus
+    {
+        Master,
+        Effects,
+        Voice,
+        Ambience,
+        Music
+    };
+
+    enum class Lifetime
+    {
+        Scene,
+        Engine
+    };
+
     struct PlayOptions
     {
-        bool                       loop = false;
-        float                      gain = 1.0f;
+        Bus                        bus      = Bus::Effects;
+        Lifetime                   lifetime = Lifetime::Scene;
+        int                        priority = 0;
+        bool                       loop     = false;
+        float                      gain     = 1.0f;
         std::optional<PointSource> source;
     };
 
@@ -80,7 +102,10 @@ namespace gts::audio
 
         ClipHandle          loadClip(const std::filesystem::path& path, std::string& error);
         Voice               play(const ClipHandle& clip, const PlayOptions& options, std::string& error);
-        bool                stop(const Voice& voice);
+        bool                stop(const Voice& voice, float seconds = 0);
+        bool                setGain(const Voice& voice, float gain, float seconds = 0);
+        bool                setBusGain(Bus bus, float gain, float seconds = 0);
+        bool                setBusPaused(Bus bus, bool paused);
         const OutputStatus& outputStatus() const;
         bool                setListener(const Listener& listener);
         bool                setPosition(const Voice& voice, const glm::vec3& position);
@@ -88,6 +113,9 @@ namespace gts::audio
         bool                renderOffline(std::span<float> stereo, std::string& error);
 
         private:
+        friend class AudioRuntime;
+        void closeScene();
+        void suspendScene(bool suspended);
         struct Impl;
         std::unique_ptr<Impl> impl;
     };

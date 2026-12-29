@@ -10,10 +10,13 @@ namespace gts::audio
         public:
         explicit AudioRuntime(AudioConfig config);
         const char* name() const override;
-        void        supply(EcsControllerContext& ctx);
-        void        advance(double elapsedSeconds);
+        void        supply(GtsScene& scene, EcsControllerContext& ctx);
+        void        afterSceneLoad(GtsScene& scene, EcsControllerContext& ctx) override;
+        void        beforeSceneUnload(GtsScene& scene, EcsControllerContext& ctx) override;
+        void        advance(double elapsedSeconds, bool suspended);
 
         private:
+        struct ScenePlayback;
         Audio  audio;
         double remainder = 0;
     };

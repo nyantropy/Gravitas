@@ -63,8 +63,8 @@ EcsControllerContext GravitasEngine::Impl::buildControllerContext(ECSWorld& worl
     ctx.activeSceneName                = &sceneManager.getActiveSceneName();
     rendering.window                   = window;
     rendering.sceneViewport            = rendering.window;
-    if (audioRuntime)
-        audioRuntime->supply(ctx);
+    if (audioRuntime && activeScene)
+        audioRuntime->supply(*activeScene, ctx);
     return ctx;
 }
 
@@ -157,10 +157,10 @@ void GravitasEngine::Impl::start()
 
         // Controller systems — timed for CPU profiling
         lastCtrlCpuMs = 0;
+        bool runScene = simulateScene;
         if (!editorFrame)
         {
             const auto           ctrlStart = std::chrono::steady_clock::now();
-            bool runScene = simulateScene;
             if (toolRuntime)
             {
                 if (toolRuntime->applyCommands(ctrlCtx))
@@ -183,7 +183,7 @@ void GravitasEngine::Impl::start()
         }
 
         if (audioRuntime)
-            audioRuntime->advance(realDt);
+            audioRuntime->advance(realDt, gameLoop.paused || !runScene);
 
         GtsCommandConsumer::consumeMatchingExtensions(engineCommands,
                                                       [this](const GtsExtensionCommand& command)

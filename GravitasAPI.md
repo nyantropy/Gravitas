@@ -610,6 +610,32 @@ to silence at the larger outer distance. Call `setPosition(voice, position)`
 to move it. Invalid poses and edits to non-spatial voices return false.
 Omit the source for non-spatial playback.
 
+### Voice controls and ownership
+
+`PlayOptions` defaults to a single scene play on `Bus::Effects`, unity gain
+and priority zero. Set `loop` for repeated playback. Choose Effects, Voice,
+Ambience or Music under Master. `setGain(voice, gain, seconds)` and
+`setBusGain(bus, gain, seconds)` accept finite nonnegative linear gain.
+Durations default to zero. A positive duration ramps to the new level.
+`stop(voice, seconds)` fades a playing voice before stopping. Pending and
+paused voices stop immediately. An explicit stop fade runs to completion
+on the mix clock. Edits return false for invalid values or unavailable
+targets. `setBusPaused(bus, paused)` freezes and resumes playback cursors
+at update. Muting with zero gain keeps time running.
+
+`AudioConfig::maxVoices` defaults to 64 and must be positive. Pending and
+paused voices count. At capacity, only a strictly higher integer priority
+can replace the oldest voice at the lowest priority. Its handle reports
+`PlaybackState::Preempted`. Other requests fail without disturbing playback.
+
+Engine pause and editor suspension pause scene voices independently of
+bus pause. The pause menu and VN execution profiles include the Audio
+group and can apply their own bus policy. Scene reset or unload stops
+scene voices and clears the listener. `Lifetime::Engine` allows non-spatial
+playback to continue across scenes. Unsubmitted starts are discarded on
+reset. Keep handles in memory only. There is no service during scene unload.
+Shutdown stops outstanding voices and invalidates clip handles.
+
 ## Transforms, camera and rendering descriptors
 
 Author [TransformComponent](engine/modules/transform/components/TransformComponent.h)
