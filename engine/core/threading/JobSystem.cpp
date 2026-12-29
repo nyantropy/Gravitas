@@ -50,13 +50,13 @@ namespace gts
         }
     };
 
-    JobSystem::JobSystem(std::uint32_t workerCount)
+    JobSystem::JobSystem(std::uint32_t workerCount) : workAvailable(workerCount)
     {
         workers.reserve(workerCount);
         try
         {
             for (std::uint32_t i = 0; i < workerCount; ++i)
-                workers.emplace_back(&JobSystem::workerLoop, this);
+                workers.emplace_back(&JobSystem::workerLoop, this, i);
         }
         catch (...)
         {
@@ -76,7 +76,8 @@ namespace gts
             std::lock_guard lock(mutex);
             stopping = true;
         }
-        workAvailable.notify_all();
+        for (auto& signal : workAvailable)
+            signal.notify_one();
         for (auto& worker : workers)
             worker.join();
     }
@@ -105,18 +106,19 @@ namespace gts
             if (active)
                 throw std::logic_error("Overlapping job dispatches on one JobSystem");
 
-            active    = &batch;
-            openSlots = helpers;
+            active      = &batch;
+            helperLimit = helpers;
             ++generation;
             lock.unlock();
 
+            // Reuse the same workers for short batches. Wider calls can still wake the entire set.
             for (std::uint32_t i = 0; i < helpers; ++i)
-                workAvailable.notify_one();
+                workAvailable[i].notify_one();
             batch.run(*this);
 
             // A late wake must not acquire the stack-owned batch after this point.
             lock.lock();
-            openSlots = 0;
+            helperLimit = 0;
             workersFinished.wait(lock,
                                  [this]
                                  {
@@ -128,22 +130,21 @@ namespace gts
             std::rethrow_exception(batch.error);
     }
 
-    void JobSystem::workerLoop()
+    void JobSystem::workerLoop(std::uint32_t index)
     {
         std::uint64_t    observed = 0;
         std::unique_lock lock(mutex);
         for (;;)
         {
-            workAvailable.wait(lock,
-                               [&]
-                               {
-                                   return stopping || (openSlots && observed != generation);
-                               });
+            workAvailable[index].wait(lock,
+                                      [&]
+                                      {
+                                          return stopping || (index < helperLimit && observed != generation);
+                                      });
             if (stopping)
                 return;
 
             observed = generation;
-            --openSlots;
             ++running;
             auto& batch = *active;
             lock.unlock();

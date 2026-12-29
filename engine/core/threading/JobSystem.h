@@ -33,17 +33,17 @@ namespace gts
         private:
         struct Batch;
         void dispatch(std::uint32_t count, const std::function<void(std::uint32_t)>& task, std::uint32_t maxWorkers);
-        void workerLoop();
+        void workerLoop(std::uint32_t index);
         void stopWorkers();
 
-        std::vector<std::thread> workers;
-        std::mutex               mutex;
-        std::condition_variable  workAvailable;
-        std::condition_variable  workersFinished;
-        bool                     stopping   = false;
-        Batch*                   active     = nullptr;
-        std::uint64_t            generation = 0;
-        std::uint32_t            openSlots  = 0;
-        std::uint32_t            running    = 0;
+        std::vector<std::thread>             workers;
+        std::mutex                           mutex;
+        std::vector<std::condition_variable> workAvailable;
+        std::condition_variable              workersFinished;
+        bool                                 stopping    = false;
+        Batch*                               active      = nullptr;
+        std::uint64_t                        generation  = 0;
+        std::uint32_t                        helperLimit = 0;
+        std::uint32_t                        running     = 0;
     };
 } // namespace gts
