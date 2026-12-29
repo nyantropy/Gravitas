@@ -302,7 +302,7 @@ namespace gts::assets
             }
             if (!expected || !std::ranges::equal(shapes, expected->colliders))
                 root.set("colliders", physics::writeColliders(shapes));
-            if (appearances)
+            if (appearances && *appearances != expected->appearances)
             {
                 validateAppearances(parts, *appearances);
                 GtsJsonValue::Array variants;
@@ -324,7 +324,7 @@ namespace gts::assets
                                  std::span<const AppearancePart>         parts,
                                  const AssetManifest&                    expected)
     {
-        return saveEdits(path, shapes, &expected, appearances == expected.appearances ? nullptr : &appearances, parts);
+        return saveEdits(path, shapes, &expected, &appearances, parts);
     }
 
     AssetManifest saveAssetColliders(const std::filesystem::path&            path,

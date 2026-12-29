@@ -21,6 +21,17 @@ namespace gts::rendering
         return (meshParent / materialPath).lexically_normal().string();
     }
 
+    assets::AppearancePart meshAppearancePart(const SubmeshAssetData& range, const MaterialAssetData& material)
+    {
+        return {"",
+                material.debugName,
+                hasVertexAttribute(range.attributes, VertexAttributeFlags::Color),
+                !material.baseColorTexture.empty(),
+                hasVertexAttribute(range.attributes, VertexAttributeFlags::UV0),
+                0,
+                material.id};
+    }
+
     std::vector<gts::assets::AppearancePart> loadMeshAppearanceParts(const std::string& path)
     {
         MeshAssetData mesh;
@@ -34,10 +45,7 @@ namespace gts::rendering
             const auto source = resolveSubmeshMaterialPath(path, range.material);
             if (!MaterialAssetSerializer::readFile(source, material, &error))
                 throw std::runtime_error(source + ": " + error);
-            parts.push_back({"", material.debugName,
-                             hasVertexAttribute(mesh.attributes, VertexAttributeFlags::Color),
-                             !material.baseColorTexture.empty(),
-                             hasVertexAttribute(mesh.attributes, VertexAttributeFlags::UV0)});
+            parts.push_back(meshAppearancePart(range, material));
         }
         return parts;
     }

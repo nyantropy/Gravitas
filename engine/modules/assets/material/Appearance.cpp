@@ -21,39 +21,43 @@ namespace gts::assets
         }
     }
 
-    std::vector<PartStyle> resolveAppearance(std::span<const AppearancePart> parts,
-                                             const AssetAppearances&         appearances,
-                                             const std::string&              variant,
+    std::vector<PartStyle> resolveAppearance(std::span<const AppearancePart>    parts,
+                                             const AssetAppearances&            appearances,
+                                             const std::string&                 variant,
                                              std::optional<MaterialColorSource> preview)
     {
         std::vector<PartStyle> styles(parts.size());
-        const auto apply = [&](const Appearance& appearance)
+        const auto             apply = [&](const Appearance& appearance)
         {
             if (appearance.colorSource)
                 for (auto& style : styles)
                     style.source = *appearance.colorSource;
             for (const auto& color : appearance.materials)
             {
-                bool found = false;
+                const AppearancePart* match = nullptr;
                 for (size_t i = 0; i < parts.size(); ++i)
                     if (parts[i].material == color.material)
                     {
+                        if (match && match->materialId != parts[i].materialId)
+                            throw std::invalid_argument("Ambiguous material '" + color.material + "'");
                         styles[i].source = color.source;
-                        found = true;
+                        match            = &parts[i];
                     }
-                if (!found)
+                if (!match)
                     throw std::invalid_argument("Unknown material '" + color.material + "'");
             }
             for (const auto& part : appearance.parts)
             {
-                bool found = false;
+                const AppearancePart* match = nullptr;
                 for (size_t i = 0; i < parts.size(); ++i)
                     if (parts[i].node == part.node && parts[i].material == part.material)
                     {
+                        if (match && (match->nodeId != parts[i].nodeId || match->materialId != parts[i].materialId))
+                            throw std::invalid_argument("Ambiguous part '" + part.node + "' / '" + part.material + "'");
                         styles[i].visible = part.visible;
-                        found = true;
+                        match             = &parts[i];
                     }
-                if (!found)
+                if (!match)
                     throw std::invalid_argument("Unknown part '" + part.node + "' / '" + part.material + "'");
             }
         };
@@ -71,7 +75,8 @@ namespace gts::assets
             if (styles[i].source == MaterialColorSource::VertexColor && !part.vertexColor)
                 throw std::invalid_argument(part.node + " / " + part.material + " requires COLOR_0");
             if (styles[i].source == MaterialColorSource::Texture && (!part.texture || !part.uv0))
-                throw std::invalid_argument(part.node + " / " + part.material + " requires a base color texture and UV0");
+                throw std::invalid_argument(part.node + " / " + part.material +
+                                            " requires a base color texture and UV0");
         }
         if (preview)
             for (auto& style : styles)

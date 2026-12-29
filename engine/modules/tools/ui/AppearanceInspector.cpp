@@ -61,7 +61,7 @@ namespace gts::tools
             row.enabled    = asset.editable || type == ToolCommandType::PreviewColor;
             row.enumValues = {{0, inherited}, {1, "Combined"}, {2, "Solid"}, {3, "Vertex color"}, {4, "Texture"}};
         };
-        auto& variant = rows.emplace_back(appearanceSelector(asset.appearances(),layer.name));
+        auto& variant        = rows.emplace_back(appearanceSelector(asset.appearances(), layer.name));
         variant.command.type = ToolCommandType::SelectAppearance;
         color("asset.preview", "Preview", ToolCommandType::PreviewColor, asset.preview, "As authored");
         color("asset.color",

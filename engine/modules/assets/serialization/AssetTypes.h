@@ -114,10 +114,11 @@ namespace gts::rendering
 
     struct SubmeshAssetData
     {
-        uint32_t       firstIndex = 0;
-        uint32_t       indexCount = 0;
-        AssetReference material;
-        std::string    debugName;
+        uint32_t             firstIndex = 0;
+        uint32_t             indexCount = 0;
+        AssetReference       material;
+        std::string          debugName;
+        VertexAttributeFlags attributes = VertexAttributeFlags::None;
     };
 
     struct MeshAssetData

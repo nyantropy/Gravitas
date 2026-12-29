@@ -168,6 +168,7 @@ namespace gts::rendering
             writer.writeU32(submesh.indexCount);
             writer.writeReference(submesh.material);
             writer.writeString(submesh.debugName);
+            writer.writeU32(static_cast<uint32_t>(submesh.attributes));
         }
 
         const size_t payloadSize     = writer.position() - payloadBegin;
@@ -238,11 +239,13 @@ namespace gts::rendering
         for (SubmeshAssetData& submesh : next.submeshes)
         {
             if (!reader.readU32(submesh.firstIndex) || !reader.readU32(submesh.indexCount) ||
-                !reader.readReference(submesh.material) || !reader.readString(submesh.debugName))
+                !reader.readReference(submesh.material) || !reader.readString(submesh.debugName) ||
+                !reader.readU32(attributes))
             {
                 setError(error, "Cooked mesh submesh data is truncated");
                 return false;
             }
+            submesh.attributes = static_cast<VertexAttributeFlags>(attributes);
         }
 
         if (!reader.consumed())

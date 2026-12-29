@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
@@ -58,6 +59,10 @@ namespace gts::assets
         bool        vertexColor;
         bool        texture;
         bool        uv0;
+
+        // Local identities distinguish repeated ranges from distinct sources sharing a name.
+        uint64_t nodeId     = 0;
+        uint64_t materialId = 0;
     };
 
     struct PartStyle
@@ -69,8 +74,8 @@ namespace gts::assets
     };
 
     void validateAppearances(std::span<const AppearancePart> parts, const AssetAppearances& appearances);
-    std::vector<PartStyle> resolveAppearance(std::span<const AppearancePart> parts,
-                                             const AssetAppearances&         appearances,
-                                             const std::string&              variant = {},
+    std::vector<PartStyle> resolveAppearance(std::span<const AppearancePart>    parts,
+                                             const AssetAppearances&            appearances,
+                                             const std::string&                 variant = {},
                                              std::optional<MaterialColorSource> preview = {});
 } // namespace gts::assets

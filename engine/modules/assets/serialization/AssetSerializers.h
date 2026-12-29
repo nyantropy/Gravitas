@@ -19,7 +19,7 @@ namespace gts::rendering
     };
 
     inline constexpr uint32_t CookedAssetMagic           = 0x54534147u; // GAST, little-endian.
-    inline constexpr uint16_t MeshAssetFormatVersion     = 1;
+    inline constexpr uint16_t MeshAssetFormatVersion     = 2;
     inline constexpr uint16_t MaterialAssetFormatVersion = 1;
     inline constexpr uint16_t TextureAssetFormatVersion  = 1;
     inline constexpr uint32_t CookedAssetHeaderSize      = 64;

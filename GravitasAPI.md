@@ -2697,6 +2697,10 @@ Defaults start visible with combined color. Each layer applies its optional colo
 source to all parts, then named material colors and node/material visibility.
 A named variant applies after the defaults. An empty name selects defaults.
 Unknown selections or missing required inputs throw `std::invalid_argument`.
+Catalogue entries carry local node and material identities to distinguish
+repeated draws of one part from ambiguous names. Only names are persisted.
+The same resolver rejects ambiguous selections during editing, cooking and
+runtime selection.
 Combined multiplies vertex and texture RGB. Solid uses neither. VertexColor and
 Texture select one input. Each keeps the material factor, object tint, texture
 alpha and shading model. Selection travels with the draw, so shared material
@@ -3254,8 +3258,14 @@ effect to an existing entity.
 Models follow **source → canonical import → optional cooking → model
 resource → world realization → per-entity instance → extraction**. Right-handed,
 Y-up, -Z-forward coordinates and authoritative entity placement are the common
-convention. A single static mesh on one identity root cooks to a v1
-`.gmesh` with `.gmat` and `.gtex` dependencies. Transformed, hierarchical,
+convention. A single static mesh on one identity root cooks to a v2
+`.gmesh` with `.gmat` and `.gtex` dependencies. Each range records its own
+vertex attributes so paint and UV availability can vary between materials.
+Rebuild cooked meshes from source. Readers reject earlier versions.
+`SubmeshAssetData::attributes` records the vertex attributes of that range.
+`meshAppearancePart(range, material)` in `MeshAssetGeometry.h` describes
+the matching flat draw for both validation and loading.
+Transformed, hierarchical,
 multi-mesh, skinned, morphing and animated models all use the same
 self-contained v2 `.gmodel`. It stores typed mesh streams, morph deltas, resolved node weights,
 material and image data, nodes, hierarchy mappings, joint bindings and clip
@@ -3783,6 +3793,9 @@ In **Assets → Materials & meshes**, choose **Default** or a named variant.
 **New** inherits the defaults. **Copy**, **Rename** and **Delete** edit the
 selected variant. Update placement references when changing a name.
 **Preview** temporarily overrides all RGB sources in the isolated viewer.
+Missing inputs appear white in preview. An authored selection requires the
+corresponding inputs for every affected range. **Add to World** uses the
+saved variant and waits for World to publish the scene camera.
 **Base RGB** and the selected material’s **Color** edit the draft. The input
 summary reports authored paint, base texture and UV0. Toggle **All parts**
 for a material or individual nodes for a model. **Reset** clears visibility

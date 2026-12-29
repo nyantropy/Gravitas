@@ -109,33 +109,10 @@ namespace gts::rendering
             return result;
         }
 
-        const auto validateAppearances = [&](const GtsModelAsset& visual)
-        {
-            if (options.appearances == assets::AssetAppearances{})
-                return;
-            const auto parts = visual.appearanceParts(flat);
-            for (const auto& part : parts)
-            {
-                if (!part.material.empty() &&
-                    std::ranges::count(visual.materials, part.material, &GtsModelMaterial::name) > 1)
-                    throw std::invalid_argument("Ambiguous material '" + part.material + "'");
-                if (!part.node.empty() && std::ranges::count(visual.nodes, part.node, &GtsModelNode::name) > 1)
-                    throw std::invalid_argument("Ambiguous node '" + part.node + "'");
-            }
-            assets::validateAppearances(parts, options.appearances);
-        };
         if (flat)
         {
-            try
-            {
-                validateAppearances(model);
-            }
-            catch (const std::invalid_argument& error)
-            {
-                addCookDiagnostic(result, AssetDiagnosticSeverity::Error, "ASSET_APPEARANCE", error.what(), sourcePath);
-                return result;
-            }
             // v1 has only UV0; reject image bindings that preparation cannot realize.
+            // v2 preserves each range’s input flags and still uses one UV set.
             const auto checkBinding = [&](const GtsModelImageBinding& binding)
             {
                 if (binding.texCoordSet != 0)
@@ -253,7 +230,8 @@ namespace gts::rendering
                 mesh.submeshes.push_back({primitive.firstIndex,
                                           primitive.indexCount,
                                           {},
-                                          mesh.debugName + "_primitive_" + std::to_string(mesh.submeshes.size())});
+                                          mesh.debugName + "_primitive_" + std::to_string(mesh.submeshes.size()),
+                                          primitive.metadata.attributes});
             if (mesh.generatedNormals)
                 addCookDiagnostic(result,
                                   AssetDiagnosticSeverity::Warning,
@@ -267,19 +245,6 @@ namespace gts::rendering
                                   "ASSET_COOK_GENERATED_TANGENTS",
                                   "mesh[" + std::to_string(meshIndex) +
                                       "]: static preparation generated missing tangents",
-                                  sourcePath);
-            if (flat && !options.vertexColorOnly &&
-                std::any_of(mesh.vertices.begin(),
-                            mesh.vertices.end(),
-                            [](const auto& vertex)
-                            {
-                                return vertex.color != glm::vec4(1);
-                            }))
-                addCookDiagnostic(result,
-                                  AssetDiagnosticSeverity::Warning,
-                                  "ASSET_COOK_VERTEX_COLORS_PRESENT",
-                                  "mesh[" + std::to_string(meshIndex) +
-                                      "]: vertexColorOnly remains an explicit cooking option",
                                   sourcePath);
             result.meshes.push_back(std::move(mesh));
         }
@@ -512,11 +477,30 @@ namespace gts::rendering
             mesh.id              = reference.id;
             if (mesh.debugName.empty())
                 mesh.debugName = sourceStem;
+            std::vector<assets::AppearancePart> parts;
             for (size_t j = 0; j < mesh.submeshes.size(); ++j)
             {
                 const auto slot            = model.meshes.front().primitives[j].materialIndex;
                 mesh.submeshes[j].material = slot ? materialReferences[*slot] : defaultMaterial;
                 addUniqueReference(mesh.dependencies, mesh.submeshes[j].material);
+                if (options.appearances != assets::AssetAppearances{})
+                {
+                    const auto& material = slot ? result.materials[*slot] : result.materials.back();
+                    parts.push_back(meshAppearancePart(mesh.submeshes[j], material));
+                }
+            }
+            if (!parts.empty())
+            {
+                try
+                {
+                    assets::validateAppearances(parts, options.appearances);
+                }
+                catch (const std::invalid_argument& error)
+                {
+                    addCookDiagnostic(result, AssetDiagnosticSeverity::Error, "ASSET_APPEARANCE", error.what(), sourcePath);
+                    result.outputs.clear();
+                    return result;
+                }
             }
             result.outputs.push_back({CookedAssetOutputType::Mesh, path, reference});
         }
@@ -586,7 +570,8 @@ namespace gts::rendering
                         }
                     }
                     prepareCloth(visual, options.cloth);
-                    validateAppearances(visual);
+                    if (options.appearances != assets::AssetAppearances{})
+                        assets::validateAppearances(visual.appearanceParts(), options.appearances);
                     bytes[i]   = serializeModelBundle(std::move(prepared), output.reference.id);
                     serialized = true;
                 }

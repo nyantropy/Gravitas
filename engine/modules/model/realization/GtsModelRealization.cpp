@@ -65,7 +65,7 @@ GtsModelRealizationResult realizeGtsModel(GtsModelHandle model)
         }
     }
     if (canonical)
-        result->parts = canonical->appearanceParts(false);
+        result->parts = canonical->appearanceParts();
     size_t firstPart = 0;
     for (uint32_t nodeIndex = 0; nodeIndex < model->nodes().size(); ++nodeIndex)
     {

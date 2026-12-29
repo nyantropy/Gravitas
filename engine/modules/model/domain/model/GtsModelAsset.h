@@ -91,5 +91,5 @@ struct GtsModelAsset
     std::vector<GtsModelSkinBinding> skinBindings;
     std::vector<GtsModelCloth>        cloth;
 
-    std::vector<gts::assets::AppearancePart> appearanceParts(bool flat) const;
+    std::vector<gts::assets::AppearancePart> appearanceParts() const;
 };

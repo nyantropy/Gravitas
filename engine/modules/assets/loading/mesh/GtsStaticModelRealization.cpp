@@ -70,7 +70,7 @@ namespace gts::rendering
                                           ? materials[*primitive.materialIndex]
                                           : defaultMaterial;
                 result.submeshes.push_back(
-                    {indexOffset + primitive.firstIndex, primitive.indexCount, material, mesh.name});
+                    {indexOffset + primitive.firstIndex, primitive.indexCount, material, mesh.name, primitive.metadata.attributes});
                 if (!material.empty() && std::find(result.dependencies.begin(), result.dependencies.end(), material) ==
                                              result.dependencies.end())
                     result.dependencies.push_back(material);

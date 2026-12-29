@@ -52,6 +52,21 @@ namespace gts::tools
         if (!shell)
             return false;
 
+        // A direct launch into Assets has no published scene camera until World runs.
+        if (std::exchange(pendingAssetPlacement, false) && activeWorkspace == ToolWorkspace::World)
+        {
+            if (const auto* asset = assetSession.selected())
+            {
+                scene::Node node;
+                node.name         = asset->displayName;
+                auto& visual      = node.source.emplace<scene::Visual>();
+                visual.manifest   = asset->resourcePath;
+                visual.appearance = asset->selectedAppearance().name;
+                node.local.scale  = asset->manifest.scale;
+                worldEditor.place(ctx, state, std::move(node), &asset->manifest.bounds);
+            }
+        }
+
         const auto  previous       = activeWorkspace;
         auto* const inspectedAsset = previous == ToolWorkspace::Assets ? assetSession.selected() : nullptr;
         for (const ToolCommand& command : shell->consumeCommands())
@@ -71,14 +86,7 @@ namespace gts::tools
                 if (const auto* asset = assetSession.selected(); asset && asset->valid &&
                     !asset->sourceMissing && !asset->history.dirty())
                 {
-                    worldEditor.syncScene(ctx.world, state);
-                    scene::Node node;
-                    node.name        = asset->displayName;
-                    auto& visual = node.source.emplace<scene::Visual>();
-                    visual.manifest = asset->resourcePath;
-                    visual.appearance = asset->selectedAppearance().name;
-                    node.local.scale = asset->manifest.scale;
-                    worldEditor.place(ctx, state, std::move(node), &asset->manifest.bounds);
+                    pendingAssetPlacement = true;
                     activeWorkspace = ToolWorkspace::World;
                 }
                 break;
@@ -134,7 +142,6 @@ namespace gts::tools
             case ToolCommandType::SetMaterialVisible:
             case ToolCommandType::ResetVisibility:
             case ToolCommandType::SaveAsset:
-
             case ToolCommandType::RevertAsset:
             {
                 if (!inspectedAsset || inspectedAsset != assetSession.selected())
@@ -143,8 +150,9 @@ namespace gts::tools
                 auto& highlight = debugdraw::ensureSettings(ctx.world).colliderHighlight;
                 try
                 {
-                    const auto selection = asset.applyCommand(command, highlight.shape, previewCoordinator.assetPlayback(&asset).parts);
-                    highlight            = {selection, INVALID_ENTITY, asset.manifestPath};
+                    const auto selection =
+                        asset.applyCommand(command, highlight.shape, previewCoordinator.assetPlayback(&asset).parts);
+                    highlight = {selection, INVALID_ENTITY, asset.manifestPath};
                 }
                 catch (const std::exception& error)
                 {
