@@ -358,7 +358,7 @@ namespace gts::tools
                 world.addComponent(replacement, ToolEntityLabelComponent{node->name, "Object"});
                 entity = replacement;
             }
-            else if (visual->unlit != previous.unlit)
+            else if (visual->unlit != previous.unlit || visual->appearance != previous.appearance)
                 visual->prepare(ctx, assetsRoot()).applyMaterial(world, entity);
             else
                 rendering::setVisualTint(world, entity, glm::vec4(visual->tint, 1));

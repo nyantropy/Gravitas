@@ -10,6 +10,28 @@
 
 namespace gts::tools
 {
+    ToolPropertyDescriptor appearanceSelector(const assets::AssetAppearances& choices, const std::string& selected)
+    {
+        ToolPropertyDescriptor row;
+        row.id          = "appearance";
+        row.displayName = "Variant";
+        row.kind        = ToolPropertyKind::Enum;
+        row.enumValues.push_back({0, "Default"});
+        for (const auto& item : choices.variants)
+        {
+            const auto index = static_cast<uint32_t>(row.enumValues.size());
+            if (item.name == selected)
+                row.uintValue = index;
+            row.enumValues.push_back({index, item.name});
+        }
+        if (!selected.empty() && !row.uintValue)
+        {
+            row.uintValue = static_cast<uint32_t>(row.enumValues.size());
+            row.enumValues.push_back({row.uintValue, "Missing: " + selected});
+        }
+        return row;
+    }
+
     ToolPropertySection describeAppearance(const AssetBrowserEntry& asset, const AssetPreviewPlayback& playback)
     {
         ToolPropertySection section;
@@ -39,10 +61,8 @@ namespace gts::tools
             row.enabled    = asset.editable || type == ToolCommandType::PreviewColor;
             row.enumValues = {{0, inherited}, {1, "Combined"}, {2, "Solid"}, {3, "Vertex color"}, {4, "Texture"}};
         };
-        auto& variant = selector("asset.variant", "Variant", ToolCommandType::SelectAppearance, asset.variant);
-        variant.enumValues.push_back({0, "Default"});
-        for (const auto& item : asset.appearances().variants)
-            variant.enumValues.push_back({static_cast<uint32_t>(variant.enumValues.size()), item.name});
+        auto& variant = rows.emplace_back(appearanceSelector(asset.appearances(),layer.name));
+        variant.command.type = ToolCommandType::SelectAppearance;
         color("asset.preview", "Preview", ToolCommandType::PreviewColor, asset.preview, "As authored");
         color("asset.color",
               "Base RGB",

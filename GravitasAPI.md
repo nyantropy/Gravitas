@@ -3211,7 +3211,7 @@ and nonzero scale. The node's `source` selects its contents.
 | JSON type | C++ source | Fields and behavior |
 |---|---|---|
 | `group` | `std::monostate` | A transform for grouping or for a named location. The host interprets markers. |
-| `visual` | `gts::scene::Visual` | A `manifest` path to an `asset.json` relative to the assets root. Use either `tint` or `unlitTint` for RGB values in [0, 1]. The default is white with manifest shading. |
+| `visual` | `gts::scene::Visual` | A `manifest` path to an `asset.json` relative to the assets root. Optional `appearance` selects a named manifest variant. Use either `tint` or `unlitTint` for RGB values in [0, 1]. The default is white with manifest shading. |
 | `pointLight` | `PointLightComponent` | RGB `color` and optional `range`, `intensity`, `falloff`, `enabled`, `priority` and `castsShadows`. Light range and intensity are independent of parent scale. |
 | `effect` | `gts::scene::Effect` | A JSON `path` relative to the particles directory beside the assets root, plus optional `enabled`, `intensityScale` and `emissionStrength`. |
 | `prefab` | `gts::scene::PrefabReference` | Set `prefab` to the definition's file stem. Omit `children`. The placement owns its name and local transform. |
@@ -3688,6 +3688,12 @@ pose, keeping any prefab links. Use **Details → Parent** to move an object
 under a group or back to **Root**. This preserves the world pose and rejects
 duplicate sibling names, cycles and transforms that require shear. Edit
 local position, rotation in degrees and nonzero scale in **Details**.
+
+**Assets → Add to World** keeps the selected variant and excludes the temporary
+preview color. The World visual inspector changes **Variant** in place.
+Scene and prefab files store its exact name, omitting the field for the default.
+Update references after renaming or deleting a variant. Missing variants fail
+instantiation.
 
 **Assets → Add to World** places a visual three units along the camera's
 center ray. It aligns the base to the nearest selectable bounds below the

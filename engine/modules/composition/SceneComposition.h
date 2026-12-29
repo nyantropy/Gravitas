@@ -25,6 +25,7 @@ namespace gts::scene
         std::string manifest;
         glm::vec3   tint{1.0f};
         bool        unlit = false;
+        std::string appearance{};
 
         rendering::VisualAsset prepare(const EcsControllerContext&          context,
                                        const std::filesystem::path&         assetsRoot,

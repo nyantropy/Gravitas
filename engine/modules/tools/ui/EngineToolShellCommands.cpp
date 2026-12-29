@@ -74,7 +74,9 @@ namespace gts::tools
                     worldEditor.syncScene(ctx.world, state);
                     scene::Node node;
                     node.name        = asset->displayName;
-                    node.source      = scene::Visual{asset->resourcePath};
+                    auto& visual = node.source.emplace<scene::Visual>();
+                    visual.manifest = asset->resourcePath;
+                    visual.appearance = asset->selectedAppearance().name;
                     node.local.scale = asset->manifest.scale;
                     worldEditor.place(ctx, state, std::move(node), &asset->manifest.bounds);
                     activeWorkspace = ToolWorkspace::World;

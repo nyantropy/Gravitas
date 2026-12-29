@@ -1,4 +1,5 @@
 #include "NodeInspector.h"
+#include "AppearanceInspector.h"
 
 #include <algorithm>
 #include <array>
@@ -85,7 +86,14 @@ namespace gts::tools
             }
             if (visual.uintValue == assets.size())
                 visual.enumValues.push_back({visual.uintValue, "Missing visual"});
+            const auto selected = visual.uintValue;
             fields.push_back(std::move(visual));
+            if (selected < assets.size())
+            {
+                const auto& choices = assets[selected].manifest.appearances;
+                if (!choices.variants.empty() || !part->appearance.empty())
+                    fields.push_back(appearanceSelector(choices, part->appearance));
+            }
             fields.push_back(boolProperty("unlit", "Unlit", part->unlit));
             addColor(sections, part->tint);
         }
@@ -161,7 +169,23 @@ namespace gts::tools
         if (auto* visual = std::get_if<scene::Visual>(&source))
         {
             if (command.value == "manifest")
-                visual->manifest = browser.assets().at(command.uintValue).resourcePath;
+            {
+                const auto& path = browser.assets().at(command.uintValue).resourcePath;
+                if (visual->manifest != path)
+                {
+                    visual->manifest = path;
+                    visual->appearance.clear();
+                }
+            }
+            else if (command.value == "appearance")
+            {
+                const auto& choices = browser.assets();
+                const auto selected = std::ranges::find(choices, visual->manifest, &AssetBrowserEntry::resourcePath);
+                if (selected == choices.end() || !selected->valid)
+                    throw std::runtime_error("Select an available visual");
+                const auto& variants = selected->manifest.appearances.variants;
+                visual->appearance = command.uintValue ? variants.at(command.uintValue - 1).name : "";
+            }
             else if (command.value == "unlit")
                 visual->unlit = command.boolValue;
             else if (command.value.starts_with("color") && command.index < 3)

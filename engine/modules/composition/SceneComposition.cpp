@@ -86,6 +86,8 @@ namespace gts::scene
                     auto& visual    = node.source.emplace<Visual>();
                     visual.manifest = entry.requireNonBlankString("manifest");
                     validatePath(visual.manifest, Resource::Manifest);
+                    if (entry.find("appearance"))
+                        visual.appearance = entry.requireNonBlankString("appearance");
                     visual.unlit = entry.find("unlitTint") != nullptr;
                     if (visual.unlit && entry.find("tint"))
                         throw std::runtime_error("Specify either tint or unlitTint for a visual");
@@ -166,6 +168,8 @@ namespace gts::scene
                 {
                     entry.emplace_back("type", "visual");
                     entry.emplace_back("manifest", visual->manifest);
+                    if (!visual->appearance.empty())
+                        entry.emplace_back("appearance", visual->appearance);
                     if (visual->unlit || visual->tint != glm::vec3(1))
                         entry.emplace_back(visual->unlit ? "unlitTint" : "tint", visual->tint);
                 }
@@ -224,7 +228,7 @@ namespace gts::scene
                                  Entity                       parent)
         {
             const auto             active = resolveColliders(context.world, definition, colliders);
-            rendering::VisualAsset asset(context, definition, glm::vec4(visual.tint, 1), visual.unlit);
+            rendering::VisualAsset asset(context, definition, glm::vec4(visual.tint, 1), visual.unlit, visual.appearance);
             asset.preload(context);
             const Entity entity = asset.instantiate(context.world, local);
             try
@@ -355,7 +359,7 @@ namespace gts::scene
                                            std::vector<physics::ColliderShape>* defaults) const
     {
         auto                   definition = loadVisualManifest(assetsRoot, manifest);
-        rendering::VisualAsset asset(context, definition, glm::vec4(tint, 1), unlit);
+        rendering::VisualAsset asset(context, definition, glm::vec4(tint, 1), unlit, appearance);
         if (defaults)
             *defaults = resolveColliders(context.world, definition, std::nullopt);
         return asset;
