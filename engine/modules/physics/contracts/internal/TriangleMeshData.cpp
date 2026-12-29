@@ -97,7 +97,11 @@ namespace gts::physics
         const auto   begin = triangles.begin() + first;
         const auto   end   = begin + count;
         const size_t left  = count / 2;
-        std::ranges::nth_element(begin, begin + left, end, {}, centroidSum);
+        std::nth_element(begin, begin + left, end,
+                         [&](const auto& a, const auto& b)
+                         {
+                             return centroidSum(a) < centroidSum(b);
+                         });
         const size_t child = nodes.size();
         node.first         = child;
         node.count         = 0;
