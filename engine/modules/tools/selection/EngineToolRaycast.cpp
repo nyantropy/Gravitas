@@ -41,13 +41,14 @@ namespace gts::tools
         return EngineToolPickRay{glm::vec3(nearPoint), direction / length};
     }
 
-    std::optional<EngineToolHit> pickToolEntity(ECSWorld& world, const EngineToolPickRay& ray, Entity preferredRoot)
+    std::optional<EngineToolHit>
+    pickToolEntity(ECSWorld& world, const EngineToolPickRay& ray, Entity preferredRoot, Entity exclude)
     {
         std::optional<EngineToolHit> hit;
         bool                         inDocument = false;
-        const auto                   consider   = [&](Entity entity, std::optional<float> distance, bool volume)
+        const auto consider = [&](Entity entity, std::optional<float> distance, bool volume, glm::vec3 normal)
         {
-            if (isToolInternalEntity(world, entity) || !entitySelectable(world, entity))
+            if (entity == exclude || isToolInternalEntity(world, entity) || !entitySelectable(world, entity))
                 return;
 
             if (!distance || *distance < 0.0001f)
@@ -56,14 +57,16 @@ namespace gts::tools
             // Large host bounds can enclose an entire room. Prefer objects being edited.
             Entity selection = entity;
             bool   authored  = false;
-            if (preferredRoot != INVALID_ENTITY)
+            if (preferredRoot != INVALID_ENTITY || exclude != INVALID_ENTITY)
             {
                 for (Entity current = entity; world.hasComponent<HierarchyComponent>(current);)
                 {
                     current = world.getComponent<HierarchyComponent>(current).parent;
+                    if (current == exclude && exclude != INVALID_ENTITY)
+                        return;
                     if (world.hasComponent<ToolPrefabInstanceComponent>(current))
                         selection = current;
-                    if (current == preferredRoot)
+                    if (preferredRoot != INVALID_ENTITY && current == preferredRoot)
                     {
                         authored = true;
                         break;
@@ -74,7 +77,7 @@ namespace gts::tools
                 return;
             if (hit && authored == inDocument && *distance >= hit->distance)
                 return;
-            hit        = EngineToolHit{entity, selection, *distance};
+            hit        = EngineToolHit{entity, selection, *distance, normal};
             inDocument = authored;
         };
         const auto boundsEntry = [&](const glm::mat4& matrix, const BoundsComponent& bounds)
@@ -87,36 +90,53 @@ namespace gts::tools
         world.forEachNonstructural<const WorldTransformComponent, const BoundsComponent>(
             [&](Entity entity, const WorldTransformComponent& transform, const BoundsComponent& bounds)
             {
-                consider(entity, boundsEntry(transform.matrix, bounds), false);
+                if (world.hasComponent<ColliderComponent>(entity))
+                    for (const auto& shape : world.getComponent<ColliderComponent>(entity).shapes)
+                        if (std::holds_alternative<physics::TriangleMesh>(shape.geometry))
+                            return;
+                const auto distance = boundsEntry(transform.matrix, bounds);
+                if (!distance)
+                    return;
+                const auto      inverse = glm::inverse(transform.matrix);
+                const glm::vec3 local(inverse *
+                                      glm::vec4(ray.origin + ray.direction * static_cast<float>(*distance), 1));
+                const auto      offsets = local - (bounds.min + bounds.max) * 0.5f;
+                const auto      gaps    = glm::abs(glm::abs(offsets) - (bounds.max - bounds.min) * 0.5f);
+                int             axis    = gaps.x < gaps.y ? 0 : 1;
+                if (gaps.z < gaps[axis])
+                    axis = 2;
+                glm::vec3 normal(0);
+                normal[axis] = offsets[axis] < 0 ? -1 : 1;
+                consider(entity, distance, false, glm::normalize(glm::transpose(glm::mat3(inverse)) * normal));
             });
 
         // Volume guides are pickable in the active document, never a floor for placing new objects.
-        if (preferredRoot == INVALID_ENTITY || !world.hasAny<debugdraw::DebugDrawSettingsComponent>())
-            return hit;
-        const auto& settings = world.getSingleton<debugdraw::DebugDrawSettingsComponent>();
-        if (settings.enabled && settings.showColliders)
-        {
-            world.forEachNonstructural<const WorldTransformComponent, const ColliderComponent>(
-                [&](Entity entity, const WorldTransformComponent& transform, const ColliderComponent& colliders)
+        const auto* settings = world.hasAny<debugdraw::DebugDrawSettingsComponent>()
+                                   ? &world.getSingleton<debugdraw::DebugDrawSettingsComponent>()
+                                   : nullptr;
+        const bool  guides   = preferredRoot != INVALID_ENTITY && exclude == INVALID_ENTITY && settings &&
+                               settings->enabled && settings->showColliders;
+        world.forEachNonstructural<const WorldTransformComponent, const ColliderComponent>(
+            [&](Entity entity, const WorldTransformComponent& transform, const ColliderComponent& colliders)
+            {
+                for (const auto& shape : colliders.shapes)
                 {
-                    for (const auto& shape : colliders.shapes)
+                    if (std::holds_alternative<physics::TriangleMesh>(shape.geometry))
                     {
-                        if (std::holds_alternative<physics::TriangleMesh>(shape.geometry))
-                        {
-                            const auto surface = physics::raycastTriangleMesh(
-                                shape, transform.matrix, ray.origin, ray.direction, std::numeric_limits<float>::max());
-                            if (surface)
-                                consider(entity, surface->distance, true);
-                        }
-                        else if (!world.hasComponent<BoundsComponent>(entity))
-                        {
-                            consider(entity,
-                                     boundsEntry(transform.matrix * shape.localBoundsTransform().getModelMatrix(), {}),
-                                     true);
-                        }
+                        const auto surface = physics::raycastTriangleMesh(
+                            shape, transform.matrix, ray.origin, ray.direction, std::numeric_limits<float>::max());
+                        if (surface)
+                            consider(entity, surface->distance, false, surface->normal);
                     }
-                });
-        }
+                    else if (guides && !world.hasComponent<BoundsComponent>(entity))
+                    {
+                        consider(entity,
+                                 boundsEntry(transform.matrix * shape.localBoundsTransform().getModelMatrix(), {}),
+                                 true,
+                                 {});
+                    }
+                }
+            });
         return hit;
     }
 

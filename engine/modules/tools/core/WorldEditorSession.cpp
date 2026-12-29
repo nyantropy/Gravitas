@@ -699,6 +699,20 @@ namespace gts::tools
                     }
                     edit.change = TransformEdit{node.local, local};
                 }
+                else if (command.value == "surface.align")
+                {
+                    alignSlope = command.boolValue;
+                    break;
+                }
+                else if (command.value == "surface.drop" || command.value == "surface.place")
+                {
+                    drop         = command.value == "surface.drop";
+                    placing      = drop || command.boolValue ? state.selectedEntity : INVALID_ENTITY;
+                    state.status = placing == INVALID_ENTITY
+                                       ? "Placement off"
+                                       : "Click the surface to place  |  Toggle Place off to cancel";
+                    break;
+                }
                 else if (command.value.starts_with("brush."))
                 {
                     if (command.value == "brush.tool")
@@ -1012,6 +1026,21 @@ namespace gts::tools
             parent.command.type  = ToolCommandType::ReparentNode;
             parent.uintValue     = parentOf(world, revealed).id;
             parent.enumValues    = parentChoices;
+            if (std::holds_alternative<scene::Visual>(selected->source) ||
+                std::holds_alternative<std::monostate>(selected->source))
+            {
+                auto& place =
+                    hierarchy.properties.emplace_back(boolProperty("surface.place", "Place", placing == revealed));
+                place.command.type = ToolCommandType::EditSource;
+                auto& align = hierarchy.properties.emplace_back(boolProperty("surface.align", "Align", alignSlope));
+                align.command.type  = ToolCommandType::EditSource;
+                auto& ground        = hierarchy.properties.emplace_back();
+                ground.id           = "surface.drop";
+                ground.displayName  = "Ground";
+                ground.kind         = ToolPropertyKind::Action;
+                ground.textValue    = "Drop";
+                ground.command.type = ToolCommandType::EditSource;
+            }
             inspector.describe(*selected, brush, view.propertySections, view.collisionNode);
             return;
         }

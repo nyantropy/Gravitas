@@ -15,13 +15,16 @@ namespace gts::tools
 
     struct EngineToolHit
     {
-        Entity entity;
-        Entity selection;
-        float  distance;
+        Entity    entity;
+        Entity    selection;
+        float     distance;
+        glm::vec3 normal{0, 1, 0};
     };
 
-    std::optional<EngineToolHit>
-    pickToolEntity(ECSWorld& world, const EngineToolPickRay& ray, Entity preferredRoot = INVALID_ENTITY);
+    std::optional<EngineToolHit> pickToolEntity(ECSWorld&                world,
+                                                const EngineToolPickRay& ray,
+                                                Entity                   preferredRoot = INVALID_ENTITY,
+                                                Entity                   exclude       = INVALID_ENTITY);
 
     std::optional<EngineToolPickRay>
     buildToolPickRay(const ActiveCameraViewStateComponent& camera, float pointerX, float pointerY);

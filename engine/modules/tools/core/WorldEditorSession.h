@@ -29,6 +29,7 @@ namespace gts::tools
     class WorldEditorSession
     {
         public:
+        void updatePlacement(const EcsControllerContext& ctx, EngineToolStateComponent& state);
         void updateBrush(ECSWorld& world, EngineToolStateComponent& state);
         void finishStroke(ECSWorld& world);
         void syncScene(ECSWorld& world, EngineToolStateComponent& state);
@@ -86,6 +87,9 @@ namespace gts::tools
         void         record(Edit edit);
         void apply(const EcsControllerContext& ctx, const Edit& edit, bool forward, EngineToolStateComponent& state);
 
+        Entity                                 placing    = INVALID_ENTITY;
+        bool                                   alignSlope = false;
+        bool                                   drop       = false;
         scene::TerrainBrush                    brush;
         std::optional<Edit>                    stroke;
         Entity                                 strokeEntity = INVALID_ENTITY;

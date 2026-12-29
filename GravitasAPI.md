@@ -3710,7 +3710,14 @@ to the node. **Fit to bounds** requires a visual.
 
 In **World → Hierarchy**, search selectable labelled objects by name or
 category. The list groups children under parents and pages large scenes.
-Select a row or pick an object by its bounds. Picking ignores bounds enclosing
+Select a row or pick an object by its bounds. For terrain and mesh colliders,
+picking and surface placement use triangle intersections. Other visuals use
+oriented bounds. In **Details** for a visual or group, turn **Place** on
+and click a surface to move the object. The outline previews the visual bounds.
+Toggle **Place** off to cancel. **Ground → Drop** casts down from 0.75 m
+above the base to recover slightly buried props. These operations exclude
+the selected subtree. Groups use their pivot. **Align** follows the surface
+normal, otherwise placement keeps the object upright. Picking ignores bounds enclosing
 the camera ray's origin and gives the active document priority over the host
 scene. The handles stay centered on the object's bounds as you move the
 camera. For a group without bounds, the editor follows owned branches to
