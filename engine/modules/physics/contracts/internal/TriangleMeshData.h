@@ -21,12 +21,15 @@ namespace gts::physics
         };
 
         TriangleMeshData(std::vector<glm::vec3> positions, std::span<const uint32_t> indices);
+        TriangleMeshData(std::vector<glm::vec3> positions, const TriangleMeshData& source);
 
         std::vector<glm::vec3>  vertices;
         std::vector<glm::uvec3> triangles;
         std::vector<Node>       nodes;
 
         private:
+        void validate() const;
+        void boundTriangles(Node& node, size_t first, size_t count) const;
         void partition(size_t index, size_t first, size_t count);
     };
 } // namespace gts::physics

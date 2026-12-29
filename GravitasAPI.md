@@ -1837,6 +1837,11 @@ a vector of finite `glm::vec3` positions and a span of `uint32_t` triangle
 indices. Empty, incomplete, out-of-range or zero-area triangles throw
 `std::invalid_argument`. Construction builds an immutable local bounding
 volume hierarchy (BVH). Copies share it and compare by shared identity.
+For a bound mesh, `mesh.refitted(positions)` returns a new immutable mesh
+with the same triangles and updated BVH bounds. Supply one finite position
+per original vertex in the same order. An unbound mesh, a count mismatch
+or invalid geometry throws `std::invalid_argument`. Existing copies retain
+their positions and bounds. Construct a new mesh when connectivity changes.
 `triangleCount()` returns zero for an unbound mesh. Installation, queries
 and outlines require bound geometry. The local pose moves the mesh origin.
 `localBoundsTransform()` returns that pose at unit scale. `fitToBounds` and

@@ -19,8 +19,9 @@ namespace gts::physics
         TriangleMesh() = default;
         TriangleMesh(std::vector<glm::vec3> positions, std::span<const uint32_t> indices);
 
-        std::size_t triangleCount() const;
-        bool        operator==(const TriangleMesh&) const = default;
+        TriangleMesh refitted(std::vector<glm::vec3> positions) const;
+        std::size_t  triangleCount() const;
+        bool         operator==(const TriangleMesh&) const = default;
 
         private:
         friend struct ResolvedColliderShape;

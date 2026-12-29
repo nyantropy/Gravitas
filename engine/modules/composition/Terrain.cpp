@@ -191,14 +191,16 @@ namespace gts::scene
 
     void Terrain::apply(ECSWorld& world, Entity entity, Entity parent) const
     {
-        auto       mesh     = geometry();
-        const bool updating = world.hasComponent<DynamicMeshComponent>(entity);
-        bool       rebuild  = !updating;
+        auto       mesh         = geometry();
+        const bool updating     = world.hasComponent<DynamicMeshComponent>(entity);
+        bool       sameTopology = false;
+        bool       rebuild      = !updating;
         if (updating)
         {
             const auto& previous = world.getComponent<DynamicMeshComponent>(entity);
+            sameTopology         = previous.indices == mesh.indices && previous.vertices.size() == mesh.vertices.size();
             rebuild =
-                previous.indices != mesh.indices ||
+                !sameTopology ||
                 !std::ranges::equal(previous.vertices, mesh.vertices, {}, &GtsStaticVertex::pos, &GtsStaticVertex::pos);
         }
         if (rebuild)
@@ -207,8 +209,11 @@ namespace gts::scene
             positions.reserve(mesh.vertices.size());
             for (const auto& vertex : mesh.vertices)
                 positions.push_back(vertex.pos);
-            physics::setStaticColliders(
-                world, entity, parent, {{physics::TriangleMesh{std::move(positions), mesh.indices}}});
+            const auto surface = sameTopology ? std::get<physics::TriangleMesh>(
+                                                    world.getComponent<ColliderComponent>(entity).shapes.at(0).geometry)
+                                                    .refitted(std::move(positions))
+                                              : physics::TriangleMesh{std::move(positions), mesh.indices};
+            physics::setStaticColliders(world, entity, parent, {{surface}});
         }
 
         if (updating)

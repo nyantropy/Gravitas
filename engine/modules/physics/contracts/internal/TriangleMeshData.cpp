@@ -12,29 +12,52 @@ namespace gts::physics
     {
         if (indices.empty() || indices.size() % 3 != 0)
             throw std::invalid_argument("Mesh colliders require indexed triangles");
+        triangles.reserve(indices.size() / 3);
+        for (size_t i = 0; i < indices.size(); i += 3)
+            triangles.emplace_back(indices[i], indices[i + 1], indices[i + 2]);
+        validate();
+        nodes.emplace_back();
+        partition(0, 0, triangles.size());
+    }
+
+    TriangleMeshData::TriangleMeshData(std::vector<glm::vec3> positions, const TriangleMeshData& source)
+        : vertices(std::move(positions)), triangles(source.triangles), nodes(source.nodes)
+    {
+        validate();
+        // Partition appends children after their parent. Visit both before merging their bounds.
+        for (auto it = nodes.rbegin(); it != nodes.rend(); ++it)
+        {
+            if (it->count)
+            {
+                boundTriangles(*it, it->first, it->count);
+                continue;
+            }
+            const auto& left  = nodes[it->first];
+            const auto& right = nodes[it->first + 1];
+            it->minimum       = glm::min(left.minimum, right.minimum);
+            it->maximum       = glm::max(left.maximum, right.maximum);
+        }
+    }
+
+    void TriangleMeshData::validate() const
+    {
         for (const auto& vertex : vertices)
             if (glm::any(glm::isnan(vertex)) || glm::any(glm::isinf(vertex)))
                 throw std::invalid_argument("Mesh collider positions must be finite");
 
-        triangles.reserve(indices.size() / 3);
-        for (size_t i = 0; i < indices.size(); i += 3)
+        for (const auto& face : triangles)
         {
-            const glm::uvec3 face(indices[i], indices[i + 1], indices[i + 2]);
             if (std::max({face.x, face.y, face.z}) >= vertices.size())
                 throw std::invalid_argument("Mesh collider index outside vertex array");
             const glm::dvec3 a(vertices[face.x]);
             const auto       area = glm::cross(glm::dvec3(vertices[face.y]) - a, glm::dvec3(vertices[face.z]) - a);
             if (glm::dot(area, area) == 0.0)
                 throw std::invalid_argument("Degenerate mesh collider triangle");
-            triangles.push_back(face);
         }
-        nodes.emplace_back();
-        partition(0, 0, triangles.size());
     }
 
-    void TriangleMeshData::partition(size_t index, size_t first, size_t count)
+    void TriangleMeshData::boundTriangles(Node& node, size_t first, size_t count) const
     {
-        auto& node       = nodes[index];
         node.minimum     = glm::vec3(std::numeric_limits<float>::max());
         node.maximum     = -node.minimum;
         const auto begin = triangles.begin() + first;
@@ -48,7 +71,12 @@ namespace gts::physics
                 node.maximum      = glm::max(node.maximum, point);
             }
         }
+    }
 
+    void TriangleMeshData::partition(size_t index, size_t first, size_t count)
+    {
+        auto& node = nodes[index];
+        boundTriangles(node, first, count);
         constexpr size_t leafCapacity = 6;
         if (count <= leafCapacity)
         {
@@ -66,7 +94,9 @@ namespace gts::physics
         {
             return double(vertices[face.x][axis]) + vertices[face.y][axis] + vertices[face.z][axis];
         };
-        const size_t left = count / 2;
+        const auto   begin = triangles.begin() + first;
+        const auto   end   = begin + count;
+        const size_t left  = count / 2;
         std::ranges::nth_element(begin, begin + left, end, {}, centroidSum);
         const size_t child = nodes.size();
         node.first         = child;
