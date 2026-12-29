@@ -699,6 +699,25 @@ namespace gts::tools
                     }
                     edit.change = TransformEdit{node.local, local};
                 }
+                else if (command.value.starts_with("brush."))
+                {
+                    if (command.value == "brush.tool")
+                        brush.tool = static_cast<scene::TerrainTool>(command.uintValue);
+                    else if (command.value == "brush.radius")
+                        brush.radius = command.floatValue;
+                    else if (command.value == "brush.strength")
+                        brush.strength = command.floatValue;
+                    else if (command.value == "brush.falloff")
+                        brush.falloff = command.floatValue;
+                    else if (command.value == "brush.level")
+                        brush.level = command.floatValue;
+                    else if (command.value == "brush.border")
+                        brush.border = command.floatValue;
+                    state.status = brush.tool == scene::TerrainTool::Off
+                                       ? "Select and transform"
+                                       : "Drag on terrain to sculpt  |  Brush Off to select";
+                    break;
+                }
                 else if (command.value == "attach")
                 {
                     auto child = inspector.createAttachment(command.uintValue);
@@ -991,7 +1010,7 @@ namespace gts::tools
             parent.command.type  = ToolCommandType::ReparentNode;
             parent.uintValue     = parentOf(world, revealed).id;
             parent.enumValues    = parentChoices;
-            inspector.describe(*selected, view.propertySections, view.collisionNode);
+            inspector.describe(*selected, brush, view.propertySections, view.collisionNode);
             return;
         }
 

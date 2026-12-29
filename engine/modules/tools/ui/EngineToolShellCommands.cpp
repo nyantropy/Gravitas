@@ -71,6 +71,7 @@ namespace gts::tools
         auto* const inspectedAsset = previous == ToolWorkspace::Assets ? assetSession.selected() : nullptr;
         for (const ToolCommand& command : shell->consumeCommands())
         {
+            worldEditor.finishStroke(ctx.world);
             switch (command.type)
             {
             case ToolCommandType::SetWorkspace:

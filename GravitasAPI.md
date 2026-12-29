@@ -3186,6 +3186,16 @@ of cells on each axis. `Terrain::resample(resolution)` interpolates samples
 across the same footprint. Reducing the resolution can lose detail.
 Use Undo to return to the exact earlier grid.
 
+Select a patch in **Details** and choose **Raise**, **Lower**, **Smooth**,
+**Flatten** or **Restore**. Click for one stamp or drag for a stroke.
+Set the brush to **Off** to return to selection and transforms. The cyan
+outline follows the selected surface, even under other objects. Each stroke
+is one undo step. Radius, flatten level and **Lock rim** width use patch-local
+metres. A positive rim protects samples near the boundary. Restore blends
+heights towards zero. Strength 1 raises or lowers by 0.2 m per stamp.
+`Terrain::stamp(centre, brush)` reports whether samples changed.
+`heightAt(localXZ)` follows the actual triangle diagonal and clamps at the edge.
+
 #### Scene composition
 
 Use [`gts::scene::Composition`](engine/modules/composition/SceneComposition.h)

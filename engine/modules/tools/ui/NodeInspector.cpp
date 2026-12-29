@@ -48,6 +48,7 @@ namespace gts::tools
     }
 
     void NodeInspector::describe(const scene::Node&                node,
+                                 const scene::TerrainBrush&        brush,
                                  std::vector<ToolPropertySection>& sections,
                                  std::string&                      collisionNode) const
     {
@@ -99,11 +100,26 @@ namespace gts::tools
         }
         else if (const auto* terrain = std::get_if<scene::Terrain>(&node.source))
         {
-            section.title = "Terrain  /  " + node.name;
+            section.title    = "Terrain  /  " + node.name;
+            auto& tool       = fields.emplace_back();
+            tool.id          = "brush.tool";
+            tool.displayName = "Brush";
+            tool.kind        = ToolPropertyKind::Enum;
+            tool.uintValue   = static_cast<uint32_t>(brush.tool);
+            tool.enumValues  = {{0, "Off"}, {1, "Raise"}, {2, "Lower"}, {3, "Smooth"}, {4, "Flatten"}, {5, "Restore"}};
+            if (brush.tool != scene::TerrainTool::Off)
+            {
+                fields.push_back(floatProperty("brush.radius", "Radius (m)", brush.radius, 0.05f, 32, 0.1f));
+                fields.push_back(floatProperty("brush.strength", "Strength", brush.strength, 0.01f, 1, 0.05f));
+                fields.push_back(floatProperty("brush.falloff", "Falloff", brush.falloff, 0, 1, 0.1f));
+                if (brush.tool == scene::TerrainTool::Flatten)
+                    fields.push_back(floatProperty("brush.level", "Level (m)", brush.level, -256, 256, 0.05f));
+                fields.push_back(floatProperty("brush.border", "Lock rim (m)", brush.border, 0, 128, 0.125f));
+            }
             fields.push_back(floatProperty("width", "Width (m)", terrain->size.x, 0.5f, 256, 0.5f));
             fields.push_back(floatProperty("depth", "Depth (m)", terrain->size.y, 0.5f, 256, 0.5f));
             fields.push_back(uintProperty("cellsX", "Cells X", terrain->cells.x, 1, 256, 1));
-            fields.push_back(uintProperty("cellsZ","Cells Z",terrain->cells.y,1,256,1));
+            fields.push_back(uintProperty("cellsZ", "Cells Z", terrain->cells.y, 1, 256, 1));
         }
         else if (const auto* light = std::get_if<PointLightComponent>(&node.source))
         {

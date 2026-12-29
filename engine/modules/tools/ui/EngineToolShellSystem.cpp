@@ -203,6 +203,8 @@ namespace gts::tools
         }
         const auto& dispatch = ui.dispatchResult();
         const auto  capture  = inputCapture.update(ctx, dispatch, worldActive);
+        if (worldActive)
+            worldEditor.updateBrush(ctx.world, state);
         // Read the timeline and texture from the same frame as the preview pose.
         previewCoordinator.publish(ctx, activeWorkspace, capture, particleSession, assetSession);
         fillView(ctx, state, view);
@@ -320,6 +322,7 @@ namespace gts::tools
                 ctx.input->popContext(gts::input::defaults::tools::Context);
             }
             gts::debugdraw::ensureSettings(ctx.world).resetGuides();
+            worldEditor.finishStroke(ctx.world);
             inputCapture.clear(ctx.world);
             previewCoordinator.clear(ctx.world);
             previewCoordinator.destroy();

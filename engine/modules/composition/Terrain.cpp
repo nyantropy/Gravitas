@@ -23,6 +23,81 @@ namespace gts::scene
             throw std::invalid_argument("Invalid terrain dimensions or height samples");
     }
 
+    float Terrain::heightAt(glm::vec2 local) const
+    {
+        const auto p      = glm::clamp(local / size + 0.5f, glm::vec2(0), glm::vec2(1)) * glm::vec2(cells);
+        const auto base   = glm::min(glm::ivec2(p), cells - 1);
+        const auto w      = p - glm::vec2(base);
+        const int  stride = cells.x + 1;
+        const int  i      = base.y * stride + base.x;
+        // Match the diagonal used by geometry(), including on non-planar quads.
+        if (w.x + w.y <= 1)
+            return heights.at(i) * (1 - w.x - w.y) + heights.at(i + 1) * w.x + heights.at(i + stride) * w.y;
+        return heights.at(i + stride + 1) * (w.x + w.y - 1) + heights.at(i + 1) * (1 - w.y) +
+               heights.at(i + stride) * (1 - w.x);
+    }
+
+    bool Terrain::stamp(glm::vec2 centre, const TerrainBrush& brush)
+    {
+        if (brush.tool == TerrainTool::Off)
+            return false;
+        if (!(brush.radius > 0 && std::isfinite(brush.radius) && brush.strength > 0 && brush.strength <= 1 &&
+              brush.falloff >= 0 && brush.falloff <= 1 && brush.border >= 0 && std::isfinite(brush.level) &&
+              std::isfinite(centre.x) && std::isfinite(centre.y)))
+            throw std::invalid_argument("Invalid terrain brush");
+        const auto spacing  = size / glm::vec2(cells);
+        const auto grid     = (centre + size * 0.5f) / spacing;
+        const auto extent   = brush.radius / spacing;
+        const auto first    = glm::ivec2(glm::clamp(glm::ceil(grid - extent), glm::vec2(0), glm::vec2(cells)));
+        const auto last     = glm::ivec2(glm::clamp(glm::floor(grid + extent), glm::vec2(0), glm::vec2(cells)));
+        const int  stride   = cells.x + 1;
+        const auto original = brush.tool == TerrainTool::Smooth ? heights : std::vector<float>{};
+        bool       changed  = false;
+        for (int z = first.y; z <= last.y; ++z)
+            for (int x = first.x; x <= last.x; ++x)
+            {
+                const auto p    = glm::vec2(x, z) * spacing - size * 0.5f;
+                const auto edge = size * 0.5f - glm::abs(p);
+                if (brush.border > 0 && glm::min(edge.x, edge.y) <= brush.border)
+                    continue;
+                const float d = glm::distance(p, centre) / brush.radius;
+                if (d >= 1)
+                    continue;
+                const float weight =
+                    brush.strength * (brush.falloff == 0 ? 1 : glm::smoothstep(0.f, brush.falloff, 1 - d));
+                const int   i      = z * stride + x;
+                auto&       h      = heights.at(i);
+                const float before = h;
+                switch (brush.tool)
+                {
+                case TerrainTool::Raise:
+                    h += weight * 0.2f;
+                    break;
+                case TerrainTool::Lower:
+                    h -= weight * 0.2f;
+                    break;
+                case TerrainTool::Flatten:
+                    h = glm::mix(h, brush.level, weight);
+                    break;
+                case TerrainTool::Restore:
+                    h = glm::mix(h, 0.f, weight);
+                    break;
+                case TerrainTool::Smooth:
+                {
+                    const float average = (original[x ? i - 1 : i] + original[x < cells.x ? i + 1 : i] +
+                                           original[z ? i - stride : i] + original[z < cells.y ? i + stride : i]) *
+                                          0.25f;
+                    h                   = glm::mix(h, average, weight);
+                    break;
+                }
+                case TerrainTool::Off:
+                    break;
+                }
+                changed |= before != h;
+            }
+        return changed;
+    }
+
     void Terrain::resample(glm::ivec2 resolution)
     {
         validate();

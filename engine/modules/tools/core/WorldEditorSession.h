@@ -29,6 +29,8 @@ namespace gts::tools
     class WorldEditorSession
     {
         public:
+        void updateBrush(ECSWorld& world, EngineToolStateComponent& state);
+        void finishStroke(ECSWorld& world);
         void syncScene(ECSWorld& world, EngineToolStateComponent& state);
         void execute(const EcsControllerContext& ctx, const ToolCommand& command, EngineToolStateComponent& state);
         void place(const EcsControllerContext&        ctx,
@@ -37,8 +39,8 @@ namespace gts::tools
                    const assets::AssetManifestBounds* bounds = nullptr);
         void restoreLayout(const EcsControllerContext& ctx, EngineToolStateComponent& state);
         const scene::Node* updateHierarchy(const EcsControllerContext& ctx, Entity selection);
-        void fillView(const ECSWorld& world, const scene::Node* selected, ToolShellView& view) const;
-        bool confirmDiscard(const std::string& action, std::string& status);
+        void               fillView(const ECSWorld& world, const scene::Node* selected, ToolShellView& view) const;
+        bool               confirmDiscard(const std::string& action, std::string& status);
 
         private:
         struct TransformEdit
@@ -84,6 +86,10 @@ namespace gts::tools
         void         record(Edit edit);
         void apply(const EcsControllerContext& ctx, const Edit& edit, bool forward, EngineToolStateComponent& state);
 
+        scene::TerrainBrush                    brush;
+        std::optional<Edit>                    stroke;
+        Entity                                 strokeEntity = INVALID_ENTITY;
+        std::optional<glm::vec2>               lastStamp;
         NodeInspector                          inspector;
         bool                                   details = false;
         std::string                            attachmentName;
