@@ -356,23 +356,27 @@ void SceneRenderStage::recordParallel(VkCommandBuffer                   cmd,
     for (uint32_t i = 0; i < chunkCount; ++i)
         chunkStats[i] = {};
 
-    jobs.parallelFor(chunkCount,
-                     [&](uint32_t chunkIndex)
-                     {
-                         VkCommandBuffer secondary             = secondaryCommandBuffers[currentFrame][chunkIndex];
-                         secondaryExecutionBuffers[chunkIndex] = secondary;
+    // Keep recording slots independent of how many helpers wake for these short chunks.
+    constexpr uint32_t MaxRecordingWorkers = 3;
+    jobs.parallelFor(
+        chunkCount,
+        [&](uint32_t chunkIndex)
+        {
+            VkCommandBuffer secondary             = secondaryCommandBuffers[currentFrame][chunkIndex];
+            secondaryExecutionBuffers[chunkIndex] = secondary;
 
-                         beginSecondaryCommandBuffer(secondary, imageIndex);
-                         setViewportAndScissor(secondary, viewport);
-                         bindGlobalDescriptorSets(secondary, globalSets, chunkStats[chunkIndex]);
-                         recordBatchRange(secondary,
-                                          currentFrame,
-                                          chunkRanges[chunkIndex].start,
-                                          chunkRanges[chunkIndex].end,
-                                          chunkStats[chunkIndex]);
+            beginSecondaryCommandBuffer(secondary, imageIndex);
+            setViewportAndScissor(secondary, viewport);
+            bindGlobalDescriptorSets(secondary, globalSets, chunkStats[chunkIndex]);
+            recordBatchRange(secondary,
+                             currentFrame,
+                             chunkRanges[chunkIndex].start,
+                             chunkRanges[chunkIndex].end,
+                             chunkStats[chunkIndex]);
 
-                         requireVulkanSuccess(vkEndCommandBuffer(secondary), "failed to end secondary command buffer");
-                     });
+            requireVulkanSuccess(vkEndCommandBuffer(secondary), "failed to end secondary command buffer");
+        },
+        MaxRecordingWorkers);
 
     std::array<VkClearValue, 2> clearValues{};
     VkRenderPassBeginInfo       renderPassInfo = makeRenderPassBeginInfo(imageIndex, clearValues);
