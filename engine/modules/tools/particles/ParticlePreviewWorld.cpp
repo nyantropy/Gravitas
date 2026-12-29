@@ -134,6 +134,7 @@ namespace gts::tools
                                                              bool                                   playing,
                                                              float                                  playbackTimeScale,
                                                              const RenderViewportRect&              viewport,
+                                                             gts::JobSystem*                        jobs,
                                                              const EngineToolInputCaptureComponent* inputCapture)
     {
         if (!installed)
@@ -175,6 +176,7 @@ namespace gts::tools
         previewTime.frame             = ++frame;
 
         EcsControllerContext previewCtx{.world = world, .frameData = {}};
+        previewCtx.frameData.edit<gts::JobSystem*>() = jobs;
         auto&                rendering = gts::rendering::controllerContext(previewCtx);
         rendering.resources            = inputs.renderer.resources;
         previewCtx.time                = &previewTime;

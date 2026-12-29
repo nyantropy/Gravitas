@@ -51,6 +51,7 @@ EcsControllerContext GravitasEngine::Impl::buildControllerContext(ECSWorld& worl
     gts::model::controllerContext(ctx).models                           = &modelRegistry;
     gts::model::controllerContext(ctx).installer                        = &modelInstaller;
     ctx.frameData.edit<const gts::rendering::RendererWorldInstaller*>() = &rendererInstaller;
+    ctx.frameData.edit<gts::JobSystem*>()                                = &jobs;
     ctx.input                                                           = &platform.inputBindings();
     ctx.time                                                            = &timeContext;
     ctx.engineCommands                                                  = &engineCommands;

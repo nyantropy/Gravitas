@@ -225,21 +225,23 @@ void ParticleEmitterSystem::update(const EcsControllerContext& ctx)
     const auto count = static_cast<uint32_t>(work.size());
     // For small effects dispatch costs more than the work it splits.
     constexpr size_t ParallelParticleThreshold = 256;
-    if (count > 1 && activeParticles >= ParallelParticleThreshold)
+    auto* const      jobs                      = ctx.frameData.get<gts::JobSystem*>();
+    if (jobs && count > 1 && activeParticles >= ParallelParticleThreshold)
     {
-        static thread_local gts::JobSystem workers(std::min(3u, gts::JobSystem::defaultThreadCount()));
-        workers.parallelFor(count,
-                            [&](uint32_t i)
-                            {
-                                try
-                                {
-                                    simulate(i);
-                                }
-                                catch (...)
-                                {
-                                    work[i].error = std::current_exception();
-                                }
-                            });
+        jobs->parallelFor(
+            count,
+            [&](uint32_t i)
+            {
+                try
+                {
+                    simulate(i);
+                }
+                catch (...)
+                {
+                    work[i].error = std::current_exception();
+                }
+            },
+            3);
     }
     else
     {

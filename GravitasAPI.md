@@ -408,6 +408,13 @@ After all indices finish, the submitting thread sees the results and
 rethrows the original exception from the lowest failing index, if any.
 Completed writes remain in place. The system can be reused after failure.
 
+In a composed frame, `ctx.frameData.get<gts::JobSystem*>()` provides the
+runtime job system to controllers. Borrow it only for the current call.
+An independent host may provide the same typed slot or leave it empty.
+Particle simulation uses the same indexed work in serial when absent.
+Workers update independent emitters. Resource binding, budget reduction
+and publication in traversal order stay on the controller thread.
+
 ### World operations
 
 [ECSWorld](engine/core/ecs/world/ECSWorld.h) creates/destroys entities, stores

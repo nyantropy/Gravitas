@@ -8,6 +8,11 @@
 struct ParticleEffectAsset;
 struct EditorPreviewRenderData;
 struct RenderViewportRect;
+namespace gts
+{
+    class JobSystem;
+}
+
 namespace gts::tools
 {
     class ParticlePreviewWorld
@@ -30,6 +35,7 @@ namespace gts::tools
                                            bool                                   playing,
                                            float                                  playbackTimeScale,
                                            const RenderViewportRect&              viewport,
+                                           gts::JobSystem*                        jobs,
                                            const EngineToolInputCaptureComponent* inputCapture = nullptr);
 
         private:

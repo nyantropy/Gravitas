@@ -212,6 +212,7 @@ namespace gts::tools
             ctx.world.hasAny<EditorPreviewRenderComponent>()
                 ? ctx.world.getSingleton<EditorPreviewRenderComponent>().data.colorTextureID
                 : 0;
+        auto* const             jobs         = ctx.frameData.get<gts::JobSystem*>();
         const float             deltaSeconds = ctx.time == nullptr ? 1.0f / 60.0f : ctx.time->unscaledDeltaTime;
         EditorPreviewRenderData data;
         if (asset)
@@ -241,6 +242,7 @@ namespace gts::tools
                                                     particleSession.isPlaying(),
                                                     particleSession.timeScale(),
                                                     viewport,
+                                                    jobs,
                                                     &inputCapture);
         data.colorTextureID = previousTexture;
         auto& component     = ctx.world.hasAny<EditorPreviewRenderComponent>()
