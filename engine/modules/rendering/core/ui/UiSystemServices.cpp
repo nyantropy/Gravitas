@@ -368,7 +368,7 @@ UiAccessibilityFrameResult UiSystem::updateAccessibility()
     UiAccessibilityFrameResult aggregate;
     for (auto& [_, record] : surfaces)
     {
-        UiAccessibilityFrameResult result = record.surface.accessibilityManager().update(record.surface.document());
+        UiAccessibilityFrameResult result = record.surface.updateAccessibility();
         aggregate.semanticNodes += result.semanticNodes;
         aggregate.announcements += result.announcements;
         aggregate.pruned += result.pruned;
@@ -498,7 +498,7 @@ UiBindingFrameResult UiSystem::updateBindings()
         {
             record.surface.dragDropManager().pruneInvalidNodes(document, record.surface.focusManager());
             record.surface.navigationGraph().pruneInvalidNodes(document);
-            record.surface.accessibilityManager().update(document);
+            record.surface.updateAccessibility();
             record.surface.modalManager().pruneInvalidModals(document, record.surface.focusManager());
             record.surface.focusManager().pruneInvalidHandles(document);
             record.commandCacheValid = false;

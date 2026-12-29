@@ -255,6 +255,20 @@ const UiAnimationManager& UiSurface::animationManager() const
     return animationState;
 }
 
+UiAccessibilityFrameResult UiSurface::updateAccessibility()
+{
+    const auto revision = documentState.getVisualRevision();
+    if (accessibilityState.surfaceRevision == revision)
+    {
+        return {.semanticNodes = static_cast<uint32_t>(accessibilityState.lastSnapshots.size()),
+                .announcements = static_cast<uint32_t>(accessibilityState.announcements().size())};
+    }
+
+    auto result = accessibilityState.update(documentState);
+    accessibilityState.surfaceRevision = revision;
+    return result;
+}
+
 UiAccessibilityManager& UiSurface::accessibilityManager()
 {
     return accessibilityState;

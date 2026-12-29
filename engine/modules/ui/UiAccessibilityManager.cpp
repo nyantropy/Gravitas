@@ -10,6 +10,7 @@
 
 void UiAccessibilityManager::clear()
 {
+    surfaceRevision.reset();
     semantics.clear();
     lastSnapshots.clear();
     announcementQueue.clear();
@@ -23,12 +24,14 @@ bool UiAccessibilityManager::setSemantic(UiHandle handle, UiSemanticDesc desc)
     if (handle == UI_INVALID_HANDLE)
         return false;
 
+    surfaceRevision.reset();
     semantics[handle] = std::move(desc);
     return true;
 }
 
 bool UiAccessibilityManager::clearSemantic(UiHandle handle)
 {
+    surfaceRevision.reset();
     lastSnapshots.erase(handle);
     if (lastFocused == handle)
         lastFocused = UI_INVALID_HANDLE;
@@ -40,6 +43,7 @@ uint32_t UiAccessibilityManager::clearSubtree(const UiDocument& document, UiHand
     if (root == UI_INVALID_HANDLE)
         return 0;
 
+    surfaceRevision.reset();
     uint32_t removed = 0;
     for (auto it = semantics.begin(); it != semantics.end();)
     {
@@ -65,6 +69,7 @@ void UiAccessibilityManager::pruneInvalidNodes(const UiDocument& document)
     {
         if (document.findNode(it->first) == nullptr)
         {
+            surfaceRevision.reset();
             lastSnapshots.erase(it->first);
             if (lastFocused == it->first)
                 lastFocused = UI_INVALID_HANDLE;
@@ -91,12 +96,17 @@ const UiSemanticDesc* UiAccessibilityManager::semanticDesc(UiHandle handle) cons
 UiSemanticTree UiAccessibilityManager::snapshotTree(const UiDocument& document) const
 {
     UiSemanticTree tree;
-    buildTreeRecursive(document, document.getDocumentRoot(), UI_INVALID_HANDLE, true, true, tree);
+    if (!semantics.empty())
+    {
+        tree.nodes.reserve(semantics.size());
+        buildTreeRecursive(document, document.getDocumentRoot(), UI_INVALID_HANDLE, true, true, tree);
+    }
     return tree;
 }
 
 UiAccessibilityFrameResult UiAccessibilityManager::update(const UiDocument& document)
 {
+    surfaceRevision.reset();
     const std::size_t before = semantics.size();
     pruneInvalidNodes(document);
 
@@ -208,7 +218,11 @@ bool UiAccessibilityManager::applyBindingValue(const UiDocument&     document,
     case UiBindableProperty::ImageAsset:
     {
         const std::string text = uiBindingValueToString(value);
-        semantic.value         = text;
+        if (semantic.value != text)
+        {
+            semantic.value = text;
+            surfaceRevision.reset();
+        }
         return true;
     }
 
@@ -217,7 +231,11 @@ bool UiAccessibilityManager::applyBindingValue(const UiDocument&     document,
         bool visible = true;
         if (!uiBindingValueAsBool(value, visible))
             return false;
-        semantic.hidden = !visible;
+        if (semantic.hidden != !visible)
+        {
+            semantic.hidden = !visible;
+            surfaceRevision.reset();
+        }
         return true;
     }
 
@@ -230,6 +248,7 @@ bool UiAccessibilityManager::applyBindingValue(const UiDocument&     document,
         float progress = 0.0f;
         if (!uiBindingValueAsFloat(value, progress))
             return false;
+        surfaceRevision.reset();
         semantic.hasRange   = true;
         semantic.rangeMin   = 0.0f;
         semantic.rangeMax   = 1.0f;

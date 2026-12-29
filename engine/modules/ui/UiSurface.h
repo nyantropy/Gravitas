@@ -97,6 +97,7 @@ class UiSurface
     const UiNavigationGraph&      navigationGraph() const;
     UiAnimationManager&           animationManager();
     const UiAnimationManager&     animationManager() const;
+    UiAccessibilityFrameResult    updateAccessibility();
     UiAccessibilityManager&       accessibilityManager();
     const UiAccessibilityManager& accessibilityManager() const;
     UiBindingManager&             bindingManager();

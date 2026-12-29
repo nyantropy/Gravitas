@@ -131,7 +131,7 @@ UiSystem::dispatchSurfaceInput(SurfaceRecord& record, const UiInputFrame& input,
                                                                             surface.id(),
                                                                             frameId);
     propagateDispatchEvents(record, result.dispatchSequence);
-    surface.accessibilityManager().update(surface.document());
+    surface.updateAccessibility();
     return result;
 }
 

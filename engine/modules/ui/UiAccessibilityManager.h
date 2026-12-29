@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -45,6 +46,10 @@ class UiAccessibilityManager
     const UiAccessibilityPolicy& policy() const;
 
     private:
+    // Only the owning surface can guarantee that the document is the same across calls.
+    friend class UiSurface;
+    std::optional<uint64_t> surfaceRevision;
+
     struct Snapshot
     {
         std::string               name;

@@ -2218,6 +2218,12 @@ Use document setters to preserve dirty/revision tracking when changing authored
 layout, style, state or payload. Node pointers and getter references borrow their
 owning document, manager or surface; do not retain them across removal or clear.
 
+`UiSurface::updateAccessibility()` compares the surface's semantic state
+and queues announcements in document order. Input dispatch and binding
+updates use this operation. Unchanged document and semantic inputs reuse
+the previous snapshot and report the current number of queued announcements.
+A standalone manager's `update(document)` always evaluates the supplied document.
+
 Animation and binding runtime records are private; their former `find(id)` record
 accessors are removed. Retain the returned IDs for cancellation/unbinding and use
 `isAnimating`, `activeCount` or `bindingsForTarget` for supported observations.
