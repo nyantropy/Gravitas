@@ -43,23 +43,10 @@ uint32_t UiAccessibilityManager::clearSubtree(const UiDocument& document, UiHand
     if (root == UI_INVALID_HANDLE)
         return 0;
 
-    surfaceRevision.reset();
-    uint32_t removed = 0;
-    for (auto it = semantics.begin(); it != semantics.end();)
-    {
-        if (it->first == root || document.isDescendantOf(it->first, root))
-        {
-            lastSnapshots.erase(it->first);
-            if (lastFocused == it->first)
-                lastFocused = UI_INVALID_HANDLE;
-            it = semantics.erase(it);
-            ++removed;
-        }
-        else
-        {
-            ++it;
-        }
-    }
+    uint32_t removed = clearSemantic(root) ? 1 : 0;
+    if (const auto* node = document.findNode(root))
+        for (UiHandle child : node->children)
+            removed += clearSubtree(document, child);
     return removed;
 }
 
