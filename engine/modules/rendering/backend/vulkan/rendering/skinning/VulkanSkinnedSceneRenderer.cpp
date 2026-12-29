@@ -2,7 +2,6 @@
 #include "GtsRealizedGeometry.h"
 #include "VulkanSkinnedSceneRenderer.h"
 #include <algorithm>
-#include <filesystem>
 #include <span>
 #include <stdexcept>
 #include "GtsClothDeformation.h"
@@ -347,8 +346,7 @@ void VulkanSkinnedSceneRenderer::record(VkCommandBuffer command, uint32_t frame)
                                             : GraphicsConstants::F_SHADER_PATH;
             config.pushConstantSize   = sizeof(VulkanSceneMaterialPushConstants);
             config.cullMode           = material.renderState.doubleSided ? VK_CULL_MODE_NONE : VK_CULL_MODE_BACK_BIT;
-            config.vertexShaderPath =
-                (std::filesystem::path(GraphicsConstants::V_SHADER_PATH).parent_path() / "skinned_vert.spv").string();
+            config.vertexShaderPath = GraphicsConstants::SKINNED_V_SHADER_PATH;
             configureSkinning(config, draw);
             result = std::make_unique<VulkanPipeline>(context, descriptors, config);
         }

@@ -154,6 +154,8 @@ shader commands in `cmake/CompileShaders.cmake`. The shell entry point works fro
 any working directory. Both use `glslc`, default to output under `shaders/`, and
 stop on the first compiler failure. Supply a disposable directory to the shell
 entry point when checking compilation without replacing shipped binaries.
+Outputs mirror the stage directories under `shaders/`. The scene and shadow
+variants of `scene/skinned.vert` share one source. Shared includes live in `shared/`.
 
 Platform ownership, raw-input event wiring and the fixed-step accumulator are
 private paired implementations under `engine/runtime/platform/` and `loop/`.
