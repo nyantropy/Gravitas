@@ -341,7 +341,7 @@ Core also provides these foundational utilities through `gravitas_core`:
 | [DirectoryListing.h](engine/core/paths/DirectoryListing.h) | `gts::DirectoryListing listing{".json"}` filters regular files by exact extension. `listing.refresh({root})` returns true when it rescans recursively after roots or directory timestamps change. `listing.files()` borrows the stored paths until the next scan or destruction. Check file contents separately for in-place edits. |
 | [EnginePaths.h](engine/core/paths/EnginePaths.h) | Read-only compiled engine/resource paths; `ENGINE_ROOT_CSTR` and `ENGINE_RESOURCES_CSTR` are constant pointers. |
 | [Timer.h](engine/core/time/Timer.h) | `tick()` advances elapsed seconds/frame count and returns frame delta seconds; `getElapsedTime()` and `getFrameCount()` observe that timer. Replaces `Timer.hpp`. |
-| [ThreadPool.h](engine/core/threading/ThreadPool.h) | `parallelFor(count, task)` invokes a borrowed callable once per index and returns after completion. Accepts temporary, named and const callables. The calling thread participates; zero workers runs serially. Dispatches must not overlap or nest on the same pool; tasks must not throw. |
+| [JobSystem.h](engine/core/threading/JobSystem.h) | `gts::JobSystem jobs(workerCount)` owns a fixed number of helper threads. `jobs.workerCount()` excludes the caller. See [parallel jobs](#parallel-jobs). |
 | [EnumName.h](engine/core/types/EnumName.h) | `gts::enumValue` and `gts::enumName` search an array of `gts::EnumName<Enum>` and return the first match or `std::nullopt`. Names borrow the underlying strings. |
 | [Tween.h](engine/core/tween/Tween.h) | `gts::tween::Tween<T>` owns interpolation state; `lerp` and `applyEase` provide shared interpolation/easing. Template definitions remain in the header; easing links through core. |
 | [MotionPath.h](engine/core/tween/MotionPath.h) | `gts::tween::MotionPath` owns a 3D path. `length()` gives its approximate length in world units. `sample(progress)` returns a position and a unit direction in point order. |
@@ -377,6 +377,32 @@ The caller supplies `progress` and `reverse` and owns playback timing. Include
 consecutive positions, valid segment modes and resolvable distance increments.
 Invalid inputs, including nonfinite progress, throw `std::invalid_argument`.
 Sampling a position outside the float range throws `std::overflow_error`.
+
+### Parallel jobs
+
+Use `jobs.parallelFor(count, task, maxWorkers)` for independent indices.
+The last argument is optional and limits helpers for that call. The caller
+participates. With zero helpers or a single index the work runs inline.
+An empty range does nothing.
+
+```cpp
+gts::JobSystem jobs(2);
+std::vector<unsigned> squares(16);
+jobs.parallelFor(16, [&](unsigned i) { squares[i] = i * i; });
+```
+
+Each index from zero through `count - 1` runs once in unspecified order.
+The callable is borrowed through completion and may be temporary, named,
+const or move-only. It must support concurrent calls on disjoint outputs.
+A nested range on the same instance runs inline on the invoking thread.
+Overlapping top-level calls on one instance throw `std::logic_error`.
+Keep the system alive until all calls finish. Avoid cross-system waits.
+
+After all indices finish, the submitting thread sees the results and
+rethrows the original exception from the lowest failing index, if any.
+Completed writes remain in place. The system can be reused after failure.
+
+### World operations
 
 [ECSWorld](engine/core/ecs/world/ECSWorld.h) creates/destroys entities, stores
 components/singletons, registers systems and dispatches typed events. Add/check

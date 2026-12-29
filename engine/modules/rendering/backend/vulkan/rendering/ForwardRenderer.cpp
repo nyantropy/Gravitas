@@ -25,7 +25,7 @@
 #include "FrameManager.h"
 #include "ScreenshotManager.h"
 #include "VulkanTimestampManager.h"
-#include "ThreadPool.h"
+#include "JobSystem.h"
 #include "GtsPlatformEventBus.h"
 #include "GtsFrameEndedEvent.h"
 #include "GtsEventTypes.h"
@@ -138,7 +138,7 @@ void ForwardRenderer::createFrameResources()
         backendContext, frameOutputTarget->getImages().size(), frameOutputTarget->requiresRenderFinishedSemaphore());
     timestampManager = std::make_unique<VulkanTimestampManager>(
         backendContext, GraphicsConstants::MAX_FRAMES_IN_FLIGHT, config.enableGpuTimestamps);
-    threadPool = std::make_unique<ThreadPool>();
+    threadPool = std::make_unique<gts::JobSystem>();
     buildFrameGraph();
 }
 

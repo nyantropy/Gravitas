@@ -3,7 +3,10 @@
 #include <vulkan/vulkan.h>
 
 class RenderResourceManager;
-class ThreadPool;
+namespace gts
+{
+    class JobSystem;
+}
 class VulkanBackendContext;
 class IFrameOutputTarget;
 class Attachment;
@@ -16,7 +19,7 @@ struct GtsFrameStats;
 struct ForwardFrameGraphBuildConfig
 {
     RenderResourceManager& resources;
-    ThreadPool&            threadPool;
+    gts::JobSystem&            threadPool;
     VulkanBackendContext&  backendContext;
     IFrameOutputTarget&    frameOutputTarget;
     Attachment&            depthAttachment;

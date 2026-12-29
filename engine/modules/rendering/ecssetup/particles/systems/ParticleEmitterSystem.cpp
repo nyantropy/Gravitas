@@ -19,7 +19,7 @@
 #include "ParticleFrameData.h"
 #include "ParticleFrameDataComponent.h"
 #include "ActiveCameraViewSystem.h"
-#include "ThreadPool.h"
+#include "JobSystem.h"
 #include "TransformMatrixHelpers.h"
 #include "WorldTransformComponent.h"
 
@@ -227,7 +227,7 @@ void ParticleEmitterSystem::update(const EcsControllerContext& ctx)
     constexpr size_t ParallelParticleThreshold = 256;
     if (count > 1 && activeParticles >= ParallelParticleThreshold)
     {
-        static thread_local ThreadPool workers(std::min(3u, ThreadPool::defaultThreadCount()));
+        static thread_local gts::JobSystem workers(std::min(3u, gts::JobSystem::defaultThreadCount()));
         workers.parallelFor(count,
                             [&](uint32_t i)
                             {

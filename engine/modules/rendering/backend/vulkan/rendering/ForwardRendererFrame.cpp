@@ -25,7 +25,6 @@
 #include "FrameManager.h"
 #include "ScreenshotManager.h"
 #include "VulkanTimestampManager.h"
-#include "ThreadPool.h"
 #include "GtsPlatformEventBus.h"
 #include "GtsFrameEndedEvent.h"
 #include "GtsEventTypes.h"

@@ -22,7 +22,10 @@ class IFrameOutputTarget;
 class RenderResourceManager;
 class FrameManager;
 class VulkanTimestampManager;
-class ThreadPool;
+namespace gts
+{
+    class JobSystem;
+}
 class VulkanBackendContext;
 class GtsPlatformEventBus;
 class SceneRenderStage;
@@ -51,7 +54,7 @@ class ForwardRenderer
     std::unique_ptr<RenderResourceManager>  resourceSystem;
     std::unique_ptr<FrameManager>           frameManager;
     std::unique_ptr<VulkanTimestampManager> timestampManager;
-    std::unique_ptr<ThreadPool>             threadPool;
+    std::unique_ptr<gts::JobSystem>             threadPool;
     VulkanBackendContext&                   backendContext;
 
     // Per-frame stats — populated in renderFrame, provided to the blackboard.

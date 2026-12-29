@@ -17,7 +17,7 @@
 #include <stdexcept>
 #include <vector>
 #include <vulkan/vulkan.h>
-#include "ThreadPool.h"
+#include "JobSystem.h"
 #include "GtsFrameGraph.h"
 #include "GtsRenderStage.h"
 #include "VulkanRenderPass.h"
@@ -41,7 +41,7 @@
 #include "VulkanModelFrame.h"
 
 SceneRenderStage::SceneRenderStage(RenderResourceManager&                                        resources,
-                                   ThreadPool&                                                   threadPool,
+                                   gts::JobSystem&                                                   threadPool,
                                    VulkanBackendContext&                                         backendContext,
                                    DescriptorSetManager&                                         descriptorSetManager,
                                    const std::vector<VkImageView>&                               colorImageViews,
@@ -171,7 +171,7 @@ SceneRenderStage::SceneRenderStage(RenderResourceManager&                       
                                            instanceBufferMapped[f]);
         }
 
-        maxRecordingSlots = threadPool.threadCount() + 1u;
+        maxRecordingSlots = threadPool.workerCount() + 1u;
         secondaryCommandPools.assign(GraphicsConstants::MAX_FRAMES_IN_FLIGHT,
                                      std::vector<VkCommandPool>(maxRecordingSlots, VK_NULL_HANDLE));
         secondaryCommandBuffers.assign(GraphicsConstants::MAX_FRAMES_IN_FLIGHT,
@@ -321,7 +321,7 @@ void SceneRenderStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint32_
     }
 
     if ((!skinnedRenderer || !skinnedRenderer->hasDraws(currentFrame)) &&
-        (threadPool.threadCount() > 0 && renderList.size() >= PARALLEL_RECORDING_THRESHOLD && firstWater > 1))
+        (threadPool.workerCount() > 0 && renderList.size() >= PARALLEL_RECORDING_THRESHOLD && firstWater > 1))
     {
 
         for (uint32_t slot = 0; slot < maxRecordingSlots; ++slot)

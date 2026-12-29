@@ -14,7 +14,7 @@
 #include <stdexcept>
 #include <vector>
 #include <vulkan/vulkan.h>
-#include "ThreadPool.h"
+#include "JobSystem.h"
 #include "GtsFrameGraph.h"
 #include "GtsRenderStage.h"
 #include "VulkanRenderPass.h"

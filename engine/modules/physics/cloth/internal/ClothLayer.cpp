@@ -10,7 +10,7 @@
 #include "ClothPattern.h"
 #include "GtsModelCloth.h"
 #include "TriangleProjection.h"
-#include "ThreadPool.h"
+#include "JobSystem.h"
 
 namespace gts::physics
 {
@@ -427,7 +427,7 @@ namespace gts::physics
         else
         {
             // Two model solves can run concurrently, each with its own search workers.
-            static thread_local ThreadPool workers(std::min(2u, ThreadPool::defaultThreadCount() / 2));
+            static thread_local gts::JobSystem workers(std::min(2u, gts::JobSystem::defaultThreadCount() / 2));
 
             const auto       left  = root.first;
             const auto       right = left + 1;

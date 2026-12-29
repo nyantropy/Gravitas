@@ -1,5 +1,4 @@
 #include "ForwardFrameGraphBuilder.h"
-#include "ThreadPool.h"
 #include "output/IFrameOutputTarget.h"
 #include "VulkanBackendContext.h"
 #include "DescriptorSetManager.h"

@@ -7,7 +7,7 @@
 
 #include "ECSWorld.h"
 #include "ModelInstanceComponent.h"
-#include "ThreadPool.h"
+#include "JobSystem.h"
 #include "WorldTransformComponent.h"
 
 namespace gts::physics
@@ -44,7 +44,7 @@ namespace gts::physics
                 // Sample and publish in world order. Only independent garment state
                 // and immutable surface data are used by the worker.
                 // Reuse one worker per calling thread. Dispatch joins before either placement is published.
-                static thread_local ThreadPool worker(1);
+                static thread_local gts::JobSystem worker(1);
                 const std::array               subjects{*first, Subject{cloth, *model.instance, transform.matrix}};
                 const std::array               frames{first->cloth.sample(first->instance, first->placement, seconds),
                                                       cloth.sample(*model.instance, transform.matrix, seconds)};

@@ -31,7 +31,10 @@ class VulkanModelStaticDraws;
 struct VulkanModelFrame;
 struct GtsModelFrameData;
 class RenderResourceManager;
-class ThreadPool;
+namespace gts
+{
+    class JobSystem;
+}
 class VulkanBackendContext;
 class DescriptorSetManager;
 struct MeshResource;
@@ -42,7 +45,7 @@ class SceneRenderStage : public GtsRenderStage
 
     public:
     SceneRenderStage(RenderResourceManager&                                        resources,
-                     ThreadPool&                                                   threadPool,
+                     gts::JobSystem&                                                   threadPool,
                      VulkanBackendContext&                                         backendContext,
                      DescriptorSetManager&                                         descriptorSetManager,
                      const std::vector<VkImageView>&                               colorImageViews,
@@ -167,7 +170,7 @@ class SceneRenderStage : public GtsRenderStage
     std::unique_ptr<VulkanPipeline>             pipelineLitAdditiveNoDepthDoubleSided;
     std::unique_ptr<FramebufferManager>         framebuffers;
     RenderResourceManager&                      resources;
-    ThreadPool&                                 threadPool;
+    gts::JobSystem&                                 threadPool;
     VulkanBackendContext&                       backendContext;
     DescriptorSetManager&                       descriptorSetManager;
     VkExtent2D                                  renderExtent{1, 1};
