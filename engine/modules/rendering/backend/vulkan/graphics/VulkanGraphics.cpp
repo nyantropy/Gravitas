@@ -330,7 +330,13 @@ GraphicsSettingsApplyResult VulkanGraphics::applyGraphicsSettings(const Graphics
         return {GraphicsSettingsApplyStatus::Rejected, error};
 
     const auto output = vContext->getFrameOutputExtent();
-    const auto extent = resolveRenderExtent(settings.rendering.resolution, {output.width, output.height});
+    // Headless output already includes the startup scale. Resolve requests against the same
+    // nominal size as startup so lighting-only changes never apply that scale twice.
+    const Extent2D reference = config.startup.headless
+                                   ? Extent2D{static_cast<uint32_t>(settings.window.width),
+                                              static_cast<uint32_t>(settings.window.height)}
+                                   : Extent2D{output.width, output.height};
+    const auto extent = resolveRenderExtent(settings.rendering.resolution, reference);
     if (!extent)
         return {GraphicsSettingsApplyStatus::Rejected, "Render resolution cannot be resolved"};
     if (!supportsRenderExtent(*extent))

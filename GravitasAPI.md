@@ -979,6 +979,9 @@ bright-pass draw and blur while preserving scene exposure, authored strength
 and final composition. Lighting changes need no output recreation. A windowed
 scene extent change rebuilds scene attachments and their frame graph, retaining
 the output and synchronization resources. Headless output size is fixed at startup.
+Headless requests resolve the policy against the requested window dimensions
+and reject a change of the resulting output size. A lighting-only change with
+the same scale keeps the original size.
 
 `gravitas_rendering_contracts` provides `RenderViewportRect` in `RenderViewport.h`.
 `gravitas_rendering` provides `RenderPassVisibilityComponent::allVisible`.
