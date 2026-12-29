@@ -113,6 +113,9 @@ namespace gts::rendering
         float     fogDensity    = 0.0f;
         float     bloomStrength = 0.0f;
 
+        // Keep the depth viewport and receiver sampling on the same part of each atlas.
+        uint32_t shadowResolutionDivisor = 1;
+        bool     wideShadowFilter = false;
         std::array<int32_t, MaxPointShadows> shadowPoints{-1, -1};
         glm::vec4                            pointShadowVolume(uint32_t slot) const;
 

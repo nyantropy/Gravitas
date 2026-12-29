@@ -33,6 +33,7 @@ class ShadowStage final : public GtsRenderStage
     {
         std::unique_ptr<VulkanFramebufferSet> framebuffers;
         bool                                  cacheValid = false;
+        uint32_t                              resolutionDivisor = 0;
         view_id_type                          cachedView = 0;
         std::vector<ShadowFace>               cachedFaces;
         std::vector<VulkanRigidCaster>        cachedModels;

@@ -774,6 +774,16 @@ to `true` to request main-view shadows. Both default to false. Eligible
 lights must be selected, have positive intensity and have a range greater
 than the 0.05 world-unit near plane. The two budgets are independent.
 
+Choose `settings.rendering.lighting.shadowQuality` at startup or with
+`requestApplyGraphicsSettings`. The table shows the default `ShadowQuality::High`.
+`Medium` keeps these dimensions and uses one linearly filtered comparison.
+`Low` uses that filter with 256 px point faces and a 512 px spot. All enabled
+levels retain the same light selection. The backing images stay allocated at
+full size across changes. Only a change of active resolution or invalid
+contents requires new depth for otherwise unchanged casters. `Off` skips
+shadow selection, caster gathering, depth draws and sampling. The lights
+and their authored flags stay intact. Enabling shadows refreshes depth.
+
 | Light | Main-view budget | Depth coverage |
 | --- | --- | --- |
 | Point | First two eligible points in selection order | Six 512 × 512 faces per light, packed into a 1536 × 1024 image |
@@ -791,7 +801,7 @@ primitive. Their shadows use the same placement, morph weights, skin pose
 and cloth deformation as the visible surface. A single sheet can block light
 without collision geometry.
 The shadow pass writes depth with slope-scaled bias to reduce self-shadowing
-artifacts. PBR and toon shading average a 3 × 3 grid of linearly filtered
+artifacts. On High, PBR and toon shading average a 3 × 3 grid of linearly filtered
 depth comparisons. The result attenuates only the corresponding light's
 direct illumination. Ambient light, emission and unlit surfaces are unaffected.
 

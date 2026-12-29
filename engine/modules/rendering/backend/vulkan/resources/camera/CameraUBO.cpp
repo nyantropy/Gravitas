@@ -53,7 +53,9 @@ CameraUBO makeCameraUbo(const glm::mat4&                         view,
                                  static_cast<float>(lighting.spotCount),
                                  lighting.ambientIntensity};
     static_assert(gts::rendering::MaxPointShadows == 2, "Match camera.glsl and the point shadow samplers");
-    ubo.shadowIndices         = {lighting.shadowSpot, lighting.shadowPoints[0], lighting.shadowPoints[1], -1};
-    ubo.shadowViewProjection  = lighting.shadowViewProjection;
+    // Wide filtering always uses the full map. Single comparisons carry their resolution divisor.
+    const int divisor        = lighting.wideShadowFilter ? 0 : static_cast<int>(lighting.shadowResolutionDivisor);
+    ubo.shadowIndices        = {lighting.shadowSpot, lighting.shadowPoints[0], lighting.shadowPoints[1], divisor};
+    ubo.shadowViewProjection = lighting.shadowViewProjection;
     return ubo;
 }

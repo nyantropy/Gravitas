@@ -234,7 +234,10 @@ namespace gts::rendering
                 std::isfinite(primary.ambientIntensity) ? std::max(0.0f, primary.ambientIntensity) : 0.12f;
         }
 
-        uint32_t pointShadowCount = 0;
+        const bool shadowsEnabled     = settings.shadowQuality != ShadowQuality::Off;
+        frame.shadowResolutionDivisor = settings.shadowQuality == ShadowQuality::Low ? 2 : 1;
+        frame.wideShadowFilter        = settings.shadowQuality == ShadowQuality::High;
+        uint32_t pointShadowCount     = 0;
         for (uint32_t i = 0; i < frame.pointCount; ++i)
         {
             Entity                     entity      = pointCandidates[i].entity;
@@ -249,7 +252,7 @@ namespace gts::rendering
             output.color                = sanitizeLightColor(light.color);
             output.intensity            = sanitizeLightIntensity(light.intensity);
 
-            if (pointShadowCount < MaxPointShadows && light.castsShadows && output.intensity > 0.0f &&
+            if (shadowsEnabled && pointShadowCount < MaxPointShadows && light.castsShadows && output.intensity > 0.0f &&
                 output.range > ShadowNearPlane)
                 frame.shadowPoints[pointShadowCount++] = static_cast<int32_t>(i);
         }
@@ -279,7 +282,7 @@ namespace gts::rendering
             output.innerConeCos        = std::cos(innerAngle);
             output.outerConeCos        = std::cos(outerAngle);
 
-            if (frame.shadowSpot >= 0 || !light.castsShadows || output.intensity <= 0.0f ||
+            if (!shadowsEnabled || frame.shadowSpot >= 0 || !light.castsShadows || output.intensity <= 0.0f ||
                 output.range <= ShadowNearPlane || outerAngle >= glm::half_pi<float>())
                 continue;
 

@@ -18,9 +18,18 @@ struct RenderResolutionSettings
     float                scale       = 1.0f;
 };
 
+enum class ShadowQuality
+{
+    Off,
+    Low,
+    Medium,
+    High
+};
+
 struct LightingSettings
 {
-    bool bloomEnabled = true;
+    bool          bloomEnabled  = true;
+    ShadowQuality shadowQuality = ShadowQuality::High;
 };
 
 // how the scene is rendered

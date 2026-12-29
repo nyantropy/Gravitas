@@ -20,7 +20,7 @@ namespace gts::tools
         EditorPreviewRenderData data;
         data.enabled           = true;
         data.viewport          = viewport;
-        data.renderList        = pipeline.build(world, {.bloomEnabled = false});
+        data.renderList        = pipeline.build(world, {.bloomEnabled = false, .shadowQuality = ShadowQuality::Off});
         const auto& snapshot   = pipeline.getLatestSnapshot();
         data.materialFrameData = snapshot.materialFrameData;
         data.objectUploads     = snapshot.objectUploads;

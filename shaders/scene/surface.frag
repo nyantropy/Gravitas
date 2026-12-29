@@ -258,9 +258,14 @@ float pointShadowVisibility(sampler2DShadow atlas, vec4 positionRange)
     // Match the projected Vulkan depth and keep filter taps inside this face.
     float depth = positionRange.w / (positionRange.w - nearPlane) * (1.0 - nearPlane / distanceOnAxis);
     vec2 extent = vec2(textureSize(atlas, 0));
-    vec2 size = extent / vec2(3.0, 2.0);
+    vec2 size = extent / (vec2(3.0, 2.0) * max(cam.shadowIndices.w, 1));
     vec2 origin = vec2(face % 3, face / 3) * size;
     vec2 pixel = (plane / distanceOnAxis * 0.5 + 0.5) * size;
+    if (cam.shadowIndices.w > 0)
+    {
+        vec2 tap = clamp(pixel, vec2(0.5), size - 0.5);
+        return textureLod(atlas, vec3((origin + tap) / extent, depth), 0.0);
+    }
     float visibility = 0.0;
     for (int y = -1; y <= 1; ++y)
         for (int x = -1; x <= 1; ++x)
@@ -399,12 +404,22 @@ void main()
                 vec2 uv = projected.xy * 0.5 + 0.5;
                 vec2 texel = 1.0 / vec2(textureSize(spotDepth, 0));
                 float visibility = 0.0;
-                for (int y = -1; y <= 1; ++y)
-                    for (int x = -1; x <= 1; ++x)
-                        visibility += textureLod(spotDepth, vec3(uv + vec2(x, y) * texel, projected.z), 0.0);
+                if (cam.shadowIndices.w > 0)
+                {
+                    vec2 limit = vec2(1.0 / cam.shadowIndices.w);
+                    vec2 tap = clamp(uv * limit, 0.5 * texel, limit - 0.5 * texel);
+                    visibility = textureLod(spotDepth, vec3(tap, projected.z), 0.0);
+                }
+                else
+                {
+                    for (int y = -1; y <= 1; ++y)
+                        for (int x = -1; x <= 1; ++x)
+                            visibility += textureLod(spotDepth, vec3(uv + vec2(x, y) * texel, projected.z), 0.0);
+                    visibility /= 9.0;
+                }
                 if (visibility == 0.0)
                     continue;
-                coneAttenuation *= visibility / 9.0;
+                coneAttenuation *= visibility;
             }
         }
 

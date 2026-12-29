@@ -16,6 +16,10 @@ std::string validateGraphicsSettings(const GraphicsSettings& settings)
         settings.presentation.mode != PresentModePreference::Mailbox &&
         settings.presentation.mode != PresentModePreference::Fifo)
         return "Invalid presentation policy";
+    const auto quality = settings.rendering.lighting.shadowQuality;
+    if (quality != ShadowQuality::Off && quality != ShadowQuality::Low &&
+        quality != ShadowQuality::Medium && quality != ShadowQuality::High)
+        return "Invalid shadow quality";
     if (settings.framePacing.maxFrameRate < 0)
         return "Frame rate limit must be nonnegative";
     if (!resolveRenderExtent(

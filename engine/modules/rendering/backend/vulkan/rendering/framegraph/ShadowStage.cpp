@@ -77,21 +77,32 @@ void ShadowStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint32_t, co
     {
         auto&       target = targets[slot];
         const auto* view   = views.empty() || views.front().shadowMaps[slot].empty() ? nullptr : &views.front();
+        // A disabled map still needs a readable descriptor layout on its first frame.
+        // Invalidate its contents without clearing the image on subsequent inactive frames.
+        if (!view && target.resolutionDivisor != 0)
+        {
+            target.cacheValid = false;
+            continue;
+        }
+        const uint32_t divisor = view ? view->lighting.shadowResolutionDivisor : 1;
         // Camera motion, scrolling UVs and intensity changes leave light-space depth unchanged.
         const auto& rigid     = models.rigid[slot];
         const auto  shift     = slot * gts::rendering::ShadowFaceCount;
         const auto  deforming = (models.deformingFaces >> shift) & gts::rendering::ShadowFaceMask;
-        if (target.cacheValid && !deforming && target.cachedModels == rigid &&
-            (!view || (target.cachedView == view->cameraViewID && target.cachedFaces == view->shadowMaps[slot])))
+        if (view && target.cacheValid && target.resolutionDivisor == divisor && !deforming &&
+            target.cachedModels == rigid && target.cachedView == view->cameraViewID &&
+            target.cachedFaces == view->shadowMaps[slot])
             continue;
 
         // Even unused descriptors need a readable initial layout.
-        const auto extent       = maps.depth[slot]->extent();
-        begin.framebuffer       = target.framebuffers->getFramebuffers().front();
-        begin.renderArea.extent = extent;
+        target.resolutionDivisor = divisor;
+        const auto       image   = maps.depth[slot]->extent();
+        const VkExtent2D extent  = view ? VkExtent2D{image.width / divisor, image.height / divisor} : VkExtent2D{1, 1};
+        begin.framebuffer        = target.framebuffers->getFramebuffers().front();
+        begin.renderArea.extent  = extent;
         vkCmdBeginRenderPass(cmd, &begin, VK_SUBPASS_CONTENTS_INLINE);
         // Once a moving caster leaves, redraw once more to remove its last silhouette.
-        target.cacheValid = !deforming;
+        target.cacheValid = view && !deforming;
         if (view)
         {
             const auto&    faces = view->shadowMaps[slot];
@@ -158,11 +169,6 @@ void ShadowStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint32_t, co
                 target.cachedView   = view->cameraViewID;
                 target.cachedFaces  = faces;
             }
-        }
-        else
-        {
-            target.cachedFaces.clear();
-            target.cachedModels.clear();
         }
         vkCmdEndRenderPass(cmd);
     }
