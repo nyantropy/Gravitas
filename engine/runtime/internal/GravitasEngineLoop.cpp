@@ -1,4 +1,5 @@
 #include "GravitasEngineImpl.h"
+#include "AudioRuntime.h"
 #include <algorithm>
 #include <chrono>
 #include <iostream>
@@ -62,6 +63,8 @@ EcsControllerContext GravitasEngine::Impl::buildControllerContext(ECSWorld& worl
     ctx.activeSceneName                = &sceneManager.getActiveSceneName();
     rendering.window                   = window;
     rendering.sceneViewport            = rendering.window;
+    if (audioRuntime)
+        audioRuntime->supply(ctx);
     return ctx;
 }
 
@@ -178,6 +181,9 @@ void GravitasEngine::Impl::start()
             const auto ctrlEnd = std::chrono::steady_clock::now();
             lastCtrlCpuMs      = std::chrono::duration<float, std::milli>(ctrlEnd - ctrlStart).count();
         }
+
+        if (audioRuntime)
+            audioRuntime->advance(realDt);
 
         GtsCommandConsumer::consumeMatchingExtensions(engineCommands,
                                                       [this](const GtsExtensionCommand& command)

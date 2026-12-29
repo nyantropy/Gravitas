@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Audio.h"
 #include "GraphicsConfig.h"
 #include "SimulationSettings.h"
 #include "ToolSettings.h"
@@ -16,4 +17,5 @@ struct EngineConfig
     ToolSettings tools;
 
     // Extend here later: audio config, input config, physics config, etc.
+    gts::audio::AudioConfig audio;
 };

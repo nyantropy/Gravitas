@@ -1,4 +1,5 @@
 #include "GravitasEngineImpl.h"
+#include "AudioRuntime.h"
 #include <algorithm>
 #include <exception>
 #include <iostream>
@@ -102,6 +103,11 @@ GravitasEngine::Impl::Impl(EngineConfig config)
             return result;
         });
     installEngineModule(*renderingRuntime);
+    if (engineConfig.audio.output != gts::audio::Output::Disabled)
+    {
+        audioRuntime = std::make_unique<gts::audio::AudioRuntime>(engineConfig.audio);
+        installEngineModule(*audioRuntime);
+    }
     if (engineConfig.tools.enabled)
     {
         toolRuntime = std::make_unique<gts::tools::EngineToolRuntime>(gts::tools::ToolExecutionInputs{
@@ -155,6 +161,7 @@ void GravitasEngine::Impl::shutdown()
     engineModules.clear();
     serviceRegistry.clear();
     toolRuntime.reset();
+    audioRuntime.reset();
 
     // shutdown graphics module after we close the window
     platform.graphics().shutdown();

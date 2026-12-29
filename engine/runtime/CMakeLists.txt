@@ -47,3 +47,4 @@ target_link_libraries(gravitas_runtime PRIVATE gravitas_rendering_backend_access
 target_link_libraries(gravitas_runtime PRIVATE gravitas_profiling_access)
 
 target_link_libraries(gravitas_runtime PRIVATE gravitas_tools_runtime_access)
+target_link_libraries(gravitas_runtime PRIVATE gravitas_audio_runtime_access)

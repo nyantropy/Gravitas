@@ -136,7 +136,7 @@ deliberate relative/absolute include bypasses.
 ## Start an application
 
 The [runtime facade](engine/runtime/GravitasEngine.h) owns its implementation and
-is noncopyable. `EngineConfig` owns graphics, simulation and tool startup values.
+is noncopyable. `EngineConfig` owns graphics, simulation, audio and tool startup values.
 Its defaults select the normal engine composition. The complete facade currently
 requires rendering, Vulkan, tools, debug draw and physics targets. Disabling one
 omits the full facade; use available leaf capabilities for a reduced/CPU-only
@@ -583,6 +583,32 @@ survive voice retirement. Stopping an inactive or foreign voice returns false.
 `renderOffline` mixes interleaved stereo floats at 48 kHz, rejects partial
 frames and calls `update()` to start pending voices and collect completions.
 A finished voice has reached the end of its source in the mix.
+
+For a composed application set `config.audio.output` before constructing
+`GravitasEngine`. The default `gts::audio::Output::Disabled` creates no
+audio runtime, device or workers. Choose `Device` for live playback or
+`Offline` for silent advancement using unscaled frame time. A standalone
+`Audio` defaults to offline. For standalone live playback construct
+`Audio({Output::Device})` and call `update()` once per frame. Check
+`outputStatus().error` on startup and during playback. A failed device
+does not silently switch to offline. The status includes the backend name.
+
+In scene load and controllers include
+[AudioControllerContext.h](engine/modules/audio/api/AudioControllerContext.h)
+and `Audio.h`. Borrow `gts::audio::controllerContext(ctx).audio` only for
+that call. It is null when disabled. The runtime advances audio after
+controllers, including frames without a simulation tick. Leave `update`
+and `renderOffline` to the host. Register presentation controllers in
+`gts::execution::groups::Audio`.
+
+Use `setListener({eye, forward, up})` after resolving the view. Provide
+finite positions in metres and nonparallel directions in right-handed
+Y-up, −Z-forward space. Add `.source = gts::audio::PointSource{position,
+1.0f, 8.0f}` to play options for a mono point source. It waits for the
+first listener, then attenuates linearly from the positive inner distance
+to silence at the larger outer distance. Call `setPosition(voice, position)`
+to move it. Invalid poses and edits to non-spatial voices return false.
+Omit the source for non-spatial playback.
 
 ## Transforms, camera and rendering descriptors
 

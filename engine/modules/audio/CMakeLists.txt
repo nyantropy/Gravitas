@@ -8,8 +8,11 @@ if(UNIX)
     target_link_libraries(gravitas_miniaudio PRIVATE Threads::Threads ${CMAKE_DL_LIBS} m)
 endif()
 
-add_library(gravitas_audio STATIC api/Audio.cpp)
+add_library(gravitas_audio STATIC api/Audio.cpp api/AudioControllerContext.cpp runtime/AudioRuntime.cpp)
 target_compile_features(gravitas_audio PUBLIC cxx_std_20)
 target_include_directories(gravitas_audio PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/api")
 target_link_libraries(gravitas_audio PUBLIC gravitas_core PRIVATE gravitas_miniaudio)
 gravitas_enable_warnings(gravitas_audio)
+
+add_library(gravitas_audio_runtime_access INTERFACE)
+target_include_directories(gravitas_audio_runtime_access INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/runtime")

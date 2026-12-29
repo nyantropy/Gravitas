@@ -21,6 +21,10 @@
 struct EcsControllerContext;
 class ECSWorld;
 class IEngineModule;
+namespace gts::audio
+{
+    class AudioRuntime;
+}
 namespace gts::rendering
 {
     class RenderingRuntime;
@@ -58,6 +62,8 @@ struct GravitasEngine::Impl
 
     // renderer runtime integration
     std::unique_ptr<gts::rendering::RenderingRuntime> renderingRuntime;
+
+    std::unique_ptr<gts::audio::AudioRuntime> audioRuntime;
 
     // the scene manager
     SceneManager sceneManager;

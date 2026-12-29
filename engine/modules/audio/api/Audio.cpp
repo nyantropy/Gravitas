@@ -2,7 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
-#include <stdexcept>
+#include <utility>
 #include <vector>
 #include <miniaudio.h>
 
@@ -10,6 +10,11 @@ namespace gts::audio
 {
     namespace
     {
+        bool finiteVector(const glm::vec3& value)
+        {
+            return std::isfinite(glm::dot(value, value));
+        }
+
         struct SoundDeleter
         {
             void operator()(ma_sound* sound) const
@@ -25,6 +30,7 @@ namespace gts::audio
         {
             Sound                     sound;
             std::shared_ptr<Playback> result;
+            bool                      spatial;
         };
     } // namespace
 
@@ -38,12 +44,19 @@ namespace gts::audio
     struct Audio::Impl
     {
         ma_engine                        engine{};
+        OutputStatus                     status{};
+        bool                             initialized = false;
+        bool                             hasListener = false;
         std::vector<std::weak_ptr<Clip>> clips;
         std::vector<ActiveVoice>         voices;
 
-        Impl();
+        explicit Impl(Output output);
         ~Impl()
         {
+            if (!initialized)
+                return;
+            if (status.output == Output::Device)
+                ma_engine_stop(&engine);
             for (const auto& voice : voices)
                 voice.result->state = PlaybackState::Stopped;
             voices.clear();
@@ -55,24 +68,69 @@ namespace gts::audio
         }
     };
 
-    Audio::Impl::Impl()
+    Audio::Impl::Impl(Output output)
     {
-        auto config       = ma_engine_config_init();
-        config.noDevice   = MA_TRUE;
-        config.channels   = 2;
-        config.sampleRate = 48000;
-        const auto result = ma_engine_init(&config, &engine);
+        status.output = output;
+        if (output == Output::Disabled)
+        {
+            status.error = "Audio disabled";
+            return;
+        }
+        auto config        = ma_engine_config_init();
+        config.noDevice    = output == Output::Offline;
+        config.noAutoStart = MA_TRUE;
+        config.channels    = 2;
+        config.sampleRate  = 48000;
+        auto result        = ma_engine_init(&config, &engine);
+        initialized        = result == MA_SUCCESS;
+        if (initialized && output == Output::Device)
+        {
+            status.backend = ma_get_backend_name(ma_engine_get_device(&engine)->pContext->backend);
+            result         = ma_engine_start(&engine);
+        }
         if (result != MA_SUCCESS)
-            throw std::runtime_error(ma_result_description(result));
+            status.error = ma_result_description(result);
     }
 
-    Audio::Audio() : impl(std::make_unique<Impl>()) {}
+    Audio::Audio(AudioConfig config) : impl(std::make_unique<Impl>(config.output)) {}
 
     Audio::~Audio() = default;
 
+    const OutputStatus& Audio::outputStatus() const
+    {
+        return impl->status;
+    }
+
+    bool Audio::setListener(const Listener& listener)
+    {
+        const auto right = glm::cross(listener.forward, listener.up);
+        if (!impl->status.error.empty() || !finiteVector(listener.position) || !finiteVector(listener.forward) ||
+            !finiteVector(right) || glm::length(right) < 0.00001f || glm::length(listener.forward) < 0.00001f)
+            return false;
+        const auto  forward = glm::normalize(listener.forward);
+        const auto  up      = glm::cross(glm::normalize(right), forward);
+        const auto& p       = listener.position;
+        ma_engine_listener_set_position(&impl->engine, 0, p.x, p.y, p.z);
+        ma_engine_listener_set_direction(&impl->engine, 0, forward.x, forward.y, forward.z);
+        ma_engine_listener_set_world_up(&impl->engine, 0, up.x, up.y, up.z);
+        impl->hasListener = true;
+        return true;
+    }
+
+    bool Audio::setPosition(const Voice& voice, const glm::vec3& position)
+    {
+        const auto it = std::ranges::find(impl->voices, voice, &ActiveVoice::result);
+        if (it == impl->voices.end() || !it->spatial || !finiteVector(position))
+            return false;
+        ma_sound_set_position(it->sound.get(), position.x, position.y, position.z);
+        return true;
+    }
+
     ClipHandle Audio::loadClip(const std::filesystem::path& path, std::string& error)
     {
-        error.clear();
+        error = impl->status.error;
+        if (!error.empty())
+            return {};
         auto source = std::make_unique<ma_sound>();
         auto config = ma_sound_config_init_2(&impl->engine);
 #ifdef _WIN32
@@ -108,7 +166,9 @@ namespace gts::audio
 
     Voice Audio::play(const ClipHandle& clip, const PlayOptions& options, std::string& error)
     {
-        error.clear();
+        error = impl->status.error;
+        if (!error.empty())
+            return {};
         if (!clip || !clip->source || ma_sound_get_engine(clip->source.get()) != &impl->engine)
         {
             error = "Clip does not belong to this audio runtime";
@@ -120,17 +180,40 @@ namespace gts::audio
             return {};
         }
 
+        if (options.source)
+        {
+            const auto& source = *options.source;
+            if (clip->channels != 1 || !finiteVector(source.position) || !std::isfinite(source.nearMetres) ||
+                !std::isfinite(source.farMetres) || source.nearMetres <= 0 || source.farMetres <= source.nearMetres)
+            {
+                error = "Point sources require mono audio, a finite position and 0 < near < far";
+                return {};
+            }
+        }
         auto       sound  = std::make_unique<ma_sound>();
-        const auto result = ma_sound_init_copy(
-            &impl->engine, clip->source.get(), MA_SOUND_FLAG_NO_SPATIALIZATION, nullptr, sound.get());
+        const auto result = ma_sound_init_copy(&impl->engine,
+                                               clip->source.get(),
+                                               options.source ? 0 : MA_SOUND_FLAG_NO_SPATIALIZATION,
+                                               nullptr,
+                                               sound.get());
         if (result != MA_SUCCESS)
         {
             error = ma_result_description(result);
             return {};
         }
+        if (options.source)
+        {
+            const auto& source = *options.source;
+            const auto& p      = source.position;
+            ma_sound_set_attenuation_model(sound.get(), ma_attenuation_model_linear);
+            ma_sound_set_min_distance(sound.get(), source.nearMetres);
+            ma_sound_set_max_distance(sound.get(), source.farMetres);
+            ma_sound_set_doppler_factor(sound.get(), 0);
+            ma_sound_set_position(sound.get(), p.x, p.y, p.z);
+        }
         ma_sound_set_looping(sound.get(), options.loop);
         ma_sound_set_volume(sound.get(), options.gain);
-        ActiveVoice voice{Sound(sound.release()), std::make_shared<Playback>()};
+        ActiveVoice voice{Sound(sound.release()), std::make_shared<Playback>(), options.source.has_value()};
         impl->voices.push_back(std::move(voice));
         return impl->voices.back().result;
     }
@@ -147,9 +230,24 @@ namespace gts::audio
 
     void Audio::update()
     {
+        if (!impl->status.error.empty())
+            return;
+        if (impl->status.output == Output::Device && !ma_device_is_started(ma_engine_get_device(&impl->engine)))
+        {
+            impl->status.error = "Audio device stopped";
+            for (const auto& voice : impl->voices)
+            {
+                voice.result->state = PlaybackState::Failed;
+                voice.result->error = impl->status.error;
+            }
+            impl->voices.clear();
+            return;
+        }
         std::erase_if(impl->voices,
-                      [](const ActiveVoice& voice)
+                      [this](const ActiveVoice& voice)
                       {
+                          if (voice.spatial && !impl->hasListener)
+                              return false;
                           if (voice.result->state == PlaybackState::Pending)
                           {
                               const auto result = ma_sound_start(voice.sound.get());
@@ -170,7 +268,14 @@ namespace gts::audio
 
     bool Audio::renderOffline(std::span<float> stereo, std::string& error)
     {
-        error.clear();
+        error = impl->status.error;
+        if (!error.empty())
+            return false;
+        if (impl->status.output != Output::Offline)
+        {
+            error = "Offline rendering requires offline output";
+            return false;
+        }
         if (stereo.size() % 2 != 0)
         {
             error = "Expected complete interleaved stereo frames";
