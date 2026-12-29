@@ -82,9 +82,8 @@ namespace gts::tools
             hit        = EngineToolHit{entity, selection, *distance, normal};
             inDocument = authored;
         };
-        const auto boundsEntry = [&](const glm::mat4& matrix, const BoundsComponent& bounds)
+        const auto boundsEntry = [&](const glm::mat4& inverse, const BoundsComponent& bounds)
         {
-            const auto      inverse = glm::inverse(matrix);
             const glm::vec3 origin(inverse * glm::vec4(ray.origin, 1));
             const glm::vec3 direction(inverse * glm::vec4(ray.direction, 0));
             return physics::rayBoundsEntry(origin, direction, bounds.min, bounds.max);
@@ -92,14 +91,25 @@ namespace gts::tools
         world.forEachNonstructural<const WorldTransformComponent, const BoundsComponent>(
             [&](Entity entity, const WorldTransformComponent& transform, const BoundsComponent& bounds)
             {
+                // Enclose even off-centre bounds about the transform origin. This cheap
+                // world-space test includes shear and avoids inverting most transforms.
+                const auto&     matrix = transform.matrix;
+                const auto      extent = glm::max(glm::abs(bounds.min), glm::abs(bounds.max));
+                const auto      radius = glm::abs(glm::vec3(matrix[0])) * extent.x +
+                                         glm::abs(glm::vec3(matrix[1])) * extent.y +
+                                         glm::abs(glm::vec3(matrix[2])) * extent.z;
+                const glm::vec3 centre(matrix[3]);
+                if (!physics::rayBoundsEntry(ray.origin, ray.direction, centre - radius, centre + radius))
+                    return;
+
                 if (world.hasComponent<ColliderComponent>(entity))
                     for (const auto& shape : world.getComponent<ColliderComponent>(entity).shapes)
                         if (std::holds_alternative<physics::TriangleMesh>(shape.geometry))
                             return;
-                const auto distance = boundsEntry(transform.matrix, bounds);
+                const auto inverse  = glm::inverse(matrix);
+                const auto distance = boundsEntry(inverse, bounds);
                 if (!distance)
                     return;
-                const auto      inverse = glm::inverse(transform.matrix);
                 const glm::vec3 local(inverse *
                                       glm::vec4(ray.origin + ray.direction * static_cast<float>(*distance), 1));
                 const auto      offsets = local - (bounds.min + bounds.max) * 0.5f;
@@ -132,10 +142,12 @@ namespace gts::tools
                     }
                     else if (guides && !world.hasComponent<BoundsComponent>(entity))
                     {
-                        consider(entity,
-                                 boundsEntry(transform.matrix * shape.localBoundsTransform().getModelMatrix(), {}),
-                                 true,
-                                 {});
+                        consider(
+                            entity,
+                            boundsEntry(glm::inverse(transform.matrix * shape.localBoundsTransform().getModelMatrix()),
+                                        {}),
+                            true,
+                            {});
                     }
                 }
             });
