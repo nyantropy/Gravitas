@@ -411,7 +411,8 @@ namespace gts::tools
         if (playing || clothDirty)
             physics::advanceCloth(world, playing ? std::max(dt, 0.0f) : 0.0f);
 
-        if (clothSelection && (playing || clothDirty))
+        const bool inspectCloth = clothSelection && animatedModel->garmentVisible(clothSelection - 1);
+        if (inspectCloth && (playing || clothDirty))
         {
             const auto  garment = clothSelection - 1;
             const auto& state   = world.getComponent<physics::ClothComponent>(assetEntity).garments()[garment];
@@ -433,7 +434,7 @@ namespace gts::tools
         }
         clothDirty = false;
 
-        if (clothSelection && clothView != ClothView::Garment)
+        if (inspectCloth && clothView != ClothView::Garment)
         {
             using debugdraw::DebugDrawColor;
             constexpr std::array colors{DebugDrawColor::Blue,
@@ -476,7 +477,7 @@ namespace gts::tools
         world.updateControllers(previewCtx);
 
         auto data = extractPreview(world, renderPipeline, viewport);
-        if (!clothSelection || clothView != ClothView::Isolate)
+        if (!inspectCloth || clothView != ClothView::Isolate)
             data.modelFrame = renderPipeline.extractModels(world, inputs.renderer.resources);
         return data;
     }

@@ -60,6 +60,7 @@ class GtsModelInstance
     GtsAnimationOccurrenceReference         animationOccurrence(uint32_t use) const;
     std::vector<GtsModelMaterialBinding>    materialBindings() const;
     std::span<const GtsModelCloth>          clothGarments() const;
+    bool                                    garmentVisible(uint32_t garment) const;
     void                                    sampleClothTargets(uint32_t garment, std::span<glm::vec3> positions) const;
     void setClothSurface(uint32_t garment, std::span<const glm::vec3> targets, std::span<const glm::vec3> positions);
     void clearClothSurface(uint32_t garment);

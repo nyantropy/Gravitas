@@ -311,7 +311,8 @@ namespace gts::physics
             const auto& animation = instance.animationOccurrences()[garment.hierarchyUse];
             const bool  restart   = state.reset || state.seekRevision != animation.seekRevision() ||
                                     seconds > MaxFrameSeconds || (teleported && !state.points.empty());
-            if (restart || !state.settings.enabled)
+            const bool active = state.settings.enabled && instance.garmentVisible(index);
+            if (restart || !active)
             {
                 if (!state.points.empty())
                     instance.clearClothSurface(index);
@@ -320,7 +321,7 @@ namespace gts::physics
                 state.stepMilliseconds = 0;
                 state.previous.clear();
                 state.reset = false;
-                if (!state.settings.enabled)
+                if (!active)
                 {
                     layers[order] = {};
                     continue;
@@ -438,7 +439,7 @@ namespace gts::physics
             {
                 const auto index = pattern->solveOrder[order];
                 auto&      state = states[index];
-                if (!state.settings.enabled || !state.refresh)
+                if (state.points.empty() || !state.refresh)
                     continue;
 
                 const auto start = std::chrono::steady_clock::now();
@@ -473,7 +474,7 @@ namespace gts::physics
         {
             const auto index = pattern->solveOrder[order];
             auto&      state = states[index];
-            if (!state.settings.enabled)
+            if (state.points.empty())
                 continue;
             const auto& garment = pattern->garments[index];
             const auto& surface = surfaces[index];
@@ -508,7 +509,7 @@ namespace gts::physics
         for (const auto index : pattern->solveOrder)
         {
             const auto& state = states[index];
-            if (state.settings.enabled)
+            if (!state.points.empty())
                 instance.setClothSurface(index, state.pose.targets, state.displayed);
         }
         previousPlacement = placement;

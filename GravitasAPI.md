@@ -3024,6 +3024,10 @@ that hierarchy use.
 `ClothComponent::garments()` provides per-instance controls in binding order.
 Change `settings` within the ranges above, or set `reset` to restart from the
 current pose on the next update. Disabling restores ordinary animation.
+`instance.garmentVisible(index)` reports whether any part of the garment is
+shown. Hiding every part removes that garment from simulation and layer
+contacts at the next cloth update without changing its enabled setting.
+Showing it again starts it from the current pose.
 `positions()` borrows the current model-space points until the next update.
 `edges(index)` borrows the pattern's stretch constraints.
 `stepMilliseconds` reports smoothed solver CPU time per step, excluding

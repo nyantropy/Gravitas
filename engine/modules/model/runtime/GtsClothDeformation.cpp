@@ -11,6 +11,20 @@
 #include "GtsRealizedModel.h"
 #include "GtsSkinPalette.h"
 
+bool GtsModelInstance::garmentVisible(uint32_t garment) const
+{
+    if (garment >= clothSurfaces.size())
+        throw std::out_of_range("Unknown garment");
+    if (partStyles.empty())
+        return true;
+    const auto occurrence = std::ranges::find(realized->occurrences, garment, &GtsRealizedModelOccurrence::garmentIndex);
+    if (occurrence == realized->occurrences.end())
+        throw std::logic_error("Garment has no renderable occurrence");
+    const auto count = realized->geometry[occurrence->geometryIndex].primitives().size();
+    return std::ranges::any_of(std::span(partStyles).subspan(occurrence->firstPart, count),
+                               &gts::assets::PartStyle::visible);
+}
+
 void GtsModelInstance::sampleClothTargets(uint32_t garment, std::span<glm::vec3> positions) const
 {
     const auto garments = clothGarments();
