@@ -1,5 +1,7 @@
 #include "MeshManager.h"
+#include <algorithm>
 #include <bit>
+#include <cmath>
 #include <chrono>
 #include <cstring>
 #include <iostream>
@@ -249,22 +251,54 @@ mesh_id_type MeshManager::uploadProceduralMesh(mesh_id_type                     
         }
     }
 
-    const auto copyStart = std::chrono::steady_clock::now();
-    mesh->vertices       = vertices;
-    mesh->indices        = indices;
+    const auto copyStart      = std::chrono::steady_clock::now();
+    const bool indicesChanged = createNew || mesh->indices != indices;
+    if (indicesChanged)
+    {
+        mesh->indices = indices;
+        proceduralMetrics.cpuBytesCopied += indices.size() * sizeof(uint32_t);
+    }
+
+    // Generated shading depends on positions, UVs and connectivity. Authored normals
+    // and tangents, and inputs requiring defaults, go through geometry preparation.
+    const bool colorsOnly = !indicesChanged && sourceAttributes == UnlitVertexAttributes &&
+                            mesh->metadata.attributes == StandardVertexAttributes && mesh->metadata.generatedNormals &&
+                            mesh->metadata.generatedTangents &&
+                            std::ranges::equal(vertices,
+                                               mesh->vertices,
+                                               [](const auto& vertex, const auto& prepared)
+                                               {
+                                                   const auto& color = vertex.color;
+                                                   return vertex.pos == prepared.pos &&
+                                                          vertex.texCoord == prepared.texCoord &&
+                                                          std::isfinite(color.r) && std::isfinite(color.g) &&
+                                                          std::isfinite(color.b) && std::isfinite(color.a);
+                                               });
+    if (colorsOnly)
+    {
+        for (size_t i = 0; i < vertices.size(); ++i)
+            mesh->vertices[i].color = vertices[i].color;
+        proceduralMetrics.cpuBytesCopied += vertices.size() * sizeof(glm::vec4);
+    }
+    else
+    {
+        mesh->vertices = vertices;
+        proceduralMetrics.cpuBytesCopied += vertices.size() * sizeof(GtsStaticVertex);
+    }
     proceduralMetrics.temporaryCopyCpuMs +=
         std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - copyStart).count();
-    proceduralMetrics.cpuBytesCopied += static_cast<uint64_t>(vertices.size() * sizeof(GtsStaticVertex)) +
-                                        static_cast<uint64_t>(indices.size() * sizeof(uint32_t));
 
-    const auto prepareStart = std::chrono::steady_clock::now();
-    mesh->metadata          = gts::rendering::prepareMeshGeometry(mesh->vertices, mesh->indices, sourceAttributes);
-    proceduralMetrics.geometryPreparationCpuMs +=
-        std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - prepareStart).count();
-    proceduralMetrics.generatedNormals += mesh->metadata.generatedNormals ? 1u : 0u;
-    proceduralMetrics.generatedTangents += mesh->metadata.generatedTangents ? 1u : 0u;
-    proceduralMetrics.verticesProcessed += mesh->vertices.size();
-    proceduralMetrics.indicesProcessed += mesh->indices.size();
+    if (!colorsOnly)
+    {
+        const auto prepareStart = std::chrono::steady_clock::now();
+        mesh->metadata          = gts::rendering::prepareMeshGeometry(mesh->vertices, mesh->indices, sourceAttributes);
+        proceduralMetrics.geometryPreparationCpuMs +=
+            std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - prepareStart).count();
+        proceduralMetrics.generatedNormals += mesh->metadata.generatedNormals ? 1u : 0u;
+        proceduralMetrics.generatedTangents += mesh->metadata.generatedTangents ? 1u : 0u;
+        proceduralMetrics.verticesProcessed += mesh->vertices.size();
+        proceduralMetrics.indicesProcessed += mesh->indices.size();
+    }
 
     const VkDeviceSize vertexBytes = static_cast<VkDeviceSize>(mesh->vertices.size() * sizeof(GtsStaticVertex));
     const VkDeviceSize indexBytes  = static_cast<VkDeviceSize>(mesh->indices.size() * sizeof(uint32_t));
@@ -278,13 +312,16 @@ mesh_id_type MeshManager::uploadProceduralMesh(mesh_id_type                     
     proceduralMetrics.vertexUploadCpuMs +=
         std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - vertexUploadStart).count();
 
-    const auto indexUploadStart = std::chrono::steady_clock::now();
-    std::memcpy(mesh->indexRange.mapped, mesh->indices.data(), indexBytes);
-    proceduralMetrics.indexUploadCpuMs +=
-        std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - indexUploadStart).count();
+    proceduralMetrics.vertexBytesUploaded += vertexBytes;
 
-    proceduralMetrics.vertexBytesUploaded += static_cast<uint64_t>(vertexBytes);
-    proceduralMetrics.indexBytesUploaded += static_cast<uint64_t>(indexBytes);
+    if (indicesChanged)
+    {
+        const auto indexUploadStart = std::chrono::steady_clock::now();
+        std::memcpy(mesh->indexRange.mapped, mesh->indices.data(), indexBytes);
+        proceduralMetrics.indexUploadCpuMs +=
+            std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - indexUploadStart).count();
+        proceduralMetrics.indexBytesUploaded += indexBytes;
+    }
     if (reallocated)
         proceduralMetrics.gpuReallocations += 1;
     else if (!createNew)
