@@ -103,6 +103,32 @@ namespace
 
 } // namespace
 
+bool UiDocument::setPayload(UiHandle handle, const UiNodePayload& payload)
+{
+    UiNode* node = findNode(handle);
+    if (!node)
+        return false;
+    if (node->payload == payload)
+        return true;
+
+    bool layout = std::holds_alternative<UiContainerData>(payload) || std::holds_alternative<UiImageData>(payload) ||
+                  std::holds_alternative<UiGridData>(payload);
+    if (const auto* text = std::get_if<UiTextData>(&payload))
+    {
+        // With both axes explicitly sized, text only changes layout through content limits or em sizing.
+        const auto* previous = std::get_if<UiTextData>(&node->payload);
+        const auto& limits   = node->layout.constraints;
+        layout = !previous || previous->scale != text->scale || previous->fontSizePixels != text->fontSizePixels ||
+                 !isExplicitLayoutLength(limits.preferredWidth) || !isExplicitLayoutLength(limits.preferredHeight) ||
+                 limits.minWidth.unit == UiLayoutUnit::Content || limits.maxWidth.unit == UiLayoutUnit::Content ||
+                 limits.minHeight.unit == UiLayoutUnit::Content || limits.maxHeight.unit == UiLayoutUnit::Content;
+    }
+
+    node->payload = payload;
+    markDirty(handle, layout ? UiDirtyFlags::Layout | UiDirtyFlags::Visual : UiDirtyFlags::Visual);
+    return true;
+}
+
 void UiDocument::setSurfaceMetrics(const UiSurfaceMetrics& value)
 {
     const bool resized = metrics.pixelWidth() != value.pixelWidth() || metrics.pixelHeight() != value.pixelHeight();

@@ -178,7 +178,10 @@ namespace gts::tools
         }
         else if (particleWorkspace)
         {
-            context.ui.setLayout(context.surface, workspaceInfo.root(), toolui::rect(0.81f, 0, 0.175f, 1));
+            auto countLayout                        = toolui::rect(0.81f, 0, 0.175f, 1);
+            countLayout.constraints.preferredWidth  = {UiLayoutUnit::Percent, 1};
+            countLayout.constraints.preferredHeight = {UiLayoutUnit::Percent, 1};
+            context.ui.setLayout(context.surface, workspaceInfo.root(), countLayout);
             workspaceInfo.setText(context,
                                   std::to_string(view.previewRenderedParticles) + " / " +
                                       std::to_string(view.previewMaxParticles) + " particles");

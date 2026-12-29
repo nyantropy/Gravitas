@@ -327,22 +327,6 @@ bool UiDocument::setState(UiHandle handle, const UiStateFlags& state)
     return true;
 }
 
-bool UiDocument::setPayload(UiHandle handle, const UiNodePayload& payload)
-{
-    UiNode* node = findNode(handle);
-    if (!node)
-        return false;
-    if (node->payload == payload)
-        return true;
-
-    node->payload                   = payload;
-    const bool layoutAffectsPayload =
-        std::holds_alternative<UiContainerData>(payload) || std::holds_alternative<UiTextData>(payload) ||
-        std::holds_alternative<UiImageData>(payload) || std::holds_alternative<UiGridData>(payload);
-    markDirty(handle, (layoutAffectsPayload ? UiDirtyFlags::Layout : UiDirtyFlags{}) | UiDirtyFlags::Visual);
-    return true;
-}
-
 void UiDocument::markDirty(UiHandle /*handle*/, UiDirtyFlags flags)
 {
     if (hasFlag(flags, UiDirtyFlags::Structure) || hasFlag(flags, UiDirtyFlags::Layout) ||
