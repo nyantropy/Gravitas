@@ -39,8 +39,8 @@ void ParticleEmitterSystem::update(const EcsControllerContext& ctx)
 
     {
         auto& commands = ctx.world.commands();
-        ctx.world.forEachSnapshot<ParticleEmitterRuntimeComponent>(
-            [&](Entity entity, ParticleEmitterRuntimeComponent&)
+        ctx.world.forEachNonstructural<const ParticleEmitterRuntimeComponent>(
+            [&](Entity entity, const ParticleEmitterRuntimeComponent&)
             {
                 if (!ctx.world.hasComponent<ParticleEmitterComponent>(entity))
                     commands.removeComponent<ParticleEmitterRuntimeComponent>(entity);
@@ -48,7 +48,7 @@ void ParticleEmitterSystem::update(const EcsControllerContext& ctx)
     }
     {
         auto& commands = ctx.world.commands();
-        ctx.world.forEachSnapshot<ParticleEmitterComponent>(
+        ctx.world.forEachNonstructural<const ParticleEmitterComponent>(
             [&](Entity entity, const ParticleEmitterComponent& emitter)
             {
                 if (ctx.world.hasComponent<ParticleEmitterRuntimeComponent>(entity))
@@ -90,12 +90,12 @@ void ParticleEmitterSystem::update(const EcsControllerContext& ctx)
         budgetFrame.totalWeight += emitterBudgetWeight(emitter);
         budget.requestedSimulatedParticles += emitter.maxParticles;
     };
-    ctx.world.forEach<ParticleEmitterComponent>(
+    ctx.world.forEachNonstructural<const ParticleEmitterComponent>(
         [&](Entity, const ParticleEmitterComponent& emitter)
         {
             countBudget(emitter);
         });
-    ctx.world.forEach<ParticleEffectRuntimeComponent>(
+    ctx.world.forEachNonstructural<const ParticleEffectRuntimeComponent>(
         [&](Entity, const ParticleEffectRuntimeComponent& effect)
         {
             for (const auto& layer : effect.layers)
@@ -158,7 +158,9 @@ void ParticleEmitterSystem::update(const EcsControllerContext& ctx)
         activeParticles += runtime.particles.size();
         work.push_back({emitter, runtime, transform});
     };
-    ctx.world.forEach<ParticleEmitterComponent, ParticleEmitterRuntimeComponent, WorldTransformComponent>(
+    ctx.world.forEachNonstructural<const ParticleEmitterComponent,
+                                   ParticleEmitterRuntimeComponent,
+                                   const WorldTransformComponent>(
         [&](Entity,
             const ParticleEmitterComponent&  emitter,
             ParticleEmitterRuntimeComponent& runtime,
@@ -166,7 +168,7 @@ void ParticleEmitterSystem::update(const EcsControllerContext& ctx)
         {
             gather(emitter, runtime, simulationTransform(transform));
         });
-    ctx.world.forEach<ParticleEffectRuntimeComponent, WorldTransformComponent>(
+    ctx.world.forEachNonstructural<ParticleEffectRuntimeComponent, const WorldTransformComponent>(
         [&](Entity, ParticleEffectRuntimeComponent& effect, const WorldTransformComponent& transform)
         {
             const auto emitterTransform = simulationTransform(transform);
