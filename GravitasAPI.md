@@ -3083,8 +3083,11 @@ or missing contact nodes throw `std::invalid_argument`.
 Gravitas calls `gts::physics::advanceCloth(world, seconds, &jobs)` after scene
 controllers resolve animation and placement, before extraction. It samples
 poses and publishes surfaces on the caller in world order. Two independent
-instances can solve concurrently. Each paired solve searches folds inline.
-A single solve can split a large fold search across up to two helpers.
+instances can solve concurrently. With at least three workers, the pair
+can share one batch of independent fold searches before the first tick.
+Each large search has three regions. The solver consumes them in tree order
+and resolves lower garments before upper ones. Searches inside concurrent
+solves run inline, including those for a second tick.
 
 Standalone hosts can call `advanceCloth(world, seconds)` or
 `ClothComponent::advance(instance, placement, seconds)` for one instance.
@@ -3124,8 +3127,10 @@ contacts at the next cloth update without changing its enabled setting.
 Showing it again starts it from the current pose.
 `positions()` borrows the current model-space points until the next update.
 `edges(index)` borrows the pattern's stretch constraints.
-`stepMilliseconds` reports smoothed solver CPU time per step, excluding
-target sampling, visible deformation and rendering.
+`stepMilliseconds` reports smoothed elapsed solver time per garment and
+step. Overlapping fold regions count once, from the first region's start
+to the last region's finish. Target sampling, visible deformation and
+rendering are excluded.
 
 #### Authored colliders
 

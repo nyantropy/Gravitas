@@ -1,6 +1,7 @@
 #include "ClothLayer.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <iterator>
 #include <utility>
@@ -15,6 +16,8 @@ namespace gts::physics
 {
     namespace
     {
+        constexpr float SearchPadding = 0.010f;
+
         glm::vec3 lowerCorner(const glm::vec3& a, const glm::vec3& b)
         {
             return {std::min(a.x, b.x), std::min(a.y, b.y), std::min(a.z, b.z)};
@@ -172,41 +175,169 @@ namespace gts::physics
         return hit;
     }
 
-    void ClothLayer::findFolds(const GarmentPattern&      garment,
-                               const GtsModelCloth&       surface,
-                               std::span<const glm::vec3> points,
-                               float                      thickness,
-                               JobSystem*                 jobs)
+    void ClothLayer::prepareFolds(const GarmentPattern&      garment,
+                                  const GtsModelCloth&       surface,
+                                  std::span<const glm::vec3> points,
+                                  float                      thickness,
+                                  std::vector<Search>&       searches)
     {
         for (auto& region : regions)
             region.folds.clear();
+        reusePairs = false;
         if (thickness <= 0)
             return;
         const auto& mesh = garment.mesh;
         marked.resize(points.size());
         // Keep nearby pairs through the remaining solver iterations as positions change.
-        const float reach = 2.2f * thickness;
         // A weighted point moves at most as far as its fastest vertex. Either side
         // can close half the extra search distance before another tree walk is needed.
-        constexpr float SearchPadding = 0.010f;
-        const float     searchRadius  = reach + SearchPadding;
-        bool            rebuild       = thickness != searchedThickness || points.size() != searchPose.size();
+        bool rebuild = thickness != searchedThickness || points.size() != searchPose.size();
         if (!rebuild && !points.empty())
         {
             // A common translation cannot close a gap. Bound relative motion by the
             // diagonal of the box containing all displacements since the search.
-            glm::vec3 low  = points.front() - searchPose.front();
-            glm::vec3 high = low;
+            const auto* current  = points.data();
+            const auto* previous = searchPose.data();
+            glm::vec3   low      = current[0] - previous[0];
+            glm::vec3   high     = low;
             for (size_t i = 1; i < points.size(); ++i)
             {
-                const auto displacement = points[i] - searchPose[i];
-                low                     = lowerCorner(low, displacement);
-                high                    = upperCorner(high, displacement);
+                const float x = current[i].x - previous[i].x;
+                const float y = current[i].y - previous[i].y;
+                const float z = current[i].z - previous[i].z;
+                low.x         = std::min(low.x, x);
+                low.y         = std::min(low.y, y);
+                low.z         = std::min(low.z, z);
+                high.x        = std::max(high.x, x);
+                high.y        = std::max(high.y, y);
+                high.z        = std::max(high.z, z);
             }
             const auto span = high - low;
             rebuild         = glm::dot(span, span) >= SearchPadding * SearchPadding;
         }
 
+        if (!rebuild)
+        {
+            reusePairs = true;
+            return;
+        }
+
+        refitBounds(mesh, points);
+        searchPose.clear();
+        for (auto& region : regions)
+            region.pairs.clear();
+        // A diagonal edge can have a large axis-aligned box. Also bound it
+        // along the four diagonals of a cube before testing segment distance.
+        diagonals.resize(points.size());
+        for (size_t i = 0; i < points.size(); ++i)
+        {
+            const auto& p = points[i];
+            diagonals[i]  = {p.x + p.y + p.z, p.x + p.y - p.z, p.x - p.y + p.z, p.x - p.y - p.z};
+        }
+        edgeBounds.resize(garment.stretch.size());
+        const auto* edges = garment.stretch.data();
+        auto*       boxes = edgeBounds.data();
+        for (size_t i = 0; i < edgeBounds.size(); ++i)
+        {
+            const auto& edge   = edges[i];
+            const auto& a      = points[edge.first];
+            const auto& b      = points[edge.second];
+            auto&       box    = boxes[i];
+            box.axes           = {lowerCorner(a, b), upperCorner(a, b)};
+            const auto& first  = diagonals[edge.first].values;
+            const auto& second = diagonals[edge.second].values;
+            for (size_t j = 0; j < std::size(first); ++j)
+            {
+                box.low.values[j]  = std::min(first[j], second[j]);
+                box.high.values[j] = std::max(first[j], second[j]);
+            }
+        }
+
+        const Search search{*this, garment, surface, points, thickness};
+        if (!search.split())
+        {
+            evaluatePairs(search, 0, true);
+            search.commit();
+            return;
+        }
+        searches.push_back(search);
+    }
+
+    void ClothLayer::refreshFolds(const GarmentPattern&      garment,
+                                  const GtsModelCloth&       surface,
+                                  std::span<const glm::vec3> points,
+                                  float                      thickness)
+    {
+        if (reusePairs)
+            evaluatePairs({*this, garment, surface, points, thickness}, 0, false);
+    }
+
+    bool ClothLayer::Search::split() const
+    {
+        constexpr size_t ParallelTriangleThreshold = 128;
+        const auto&      mesh                      = garment.mesh;
+        return !mesh.nodes.front().count && mesh.triangles.size() >= ParallelTriangleThreshold;
+    }
+
+    void ClothLayer::Search::commit() const
+    {
+        // Count overlapping regions once in the garment's step time.
+        auto start  = results.front().start;
+        auto finish = results.front().finish;
+        for (const auto& result : results)
+        {
+            if (result.error)
+                std::rethrow_exception(result.error);
+            start  = std::min(start, result.start);
+            finish = std::max(finish, result.finish);
+        }
+        layer.foldTime += finish - start;
+        layer.searchPose.assign(points.begin(), points.end());
+        layer.searchedThickness = thickness;
+    }
+
+    void ClothLayer::searchFolds(std::span<Search> first, std::span<Search> second, JobSystem* jobs)
+    {
+        if (first.empty() && second.empty())
+            return;
+
+        // Two model solves can run concurrently, each with its own search workers.
+        // With shared jobs, each concurrent solve now searches inline on its own thread.
+        // With spare workers the pair shares a region dispatch before the solves.
+        const auto visitBranch = [&](uint32_t i)
+        {
+            const auto index  = i / RegionCount;
+            auto&      search = index < first.size() ? first[index] : second[index - first.size()];
+            const auto branch = i % RegionCount;
+            auto&      result = search.results[branch];
+            result.start      = std::chrono::steady_clock::now();
+            try
+            {
+                search.layer.evaluatePairs(search, branch, true);
+            }
+            catch (...)
+            {
+                result.error = std::current_exception();
+            }
+            result.finish = std::chrono::steady_clock::now();
+        };
+        const auto count = static_cast<uint32_t>((first.size() + second.size()) * RegionCount);
+        if (jobs)
+            jobs->parallelFor(count, visitBranch, 2 * RegionCount - 1);
+        else
+            for (uint32_t i = 0; i < count; ++i)
+                visitBranch(i);
+    }
+
+    void ClothLayer::evaluatePairs(const Search& search, uint32_t branch, bool rebuild)
+    {
+        const auto& garment      = search.garment;
+        const auto& surface      = search.surface;
+        const auto  points       = search.points;
+        const auto& mesh         = garment.mesh;
+        const float thickness    = search.thickness;
+        const float reach        = 2.2f * thickness;
+        const float searchRadius = reach + SearchPadding;
         // Both primitive pairs constrain the signed separation of two weighted points.
         const auto testPair = [&](FoldRegion& region, const FoldPair& pair)
         {
@@ -294,37 +425,8 @@ namespace gts::physics
             return;
         }
 
-        refitBounds(mesh, points);
-        searchPose.clear();
-        for (auto& region : regions)
-            region.pairs.clear();
-        // A diagonal edge can have a large axis-aligned box. Also bound it
-        // along the four diagonals of a cube before testing segment distance.
-        diagonals.resize(points.size());
-        for (size_t i = 0; i < points.size(); ++i)
-        {
-            const auto& p = points[i];
-            diagonals[i]  = {p.x + p.y + p.z, p.x + p.y - p.z, p.x - p.y + p.z, p.x - p.y - p.z};
-        }
-        edgeBounds.resize(garment.stretch.size());
         const auto* edges = garment.stretch.data();
-        auto*       boxes = edgeBounds.data();
-        for (size_t i = 0; i < edgeBounds.size(); ++i)
-        {
-            const auto& edge   = edges[i];
-            const auto& a      = points[edge.first];
-            const auto& b      = points[edge.second];
-            auto&       box    = boxes[i];
-            box.axes           = {lowerCorner(a, b), upperCorner(a, b)};
-            const auto& first  = diagonals[edge.first].values;
-            const auto& second = diagonals[edge.second].values;
-            for (size_t j = 0; j < std::size(first); ++j)
-            {
-                box.low.values[j]  = std::min(first[j], second[j]);
-                box.high.values[j] = std::max(first[j], second[j]);
-            }
-        }
-
+        const auto* boxes = edgeBounds.data();
         // Axis tests reject distant pairs before computing their exact separation.
         const auto close = [searchRadius](const Bounds& a, const Bounds& b)
         {
@@ -420,31 +522,17 @@ namespace gts::physics
         };
         // The root visits left/left, left/right, right/right in that order. Keep
         // their results separate so worker completion order never affects the solver.
-        constexpr size_t ParallelTriangleThreshold = 128;
-        const auto&      root                      = mesh.nodes.front();
-        if (root.count || mesh.triangles.size() < ParallelTriangleThreshold)
+        const auto& root = mesh.nodes.front();
+        if (!search.split())
             visit(visit, regions.front(), 0, 0);
         else
         {
-            // Two model solves can run concurrently, each with its own search workers.
-            // With shared jobs, each concurrent solve now searches inline on its own thread.
-
             const auto       left  = root.first;
             const auto       right = left + 1;
             const std::array branches{std::pair{left, left}, std::pair{left, right}, std::pair{right, right}};
-            const auto visitBranch = [&](uint32_t i)
-            {
-                const auto [a, b] = branches[i];
-                visit(visit, regions[i], a, b);
-            };
-            if (jobs)
-                jobs->parallelFor(branches.size(), visitBranch, 2);
-            else
-                for (uint32_t i = 0; i < branches.size(); ++i)
-                    visitBranch(i);
+            const auto [a, b] = branches[branch];
+            visit(visit, regions[branch], a, b);
         }
-        searchPose.assign(points.begin(), points.end());
-        searchedThickness = thickness;
     }
 
     std::span<const uint32_t> ClothLayer::separateFolds(std::span<glm::vec3> points, float friction)

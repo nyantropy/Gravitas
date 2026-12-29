@@ -1,8 +1,10 @@
 #pragma once
 
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <span>
 #include <vector>
 
@@ -32,21 +34,50 @@ namespace gts::physics
     class ClothLayer
     {
         public:
+        static constexpr uint32_t           RegionCount = 3;
+        std::chrono::steady_clock::duration foldTime{};
+
+        struct Search
+        {
+            ClothLayer&                layer;
+            const GarmentPattern&      garment;
+            const GtsModelCloth&       surface;
+            std::span<const glm::vec3> points;
+            float                      thickness;
+            struct Result
+            {
+                std::exception_ptr                    error;
+                std::chrono::steady_clock::time_point start;
+                std::chrono::steady_clock::time_point finish;
+            };
+            std::array<Result, RegionCount> results{};
+
+            bool split() const;
+            void commit() const;
+        };
         void         refit(const TriangleMeshData&    mesh,
                            std::span<const glm::vec3> points,
                            std::span<const glm::vec3> previous,
                            float                      thickness);
         LayerContact contact(const glm::vec3& point, float thickness) const;
 
-        void findFolds(const GarmentPattern&      garment,
-                       const GtsModelCloth&       surface,
-                       std::span<const glm::vec3> points,
-                       float                      thickness,
-                       JobSystem*                 jobs);
+        void        prepareFolds(const GarmentPattern&      garment,
+                                 const GtsModelCloth&       surface,
+                                 std::span<const glm::vec3> points,
+                                 float                      thickness,
+                                 std::vector<Search>&       searches);
+        static void searchFolds(std::span<Search> first, std::span<Search> second, JobSystem* jobs);
+        void        refreshFolds(const GarmentPattern&      garment,
+                                 const GtsModelCloth&       surface,
+                                 std::span<const glm::vec3> points,
+                                 float                      thickness);
+
         // The moved particle indices are borrowed until the next projection.
         std::span<const uint32_t> separateFolds(std::span<glm::vec3> points, float friction);
 
         private:
+        bool reusePairs = false;
+        void evaluatePairs(const Search& search, uint32_t branch, bool rebuild);
         struct FoldPair
         {
             glm::uvec4 indices;
@@ -66,11 +97,11 @@ namespace gts::physics
             std::vector<FoldPair> pairs;
             std::vector<Fold>     folds;
         };
-        std::vector<glm::vec3>    searchPose;
-        float                     searchedThickness = 0;
-        std::array<FoldRegion, 3> regions;
-        std::vector<uint32_t>     moved;
-        std::vector<uint8_t>      marked;
+        std::vector<glm::vec3>              searchPose;
+        float                               searchedThickness = 0;
+        std::array<FoldRegion, RegionCount> regions;
+        std::vector<uint32_t>               moved;
+        std::vector<uint8_t>                marked;
 
         void refitBounds(const TriangleMeshData& mesh, std::span<const glm::vec3> points);
         struct Bounds

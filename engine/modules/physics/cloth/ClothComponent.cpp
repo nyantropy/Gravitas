@@ -170,16 +170,14 @@ namespace gts::physics
                             const glm::vec3&            up,
                             float                       floor,
                             std::span<const ClothLayer> layers,
-                            ClothLayer&                 self,
-                            JobSystem*                  jobs)
+                            ClothLayer&                 self)
     {
         constexpr float dt              = static_cast<float>(StepSeconds);
         constexpr float complianceScale = 1e-6f / (dt * dt);
         const float     damping         = std::exp(-settings.damping * dt);
         const auto&     particles       = surface.particles;
         previous                        = points;
-        // Freeze contact directions on the last solved pose before predicting motion.
-        self.findFolds(garment, surface, previous, settings.thicknessMm * 0.001f, jobs);
+        self.refreshFolds(garment, surface, previous, settings.thicknessMm * 0.001f);
         for (size_t i = 0; i < points.size(); ++i)
             if (particles[i].pin == 1)
                 points[i] = anchors.targets[i];
@@ -423,17 +421,53 @@ namespace gts::physics
             state.seekRevision = animation.seekRevision();
         }
 
-        return {surfaces, up, down, origin, elapsed};
+        return {surfaces, up, down, origin, elapsed, willStep, {}};
     }
 
-    void ClothComponent::solve(const Frame& frame, JobSystem* jobs)
+    void ClothComponent::Frame::prepareFolds(ClothComponent& cloth)
     {
-        const auto& [surfaces, up, down, origin, elapsed] = frame;
+        // Freeze contact directions on the last solved pose before predicting motion.
+        // Each garment reads only its own points, even when it rests on another layer.
+        searches.clear();
+        for (size_t order = 0; order < cloth.states.size(); ++order)
+        {
+            const auto  index = cloth.pattern->solveOrder[order];
+            const auto& state = cloth.states[index];
+            if (state.points.empty() || !state.refresh)
+                continue;
+            const auto start = std::chrono::steady_clock::now();
+            auto&      layer = cloth.layers[order];
+            layer.prepareFolds(cloth.pattern->garments[index],
+                               surfaces[index],
+                               state.points,
+                               state.settings.thicknessMm * 0.001f,
+                               searches);
+            layer.foldTime = std::chrono::steady_clock::now() - start;
+        }
+        needsFoldPreparation = false;
+    }
+
+    void ClothComponent::solve(Frame& frame, JobSystem* jobs)
+    {
+        const auto& surfaces = frame.surfaces;
+        const auto& up       = frame.up;
+        const auto& down     = frame.down;
+        const auto& origin   = frame.origin;
+        const auto  elapsed  = frame.elapsed;
         // All layers share a tick. Finish the inner surface before sampling it for an outer garment.
         remainder += elapsed;
         while (remainder >= StepSeconds)
         {
+            if (frame.needsFoldPreparation)
+            {
+                frame.prepareFolds(*this);
+                ClothLayer::searchFolds(frame.searches, {}, jobs);
+            }
+            for (const auto& search : frame.searches)
+                search.commit();
             remainder -= StepSeconds;
+            // A catch-up tick must search the points produced by this tick.
+            frame.needsFoldPreparation = remainder >= StepSeconds;
             // Sample the fixed tick within this frame, including time left from the previous frame.
             const float fraction = static_cast<float>(1.0 - remainder / elapsed);
             for (size_t order = 0; order < states.size(); ++order)
@@ -455,12 +489,12 @@ namespace gts::physics
                 }
                 state.sampleContacts(garment, fraction);
                 const float floor = state.previous.empty() ? 0.0f : glm::dot(up, origin) * (1 - fraction);
-                state.step(garment, surfaces[index], down * state.settings.gravity, up, floor, inner, layers[order], jobs);
+                state.step(garment, surfaces[index], down * state.settings.gravity, up, floor, inner, layers[order]);
                 if (garment.innerSurface)
                     layers[order].refit(
                         garment.mesh, state.points, state.previous, state.settings.thicknessMm * 0.001f);
 
-                const auto  duration = std::chrono::steady_clock::now() - start;
+                const auto  duration = std::chrono::steady_clock::now() - start + layers[order].foldTime;
                 const float cost     = std::chrono::duration<float, std::milli>(duration).count();
                 state.stepMilliseconds =
                     state.stepMilliseconds == 0 ? cost : std::lerp(state.stepMilliseconds, cost, 0.05f);
@@ -519,7 +553,8 @@ namespace gts::physics
     void
     ClothComponent::advance(GtsModelInstance& instance, const glm::mat4& placement, double seconds, JobSystem* jobs)
     {
-        solve(sample(instance, placement, seconds), jobs);
+        auto frame = sample(instance, placement, seconds);
+        solve(frame, jobs);
         publish(instance, placement);
     }
 } // namespace gts::physics
