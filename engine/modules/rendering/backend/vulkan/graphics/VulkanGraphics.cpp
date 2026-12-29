@@ -44,7 +44,8 @@ GtsPlatformEventBus& VulkanGraphics::getEventBus()
     return eventBus;
 }
 
-VulkanGraphics::VulkanGraphics(const GraphicsConfig& inConfig) : config(inConfig), requested(inConfig.settings)
+VulkanGraphics::VulkanGraphics(const GraphicsConfig& inConfig, gts::JobSystem& jobs)
+    : config(inConfig), requested(inConfig.settings)
 {
     const std::string error = validateGraphicsSettings(requested);
     if (!error.empty())
@@ -122,7 +123,7 @@ VulkanGraphics::VulkanGraphics(const GraphicsConfig& inConfig) : config(inConfig
         rConfig.maxScreenshotsPerRun         = config.screenshots.maxScreenshotsPerRun;
         rConfig.minSecondsBetweenScreenshots = config.screenshots.minSecondsBetweenScreenshots;
         rConfig.enableGpuTimestamps          = config.startup.enableGpuTimestamps;
-        renderer                             = std::make_unique<ForwardRenderer>(rConfig, *backendContext, eventBus);
+        renderer                             = std::make_unique<ForwardRenderer>(rConfig, *backendContext, eventBus, jobs);
         if (config.startup.headless)
         {
             std::cout << "Headless offscreen format: " << static_cast<int>(backendContext->frameOutputFormat())

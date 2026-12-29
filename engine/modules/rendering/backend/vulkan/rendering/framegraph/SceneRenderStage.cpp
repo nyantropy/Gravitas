@@ -41,7 +41,7 @@
 #include "VulkanModelFrame.h"
 
 SceneRenderStage::SceneRenderStage(RenderResourceManager&                                        resources,
-                                   gts::JobSystem&                                                   threadPool,
+                                   gts::JobSystem&                                               jobs,
                                    VulkanBackendContext&                                         backendContext,
                                    DescriptorSetManager&                                         descriptorSetManager,
                                    const std::vector<VkImageView>&                               colorImageViews,
@@ -56,7 +56,7 @@ SceneRenderStage::SceneRenderStage(RenderResourceManager&                       
                                    VkImageLayout                                                 colorFinalLayout,
                                    SceneSource                                                   dataSource)
     : GtsRenderStage(dataSource == SceneSource::EditorPreview ? "EditorPreviewSceneRenderStage" : "SceneRenderStage"),
-      sceneFormat(colorFormat), sceneDepthFormat(depthFormat), resources(resources), threadPool(threadPool),
+      sceneFormat(colorFormat), sceneDepthFormat(depthFormat), resources(resources), jobs(jobs),
       backendContext(backendContext), descriptorSetManager(descriptorSetManager), renderExtent(renderExtent),
       outputHandle(outputHandle), depthHandle(depthHandle), shadowHandles(shadowHandles),
       colorFinalLayout(colorFinalLayout), dataSource(dataSource)
@@ -171,7 +171,7 @@ SceneRenderStage::SceneRenderStage(RenderResourceManager&                       
                                            instanceBufferMapped[f]);
         }
 
-        maxRecordingSlots = threadPool.workerCount() + 1u;
+        maxRecordingSlots = jobs.workerCount() + 1u;
         secondaryCommandPools.assign(GraphicsConstants::MAX_FRAMES_IN_FLIGHT,
                                      std::vector<VkCommandPool>(maxRecordingSlots, VK_NULL_HANDLE));
         secondaryCommandBuffers.assign(GraphicsConstants::MAX_FRAMES_IN_FLIGHT,
@@ -321,7 +321,7 @@ void SceneRenderStage::record(VkCommandBuffer cmd, GtsFrameGraph& graph, uint32_
     }
 
     if ((!skinnedRenderer || !skinnedRenderer->hasDraws(currentFrame)) &&
-        (threadPool.workerCount() > 0 && renderList.size() >= PARALLEL_RECORDING_THRESHOLD && firstWater > 1))
+        (jobs.workerCount() > 0 && renderList.size() >= PARALLEL_RECORDING_THRESHOLD && firstWater > 1))
     {
 
         for (uint32_t slot = 0; slot < maxRecordingSlots; ++slot)

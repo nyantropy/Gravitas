@@ -112,6 +112,6 @@ void ForwardRenderer::releaseEditorPreviewTarget()
     requireVulkanSuccess(vkDeviceWaitIdle(backendContext.device()), "failed to wait before changing preview output");
     clearFrameGraph();
     destroyEditorPreviewTarget();
-    if (frameOutputTarget && depthAttachment && resourceSystem && threadPool)
+    if (frameOutputTarget && depthAttachment && resourceSystem)
         buildFrameGraph();
 }

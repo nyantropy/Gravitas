@@ -5,6 +5,11 @@
 
 #include "GraphicsStartupOptions.h"
 
+namespace gts
+{
+    class JobSystem;
+}
+
 class IGtsGraphicsModule;
 struct GraphicsConfig;
 
@@ -17,8 +22,9 @@ namespace gts::rendering
         public:
         virtual ~IGraphicsBackendProvider();
 
-        virtual GraphicsBackend                     backend() const                            = 0;
-        virtual std::unique_ptr<IGtsGraphicsModule> create(const GraphicsConfig& config) const = 0;
+        virtual GraphicsBackend                     backend() const                          = 0;
+        virtual std::unique_ptr<IGtsGraphicsModule> create(const GraphicsConfig& config,
+                                                           gts::JobSystem&       jobs) const = 0;
     };
 
     class GraphicsBackendRegistry
@@ -28,7 +34,7 @@ namespace gts::rendering
         void registerProvider(const IGraphicsBackendProvider& provider);
 
         // construct the selected backend and transfer ownership to the caller (GtsPlatform)
-        std::unique_ptr<IGtsGraphicsModule> create(const GraphicsConfig& config) const;
+        std::unique_ptr<IGtsGraphicsModule> create(const GraphicsConfig& config, gts::JobSystem& jobs) const;
 
         private:
         // borrowed pointers: registered providers must outlive their use by this registry

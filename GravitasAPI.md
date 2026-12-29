@@ -380,6 +380,12 @@ Sampling a position outside the float range throws `std::overflow_error`.
 
 ### Parallel jobs
 
+The full runtime owns its job system across scene changes and renderer
+rebuilds. It reserves one logical CPU for the participating caller, using
+the startup affinity mask on Linux and Windows when available. Elsewhere
+it uses the hardware concurrency hint. Unknown or single-CPU capacity
+selects inline execution.
+
 Use `jobs.parallelFor(count, task, maxWorkers)` for independent indices.
 The last argument is optional and limits helpers for that call. The caller
 participates. With zero helpers or a single index the work runs inline.
@@ -1089,6 +1095,8 @@ their existing behavior.
 
 Frame execution retains fence/acquire/upload/record/submit/present order, the
 64-command parallel-recording threshold, batch/cache identity and draw ordering.
+The frame fence resets after recording succeeds. A failed secondary recording
+joins all recording jobs and propagates the error before secondary execution.
 Once a frame fence signals, the renderer clears its output image association
 before reusing the fence. An acquired image still waits for any outstanding
 submission that uses it.

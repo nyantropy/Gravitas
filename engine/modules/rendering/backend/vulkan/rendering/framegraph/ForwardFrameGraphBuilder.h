@@ -19,7 +19,7 @@ struct GtsFrameStats;
 struct ForwardFrameGraphBuildConfig
 {
     RenderResourceManager& resources;
-    gts::JobSystem&            threadPool;
+    gts::JobSystem&        jobs;
     VulkanBackendContext&  backendContext;
     IFrameOutputTarget&    frameOutputTarget;
     Attachment&            depthAttachment;

@@ -75,7 +75,8 @@ bool GravitasEngine::Impl::switchScene(std::string name, const GtsSceneTransitio
 }
 
 GravitasEngine::Impl::Impl(EngineConfig config)
-    : engineConfig(std::move(config)), platform(engineConfig.graphics), gameLoop(engineConfig.simulation),
+    : engineConfig(std::move(config)), jobs(GtsPlatform::jobWorkerCount()), platform(engineConfig.graphics, jobs),
+      gameLoop(engineConfig.simulation),
       rendererInstaller{platform.graphics().getResourceProvider()},
       modelInstaller{modelRealizations, rendererInstaller.resources}
 {

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <memory>
 #include <span>
 #include <string_view>
@@ -9,6 +10,11 @@
 #include "InputWriter.h"
 #include "SubscriptionToken.h"
 
+namespace gts
+{
+    class JobSystem;
+}
+
 struct GraphicsConfig;
 class IGtsGraphicsModule;
 
@@ -17,7 +23,8 @@ class IGtsGraphicsModule;
 class GtsPlatform
 {
     public:
-    explicit GtsPlatform(const GraphicsConfig& config);
+    static std::uint32_t jobWorkerCount();
+    GtsPlatform(const GraphicsConfig& config, gts::JobSystem& jobs);
     ~GtsPlatform();
 
     // Snapshot previous frame, poll OS events, then derive action states.

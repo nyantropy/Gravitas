@@ -356,27 +356,23 @@ void SceneRenderStage::recordParallel(VkCommandBuffer                   cmd,
     for (uint32_t i = 0; i < chunkCount; ++i)
         chunkStats[i] = {};
 
-    const uint32_t mainThreadSlot = maxRecordingSlots - 1;
+    jobs.parallelFor(chunkCount,
+                     [&](uint32_t chunkIndex)
+                     {
+                         VkCommandBuffer secondary             = secondaryCommandBuffers[currentFrame][chunkIndex];
+                         secondaryExecutionBuffers[chunkIndex] = secondary;
 
-    threadPool.parallelFor(chunkCount,
-                           [&](uint32_t chunkIndex)
-                           {
-                               const uint32_t  slot      = (chunkIndex + 1 == chunkCount) ? mainThreadSlot : chunkIndex;
-                               VkCommandBuffer secondary = secondaryCommandBuffers[currentFrame][slot];
-                               secondaryExecutionBuffers[chunkIndex] = secondary;
+                         beginSecondaryCommandBuffer(secondary, imageIndex);
+                         setViewportAndScissor(secondary, viewport);
+                         bindGlobalDescriptorSets(secondary, globalSets, chunkStats[chunkIndex]);
+                         recordBatchRange(secondary,
+                                          currentFrame,
+                                          chunkRanges[chunkIndex].start,
+                                          chunkRanges[chunkIndex].end,
+                                          chunkStats[chunkIndex]);
 
-                               beginSecondaryCommandBuffer(secondary, imageIndex);
-                               setViewportAndScissor(secondary, viewport);
-                               bindGlobalDescriptorSets(secondary, globalSets, chunkStats[chunkIndex]);
-                               recordBatchRange(secondary,
-                                                currentFrame,
-                                                chunkRanges[chunkIndex].start,
-                                                chunkRanges[chunkIndex].end,
-                                                chunkStats[chunkIndex]);
-
-                               requireVulkanSuccess(vkEndCommandBuffer(secondary),
-                                                    "failed to end secondary command buffer");
-                           });
+                         requireVulkanSuccess(vkEndCommandBuffer(secondary), "failed to end secondary command buffer");
+                     });
 
     std::array<VkClearValue, 2> clearValues{};
     VkRenderPassBeginInfo       renderPassInfo = makeRenderPassBeginInfo(imageIndex, clearValues);

@@ -186,13 +186,6 @@ void ForwardRenderer::renderFrame(float                          dt,
         std::chrono::duration<float, std::milli>(objectWriteEnd - objectWriteStart).count();
 
     // Reset & record command buffer
-    const auto fenceResetStart = std::chrono::steady_clock::now();
-    requireVulkanSuccess(vkResetFences(backendContext.device(), 1, &frame.inFlightFence),
-                         "failed to reset frame fence");
-    const auto fenceResetEnd = std::chrono::steady_clock::now();
-    frameStats.backendFenceResetCpuMs =
-        std::chrono::duration<float, std::milli>(fenceResetEnd - fenceResetStart).count();
-
     const auto cmdResetStart = std::chrono::steady_clock::now();
     requireVulkanSuccess(vkResetCommandBuffer(frame.commandBuffer, 0), "failed to reset frame commands");
     const auto cmdResetEnd          = std::chrono::steady_clock::now();
@@ -283,7 +276,14 @@ void ForwardRenderer::renderFrame(float                          dt,
         const auto cmdEndStart = std::chrono::steady_clock::now();
         requireVulkanSuccess(vkEndCommandBuffer(frame.commandBuffer), "failed to record command buffer!");
         const auto cmdEndEnd          = std::chrono::steady_clock::now();
-        frameStats.backendCmdEndCpuMs = elapsedMs(cmdEndStart, cmdEndEnd);
+        frameStats.backendCmdEndCpuMs    = elapsedMs(cmdEndStart, cmdEndEnd);
+        frameStats.backendCmdRecordCpuMs = elapsedMs(cmdRecordStart, cmdEndEnd);
+
+        // A failed recording leaves the fence signalled because there will be no submission.
+        const auto fenceResetStart = std::chrono::steady_clock::now();
+        requireVulkanSuccess(vkResetFences(backendContext.device(), 1, &frame.inFlightFence),
+                             "failed to reset frame fence");
+        frameStats.backendFenceResetCpuMs = elapsedMs(fenceResetStart, std::chrono::steady_clock::now());
     }
     catch (...)
     {
@@ -291,8 +291,6 @@ void ForwardRenderer::renderFrame(float                          dt,
             screenshotManager.cancelCapturesForFence(frame.inFlightFence);
         throw;
     }
-    const auto cmdRecordEnd          = std::chrono::steady_clock::now();
-    frameStats.backendCmdRecordCpuMs = std::chrono::duration<float, std::milli>(cmdRecordEnd - cmdRecordStart).count();
 
     if (captureScreenshot)
     {

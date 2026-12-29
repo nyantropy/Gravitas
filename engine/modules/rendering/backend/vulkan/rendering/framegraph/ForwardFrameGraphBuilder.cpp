@@ -65,7 +65,7 @@ ForwardFrameGraphStageRefs ForwardFrameGraphBuilder::build(GtsFrameGraph&       
             graph.importResource(maps.depth[slot]->getImage(), VK_IMAGE_ASPECT_DEPTH_BIT, VK_IMAGE_LAYOUT_UNDEFINED);
     graph.addStage(std::make_unique<ShadowStage>(config.backendContext, config.resources, shadows));
     auto ownedScene = std::make_unique<SceneRenderStage>(config.resources,
-                                                         config.threadPool,
+                                                         config.jobs,
                                                          config.backendContext,
                                                          descriptorSetManager,
                                                          sceneColorViews,
@@ -107,7 +107,7 @@ ForwardFrameGraphStageRefs ForwardFrameGraphBuilder::build(GtsFrameGraph&       
 
         std::vector<VkImageView> previewColorViews(images.size(), config.editorPreviewColorAttachment->getImageView());
         auto ownedPreviewScene = std::make_unique<SceneRenderStage>(config.resources,
-                                                                    config.threadPool,
+                                                                    config.jobs,
                                                                     config.backendContext,
                                                                     descriptorSetManager,
                                                                     previewColorViews,

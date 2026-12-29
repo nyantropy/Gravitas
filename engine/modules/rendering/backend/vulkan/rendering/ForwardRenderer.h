@@ -54,7 +54,7 @@ class ForwardRenderer
     std::unique_ptr<RenderResourceManager>  resourceSystem;
     std::unique_ptr<FrameManager>           frameManager;
     std::unique_ptr<VulkanTimestampManager> timestampManager;
-    std::unique_ptr<gts::JobSystem>             threadPool;
+    gts::JobSystem&                         jobs;
     VulkanBackendContext&                   backendContext;
 
     // Per-frame stats — populated in renderFrame, provided to the blackboard.
@@ -115,7 +115,10 @@ class ForwardRenderer
     void logHeadlessFrameDiagnostics(const std::vector<RenderCommand>& renderList) const;
 
     public:
-    ForwardRenderer(RendererConfig config, VulkanBackendContext& backendContext, GtsPlatformEventBus& eventBus);
+    ForwardRenderer(RendererConfig        config,
+                    VulkanBackendContext& backendContext,
+                    GtsPlatformEventBus&  eventBus,
+                    gts::JobSystem&       jobs);
 
     ~ForwardRenderer();
 

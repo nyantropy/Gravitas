@@ -25,7 +25,6 @@
 #include "FrameManager.h"
 #include "ScreenshotManager.h"
 #include "VulkanTimestampManager.h"
-#include "JobSystem.h"
 #include "GtsPlatformEventBus.h"
 #include "GtsFrameEndedEvent.h"
 #include "GtsEventTypes.h"
@@ -47,7 +46,7 @@ void ForwardRenderer::buildFrameGraph()
     frameGraph.setTimestampManager(timestampManager.get());
 
     const ForwardFrameGraphBuildConfig buildConfig{*resourceSystem,
-                                                   *threadPool,
+                                                   jobs,
                                                    backendContext,
                                                    *frameOutputTarget,
                                                    *depthAttachment,
@@ -138,7 +137,6 @@ void ForwardRenderer::createFrameResources()
         backendContext, frameOutputTarget->getImages().size(), frameOutputTarget->requiresRenderFinishedSemaphore());
     timestampManager = std::make_unique<VulkanTimestampManager>(
         backendContext, GraphicsConstants::MAX_FRAMES_IN_FLIGHT, config.enableGpuTimestamps);
-    threadPool = std::make_unique<gts::JobSystem>();
     buildFrameGraph();
 }
 
@@ -157,7 +155,6 @@ void ForwardRenderer::destroyFrameResources()
         std::cerr << "Screenshot drain failed during frame-resource teardown: unknown error" << std::endl;
     }
     clearFrameGraph();
-    threadPool.reset();
     frameManager.reset();
     timestampManager.reset();
     depthAttachment.reset();
@@ -169,8 +166,9 @@ void ForwardRenderer::destroyFrameResources()
 
 ForwardRenderer::ForwardRenderer(RendererConfig        config,
                                  VulkanBackendContext& backendContext,
-                                 GtsPlatformEventBus&  eventBus)
-    : config(config), backendContext(backendContext), screenshotManager(backendContext), eventBus(eventBus)
+                                 GtsPlatformEventBus&  eventBus,
+                                 gts::JobSystem&       jobs)
+    : config(config), jobs(jobs), backendContext(backendContext), screenshotManager(backendContext), eventBus(eventBus)
 {
     resourceSystem = std::make_unique<RenderResourceManager>(backendContext);
     createFrameResources();

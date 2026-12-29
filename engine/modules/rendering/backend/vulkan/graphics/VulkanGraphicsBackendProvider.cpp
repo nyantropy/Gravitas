@@ -10,9 +10,10 @@ namespace gts::rendering
         return GraphicsBackend::Vulkan;
     }
 
-    std::unique_ptr<IGtsGraphicsModule> VulkanGraphicsBackendProvider::create(const GraphicsConfig& config) const
+    std::unique_ptr<IGtsGraphicsModule> VulkanGraphicsBackendProvider::create(const GraphicsConfig& config,
+                                                                              gts::JobSystem&       jobs) const
     {
-        return std::make_unique<VulkanGraphics>(config);
+        return std::make_unique<VulkanGraphics>(config, jobs);
     }
 
     void installVulkanGraphicsBackend(GraphicsBackendRegistry& registry)

@@ -8,6 +8,6 @@ namespace gts::rendering
     {
         public:
         GraphicsBackend                     backend() const override;
-        std::unique_ptr<IGtsGraphicsModule> create(const GraphicsConfig& config) const override;
+        std::unique_ptr<IGtsGraphicsModule> create(const GraphicsConfig& config, gts::JobSystem& jobs) const override;
     };
 } // namespace gts::rendering

@@ -5,6 +5,7 @@
 #include <vector>
 #include "GravitasEngine.h"
 #include "GtsPlatform.h"
+#include "JobSystem.h"
 #include "GtsGameLoop.h"
 #include "TimeContext.h"
 #include "GtsCommandBuffer.h"
@@ -36,6 +37,9 @@ struct GravitasEngine::Impl
     private:
     // how the engine is configured
     const EngineConfig engineConfig;
+
+    // Graphics and the runtime modules borrow these workers through shutdown.
+    gts::JobSystem jobs;
 
     // OS-facing subsystems: graphics, windowing, input
     GtsPlatform platform;

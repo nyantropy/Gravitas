@@ -41,7 +41,7 @@ namespace gts::rendering
         providers.push_back(&provider);
     }
 
-    std::unique_ptr<IGtsGraphicsModule> GraphicsBackendRegistry::create(const GraphicsConfig& config) const
+    std::unique_ptr<IGtsGraphicsModule> GraphicsBackendRegistry::create(const GraphicsConfig& config, gts::JobSystem& jobs) const
     {
         // look up a factory without constructing anything; nullptr means unavailable
         const IGraphicsBackendProvider* provider = nullptr;
@@ -59,7 +59,7 @@ namespace gts::rendering
                                      graphicsBackendName(config.startup.backend));
         }
 
-        std::unique_ptr<IGtsGraphicsModule> graphics = provider->create(config);
+        std::unique_ptr<IGtsGraphicsModule> graphics = provider->create(config, jobs);
         if (!graphics)
         {
             throw std::runtime_error(std::string("Graphics backend provider failed to create ") +

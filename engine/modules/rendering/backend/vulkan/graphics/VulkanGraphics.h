@@ -9,6 +9,11 @@
 #include "SubscriptionToken.h"
 #include "IGtsGraphicsModule.h"
 
+namespace gts
+{
+    class JobSystem;
+}
+
 class WindowManager;
 class VulkanContext;
 class VulkanBackendContext;
@@ -38,7 +43,7 @@ class VulkanGraphics : public IGtsGraphicsModule
     public:
     GtsPlatformEventBus& getEventBus() override;
 
-    explicit VulkanGraphics(const GraphicsConfig& config);
+    VulkanGraphics(const GraphicsConfig& config, gts::JobSystem& jobs);
     ~VulkanGraphics() override;
 
     // whenever the graphics module renders a frame, we poll the window events, and direct

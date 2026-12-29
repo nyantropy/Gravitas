@@ -45,7 +45,7 @@ class SceneRenderStage : public GtsRenderStage
 
     public:
     SceneRenderStage(RenderResourceManager&                                        resources,
-                     gts::JobSystem&                                                   threadPool,
+                     gts::JobSystem&                                               jobs,
                      VulkanBackendContext&                                         backendContext,
                      DescriptorSetManager&                                         descriptorSetManager,
                      const std::vector<VkImageView>&                               colorImageViews,
@@ -170,7 +170,7 @@ class SceneRenderStage : public GtsRenderStage
     std::unique_ptr<VulkanPipeline>             pipelineLitAdditiveNoDepthDoubleSided;
     std::unique_ptr<FramebufferManager>         framebuffers;
     RenderResourceManager&                      resources;
-    gts::JobSystem&                                 threadPool;
+    gts::JobSystem&                             jobs;
     VulkanBackendContext&                       backendContext;
     DescriptorSetManager&                       descriptorSetManager;
     VkExtent2D                                  renderExtent{1, 1};
