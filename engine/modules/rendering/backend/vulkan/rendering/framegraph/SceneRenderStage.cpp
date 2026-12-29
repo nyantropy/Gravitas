@@ -253,13 +253,11 @@ VulkanModelFrame SceneRenderStage::prepareModels(const GtsModelFrameData&       
     {
         if (!staticModelDraws)
             staticModelDraws = std::make_unique<VulkanModelStaticDraws>(resources);
-        output.commands.reserve(originalCommands.size() + modelFrame.staticDraws.size());
-        output.commands  = originalCommands;
         output.materials = originalMaterials;
     }
     // Even an empty frame retires placements after its fence.
     if (staticModelDraws)
-        staticModelDraws->append(modelFrame, currentFrame, output);
+        staticModelDraws->append(modelFrame, currentFrame, originalCommands, output);
     if (!modelFrame.skinnedDraws.empty() && !skinnedRenderer)
         skinnedRenderer = std::make_unique<VulkanSkinnedSceneRenderer>(
             backendContext, descriptorSetManager, resources, renderPass->getRenderPass());

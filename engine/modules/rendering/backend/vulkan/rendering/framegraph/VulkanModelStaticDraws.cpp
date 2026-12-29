@@ -1,7 +1,7 @@
 #include "VulkanModelStaticDraws.h"
 #include <algorithm>
 #include <array>
-#include <map>
+#include <iterator>
 #include <stdexcept>
 
 #include "GtsRealizedGeometry.h"
@@ -19,9 +19,13 @@ struct VulkanModelStaticDraws::Placement
     ~Placement();
 };
 
-void VulkanModelStaticDraws::append(const GtsModelFrameData& frame, uint32_t frameIndex, VulkanModelFrame& output)
+void VulkanModelStaticDraws::append(const GtsModelFrameData&          frame,
+                                    uint32_t                          frameIndex,
+                                    const std::vector<RenderCommand>& scene,
+                                    VulkanModelFrame&                 output)
 {
-    auto&                                   commands = output.commands;
+    pending.clear();
+    pending.reserve(frame.staticDraws.size());
     std::vector<std::shared_ptr<Placement>> next;
     next.reserve(frame.staticDraws.size());
     for (const auto& draw : frame.staticDraws)
@@ -75,7 +79,7 @@ void VulkanModelStaticDraws::append(const GtsModelFrameData& frame, uint32_t fra
         command.renderQueue  = draw.material.renderQueue;
         command.cameraDepth  = draw.cameraDepth;
         command.colorSource  = draw.colorSource;
-        commands.push_back(command);
+        pending.push_back(std::move(command));
         output.materials.upsert(draw.material);
     }
     frames.at(frameIndex).swap(next);
@@ -98,11 +102,13 @@ void VulkanModelStaticDraws::append(const GtsModelFrameData& frame, uint32_t fra
         return a.sortKey < b.sortKey;
     };
     // Scene commands usually arrive sorted. Preserve their order for equal keys when merging model draws.
-    const auto tail = std::is_sorted_until(commands.begin(), commands.end(), drawOrder);
-    if (tail == commands.end())
-        return;
-    std::stable_sort(tail, commands.end(), drawOrder);
-    std::inplace_merge(commands.begin(), tail, commands.end(), drawOrder);
+    const auto tail = std::is_sorted_until(scene.begin(), scene.end(), drawOrder);
+    pending.insert(pending.begin(), tail, scene.end());
+    if (!std::is_sorted(pending.begin(), pending.end(), drawOrder))
+        std::stable_sort(pending.begin(), pending.end(), drawOrder);
+
+    output.commands.reserve(scene.size() + frame.staticDraws.size());
+    std::merge(scene.begin(), tail, pending.begin(), pending.end(), std::back_inserter(output.commands), drawOrder);
 }
 
 VulkanModelStaticDraws::Placement::~Placement()
