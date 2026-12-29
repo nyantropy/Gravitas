@@ -18,6 +18,16 @@ namespace gts::scene
             return glm::all(glm::greaterThanEqual(color, glm::vec3(0))) &&
                    glm::all(glm::lessThanEqual(color, glm::vec3(1)));
         }
+
+        void writeSamples(const Terrain& patch, DynamicMeshComponent& mesh)
+        {
+            for (size_t i = 0; i < patch.heights.size(); ++i)
+            {
+                auto& vertex = mesh.vertices[i];
+                vertex.pos.y = patch.heights[i];
+                vertex.color = glm::vec4(patch.colors.empty() ? patch.tint : patch.tint * patch.colors[i], 1);
+            }
+        }
     } // namespace
 
     void Terrain::validate() const
@@ -178,55 +188,72 @@ namespace gts::scene
             {
                 const uint32_t i = z * stride + x;
                 auto&          v = mesh.vertices[i];
-                v.color          = glm::vec4(colors.empty() ? tint : tint * colors[i], 1);
                 v.texCoord       = glm::vec2(x, z) / glm::vec2(cells) * size;
                 const auto p     = v.texCoord - size * 0.5f;
-                v.pos            = {p.x, heights[i], p.y};
+                v.pos            = {p.x, 0, p.y};
                 if (x < cells.x && z < cells.y)
                     mesh.indices.insert(mesh.indices.end(), {i, i + stride, i + 1, i + 1, i + stride, i + stride + 1});
             }
         }
+        writeSamples(*this, mesh);
         return mesh;
     }
 
     void Terrain::apply(ECSWorld& world, Entity entity, Entity parent) const
     {
-        auto       mesh         = geometry();
-        const bool updating     = world.hasComponent<DynamicMeshComponent>(entity);
-        bool       sameTopology = false;
-        bool       rebuild      = !updating;
-        if (updating)
+        const auto* current = world.hasComponent<DynamicMeshComponent>(entity)
+                                  ? &world.getComponent<DynamicMeshComponent>(entity)
+                                  : nullptr;
+        // The first cell's second index is the row stride. The last UV spans the full footprint.
+        const bool reuseGrid = current && current->vertices.size() == heights.size() && current->indices.size() >= 3 &&
+                               current->indices[1] == static_cast<uint32_t>(cells.x) + 1 &&
+                               current->vertices.back().texCoord == size;
+        DynamicMeshComponent replacement;
+        if (reuseGrid)
+            validate();
+        else
+            replacement = geometry();
+
+        const auto height = [](const GtsStaticVertex& vertex)
         {
-            const auto& previous = world.getComponent<DynamicMeshComponent>(entity);
-            sameTopology         = previous.indices == mesh.indices && previous.vertices.size() == mesh.vertices.size();
-            rebuild =
-                !sameTopology ||
-                !std::ranges::equal(previous.vertices, mesh.vertices, {}, &GtsStaticVertex::pos, &GtsStaticVertex::pos);
-        }
-        if (rebuild)
+            return vertex.pos.y;
+        };
+        if (!reuseGrid || !std::ranges::equal(current->vertices, heights, {}, height))
         {
+            const auto&            mesh = reuseGrid ? *current : replacement;
             std::vector<glm::vec3> positions;
-            positions.reserve(mesh.vertices.size());
-            for (const auto& vertex : mesh.vertices)
-                positions.push_back(vertex.pos);
-            const auto surface = sameTopology ? std::get<physics::TriangleMesh>(
-                                                    world.getComponent<ColliderComponent>(entity).shapes.at(0).geometry)
-                                                    .refitted(std::move(positions))
-                                              : physics::TriangleMesh{std::move(positions), mesh.indices};
+            positions.reserve(heights.size());
+            for (size_t i = 0; i < heights.size(); ++i)
+            {
+                const auto& p = mesh.vertices[i].pos;
+                positions.emplace_back(p.x, heights[i], p.z);
+            }
+            physics::TriangleMesh surface;
+            if (reuseGrid)
+            {
+                const auto& shape = world.getComponent<ColliderComponent>(entity).shapes.front();
+                surface           = std::get<physics::TriangleMesh>(shape.geometry).refitted(std::move(positions));
+            }
+            else
+                surface = physics::TriangleMesh{std::move(positions), mesh.indices};
             physics::setStaticColliders(world, entity, parent, {{surface}});
         }
 
-        if (updating)
-        {
-            auto& current        = world.getComponent<DynamicMeshComponent>(entity);
-            mesh.geometryVersion = current.geometryVersion;
-            current              = std::move(mesh);
-            rendering::markDynamicMeshChanged(world, entity);
-        }
-        else
+        if (!current)
         {
             world.addComponent(entity, rendering::sharedSurfaceMaterialReference(world, {}));
-            world.addComponent(entity, std::move(mesh));
+            world.addComponent(entity, std::move(replacement));
+            return;
         }
+
+        auto& mesh = world.getComponent<DynamicMeshComponent>(entity);
+        if (reuseGrid)
+            writeSamples(*this, mesh);
+        else
+        {
+            replacement.geometryVersion = mesh.geometryVersion;
+            mesh                        = std::move(replacement);
+        }
+        rendering::markDynamicMeshChanged(world, entity);
     }
 } // namespace gts::scene
