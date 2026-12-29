@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -292,6 +293,7 @@ class UiSystem
         std::unordered_map<UiHandle, BitmapFont*> textBindings;
         uint64_t                                  textBindingRevision = 1;
         UiCommandBuffer                           commandCache;
+        std::optional<UiRect>                     composedRect;
         bool                                      commandCacheValid              = false;
         uint64_t                                  cachedDocumentRevision         = 0;
         uint64_t                                  cachedTextBindingRevision      = 0;

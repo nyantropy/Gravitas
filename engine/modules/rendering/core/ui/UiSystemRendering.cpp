@@ -91,7 +91,6 @@ UiCommandBuffer UiSystem::extractCommands(int viewportWidth, int viewportHeight)
 const UiCommandBuffer& UiSystem::extractCommandsRef(int viewportWidth, int viewportHeight)
 {
     setOutputSize(viewportWidth, viewportHeight);
-    commandCache.clear();
     lastMetrics = {};
     if (!enabled)
         return emptyCommandBuffer;
@@ -99,18 +98,36 @@ const UiCommandBuffer& UiSystem::extractCommandsRef(int viewportWidth, int viewp
     for (UiSurfaceId surfaceId : orderedSurfaces)
     {
         SurfaceRecord* record = findSurfaceRecord(surfaceId);
-        if (record == nullptr || !record->surface.participatesInRendering())
+        if (record == nullptr)
             continue;
 
-        const UiCommandBuffer& surfaceBuffer = surfaceCommands(*record);
-        appendSurfaceCommands(commandCache, surfaceBuffer, record->surface);
+        const auto& surface = record->surface;
+        const auto  rect    = surface.participatesInRendering() ? std::optional{surface.rect()} : std::nullopt;
+        if (record->composedRect != rect)
+        {
+            record->composedRect = rect;
+            commandCache.clear();
+        }
+        if (!rect)
+            continue;
 
+        surfaceCommands(*record);
         lastMetrics.layoutMs += record->lastMetrics.layoutMs;
         lastMetrics.visualMs += record->lastMetrics.visualMs;
         lastMetrics.commandBuildMs += record->lastMetrics.commandBuildMs;
         lastMetrics.nodeCount += record->lastMetrics.nodeCount;
         lastMetrics.primitiveCount += record->lastMetrics.primitiveCount;
         lastMetrics.commandCacheHit += record->lastMetrics.commandCacheHit;
+    }
+
+    if (commandCache.empty())
+    {
+        for (UiSurfaceId surfaceId : orderedSurfaces)
+        {
+            const auto* record = findSurfaceRecord(surfaceId);
+            if (record && record->composedRect)
+                appendSurfaceCommands(commandCache, record->commandCache, record->surface);
+        }
     }
 
     lastMetrics.commandCount = static_cast<uint32_t>(commandCache.commands.size());
@@ -166,6 +183,8 @@ const UiCommandBuffer& UiSystem::surfaceCommands(SurfaceRecord& record)
         return record.commandCache;
     }
 
+    // A single-surface extraction can also replace a buffer used by the combined output.
+    commandCache.clear();
     const auto commandStart = std::chrono::steady_clock::now();
     gts::ui::detail::buildUiCommandBuffer(
         record.commandCache, document.getVisualList(), resources, record.textBindings, document.surfaceMetrics());

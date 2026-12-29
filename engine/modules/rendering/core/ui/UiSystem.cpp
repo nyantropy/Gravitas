@@ -62,6 +62,7 @@ void UiSystem::setOutputSize(int width, int height)
         return;
 
     output = RenderViewportRect::full(width, height);
+    commandCache.clear();
     for (auto& [_, record] : surfaces)
     {
         auto& surface = record.surface;
