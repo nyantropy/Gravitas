@@ -161,14 +161,14 @@ namespace gts::tools
             view.activeSceneName.empty() ? "none" : toolui::compact(view.activeSceneName, 48);
         const bool particleWorkspace = view.activeWorkspace == ToolWorkspace::Particles;
         const bool assets            = view.activeWorkspace == ToolWorkspace::Assets;
-        const bool colliderEditing   = assets && view.debugGuidesAvailable && view.colliderGuidesVisible;
+        const bool assetEditing = assets && (view.documentDirty || view.canUndo || view.canRedo || view.colliderGuidesVisible);
         sceneCaption.setText(context, particleWorkspace ? "Effect" : assets ? "Asset" : "Scene");
         sceneLabel.setText(context, particleWorkspace ? view.particleTitle : assets ? view.assetTitle : activeScene);
         auto groupLayout        = context.document.findNode(sceneGroup.root())->layout;
-        groupLayout.anchorMax.x = particleWorkspace ? 0.40f : colliderEditing ? 0.30f : assets ? 0.38f : 0.26f;
+        groupLayout.anchorMax.x = particleWorkspace ? 0.40f : assetEditing ? 0.30f : assets ? 0.38f : 0.26f;
         context.ui.setLayout(context.surface, sceneGroup.root(), groupLayout);
         workspaceInfo.setVisible(context,
-                                 visible && ((assets && !colliderEditing && !view.assets.empty()) ||
+                                 visible && ((assets && !assetEditing && !view.assets.empty()) ||
                                              (particleWorkspace && view.particleLoaded)));
         if (assets)
         {
@@ -186,15 +186,15 @@ namespace gts::tools
         sceneGroup.setVisible(context, visible);
         // Previously: Assets uses only the right half of the shared four-button group.
         // Asset playback now lives with the timeline in the inspector.
-        const bool showActions   = visible && (particleWorkspace || colliderEditing);
+        const bool showActions   = visible && (particleWorkspace || assetEditing);
         auto       actionLayout  = context.document.findNode(actionGroup.root())->layout;
-        actionLayout.anchorMin.x = colliderEditing ? 0.30f : 0.40f;
-        actionLayout.anchorMax.x = colliderEditing ? 0.70f : 0.80f;
+        actionLayout.anchorMin.x = assetEditing ? 0.30f : 0.40f;
+        actionLayout.anchorMax.x = assetEditing ? 0.70f : 0.80f;
         context.ui.setLayout(context.surface, actionGroup.root(), actionLayout);
         actionGroup.setVisible(context, showActions);
         sceneCaption.setVisible(context, visible);
         sceneLabel.setVisible(context, visible);
-        if (colliderEditing)
+        if (assetEditing)
         {
             actions.sync(context, 0, showActions, "Save", view.documentDirty && !view.assetMissing, false);
             actions.sync(context, 1, showActions, view.assetMissing ? "Discard" : "Revert",
@@ -266,9 +266,9 @@ namespace gts::tools
 
         const bool assets = view.activeWorkspace == ToolWorkspace::Assets;
         if (actions.consumePressed(0))
-            commands.push(assets ? ToolCommandType::SaveAssetColliders : ToolCommandType::SaveParticleEffect);
+            commands.push(assets ? ToolCommandType::SaveAsset : ToolCommandType::SaveParticleEffect);
         if (actions.consumePressed(1))
-            commands.push(assets ? ToolCommandType::RevertAssetColliders : ToolCommandType::ReloadParticleEffect);
+            commands.push(assets ? ToolCommandType::RevertAsset : ToolCommandType::ReloadParticleEffect);
         if (actions.consumePressed(2))
             commands.push(assets ? ToolCommandType::Undo : ToolCommandType::ToggleParticlePlayback);
         if (actions.consumePressed(3))

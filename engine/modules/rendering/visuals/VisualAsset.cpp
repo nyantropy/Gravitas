@@ -9,6 +9,7 @@
 #include "EcsControllerContext.h"
 #include "GtsModels.h"
 #include "MaterialRuntime.h"
+#include "MeshAssetGeometry.h"
 #include "RuntimeAssetPolicy.h"
 #include "TransformComponent.h"
 
@@ -45,11 +46,55 @@ namespace gts::rendering
         return requireModel(context, {manifest.runtimeModelPath(), required});
     }
 
+    std::vector<assets::AppearancePart> visualParts(const ECSWorld& world, Entity entity)
+    {
+        if (world.hasComponent<StaticMeshComponent>(entity))
+        {
+            const auto& mesh = world.getComponent<StaticMeshComponent>(entity);
+            if (!mesh.useMeshMaterials)
+                return {};
+            return loadMeshAppearanceParts(mesh.meshPath);
+        }
+        const auto& instance = world.getComponent<ModelInstanceComponent>(entity).instance;
+        if (!instance)
+            throw std::invalid_argument("Missing model instance");
+        const auto parts = instance->appearanceParts();
+        return {parts.begin(), parts.end()};
+    }
+
+    std::vector<assets::PartStyle> setVisualAppearance(ECSWorld&                                  world,
+                                                       Entity                                     entity,
+                                                       std::span<const assets::AppearancePart>    parts,
+                                                       const assets::AssetAppearances&            appearances,
+                                                       const std::string&                         variant,
+                                                       std::optional<assets::MaterialColorSource> preview)
+    {
+        if (world.hasComponent<ModelInstanceComponent>(entity))
+        {
+            const auto& instance = world.getComponent<ModelInstanceComponent>(entity).instance;
+            if (!instance)
+                throw std::invalid_argument("Missing model instance");
+            const auto styles = instance->setAppearance(appearances, variant, preview);
+            return {styles.begin(), styles.end()};
+        }
+        auto mesh = world.getComponent<StaticMeshComponent>(entity);
+        if (!mesh.useMeshMaterials || parts.empty())
+            throw std::invalid_argument("Appearance selection requires authored mesh materials");
+        auto styles = assets::resolveAppearance(parts, appearances, variant, preview);
+        if (mesh.partStyles != styles)
+        {
+            mesh.partStyles = styles;
+            world.addComponent(entity, mesh);
+        }
+        return styles;
+    }
+
     VisualAsset::VisualAsset(const EcsControllerContext&  context,
                              const assets::AssetManifest& manifest,
                              const glm::vec4&             tint,
-                             const bool                   unlit)
-        : bounds{manifest.bounds.min, manifest.bounds.max}
+                             const bool                   unlit,
+                             const std::string&           variant)
+        : appearances(manifest.appearances), variantName(variant), bounds{manifest.bounds.min, manifest.bounds.max}
     {
         const auto path = manifest.runtimeModelPath();
         const bool flat = assets::isCookedMeshAssetPath(path);
@@ -64,6 +109,8 @@ namespace gts::rendering
 
         if (flat)
         {
+            if (!variant.empty() || appearances != assets::AssetAppearances{})
+                mesh.partStyles = assets::resolveAppearance(loadMeshAppearanceParts(path), appearances, variant);
             mesh.meshPath         = path;
             mesh.useMeshMaterials = !overrideMaterial;
             mesh.tint             = tint;
@@ -149,9 +196,11 @@ namespace gts::rendering
             throw std::invalid_argument("Expected a static mesh");
         auto       target    = world.getComponent<StaticMeshComponent>(entity);
         const auto reference = materialReference(world);
-        if (target.useMeshMaterials != mesh.useMeshMaterials || target.tint != mesh.tint || target.unlit != mesh.unlit)
+        if (target.useMeshMaterials != mesh.useMeshMaterials || target.tint != mesh.tint || target.unlit != mesh.unlit ||
+            target.partStyles != mesh.partStyles)
         {
             target.useMeshMaterials = mesh.useMeshMaterials;
+            target.partStyles       = mesh.partStyles;
             target.tint             = mesh.tint;
             target.unlit            = mesh.unlit;
             world.addComponent(entity, target);
@@ -161,6 +210,7 @@ namespace gts::rendering
 
     void VisualAsset::applyModelMaterial(ECSWorld& world, GtsModelInstance& instance) const
     {
+        instance.setAppearance(appearances, variantName);
         if (overrideMaterial)
         {
             const auto status =

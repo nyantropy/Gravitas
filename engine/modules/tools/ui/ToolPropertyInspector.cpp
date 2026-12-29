@@ -136,6 +136,13 @@ namespace gts::tools
         else if (number.valid())
             number.destroy(context);
 
+        auto labelLayout = context.document.findNode(name.root())->layout;
+        const float labelRight = showToggle ? 0.73f : fieldStart - 0.005f;
+        if (labelLayout.anchorMax.x != labelRight)
+        {
+            labelLayout.anchorMax.x = labelRight;
+            context.ui.setLayout(context.surface, name.root(), labelLayout);
+        }
         name.setText(context, caption);
         const bool showValue = !showNumber && !showToggle && !showDropdown;
         value.setVisible(context, showValue);
@@ -182,7 +189,8 @@ namespace gts::tools
         return displayed;
     }
 
-    void ToolPropertyRow::onEvent(gts::ui::UiWidgetContext& context, UiEvent& event, ToolCommandQueue& commands)
+    void ToolPropertyRow::onEvent(gts::ui::UiWidgetContext& context, UiEvent& event, ToolCommandQueue& commands,
+                                  ToolCommandDialog& dialog, BitmapFont* font)
     {
         if (property.readOnly || !property.enabled)
             return;
@@ -227,6 +235,11 @@ namespace gts::tools
 
         if (toggle.consumePressed())
         {
+            if (property.dialog)
+            {
+                dialog.open(context, font, property.command, *property.dialog);
+                return;
+            }
             ToolCommand command = baseCommand();
             command.boolValue   = !property.boolValue;
             commands.push(command);
@@ -396,6 +409,11 @@ namespace gts::tools
                                      const std::vector<ToolPropertySection>& properties,
                                      bool                                    visible)
     {
+        dialogFont = font;
+        if (visible)
+            dialog.sync(context);
+        else
+            dialog.close(context);
         // The tooltip floats outside the inspector. Preserve the other editors and scroll position.
         for (auto& section : sections)
         {
@@ -502,7 +520,7 @@ namespace gts::tools
 
     void ToolPropertyInspector::onEvent(gts::ui::UiWidgetContext& context, UiEvent& event, ToolCommandQueue& commands)
     {
-        if (event.phase != UiEventPhase::Target)
+        if (dialog.onEvent(context, event, commands) || event.phase != UiEventPhase::Target)
             return;
         scroll.onEvent(context, event);
         if (event.consumed)
@@ -523,7 +541,7 @@ namespace gts::tools
             if (collapsed.contains(section.collapseKey))
                 continue;
             for (ToolPropertyRow& row : section.rows)
-                row.onEvent(context, event, commands);
+                row.onEvent(context, event, commands, dialog, dialogFont);
         }
     }
 
@@ -532,6 +550,7 @@ namespace gts::tools
         for (auto& section : sections)
             for (auto& row : section.rows)
                 row.destroy(context);
+        dialog.close(context);
         sections.clear();
         collapsed.clear();
         content.destroy(context);

@@ -23,7 +23,8 @@ namespace gts::assets
 
     std::vector<PartStyle> resolveAppearance(std::span<const AppearancePart> parts,
                                              const AssetAppearances&         appearances,
-                                             const std::string&              variant)
+                                             const std::string&              variant,
+                                             std::optional<MaterialColorSource> preview)
     {
         std::vector<PartStyle> styles(parts.size());
         const auto apply = [&](const Appearance& appearance)
@@ -72,6 +73,9 @@ namespace gts::assets
             if (styles[i].source == MaterialColorSource::Texture && (!part.texture || !part.uv0))
                 throw std::invalid_argument(part.node + " / " + part.material + " requires a base color texture and UV0");
         }
+        if (preview)
+            for (auto& style : styles)
+                style.source = *preview;
         return styles;
     }
 } // namespace gts::assets

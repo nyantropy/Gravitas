@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 #include "AssetBrowserSession.h"
+#include "AssetPreviewWorld.h"
 #include "DebugDrawSettingsComponent.h"
 #include "ECSControllerSystem.h"
 #include "ECSWorld.h"
@@ -68,7 +69,7 @@ namespace gts::tools
 
             case ToolCommandType::PlaceAsset:
                 if (const auto* asset = assetSession.selected(); asset && asset->valid &&
-                    !asset->sourceMissing && !asset->colliderHistory.dirty())
+                    !asset->sourceMissing && !asset->history.dirty())
                 {
                     worldEditor.syncScene(ctx.world, state);
                     scene::Node node;
@@ -118,8 +119,21 @@ namespace gts::tools
                     break;
                 }
                 [[fallthrough]];
-            case ToolCommandType::SaveAssetColliders:
-            case ToolCommandType::RevertAssetColliders:
+            case ToolCommandType::SelectAppearance:
+            case ToolCommandType::PreviewColor:
+            case ToolCommandType::SelectMaterial:
+            case ToolCommandType::NewAppearance:
+            case ToolCommandType::DuplicateAppearance:
+            case ToolCommandType::RenameAppearance:
+            case ToolCommandType::DeleteAppearance:
+            case ToolCommandType::SetAppearanceColor:
+            case ToolCommandType::SetMaterialColor:
+            case ToolCommandType::SetPartVisible:
+            case ToolCommandType::SetMaterialVisible:
+            case ToolCommandType::ResetVisibility:
+            case ToolCommandType::SaveAsset:
+
+            case ToolCommandType::RevertAsset:
             {
                 if (!inspectedAsset || inspectedAsset != assetSession.selected())
                     break;
@@ -127,12 +141,12 @@ namespace gts::tools
                 auto& highlight = debugdraw::ensureSettings(ctx.world).colliderHighlight;
                 try
                 {
-                    const auto selection = asset.applyColliderCommand(command, highlight.shape);
+                    const auto selection = asset.applyCommand(command, highlight.shape, previewCoordinator.assetPlayback(&asset).parts);
                     highlight            = {selection, INVALID_ENTITY, asset.manifestPath};
                 }
                 catch (const std::exception& error)
                 {
-                    asset.colliderStatus = error.what();
+                    asset.editStatus = error.what();
                 }
                 break;
             }

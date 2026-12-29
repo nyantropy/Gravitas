@@ -51,11 +51,11 @@ class GtsModelInstance
     GtsModelInstance& operator=(const GtsModelInstance&) = delete;
 
     std::span<const gts::assets::AppearancePart> appearanceParts() const;
-    void setAppearance(const gts::assets::AssetAppearances& appearances,
-                       const std::string& variant = {},
-                       std::optional<gts::assets::MaterialColorSource> preview = {});
+    std::span<const gts::assets::PartStyle> setAppearance(const gts::assets::AssetAppearances&            appearances,
+                                                          const std::string&                              variant = {},
+                                                          std::optional<gts::assets::MaterialColorSource> preview = {});
 
-    const GtsModelHandle&                  model() const;
+    const GtsModelHandle&                   model() const;
     std::span<const GtsAnimationOccurrence> animationOccurrences() const;
     GtsAnimationOccurrenceReference         animationOccurrence(uint32_t use) const;
     std::vector<GtsModelMaterialBinding>    materialBindings() const;

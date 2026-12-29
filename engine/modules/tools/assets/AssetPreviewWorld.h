@@ -67,6 +67,8 @@ namespace gts::tools
         float                             clothStepMs     = 0;
         size_t                            particles       = 0;
         size_t                            triangles       = 0;
+        std::span<const assets::AppearancePart> parts{};
+        std::span<const assets::PartStyle> styles{};
     };
 
     class AssetPreviewWorld
@@ -88,6 +90,8 @@ namespace gts::tools
                        const std::string&           manifestPath,
                        const assets::AssetManifest& manifest);
 
+        void syncAppearance(const assets::AssetAppearances& appearances, const std::string& variant,
+                            std::optional<assets::MaterialColorSource> preview);
         AssetPreviewPlayback playback() const;
         void                 selectClip(uint32_t id);
         void                 showCloth(uint32_t selection, ClothView view, float shift);
@@ -111,6 +115,10 @@ namespace gts::tools
         ColliderGuides                      colliderGuides;
         Entity                              cameraEntity = INVALID_ENTITY;
         Entity                              assetEntity  = INVALID_ENTITY;
+        std::vector<assets::AppearancePart> parts;
+        std::vector<assets::PartStyle> styles;
+        std::string variantName;
+        std::optional<assets::MaterialColorSource> colorPreview;
         assets::AssetManifest               currentManifest;
         std::vector<physics::ColliderShape> previewColliders;
         std::string                         currentManifestPath;

@@ -71,5 +71,6 @@ namespace gts::assets
     void validateAppearances(std::span<const AppearancePart> parts, const AssetAppearances& appearances);
     std::vector<PartStyle> resolveAppearance(std::span<const AppearancePart> parts,
                                              const AssetAppearances&         appearances,
-                                             const std::string&              variant = {});
+                                             const std::string&              variant = {},
+                                             std::optional<MaterialColorSource> preview = {});
 } // namespace gts::assets

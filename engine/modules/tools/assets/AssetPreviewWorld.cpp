@@ -173,6 +173,10 @@ namespace gts::tools
         assetEntity = INVALID_ENTITY;
         currentManifestPath.clear();
         currentManifest = {};
+        parts.clear();
+        styles.clear();
+        variantName.clear();
+        colorPreview.reset();
         previewColliders.clear();
         cameraState = {};
     }
@@ -202,6 +206,7 @@ namespace gts::tools
         transform.scale     = manifest.scale;
         transform.position  = framedBounds(manifest).offset;
         assetEntity         = asset.instantiate(world, transform);
+        parts               = rendering::visualParts(world, assetEntity);
         currentManifest     = manifest;
         currentManifestPath = manifestPath;
 
@@ -237,6 +242,19 @@ namespace gts::tools
         selectClip(clips.front().id);
     }
 
+    void AssetPreviewWorld::syncAppearance(const assets::AssetAppearances& appearances, const std::string& variant,
+                                           std::optional<assets::MaterialColorSource> preview)
+    {
+        if (parts.empty() || (!styles.empty() && currentManifest.appearances == appearances &&
+                              variantName == variant && colorPreview == preview))
+            return;
+        styles = rendering::setVisualAppearance(world, assetEntity, parts, appearances, variant, preview);
+        currentManifest.appearances = appearances;
+        variantName = variant;
+        colorPreview = preview;
+        clothDirty = true;
+    }
+
     AssetPreviewPlayback AssetPreviewWorld::playback() const
     {
         AssetPreviewPlayback result;
@@ -246,6 +264,8 @@ namespace gts::tools
             const auto& state = animatedModel->animationOccurrences()[clip.use].playback();
             result = {clips, clip.id, state.timeSeconds, clip.reference.durationSeconds(), playing, state.reverse};
         }
+        result.parts = parts;
+        result.styles = styles;
         result.clothView  = clothView;
         result.clothShift = clothShift;
         if (clothSelection)

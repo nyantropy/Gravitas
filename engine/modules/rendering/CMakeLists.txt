@@ -137,4 +137,4 @@ target_compile_features(gravitas_visual_assets PUBLIC cxx_std_20)
 gravitas_enable_warnings(gravitas_visual_assets)
 target_include_directories(gravitas_visual_assets PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/visuals")
 target_link_libraries(gravitas_visual_assets PUBLIC gravitas_rendering gravitas_asset_manifest
-    PRIVATE gravitas_material_runtime_access)
+    PRIVATE gravitas_material_runtime_access gravitas_cooked_assets)

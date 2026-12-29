@@ -137,7 +137,7 @@ namespace gts::tools
             row.selected = &entry == asset;
             row.warning  = !entry.valid || entry.sourceMissing;
             row.primary  = entry.displayName;
-            if (entry.colliderHistory.dirty())
+            if (entry.history.dirty())
                 row.primary += " *";
             if (entry.sourceMissing)
                 row.secondary = "Source missing";
@@ -156,17 +156,17 @@ namespace gts::tools
         if (!asset || !asset->valid)
             return;
 
-        view.documentDirty = asset->colliderHistory.dirty();
-        view.canUndo       = asset->colliderHistory.pending(false) != nullptr;
-        view.canRedo       = asset->colliderHistory.pending(true) != nullptr;
+        view.documentDirty = asset->history.dirty();
+        view.canUndo       = asset->history.pending(false) != nullptr;
+        view.canRedo       = asset->history.pending(true) != nullptr;
         view.assetMissing  = asset->sourceMissing;
         view.canPlace      = !view.assetMissing && !view.documentDirty && view.previewMessage.empty();
         if (view.documentDirty)
             view.assetTitle += " *";
         if (asset->sourceMissing)
             view.status = "Source missing. Restore the project manifest or discard the draft.";
-        else if (!asset->colliderStatus.empty())
-            view.status = asset->colliderStatus;
+        else if (!asset->editStatus.empty())
+            view.status = asset->editStatus;
         else if (view.colliderGuidesVisible && !asset->editable)
             view.status = "Read-only preview. Edit the project asset manifest.";
     }

@@ -25,7 +25,8 @@ namespace gts::tools
         // Float rows return the displayed value, including any slider draft.
         float sync(gts::ui::UiWidgetContext& context, BitmapFont* font, const ToolPropertyDescriptor& descriptor);
 
-        void onEvent(gts::ui::UiWidgetContext& context, UiEvent& event, ToolCommandQueue& commands);
+        void onEvent(gts::ui::UiWidgetContext& context, UiEvent& event, ToolCommandQueue& commands,
+                     ToolCommandDialog& dialog, BitmapFont* font);
 
         void hideAnimationControls(gts::ui::UiWidgetContext& context);
         void destroy(gts::ui::UiWidgetContext& context);
@@ -78,6 +79,8 @@ namespace gts::tools
             std::vector<ToolPropertyRow>      rows;
         };
 
+        ToolCommandDialog dialog;
+        BitmapFont* dialogFont = nullptr;
         gts::ui::UiScrollViewWidget     scroll;
         gts::ui::UiStackWidget          content;
         std::vector<Section>            sections;

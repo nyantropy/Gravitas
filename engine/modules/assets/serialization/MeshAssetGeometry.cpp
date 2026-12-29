@@ -1,7 +1,47 @@
 #include "MeshAssetGeometry.h"
+#include "AssetSerializers.h"
+#include <filesystem>
+#include <stdexcept>
 
 namespace gts::rendering
 {
+    std::string resolveSubmeshMaterialPath(const std::string& meshPath, const AssetReference& material)
+    {
+        if (material.logicalPath.empty())
+            return {};
+
+        std::filesystem::path materialPath(material.logicalPath);
+        if (materialPath.is_absolute())
+            return materialPath.string();
+
+        const std::filesystem::path meshParent = std::filesystem::path(meshPath).parent_path();
+        if (meshParent.empty())
+            return materialPath.string();
+
+        return (meshParent / materialPath).lexically_normal().string();
+    }
+
+    std::vector<gts::assets::AppearancePart> loadMeshAppearanceParts(const std::string& path)
+    {
+        MeshAssetData mesh;
+        std::string error;
+        if (!MeshAssetSerializer::readFile(path, mesh, &error))
+            throw std::runtime_error(path + ": " + error);
+        std::vector<gts::assets::AppearancePart> parts;
+        for (const auto& range : mesh.submeshes)
+        {
+            MaterialAssetData material;
+            const auto source = resolveSubmeshMaterialPath(path, range.material);
+            if (!MaterialAssetSerializer::readFile(source, material, &error))
+                throw std::runtime_error(source + ": " + error);
+            parts.push_back({"", material.debugName,
+                             hasVertexAttribute(mesh.attributes, VertexAttributeFlags::Color),
+                             !material.baseColorTexture.empty(),
+                             hasVertexAttribute(mesh.attributes, VertexAttributeFlags::UV0)});
+        }
+        return parts;
+    }
+
     AssetBounds computeAssetBounds(const std::vector<GtsStaticVertex>& vertices)
     {
         AssetBounds bounds;

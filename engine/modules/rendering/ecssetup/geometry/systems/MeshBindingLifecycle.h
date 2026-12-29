@@ -52,8 +52,6 @@ namespace gts::rendering
 
     bool validDynamicMeshGeometry(const DynamicMeshComponent& mesh);
 
-    std::string resolveSubmeshMaterialPath(const std::string& meshPath, const AssetReference& material);
-
     void loadStaticMeshBinding(ECSWorld&                  world,
                                IResourceProvider&         resources,
                                const StaticMeshComponent& mesh,

@@ -2731,6 +2731,7 @@ asset folder containing `arch.glb` can use this `asset.json`.
 `sourceModel` accepts GLB, glTF or OBJ. `baseColorTexture` names an adjacent
 image for the default flat mesh material. The optional `materialMode` defaults
 to `cooked_mesh_materials`.
+
 The optional `appearances` object belongs to mesh materials. A flat mesh uses
 an empty node name. For a model, use the exported node name, including spaces.
 A part identifies all ranges sharing that node and material. Use unique
@@ -2807,6 +2808,16 @@ unlit rendering. On a model package this selects a single unlit override
 using the manifest's base color texture or a solid color.
 `asset.preload(ctx)` warms static mesh bindings and shared
 materials in `ctx.world` without spawning a prop.
+
+The fifth `VisualAsset` argument selects a named appearance, or defaults to
+the asset settings. `gts::rendering::visualParts(world, entity)` returns owned
+part descriptions. Pass that list for the same visual to
+`setVisualAppearance(world, entity, parts, appearances, variant, preview)`.
+The operation returns an owned list of effective styles. The instance-level
+`setAppearance` returns a span valid until the next change or destruction.
+`loadMeshAppearanceParts(path)` in `MeshAssetGeometry.h` reads a cooked flat
+mesh and its materials. `resolveSubmeshMaterialPath(meshPath, reference)`
+resolves the material reference relative to that mesh.
 
 For a live color change, include `VisualTint.h` from `gravitas_rendering`.
 Pass the entity carrying the `StaticMeshComponent` or `ModelInstanceComponent`.
@@ -3762,6 +3773,16 @@ shows the selected manifest's location or the latest edit status. The browser us
 A valid manifest can reference a missing mesh or model. The preview shows the load
 error. After fixing the asset, select the row again to retry.
 
+In **Assets → Materials & meshes**, choose **Default** or a named variant.
+**New** inherits the defaults. **Copy**, **Rename** and **Delete** edit the
+selected variant. Update placement references when changing a name.
+**Preview** temporarily overrides all RGB sources in the isolated viewer.
+**Base RGB** and the selected material’s **Color** edit the draft. The input
+summary reports authored paint, base texture and UV0. Toggle **All parts**
+for a material or individual nodes for a model. **Reset** clears visibility
+edits in the current layer. These edits share history with colliders and
+keep the camera and current animation time.
+
 Enable **Colliders** in Assets to edit [default shapes](#authored-colliders)
 in a project manifest. Staged copies are read-only. Use **Add** for a box,
 sphere, capsule or declared mesh. Select a numbered **Shape** to edit its type, role,
@@ -3773,7 +3794,7 @@ proposed shape at the asset's scale before it enters the preview or history.
 
 An asterisk marks each unsaved asset. Switching rows or tabs retains drafts.
 **Undo** and **Redo** apply to the displayed asset, with up to 128 edits
-per asset. **Save** writes just the collider defaults through the manifest
+per asset. **Save** writes the edited colliders and appearances through the manifest
 writer and retains undo history. A conflicting change on disk blocks saving.
 **Revert** reloads the manifest from disk and clears that asset's history.
 If the project manifest disappears, its draft retains the row and history.

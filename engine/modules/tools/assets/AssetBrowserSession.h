@@ -6,6 +6,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <optional>
+#include <span>
 #include <string>
 #include <vector>
 namespace gts::tools
@@ -14,20 +16,36 @@ namespace gts::tools
 
     struct AssetBrowserEntry
     {
-        struct ColliderEdit
+        struct Draft
         {
-            std::vector<physics::ColliderShape> before;
-            std::vector<physics::ColliderShape> after;
-            uint32_t                            previousSelection = 0;
-            uint32_t                            selection         = 0;
+            std::vector<physics::ColliderShape> colliders;
+            assets::AssetAppearances            appearances;
+
+            bool operator==(const Draft&) const = default;
         };
-        EditHistory<ColliderEdit> colliderHistory;
-        bool                      editable = false;
-        bool                      sourceMissing = false;
-        std::string               colliderStatus;
+        struct Edit
+        {
+            Draft    before;
+            Draft    after;
+            uint32_t previousVariant   = 0;
+            uint32_t variant           = 0;
+            uint32_t previousSelection = 0;
+            uint32_t selection         = 0;
+        };
+        EditHistory<Edit>                          history;
+        uint32_t                                   variant  = 0;
+        uint32_t                                   material = 0;
+        std::optional<assets::MaterialColorSource> preview;
+        const Draft*                               draft() const;
+        const assets::AssetAppearances&            appearances() const;
+        const assets::Appearance&                  selectedAppearance() const;
+        bool                                       editable      = false;
+        bool                                       sourceMissing = false;
+        std::string                                editStatus;
 
         const std::vector<physics::ColliderShape>& colliders() const;
-        uint32_t                                   applyColliderCommand(const ToolCommand& command, uint32_t selection);
+        uint32_t
+        applyCommand(const ToolCommand& command, uint32_t selection, std::span<const assets::AppearancePart> parts);
 
         std::string                     manifestPath;
         std::string                     resourcePath;

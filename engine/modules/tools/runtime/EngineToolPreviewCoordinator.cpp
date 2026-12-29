@@ -220,6 +220,7 @@ namespace gts::tools
             {
                 assetPreviewWorld->ensure(ctx);
                 assetPreviewWorld->syncAsset(ctx, asset->manifestPath, asset->manifest);
+                assetPreviewWorld->syncAppearance(asset->appearances(), asset->selectedAppearance().name, asset->preview);
                 const auto&                             settings  = debugdraw::ensureSettings(ctx.world);
                 const auto&                             highlight = settings.colliderHighlight;
                 std::span<const physics::ColliderShape> shapes;

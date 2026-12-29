@@ -23,75 +23,194 @@ namespace gts::tools
         }
     } // namespace
 
-    const std::vector<physics::ColliderShape>& AssetBrowserEntry::colliders() const
+    const AssetBrowserEntry::Draft* AssetBrowserEntry::draft() const
     {
-        if (!colliderHistory.dirty())
-            return manifest.colliders;
-        if (const auto* applied = colliderHistory.pending(false))
-            return applied->after;
+        if (!history.dirty())
+            return nullptr;
+        if (const auto* applied = history.pending(false))
+            return &applied->after;
 
         // Undoing back past the save point can leave every retained edit on the redo side.
-        return colliderHistory.pending(true)->before;
+        return &history.pending(true)->before;
     }
 
-    uint32_t AssetBrowserEntry::applyColliderCommand(const ToolCommand& command, uint32_t selection)
+    const std::vector<physics::ColliderShape>& AssetBrowserEntry::colliders() const
     {
-        if (!valid || !editable)
-            return selection;
+        const auto* current = draft();
+        return current ? current->colliders : manifest.colliders;
+    }
 
+    const assets::AssetAppearances& AssetBrowserEntry::appearances() const
+    {
+        const auto* current = draft();
+        return current ? current->appearances : manifest.appearances;
+    }
+
+    const assets::Appearance& AssetBrowserEntry::selectedAppearance() const
+    {
+        const auto& choices = appearances();
+        return variant ? choices.variants.at(variant - 1) : choices.defaults;
+    }
+
+    uint32_t AssetBrowserEntry::applyCommand(const ToolCommand&                      command,
+                                             uint32_t                                selection,
+                                             std::span<const assets::AppearancePart> parts)
+    {
+        if (!valid)
+            return selection;
+        const auto source = command.uintValue
+                                ? std::optional(static_cast<assets::MaterialColorSource>(command.uintValue - 1))
+                                : std::nullopt;
+        if (command.type == ToolCommandType::PreviewColor)
+        {
+            preview = source;
+            return selection;
+        }
+        if (command.type == ToolCommandType::SelectAppearance)
+        {
+            if (command.uintValue <= appearances().variants.size())
+                variant = command.uintValue;
+            return selection;
+        }
+        if (command.type == ToolCommandType::SelectMaterial)
+        {
+            if (command.uintValue < parts.size())
+                material = command.uintValue;
+            return selection;
+        }
+        if (!editable)
+            return selection;
         switch (command.type)
         {
-        case ToolCommandType::EditCollider:
-        {
-            const auto& before   = colliders();
-            auto        after    = before;
-            const auto  selected = ColliderInspector::edit(after, selection, command.collider, &manifest.bounds);
-            if (before == after)
-                return selection;
-            if (selected && manifest.collisionNode.empty() &&
-                std::holds_alternative<physics::TriangleMesh>(after.at(selected - 1).geometry))
-                throw std::invalid_argument("Mesh colliders require a collision node");
-            if (selected)
-                after.at(selected - 1).validatePlacement(glm::scale(glm::mat4(1), manifest.scale));
-            colliderHistory.record({before, std::move(after), selection, selected});
-            colliderStatus = "Unsaved colliders  |  Save before adding this asset to World";
-            return selected;
-        }
         case ToolCommandType::Undo:
         case ToolCommandType::Redo:
         {
             const bool  redo = command.type == ToolCommandType::Redo;
-            const auto* edit = colliderHistory.pending(redo);
+            const auto* edit = history.pending(redo);
             if (!edit)
                 return selection;
-            colliderHistory.advance(redo);
-            colliderStatus = colliderHistory.dirty() ? "Unsaved colliders" : "Colliders match saved asset";
+            history.advance(redo);
+            variant    = redo ? edit->variant : edit->previousVariant;
+            editStatus = history.dirty() ? "Unsaved asset changes" : "Asset matches disk";
             return redo ? edit->selection : edit->previousSelection;
         }
-        case ToolCommandType::SaveAssetColliders:
-        {
-            if (sourceMissing || !colliderHistory.dirty())
+        case ToolCommandType::SaveAsset:
+            if (sourceMissing || !history.dirty())
                 return selection;
-            manifest = assets::saveAssetColliders(manifestPath, colliders(), &manifest);
+            manifest    = assets::saveAssetEdits(manifestPath, colliders(), appearances(), parts, manifest);
             displayName = manifest.displayName;
-            colliderHistory.markSaved();
-            colliderStatus = "Saved colliders. Rebuild to stage the manifest.";
+            history.markSaved();
+            editStatus = "Saved asset. Rebuild to stage the manifest.";
             return selection;
-        }
-        case ToolCommandType::RevertAssetColliders:
+        case ToolCommandType::RevertAsset:
             if (sourceMissing)
-            {
-                colliderHistory = {};
-                valid           = false;
-                return 0;
-            }
-            manifest        = assets::loadAssetManifestOrThrow(manifestPath);
-            colliderHistory = {};
-            colliderStatus  = "Reloaded colliders from disk";
+                valid = false;
+            else
+                manifest = assets::loadAssetManifestOrThrow(manifestPath);
+            history = {};
+            variant = material = 0;
+            preview.reset();
+            editStatus = "Reloaded asset from disk";
             return 0;
         default:
-            throw std::invalid_argument("Unknown asset collider command");
+            break;
         }
+
+        Draft before{colliders(), appearances()};
+        auto  after       = before;
+        auto& choices     = after.appearances;
+        auto& current     = variant ? choices.variants.at(variant - 1) : choices.defaults;
+        auto  selected    = selection;
+        auto  nextVariant = variant;
+        switch (command.type)
+        {
+        case ToolCommandType::EditCollider:
+            selected = ColliderInspector::edit(after.colliders, selection, command.collider, &manifest.bounds);
+            if (selected && manifest.collisionNode.empty() &&
+                std::holds_alternative<physics::TriangleMesh>(after.colliders.at(selected - 1).geometry))
+                throw std::invalid_argument("Mesh colliders require a collision node");
+            if (selected)
+                after.colliders.at(selected - 1).validatePlacement(glm::scale(glm::mat4(1), manifest.scale));
+            break;
+        case ToolCommandType::NewAppearance:
+        case ToolCommandType::RenameAppearance:
+        case ToolCommandType::DuplicateAppearance:
+        {
+            if (command.value.find_first_not_of(" \t\r\n") == std::string::npos ||
+                std::ranges::find(choices.variants, command.value, &assets::Appearance::name) != choices.variants.end())
+                throw std::invalid_argument("Choose a unique, nonempty appearance name");
+            if (command.type == ToolCommandType::RenameAppearance)
+            {
+                if (variant)
+                    current.name = command.value;
+                break;
+            }
+            auto added = command.type == ToolCommandType::DuplicateAppearance ? current : assets::Appearance{};
+            added.name = command.value;
+            choices.variants.push_back(std::move(added));
+            nextVariant = static_cast<uint32_t>(choices.variants.size());
+            break;
+        }
+        case ToolCommandType::DeleteAppearance:
+            if (variant)
+                choices.variants.erase(choices.variants.begin() + variant - 1);
+            nextVariant = 0;
+            break;
+        case ToolCommandType::SetAppearanceColor:
+            current.colorSource = source;
+            break;
+        case ToolCommandType::SetMaterialColor:
+        {
+            if (material >= parts.size())
+                return selection;
+            const auto& name = parts[material].material;
+            std::erase_if(current.materials,
+                          [&](const auto& entry)
+                          {
+                              return entry.material == name;
+                          });
+            if (source)
+                current.materials.push_back({name, *source});
+            break;
+        }
+        case ToolCommandType::ResetVisibility:
+            current.parts.clear();
+            break;
+        case ToolCommandType::SetPartVisible:
+        case ToolCommandType::SetMaterialVisible:
+            if (command.index >= parts.size())
+                return selection;
+            {
+                const auto& target = parts[command.index];
+                const auto  inherited =
+                    variant ? assets::resolveAppearance(parts, choices) : std::vector<assets::PartStyle>{};
+                for (size_t i = 0; i < parts.size(); ++i)
+                {
+                    const auto& part = parts[i];
+                    if (part.material != target.material ||
+                        (command.type == ToolCommandType::SetPartVisible && part.node != target.node))
+                        continue;
+                    std::erase_if(current.parts,
+                                  [&](const auto& entry)
+                                  {
+                                      return entry.node == part.node && entry.material == part.material;
+                                  });
+                    if (command.boolValue != (!variant || inherited[i].visible))
+                        current.parts.push_back({part.node, part.material, command.boolValue});
+                }
+            }
+            break;
+        default:
+            throw std::invalid_argument("Unknown asset command");
+        }
+        if (before == after)
+            return selection;
+        if (before.appearances != after.appearances)
+            assets::validateAppearances(parts, choices);
+        history.record({std::move(before), std::move(after), variant, nextVariant, selection, selected});
+        variant    = nextVariant;
+        editStatus = "Unsaved asset changes  |  Save before adding this asset to World";
+        return selected;
     }
 
     void AssetBrowserSession::refresh(const std::vector<std::filesystem::path>& roots)
@@ -122,7 +241,7 @@ namespace gts::tools
                 if (entry.sourceMissing && !entry.valid)
                     continue;
                 // A staged copy must never take ownership of an edited project manifest.
-                if (entry.colliderHistory.dirty() || entry.sourceMissing)
+                if (entry.history.dirty() || entry.sourceMissing)
                 {
                     auto& path          = manifestPaths[entry.resourcePath];
                     entry.sourceMissing = path != entry.manifestPath;
@@ -150,7 +269,7 @@ namespace gts::tools
         for (auto& entry : entries)
         {
             // A dirty entry keeps its saved baseline until Save or Revert resolves external changes.
-            if (entry.sourceMissing || entry.colliderHistory.dirty())
+            if (entry.sourceMissing || entry.history.dirty())
                 continue;
             const fs::path  path(entry.manifestPath);
             std::error_code error;
@@ -167,8 +286,10 @@ namespace gts::tools
             entry.valid = assets::loadAssetManifest(entry.manifestPath, loaded, &entry.error);
             if (!entry.valid || entry.manifest != loaded)
             {
-                entry.colliderHistory = {};
-                entry.colliderStatus.clear();
+                entry.history = {};
+                entry.variant = entry.material = 0;
+                entry.preview.reset();
+                entry.editStatus.clear();
             }
             entry.manifest    = std::move(loaded);
             entry.displayName = entry.valid ? entry.manifest.displayName : "";

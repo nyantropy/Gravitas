@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "ToolCommand.h"
+#include "ToolCommandDialog.h"
 #include "UiDropdownWidget.h"
 #include "UiTypes.h"
 
@@ -68,6 +69,7 @@ namespace gts::tools
 
         std::vector<gts::ui::UiDropdownOption> enumValues;
         ToolCommand                        command;
+        std::optional<ToolCommandDialogDesc> dialog;
     };
 
     struct ToolPropertySection

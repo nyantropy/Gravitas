@@ -1,6 +1,7 @@
 #include "MeshBindingLifecycle.h"
 
 #include "GeometryBounds.h"
+#include "MeshAssetGeometry.h"
 #include "MaterialRuntime.h"
 #include <stdexcept>
 
@@ -74,22 +75,6 @@ namespace gts::rendering
         }
 
         return true;
-    }
-
-    std::string resolveSubmeshMaterialPath(const std::string& meshPath, const AssetReference& material)
-    {
-        if (material.logicalPath.empty())
-            return {};
-
-        std::filesystem::path materialPath(material.logicalPath);
-        if (materialPath.is_absolute())
-            return materialPath.string();
-
-        const std::filesystem::path meshParent = std::filesystem::path(meshPath).parent_path();
-        if (meshParent.empty())
-            return materialPath.string();
-
-        return (meshParent / materialPath).lexically_normal().string();
     }
 
     void loadStaticMeshBinding(ECSWorld&                  world,

@@ -8,6 +8,7 @@
 #include <utility>
 #include "AssetBrowserSession.h"
 #include "AssetPreviewWorld.h"
+#include "AppearanceInspector.h"
 #include "ParticleEditorSession.h"
 #include "ParticleEffectAsset.h"
 #include "ParticleModuleAuthoring.h"
@@ -157,6 +158,9 @@ namespace gts::tools
                 }
                 view.propertySections.push_back(std::move(cloth));
             }
+
+            if (asset->material < playback.parts.size() && playback.styles.size() == playback.parts.size())
+                view.propertySections.push_back(describeAppearance(*asset, playback));
 
             ToolPropertySection manifest;
             manifest.collapseKey = "asset.manifest";

@@ -54,5 +54,5 @@ namespace gts::tools
 
     template class EditHistory<DialogueDraft::Snapshot>;
     template class EditHistory<WorldEditorSession::Edit>;
-    template class EditHistory<AssetBrowserEntry::ColliderEdit>;
+    template class EditHistory<AssetBrowserEntry::Edit>;
 } // namespace gts::tools

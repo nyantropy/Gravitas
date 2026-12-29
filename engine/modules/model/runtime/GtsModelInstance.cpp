@@ -32,17 +32,15 @@ std::span<const gts::assets::AppearancePart> GtsModelInstance::appearanceParts()
     return realized->parts;
 }
 
-void GtsModelInstance::setAppearance(const gts::assets::AssetAppearances& appearances,
-                                     const std::string& variant,
-                                     std::optional<gts::assets::MaterialColorSource> preview)
+std::span<const gts::assets::PartStyle>
+GtsModelInstance::setAppearance(const gts::assets::AssetAppearances&            appearances,
+                                const std::string&                              variant,
+                                std::optional<gts::assets::MaterialColorSource> preview)
 {
     if (realized->parts.empty())
         throw std::invalid_argument("Appearance selection requires authored model parts");
-    auto next = gts::assets::resolveAppearance(realized->parts, appearances, variant);
-    if (preview)
-        for (auto& style : next)
-            style.source = *preview;
-    partStyles = std::move(next);
+    partStyles = gts::assets::resolveAppearance(realized->parts, appearances, variant, preview);
+    return partStyles;
 }
 
 GtsModelInstanceStatus
