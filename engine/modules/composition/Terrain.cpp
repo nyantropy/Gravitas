@@ -23,6 +23,29 @@ namespace gts::scene
             throw std::invalid_argument("Invalid terrain dimensions or height samples");
     }
 
+    void Terrain::resample(glm::ivec2 resolution)
+    {
+        validate();
+        if (resolution.x < 1 || resolution.x > 256 || resolution.y < 1 || resolution.y > 256)
+            throw std::invalid_argument("Terrain needs between 1 and 256 cells per axis");
+        std::vector<float> samples;
+        samples.reserve((resolution.x + 1) * (resolution.y + 1));
+        for (int z = 0; z <= resolution.y; ++z)
+            for (int x = 0; x <= resolution.x; ++x)
+            {
+                const auto p      = glm::vec2(x * cells.x, z * cells.y) / glm::vec2(resolution);
+                const auto base   = glm::min(glm::ivec2(p), cells - 1);
+                const auto w      = p - glm::vec2(base);
+                const int  stride = cells.x + 1;
+                const int  i      = base.y * stride + base.x;
+                samples.push_back(glm::mix(glm::mix(heights[i], heights[i + 1], w.x),
+                                           glm::mix(heights[i + stride], heights[i + stride + 1], w.x),
+                                           w.y));
+            }
+        cells   = resolution;
+        heights = std::move(samples);
+    }
+
     DynamicMeshComponent Terrain::geometry() const
     {
         validate();

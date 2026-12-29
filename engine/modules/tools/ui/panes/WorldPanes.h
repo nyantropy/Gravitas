@@ -37,6 +37,7 @@ namespace gts::tools
         UiHandle                   actionRow = UI_INVALID_HANDLE;
         ToolToolbarRow             nodeActions;
         ToolCommandDialog          dialog;
+        gts::ui::UiButtonWidget    terrain;
         UiHandle                   placementRow = UI_INVALID_HANDLE;
         gts::ui::UiDropdownWidget  placement;
         UiHandle                   listPanel = UI_INVALID_HANDLE;

@@ -72,6 +72,7 @@ namespace gts::tools
         LoadScene,
         ShowHierarchy,
         CreateGroup,
+        CreateTerrain,
         DuplicateNode,
         RenameNode,
         ReparentNode,

@@ -13,6 +13,7 @@ namespace gts::scene
         std::vector<float> heights = std::vector<float>(65 * 65);
 
         void                 validate() const;
+        void                 resample(glm::ivec2 resolution);
         DynamicMeshComponent geometry() const;
         bool                 operator==(const Terrain&) const = default;
         void                 apply(ECSWorld& world, Entity entity, Entity parent) const;

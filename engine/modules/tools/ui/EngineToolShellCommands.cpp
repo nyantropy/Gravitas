@@ -96,6 +96,7 @@ namespace gts::tools
                     startPlaytest = true;
                 break;
 
+            case ToolCommandType::CreateTerrain:
             case ToolCommandType::CreateGroup:
             case ToolCommandType::DuplicateNode:
             case ToolCommandType::RenameNode:

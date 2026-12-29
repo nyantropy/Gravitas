@@ -363,6 +363,8 @@ namespace gts::tools
             else
                 rendering::setVisualTint(world, entity, glm::vec4(visual->tint, 1));
         }
+        else if (const auto* terrain = std::get_if<scene::Terrain>(&source))
+            terrain->apply(world, entity, parent);
         else if (const auto* light = std::get_if<PointLightComponent>(&source))
             world.addComponent(entity, *light);
         else
@@ -419,6 +421,8 @@ namespace gts::tools
             node.local.position =
                 glm::vec3(glm::inverse(transform::resolvedWorldMatrix(world, root)) * glm::vec4(position, 1));
             node.local.position -= anchor * node.local.scale;
+            if (std::holds_alternative<scene::Terrain>(node.source))
+                node.local.position = {};
             edit.change = SubtreeEdit{std::move(node), true};
             apply(ctx, edit, true, state);
             record(std::move(edit));
@@ -543,18 +547,25 @@ namespace gts::tools
             case ToolCommandType::NameAttachment:
                 attachmentName = command.value;
                 break;
+            case ToolCommandType::CreateTerrain:
             case ToolCommandType::CreateGroup:
             case ToolCommandType::PlacePrefab:
             {
                 scene::Node node;
                 node.name = command.value;
-                if (command.type == ToolCommandType::PlacePrefab)
+                if (command.type == ToolCommandType::CreateTerrain)
+                {
+                    node.name = "Terrain";
+                    node.source.emplace<scene::Terrain>();
+                }
+                else if (command.type == ToolCommandType::PlacePrefab)
                 {
                     if (!editingScene || !scene::validCompositionName(command.value))
                         throw std::runtime_error("Choose a prefab to place in the scene");
                     node.source = scene::PrefabReference{command.value};
                 }
                 place(ctx, state, std::move(node));
+                details = command.type == ToolCommandType::CreateTerrain;
                 break;
             }
             case ToolCommandType::SetColliderSource:
@@ -958,7 +969,9 @@ namespace gts::tools
             view.nodeName = selected->name;
         if (details)
         {
-            if (std::holds_alternative<scene::Visual>(selected->source))
+            if (std::holds_alternative<scene::Terrain>(selected->source))
+                view.colliderSource = ColliderSource::ReadOnly;
+            else if (std::holds_alternative<scene::Visual>(selected->source))
             {
                 if (!selected->colliders)
                     view.colliderSource = ColliderSource::Inherit;

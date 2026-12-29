@@ -3180,6 +3180,12 @@ entity. It installs a lit dynamic mesh and static solid collider from the
 same triangles. Reapply after editing to update both in place. Pass the
 intended parent before attachment or `INVALID_ENTITY` at the root.
 
+Use **World → Hierarchy → + Terrain** to add a patch centred on the
+document origin. **Details** sets width and depth in metres and the number
+of cells on each axis. `Terrain::resample(resolution)` interpolates samples
+across the same footprint. Reducing the resolution can lose detail.
+Use Undo to return to the exact earlier grid.
+
 #### Scene composition
 
 Use [`gts::scene::Composition`](engine/modules/composition/SceneComposition.h)

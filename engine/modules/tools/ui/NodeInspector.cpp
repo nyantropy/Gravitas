@@ -97,6 +97,14 @@ namespace gts::tools
             fields.push_back(boolProperty("unlit", "Unlit", part->unlit));
             addColor(sections, part->tint);
         }
+        else if (const auto* terrain = std::get_if<scene::Terrain>(&node.source))
+        {
+            section.title = "Terrain  /  " + node.name;
+            fields.push_back(floatProperty("width", "Width (m)", terrain->size.x, 0.5f, 256, 0.5f));
+            fields.push_back(floatProperty("depth", "Depth (m)", terrain->size.y, 0.5f, 256, 0.5f));
+            fields.push_back(uintProperty("cellsX", "Cells X", terrain->cells.x, 1, 256, 1));
+            fields.push_back(uintProperty("cellsZ","Cells Z",terrain->cells.y,1,256,1));
+        }
         else if (const auto* light = std::get_if<PointLightComponent>(&node.source))
         {
             section.title = "Point light  /  " + node.name;
@@ -166,6 +174,20 @@ namespace gts::tools
 
     void NodeInspector::editSource(scene::NodeSource& source, const ToolCommand& command) const
     {
+        if (auto* terrain = std::get_if<scene::Terrain>(&source))
+        {
+            if (command.value == "width")
+                terrain->size.x = command.floatValue;
+            else if (command.value == "depth")
+                terrain->size.y = command.floatValue;
+            else if (command.value == "cellsX")
+                terrain->resample({command.uintValue, terrain->cells.y});
+            else if (command.value == "cellsZ")
+                terrain->resample({terrain->cells.x, command.uintValue});
+            else
+                throw std::runtime_error("Unknown terrain property");
+            return;
+        }
         if (auto* visual = std::get_if<scene::Visual>(&source))
         {
             if (command.value == "manifest")

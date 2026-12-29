@@ -39,7 +39,9 @@ namespace gts::tools
                                                   {"Rename", toolui::rect(0.31f, 0.08f, 0.30f, 0.8f)},
                                                   {"Duplicate", toolui::rect(0.63f, 0.08f, 0.37f, 0.8f)}}});
         placementRow = dockRow(context, content(), UiDockEdge::Top, 42);
-        document     = dockRow(context, content(), UiDockEdge::Bottom, 128);
+        terrain.build(
+            context, placementRow, button("+ Terrain", toolui::rect(0, 0.08f, 0.4f, 0.8f), ToolTheme::bodyTextScale));
+        document = dockRow(context, content(), UiDockEdge::Bottom, 128);
         modes.build(context,
                     document,
                     font,
@@ -111,12 +113,13 @@ namespace gts::tools
             nodeActions.sync(context, 2, true, "Duplicate", view.canRemove, false);
             dialog.sync(context);
         }
-        gts::ui::setWidgetState(context, placementRow, canPlace, canPlace, false);
+        gts::ui::setWidgetState(context, placementRow, showActions, showActions, false);
+        syncToolButton(context, terrain, showActions, "+ Terrain", true, false);
         if (canPlace)
         {
             if (!placement.valid())
                 placement.build(
-                    context, placementRow, toolDropdown(font, "Place prefab", toolui::rect(0, 0.08f, 1, 0.8f)));
+                    context, placementRow, toolDropdown(font, "Place prefab", toolui::rect(0.42f, 0.08f, 0.58f, 0.8f)));
             placement.sync(context, view.prefabChoices, 0);
         }
         gts::ui::setWidgetState(context, listPanel, !view.details, !view.details, false);
@@ -174,6 +177,9 @@ namespace gts::tools
         if (view.hierarchy)
         {
             search.onEvent(context, event, commands, ToolCommandType::FilterHierarchy);
+            terrain.onEvent(context, event);
+            if (terrain.consumePressed())
+                commands.push(ToolCommandType::CreateTerrain);
             nodeActions.onEvent(context, event);
             const bool group = nodeActions.consumePressed(0);
             if (group || nodeActions.consumePressed(1))
@@ -276,6 +282,7 @@ namespace gts::tools
             placement.destroy(context);
         modes.destroy(context);
         nodeActions.destroy(context);
+        terrain.destroy(context);
         newDocument.destroy(context);
         name.destroy(context);
         actions.destroy(context);
