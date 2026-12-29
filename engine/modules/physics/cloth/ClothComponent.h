@@ -13,6 +13,11 @@ class ECSWorld;
 class GtsModelInstance;
 struct GtsModelCloth;
 
+namespace gts
+{
+    class JobSystem;
+}
+
 namespace gts::physics
 {
     struct ClothDistance
@@ -70,7 +75,8 @@ namespace gts::physics
                                      const glm::vec3&            up,
                                      float                       floor,
                                      std::span<const ClothLayer> layers,
-                                     ClothLayer&                 self);
+                                     ClothLayer&                 self,
+                                     JobSystem*                  jobs);
         bool                    refresh      = false;
         uint64_t                seekRevision = 0;
         uint64_t                cutRevision  = 0;
@@ -99,13 +105,13 @@ namespace gts::physics
         std::span<ClothGarment>        garments();
         std::span<const ClothGarment>  garments() const;
         std::span<const ClothDistance> edges(uint32_t garment) const;
-        void                           advance(GtsModelInstance& instance, const glm::mat4& placement, double seconds);
+        void advance(GtsModelInstance& instance, const glm::mat4& placement, double seconds, JobSystem* jobs = nullptr);
 
         private:
-        friend void advanceCloth(ECSWorld& world, double seconds);
+        friend void advanceCloth(ECSWorld& world, double seconds, JobSystem* jobs);
         struct Frame;
         Frame sample(GtsModelInstance& instance, const glm::mat4& placement, double seconds);
-        void  solve(const Frame& frame);
+        void  solve(const Frame& frame, JobSystem* jobs);
         void  publish(GtsModelInstance& instance, const glm::mat4& placement);
 
         std::shared_ptr<const ClothPattern> pattern;
@@ -115,5 +121,5 @@ namespace gts::physics
         glm::mat4                           previousPlacement{1};
     };
 
-    void advanceCloth(ECSWorld& world, double seconds);
+    void advanceCloth(ECSWorld& world, double seconds, JobSystem* jobs = nullptr);
 } // namespace gts::physics

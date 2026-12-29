@@ -171,7 +171,7 @@ void GravitasEngine::Impl::start()
             if (runScene)
             {
                 sceneManager.getActiveScene()->onUpdateControllers(ctrlCtx);
-                gts::physics::advanceCloth(world, gameLoop.paused ? 0.0 : realDt);
+                gts::physics::advanceCloth(world, gameLoop.paused ? 0.0 : realDt, &jobs);
                 if (toolRuntime)
                     toolRuntime->updateAfterScene(ctrlCtx);
             }

@@ -81,12 +81,6 @@ namespace gts
             worker.join();
     }
 
-    std::uint32_t JobSystem::defaultThreadCount()
-    {
-        const auto capacity = std::thread::hardware_concurrency();
-        return capacity > 1 ? capacity - 1 : 1;
-    }
-
     std::uint32_t JobSystem::workerCount() const noexcept
     {
         return static_cast<std::uint32_t>(workers.size());

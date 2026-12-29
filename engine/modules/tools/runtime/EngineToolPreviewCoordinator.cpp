@@ -228,7 +228,7 @@ namespace gts::tools
                 if (settings.enabled && settings.showColliders)
                     shapes = asset->colliders();
                 const auto selected = highlight.manifest == asset->manifestPath ? highlight.shape : 0;
-                data = assetPreviewWorld->buildFrame(deltaSeconds, viewport, shapes, selected, inputCapture);
+                data = assetPreviewWorld->buildFrame(deltaSeconds, viewport, shapes, selected, jobs, inputCapture);
             }
             catch (const std::exception& error)
             {

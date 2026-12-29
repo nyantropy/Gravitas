@@ -373,6 +373,7 @@ namespace gts::tools
                                                           const RenderViewportRect&               viewport,
                                                           std::span<const physics::ColliderShape> colliders,
                                                           uint32_t                                colliderHighlight,
+                                                          JobSystem*                              jobs,
                                                           const EngineToolInputCaptureComponent&  inputCapture)
     {
         if (!installed || !entityAlive(assetEntity))
@@ -429,7 +430,7 @@ namespace gts::tools
         rendering.sceneViewport        = rendering.window;
 
         if (playing || clothDirty)
-            physics::advanceCloth(world, playing ? std::max(dt, 0.0f) : 0.0f);
+            physics::advanceCloth(world, playing ? std::max(dt, 0.0f) : 0.0f, jobs);
 
         const bool inspectCloth = clothSelection && animatedModel->garmentVisible(clothSelection - 1);
         if (inspectCloth && (playing || clothDirty))

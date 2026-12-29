@@ -3080,12 +3080,18 @@ instance updates tree bounds for fold and layer queries. Missing
 models, garment count or name mismatches, negative layers and ambiguous
 or missing contact nodes throw `std::invalid_argument`.
 
-Gravitas runs `gts::physics::advanceCloth(world, seconds)` once after scene
-controllers resolve animation and placement, before extraction. Independent
-model instances may solve concurrently. Animation sampling and surface updates
-stay on the calling thread, and all work finishes before the call returns.
-A separate host can call this operation for its own world or use
-`ClothComponent::advance(instance, placement, seconds)` for a single instance.
+Gravitas calls `gts::physics::advanceCloth(world, seconds, &jobs)` after scene
+controllers resolve animation and placement, before extraction. It samples
+poses and publishes surfaces on the caller in world order. Two independent
+instances can solve concurrently. Each paired solve searches folds inline.
+A single solve can split a large fold search across up to two helpers.
+
+Standalone hosts can call `advanceCloth(world, seconds)` or
+`ClothComponent::advance(instance, placement, seconds)` for one instance.
+Both accept a final `gts::JobSystem* jobs = nullptr` borrowed only until
+return. Omit it or supply a system with zero workers for serial execution.
+All solves finish before return, including when a solve throws.
+
 Use a matching model, invertible placement and finite nonnegative elapsed
 time. Garments on one component share a 60 Hz clock. The solver runs two
 XPBD iterations per step in model space. It interpolates anchors and contact

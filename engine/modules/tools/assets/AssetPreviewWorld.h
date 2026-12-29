@@ -17,6 +17,11 @@ struct EditorPreviewRenderData;
 struct RenderViewportRect;
 struct EcsControllerContext;
 class GtsModelInstance;
+namespace gts
+{
+    class JobSystem;
+}
+
 namespace gts::tools
 {
     struct AssetPreviewClip
@@ -104,6 +109,7 @@ namespace gts::tools
                                            const RenderViewportRect&               viewport,
                                            std::span<const physics::ColliderShape> colliders,
                                            uint32_t                                colliderHighlight,
+                                           JobSystem*                              jobs,
                                            const EngineToolInputCaptureComponent&  inputCapture);
 
         private:

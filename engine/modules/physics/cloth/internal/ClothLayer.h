@@ -11,6 +11,11 @@
 
 struct GtsModelCloth;
 
+namespace gts
+{
+    class JobSystem;
+}
+
 namespace gts::physics
 {
     struct GarmentPattern;
@@ -36,7 +41,8 @@ namespace gts::physics
         void findFolds(const GarmentPattern&      garment,
                        const GtsModelCloth&       surface,
                        std::span<const glm::vec3> points,
-                       float                      thickness);
+                       float                      thickness,
+                       JobSystem*                 jobs);
         // The moved particle indices are borrowed until the next projection.
         std::span<const uint32_t> separateFolds(std::span<glm::vec3> points, float friction);
 

@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <exception>
 #include <iterator>
 #include <utility>
 
@@ -176,7 +175,8 @@ namespace gts::physics
     void ClothLayer::findFolds(const GarmentPattern&      garment,
                                const GtsModelCloth&       surface,
                                std::span<const glm::vec3> points,
-                               float                      thickness)
+                               float                      thickness,
+                               JobSystem*                 jobs)
     {
         for (auto& region : regions)
             region.folds.clear();
@@ -427,28 +427,21 @@ namespace gts::physics
         else
         {
             // Two model solves can run concurrently, each with its own search workers.
-            static thread_local gts::JobSystem workers(std::min(2u, gts::JobSystem::defaultThreadCount() / 2));
+            // With shared jobs, each concurrent solve now searches inline on its own thread.
 
             const auto       left  = root.first;
             const auto       right = left + 1;
             const std::array branches{std::pair{left, left}, std::pair{left, right}, std::pair{right, right}};
-            std::array<std::exception_ptr, branches.size()> errors{};
-            workers.parallelFor(branches.size(),
-                                [&](uint32_t i)
-                                {
-                                    try
-                                    {
-                                        const auto [a, b] = branches[i];
-                                        visit(visit, regions[i], a, b);
-                                    }
-                                    catch (...)
-                                    {
-                                        errors[i] = std::current_exception();
-                                    }
-                                });
-            for (const auto& error : errors)
-                if (error)
-                    std::rethrow_exception(error);
+            const auto visitBranch = [&](uint32_t i)
+            {
+                const auto [a, b] = branches[i];
+                visit(visit, regions[i], a, b);
+            };
+            if (jobs)
+                jobs->parallelFor(branches.size(), visitBranch, 2);
+            else
+                for (uint32_t i = 0; i < branches.size(); ++i)
+                    visitBranch(i);
         }
         searchPose.assign(points.begin(), points.end());
         searchedThickness = thickness;

@@ -170,7 +170,8 @@ namespace gts::physics
                             const glm::vec3&            up,
                             float                       floor,
                             std::span<const ClothLayer> layers,
-                            ClothLayer&                 self)
+                            ClothLayer&                 self,
+                            JobSystem*                  jobs)
     {
         constexpr float dt              = static_cast<float>(StepSeconds);
         constexpr float complianceScale = 1e-6f / (dt * dt);
@@ -178,7 +179,7 @@ namespace gts::physics
         const auto&     particles       = surface.particles;
         previous                        = points;
         // Freeze contact directions on the last solved pose before predicting motion.
-        self.findFolds(garment, surface, previous, settings.thicknessMm * 0.001f);
+        self.findFolds(garment, surface, previous, settings.thicknessMm * 0.001f, jobs);
         for (size_t i = 0; i < points.size(); ++i)
             if (particles[i].pin == 1)
                 points[i] = anchors.targets[i];
@@ -425,7 +426,7 @@ namespace gts::physics
         return {surfaces, up, down, origin, elapsed};
     }
 
-    void ClothComponent::solve(const Frame& frame)
+    void ClothComponent::solve(const Frame& frame, JobSystem* jobs)
     {
         const auto& [surfaces, up, down, origin, elapsed] = frame;
         // All layers share a tick. Finish the inner surface before sampling it for an outer garment.
@@ -454,7 +455,7 @@ namespace gts::physics
                 }
                 state.sampleContacts(garment, fraction);
                 const float floor = state.previous.empty() ? 0.0f : glm::dot(up, origin) * (1 - fraction);
-                state.step(garment, surfaces[index], down * state.settings.gravity, up, floor, inner, layers[order]);
+                state.step(garment, surfaces[index], down * state.settings.gravity, up, floor, inner, layers[order], jobs);
                 if (garment.innerSurface)
                     layers[order].refit(
                         garment.mesh, state.points, state.previous, state.settings.thicknessMm * 0.001f);
@@ -515,9 +516,10 @@ namespace gts::physics
         previousPlacement = placement;
     }
 
-    void ClothComponent::advance(GtsModelInstance& instance, const glm::mat4& placement, double seconds)
+    void
+    ClothComponent::advance(GtsModelInstance& instance, const glm::mat4& placement, double seconds, JobSystem* jobs)
     {
-        solve(sample(instance, placement, seconds));
+        solve(sample(instance, placement, seconds), jobs);
         publish(instance, placement);
     }
 } // namespace gts::physics

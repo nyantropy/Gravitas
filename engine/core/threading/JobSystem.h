@@ -13,14 +13,13 @@ namespace gts
     class JobSystem
     {
         public:
-        explicit JobSystem(std::uint32_t workerCount = defaultThreadCount());
+        explicit JobSystem(std::uint32_t workerCount);
         ~JobSystem();
 
         JobSystem(const JobSystem&)            = delete;
         JobSystem& operator=(const JobSystem&) = delete;
 
-        static std::uint32_t defaultThreadCount();
-        std::uint32_t        workerCount() const noexcept;
+        std::uint32_t workerCount() const noexcept;
 
         // The caller participates. The callable stays borrowed until all indices finish.
         template <typename Task>
