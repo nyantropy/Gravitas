@@ -54,7 +54,7 @@ namespace gts::tools
             context.surface, panel, toolui::rect(std::max(0.f, anchor.x + anchor.width - width), top, width, height));
         for (size_t i = 0; i < rows.size(); ++i)
         {
-            syncToolButton(context, rows[i], true, Options[i].label, true, false, ToolButtonStyle::Row);
+            syncToolButton(context, rows[i], true, Options[i].label, true, false, ToolButtonStyle::MenuItem);
             rows[i].setChecked(context, values[Options[i].overlay]);
         }
     }

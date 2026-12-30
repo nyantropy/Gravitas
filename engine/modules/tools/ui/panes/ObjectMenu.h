@@ -1,15 +1,18 @@
 #pragma once
 
-#include <array>
+#include <span>
 #include "ToolCommandDialog.h"
 #include "ToolPane.h"
+#include "UiContextMenuWidget.h"
 
 namespace gts::tools
 {
     class ObjectMenu
     {
         public:
-        void open(gts::ui::UiWidgetContext& context, BitmapFont* font, const ToolSelectableRowData& row);
+        void
+        open(gts::ui::UiWidgetContext& context, BitmapFont* font, UiVec2 position, const ToolSelectableRowData& row);
+        void sync(gts::ui::UiWidgetContext& context, std::span<const ToolSelectableRowData> rows);
         bool onEvent(gts::ui::UiWidgetContext& context,
                      UiEvent&                  event,
                      ToolCommandQueue&         commands,
@@ -18,10 +21,8 @@ namespace gts::tools
         void close(gts::ui::UiWidgetContext& context);
 
         private:
-        UiModalId                              modal   = UI_INVALID_MODAL;
-        UiHandle                               overlay = UI_INVALID_HANDLE;
-        Entity                                 target  = INVALID_ENTITY;
-        std::string                            name;
-        std::array<gts::ui::UiButtonWidget, 4> buttons;
+        gts::ui::UiContextMenuWidget popup;
+        Entity                       target = INVALID_ENTITY;
+        std::string                  name;
     };
 } // namespace gts::tools

@@ -40,9 +40,12 @@ namespace gts::tools
     {
         Action,
         Row,
+        MenuItem,
         Section,
         Tab
     };
+
+    gts::ui::UiButtonStyle toolButtonStyle(ToolButtonStyle style, bool warning = false);
 
     void syncToolButton(gts::ui::UiWidgetContext& context,
                         gts::ui::UiButtonWidget&  widget,

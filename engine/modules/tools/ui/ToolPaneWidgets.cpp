@@ -90,14 +90,7 @@ namespace gts::tools
         field.applyStyle(context, style, invalid);
     }
 
-    void syncToolButton(gts::ui::UiWidgetContext& context,
-                        gts::ui::UiButtonWidget&  widget,
-                        bool                      visible,
-                        const std::string&        text,
-                        bool                      enabled,
-                        bool                      active,
-                        ToolButtonStyle           style,
-                        bool                      warning)
+    gts::ui::UiButtonStyle toolButtonStyle(ToolButtonStyle style, bool warning)
     {
         gts::ui::UiButtonStyle palette{.normal    = {ToolTheme::button, ToolTheme::mutedText, ToolTheme::borderSubtle},
                                        .active    = {ToolTheme::buttonActive, ToolTheme::text, ToolTheme::accent},
@@ -112,14 +105,14 @@ namespace gts::tools
                                        .focusWidth    = DefaultEditorTheme.borders.focusWidth,
                                        .cornerRadius  = ToolTheme::controlRadius};
 
-        if (style == ToolButtonStyle::Row || style == ToolButtonStyle::Section)
+        if (style == ToolButtonStyle::Row || style == ToolButtonStyle::MenuItem || style == ToolButtonStyle::Section)
         {
             palette.normal.fill = ToolTheme::rowBackground;
             if (style == ToolButtonStyle::Section)
                 palette.normal.text = ToolTheme::focus;
             palette.active.fill  = ToolTheme::rowSelected;
             palette.active.text  = ToolTheme::focus;
-            palette.hoverFill    = ToolTheme::rowHover;
+            palette.hoverFill    = style == ToolButtonStyle::MenuItem ? ToolTheme::rowSelected : ToolTheme::rowHover;
             palette.cornerRadius = ToolTheme::rowRadius;
             palette.borderWidth  = 0.0f;
         }
@@ -136,7 +129,19 @@ namespace gts::tools
             palette.active.text   = ToolTheme::warning;
             palette.highlightText = ToolTheme::warning;
         }
-        widget.sync(context, text, {visible, enabled, active}, palette);
+        return palette;
+    }
+
+    void syncToolButton(gts::ui::UiWidgetContext& context,
+                        gts::ui::UiButtonWidget&  widget,
+                        bool                      visible,
+                        const std::string&        text,
+                        bool                      enabled,
+                        bool                      active,
+                        ToolButtonStyle           style,
+                        bool                      warning)
+    {
+        widget.sync(context, text, {visible, enabled, active}, toolButtonStyle(style, warning));
     }
 
     UiHandle dockRow(gts::ui::UiWidgetContext& context, UiHandle parent, UiDockEdge edge, float height)

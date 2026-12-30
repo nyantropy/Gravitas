@@ -1,83 +1,58 @@
 #include "ObjectMenu.h"
 
 #include <algorithm>
+#include <array>
 #include <utility>
 #include "ToolPaneWidgets.h"
-#include "UiModalManager.h"
-#include "UiSurfaceMetrics.h"
-#include "UiSystem.h"
+#include "ToolTheme.h"
 
 namespace gts::tools
 {
-    namespace
+    void ObjectMenu::open(gts::ui::UiWidgetContext&    context,
+                          BitmapFont*                  font,
+                          UiVec2                       position,
+                          const ToolSelectableRowData& row)
     {
-        struct Action
-        {
-            const char*     label;
-            ToolCommandType command;
-        };
+        if (row.nodeName.empty())
+            return;
+        target = row.entity;
+        name   = row.nodeName;
+        const std::array<gts::ui::UiContextMenuItem, 4> items{
+            {{static_cast<uint32_t>(ToolCommandType::RenameNode), "Rename", !row.bound, false, "common/rename"},
+             {static_cast<uint32_t>(ToolCommandType::DuplicateNode),
+              "Duplicate",
+              !row.bound || row.depth == 1,
+              false,
+              "common/duplicate"},
+             {static_cast<uint32_t>(ToolCommandType::GroupNode), "Group", !row.bound, false, "objects/folder"},
+             {static_cast<uint32_t>(ToolCommandType::RemoveNode),
+              "Remove",
+              !row.bound,
+              true,
+              "common/remove",
+              ToolTheme::warning}}};
+        UiRectData panel;
+        panel.color           = ToolTheme::viewportOverlay;
+        panel.borderColor     = ToolTheme::border;
+        panel.borderThickness = ToolTheme::panelBorderWidth;
+        panel.cornerRadius    = ToolTheme::overlayRadius;
+        panel.usePixelMetrics = true;
+        popup.open(context,
+                   position,
+                   row.bound ? name + " (required)" : name,
+                   items,
+                   {panel, toolButtonStyle(ToolButtonStyle::MenuItem), font, ToolTheme::bodyTextScale});
+    }
 
-        constexpr Action actions[] = {{"Rename", ToolCommandType::RenameNode},
-                                      {"Duplicate", ToolCommandType::DuplicateNode},
-                                      {"Group", ToolCommandType::GroupNode},
-                                      {"Remove", ToolCommandType::RemoveNode}};
-    } // namespace
-
-    void ObjectMenu::open(gts::ui::UiWidgetContext& context, BitmapFont* font, const ToolSelectableRowData& row)
+    void ObjectMenu::sync(gts::ui::UiWidgetContext& context, std::span<const ToolSelectableRowData> rows)
     {
-        target              = row.entity;
-        name                = row.nodeName;
-        const auto& input   = context.ui.dispatchResult();
-        const auto& metrics = context.document.surfaceMetrics();
-        const auto  width   = std::min(1.0f, 206.0f / metrics.pixelWidth());
-        const auto  height  = std::min(1.0f, 188.0f / metrics.pixelHeight());
-        overlay             = context.ui.createNode(context.surface, UiNodeType::Container, context.compositionRoot);
-        context.ui.setLayout(context.surface, overlay, gts::ui::fillLayout());
-        gts::ui::setWidgetState(context, overlay, true, true, true);
-        const auto panel = context.ui.createNode(context.surface, UiNodeType::Rect, overlay);
-        context.ui.setLayout(context.surface,
-                             panel,
-                             toolui::rect(std::clamp(input.pointerX, 0.f, 1.f - width),
-                                          std::clamp(input.pointerY, 0.f, 1.f - height),
-                                          width,
-                                          height));
-        toolui::setSurfacePayload(context.ui, context.surface, panel, toolui::SurfaceRole::Overlay);
-        gts::ui::UiLabelWidget title;
-        title.build(context,
-                    panel,
-                    toolLabel(font,
-                              row.bound ? name + " (required)" : name,
-                              toolui::rect(.065f, .01f, .87f, .18f),
-                              ToolTheme::mutedText,
-                              ToolTheme::bodyTextScale,
-                              UiHorizontalAlign::Left,
-                              1));
-        for (size_t i = 0; i < buttons.size(); ++i)
-        {
-            const auto& action  = actions[i];
-            const bool  enabled = !row.bound || (row.depth == 1 && action.command == ToolCommandType::DuplicateNode);
-            buttons[i].build(context,
-                             panel,
-                             toolButton(font,
-                                        action.label,
-                                        toolui::rect(.04f, .2f + .195f * i, .92f, .18f),
-                                        ToolTheme::bodyTextScale,
-                                        UiHorizontalAlign::Left));
-            syncToolButton(context,
-                           buttons[i],
-                           true,
-                           action.label,
-                           enabled,
-                           false,
-                           ToolButtonStyle::Row,
-                           action.command == ToolCommandType::RemoveNode);
-        }
-        UiModalDesc desc;
-        desc.owner = overlay;
-        if (!row.bound || row.depth == 1)
-            desc.initialFocus = buttons[row.bound ? 1 : 0].root();
-        desc.dismissOnCancel = false;
-        modal                = context.ui.pushModal(context.surface, desc);
+        if (!popup.valid())
+            return;
+        const auto row = std::ranges::find(rows, target, &ToolSelectableRowData::entity);
+        if (row == rows.end() || row->nodeName != name)
+            close(context);
+        else
+            popup.sync(context);
     }
 
     bool ObjectMenu::onEvent(gts::ui::UiWidgetContext& context,
@@ -86,54 +61,35 @@ namespace gts::tools
                              ToolCommandDialog&        dialog,
                              BitmapFont*               font)
     {
-        if (modal == UI_INVALID_MODAL)
+        if (!popup.valid())
             return false;
-        if (event.consumed || event.phase != UiEventPhase::Target)
+        popup.onEvent(context, event);
+        const auto action = popup.consumeAction();
+        if (!action)
             return true;
-        if (event.type == UiEventType::NavigationCancel ||
-            (event.type == UiEventType::PointerClick && event.target == overlay))
+        ToolCommand command(static_cast<ToolCommandType>(*action));
+        command.uintValue = target.id;
+        if (command.type == ToolCommandType::GroupNode || command.type == ToolCommandType::RenameNode)
         {
-            close(context);
-            event.consume();
-            return true;
+            const bool group = command.type == ToolCommandType::GroupNode;
+            command.value    = group ? "Group" : name;
+            dialog.open(context,
+                        font,
+                        std::move(command),
+                        {group ? "Group object" : "Rename object",
+                         group ? "Group name" : "Object name",
+                         "Name",
+                         group ? "Group" : "Rename"});
         }
-        for (size_t i = 0; i < buttons.size(); ++i)
-        {
-            buttons[i].onEvent(context, event);
-            if (!buttons[i].consumePressed())
-                continue;
-            close(context);
-            ToolCommand command(actions[i].command);
-            command.uintValue = target.id;
-            if (command.type == ToolCommandType::GroupNode || command.type == ToolCommandType::RenameNode)
-            {
-                const bool group = command.type == ToolCommandType::GroupNode;
-                command.value    = group ? "Group" : name;
-                dialog.open(context,
-                            font,
-                            std::move(command),
-                            {group ? "Group object" : "Rename object",
-                             group ? "Group name" : "Object name",
-                             "Name",
-                             group ? "Group" : "Rename"});
-            }
-            else
-                commands.push(std::move(command));
-            event.consume();
-            break;
-        }
+        else
+            commands.push(std::move(command));
         return true;
     }
 
     void ObjectMenu::close(gts::ui::UiWidgetContext& context)
     {
-        if (modal == UI_INVALID_MODAL)
-            return;
-        context.ui.popModal(context.surface, modal);
-        for (auto& button : buttons)
-            button.destroy(context);
-        context.ui.removeNode(context.surface, overlay);
-        modal   = UI_INVALID_MODAL;
-        overlay = UI_INVALID_HANDLE;
+        popup.destroy(context);
+        target = INVALID_ENTITY;
+        name.clear();
     }
 } // namespace gts::tools

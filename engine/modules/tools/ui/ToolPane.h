@@ -120,7 +120,8 @@ namespace gts::tools
         bool                                   hierarchy    = false;
         bool                                   details      = false;
         bool                                   editingScene = false;
-        bool                                   openObjectMenu = false;
+        UiHandle                               objectMenuTarget = UI_INVALID_HANDLE;
+        UiVec2                                 objectMenuPosition{};
         bool                                   drawerOpen     = false;
         std::vector<gts::ui::UiDropdownOption> prefabChoices;
         bool                                   canAttach = false;

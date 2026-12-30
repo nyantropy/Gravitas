@@ -187,7 +187,21 @@ namespace gts::tools
             if (!dispatch.modalActive && !dispatch.primaryDown && !dispatch.dragActive &&
                 state.pickedPlacementChild == INVALID_ENTITY)
             {
-                view.openObjectMenu = capture.orbitPressed && dispatch.surface == shellSurface;
+                if (ctx.input && ctx.input->isPressed(gts::input::defaults::tools::ContextMenuAction) &&
+                    dispatch.surface == shellSurface)
+                {
+                    view.objectMenuTarget   = dispatch.hovered;
+                    view.objectMenuPosition = {dispatch.pointerX, dispatch.pointerY};
+                }
+                else if (ctx.input && ctx.input->isPressed(gts::input::defaults::tools::KeyboardMenuAction))
+                {
+                    view.objectMenuTarget = ui.findSurface(shellSurface)->focusManager().focusedNode();
+                    if (const auto* node = ui.findNode(shellSurface, view.objectMenuTarget))
+                    {
+                        const auto bounds       = node->computedLayout.bounds;
+                        view.objectMenuPosition = {bounds.x + bounds.width * .5f, bounds.y + bounds.height};
+                    }
+                }
                 if (ctx.input && !dispatch.keyboardBlocked && !dispatch.textInputConsumed && !ui.hasTextInputFocus() &&
                     ctx.input->isPressed(gts::input::defaults::tools::DeleteAction))
                 {

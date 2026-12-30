@@ -117,12 +117,13 @@ namespace gts::tools
         {
             nodeActions.sync(context, 0, true, "+ Group", true, false);
             nodeActions.sync(context, 1, true, "+ Terrain", true, false);
-            if (view.openObjectMenu)
+            if (view.objectMenuTarget != UI_INVALID_HANDLE)
             {
-                const auto row = list.rowAt(context.document, context.ui.dispatchResult().hovered);
-                if (row && *row < view.objects.size() && !view.objects[*row].nodeName.empty())
-                    menu.open(context, font, view.objects[*row]);
+                const auto row = list.rowAt(context.document, view.objectMenuTarget);
+                if (row && *row < view.objects.size())
+                    menu.open(context, font, view.objectMenuPosition, view.objects[*row]);
             }
+            menu.sync(context, view.objects);
         }
         gts::ui::setWidgetState(context, placementRow, canPlace, canPlace, false);
         if (canPlace)
