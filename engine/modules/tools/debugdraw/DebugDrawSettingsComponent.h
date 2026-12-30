@@ -25,6 +25,7 @@ namespace gts::debugdraw
         Triggers,
         TerrainCollision,
         Lights,
+        ParticleEffects,
         Cameras,
         ObjectBounds,
         OverlayCount
@@ -32,7 +33,7 @@ namespace gts::debugdraw
 
     using WorldOverlays = std::bitset<OverlayCount>;
 
-    inline constexpr WorldOverlays DefaultOverlays{1u << Lights};
+    inline constexpr WorldOverlays DefaultOverlays{(1u << Lights) | (1u << ParticleEffects)};
 
     struct ColliderFilter
     {

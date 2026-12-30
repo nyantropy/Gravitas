@@ -105,7 +105,8 @@ namespace gts::tools
             auto&       widget = markers[i];
             const auto& rect   = marker.rect;
             context.ui.setLayout(context.surface, widget.panel, toolui::rect(rect.x, rect.y, rect.width, rect.height));
-            const auto tint = ToolTheme::curveYellow;
+            const bool light = marker.category == debugdraw::Lights;
+            const auto tint  = light ? ToolTheme::curveYellow : ToolTheme::curveViolet;
             toolui::setPanelPayload(context.ui,
                                     context.surface,
                                     widget.panel,
@@ -117,7 +118,7 @@ namespace gts::tools
                                     {},
                                     {},
                                     14.f);
-            widget.icon.sync(widgetContext, "objects/light", tint);
+            widget.icon.sync(widgetContext, light ? "objects/light" : "objects/effect", tint);
         }
         topChrome.setVisible(widgetContext, true);
         toolbarChrome.setVisible(widgetContext, true);

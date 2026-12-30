@@ -1,8 +1,6 @@
 #include "EngineToolDebugDrawSystem.h"
 #include <array>
-#include <cmath>
-#include <numbers>
-#include "PointLightComponent.h"
+#include "SourceGuides.h"
 #include <optional>
 #include <unordered_map>
 #include "ActiveCameraViewStateComponent.h"
@@ -22,6 +20,7 @@
 #include "EngineToolSelectionHelpers.h"
 #include "EngineToolStateComponent.h"
 #include "EngineToolWorkspaceComponent.h"
+#include "ToolPrefabAnchorComponent.h"
 #include "ToolWorkspace.h"
 #include "GlmConfig.h"
 #include "RendererCameraSceneFeature.h"
@@ -76,26 +75,16 @@ namespace gts::tools
 
         colliderGuides.finishFrame();
 
-        const auto selected = state.selectedEntity;
-        if (settings.overlays[debugdraw::Lights] && ctx.world.hasComponent<PointLightComponent>(selected) &&
-            ctx.world.hasComponent<WorldTransformComponent>(selected))
+        if (isValidToolEntity(state.selectedEntity) &&
+            (settings.overlays[debugdraw::Lights] || settings.overlays[debugdraw::ParticleEffects]))
         {
-            const auto    radius   = ctx.world.getComponent<PointLightComponent>(selected).range;
-            const auto    center   = glm::vec3(ctx.world.getComponent<WorldTransformComponent>(selected).matrix[3]);
-            constexpr int segments = 48;
-            for (int axis = 0; axis < 3; ++axis)
-            {
-                const auto u        = glm::mat3(1.f)[axis] * radius;
-                const auto v        = glm::mat3(1.f)[(axis + 1) % 3] * radius;
-                auto       previous = center + u;
-                for (int i = 1; i <= segments; ++i)
+            drawSourceGuides(ctx.world, state.selectedEntity, settings, queue);
+            ctx.world.forEachNonstructural<const ToolSelectionProxyComponent>(
+                [&](Entity entity, const ToolSelectionProxyComponent&)
                 {
-                    const float angle = 2.f * std::numbers::pi_v<float> * i / segments;
-                    const auto  next  = center + u * std::cos(angle) + v * std::sin(angle);
-                    debugdraw::line(queue, previous, next, debugdraw::DebugDrawColor::Yellow, thickness * 0.5f);
-                    previous = next;
-                }
-            }
+                    if (selectionProxyTarget(ctx.world, entity) == state.selectedEntity)
+                        drawSourceGuides(ctx.world, entity, settings, queue);
+                });
         }
 
         if (settings.overlays[debugdraw::ObjectBounds])

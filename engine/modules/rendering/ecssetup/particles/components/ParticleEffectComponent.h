@@ -1,12 +1,15 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 
+#include "Entity.h"
 #include "GlmConfig.h"
 
 class ECSWorld;
+struct ParticleEmitterComponent;
 
 // Attach to a transformed entity to play the complete file, including future layers.
 struct ParticleEffectComponent
@@ -28,3 +31,10 @@ struct ParticleEffectComponent
 
     void preload(ECSWorld& world) const;
 };
+
+namespace gts::rendering
+{
+    void visitParticleEmitters(const ECSWorld&                                             world,
+                               Entity                                                      entity,
+                               const std::function<void(const ParticleEmitterComponent&)>& visit);
+} // namespace gts::rendering

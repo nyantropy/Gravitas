@@ -978,6 +978,13 @@ throws `std::runtime_error` if it cannot load. A failed reload of the
 same path keeps the last loaded asset. The editor previews the same
 binding rules from its in-memory asset.
 
+Use `gts::rendering::visitParticleEmitters(world, entity, visit)` from
+`ParticleEffectComponent.h` to inspect the standalone emitter, if present,
+then each bound layer in file order with instance overrides applied.
+The visitor receives a borrowed `const ParticleEmitterComponent&` during
+the call. Do not retain it or modify the world during iteration. Reading
+the descriptors does not load an effect or advance playback.
+
 Call `effect.preload(world)` on a `ParticleEffectComponent` to resolve its
 file in the world's particle registry before creating an entity. It uses
 the same first-load and reload rules as playback. It creates no emitters.
@@ -3916,6 +3923,11 @@ open for multiple changes. Escape or a click outside closes it.
 **Lights** starts on. Click a bulb to select its point light and show the
 world-space range. Markers stay the same size as the camera moves. They
 remain visible through geometry and disappear outside the camera view.
+**Particle effects** also starts on. Each source gets one sparkle marker.
+Select it to show the spawn shapes of its bound layers in violet.
+The guides use the source's world transform and instance overrides.
+Turning either category off removes its markers, pick targets and guides
+without changing light or particle playback.
 Guides reset when changing scenes or closing the tools. Setting `debugDraw`
 to `false` hides the control. Gizmos remain independently configurable.
 
