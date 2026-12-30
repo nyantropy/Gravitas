@@ -38,8 +38,6 @@ namespace gts::debugdraw
 
     using WorldOverlays = std::bitset<OverlayCount>;
 
-    inline constexpr WorldOverlays DefaultOverlays{(1u << Lights) | (1u << ParticleEffects)};
-
     struct ColliderFilter
     {
         bool solids;
@@ -52,7 +50,7 @@ namespace gts::debugdraw
     {
         bool          enabled        = true;
         bool          transformAxes  = true;
-        WorldOverlays overlays       = DefaultOverlays;
+        WorldOverlays overlays{};
         bool          assetColliders = false;
         bool          cameraFrustum  = false;
         bool          pickRay        = false;

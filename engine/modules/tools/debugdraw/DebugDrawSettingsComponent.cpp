@@ -20,7 +20,7 @@ namespace gts::debugdraw
 
     void DebugDrawSettingsComponent::resetGuides()
     {
-        overlays          = DefaultOverlays;
+        overlays.reset();
         assetColliders    = false;
         colliderHighlight = {};
     }

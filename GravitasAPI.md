@@ -3937,12 +3937,12 @@ finish. Changing scenes preserves the selected workspace and clears the
 previous scene's selection. **World → Overlays** controls the viewport guides.
 Click a checkbox or its label, or submit the focused row. The menu stays
 open for multiple changes. Escape or a click outside closes it.
-**Cameras** shows markers and frustums for other cameras away from the viewer.
-**Object bounds** shows the bounds of other objects. Both start off.
-**Lights** starts on. Click a bulb to select its point light and show the
+All overlays start off. **Cameras** shows markers and frustums for other
+cameras away from the viewer. **Object bounds** shows the bounds of other
+objects. Enable **Lights** and click a bulb to select its point light and show the
 world-space range. Markers stay the same size as the camera moves. They
 remain visible through geometry and disappear outside the camera view.
-**Particle effects** also starts on. Each source gets one sparkle marker.
+**Particle effects** shows one sparkle marker per source.
 Select it to show the spawn shapes of its bound layers in violet.
 The guides use the source's world transform and instance overrides.
 Turning either category off removes its markers, pick targets and guides
