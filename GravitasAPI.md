@@ -2958,12 +2958,12 @@ material operation remains independent.
 and parsed model manifests. The snapshot owns returned references. Duplicate
 IDs within a kind and missing lookups throw. Rebuild the snapshot on reload.
 
-Use the path to `asset.json` for preview, prefab parts and game setup. The
+Use model IDs for placements and mesh emitters. For direct file access the
 CPU-only `gravitas_asset_manifest` target exposes `gts::assets::loadAssetManifest(path,
 output, error)` and `loadAssetManifestOrThrow(path)`. File, JSON and schema
-errors include the path and leave the previous output intact. The browser
-and parser use `gts::assets::pathRelativeToResourceAssets(path)` to identify
-the same file in the project and runtime copies of `resources/assets/`.
+errors include the path and leave the previous output intact. For a known
+manifest, `gts::assets::pathRelativeToResourceAssets(path)` returns its
+location relative to the assets directory.
 
 Each version 2 manifest names one adjacent source file. For example, an
 asset folder containing `arch.glb` can use this `asset.json`.
@@ -3403,9 +3403,9 @@ and one `ColliderComponent` per entity. Each instance owns its shapes.
 Scene placement applies the actual transform once. A direct rendering
 `VisualAsset` remains visual-only.
 
-For an attached node, call `node.setColliders(world, entity, assetsRoot, shapes)`
+For an attached node, call `node.setColliders(world, entity, catalog, shapes)`
 with its live entity and a `gts::scene::ColliderOverride` from the table above.
-Passing `std::nullopt` reloads the visual's manifest defaults or clears a
+Passing `std::nullopt` uses the visual's manifest defaults or clears a
 nonvisual node's shapes. The operation updates the node and its live collision
 in place, preserving the entity and its children. A load or validation failure
 leaves the previous settings in effect.
@@ -3489,7 +3489,7 @@ can be instantiated repeatedly, including under a generated placement.
 
 ```cpp
 gts::scene::CompositionLibrary library;
-auto gate = *library.load("resources/prefabs/Gate.json");
+auto gate = *library.prefab("Gate");
 gate.placement.position = {4.0f, 0.0f, 2.0f};
 const Entity root = gate.instantiate(ctx, library.catalog());
 const Entity arch = gts::transform::findAttachment(ctx.world, root, "Arch");
@@ -3497,8 +3497,9 @@ const Entity arch = gts::transform::findAttachment(ctx.world, root, "Arch");
 
 Construct a `CompositionLibrary` with the resources directory (default
 `resources`). Its `catalog()` indexes models and prefabs. `prefab(id)` loads
-a linked definition and `validateProject()` checks scenes and prefabs and
-returns direct authored users by typed key. `load` checks IDs, appearances
+a linked definition.
+Use `validateProject()` to check scenes, prefabs and mesh emitter references
+and get the direct authored users of each typed key. `load` checks IDs, appearances
 and effect files without creating entities. `save(path)` checks the document with the same reader before replacing
 the file. Both validate explicit [colliders](#authored-colliders) under their
 ancestors. Instantiation validates inherited shapes and linked placements with
@@ -3557,7 +3558,7 @@ their own local transforms. A `gts::scene::CompositionLibrary` loads each
 document once, resolving nested links and rejecting missing files and cycles.
 Share the returned immutable definitions across layout and spawning. Start a
 fresh library to read edits. To create a link in code use
-`PrefabReference{"Gate", library.load("resources/prefabs/Gate.json")}`.
+`PrefabReference{"Gate", library.prefab("Gate")}`.
 Saving preserves the reference. Each instantiation borrows the supplied AssetCatalog and creates independent entities and colliders.
 
 On resolved definitions, `visualBounds(catalog)` includes nested model and terrain
@@ -4086,7 +4087,8 @@ local position, rotation in degrees and nonzero scale in **Details**.
 
 In **World**, choose **Show assets** at the bottom of the viewport.
 Search or page through the thumbnails, then drag one over a surface to
-preview its placement. Release to place it in the active document. Escape
+preview its placement. A prefab drag shows model geometry and bounds.
+Release to create the linked instance, including its lights and effects. Escape
 or releasing over UI or empty space cancels the drag. Before opening or
 creating a document, dropping onto a scene prefab opens its definition
 for editing. **Hide assets**
@@ -4124,9 +4126,11 @@ its settings in **Details**. Effect controls change that instance
 only. Edit the file itself in **Particles**.
 
 Enter a name using ASCII letters, digits, hyphens or underscores in
-**Objects**. **Save** writes `resources/prefabs/<name>.json` or
-`resources/scenes/<name>.json` under the project root. To update an existing
-file, load it first. World stages saves and rejects a missing source or
+**Objects**. For a new document **Save** uses this as the ID and writes
+`resources/prefabs/<name>.json` or `resources/scenes/<name>.json` in the project.
+Load an existing prefab by ID. Saving preserves its location, including
+subdirectories. A new unused ID saves a separate definition. Display name
+edits preserve the ID. Linked placements cannot contain their own definition. World stages saves and rejects a missing source or
 a change in size or modification time since loading or saving. The open
 edits remain available after rejection. **Load** builds the replacement before removing the
 current document. **New** clears the document for the next placement.
@@ -4160,13 +4164,14 @@ current state. Save before changing host scenes.
 
 To edit a placement supplied by the scene, give a transformed anchor a
 `gts::tools::ToolPrefabAnchorComponent` and attach the instantiated prefab
-under its file stem. For example, with `Gate.json` in the project prefab
-directory and a scene-authored `TransformComponent origin` use
+under its persistent ID. For example, given the prefab ID `Gate` and
+a scene-authored `TransformComponent origin` use
 
 ```cpp
 const Entity anchor = ctx.world.createEntityWith(origin, gts::tools::ToolPrefabAnchorComponent{"Gate"});
-const auto prefab = gts::scene::CompositionLibrary{}.load("resources/prefabs/Gate.json");
-const Entity gate = prefab->instantiate(ctx, "resources/assets");
+gts::scene::CompositionLibrary library;
+const auto prefab = library.prefab("Gate");
+const Entity gate = prefab->instantiate(ctx, library.catalog());
 gts::transform::attachOwnedChild(ctx.world, gate, anchor, "Gate");
 ```
 
@@ -4191,8 +4196,8 @@ its name and parent and prevents removal while bound. Set `enabled` to
 false when the actor moves independently. The host owns the actor's pose,
 lifetime and binding state. Selection never reparents the actor.
 
-Use a unique anchor name within a world. Ambiguous loads fail. **Save**
-uses the original name and stores the prefab transform relative to the
+Use a unique anchor ID within a world. Ambiguous loads fail. **Save**
+uses the original ID and stores the prefab transform relative to the
 anchor. **New** or loading another group leaves the scene placement in
 place, restoring its saved version if edits were discarded. Destroying
 the anchor ends the edit session and removes the assembly. Save before
@@ -4203,19 +4208,20 @@ In **Assets**, scroll the list with the wheel or move focus with
 Click a row or press **Enter** to select it. An application preset's
 `assetKey` (for example `model:arch` or `prefab:Gate`) selects the matching entry after discovery, including
 entries outside the initial viewport. Assets discovers models and all project prefabs
-on entry and about once a second while active. It rereads a manifest when
-its modification time or size changes, unless that asset has unsaved edits.
+on entry and about once a second while active. Changes to file names, sizes or
+modification times refresh the catalogue and preserve unsaved model drafts.
+Resolve project validation errors before placing assets.
 
 Choose **All**, **Models** or **Prefabs** to filter by kind. The World drawer
 shares the search. Use `model:` or `prefab:` to match a kind and ID.
 
 **Search assets** filters by display name, typed key or path relative
-to `resources/assets`, ignoring ASCII case. If the selection is hidden,
+to `resources/assets` for models or `resources` for prefabs, ignoring ASCII case. If the selection is hidden,
 the first match supplies the preview and inspector. **Clear** restores
 the previous selection unless you chose another row. The filter survives
 tab changes. **Enter** finishes editing and **Esc** undoes the current edit.
 
-**Used by** lists direct authored references in compositions and mesh effects.
+**Used by (authored)** lists direct authored references in compositions and mesh effects.
 Game-selected IDs are outside this list. **Edit in World** opens a prefab's
 shared definition. Save or discard pending World edits before opening it.
 Prefab previews render their linked hierarchy, particles and lights in an isolated world.
