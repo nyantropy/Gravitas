@@ -161,7 +161,7 @@ namespace gts::scene
                     const auto& name = entry.requireNonBlankString("prefab");
                     if (!validCompositionName(name) || entry.find("children"))
                         throw std::runtime_error("Invalid prefab placement: " + node.name);
-                    node.source = PrefabReference{name};
+                    node.source = PrefabReference{name, nullptr};
                 }
                 else if (type != "group")
                     throw std::runtime_error("Unknown composition node type: " + type);
@@ -296,8 +296,6 @@ namespace gts::scene
         struct SpawnDefinitions
         {
             std::unordered_map<std::string, assets::AssetManifest> visuals;
-            std::unordered_map<std::string, Composition>           loaded;
-            std::unordered_set<std::string>                        active;
         };
 
         Entity instantiateNode(const Node&                  node,
@@ -350,18 +348,11 @@ namespace gts::scene
                     kind = Kind::Prefab;
                     if (!validCompositionName(prefab->name) || !node.children.empty())
                         throw std::runtime_error("Invalid prefab placement: " + node.name);
-                    if (!definitions.active.insert(prefab->name).second)
-                        throw std::runtime_error("Circular prefab reference: " + prefab->name);
-                    const auto [entry, inserted] = definitions.loaded.try_emplace(prefab->name);
-                    if (inserted)
-                    {
-                        const auto path = (assetsRoot / ".." / "prefabs" / (prefab->name + ".json")).lexically_normal();
-                        entry->second   = Composition::load(path);
-                    }
+                    if (!prefab->definition)
+                        throw std::runtime_error("Unresolved prefab: " + prefab->name);
                     // The instance's local transform replaces the definition's authoring placement.
-                    for (const auto& child : entry->second.children)
+                    for (const auto& child : prefab->definition->children)
                         instantiateNode(child, context, entity, assetsRoot, definitions);
-                    definitions.active.erase(prefab->name);
                 }
                 else
                     for (const auto& child : node.children)
@@ -384,9 +375,39 @@ namespace gts::scene
         return !name.empty() && name.find_first_not_of(allowed) == std::string_view::npos;
     }
 
-    Composition Composition::load(const std::filesystem::path& path)
+    std::shared_ptr<const Composition> CompositionLibrary::load(const std::filesystem::path& path)
     {
-        return readComposition(GtsJsonParser::loadFile(path));
+        const auto source            = std::filesystem::absolute(path).lexically_normal();
+        const auto [entry, inserted] = documents.try_emplace(source);
+        if (!inserted)
+        {
+            if (!entry->second)
+                throw std::runtime_error("Circular prefab reference: " + source.string());
+            return entry->second;
+        }
+
+        try
+        {
+            auto       document  = std::make_shared<Composition>(readComposition(GtsJsonParser::loadFile(source)));
+            const auto directory = source.parent_path().parent_path() / "prefabs";
+            const auto resolve   = [&](const auto& self, std::vector<Node>& nodes) -> void
+            {
+                for (auto& node : nodes)
+                {
+                    if (auto* prefab = std::get_if<PrefabReference>(&node.source))
+                        prefab->definition = load(directory / (prefab->name + ".json"));
+                    self(self, node.children);
+                }
+            };
+            resolve(resolve, document->children);
+            entry->second = document;
+            return document;
+        }
+        catch (const std::exception& error)
+        {
+            documents.erase(entry);
+            throw std::runtime_error(source.filename().string() + ": " + error.what());
+        }
     }
 
     void Composition::save(const std::filesystem::path& path) const

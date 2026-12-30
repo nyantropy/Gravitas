@@ -622,7 +622,8 @@ namespace gts::tools
                 {
                     if (!editingScene || !scene::validCompositionName(command.value))
                         throw std::runtime_error("Choose a prefab to place in the scene");
-                    node.source = scene::PrefabReference{command.value};
+                    const auto path = GtsPaths::getProjectRoot() / "resources/prefabs" / (command.value + ".json");
+                    node.source     = scene::PrefabReference{command.value, scene::CompositionLibrary{}.load(path)};
                 }
                 place(ctx, state, std::move(node));
                 details = command.type == ToolCommandType::CreateTerrain;
@@ -928,7 +929,7 @@ namespace gts::tools
                     if (!create)
                     {
                         revision = sourceRevision(path);
-                        loaded   = scene::Composition::load(path);
+                        loaded   = *scene::CompositionLibrary{}.load(path);
                         if (!revision || revision != sourceRevision(path))
                             throw std::runtime_error("Source changed during load. Load it again.");
                         replacement = spawnDocument(ctx, loaded, nextAnchor, sceneFile);
@@ -950,8 +951,10 @@ namespace gts::tools
                     {
                         try
                         {
-                            const auto saved = scene::Composition::load(resources / "prefabs" / (openedName + ".json"));
-                            replaceChild(world, sceneAnchor, openedName, spawnDocument(ctx, saved, sceneAnchor, false));
+                            const auto saved =
+                                scene::CompositionLibrary{}.load(resources / "prefabs" / (openedName + ".json"));
+                            replaceChild(
+                                world, sceneAnchor, openedName, spawnDocument(ctx, *saved, sceneAnchor, false));
                         }
                         catch (...)
                         {

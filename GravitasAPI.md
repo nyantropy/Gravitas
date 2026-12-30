@@ -3476,7 +3476,8 @@ placement and gameplay. A composition describes only authored values. It
 can be instantiated repeatedly, including under a generated placement.
 
 ```cpp
-auto gate = gts::scene::Composition::load("resources/prefabs/Gate.json");
+gts::scene::CompositionLibrary library;
+auto gate = *library.load("resources/prefabs/Gate.json");
 gate.placement.position = {4.0f, 0.0f, 2.0f};
 const Entity root = gate.instantiate(ctx, "resources/assets");
 const Entity arch = gts::transform::findAttachment(ctx.world, root, "Arch");
@@ -3535,13 +3536,16 @@ For example, this child places a copy of the gate at the south exit.
 ```
 
 `gts::scene::validCompositionName` accepts a nonempty stem containing ASCII
-letters, digits, hyphens and underscores. With `resources/assets` as the
-assets root, the example resolves to `resources/prefabs/Gate.json`. Its
+letters, digits, hyphens and underscores. A document in `resources/scenes`
+or `resources/prefabs` resolves this link to `resources/prefabs/Gate.json`. Its
 `local` replaces the definition's root `placement`. The gate's children keep
-their own local transforms. Each instantiation reads each referenced prefab
-and visual manifest once, including nested placements. Each placement owns
-its entities and effective colliders. Later spawns read edited files. Missing files and
-circular references fail during instantiation. Saving preserves the references.
+their own local transforms. A `gts::scene::CompositionLibrary` loads each
+document once, resolving nested links and rejecting missing files and cycles.
+Share the returned immutable definitions across layout and spawning. Start a
+fresh library to read edits. To create a link in code use
+`PrefabReference{"Gate", library.load("resources/prefabs/Gate.json")}`.
+Saving preserves the reference. Each instantiation reads visual manifests
+once and creates independent entities and colliders.
 
 `Composition::instantiate(ctx, assetsRoot)` creates a fresh root in
 `ctx.world`. `Node::instantiate(ctx, parent, assetsRoot)` adds one named
@@ -4119,8 +4123,8 @@ directory and a scene-authored `TransformComponent origin` use
 
 ```cpp
 const Entity anchor = ctx.world.createEntityWith(origin, gts::tools::ToolPrefabAnchorComponent{"Gate"});
-const auto prefab = gts::scene::Composition::load("resources/prefabs/Gate.json");
-const Entity gate = prefab.instantiate(ctx, "resources/assets");
+const auto prefab = gts::scene::CompositionLibrary{}.load("resources/prefabs/Gate.json");
+const Entity gate = prefab->instantiate(ctx, "resources/assets");
 gts::transform::attachOwnedChild(ctx.world, gate, anchor, "Gate");
 ```
 

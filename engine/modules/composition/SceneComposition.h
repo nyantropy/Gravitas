@@ -1,6 +1,8 @@
 #pragma once
 
 #include <filesystem>
+#include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -50,9 +52,12 @@ namespace gts::scene
 
     bool validCompositionName(std::string_view name);
 
+    struct Composition;
+
     struct PrefabReference
     {
         std::string name;
+        std::shared_ptr<const Composition> definition;
     };
 
     using NodeSource = std::variant<std::monostate, Visual, PointLightComponent, Effect, PrefabReference, Terrain>;
@@ -93,8 +98,15 @@ namespace gts::scene
         TransformComponent placement;
         std::vector<Node>  children;
 
-        static Composition load(const std::filesystem::path& path);
         void               save(const std::filesystem::path& path) const;
         Entity instantiate(const EcsControllerContext& context, const std::filesystem::path& assetsRoot) const;
+    };
+    class CompositionLibrary
+    {
+        public:
+        std::shared_ptr<const Composition> load(const std::filesystem::path& path);
+
+        private:
+        std::map<std::filesystem::path, std::shared_ptr<const Composition>> documents;
     };
 } // namespace gts::scene
