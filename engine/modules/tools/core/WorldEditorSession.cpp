@@ -12,6 +12,8 @@
 #include "ActiveCameraViewStateComponent.h"
 #include "AssetManifest.h"
 #include "BoundsComponent.h"
+#include "CameraDescriptionComponent.h"
+#include "ToolSceneReloadComponent.h"
 #include "ColliderComponent.h"
 #include "ColliderInspector.h"
 #include "DebugDrawSettingsComponent.h"
@@ -108,7 +110,6 @@ namespace gts::tools
 
         Entity spawnDocument(const EcsControllerContext& ctx,
                              const scene::Composition&   document,
-
                              Entity anchor,
                              bool   sceneFile)
         {
@@ -498,6 +499,99 @@ namespace gts::tools
                 world.destroyEntity(std::exchange(root, INVALID_ENTITY));
             state.status = error.what();
         }
+    }
+
+    WorldReload WorldEditorSession::requestReload(const EcsControllerContext& ctx, Entity selection) const
+    {
+        if (!ctx.engineCommands || !ctx.activeSceneName || ctx.activeSceneName->empty())
+            throw std::runtime_error("No active scene to reload");
+
+        auto&       world = ctx.world;
+        WorldReload reload;
+        reload.sceneName = *ctx.activeSceneName;
+        reload.objects   = hierarchy;
+        reload.sceneFile = editingScene;
+        reload.anchored  = sceneAnchor != INVALID_ENTITY;
+        if (selection != INVALID_ENTITY && selection != root &&
+            world.hasComponent<ToolPrefabAnchorComponent>(parentOf(world, selection)))
+        {
+            reload.selectedPlacement = world.getComponent<ToolPrefabAnchorComponent>(parentOf(world, selection)).name;
+        }
+        reload.tree = tree.bookmark(world, root, selection);
+        if (world.hasAny<EngineToolCameraStateComponent>())
+        {
+            const auto& camera = world.getSingleton<EngineToolCameraStateComponent>();
+            if (camera.active)
+                reload.camera =
+                    ToolCameraPose{world.getComponent<TransformComponent>(camera.toolCameraEntity).position,
+                                   world.getComponent<CameraDescriptionComponent>(camera.toolCameraEntity).target};
+        }
+
+        // Load the editor document first so the host borrows exactly the revision World will edit.
+        scene::CompositionLibrary library;
+        if (!openedName.empty())
+        {
+            reload.file     = openedName;
+            const auto path = GtsPaths::getProjectRoot() / "resources" / (editingScene ? "scenes" : "prefabs") /
+                              (openedName + ".json");
+            reload.revision = sourceRevision(path);
+            reload.document = library.load(path);
+            if (!reload.revision || reload.revision != sourceRevision(path))
+                throw std::runtime_error(path.filename().string() + " changed during reload");
+            try
+            {
+                const auto probe = spawnDocument(ctx, *reload.document, sceneAnchor, editingScene);
+                world.destroyEntity(probe);
+            }
+            catch (const std::exception& error)
+            {
+                throw std::runtime_error(path.filename().string() + ": " + error.what());
+            }
+        }
+        std::unique_ptr<GtsSceneTransitionData> payload;
+        if (world.hasAny<ToolSceneReloadComponent>())
+            payload = world.getSingleton<ToolSceneReloadComponent>().prepare(ctx, library);
+        ctx.engineCommands->requestChangeScene(reload.sceneName, std::move(payload));
+        return reload;
+    }
+
+    void WorldEditorSession::reopen(const EcsControllerContext& ctx,
+                                    EngineToolStateComponent&   state,
+                                    const WorldReload&          reload)
+    {
+        if (!ctx.activeSceneName || *ctx.activeSceneName != reload.sceneName)
+            return;
+        auto& world = ctx.world;
+        if (reload.camera)
+            world.createSingleton<EngineToolCameraStateComponent>().resume = reload.camera;
+        hierarchy    = reload.objects;
+        editingScene = reload.sceneFile;
+        if (reload.document)
+        {
+            const auto anchor = reload.anchored ? prefabAnchor(world, reload.file) : INVALID_ENTITY;
+            if (reload.anchored && anchor == INVALID_ENTITY)
+                throw std::runtime_error("Scene placement no longer available: " + reload.file);
+            root = reload.anchored ? transform::findAttachment(world, anchor, reload.file)
+                                   : spawnDocument(ctx, *reload.document, INVALID_ENTITY, editingScene);
+            if (root == INVALID_ENTITY)
+                throw std::runtime_error("Missing scene placement: " + reload.file);
+            sceneAnchor    = anchor;
+            document       = *reload.document;
+            openedName     = reload.file;
+            fileName       = reload.file;
+            openedRevision = reload.revision;
+            history.markSaved();
+        }
+        Entity selected = tree.restore(world, root, reload.tree);
+        if (!reload.selectedPlacement.empty())
+        {
+            const auto anchor = prefabAnchor(world, reload.selectedPlacement);
+            if (anchor != INVALID_ENTITY)
+                selected = transform::findAttachment(world, anchor, reload.selectedPlacement);
+        }
+        state.status = "Reloaded " + reload.sceneName;
+        if (selected != INVALID_ENTITY)
+            select(state, selected, state.status);
     }
 
     void WorldEditorSession::restoreLayout(const EcsControllerContext& ctx, EngineToolStateComponent& state)

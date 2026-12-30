@@ -53,6 +53,7 @@ namespace gts::tools
         // Only owned editor values can cross worlds. Rebuild the preview from the in-memory effect.
         dialogueSession.previewCanvasSize.reset();
         EngineToolShellSystem next(preview, std::move(dialogueSession));
+        next.pendingReload        = std::move(pendingReload);
         next.activeWorkspace      = activeWorkspace;
         next.initialEffectPending = initialEffectPending;
         next.particleSession      = std::move(particleSession);

@@ -129,16 +129,23 @@ namespace gts::tools
         {
             const CameraDescriptionComponent& sourceDesc =
                 world.getComponent<CameraDescriptionComponent>(currentCamera);
-            const glm::vec3 sourcePosition =
+            toolTransform.position =
                 gts::transform::worldPositionFromMatrix(gts::transform::resolvedWorldMatrix(world, currentCamera));
-            const glm::vec3 forward        = safeForward(sourceDesc.target - sourcePosition);
-
-            toolTransform.position = sourcePosition;
-            gts::transform::markDirty(world, toolCamera);
+            toolDesc.target   = sourceDesc.target;
             toolDesc.fov      = sourceDesc.fov;
             toolDesc.nearClip = sourceDesc.nearClip;
             toolDesc.farClip  = sourceDesc.farClip;
-
+        }
+        if (currentCamera != INVALID_ENTITY || state.resume)
+        {
+            if (state.resume)
+            {
+                toolTransform.position = state.resume->position;
+                toolDesc.target        = state.resume->target;
+                state.resume.reset();
+            }
+            gts::transform::markDirty(world, toolCamera);
+            const auto forward = safeForward(toolDesc.target - toolTransform.position);
             yaw   = std::atan2(-forward.x, -forward.z);
             pitch = glm::clamp(std::asin(glm::clamp(forward.y, -1.0f, 1.0f)), MIN_PITCH, MAX_PITCH);
         }

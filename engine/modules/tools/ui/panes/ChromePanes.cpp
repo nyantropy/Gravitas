@@ -116,6 +116,12 @@ namespace gts::tools
         nameLayout.constraints.grow = 1.0f;
         sceneLabel.build(context, sceneGroup.root(), label("", nameLayout, ToolTheme::text, ToolTheme::bodyTextScale));
 
+        auto reloadLayout                          = toolui::rect(0, 0.15f, 1, 0.70f);
+        reloadLayout.constraints.preferredWidth    = {UiLayoutUnit::Pixels, 122.0f};
+        reloadLayout.constraints.preferredHeight   = {UiLayoutUnit::Percent, 0.70f};
+        reloadLayout.constraints.verticalAlignment = UiLayoutAlignment::Center;
+        reloadScene.build(context, sceneGroup.root(), button("Reload Scene", reloadLayout, ToolTheme::buttonTextScale));
+
         auto actionLayout                            = toolui::rect(0.40f, 0, 0.40f, 1);
         actionLayout.constraints.preferredWidth      = {UiLayoutUnit::Pixels, 400.0f};
         actionLayout.constraints.horizontalAlignment = UiLayoutAlignment::Center;
@@ -216,6 +222,11 @@ namespace gts::tools
         }
         syncToolButton(context, place, visible && assets, "Add to World", view.canPlace, false);
         const bool           world = visible && view.activeWorkspace == ToolWorkspace::World;
+        syncToolButton(context, reloadScene, world, "Reload Scene", !view.activeSceneName.empty(), false);
+        if (world)
+            confirmReload.sync(context);
+        else
+            confirmReload.close(context);
         constexpr std::array modes{"Move", "Rotate", "Scale"};
         for (size_t i = 0; i < modes.size(); ++i)
             worldActions.sync(context, i, world, modes[i], view.gizmos, static_cast<size_t>(view.gizmoMode) == i);
@@ -236,6 +247,20 @@ namespace gts::tools
                                   ToolCommandQueue&         commands,
                                   const ToolShellView&      view)
     {
+        if (confirmReload.onEvent(context, event, commands))
+            return;
+        reloadScene.onEvent(context, event);
+        if (reloadScene.consumePressed())
+        {
+            if (view.documentDirty)
+                confirmReload.open(context,
+                                   font,
+                                   ToolCommandType::ReloadScene,
+                                   {"Reload scene?", "Discard unsaved changes and restart this scene?", "", "Reload"});
+            else
+                commands.push(ToolCommandType::ReloadScene);
+            return;
+        }
         if (overlays.onEvent(context, event, commands, font))
             return;
         place.onEvent(context, event);
@@ -276,6 +301,8 @@ namespace gts::tools
 
     void ToolToolbarPane::destroy(gts::ui::UiWidgetContext& context)
     {
+        confirmReload.close(context);
+        reloadScene.destroy(context);
         sceneCaption.destroy(context);
         sceneLabel.destroy(context);
         workspaceInfo.destroy(context);

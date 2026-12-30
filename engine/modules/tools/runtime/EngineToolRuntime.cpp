@@ -148,6 +148,7 @@ namespace gts::tools
 
         void resetSceneSystems()
         {
+            persistentToolState.editingRoot          = INVALID_ENTITY;
             persistentToolState.pickedPlacementChild = INVALID_ENTITY;
             persistentToolState.selectedEntity  = invalidToolEntity();
             persistentToolState.hoveredEntity   = invalidToolEntity();

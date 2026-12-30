@@ -71,6 +71,7 @@ namespace gts::tools
         SaveAsset,
         RevertAsset,
         LoadScene,
+        ReloadScene,
         ShowHierarchy,
         ToggleAssetDrawer,
         CreateGroup,

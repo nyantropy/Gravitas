@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <string>
+#include <optional>
 #include <unordered_set>
 #include <vector>
 
@@ -13,9 +14,20 @@ namespace gts::tools
 {
     struct ToolShellView;
 
+    struct ObjectTreeBookmark
+    {
+        using Path = std::vector<std::string>;
+        std::optional<Path> selection;
+        std::vector<Path>   expanded;
+        std::string         search;
+        bool                generated = false;
+    };
+
     class WorldObjectTree
     {
         public:
+        ObjectTreeBookmark bookmark(const ECSWorld& world, Entity root, Entity selection) const;
+        Entity             restore(const ECSWorld& world, Entity root, const ObjectTreeBookmark& bookmark);
         void filter(const std::string& query);
         void toggle(Entity entity);
         void openDocument(Entity root, bool keepSearch);

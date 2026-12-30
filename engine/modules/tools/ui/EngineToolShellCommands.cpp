@@ -44,6 +44,17 @@ namespace gts::tools
             return false;
 
         auto& state = ctx.world.getSingleton<EngineToolStateComponent>();
+        if (auto reload = std::exchange(pendingReload, std::nullopt))
+        {
+            try
+            {
+                worldEditor.reopen(ctx, state, *reload);
+            }
+            catch (const std::exception& error)
+            {
+                state.status = error.what();
+            }
+        }
         if (activeWorkspace == ToolWorkspace::World)
             worldEditor.syncScene(ctx.world, state);
         auto& ui    = *gts::ui::controllerContext(ctx).ui;
@@ -189,6 +200,17 @@ namespace gts::tools
                     highlight.entity = Entity{static_cast<EntityId>(command.index)};
                 break;
             }
+
+            case ToolCommandType::ReloadScene:
+                try
+                {
+                    pendingReload = worldEditor.requestReload(ctx, state.selectedEntity);
+                }
+                catch (const std::exception& error)
+                {
+                    state.status = error.what();
+                }
+                break;
 
             case ToolCommandType::LoadScene:
             {

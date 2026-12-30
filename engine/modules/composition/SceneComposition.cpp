@@ -187,7 +187,10 @@ namespace gts::scene
 
         Composition readComposition(const GtsJsonValue& json)
         {
-            json.requireInt32("version", {CompositionVersion, CompositionVersion});
+            const auto version = json.requireInt32("version");
+            if (version != CompositionVersion)
+                throw std::runtime_error("Unsupported composition version " + std::to_string(version) + ", expected " +
+                                         std::to_string(CompositionVersion));
             const auto placement = readTransform(json.requireObject("placement"));
             return {json.requireNonBlankString("name"), placement, readChildren(json, placement.getModelMatrix())};
         }

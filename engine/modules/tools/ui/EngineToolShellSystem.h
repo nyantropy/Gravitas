@@ -2,6 +2,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -78,6 +79,7 @@ namespace gts::tools
         AssetBrowserSession          assetSession;
         DialogueEditorSession        dialogueSession;
         WorldEditorSession           worldEditor;
+        std::optional<WorldReload>   pendingReload;
         ParticleEditorSession        particleSession;
         EngineToolInputCaptureSystem inputCapture;
         EngineToolPreviewCoordinator previewCoordinator;

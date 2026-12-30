@@ -4,6 +4,7 @@
 #include <string>
 
 #include "OverlayMenu.h"
+#include "ToolCommandDialog.h"
 #include "ToolPaneBase.h"
 #include "ToolStringUtils.h"
 
@@ -76,6 +77,8 @@ namespace gts::tools
         gts::ui::UiLabelWidget sceneLabel;
         gts::ui::UiLabelWidget  workspaceInfo;
         gts::ui::UiPanelWidget actionGroup;
+        gts::ui::UiButtonWidget reloadScene;
+        ToolCommandDialog       confirmReload;
         ToolToolbarRow          actions;
         ToolToolbarRow          worldActions;
         gts::ui::UiButtonWidget place;

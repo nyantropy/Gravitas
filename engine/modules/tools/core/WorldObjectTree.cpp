@@ -1,6 +1,7 @@
 #include "WorldObjectTree.h"
 
 #include <algorithm>
+#include <utility>
 #include "BoundsComponent.h"
 #include "ECSWorld.h"
 #include "EngineToolSelectionHelpers.h"
@@ -24,6 +25,62 @@ namespace gts::tools
         // The generated collection is a view, never an entity or a transform parent.
         constexpr Entity generatedFolder = INVALID_ENTITY;
     } // namespace
+
+    ObjectTreeBookmark WorldObjectTree::bookmark(const ECSWorld& world, Entity root, Entity selection) const
+    {
+        ObjectTreeBookmark result;
+        result.search    = search;
+        result.generated = expanded.contains(generatedFolder.id);
+        if (root == INVALID_ENTITY)
+            return result;
+        const auto pathTo = [&](Entity entity) -> std::optional<ObjectTreeBookmark::Path>
+        {
+            ObjectTreeBookmark::Path path;
+            while (entity != root)
+            {
+                if (!world.hasComponent<HierarchyComponent>(entity))
+                    return std::nullopt;
+                const auto& link = world.getComponent<HierarchyComponent>(entity);
+                if (link.ownedAttachmentName.empty())
+                    return std::nullopt;
+                path.push_back(link.ownedAttachmentName);
+                entity = link.parent;
+            }
+            std::ranges::reverse(path);
+            return path;
+        };
+        result.selection = pathTo(selection);
+        for (const auto id : expanded)
+            if (auto path = pathTo(Entity{id}))
+                result.expanded.push_back(std::move(*path));
+        return result;
+    }
+
+    Entity WorldObjectTree::restore(const ECSWorld& world, Entity root, const ObjectTreeBookmark& bookmark)
+    {
+        openDocument(INVALID_ENTITY, false);
+        filter(bookmark.search);
+        if (bookmark.generated)
+            expanded.insert(generatedFolder.id);
+        const auto resolve = [&](const ObjectTreeBookmark::Path& path)
+        {
+            Entity entity = root;
+            for (const auto& part : path)
+            {
+                if (entity == INVALID_ENTITY)
+                    break;
+                entity = transform::findAttachment(world, entity, part);
+            }
+            return entity;
+        };
+        for (const auto& path : bookmark.expanded)
+        {
+            const auto entity = resolve(path);
+            if (entity != INVALID_ENTITY)
+                expanded.insert(entity.id);
+        }
+        return bookmark.selection ? resolve(*bookmark.selection) : INVALID_ENTITY;
+    }
 
     void WorldObjectTree::filter(const std::string& query)
     {

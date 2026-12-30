@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <variant>
@@ -10,6 +11,7 @@
 #include "AssetManifest.h"
 #include "DirectoryListing.h"
 #include "EditHistory.h"
+#include "EngineToolCameraStateComponent.h"
 #include "Entity.h"
 #include "SceneComposition.h"
 #include "SourceFile.h"
@@ -29,9 +31,25 @@ namespace gts::tools
     struct ToolCommand;
     struct ToolShellView;
 
+    struct WorldReload
+    {
+        std::string                               sceneName;
+        std::string                               selectedPlacement;
+        std::string                               file;
+        std::optional<SourceRevision>             revision;
+        std::shared_ptr<const scene::Composition> document;
+        ObjectTreeBookmark                        tree;
+        std::optional<ToolCameraPose>             camera;
+        bool                                      sceneFile = false;
+        bool                                      objects   = false;
+        bool                                      anchored  = false;
+    };
+
     class WorldEditorSession
     {
         public:
+        WorldReload requestReload(const EcsControllerContext& ctx, Entity selection) const;
+        void        reopen(const EcsControllerContext& ctx, EngineToolStateComponent& state, const WorldReload& reload);
         void updatePlacement(const EcsControllerContext& ctx, EngineToolStateComponent& state);
         void updateBrush(ECSWorld& world, EngineToolStateComponent& state);
         void leaveWorld(ECSWorld& world);
