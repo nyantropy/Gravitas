@@ -2271,6 +2271,18 @@ For a popup, pass the open panel handle as the third argument to `sync`.
 For a dedicated tree arrow, pass `gts::ui::UiDisclosureStyle::Tree` as
 the fourth argument to `build`. This centers a right/down chevron.
 
+Use [`gts::ui::UiContextMenuWidget`](engine/modules/rendering/core/ui/UiContextMenuWidget.h)
+for commands on a target. Call `open(context, position, title, items, style)`
+with normalized surface coordinates at the pointer or focused row, a
+possibly empty title and ordered `UiContextMenuItem` values. Give each
+action a unique unsigned ID and label. Set `enabled`, `separatorBefore`,
+`icon` and `textColor` per item. The widget copies the items. Supply the
+panel, row palette, font and text size in `UiContextMenuStyle`.
+Use a full-surface composition root. Call `sync(context)` each update,
+forward events while the menu is open and consume `consumeAction()` once
+in the event handler. Escape and outside clicks dismiss without a choice.
+Keep the target with the caller and call `destroy(context)` if it disappears.
+
 For a single choice, build a [`gts::ui::UiDropdownWidget`](engine/modules/rendering/core/ui/UiDropdownWidget.h)
 with a `UiDropdownDesc`. Set the button layout, font and accessible name.
 Call `sync(context, options, value)` with a vector of `UiDropdownOption`
