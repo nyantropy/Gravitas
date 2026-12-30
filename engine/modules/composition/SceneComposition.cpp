@@ -118,6 +118,23 @@ namespace gts::scene
 
     } // namespace
 
+    void Node::preload(const EcsControllerContext& context, const assets::AssetCatalog& catalog) const
+    {
+        if (const auto* visual = std::get_if<Visual>(&source))
+            visual->prepare(context, catalog).preload(context);
+        if (const auto* effect = std::get_if<Effect>(&source))
+        {
+            effect->validatePath();
+            ParticleEffectComponent particle{(catalog.resources() / "particles" / effect->path).generic_string()};
+            particle.preload(context.world);
+        }
+        const auto* link = std::get_if<PrefabReference>(&source);
+        if (link && (!link->definition || link->definition->id != link->id))
+            throw std::invalid_argument("Unresolved prefab: " + link->id);
+        for (const auto& child : link ? link->definition->children : children)
+            child.preload(context, catalog);
+    }
+
     void
     Node::setColliders(ECSWorld& world, Entity entity, const assets::AssetCatalog& catalog, ColliderOverride shapes)
     {

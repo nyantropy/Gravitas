@@ -91,6 +91,7 @@ namespace gts::scene
         std::vector<Node>  children;
         ColliderOverride   colliders;
 
+        void preload(const EcsControllerContext& context, const assets::AssetCatalog& catalog) const;
         void validateColliders(const std::vector<physics::ColliderShape>& shapes) const;
         void setColliders(ECSWorld& world, Entity entity, const assets::AssetCatalog& catalog, ColliderOverride shapes);
 
