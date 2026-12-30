@@ -2065,6 +2065,13 @@ menu items also publish the active choice as selected for accessibility.
 Use `setSelected(context, selected)` to report selection independently
 of appearance, including on buttons styled through `UiTheme`.
 
+For a boolean choice, use [`gts::ui::UiCheckboxWidget`](engine/modules/rendering/core/ui/UiCheckboxWidget.h).
+Call `build(context, parent, buttonDesc, checked)`. The box and its label
+share a single focus target. Forward events through `onEvent` and toggle
+the owning value once when `consumePressed()` returns true. Call
+`setChecked(context, checked)` after styling each update to synchronize
+the SVG, label spacing and accessible checked state.
+
 UI rectangles and pointer positions use normalized surface coordinates.
 The runtime owns the default surface's viewport, bounds and visibility. Mount
 scene UI there and use `gts::ui::fillLayout()` to cover the displayed scene.
