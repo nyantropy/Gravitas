@@ -4,7 +4,14 @@
 #include <stdexcept>
 #include <utility>
 #include "ActiveCameraViewStateComponent.h"
+#include "AssetBrowserSession.h"
 #include "BoundsComponent.h"
+#include "EngineToolSelectionHelpers.h"
+#include "ToolEntityLabelComponent.h"
+#include "ToolPrefabAnchorComponent.h"
+#include "ToolCommand.h"
+#include "TransformDirtyHelpers.h"
+#include "VisualAsset.h"
 #include "DebugDrawPrimitives.h"
 #include "ECSWorld.h"
 #include "EcsControllerContext.h"
@@ -18,6 +25,117 @@
 
 namespace gts::tools
 {
+    void WorldEditorSession::placeAsset(const EcsControllerContext& ctx,
+                                        EngineToolStateComponent&   state,
+                                        const AssetBrowserEntry&    asset,
+                                        std::optional<glm::vec3>    point)
+    {
+        scene::Node node;
+        node.name         = asset.displayName;
+        auto& visual      = node.source.emplace<scene::Visual>();
+        visual.manifest   = asset.resourcePath;
+        visual.appearance = asset.selectedAppearance().name;
+        node.local.scale  = asset.manifest.scale;
+        place(ctx, state, std::move(node), &asset.manifest.bounds, point);
+    }
+
+    void WorldEditorSession::clearAssetPreview(ECSWorld& world)
+    {
+        if (assetPreview != INVALID_ENTITY)
+            world.destroyEntity(std::exchange(assetPreview, INVALID_ENTITY));
+    }
+
+    void WorldEditorSession::updateAssetDrag(const EcsControllerContext& ctx,
+                                             EngineToolStateComponent&   state,
+                                             const AssetBrowserEntry*    asset,
+                                             bool                        released)
+    {
+        auto& world   = ctx.world;
+        auto& capture = world.getSingleton<EngineToolInputCaptureComponent>();
+        if (asset)
+            capture.worldConsumed = true;
+        if (!asset || !capture.pointerOverViewport || capture.pointerOverToolUi ||
+            !world.hasAny<ActiveCameraViewStateComponent>())
+        {
+            clearAssetPreview(world);
+            return;
+        }
+
+        const auto& camera = world.getSingleton<ActiveCameraViewStateComponent>();
+        const auto  ray =
+            camera.valid ? buildToolPickRay(camera, capture.viewportPointerX, capture.viewportPointerY) : std::nullopt;
+        const auto hit = ray ? pickToolEntity(world, *ray, root, assetPreview) : std::nullopt;
+        if (!hit)
+        {
+            clearAssetPreview(world);
+            if (released)
+                state.status = "No surface found";
+            return;
+        }
+
+        const auto point = ray->origin + ray->direction * hit->distance;
+        if (released)
+        {
+            clearAssetPreview(world);
+            // Dropping on a closed placement opens its definition only when no document is active.
+            if (root == INVALID_ENTITY && !creatingDocument && fileName.empty())
+            {
+                for (auto item = hit->selection; item != INVALID_ENTITY; item = parentOf(world, item))
+                {
+                    const auto anchor = parentOf(world, item);
+                    if (!world.hasComponent<ToolPrefabAnchorComponent>(anchor))
+                        continue;
+                    ToolCommand load(ToolCommandType::LoadDocument);
+                    load.value     = world.getComponent<ToolPrefabAnchorComponent>(anchor).name;
+                    load.uintValue = item.id;
+                    execute(ctx, load, state);
+                    if (root == INVALID_ENTITY)
+                        return;
+                    break;
+                }
+            }
+            placeAsset(ctx, state, *asset, point);
+            return;
+        }
+
+        const auto& manifest      = asset->manifest;
+        const auto& bounds        = manifest.bounds;
+        auto        foot          = (bounds.min + bounds.max) * .5f;
+        foot.y                    = manifest.scale.y < 0 ? bounds.max.y : bounds.min.y;
+        const auto         parent = root == INVALID_ENTITY ? glm::mat4(1) : transform::resolvedWorldMatrix(world, root);
+        TransformComponent pose;
+        pose.scale  = manifest.scale;
+        auto matrix = parent * pose.getModelMatrix();
+        matrix[3]   = glm::vec4(point - glm::mat3(matrix) * foot, 1);
+        debugdraw::bounds(world, matrix, {bounds.min, bounds.max}, debugdraw::DebugDrawColor::Cyan, .007f);
+        if (!transform::decomposeMatrixToTransform(matrix, pose))
+        {
+            clearAssetPreview(world);
+            return;
+        }
+        if (assetPreview != INVALID_ENTITY)
+        {
+            auto& target    = world.getComponent<TransformComponent>(assetPreview);
+            target.position = pose.position;
+            transform::markDirty(world, assetPreview);
+            return;
+        }
+
+        try
+        {
+            rendering::VisualAsset visual(
+                ctx, manifest, {.55f, .9f, 1.f, 1.f}, false, asset->selectedAppearance().name);
+            visual.preload(ctx);
+            assetPreview = visual.instantiate(world, pose);
+            world.addComponent(assetPreview, ToolEntityLabelComponent{"Placement preview", "Tools", false});
+        }
+        catch (const std::exception& error)
+        {
+            clearAssetPreview(world);
+            state.status = error.what();
+        }
+    }
+
     void WorldEditorSession::updatePlacement(const EcsControllerContext& ctx, EngineToolStateComponent& state)
     {
         if (placing == INVALID_ENTITY)

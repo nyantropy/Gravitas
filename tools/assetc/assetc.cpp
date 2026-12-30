@@ -122,6 +122,7 @@ namespace
                 options.collisionNode            = asset.collisionNode;
                 options.cloth                    = asset.cloth;
                 options.appearances              = asset.appearances;
+                options.generateThumbnail        = !validateOnly;
                 options.validateOnly             = validateOnly;
             }
         }

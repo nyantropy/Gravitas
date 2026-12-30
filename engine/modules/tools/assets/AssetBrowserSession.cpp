@@ -1,5 +1,6 @@
 #include "AssetBrowserSession.h"
 #include "AssetManifestPaths.h"
+#include "RuntimeAssetPolicy.h"
 #include "ColliderInspector.h"
 #include "GlmConfig.h"
 #include "GtsPaths.h"
@@ -22,6 +23,11 @@ namespace gts::tools
             return path.lexically_normal().generic_string();
         }
     } // namespace
+
+    bool AssetBrowserEntry::canPlace() const
+    {
+        return valid && !sourceMissing && !history.dirty();
+    }
 
     const AssetBrowserEntry::Draft* AssetBrowserEntry::draft() const
     {
@@ -292,6 +298,9 @@ namespace gts::tools
                 entry.editStatus.clear();
             }
             entry.manifest    = std::move(loaded);
+            const auto thumbnail =
+                assets::expectedCookedThumbnailPath(fs::path("resources/assets") / entry.manifest.sourceModelPath);
+            entry.thumbnail   = entry.valid && fs::is_regular_file(thumbnail, error) ? thumbnail.generic_string() : "";
             entry.displayName = entry.valid ? entry.manifest.displayName : "";
             if (entry.displayName.empty())
                 entry.displayName = path.parent_path().filename().string();

@@ -1,4 +1,5 @@
-add_library(gravitas_model_cooking STATIC GtsModelCooker.cpp internal/ClothPreparation.cpp)
+add_library(gravitas_model_cooking STATIC GtsModelCooker.cpp internal/ClothPreparation.cpp
+    internal/ModelThumbnail.cpp)
 target_link_libraries(gravitas_model_cooking PUBLIC gravitas_asset_cooking
     PRIVATE gravitas_physics_contracts gravitas_model_serialization gravitas_asset_cooking_support gravitas_model_image_processing gravitas_obj_importer gravitas_gltf_importer gravitas_image_decode gravitas_static_geometry gravitas_skinned_geometry)
 target_compile_features(gravitas_model_cooking PUBLIC cxx_std_20)

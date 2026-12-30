@@ -31,6 +31,8 @@ namespace gts::assets
 
     std::filesystem::path expectedCookedTextureAssetPath(const std::filesystem::path& sourcePath);
 
+    std::filesystem::path expectedCookedThumbnailPath(const std::filesystem::path& sourcePath);
+
     std::filesystem::path expectedCookedModelAssetPath(const std::filesystem::path& sourcePath);
 
     RuntimeSourceAssetPolicy runtimeSourceAssetPolicy();

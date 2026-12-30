@@ -5,6 +5,7 @@
 #include "ToolDockLayout.h"
 #include "EngineToolPanes.h"
 #include "panes/DialoguePane.h"
+#include "panes/AssetDrawerPane.h"
 #include "EngineToolUiHelpers.h"
 #include "ToolTheme.h"
 #include "ToolWorkspaceLayout.h"
@@ -19,6 +20,7 @@ namespace gts::tools
         panes.emplace_back(std::make_unique<WorkspaceTabsPane>());
         panes.emplace_back(std::make_unique<ToolToolbarPane>());
         panes.emplace_back(std::make_unique<SceneBrowserPane>());
+        panes.emplace_back(std::make_unique<AssetDrawerPane>());
         panes.emplace_back(std::make_unique<AssetBrowserPane>());
         panes.emplace_back(std::make_unique<EffectHierarchyPane>());
         panes.emplace_back(std::make_unique<PreviewPane>());

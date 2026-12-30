@@ -12,7 +12,8 @@ namespace gts::rendering
         std::filesystem::path             baseColorTextureOverride;
         bool                              vertexColorOnly = false;
         std::string                       collisionNode;
-        bool                              validateOnly = false;
+        bool                              generateThumbnail = false;
+        bool                              validateOnly      = false;
         std::vector<assets::ClothBinding> cloth;
         assets::AssetAppearances appearances;
     };

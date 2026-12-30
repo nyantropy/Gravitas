@@ -232,6 +232,8 @@ namespace gts::ui
         private:
         void applyText(UiWidgetContext& context);
 
+        void applyButtonState(UiWidgetContext& context);
+
         void applyPanelStateSkin(UiWidgetContext& context);
 
         void applyStateAnimation(UiWidgetContext& context);

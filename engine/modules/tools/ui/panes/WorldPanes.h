@@ -2,6 +2,7 @@
 
 #include <cstddef>
 
+#include "ObjectMenu.h"
 #include "ToolCommandDialog.h"
 #include "ToolPaneBase.h"
 #include "UiDropdownWidget.h"
@@ -37,7 +38,7 @@ namespace gts::tools
         UiHandle                   actionRow = UI_INVALID_HANDLE;
         ToolToolbarRow             nodeActions;
         ToolCommandDialog          dialog;
-        gts::ui::UiButtonWidget    terrain;
+        ObjectMenu                 menu;
         UiHandle                   placementRow = UI_INVALID_HANDLE;
         gts::ui::UiDropdownWidget  placement;
         UiHandle                   listPanel = UI_INVALID_HANDLE;

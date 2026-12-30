@@ -100,6 +100,11 @@ namespace gts::assets
         return sourcePath.parent_path() / (cookedAssetName(sourcePath.stem().string(), "texture") + ".gtex");
     }
 
+    std::filesystem::path expectedCookedThumbnailPath(const std::filesystem::path& sourcePath)
+    {
+        return sourcePath.parent_path() / (cookedAssetName(sourcePath.stem().string(), "asset") + ".thumbnail.gtex");
+    }
+
     std::filesystem::path expectedCookedModelAssetPath(const std::filesystem::path& sourcePath)
     {
         return sourcePath.parent_path() / (cookedAssetName(sourcePath.stem().string(), "asset") + ".gmodel");

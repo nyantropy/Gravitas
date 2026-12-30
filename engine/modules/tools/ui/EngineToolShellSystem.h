@@ -59,6 +59,7 @@ namespace gts::tools
         BitmapFont      font;
         bool            fontReady                 = false;
         bool            startPlaytest             = false;
+        bool            drawerOpen                = false;
         bool            pendingAssetPlacement     = false;
         bool            playtesting               = false;
         bool            shellActive               = false;

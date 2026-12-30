@@ -58,6 +58,22 @@ namespace gts::tools
             return targets;
         }
 
+        bool requiredBranch(const ECSWorld& world, Entity root, Entity entity)
+        {
+            const auto anchor = parentOf(world, root);
+            if (!world.hasComponent<ToolPrefabAnchorComponent>(anchor))
+                return false;
+            const auto& branches = world.getComponent<ToolPrefabAnchorComponent>(anchor).requiredBranches;
+            for (auto item = entity; item != INVALID_ENTITY; item = parentOf(world, item))
+            {
+                if (parentOf(world, item) != root)
+                    continue;
+                const auto& name = world.getComponent<HierarchyComponent>(item).ownedAttachmentName;
+                return std::ranges::find(branches, name) != branches.end();
+            }
+            return false;
+        }
+
         void requireNodeName(const std::string& name)
         {
             if (name.find_first_not_of(" \t\r\n") == std::string::npos)
@@ -164,6 +180,7 @@ namespace gts::tools
     void WorldEditorSession::leaveWorld(ECSWorld& world)
     {
         finishStroke(world);
+        clearAssetPreview(world);
         slopes.reset();
         placing = INVALID_ENTITY;
         for (const auto entity : hidden)
@@ -289,6 +306,34 @@ namespace gts::tools
             return;
         }
 
+        if (const auto* group = std::get_if<GroupEdit>(&edit.change))
+        {
+            auto& slot = childrenOf(parent).at(edit.siblingIndex);
+            if (forward)
+            {
+                scene::Node folder;
+                folder.name      = group->name;
+                const auto child = transform::findAttachment(world, parent, slot.name);
+                const auto added = folder.instantiate(ctx, parent, assetsRoot());
+                transform::attachOwnedChild(world, child, added, slot.name);
+                folder.children.push_back(std::move(slot));
+                slot     = std::move(folder);
+                revealed = INVALID_ENTITY;
+                select(state, child, "Grouped in " + slot.name);
+            }
+            else
+            {
+                const auto folder = transform::findAttachment(world, parent, slot.name);
+                auto       node   = std::move(slot.children.front());
+                const auto child  = transform::findAttachment(world, folder, node.name);
+                transform::attachOwnedChild(world, child, parent, node.name);
+                world.destroyEntity(folder);
+                slot = std::move(node);
+                select(state, child, "Ungrouped " + slot.name);
+            }
+            return;
+        }
+
         Entity entity = edit.liveTarget;
         if (entity == INVALID_ENTITY)
             entity = path.empty() ? root : transform::findAttachment(world, parent, path.back());
@@ -379,37 +424,44 @@ namespace gts::tools
     void WorldEditorSession::place(const EcsControllerContext&        ctx,
                                    EngineToolStateComponent&          state,
                                    scene::Node                        node,
-                                   const assets::AssetManifestBounds* bounds)
+                                   const assets::AssetManifestBounds* bounds,
+                                   std::optional<glm::vec3>           point)
     {
-        hierarchy   = true;
-        details     = false;
+        hierarchy      = true;
+        details        = false;
         auto& world = ctx.world;
-        if (!world.hasAny<ActiveCameraViewStateComponent>() ||
-            !world.getSingleton<ActiveCameraViewStateComponent>().valid)
+        bool  grounded = point.has_value();
+        if (!point)
         {
-            state.status = "Activate a scene camera first";
-            return;
+            if (!world.hasAny<ActiveCameraViewStateComponent>() ||
+                !world.getSingleton<ActiveCameraViewStateComponent>().valid)
+            {
+                state.status = "Activate a scene camera first";
+                return;
+            }
+            const auto ray = buildToolPickRay(world.getSingleton<ActiveCameraViewStateComponent>(), 0.5f, 0.5f);
+            if (!ray)
+            {
+                state.status = "Cannot place from this camera";
+                return;
+            }
+            point = ray->origin + ray->direction * 3.0f;
+            // A ray starting inside a prop reports distance zero. Keep looking for the floor below it.
+            if (const auto surface = pickToolEntity(world, {*point, {0, -1, 0}}))
+            {
+                point->y -= surface->distance;
+                grounded = true;
+            }
         }
-        const auto ray = buildToolPickRay(world.getSingleton<ActiveCameraViewStateComponent>(), 0.5f, 0.5f);
-        if (!ray)
-        {
-            state.status = "Cannot place from this camera";
-            return;
-        }
-
         const bool first = root == INVALID_ENTITY;
         try
         {
-            auto      position = ray->origin + ray->direction * 3.0f;
+            const auto position = *point;
             glm::vec3 anchor{0};
             if (bounds)
-                anchor = (bounds->min + bounds->max) * 0.5f;
-            // A ray starting inside a prop reports distance zero. Keep looking for the floor below it.
-            const auto surface = pickToolEntity(world, {position, {0, -1, 0}});
-            if (surface)
             {
-                position.y -= surface->distance;
-                if (bounds)
+                anchor = (bounds->min + bounds->max) * 0.5f;
+                if (grounded)
                     anchor.y = node.local.scale.y < 0 ? bounds->max.y : bounds->min.y;
             }
             if (first)
@@ -652,24 +704,33 @@ namespace gts::tools
             }
             case ToolCommandType::RenameNode:
             case ToolCommandType::ReparentNode:
+            case ToolCommandType::GroupNode:
             case ToolCommandType::DuplicateNode:
             case ToolCommandType::EditSource:
             case ToolCommandType::RemoveNode:
             {
-                Edit        edit;
-                const auto* selected = findNode(world, state.selectedEntity, &edit.path);
+                const bool inspectorEdit =
+                    command.type == ToolCommandType::EditSource || command.type == ToolCommandType::ReparentNode;
+                const Entity target = inspectorEdit ? state.selectedEntity : Entity{command.uintValue};
+                Edit         edit;
+                const auto*  selected = findNode(world, target, &edit.path);
                 if (!selected)
                     break;
-                if ((command.type == ToolCommandType::RenameNode || command.type == ToolCommandType::RemoveNode ||
-                     command.type == ToolCommandType::ReparentNode) &&
-                    proxyTargets(world).contains(state.selectedEntity.id))
+                const Entity parent          = parentOf(world, target);
+                const bool   duplicateAtRoot = command.type == ToolCommandType::DuplicateNode && parent == root;
+                if (command.type != ToolCommandType::EditSource && !duplicateAtRoot &&
+                    (requiredBranch(world, root, target) || proxyTargets(world).contains(target.id)))
                     throw std::runtime_error("A scene object requires this attachment name and parent");
                 const auto&  node     = *selected;
-                const Entity parent   = parentOf(world, state.selectedEntity);
                 const auto&  siblings = parent == root ? document.children : findNode(world, parent)->children;
                 edit.siblingIndex     = static_cast<std::size_t>(&node - siblings.data());
                 if (command.type == ToolCommandType::RemoveNode)
                     edit.change = SubtreeEdit{node, false};
+                else if (command.type == ToolCommandType::GroupNode)
+                {
+                    requireNodeName(command.value);
+                    edit.change = GroupEdit{uniqueName(world, parent, command.value)};
+                }
                 else if (command.type == ToolCommandType::DuplicateNode)
                 {
                     auto copy         = node;
@@ -694,8 +755,9 @@ namespace gts::tools
                     NodePath destination;
                     if (newParent != root)
                     {
-                        const auto* target = findNode(world, newParent, &destination);
-                        if (!target || std::holds_alternative<scene::PrefabReference>(target->source))
+                        const auto* parentNode = findNode(world, newParent, &destination);
+                        if (!parentNode || std::holds_alternative<scene::PrefabReference>(parentNode->source) ||
+                            requiredBranch(world, root, newParent))
                             throw std::runtime_error("Choose a parent in the current document");
                     }
                     destination.push_back(node.name);
@@ -765,6 +827,8 @@ namespace gts::tools
                 }
                 else if (command.value == "attach")
                 {
+                    if (requiredBranch(world, root, target))
+                        throw std::runtime_error("This branch is reserved by the scene");
                     auto child = inspector.createAttachment(command.uintValue);
                     child.name =
                         attachmentName.empty() ? uniqueName(world, state.selectedEntity, child.name) : attachmentName;
@@ -886,6 +950,7 @@ namespace gts::tools
                     if (root != INVALID_ENTITY && sceneAnchor == INVALID_ENTITY)
                         world.destroyEntity(root);
 
+                    creatingDocument = create;
                     if (create)
                     {
                         if (switching)
@@ -949,7 +1014,7 @@ namespace gts::tools
                         return;
                     for (const Entity child : world.getComponent<HierarchyComponent>(owner).children)
                     {
-                        if (child == selection || isLinkedPrefab(world, child) ||
+                        if (child == selection || isLinkedPrefab(world, child) || requiredBranch(world, root, child) ||
                             !world.hasComponent<scene::CompositionNodeComponent>(child))
                             continue;
                         const auto label = prefix + world.getComponent<HierarchyComponent>(child).ownedAttachmentName;
@@ -1033,12 +1098,10 @@ namespace gts::tools
             return;
 
         const auto targets   = proxyTargets(world);
-        const bool bound     = targets.contains(revealed.id);
-        view.canRemove       = selected && !bound;
+        const bool required  = selected && requiredBranch(world, root, revealed);
+        const bool bound     = required || targets.contains(revealed.id);
         view.documentName    = fileName;
         view.hasDocument     = root != INVALID_ENTITY;
-        if (selected)
-            view.nodeName = selected->name;
         if (details)
         {
             const auto describeRuntime = [&](ToolPropertySection& info)
@@ -1087,13 +1150,18 @@ namespace gts::tools
                     view.colliderSource =
                         selected->colliders->empty() ? ColliderSource::Disabled : ColliderSource::Override;
             }
-            view.canAttach       = NodeInspector::canAttach(*selected);
+            view.canAttach       = !required && (std::holds_alternative<scene::Visual>(selected->source) ||
+                                                 std::holds_alternative<std::monostate>(selected->source));
             view.attachmentName  = attachmentName;
             auto& hierarchy      = view.propertySections.emplace_back();
             hierarchy.title      = "Object";
             hierarchy.labelWidth = 0.30f;
             if (bound)
-                hierarchy.properties.push_back(readOnlyProperty("parent", "Parent", "Root"));
+            {
+                const auto parent = parentOf(world, revealed);
+                hierarchy.properties.push_back(
+                    readOnlyProperty("parent", "Parent", parent == root ? "Root" : entityDisplayName(world, parent)));
+            }
             else
             {
                 auto& parent        = hierarchy.properties.emplace_back();
@@ -1131,7 +1199,7 @@ namespace gts::tools
                 auto& slopes = hierarchy.properties.emplace_back(boolProperty("editor.slopes", "Slopes", showSlopes));
                 slopes.command.type = ToolCommandType::EditSource;
             }
-            inspector.describe(*selected, brush, view.propertySections, view.collisionNode);
+            inspector.describe(*selected, view.canAttach, brush, view.propertySections, view.collisionNode);
             auto& info = view.propertySections.emplace_back();
             info.title = "Runtime";
             describeRuntime(info);
@@ -1141,5 +1209,13 @@ namespace gts::tools
         if (editingScene)
             view.prefabChoices = prefabChoices;
         tree.fillView(world, revealed, targets, view);
+        for (auto& row : view.objects)
+        {
+            if (const auto* node = findNode(world, row.entity))
+            {
+                row.nodeName = node->name;
+                row.bound    = targets.contains(row.entity.id) || requiredBranch(world, root, row.entity);
+            }
+        }
     }
 } // namespace gts::tools

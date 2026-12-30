@@ -44,13 +44,8 @@ namespace gts::tools
                                "FX  /  " + std::filesystem::path(path).replace_extension().generic_string()});
     }
 
-    bool NodeInspector::canAttach(const scene::Node& node)
-    {
-        return std::holds_alternative<scene::Visual>(node.source) ||
-               std::holds_alternative<std::monostate>(node.source);
-    }
-
     void NodeInspector::describe(const scene::Node&                node,
+                                 bool                              canAttach,
                                  const scene::TerrainBrush&        brush,
                                  std::vector<ToolPropertySection>& sections,
                                  std::string&                      collisionNode) const
@@ -59,7 +54,7 @@ namespace gts::tools
         auto&      section = sections.emplace_back();
         auto&      fields  = section.properties;
         section.title      = node.name;
-        if (canAttach(node))
+        if (canAttach)
         {
             section.labelWidth = 0.35f;
             ToolPropertyDescriptor selector;

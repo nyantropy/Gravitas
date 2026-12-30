@@ -20,6 +20,7 @@ namespace gts::tools
         ToolToolbar,
         SceneBrowser,
         AssetBrowser,
+        AssetDrawer,
         Dialogue,
         EffectHierarchy,
         Preview,
@@ -84,6 +85,9 @@ namespace gts::tools
         bool        expandable = false;
         bool        expanded   = false;
         std::string prefab{};
+        std::string nodeName{};
+        bool        bound = false;
+        std::string thumbnail{};
     };
 
     struct ToolShellView
@@ -113,7 +117,8 @@ namespace gts::tools
         bool                                   hierarchy    = false;
         bool                                   details      = false;
         bool                                   editingScene = false;
-        std::string                            nodeName;
+        bool                                   openObjectMenu = false;
+        bool                                   drawerOpen     = false;
         std::vector<gts::ui::UiDropdownOption> prefabChoices;
         bool                                   canAttach = false;
         std::string                            attachmentName;
@@ -125,7 +130,6 @@ namespace gts::tools
         bool                                   canUndo       = false;
         bool                                   canRedo       = false;
         bool                                   canInspect    = false;
-        bool                                   canRemove     = false;
         bool                                   canPlace      = false;
         bool                                   assetMissing  = false;
         bool                                   documentDirty = false;

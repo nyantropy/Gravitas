@@ -2055,6 +2055,9 @@ with empty `styleClass` and `labelStyleClass`. Call
 `onEvent`. Supply `UiButtonState` for visibility, enabled state and active
 choice, and `UiButtonStyle` for colors, border widths and corner radius.
 The widget resolves hover, press and keyboard focus on its own surface.
+A hidden button retains its requested enabled state. It cannot receive focus
+or input until both visible and enabled. Calling `setVisible` and `setEnabled`
+in either order gives the same interaction state.
 Active choices keep their highlight when disabled. Tabs, list items and
 menu items also publish the active choice as selected for accessibility.
 Use `setSelected(context, selected)` to report selection independently
@@ -3626,6 +3629,10 @@ fresh build copy. It validates all manifests before cooking. Duplicate IDs,
 missing models or declared textures, and source models without a matching
 manifest fail the command. Products go beside each copied manifest. A failed
 import stops the batch. The cooker publishes each model independently.
+The collection cook sets `GtsModelCookerOptions::generateThumbnail` to
+produce a small UI texture of the authored mesh in its rest pose. Resolve
+it with `gts::assets::expectedCookedThumbnailPath(sourcePath)`. The preview
+omits collision proxies and approximates the base material under fixed light.
 
 Use `assetc cook-assets <assets-directory> --validate-only` to check the
 whole collection before scheduling individual asset directories for cooking.
@@ -3983,15 +3990,28 @@ read-only. To change the contents for all instances, save
 the scene, switch to **Prefab**, load and edit that definition, then save
 it and reopen the scene. The **Scenes** tab lists registered host scenes.
 
-Use **+ Group** for an empty transform or named marker. **Rename** changes
-one sibling name. **Duplicate** copies the selected subtree at its current
-pose, keeping any prefab links. Use **Details → Parent** to move an object
+Right-click an authored row in **Objects** to **Rename**, **Duplicate**,
+**Group** or **Remove** it. **Group** wraps the object in a new folder
+without moving it. Undo removes the folder in one step. Use **+ Group**
+for an empty transform or named marker. **Duplicate** copies the subtree
+at its current pose, keeping any prefab links. **Delete** removes the
+selected editable subtree outside text fields and dialogs. Neither removal
+operation deletes source assets. Use **Details → Parent** to move an object
 under a group or back to **Root**. This preserves the world pose and rejects
 duplicate sibling names, cycles and transforms that require shear. Edit
 local position, rotation in degrees and nonzero scale in **Details**.
 
-**Assets → Add to World** keeps the selected variant and excludes the temporary
-preview color. The World visual inspector changes **Variant** in place.
+In **World**, choose **Show assets** at the bottom of the viewport.
+Search or page through the thumbnails, then drag one over a surface to
+preview its placement. Release to place it in the active document. Escape
+or releasing over UI or empty space cancels the drag. Before opening or
+creating a document, dropping onto a scene prefab opens its definition
+for editing. **Hide assets**
+closes the drawer. Save or revert asset edits in **Assets** before placement.
+
+Both the drawer and **Assets → Add to World** keep the selected variant
+and exclude the temporary preview color. The World visual inspector
+changes **Variant** in place.
 Scene and prefab files store its exact name, omitting the field for the default.
 Update references after renaming or deleting a variant. Missing variants fail
 instantiation.
@@ -3999,7 +4019,7 @@ instantiation.
 **Assets → Add to World** places a visual three units along the camera's
 center ray. It aligns the base to the nearest selectable bounds below the
 drop point when available. Further additions join the active document. Use
-the root to move the group and **Remove** to detach and destroy a part.
+the root to move the group.
 Edits to other live scene entities stay in that scene. **Save** records
 only the active composition. World records completed
 editor changes in its document. Transient simulation changes are excluded.
@@ -4054,6 +4074,13 @@ Track the anchor for the scene lifetime. Expand its placement in **Objects**
 or select a child from search results to open the prefab for editing.
 This uses the same in-place replacement as **Load** and prompts before
 discarding unsaved edits. Collapsing the open prefab preserves its edits.
+
+List any top-level branches the host depends on in
+`ToolPrefabAnchorComponent::requiredBranches`. World protects their names
+and parent relationships, including those of descendants, and disables
+removal. Their transforms remain editable. You cannot attach, duplicate or
+move children into a required branch. Duplicating the top-level branch
+creates an independent copy under a new name.
 
 On a runtime actor, add `gts::tools::ToolSelectionProxyComponent{anchor, "Guard"}`
 to represent the placement's direct child named `Guard`. World resolves

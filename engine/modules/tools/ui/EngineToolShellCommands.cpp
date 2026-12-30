@@ -31,7 +31,6 @@
 #include "ParticleEmitterComponent.h"
 #include "ParticleModuleAuthoring.h"
 #include "RegisteredSceneInfo.h"
-#include "SceneComposition.h"
 #include "TimeContext.h"
 #include "ToolLaunchPreset.h"
 #include "ToolStringUtils.h"
@@ -56,15 +55,7 @@ namespace gts::tools
         if (std::exchange(pendingAssetPlacement, false) && activeWorkspace == ToolWorkspace::World)
         {
             if (const auto* asset = assetSession.selected())
-            {
-                scene::Node node;
-                node.name         = asset->displayName;
-                auto& visual      = node.source.emplace<scene::Visual>();
-                visual.manifest   = asset->resourcePath;
-                visual.appearance = asset->selectedAppearance().name;
-                node.local.scale  = asset->manifest.scale;
-                worldEditor.place(ctx, state, std::move(node), &asset->manifest.bounds);
-            }
+                worldEditor.placeAsset(ctx, state, *asset);
         }
 
         const auto  previous       = activeWorkspace;
@@ -83,9 +74,13 @@ namespace gts::tools
                 state.status.clear();
                 break;
 
+            case ToolCommandType::ToggleAssetDrawer:
+                drawerOpen            = !drawerOpen;
+                listingRefreshSeconds = 0;
+                break;
+
             case ToolCommandType::PlaceAsset:
-                if (const auto* asset = assetSession.selected(); asset && asset->valid &&
-                    !asset->sourceMissing && !asset->history.dirty())
+                if (const auto* asset = assetSession.selected(); asset && asset->canPlace())
                 {
                     pendingAssetPlacement = true;
                     activeWorkspace = ToolWorkspace::World;
@@ -99,6 +94,7 @@ namespace gts::tools
 
             case ToolCommandType::CreateTerrain:
             case ToolCommandType::CreateGroup:
+            case ToolCommandType::GroupNode:
             case ToolCommandType::DuplicateNode:
             case ToolCommandType::RenameNode:
             case ToolCommandType::ReparentNode:

@@ -35,7 +35,7 @@ target_link_libraries(gravitas_tools PUBLIC
     gravitas_transform
     gravitas_rendering
     gravitas_debugdraw
-    PRIVATE gravitas_physics gravitas_cloth gravitas_visual_assets gravitas_composition gravitas_dialogue gravitas_visualnovel
+    PRIVATE gravitas_cooked_assets gravitas_physics gravitas_cloth gravitas_visual_assets gravitas_composition gravitas_dialogue gravitas_visualnovel
 )
 
 target_link_libraries(gravitas_tools PRIVATE gravitas_material_runtime_access)

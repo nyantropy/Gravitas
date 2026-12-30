@@ -71,6 +71,9 @@ namespace gts::tools
 
         if (activeWorkspace == ToolWorkspace::World)
         {
+            view.drawerOpen = drawerOpen;
+            if (drawerOpen)
+                fillAssetRows(view);
             if (ctx.registeredScenes)
             {
                 view.scenes.reserve(ctx.registeredScenes->size());
@@ -139,11 +142,18 @@ namespace gts::tools
             row.primary  = entry.displayName;
             if (entry.history.dirty())
                 row.primary += " *";
+            if (view.activeWorkspace == ToolWorkspace::World)
+            {
+                row.thumbnail = entry.thumbnail;
+                row.warning   = !entry.canPlace();
+            }
             if (entry.sourceMissing)
                 row.secondary = "Source missing";
             else if (!entry.valid)
                 row.secondary = "Invalid";
         }
+        if (view.activeWorkspace == ToolWorkspace::World)
+            return;
         view.assetTitle = asset ? asset->displayName : "None";
         if (!asset)
             view.previewMessage =
@@ -160,7 +170,7 @@ namespace gts::tools
         view.canUndo       = asset->history.pending(false) != nullptr;
         view.canRedo       = asset->history.pending(true) != nullptr;
         view.assetMissing  = asset->sourceMissing;
-        view.canPlace      = !view.assetMissing && !view.documentDirty && view.previewMessage.empty();
+        view.canPlace      = asset->canPlace() && view.previewMessage.empty();
         if (view.documentDirty)
             view.assetTitle += " *";
         if (asset->sourceMissing)

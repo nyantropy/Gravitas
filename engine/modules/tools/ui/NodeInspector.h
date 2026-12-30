@@ -18,8 +18,8 @@ namespace gts::tools
     {
         public:
         void        refreshChoices(const std::filesystem::path& assetsRoot);
-        static bool canAttach(const scene::Node& node);
         void        describe(const scene::Node&                node,
+                             bool                              canAttach,
                              const scene::TerrainBrush&        brush,
                              std::vector<ToolPropertySection>& sections,
                              std::string&                      collisionNode) const;

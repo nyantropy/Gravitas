@@ -1,5 +1,6 @@
 #include "EngineToolShellSystem.h"
 #include "DialoguePreview.h"
+#include <algorithm>
 #include <exception>
 #include "RenderingControllerContext.h"
 #include "UiControllerContext.h"
@@ -145,11 +146,14 @@ namespace gts::tools
             return;
         }
 
-        if (activeWorkspace != ToolWorkspace::World && ctx.time)
+        const bool browseAssets =
+            activeWorkspace == ToolWorkspace::Assets || (activeWorkspace == ToolWorkspace::World && drawerOpen);
+        const bool refresh = activeWorkspace != ToolWorkspace::World || drawerOpen;
+        if (refresh && ctx.time)
             listingRefreshSeconds -= ctx.time->unscaledDeltaTime;
-        if (activeWorkspace != ToolWorkspace::World && listingRefreshSeconds <= 0.0f)
+        if (refresh && listingRefreshSeconds <= 0.0f)
         {
-            if (activeWorkspace == ToolWorkspace::Assets)
+            if (browseAssets)
                 assetSession.refresh({GtsPaths::getProjectRoot() / "resources/assets",
                                       "resources/assets",
                                       "../resources/assets",
@@ -175,8 +179,24 @@ namespace gts::tools
 
         const bool    worldActive = activeWorkspace == ToolWorkspace::World;
         ToolShellView view;
+        const auto&   dispatch = ui.dispatchResult();
+        const auto    capture  = inputCapture.update(ctx, dispatch, worldActive);
         if (worldActive)
+        {
+            if (!dispatch.modalActive && !dispatch.primaryDown && !dispatch.dragActive &&
+                state.pickedPlacementChild == INVALID_ENTITY)
+            {
+                view.openObjectMenu = capture.orbitPressed && dispatch.surface == shellSurface;
+                if (ctx.input && !dispatch.keyboardBlocked && !dispatch.textInputConsumed && !ui.hasTextInputFocus() &&
+                    ctx.input->isPressed(gts::input::defaults::tools::DeleteAction))
+                {
+                    ToolCommand remove(ToolCommandType::RemoveNode);
+                    remove.uintValue = state.selectedEntity.id;
+                    worldEditor.execute(ctx, remove, state);
+                }
+            }
             worldEditor.updateView(ctx, state, view);
+        }
         if (activeWorkspace != ToolWorkspace::Dialogue)
         {
             auto& settings             = debugdraw::ensureSettings(ctx.world);
@@ -199,12 +219,24 @@ namespace gts::tools
                     highlight = {};
             }
         }
-        const auto& dispatch = ui.dispatchResult();
-        const auto  capture  = inputCapture.update(ctx, dispatch, worldActive);
         if (worldActive)
         {
-            worldEditor.updatePlacement(ctx, state);
-            worldEditor.updateBrush(ctx.world, state);
+            const AssetBrowserEntry* dragging = nullptr;
+            if (drawerOpen && dispatch.dragging && !dispatch.dragCancelled && !dispatch.modalActive &&
+                dispatch.dragPayload.type == "world.asset")
+            {
+                const auto& assets = assetSession.assets();
+                const auto  found =
+                    std::ranges::find(assets, dispatch.dragPayload.label, &AssetBrowserEntry::manifestPath);
+                if (found != assets.end() && found->canPlace())
+                    dragging = &*found;
+            }
+            worldEditor.updateAssetDrag(ctx, state, dragging, dispatch.primaryReleased);
+            if (!dragging)
+            {
+                worldEditor.updatePlacement(ctx, state);
+                worldEditor.updateBrush(ctx.world, state);
+            }
         }
         // Read the timeline and texture from the same frame as the preview pose.
         previewCoordinator.publish(ctx, activeWorkspace, capture, particleSession, assetSession);

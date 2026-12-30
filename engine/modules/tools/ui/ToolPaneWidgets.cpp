@@ -414,6 +414,14 @@ namespace gts::tools
             row.onEvent(context, event);
     }
 
+    std::optional<size_t> ToolListSection::rowAt(const UiDocument& document, UiHandle target) const
+    {
+        for (size_t i = 0; i < rows.size(); ++i)
+            if (target == rows[i].root() || document.isDescendantOf(target, rows[i].root()))
+                return i;
+        return std::nullopt;
+    }
+
     bool ToolListSection::consumeRowPressed(size_t& index)
     {
         for (size_t i = 0; i < rows.size(); ++i)

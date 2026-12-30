@@ -241,13 +241,11 @@ namespace gts::ui
 
     void UiButtonWidget::build(UiWidgetContext& context, UiHandle parent, const UiButtonDesc& desc)
     {
-        buttonDesc     = desc;
-        pressed        = false;
-        lastStyleState = desc.enabled ? UiStyleState::Normal : UiStyleState::Disabled;
+        buttonDesc = desc;
+        pressed    = false;
 
         rootHandle = context.ui.createNode(context.surface, UiNodeType::Rect, parent);
         context.ui.setLayout(context.surface, rootHandle, desc.layout);
-        setWidgetState(context, rootHandle, desc.visible, desc.enabled, desc.enabled);
         if (!desc.styleClass.empty())
             context.ui.setStyleClass(context.surface, rootHandle, desc.styleClass);
         context.ui.setPayload(context.surface, rootHandle, UiRectData{});
@@ -269,7 +267,6 @@ namespace gts::ui
 
         labelHandle = context.ui.createNode(context.surface, UiNodeType::Text, rootHandle);
         context.ui.setLayout(context.surface, labelHandle, desc.labelLayout);
-        setWidgetState(context, labelHandle, desc.visible, false, false);
         if (!desc.labelStyleClass.empty())
             context.ui.setStyleClass(context.surface, labelHandle, desc.labelStyleClass);
         if (desc.font != nullptr)
@@ -292,7 +289,9 @@ namespace gts::ui
                 semantic.relationships.labelledBy.push_back(labelHandle);
             context.ui.setSemantics(context.surface, rootHandle, semantic);
         }
-        applyPanelStateSkin(context);
+        applyButtonState(context);
+        if (const auto* node = context.document.findNode(rootHandle))
+            lastStyleState = uiStyleStateFromFlags(node->state);
     }
 
     void UiButtonWidget::sync(UiWidgetContext&     context,
@@ -300,12 +299,15 @@ namespace gts::ui
                               UiButtonState        state,
                               const UiButtonStyle& style)
     {
-        if (buttonDesc.visible != state.visible)
-            setVisible(context, state.visible);
+        if (buttonDesc.visible != state.visible || buttonDesc.enabled != state.enabled)
+        {
+            buttonDesc.visible = state.visible;
+            buttonDesc.enabled = state.enabled;
+            applyButtonState(context);
+            applyStateAnimation(context);
+        }
         if (!state.visible)
             return;
-        if (buttonDesc.enabled != state.enabled)
-            setEnabled(context, state.enabled);
         if (buttonDesc.semanticRole == UiSemanticRole::ListItem || buttonDesc.semanticRole == UiSemanticRole::Tab ||
             buttonDesc.semanticRole == UiSemanticRole::MenuItem)
             setSelected(context, state.active);
@@ -399,9 +401,7 @@ namespace gts::ui
     void UiButtonWidget::setEnabled(UiWidgetContext& context, bool enabled)
     {
         buttonDesc.enabled = enabled;
-        setWidgetState(context, rootHandle, buttonDesc.visible, enabled, enabled);
-        setWidgetState(context, labelHandle, buttonDesc.visible, false, false);
-        applyPanelStateSkin(context);
+        applyButtonState(context);
         applyStateAnimation(context);
     }
 
@@ -418,10 +418,16 @@ namespace gts::ui
     void UiButtonWidget::setVisible(UiWidgetContext& context, bool visible)
     {
         buttonDesc.visible = visible;
-        setWidgetState(context, rootHandle, visible, visible && buttonDesc.enabled, visible && buttonDesc.enabled);
-        setWidgetState(context, labelHandle, visible, false, false);
-        applyPanelStateSkin(context);
+        applyButtonState(context);
         applyStateAnimation(context);
+    }
+
+    void UiButtonWidget::applyButtonState(UiWidgetContext& context)
+    {
+        const bool interactive = buttonDesc.visible && buttonDesc.enabled;
+        setWidgetState(context, rootHandle, buttonDesc.visible, interactive, interactive);
+        setWidgetState(context, labelHandle, buttonDesc.visible, false, false);
+        applyPanelStateSkin(context);
     }
 
     UiBindingId UiButtonWidget::bindVisible(UiWidgetContext& context, UiBindingSource source)

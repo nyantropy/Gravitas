@@ -41,12 +41,9 @@ namespace gts::tools
             context,
             actionRow,
             font,
-            std::array<ToolToolbarButtonSlot, 3>{{{"+ Group", toolui::rect(0, 0.08f, 0.29f, 0.8f)},
-                                                  {"Rename", toolui::rect(0.31f, 0.08f, 0.30f, 0.8f)},
-                                                  {"Duplicate", toolui::rect(0.63f, 0.08f, 0.37f, 0.8f)}}});
+            std::array<ToolToolbarButtonSlot, 2>{{{"+ Group", toolui::rect(0, 0.08f, 0.48f, 0.8f)},
+                                                  {"+ Terrain", toolui::rect(0.52f, 0.08f, 0.48f, 0.8f)}}});
         placementRow = dockRow(context, content(), UiDockEdge::Top, 42);
-        terrain.build(
-            context, placementRow, button("+ Terrain", toolui::rect(0, 0.08f, 0.4f, 0.8f), ToolTheme::bodyTextScale));
         document = dockRow(context, content(), UiDockEdge::Bottom, 128);
         modes.build(context,
                     document,
@@ -62,9 +59,8 @@ namespace gts::tools
         actions.build(context,
                       document,
                       font,
-                      std::array<ToolToolbarButtonSlot, 3>{{{"Save", toolui::rect(0, 0.64f, 0.29f, 0.26f)},
-                                                            {"Load", toolui::rect(0.315f, 0.64f, 0.29f, 0.26f)},
-                                                            {"Remove", toolui::rect(0.63f, 0.64f, 0.37f, 0.26f)}}});
+                      std::array<ToolToolbarButtonSlot, 2>{{{"Save", toolui::rect(0, 0.64f, 0.48f, 0.26f)},
+                                                            {"Load", toolui::rect(0.52f, 0.64f, 0.48f, 0.26f)}}});
         pager = dockRow(context, content(), UiDockEdge::Bottom, 46);
         pageButtons.build(context,
                           pager,
@@ -98,6 +94,8 @@ namespace gts::tools
     {
         updateRoot(context, layout, visible);
         const bool showActions = visible && view.hierarchy && !view.details;
+        if (!showActions || view.confirmLoad)
+            menu.close(context);
         if (!visible)
             dialog.close(context);
         const bool canPlace = showActions && view.editingScene && view.prefabChoices.size() > 1;
@@ -118,16 +116,20 @@ namespace gts::tools
         if (showActions)
         {
             nodeActions.sync(context, 0, true, "+ Group", true, false);
-            nodeActions.sync(context, 1, true, "Rename", view.canRemove, false);
-            nodeActions.sync(context, 2, true, "Duplicate", !view.nodeName.empty(), false);
+            nodeActions.sync(context, 1, true, "+ Terrain", true, false);
+            if (view.openObjectMenu)
+            {
+                const auto row = list.rowAt(context.document, context.ui.dispatchResult().hovered);
+                if (row && *row < view.objects.size() && !view.objects[*row].nodeName.empty())
+                    menu.open(context, font, view.objects[*row]);
+            }
         }
-        gts::ui::setWidgetState(context, placementRow, showActions, showActions, false);
-        syncToolButton(context, terrain, showActions, "+ Terrain", true, false);
+        gts::ui::setWidgetState(context, placementRow, canPlace, canPlace, false);
         if (canPlace)
         {
             if (!placement.valid())
                 placement.build(
-                    context, placementRow, toolDropdown(font, "Place prefab", toolui::rect(0.42f, 0.08f, 0.58f, 0.8f)));
+                    context, placementRow, toolDropdown(font, "Place prefab", toolui::rect(0, 0.08f, 1, 0.8f)));
             placement.sync(context, view.prefabChoices, 0);
         }
         gts::ui::setWidgetState(context, listPanel, !view.details, !view.details, false);
@@ -153,7 +155,6 @@ namespace gts::tools
             syncToolButton(context, newDocument, true, "New", true, false);
             actions.sync(context, 0, true, "Save", view.hasDocument && !view.documentName.empty(), false);
             actions.sync(context, 1, true, "Load", !view.documentName.empty(), false);
-            actions.sync(context, 2, true, "Remove", view.canRemove, false);
         }
         if (view.details)
             inspector.sync(context, font, view.propertySections);
@@ -169,7 +170,7 @@ namespace gts::tools
                                    ToolCommandQueue&         commands,
                                    const ToolShellView&      view)
     {
-        if (dialog.onEvent(context, event, commands))
+        if (dialog.onEvent(context, event, commands) || menu.onEvent(context, event, commands, dialog, font))
             return;
         tabs.onEvent(context, event);
         for (size_t i = 0; i < 3; ++i)
@@ -192,26 +193,16 @@ namespace gts::tools
         if (view.hierarchy)
         {
             search.onEvent(context, event, commands, ToolCommandType::FilterHierarchy);
-            terrain.onEvent(context, event);
-            if (terrain.consumePressed())
-                commands.push(ToolCommandType::CreateTerrain);
             nodeActions.onEvent(context, event);
-            const bool group = nodeActions.consumePressed(0);
-            if (group || nodeActions.consumePressed(1))
+            if (nodeActions.consumePressed(0))
             {
-                ToolCommand command(group ? ToolCommandType::CreateGroup : ToolCommandType::RenameNode);
-                command.value = group ? "Group" : view.nodeName;
-                dialog.open(context,
-                            font,
-                            std::move(command),
-                            {group ? "Create group" : "Rename object",
-                             "Object name",
-                             "Object name",
-                             group ? "Create" : "Rename"});
+                ToolCommand command(ToolCommandType::CreateGroup);
+                command.value = "Group";
+                dialog.open(context, font, std::move(command), {"Create group", "Group name", "Name", "Create"});
                 return;
             }
-            if (nodeActions.consumePressed(2))
-                commands.push(ToolCommandType::DuplicateNode);
+            if (nodeActions.consumePressed(1))
+                commands.push(ToolCommandType::CreateTerrain);
             if (placement.valid())
             {
                 placement.onEvent(context, event);
@@ -252,8 +243,6 @@ namespace gts::tools
                 commands.push(ToolCommandType::SaveDocument);
             if (actions.consumePressed(1))
                 changeDocument(ToolCommandType::LoadDocument);
-            if (actions.consumePressed(2))
-                commands.push(ToolCommandType::RemoveNode);
         }
 
         if (view.details)
@@ -318,7 +307,7 @@ namespace gts::tools
             placement.destroy(context);
         modes.destroy(context);
         nodeActions.destroy(context);
-        terrain.destroy(context);
+        menu.close(context);
         newDocument.destroy(context);
         name.destroy(context);
         actions.destroy(context);

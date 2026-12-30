@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 #include "Entity.h"
 
 namespace gts::tools
@@ -9,6 +10,8 @@ namespace gts::tools
     struct ToolPrefabAnchorComponent
     {
         std::string name;
+        // The host depends on these top-level branches retaining their names and hierarchy.
+        std::vector<std::string> requiredBranches{};
     };
 
     // A runtime representation can stand in for a named child of a scene placement.

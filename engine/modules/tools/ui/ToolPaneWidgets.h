@@ -117,6 +117,7 @@ namespace gts::tools
                   const std::string&                        title = {},
                   std::optional<size_t>                     total = {});
         void onEvent(gts::ui::UiWidgetContext& context, UiEvent& event);
+        std::optional<size_t> rowAt(const UiDocument& document, UiHandle target) const;
         bool consumeRowPressed(size_t& index);
         bool consumeToggle(size_t& index);
         void destroy(gts::ui::UiWidgetContext& context);

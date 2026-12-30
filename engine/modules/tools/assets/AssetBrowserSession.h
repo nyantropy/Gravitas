@@ -36,6 +36,7 @@ namespace gts::tools
         uint32_t                                   variant  = 0;
         uint32_t                                   material = 0;
         std::optional<assets::MaterialColorSource> preview;
+        bool                                       canPlace() const;
         const Draft*                               draft() const;
         const assets::AssetAppearances&            appearances() const;
         const assets::Appearance&                  selectedAppearance() const;
@@ -49,6 +50,7 @@ namespace gts::tools
 
         std::string                     manifestPath;
         std::string                     resourcePath;
+        std::string                     thumbnail;
         std::string                     displayName;
         bool                            matches = true;
         assets::AssetManifest           manifest;

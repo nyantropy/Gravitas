@@ -9,5 +9,6 @@ namespace gts::input::defaults::tools
     inline constexpr const char* OrbitAction       = "engine.tool_camera_look";
     inline constexpr const char* PanAction         = "engine.tool_viewport_pan";
     inline constexpr const char* NavigationContext = "engine.tools.navigation";
+    inline constexpr const char* DeleteAction      = "engine.tools.delete";
     void install(InputBindingRegistry& registry);
 }

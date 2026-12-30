@@ -11,6 +11,7 @@
 
 #include "ModelBundleSerializer.h"
 #include "ClothPreparation.h"
+#include "ModelThumbnail.h"
 #include "AssetSerializers.h"
 #include "RuntimeAssetPolicy.h"
 #include "GtsScalarImagePacking.h"
@@ -515,6 +516,25 @@ namespace gts::rendering
             }
             const auto path = outputDirectory / assets::expectedCookedModelAssetPath(sourcePath).filename();
             result.outputs.push_back({CookedAssetOutputType::Model, path, referenceForCookedOutput(path)});
+        }
+
+        if (options.generateThumbnail)
+        {
+            const auto           path = outputDirectory / assets::expectedCookedThumbnailPath(sourcePath).filename();
+            const auto           reference = referenceForCookedOutput(path);
+            TextureCookerOptions settings;
+            settings.role    = TextureCookRole::UiColor;
+            settings.sampler = defaultSamplerForTextureCookRole(settings.role, settings.generateMipmaps);
+            auto cooked =
+                TextureCooker::cookTexture(modelThumbnail(model, collisionMesh), reference.id, settings, sourcePath);
+            result.diagnostics.insert(result.diagnostics.end(), cooked.diagnostics.begin(), cooked.diagnostics.end());
+            if (cooked.hasErrors())
+            {
+                result.outputs.clear();
+                return result;
+            }
+            result.textures.push_back(std::move(cooked.texture));
+            result.outputs.insert(result.outputs.end() - 1, {CookedAssetOutputType::Texture, path, reference});
         }
 
         // Encode the complete plan before touching the destination. Publish the model entry last.
