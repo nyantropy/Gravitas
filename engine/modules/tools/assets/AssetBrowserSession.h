@@ -48,6 +48,7 @@ namespace gts::tools
         uint32_t
         applyCommand(const ToolCommand& command, uint32_t selection, std::span<const assets::AppearancePart> parts);
 
+        std::string                     key() const;
         std::string                     manifestPath;
         std::string                     resourcePath;
         std::string                     thumbnail;
@@ -69,7 +70,7 @@ namespace gts::tools
         const std::string&                    filter() const;
         void                                  setFilter(std::string query);
 
-        void select(const std::string& manifestPath);
+        void select(const std::string& key);
 
         private:
         std::size_t                    displayedIndex() const;
@@ -78,7 +79,7 @@ namespace gts::tools
         DirectoryListing               listing{".json"};
         std::vector<AssetBrowserEntry> entries;
         size_t                         selectedEntry = 0;
-        std::string                    selectedPath;
+        std::string                    selectedKey;
         std::string                    search;
     };
 } // namespace gts::tools

@@ -3796,7 +3796,7 @@ engine command-line parser. Maintained example presets live in
 and use workspace discovery. Keep presets that target a specific scene, model
 or effect in the application. A preset has optional `tools` and `screenshots`
 objects. Tools fields include visible, workspace (world/particles/assets/dialogue), scene,
-visualEvaluation, debugDraw, gizmos, particleEffect, assetManifest and selected
+visualEvaluation, debugDraw, gizmos, particleEffect, assetKey and selected
 emitter/module. Screenshot fields are enabled, afterSeconds, intervalSeconds,
 count, directory and exitAfterCapture. The default workspace is **World**.
 An explicit workspace takes priority. Without one, a preset targeting a
@@ -4190,7 +4190,7 @@ unloading or regenerating the scene.
 In **Assets**, scroll the list with the wheel or move focus with
 **Up/Down**. The first manifest in path order supplies the initial preview.
 Click a row or press **Enter** to select it. An application preset's
-`assetManifest` selects the matching entry after discovery, including
+`assetKey` (for example `model:arch` or `prefab:Gate`) selects the matching entry after discovery, including
 entries outside the initial viewport. Assets checks for `asset.json` files
 on entry and about once a second while active. It rereads a manifest when
 its modification time or size changes, unless that asset has unsaved edits.

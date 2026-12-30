@@ -1,3 +1,4 @@
+#include "VisualAsset.h"
 #include "WorldEditorSession.h"
 
 #include <algorithm>
@@ -42,9 +43,9 @@ namespace gts::tools
 {
     namespace
     {
-        std::filesystem::path assetsRoot()
+        std::filesystem::path projectResources()
         {
-            return GtsPaths::getProjectRoot() / "resources/assets";
+            return GtsPaths::getProjectRoot() / "resources";
         }
 
         std::unordered_set<EntityId> proxyTargets(ECSWorld& world)
@@ -110,11 +111,11 @@ namespace gts::tools
 
         Entity spawnDocument(const EcsControllerContext& ctx,
                              const scene::Composition&   document,
-                             Entity anchor,
-                             bool   sceneFile)
+                             Entity                      anchor,
+                             bool                        sceneFile)
         {
             auto&        world = ctx.world;
-            const Entity root  = document.instantiate(ctx, assetsRoot());
+            const Entity root  = document.instantiate(ctx, assets::AssetCatalog(projectResources()));
             try
             {
                 if (anchor != INVALID_ENTITY)
@@ -261,7 +262,7 @@ namespace gts::tools
         if (!std::holds_alternative<TransformEdit>(edit.change))
             parentChoices.clear();
 
-        auto&      world     = ctx.world;
+        auto& world = ctx.world;
         if (const auto* name = std::get_if<NameEdit>(&edit.change))
         {
             document.name                                           = forward ? name->after : name->before;
@@ -301,7 +302,7 @@ namespace gts::tools
             if (subtree->adding == forward)
             {
                 requireNodeName(node.name);
-                const Entity added = node.instantiate(ctx, parent, assetsRoot());
+                const Entity added = node.instantiate(ctx, parent, assets::AssetCatalog(projectResources()));
                 siblings.insert(position, node);
                 select(state, added, "Added " + node.name);
             }
@@ -322,7 +323,7 @@ namespace gts::tools
                 scene::Node folder;
                 folder.name      = group->name;
                 const auto child = transform::findAttachment(world, parent, slot.name);
-                const auto added = folder.instantiate(ctx, parent, assetsRoot());
+                const auto added = folder.instantiate(ctx, parent, assets::AssetCatalog(projectResources()));
                 transform::attachOwnedChild(world, child, added, slot.name);
                 folder.children.push_back(std::move(slot));
                 slot     = std::move(folder);
@@ -362,7 +363,7 @@ namespace gts::tools
                 auto&       siblings = childrenOf(parent);
                 const auto  index    = node - siblings.data();
                 transform::attachOwnedChild(world, entity, newParent, name);
-                node->name                                                = name;
+                node->name = name;
                 if (parent != newParent)
                 {
                     auto moved = std::move(*node);
@@ -389,7 +390,10 @@ namespace gts::tools
 
         if (const auto* collision = std::get_if<ColliderEdit>(&edit.change))
         {
-            node->setColliders(world, entity, assetsRoot(), forward ? collision->after : collision->before);
+            node->setColliders(world,
+                               entity,
+                               assets::AssetCatalog(projectResources()),
+                               forward ? collision->after : collision->before);
             const auto selection = forward ? collision->selection : collision->previousSelection;
             debugdraw::ensureSettings(world).colliderHighlight = {selection, entity, {}};
             select(state, entity, "Edited colliders  |  " + node->name);
@@ -403,7 +407,8 @@ namespace gts::tools
             const auto& previous = std::get<scene::Visual>(node->source);
             if (visual->modelId != previous.modelId)
             {
-                const Entity replacement = visual->instantiate(ctx, node->local, assetsRoot(), node->colliders, parent);
+                const Entity replacement = visual->instantiate(
+                    ctx, node->local, assets::AssetCatalog(projectResources()), node->colliders, parent);
                 for (const auto& child : node->children)
                 {
                     const Entity attached = transform::findAttachment(world, entity, child.name);
@@ -415,7 +420,7 @@ namespace gts::tools
                 entity = replacement;
             }
             else if (visual->unlit != previous.unlit || visual->appearance != previous.appearance)
-                visual->prepare(ctx, assetsRoot()).applyMaterial(world, entity);
+                visual->prepare(ctx, assets::AssetCatalog(projectResources())).applyMaterial(world, entity);
             else
                 rendering::setVisualTint(world, entity, glm::vec4(visual->tint, 1));
         }
@@ -424,7 +429,7 @@ namespace gts::tools
         else if (const auto* light = std::get_if<PointLightComponent>(&source))
             world.addComponent(entity, *light);
         else
-            std::get<scene::Effect>(source).apply(world, entity, assetsRoot());
+            std::get<scene::Effect>(source).apply(world, entity, assets::AssetCatalog(projectResources()));
         node->source = source;
         select(state, entity, "Updated " + node->name);
     }
@@ -437,7 +442,7 @@ namespace gts::tools
     {
         hierarchy      = true;
         details        = false;
-        auto& world = ctx.world;
+        auto& world    = ctx.world;
         bool  grounded = point.has_value();
         if (!point)
         {
@@ -465,7 +470,7 @@ namespace gts::tools
         try
         {
             const auto position = *point;
-            glm::vec3 anchor{0};
+            glm::vec3  anchor{0};
             if (bounds)
             {
                 anchor = (bounds->min + bounds->max) * 0.5f;
@@ -528,12 +533,12 @@ namespace gts::tools
         }
 
         // Load the editor document first so the host borrows exactly the revision World will edit.
-        scene::CompositionLibrary library;
+        scene::CompositionLibrary library(projectResources());
         if (!openedName.empty())
         {
             reload.file     = openedName;
-            const auto path = GtsPaths::getProjectRoot() / "resources" / (editingScene ? "scenes" : "prefabs") /
-                              (openedName + ".json");
+            const auto path = editingScene ? projectResources() / "scenes" / (openedName + ".json")
+                                           : library.catalog().resolve({assets::AssetKind::Prefab, openedName}).path;
             reload.revision = sourceRevision(path);
             reload.document = library.load(path);
             if (!reload.revision || reload.revision != sourceRevision(path))
@@ -608,10 +613,10 @@ namespace gts::tools
                 replaceChild(world, sceneAnchor, openedName, replacement);
             else if (world.hasComponent<TransformComponent>(root))
                 world.destroyEntity(root);
-            root           = replacement;
+            root                  = replacement;
             const Entity selected = tree.restore(world, root, bookmark);
-            details        = false;
-            refreshSeconds = 0;
+            details               = false;
+            refreshSeconds        = 0;
             select(state, selected == INVALID_ENTITY ? root : selected, "Layout restored");
         }
         catch (const std::exception& error)
@@ -633,7 +638,7 @@ namespace gts::tools
                 hierarchy = command.index != 0;
                 details   = command.index == 2;
                 if (details)
-                    inspector.refreshChoices(assetsRoot());
+                    inspector.refreshChoices(projectResources() / "assets");
                 refreshSeconds = 0;
                 revealed       = INVALID_ENTITY;
                 break;
@@ -717,8 +722,8 @@ namespace gts::tools
                 {
                     if (!editingScene || !scene::validCompositionName(command.value))
                         throw std::runtime_error("Choose a prefab to place in the scene");
-                    const auto path = GtsPaths::getProjectRoot() / "resources/prefabs" / (command.value + ".json");
-                    node.source     = scene::PrefabReference{command.value, scene::CompositionLibrary{}.load(path)};
+                    node.source = scene::PrefabReference{
+                        command.value, scene::CompositionLibrary(projectResources()).prefab(command.value)};
                 }
                 place(ctx, state, std::move(node));
                 details = command.type == ToolCommandType::CreateTerrain;
@@ -836,9 +841,9 @@ namespace gts::tools
                 if (command.type != ToolCommandType::EditSource && !duplicateAtRoot &&
                     (requiredBranch(world, root, target) || proxyTargets(world).contains(target.id)))
                     throw std::runtime_error("A scene object requires this attachment name and parent");
-                const auto&  node     = *selected;
-                const auto&  siblings = parent == root ? document.children : findNode(world, parent)->children;
-                edit.siblingIndex     = static_cast<std::size_t>(&node - siblings.data());
+                const auto& node     = *selected;
+                const auto& siblings = parent == root ? document.children : findNode(world, parent)->children;
+                edit.siblingIndex    = static_cast<std::size_t>(&node - siblings.data());
                 if (command.type == ToolCommandType::RemoveNode)
                     edit.change = SubtreeEdit{node, false};
                 else if (command.type == ToolCommandType::GroupNode)
@@ -977,15 +982,20 @@ namespace gts::tools
             case ToolCommandType::SaveDocument:
             case ToolCommandType::LoadDocument:
             {
-                const bool switching = command.type == ToolCommandType::SwitchDocument;
-                const bool create    = switching || command.type == ToolCommandType::NewDocument;
+                const bool  switching = command.type == ToolCommandType::SwitchDocument;
+                const bool  create    = switching || command.type == ToolCommandType::NewDocument;
                 const bool  fromTree  = command.type == ToolCommandType::LoadDocument && !command.value.empty();
                 const auto& name      = fromTree ? command.value : fileName;
                 const bool  sceneFile = editingScene && !fromTree;
                 if (!create && !scene::validCompositionName(name))
                     throw std::runtime_error("Use letters, numbers, - or _ in the file name");
-                const auto resources = GtsPaths::getProjectRoot() / "resources";
-                const auto path      = resources / (sceneFile ? "scenes" : "prefabs") / (name + ".json");
+                const auto                resources = GtsPaths::getProjectRoot() / "resources";
+                scene::CompositionLibrary library(resources);
+                const bool                saving = command.type == ToolCommandType::SaveDocument;
+                const auto                key    = assets::AssetKey{assets::AssetKind::Prefab, name};
+                const auto path = sceneFile || create || (saving && !library.catalog().entries().contains(key))
+                                      ? resources / (sceneFile ? "scenes" : "prefabs") / (name + ".json")
+                                      : library.catalog().resolve(key).path;
                 if (command.type == ToolCommandType::SaveDocument)
                 {
                     if (sceneAnchor != INVALID_ENTITY && openedName != fileName)
@@ -995,9 +1005,13 @@ namespace gts::tools
                     if (!world.hasComponent<TransformComponent>(root))
                         throw std::runtime_error("No document to save");
                     PendingSave save(path, openedName == fileName ? openedRevision : std::nullopt);
-                    document.save(save.stagingPath());
+                    auto        saved = document;
+                    if (openedName != fileName)
+                        saved.id = fileName;
+                    saved.save(save.stagingPath());
                     openedRevision = save.publish();
-                    state.status = "Saved " + path.filename().string();
+                    document.id    = saved.id;
+                    state.status   = "Saved " + path.filename().string();
                 }
                 else
                 {
@@ -1024,7 +1038,7 @@ namespace gts::tools
                     if (!create)
                     {
                         revision = sourceRevision(path);
-                        loaded   = *scene::CompositionLibrary{}.load(path);
+                        loaded   = *library.load(path);
                         if (!revision || revision != sourceRevision(path))
                             throw std::runtime_error("Source changed during load. Load it again.");
                         replacement = spawnDocument(ctx, loaded, nextAnchor, sceneFile);
@@ -1046,8 +1060,7 @@ namespace gts::tools
                     {
                         try
                         {
-                            const auto saved =
-                                scene::CompositionLibrary{}.load(resources / "prefabs" / (openedName + ".json"));
+                            const auto saved = library.prefab(openedName);
                             replaceChild(
                                 world, sceneAnchor, openedName, spawnDocument(ctx, *saved, sceneAnchor, false));
                         }
@@ -1110,8 +1123,8 @@ namespace gts::tools
 
     const scene::Node* WorldEditorSession::updateHierarchy(const EcsControllerContext& ctx, Entity selection)
     {
-        auto&       world    = ctx.world;
-        const auto* selected = findNode(world, selection);
+        auto&       world           = ctx.world;
+        const auto* selected        = findNode(world, selection);
         details                     = details && world.hasComponent<TransformComponent>(selection);
         const bool changedSelection = selection != revealed;
         revealed                    = selection;
@@ -1150,11 +1163,16 @@ namespace gts::tools
                 if (definitions.refresh({directory}))
                 {
                     prefabChoices = {{0, "Place prefab..."}};
-                    for (const auto& file : definitions.files())
+                    try
                     {
-                        const auto stem = file.stem().string();
-                        if (file.parent_path() == directory && scene::validCompositionName(stem))
-                            prefabChoices.push_back({0, stem});
+                        const assets::AssetCatalog catalog(projectResources());
+                        for (const auto& [key, file] : catalog.entries())
+                            if (key.kind == assets::AssetKind::Prefab)
+                                prefabChoices.push_back({0, key.id});
+                    }
+                    catch (const std::exception& error)
+                    {
+                        world.getSingleton<EngineToolStateComponent>().status = error.what();
                     }
                     std::sort(prefabChoices.begin() + 1,
                               prefabChoices.end(),
@@ -1217,11 +1235,11 @@ namespace gts::tools
         if (!hierarchy)
             return;
 
-        const auto targets   = proxyTargets(world);
-        const bool required  = selected && requiredBranch(world, root, revealed);
-        const bool bound     = required || targets.contains(revealed.id);
-        view.documentName    = fileName;
-        view.hasDocument     = root != INVALID_ENTITY;
+        const auto targets  = proxyTargets(world);
+        const bool required = selected && requiredBranch(world, root, revealed);
+        const bool bound    = required || targets.contains(revealed.id);
+        view.documentName   = fileName;
+        view.hasDocument    = root != INVALID_ENTITY;
         if (details)
         {
             const auto describeRuntime = [&](ToolPropertySection& info)

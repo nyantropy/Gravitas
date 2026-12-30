@@ -19,7 +19,7 @@ namespace gts::tools
 {
     bool ToolStartupOptions::hasAnyToolState() const
     {
-        return hasVisible || hasWorkspace || !particleEffect.empty() || !assetManifest.empty() || hasVisualEvaluation ||
+        return hasVisible || hasWorkspace || !particleEffect.empty() || !assetKey.empty() || hasVisualEvaluation ||
                hasDebugDraw || hasGizmos || hasSelectedEmitter || hasSelectedModule;
     }
 
@@ -136,8 +136,8 @@ namespace gts::tools
                 preset.tools.scene = *scene;
             if (const auto particleEffect = tools->findString("particleEffect"))
                 preset.tools.particleEffect = *particleEffect;
-            if (const auto assetManifest = tools->findString("assetManifest"))
-                preset.tools.assetManifest = *assetManifest;
+            if (const auto assetKey = tools->findString("assetKey"))
+                preset.tools.assetKey = *assetKey;
             if (const auto selectedEmitter = tools->findUInt64("selectedEmitter");
                 selectedEmitter && *selectedEmitter <= std::numeric_limits<size_t>::max())
             {

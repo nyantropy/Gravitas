@@ -27,7 +27,7 @@ namespace gts::tools
 
         std::string scene;
         std::string particleEffect;
-        std::string assetManifest;
+        std::string assetKey;
 
         bool   hasSelectedEmitter = false;
         size_t selectedEmitter    = 0;

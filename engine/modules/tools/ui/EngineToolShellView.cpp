@@ -43,7 +43,7 @@ namespace gts::tools
     static std::string effectPath(const std::filesystem::path& path)
     {
         std::error_code error;
-        const auto target = std::filesystem::weakly_canonical(path, error);
+        const auto      target = std::filesystem::weakly_canonical(path, error);
         return (error ? path.lexically_normal() : target).generic_string();
     }
 
@@ -139,7 +139,7 @@ namespace gts::tools
             if (!entry.matches)
                 continue;
             auto& row    = view.assets.emplace_back();
-            row.id       = entry.manifestPath;
+            row.id       = entry.key();
             row.selected = &entry == asset;
             row.warning  = !entry.valid || entry.sourceMissing;
             row.primary  = entry.displayName;

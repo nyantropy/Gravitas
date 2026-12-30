@@ -215,9 +215,9 @@ namespace gts::tools
         }
         if (activeWorkspace != ToolWorkspace::Dialogue)
         {
-            auto& settings             = debugdraw::ensureSettings(ctx.world);
-            view.debugGuidesAvailable  = settings.enabled && activeWorkspace != ToolWorkspace::Particles;
-            view.overlays              = settings.overlays;
+            auto& settings            = debugdraw::ensureSettings(ctx.world);
+            view.debugGuidesAvailable = settings.enabled && activeWorkspace != ToolWorkspace::Particles;
+            view.overlays             = settings.overlays;
             view.colliderFilter = worldActive
                                       ? settings.colliderFilter(ctx.world, state.selectedEntity)
                                       : debugdraw::ColliderFilter{settings.assetColliders, settings.assetColliders};
@@ -225,8 +225,8 @@ namespace gts::tools
             auto& highlight = settings.colliderHighlight;
             if (highlight.shape != 0)
             {
-                const auto* asset      = activeWorkspace == ToolWorkspace::Assets ? assetSession.selected() : nullptr;
-                const auto  entity     = state.selectedEntity;
+                const auto* asset       = activeWorkspace == ToolWorkspace::Assets ? assetSession.selected() : nullptr;
+                const auto  entity      = state.selectedEntity;
                 const bool  validAsset  = view.colliderFilter.solids && asset && asset->valid &&
                                           highlight.manifest == asset->manifestPath &&
                                           highlight.shape <= asset->colliders().size();
@@ -250,8 +250,7 @@ namespace gts::tools
                 dispatch.dragPayload.type == "world.asset")
             {
                 const auto& assets = assetSession.assets();
-                const auto  found =
-                    std::ranges::find(assets, dispatch.dragPayload.label, &AssetBrowserEntry::manifestPath);
+                const auto  found  = std::ranges::find(assets, dispatch.dragPayload.label, &AssetBrowserEntry::key);
                 if (found != assets.end() && found->canPlace())
                     dragging = &*found;
             }
@@ -318,9 +317,9 @@ namespace gts::tools
             previewNeedsReset = true;
         }
 
-        if (!options.assetManifest.empty())
+        if (!options.assetKey.empty())
         {
-            assetSession.select(options.assetManifest);
+            assetSession.select(options.assetKey);
             if (!options.hasWorkspace)
                 activeWorkspace = ToolWorkspace::Assets;
         }

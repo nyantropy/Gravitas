@@ -24,6 +24,11 @@ namespace gts::tools
         }
     } // namespace
 
+    std::string AssetBrowserEntry::key() const
+    {
+        return valid ? "model:" + manifest.id : manifestPath;
+    }
+
     bool AssetBrowserEntry::canPlace() const
     {
         return valid && !sourceMissing && !history.dirty();
@@ -224,7 +229,11 @@ namespace gts::tools
         namespace fs = std::filesystem;
         bool changed = listing.refresh(roots);
         // Discarding an orphan also releases its row to a staged copy on the next refresh.
-        if (changed || std::ranges::any_of(entries, [](const auto& entry) { return entry.sourceMissing && !entry.valid; }))
+        if (changed || std::ranges::any_of(entries,
+                                           [](const auto& entry)
+                                           {
+                                               return entry.sourceMissing && !entry.valid;
+                                           }))
         {
             changed = true;
             std::map<std::string, fs::path> manifestPaths;
@@ -297,7 +306,7 @@ namespace gts::tools
                 entry.preview.reset();
                 entry.editStatus.clear();
             }
-            entry.manifest    = std::move(loaded);
+            entry.manifest = std::move(loaded);
             const auto thumbnail =
                 assets::expectedCookedThumbnailPath(fs::path("resources/assets") / entry.manifest.sourceModelPath);
             entry.thumbnail   = entry.valid && fs::is_regular_file(thumbnail, error) ? thumbnail.generic_string() : "";
@@ -361,9 +370,9 @@ namespace gts::tools
                             (entry.valid && toolui::matchesSearch(entry.manifest.id, search));
     }
 
-    void AssetBrowserSession::select(const std::string& manifestPath)
+    void AssetBrowserSession::select(const std::string& key)
     {
-        selectedPath = normalizedPathString(manifestPath);
+        selectedKey = key;
         clampSelection();
     }
 
@@ -376,29 +385,18 @@ namespace gts::tools
             return;
         }
 
-        if (!selectedPath.empty())
+        if (!selectedKey.empty())
         {
-            const auto it = std::find_if(entries.begin(),
-                                         entries.end(),
-                                         [&](const AssetBrowserEntry& entry)
-                                         {
-                                             const auto& path = entry.manifestPath;
-                                             if (path == selectedPath)
-                                                 return true;
-                                             if (!path.ends_with(selectedPath))
-                                                 return false;
-                                             const char separator = path[path.size() - selectedPath.size() - 1u];
-                                             return separator == '/' || separator == '\\';
-                                         });
+            const auto it = std::ranges::find(entries, selectedKey, &AssetBrowserEntry::key);
             if (it != entries.end())
             {
                 selectedEntry = static_cast<size_t>(std::distance(entries.begin(), it));
-                selectedPath  = it->manifestPath;
+                selectedKey   = it->key();
                 return;
             }
         }
 
         selectedEntry = std::min(selectedEntry, entries.size() - 1u);
-        selectedPath  = entries[selectedEntry].manifestPath;
+        selectedKey   = entries[selectedEntry].key();
     }
 } // namespace gts::tools
