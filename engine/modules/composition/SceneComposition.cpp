@@ -89,13 +89,14 @@ namespace gts::scene
                     kind = Kind::Effect;
                     effect->apply(world, entity, catalog);
                 }
-                transform::attachOwnedChild(world, entity, parent, node.name);
+                if (parent != INVALID_ENTITY)
+                    transform::attachOwnedChild(world, entity, parent, node.name);
                 if (const auto* prefab = std::get_if<PrefabReference>(&node.source))
                 {
                     kind = Kind::Prefab;
                     if (!validCompositionName(prefab->id) || !node.children.empty())
                         throw std::runtime_error("Invalid prefab placement: " + node.name);
-                    if (!prefab->definition)
+                    if (!prefab->definition || prefab->definition->id != prefab->id)
                         throw std::runtime_error("Unresolved prefab: " + prefab->id);
                     // The instance's local transform replaces the definition's authoring placement.
                     for (const auto& child : prefab->definition->children)
@@ -104,7 +105,8 @@ namespace gts::scene
                 else
                     for (const auto& child : node.children)
                         instantiateNode(child, context, entity, catalog);
-                world.addComponent(entity, CompositionNodeComponent{kind});
+                const auto* link = std::get_if<PrefabReference>(&node.source);
+                world.addComponent(entity, CompositionNodeComponent{kind, link ? link->id : std::string{}});
             }
             catch (...)
             {

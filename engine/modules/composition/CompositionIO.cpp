@@ -284,6 +284,20 @@ namespace gts::scene
         return load(assetsById.resolve({assets::AssetKind::Prefab, id}).path);
     }
 
+    Node CompositionLibrary::placement(const assets::AssetKey& key)
+    {
+        Node node;
+        node.name = assetsById.resolve(key).displayName;
+        if (key.kind == assets::AssetKind::Prefab)
+            node.source = PrefabReference{key.id, prefab(key.id)};
+        else
+        {
+            node.source      = Visual{key.id};
+            node.local.scale = assetsById.model(key.id).scale;
+        }
+        return node;
+    }
+
     CompositionLibrary::References CompositionLibrary::validateProject()
     {
         References users;

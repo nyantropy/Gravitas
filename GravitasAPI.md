@@ -3560,6 +3560,12 @@ fresh library to read edits. To create a link in code use
 `PrefabReference{"Gate", library.load("resources/prefabs/Gate.json")}`.
 Saving preserves the reference. Each instantiation borrows the supplied AssetCatalog and creates independent entities and colliders.
 
+Use `library.placement({gts::assets::AssetKind::Prefab, "Gate"})` or a model
+key to prepare a placeable `Node`. Set its local transform and name, then
+call `node.instantiate(ctx, parent, library.catalog())`. Pass `INVALID_ENTITY`
+for an independent root. Models start with their manifest scale and prefab
+links start at identity. A linked node exposes its ID in `CompositionNodeComponent::prefabId`.
+
 `Composition::instantiate(ctx, catalog)` creates a fresh root in
 `ctx.world`. `Node::instantiate(ctx, parent, catalog)` adds one named
 subtree. Descendants follow [owned child lifetime](#named-attachments-and-lifetime).

@@ -79,7 +79,8 @@ namespace gts::scene
             Terrain
         };
 
-        Kind kind;
+        Kind        kind;
+        std::string prefabId{};
     };
 
     struct Node
@@ -113,6 +114,7 @@ namespace gts::scene
         explicit CompositionLibrary(std::filesystem::path resources = "resources");
         const assets::AssetCatalog&        catalog() const;
         std::shared_ptr<const Composition> prefab(const std::string& id);
+        Node                               placement(const assets::AssetKey& key);
         using References = std::map<assets::AssetKey, std::vector<std::string>>;
         References                         validateProject();
         std::shared_ptr<const Composition> load(const std::filesystem::path& path);
