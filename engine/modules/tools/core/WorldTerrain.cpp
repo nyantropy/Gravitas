@@ -1,4 +1,5 @@
 #include "WorldEditorSession.h"
+#include "DynamicMeshComponent.h"
 
 #include <algorithm>
 #include <cmath>

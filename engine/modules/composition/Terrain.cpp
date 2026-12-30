@@ -1,3 +1,4 @@
+#include "DynamicMeshComponent.h"
 #include "Terrain.h"
 
 #include <algorithm>
@@ -29,21 +30,6 @@ namespace gts::scene
             }
         }
     } // namespace
-
-    void Terrain::validate() const
-    {
-        if (!(size.x >= 0.5f && size.x <= 256 && size.y >= 0.5f && size.y <= 256) || cells.x < 1 || cells.x > 256 ||
-            cells.y < 1 || cells.y > 256 || heights.size() != static_cast<size_t>((cells.x + 1) * (cells.y + 1)) ||
-            !std::ranges::all_of(heights,
-                                 [](float h)
-                                 {
-                                     return std::isfinite(h);
-                                 }))
-            throw std::invalid_argument("Invalid terrain dimensions or height samples");
-        if (!validColor(tint) || (!colors.empty() && colors.size() != heights.size()) ||
-            !std::ranges::all_of(colors, validColor))
-            throw std::invalid_argument("Expected one RGB color in [0,1] per terrain sample");
-    }
 
     float Terrain::heightAt(glm::vec2 local) const
     {

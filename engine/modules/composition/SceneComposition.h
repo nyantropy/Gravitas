@@ -14,7 +14,10 @@
 #include "PointLightComponent.h"
 #include "TransformComponent.h"
 #include "Terrain.h"
-#include "VisualAsset.h"
+namespace gts::rendering
+{
+    class VisualAsset;
+}
 
 class ECSWorld;
 struct EcsControllerContext;
@@ -47,6 +50,7 @@ namespace gts::scene
         float       emissionStrength = 1.0f;
         bool        enabled          = true;
 
+        void validatePath() const;
         void apply(ECSWorld& world, Entity entity, const std::filesystem::path& assetsRoot) const;
     };
 
@@ -56,7 +60,7 @@ namespace gts::scene
 
     struct PrefabReference
     {
-        std::string name;
+        std::string                        name;
         std::shared_ptr<const Composition> definition;
     };
 
@@ -85,6 +89,7 @@ namespace gts::scene
         std::vector<Node>  children;
         ColliderOverride   colliders;
 
+        void validateColliders(const std::vector<physics::ColliderShape>& shapes) const;
         void
         setColliders(ECSWorld& world, Entity entity, const std::filesystem::path& assetsRoot, ColliderOverride shapes);
 
@@ -98,7 +103,7 @@ namespace gts::scene
         TransformComponent placement;
         std::vector<Node>  children;
 
-        void               save(const std::filesystem::path& path) const;
+        void   save(const std::filesystem::path& path) const;
         Entity instantiate(const EcsControllerContext& context, const std::filesystem::path& assetsRoot) const;
     };
     class CompositionLibrary

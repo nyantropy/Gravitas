@@ -1,7 +1,9 @@
 #pragma once
 
 #include <vector>
-#include "DynamicMeshComponent.h"
+#include "Entity.h"
+class ECSWorld;
+struct DynamicMeshComponent;
 #include "GlmConfig.h"
 
 namespace gts::scene

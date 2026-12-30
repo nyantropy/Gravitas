@@ -3476,6 +3476,9 @@ draw snapshots. Children retain their own visibility.
 
 #### Scene composition
 
+The CPU target `gravitas_composition_io` owns document loading and saving.
+Use `gravitas_composition` for instantiation in a rendering world.
+
 Use [`gts::scene::Composition`](engine/modules/composition/SceneComposition.h)
 for an authored scene hierarchy or a reusable prefab. The host scene owns
 placement and gameplay. A composition describes only authored values. It
