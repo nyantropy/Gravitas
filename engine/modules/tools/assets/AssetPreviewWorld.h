@@ -2,6 +2,11 @@
 #include "ToolExecutionInputs.h"
 #include "GlmConfig.h"
 #include "AssetManifest.h"
+#include <memory>
+namespace gts::scene
+{
+    struct Composition;
+}
 #include "ColliderGuides.h"
 #include "ColliderShape.h"
 #include "ECSWorld.h"
@@ -24,6 +29,7 @@ namespace gts
 
 namespace gts::tools
 {
+    struct AssetBrowserEntry;
     struct AssetPreviewClip
     {
         uint32_t              id;
@@ -47,33 +53,32 @@ namespace gts::tools
         float                          step;
     };
 
-    inline constexpr ClothParameter ClothParameters[] = {
-        {"Gravity", &assets::ClothSettings::gravity, 30, 0.1f},
-        {"Damping", &assets::ClothSettings::damping, 30, 0.5f},
-        {"Stretch", &assets::ClothSettings::stretch, 1000, 0.1f},
-        {"Bend", &assets::ClothSettings::bend, 1000, 1},
-        {"Anchor", &assets::ClothSettings::attachment, 1000, 5},
-        {"Thickness", &assets::ClothSettings::thicknessMm, 50, 0.5f},
-        {"Friction", &assets::ClothSettings::friction, 1, 0.05f}};
+    inline constexpr ClothParameter ClothParameters[] = {{"Gravity", &assets::ClothSettings::gravity, 30, 0.1f},
+                                                         {"Damping", &assets::ClothSettings::damping, 30, 0.5f},
+                                                         {"Stretch", &assets::ClothSettings::stretch, 1000, 0.1f},
+                                                         {"Bend", &assets::ClothSettings::bend, 1000, 1},
+                                                         {"Anchor", &assets::ClothSettings::attachment, 1000, 5},
+                                                         {"Thickness", &assets::ClothSettings::thicknessMm, 50, 0.5f},
+                                                         {"Friction", &assets::ClothSettings::friction, 1, 0.05f}};
 
     struct AssetPreviewPlayback
     {
         // The preview owns these choices until the displayed asset changes.
-        std::span<const AssetPreviewClip> clips;
-        uint32_t                          selected        = 0;
-        double                            timeSeconds     = 0;
-        float                             durationSeconds = 0;
-        bool                              playing         = false;
-        bool                              reverse         = false;
-        uint32_t                          clothSelection  = 0;
-        ClothView                         clothView       = ClothView::Isolate;
-        float                             clothShift      = 0;
-        assets::ClothSettings             clothSettings{};
-        float                             clothStepMs     = 0;
-        size_t                            particles       = 0;
-        size_t                            triangles       = 0;
+        std::span<const AssetPreviewClip>       clips;
+        uint32_t                                selected        = 0;
+        double                                  timeSeconds     = 0;
+        float                                   durationSeconds = 0;
+        bool                                    playing         = false;
+        bool                                    reverse         = false;
+        uint32_t                                clothSelection  = 0;
+        ClothView                               clothView       = ClothView::Isolate;
+        float                                   clothShift      = 0;
+        assets::ClothSettings                   clothSettings{};
+        float                                   clothStepMs = 0;
+        size_t                                  particles   = 0;
+        size_t                                  triangles   = 0;
         std::span<const assets::AppearancePart> parts{};
-        std::span<const assets::PartStyle> styles{};
+        std::span<const assets::PartStyle>      styles{};
     };
 
     class AssetPreviewWorld
@@ -91,12 +96,14 @@ namespace gts::tools
         void clearAsset();
 
         bool matches(const std::string& manifestPath, const assets::AssetManifest& manifest) const;
+        void syncPrefab(const EcsControllerContext& ctx, const AssetBrowserEntry& entry);
         void syncAsset(const EcsControllerContext&  context,
                        const std::string&           manifestPath,
                        const assets::AssetManifest& manifest);
 
-        void syncAppearance(const assets::AssetAppearances& appearances, const std::string& variant,
-                            std::optional<assets::MaterialColorSource> preview);
+        void                 syncAppearance(const assets::AssetAppearances&            appearances,
+                                            const std::string&                         variant,
+                                            std::optional<assets::MaterialColorSource> preview);
         AssetPreviewPlayback playback() const;
         void                 selectClip(uint32_t id);
         void                 showCloth(uint32_t selection, ClothView view, float shift);
@@ -115,36 +122,37 @@ namespace gts::tools
         private:
         struct FramedBounds;
 
-        ToolPreviewInputs                   inputs;
-        ECSWorld                            world;
-        RenderPipeline                      renderPipeline;
-        ColliderGuides                      colliderGuides;
-        Entity                              cameraEntity = INVALID_ENTITY;
-        Entity                              assetEntity  = INVALID_ENTITY;
-        std::vector<assets::AppearancePart> parts;
-        std::vector<assets::PartStyle> styles;
-        std::string variantName;
+        ToolPreviewInputs                          inputs;
+        ECSWorld                                   world;
+        RenderPipeline                             renderPipeline;
+        ColliderGuides                             colliderGuides;
+        Entity                                     cameraEntity = INVALID_ENTITY;
+        Entity                                     assetEntity  = INVALID_ENTITY;
+        std::vector<assets::AppearancePart>        parts;
+        std::vector<assets::PartStyle>             styles;
+        std::string                                variantName;
         std::optional<assets::MaterialColorSource> colorPreview;
-        assets::AssetManifest               currentManifest;
-        std::vector<physics::ColliderShape> previewColliders;
-        std::string                         currentManifestPath;
-        EngineToolOrbitCameraState          cameraState;
-        bool                                installed = false;
-        uint64_t                            frame     = 0;
+        assets::AssetManifest                      currentManifest;
+        std::vector<physics::ColliderShape>        previewColliders;
+        std::shared_ptr<const scene::Composition>  currentPrefab;
+        std::string                                currentManifestPath;
+        EngineToolOrbitCameraState                 cameraState;
+        bool                                       installed = false;
+        uint64_t                                   frame     = 0;
 
         // The entity owns the instance. Its address survives component relocation.
         GtsModelInstance*             animatedModel = nullptr;
         std::vector<AssetPreviewClip> clips;
         std::size_t                   selectedClip = 0;
         // IDs stay unique across replacements and retries in the same tool session.
-        uint32_t nextClipId = 1;
-        bool     playing    = false;
-        uint32_t                clothSelection = 0;
-        ClothView               clothView      = ClothView::Isolate;
-        float                   clothShift     = 0;
-        bool                    clothDirty     = false;
-        std::vector<glm::vec3>  clothPositions;
-        std::vector<glm::vec3>  clothTargets;
+        uint32_t               nextClipId     = 1;
+        bool                   playing        = false;
+        uint32_t               clothSelection = 0;
+        ClothView              clothView      = ClothView::Isolate;
+        float                  clothShift     = 0;
+        bool                   clothDirty     = false;
+        std::vector<glm::vec3> clothPositions;
+        std::vector<glm::vec3> clothTargets;
 
         void createCamera();
 

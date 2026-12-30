@@ -85,7 +85,7 @@ namespace gts::tools
     {
         if (!asset || !asset->valid || !assetPreviewWorld->matches(asset->manifestPath, asset->manifest))
             return;
-        auto playback = assetPreviewWorld->playback();
+        auto       playback = assetPreviewWorld->playback();
         const bool tune     = command.type == ToolCommandType::EnableAssetCloth ||
                               command.type == ToolCommandType::ResetAssetCloth ||
                               command.type == ToolCommandType::TuneAssetCloth;
@@ -220,8 +220,14 @@ namespace gts::tools
             try
             {
                 assetPreviewWorld->ensure(ctx);
-                assetPreviewWorld->syncAsset(ctx, asset->manifestPath, asset->manifest);
-                assetPreviewWorld->syncAppearance(asset->appearances(), asset->selectedAppearance().name, asset->preview);
+                if (asset->prefab)
+                    assetPreviewWorld->syncPrefab(ctx, *asset);
+                else
+                {
+                    assetPreviewWorld->syncAsset(ctx, asset->manifestPath, asset->manifest);
+                    assetPreviewWorld->syncAppearance(
+                        asset->appearances(), asset->selectedAppearance().name, asset->preview);
+                }
                 const auto&                             settings  = debugdraw::ensureSettings(ctx.world);
                 const auto&                             highlight = settings.colliderHighlight;
                 std::span<const physics::ColliderShape> shapes;

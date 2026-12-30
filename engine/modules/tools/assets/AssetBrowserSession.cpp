@@ -8,6 +8,7 @@
 #include "ToolStringUtils.h"
 #include <algorithm>
 #include <iterator>
+#include <limits>
 #include <map>
 #include <stdexcept>
 #include <system_error>
@@ -309,7 +310,45 @@ namespace gts::tools
                 }
                 else
                 {
-                    entry.prefab      = library->load(file);
+                    entry.prefab = library->load(file);
+                    glm::vec3  low(std::numeric_limits<float>::max());
+                    glm::vec3  high(std::numeric_limits<float>::lowest());
+                    const auto include =
+                        [&](const auto& self, const std::vector<scene::Node>& nodes, const glm::mat4& parent) -> void
+                    {
+                        for (const auto& node : nodes)
+                        {
+                            const auto  matrix  = parent * node.local.getModelMatrix();
+                            const auto* visual  = std::get_if<scene::Visual>(&node.source);
+                            const auto* terrain = std::get_if<scene::Terrain>(&node.source);
+                            if (visual || terrain)
+                            {
+                                assets::AssetManifestBounds box;
+                                if (visual)
+                                    box = library->catalog().model(visual->modelId).bounds;
+                                else
+                                {
+                                    const auto [bottom, top] = std::ranges::minmax(terrain->heights);
+                                    box.min                  = {-terrain->size.x / 2, bottom, -terrain->size.y / 2};
+                                    box.max                  = {terrain->size.x / 2, top, terrain->size.y / 2};
+                                }
+                                const auto middle = glm::vec3(matrix * glm::vec4((box.min + box.max) * 0.5f, 1));
+                                const auto half   = (box.max - box.min) * 0.5f;
+                                const auto extent = glm::abs(glm::vec3(matrix[0])) * half.x +
+                                                    glm::abs(glm::vec3(matrix[1])) * half.y +
+                                                    glm::abs(glm::vec3(matrix[2])) * half.z;
+                                low               = glm::min(low, middle - extent);
+                                high              = glm::max(high, middle + extent);
+                            }
+                            if (const auto* link = std::get_if<scene::PrefabReference>(&node.source))
+                                self(self, link->definition->children, matrix);
+                            else
+                                self(self, node.children, matrix);
+                        }
+                    };
+                    include(include, entry.prefab->children, glm::mat4(1));
+                    if (low.x <= high.x)
+                        entry.prefabBounds = {low, high};
                     entry.displayName = entry.prefab->name;
                     key               = {assets::AssetKind::Prefab, entry.prefab->id};
                 }

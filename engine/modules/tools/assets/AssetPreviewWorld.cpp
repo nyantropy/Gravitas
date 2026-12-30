@@ -1,6 +1,9 @@
 #include "ToolPreviewSceneSetup.h"
 #include "AssetColliders.h"
 #include "AssetPreviewWorld.h"
+#include "AssetBrowserSession.h"
+#include "ParticleFrameData.h"
+#include "RendererParticleSceneFeature.h"
 
 #include "RenderingControllerContext.h"
 #include <algorithm>
@@ -56,10 +59,7 @@ namespace gts::tools
         glm::vec3 center = {0.0f, 0.5f, 0.0f};
         float     radius = 0.75f;
     };
-    AssetPreviewWorld::AssetPreviewWorld(const ToolPreviewInputs& preview)
-        : inputs(preview)
-    {
-    }
+    AssetPreviewWorld::AssetPreviewWorld(const ToolPreviewInputs& preview) : inputs(preview) {}
 
     AssetPreviewWorld::~AssetPreviewWorld() = default;
 
@@ -72,6 +72,7 @@ namespace gts::tools
         world.addControllerSystem<debugdraw::DebugDrawSystem>(inputs.execution.preparation);
         modelInstances(world, context);
         installPreviewScene(world, inputs);
+        gts::rendering::installRendererParticleSceneFeature(world, inputs.execution);
         installed = true;
 
         createCamera();
@@ -172,6 +173,7 @@ namespace gts::tools
             world.destroyEntity(assetEntity);
         assetEntity = INVALID_ENTITY;
         currentManifestPath.clear();
+        currentPrefab.reset();
         currentManifest = {};
         parts.clear();
         styles.clear();
@@ -179,7 +181,7 @@ namespace gts::tools
         colorPreview.reset();
         previewColliders.clear();
         colliderGuides = {};
-        cameraState = {};
+        cameraState    = {};
     }
 
     bool AssetPreviewWorld::matches(const std::string& manifestPath, const assets::AssetManifest& manifest) const
@@ -192,6 +194,22 @@ namespace gts::tools
                manifest.materialMode == currentManifest.materialMode && manifest.scale == currentManifest.scale &&
                manifest.bounds == currentManifest.bounds && manifest.preview == currentManifest.preview &&
                manifest.baseAtGround == currentManifest.baseAtGround;
+    }
+
+    void AssetPreviewWorld::syncPrefab(const EcsControllerContext& ctx, const AssetBrowserEntry& entry)
+    {
+        if (!installed || entry.prefab == currentPrefab)
+            return;
+        clearAsset();
+        EcsControllerContext preview{.world = world, .frameData = ctx.frameData};
+        gts::rendering::controllerContext(preview).resources = inputs.renderer.resources;
+        currentManifest.bounds                               = entry.prefabBounds;
+        scene::Node link;
+        link.name           = entry.displayName;
+        link.source         = scene::PrefabReference{entry.prefab->id, entry.prefab};
+        link.local.position = framedBounds(currentManifest).offset;
+        assetEntity         = link.instantiate(preview, INVALID_ENTITY, *entry.catalog);
+        currentPrefab       = entry.prefab;
     }
 
     void AssetPreviewWorld::syncAsset(const EcsControllerContext&  context,
@@ -214,8 +232,8 @@ namespace gts::tools
         if (!world.hasComponent<ModelInstanceComponent>(assetEntity))
             return;
 
-        const auto instance  = world.getComponent<ModelInstanceComponent>(assetEntity).instance;
-        animatedModel        = instance.get();
+        const auto instance = world.getComponent<ModelInstanceComponent>(assetEntity).instance;
+        animatedModel       = instance.get();
         if (!manifest.cloth.empty() || !instance->clothGarments().empty())
         {
             const auto pattern = physics::prepareCloth(instance->model(), manifest.cloth);
@@ -243,17 +261,18 @@ namespace gts::tools
         selectClip(clips.front().id);
     }
 
-    void AssetPreviewWorld::syncAppearance(const assets::AssetAppearances& appearances, const std::string& variant,
+    void AssetPreviewWorld::syncAppearance(const assets::AssetAppearances&            appearances,
+                                           const std::string&                         variant,
                                            std::optional<assets::MaterialColorSource> preview)
     {
-        if (parts.empty() || (!styles.empty() && currentManifest.appearances == appearances &&
-                              variantName == variant && colorPreview == preview))
+        if (parts.empty() || (!styles.empty() && currentManifest.appearances == appearances && variantName == variant &&
+                              colorPreview == preview))
             return;
         styles = rendering::setVisualAppearance(world, assetEntity, parts, appearances, variant, preview);
         currentManifest.appearances = appearances;
-        variantName = variant;
-        colorPreview = preview;
-        clothDirty = true;
+        variantName                 = variant;
+        colorPreview                = preview;
+        clothDirty                  = true;
     }
 
     AssetPreviewPlayback AssetPreviewWorld::playback() const
@@ -265,13 +284,13 @@ namespace gts::tools
             const auto& state = animatedModel->animationOccurrences()[clip.use].playback();
             result = {clips, clip.id, state.timeSeconds, clip.reference.durationSeconds(), playing, state.reverse};
         }
-        result.parts = parts;
-        result.styles = styles;
+        result.parts      = parts;
+        result.styles     = styles;
         result.clothView  = clothView;
         result.clothShift = clothShift;
         if (clothSelection)
         {
-            const auto& cloth     = animatedModel->clothGarments()[clothSelection - 1];
+            const auto& cloth = animatedModel->clothGarments()[clothSelection - 1];
             const auto& simulation =
                 world.getComponent<physics::ClothComponent>(assetEntity).garments()[clothSelection - 1];
             result.clothSettings  = simulation.settings;
@@ -383,9 +402,9 @@ namespace gts::tools
         if (!entityAlive(cameraEntity))
             createCamera();
 
-        const FramedBounds bounds           = framedBounds(currentManifest);
-        const float distance = std::max(currentManifest.preview.cameraDistance, bounds.radius * 2.35f + 0.35f);
-        const glm::vec3    viewDirection    = glm::normalize(glm::vec3(0.88f, 0.42f, 1.08f));
+        const FramedBounds bounds   = framedBounds(currentManifest);
+        const float        distance = std::max(currentManifest.preview.cameraDistance, bounds.radius * 2.35f + 0.35f);
+        const glm::vec3    viewDirection = glm::normalize(glm::vec3(0.88f, 0.42f, 1.08f));
 
         if (!cameraState.initialized)
         {
@@ -424,11 +443,12 @@ namespace gts::tools
             requirePlayback(animatedModel->updateAnimations(previewTime.deltaTime));
 
         EcsControllerContext previewCtx{.world = world, .frameData = {}};
-        auto&                rendering = gts::rendering::controllerContext(previewCtx);
-        rendering.resources            = inputs.renderer.resources;
-        previewCtx.time                = &previewTime;
-        rendering.window               = viewport;
-        rendering.sceneViewport        = rendering.window;
+        auto&                rendering               = gts::rendering::controllerContext(previewCtx);
+        rendering.resources                          = inputs.renderer.resources;
+        previewCtx.frameData.edit<gts::JobSystem*>() = jobs;
+        previewCtx.time                              = &previewTime;
+        rendering.window                             = viewport;
+        rendering.sceneViewport                      = rendering.window;
 
         if (playing || clothDirty)
             physics::advanceCloth(world, playing ? std::max(dt, 0.0f) : 0.0f, jobs);
@@ -467,7 +487,7 @@ namespace gts::tools
                                         DebugDrawColor::Red};
             const auto&          cloth = animatedModel->clothGarments()[clothSelection - 1];
             const auto edges = world.getComponent<physics::ClothComponent>(assetEntity).edges(clothSelection - 1);
-            auto& queue = debugdraw::ensureQueue(world);
+            auto&      queue = debugdraw::ensureQueue(world);
             for (const auto& edge : edges)
             {
                 const auto midpoint = (clothPositions[edge.first] + clothPositions[edge.second]) * 0.5f;
@@ -504,6 +524,8 @@ namespace gts::tools
         world.updateControllers(previewCtx);
 
         auto data = extractPreview(world, renderPipeline, viewport);
+        if (currentPrefab)
+            data.particleData = gts::rendering::particleFrame(world);
         if (!inspectCloth || clothView != ClothView::Isolate)
             data.modelFrame = renderPipeline.extractModels(world, inputs.renderer.resources);
         return data;
@@ -517,13 +539,13 @@ namespace gts::tools
         transform.position = {1.8f, 1.25f, 2.4f};
 
         CameraDescriptionComponent camera;
-        camera.target      = {0.0f, 0.55f, 0.0f};
-        camera.up          = {0.0f, 1.0f, 0.0f};
-        camera.fov         = glm::radians(54.0f);
-        camera.nearClip    = 0.03f;
-        camera.farClip     = 120.0f;
+        camera.target              = {0.0f, 0.55f, 0.0f};
+        camera.up                  = {0.0f, 1.0f, 0.0f};
+        camera.fov                 = glm::radians(54.0f);
+        camera.nearClip            = 0.03f;
+        camera.farClip             = 120.0f;
         camera.matchViewportAspect = true;
-        camera.active      = true;
+        camera.active              = true;
 
         world.addComponent(cameraEntity, transform);
         world.addComponent(cameraEntity, camera);

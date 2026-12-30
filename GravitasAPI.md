@@ -4212,6 +4212,9 @@ the first match supplies the preview and inspector. **Clear** restores
 the previous selection unless you chose another row. The filter survives
 tab changes. **Enter** finishes editing and **Esc** undoes the current edit.
 
+Prefab previews render their linked hierarchy, particles and lights in an isolated world.
+The camera frames transformed model and terrain bounds.
+
 Drag the model to orbit and scroll over the preview to zoom. The
 inspector groups the manifest, files and render settings under collapsible
 headings. File paths are relative to `resources/assets`. The status bar

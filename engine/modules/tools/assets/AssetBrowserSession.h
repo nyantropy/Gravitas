@@ -51,6 +51,7 @@ namespace gts::tools
 
         std::shared_ptr<const scene::Composition>   prefab;
         std::shared_ptr<const assets::AssetCatalog> catalog;
+        assets::AssetManifestBounds                 prefabBounds;
         std::vector<std::string>                    users;
         std::string                                 key() const;
         std::string                                 manifestPath;
