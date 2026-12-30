@@ -13,6 +13,15 @@ namespace gts::tools
         glm::vec3 direction{0.0f, 0.0f, -1.0f};
     };
 
+    struct ToolPickTarget
+    {
+        Entity selection;
+        bool   authored;
+    };
+
+    std::optional<ToolPickTarget>
+    resolveToolPick(const ECSWorld& world, Entity entity, Entity preferredRoot, Entity exclude = INVALID_ENTITY);
+
     struct EngineToolHit
     {
         Entity    entity;

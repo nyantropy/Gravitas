@@ -33,6 +33,7 @@
 #include "ParticleEmitterComponent.h"
 #include "ParticleModuleAuthoring.h"
 #include "TimeContext.h"
+#include "WorldMarkers.h"
 #include "ToolDefaultBindings.h"
 #include "ToolLaunchPreset.h"
 #include "ToolStringUtils.h"
@@ -227,6 +228,8 @@ namespace gts::tools
         }
         if (worldActive)
         {
+            if (view.debugGuidesAvailable)
+                view.markers = projectWorldMarkers(ctx, view.overlays, state.selectedEntity);
             const AssetBrowserEntry* dragging = nullptr;
             if (drawerOpen && dispatch.dragging && !dispatch.dragCancelled && !dispatch.modalActive &&
                 dispatch.dragPayload.type == "world.asset")

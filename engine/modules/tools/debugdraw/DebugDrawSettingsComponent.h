@@ -24,12 +24,15 @@ namespace gts::debugdraw
         PhysicsColliders,
         Triggers,
         TerrainCollision,
+        Lights,
         Cameras,
         ObjectBounds,
         OverlayCount
     };
 
     using WorldOverlays = std::bitset<OverlayCount>;
+
+    inline constexpr WorldOverlays DefaultOverlays{1u << Lights};
 
     struct ColliderFilter
     {
@@ -41,12 +44,12 @@ namespace gts::debugdraw
 
     struct DebugDrawSettingsComponent
     {
-        bool enabled       = true;
-        bool transformAxes = true;
-        WorldOverlays overlays;
+        bool          enabled        = true;
+        bool          transformAxes  = true;
+        WorldOverlays overlays       = DefaultOverlays;
         bool          assetColliders = false;
-        bool cameraFrustum = false;
-        bool pickRay       = false;
+        bool          cameraFrustum  = false;
+        bool          pickRay        = false;
 
         ColliderHighlight colliderHighlight;
 
@@ -55,7 +58,7 @@ namespace gts::debugdraw
         float pickRayLength = 30.0f;
 
         ColliderFilter colliderFilter(const ECSWorld& world, Entity entity) const;
-        void resetGuides();
+        void           resetGuides();
     };
 
     DebugDrawSettingsComponent& ensureSettings(ECSWorld& world);

@@ -42,6 +42,47 @@ namespace gts::tools
         return EngineToolPickRay{glm::vec3(nearPoint), direction / length};
     }
 
+    std::optional<ToolPickTarget>
+    resolveToolPick(const ECSWorld& world, Entity entity, Entity preferredRoot, Entity exclude)
+    {
+        if (world.hasComponent<rendering::HiddenVisualComponent>(entity) || entity == exclude ||
+            isToolInternalEntity(world, entity) || !entitySelectable(world, entity))
+            return std::nullopt;
+
+        // Large host bounds can enclose an entire room. Prefer objects being edited.
+        Entity selection = entity;
+        bool   authored  = false;
+        // A representation can have its own pickable model and collider children.
+        for (Entity current = entity; current != INVALID_ENTITY; current = parentOf(world, current))
+        {
+            const auto target = selectionProxyTarget(world, current);
+            if (target != INVALID_ENTITY)
+            {
+                if (target == exclude || !entitySelectable(world, target) || isToolInternalEntity(world, target))
+                    return std::nullopt;
+                selection = target;
+                break;
+            }
+        }
+        if (preferredRoot != INVALID_ENTITY || exclude != INVALID_ENTITY)
+        {
+            for (Entity current = selection; world.hasComponent<HierarchyComponent>(current);)
+            {
+                current = world.getComponent<HierarchyComponent>(current).parent;
+                if (current == exclude && exclude != INVALID_ENTITY)
+                    return std::nullopt;
+                if (isLinkedPrefab(world, current))
+                    selection = current;
+                if (preferredRoot != INVALID_ENTITY && current == preferredRoot)
+                {
+                    authored = true;
+                    break;
+                }
+            }
+        }
+        return ToolPickTarget{selection, authored};
+    }
+
     std::optional<EngineToolHit>
     pickToolEntity(ECSWorld& world, const EngineToolPickRay& ray, Entity preferredRoot, Entity exclude)
     {
@@ -49,44 +90,12 @@ namespace gts::tools
         bool                         inDocument = false;
         const auto consider = [&](Entity entity, std::optional<float> distance, bool volume, glm::vec3 normal)
         {
-            if (world.hasComponent<rendering::HiddenVisualComponent>(entity) || entity == exclude ||
-                isToolInternalEntity(world, entity) || !entitySelectable(world, entity))
-                return;
-
             if (!distance || *distance < 0.0001f)
                 return;
-
-            // Large host bounds can enclose an entire room. Prefer objects being edited.
-            Entity selection = entity;
-            bool   authored  = false;
-            // A representation can have its own pickable model and collider children.
-            for (Entity current = entity; current != INVALID_ENTITY; current = parentOf(world, current))
-            {
-                const auto target = selectionProxyTarget(world, current);
-                if (target != INVALID_ENTITY)
-                {
-                    if (target == exclude || !entitySelectable(world, target) || isToolInternalEntity(world, target))
-                        return;
-                    selection = target;
-                    break;
-                }
-            }
-            if (preferredRoot != INVALID_ENTITY || exclude != INVALID_ENTITY)
-            {
-                for (Entity current = selection; world.hasComponent<HierarchyComponent>(current);)
-                {
-                    current = world.getComponent<HierarchyComponent>(current).parent;
-                    if (current == exclude && exclude != INVALID_ENTITY)
-                        return;
-                    if (isLinkedPrefab(world, current))
-                        selection = current;
-                    if (preferredRoot != INVALID_ENTITY && current == preferredRoot)
-                    {
-                        authored = true;
-                        break;
-                    }
-                }
-            }
+            const auto target = resolveToolPick(world, entity, preferredRoot, exclude);
+            if (!target)
+                return;
+            const auto [selection, authored] = *target;
             if ((volume || inDocument) && !authored)
                 return;
             if (hit && authored == inDocument && *distance >= hit->distance)

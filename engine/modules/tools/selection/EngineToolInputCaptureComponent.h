@@ -1,9 +1,12 @@
 #pragma once
 
+#include "Entity.h"
+
 namespace gts::tools
 {
     struct EngineToolInputCaptureComponent
     {
+        Entity marker              = INVALID_ENTITY;
         bool  pointerOverToolUi   = false;
         bool  toolUiPressed       = false;
         bool  keyboardCaptured    = false;

@@ -1,5 +1,8 @@
 #include "EngineToolDebugDrawSystem.h"
 #include <array>
+#include <cmath>
+#include <numbers>
+#include "PointLightComponent.h"
 #include <optional>
 #include <unordered_map>
 #include "ActiveCameraViewStateComponent.h"
@@ -48,9 +51,13 @@ namespace gts::tools
 
         gts::debugdraw::DebugDrawQueueComponent& queue     = gts::debugdraw::ensureQueue(ctx.world);
         const float                              thickness = settings.lineThickness;
-        if ((settings.overlays[debugdraw::PhysicsColliders] || settings.overlays[debugdraw::Triggers] ||
-             settings.overlays[debugdraw::TerrainCollision]) &&
-            ctx.world.getSingleton<EngineToolWorkspaceComponent>().activeWorkspace == ToolWorkspace::World)
+        if (ctx.world.getSingleton<EngineToolWorkspaceComponent>().activeWorkspace != ToolWorkspace::World)
+        {
+            colliderGuides.finishFrame();
+            return;
+        }
+        if (settings.overlays[debugdraw::PhysicsColliders] || settings.overlays[debugdraw::Triggers] ||
+            settings.overlays[debugdraw::TerrainCollision])
         {
             const auto& highlight = settings.colliderHighlight;
             ctx.world.forEachNonstructural<const WorldTransformComponent, const ColliderComponent>(
@@ -68,6 +75,28 @@ namespace gts::tools
         }
 
         colliderGuides.finishFrame();
+
+        const auto selected = state.selectedEntity;
+        if (settings.overlays[debugdraw::Lights] && ctx.world.hasComponent<PointLightComponent>(selected) &&
+            ctx.world.hasComponent<WorldTransformComponent>(selected))
+        {
+            const auto    radius   = ctx.world.getComponent<PointLightComponent>(selected).range;
+            const auto    center   = glm::vec3(ctx.world.getComponent<WorldTransformComponent>(selected).matrix[3]);
+            constexpr int segments = 48;
+            for (int axis = 0; axis < 3; ++axis)
+            {
+                const auto u        = glm::mat3(1.f)[axis] * radius;
+                const auto v        = glm::mat3(1.f)[(axis + 1) % 3] * radius;
+                auto       previous = center + u;
+                for (int i = 1; i <= segments; ++i)
+                {
+                    const float angle = 2.f * std::numbers::pi_v<float> * i / segments;
+                    const auto  next  = center + u * std::cos(angle) + v * std::sin(angle);
+                    debugdraw::line(queue, previous, next, debugdraw::DebugDrawColor::Yellow, thickness * 0.5f);
+                    previous = next;
+                }
+            }
+        }
 
         if (settings.overlays[debugdraw::ObjectBounds])
             drawAllBounds(ctx.world, queue, state, thickness);

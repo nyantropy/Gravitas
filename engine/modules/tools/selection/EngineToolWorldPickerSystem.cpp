@@ -53,7 +53,8 @@ namespace gts::tools
         const bool pointerChanged =
             !cacheValid || capture.viewportPointerX != cachedPointerX || capture.viewportPointerY != cachedPointerY;
         const bool cameraChanged = !cacheValid || camera.viewProjMatrix != cachedViewProjMatrix;
-        const bool shouldPick    = pointerChanged || cameraChanged || capture.primaryPressed;
+        const bool shouldPick =
+            pointerChanged || cameraChanged || capture.primaryPressed || capture.marker != INVALID_ENTITY;
 
         if (!shouldPick)
         {
@@ -71,24 +72,23 @@ namespace gts::tools
             cacheValid = false;
         }
 
-        const std::optional<EngineToolPickRay> ray =
-            buildToolPickRay(camera, capture.viewportPointerX, capture.viewportPointerY);
-        if (!ray)
+        // UI and gizmos have already had the opportunity to consume this press.
+        std::optional<EngineToolHit> hit;
+        if (capture.marker != INVALID_ENTITY)
         {
-            state.hoveredEntity = invalidToolEntity();
-            cacheValid          = false;
-            return;
+            if (const auto target = resolveToolPick(ctx.world, capture.marker, state.editingRoot))
+                hit = EngineToolHit{capture.marker, target->selection, 0.f};
         }
+        else if (const auto ray = buildToolPickRay(camera, capture.viewportPointerX, capture.viewportPointerY))
+            hit = pickToolEntity(ctx.world, *ray, state.editingRoot);
 
-        const auto   hit          = pickToolEntity(ctx.world, *ray, state.editingRoot);
         const Entity pickedEntity = hit ? hit->entity : invalidToolEntity();
-
         state.hoveredEntity  = pickedEntity;
         cachedHoveredEntity  = pickedEntity;
         cachedPointerX       = capture.viewportPointerX;
         cachedPointerY       = capture.viewportPointerY;
         cachedViewProjMatrix = camera.viewProjMatrix;
-        cacheValid           = true;
+        cacheValid                = capture.marker == INVALID_ENTITY;
 
         if (capture.primaryPressed && hit)
         {

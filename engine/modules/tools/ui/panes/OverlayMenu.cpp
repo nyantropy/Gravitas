@@ -10,7 +10,8 @@ namespace gts::tools
 {
     namespace
     {
-        constexpr std::array Labels{"Physics colliders", "Triggers", "Terrain collision", "Cameras", "Object bounds"};
+        constexpr std::array Labels{
+            "Physics colliders", "Triggers", "Terrain collision", "Lights", "Cameras", "Object bounds"};
         static_assert(Labels.size() == debugdraw::OverlayCount);
     } // namespace
 

@@ -45,6 +45,8 @@ namespace gts::tools
         context.ui.setLayout(context.surface, context.root, gts::ui::fillLayout());
         context.ui.setState(context.surface, context.root, toolui::visibleState(true, true, false));
 
+        markerLayer = context.ui.createNode(context.surface, UiNodeType::Container, context.root);
+        gts::ui::setWidgetState(widgetContext, markerLayer, true, true, false);
         buildChromePanel(topChrome,
                          widgetContext,
                          context.root,
@@ -82,6 +84,41 @@ namespace gts::tools
         widgetContext.ui.setLayout(widgetContext.surface,
                                    statusChrome.root(),
                                    toolui::rect(0.0f, 1.0f - view.bottomBarHeight, 1.0f, view.bottomBarHeight));
+        context.ui.setLayout(context.surface,
+                             markerLayer,
+                             toolui::rect(view.viewportX, view.viewportY, view.viewportWidth, view.viewportHeight));
+        while (markers.size() < view.markers.size())
+        {
+            auto& marker = markers.emplace_back();
+            marker.panel = context.ui.createNode(context.surface, UiNodeType::Rect, markerLayer);
+            gts::ui::setWidgetState(widgetContext, marker.panel, true, true, false);
+            marker.icon.build(widgetContext, marker.panel, toolui::rect(.125f, .125f, .75f, .75f));
+        }
+        while (markers.size() > view.markers.size())
+        {
+            context.ui.removeNode(context.surface, markers.back().panel);
+            markers.pop_back();
+        }
+        for (size_t i = 0; i < markers.size(); ++i)
+        {
+            const auto& marker = view.markers[i];
+            auto&       widget = markers[i];
+            const auto& rect   = marker.rect;
+            context.ui.setLayout(context.surface, widget.panel, toolui::rect(rect.x, rect.y, rect.width, rect.height));
+            const auto tint = ToolTheme::curveYellow;
+            toolui::setPanelPayload(context.ui,
+                                    context.surface,
+                                    widget.panel,
+                                    {0.06f, 0.09f, 0.13f, 0.92f},
+                                    marker.selected  ? ToolTheme::text
+                                    : marker.hovered ? tint
+                                                     : UiColor{0, 0, 0, 0},
+                                    marker.selected || marker.hovered ? 2.f : 0.f,
+                                    {},
+                                    {},
+                                    14.f);
+            widget.icon.sync(widgetContext, "objects/light", tint);
+        }
         topChrome.setVisible(widgetContext, true);
         toolbarChrome.setVisible(widgetContext, true);
         statusChrome.setVisible(widgetContext, view.bottomBarHeight > 0.0f);
@@ -113,6 +150,8 @@ namespace gts::tools
         for (auto& pane : panes)
             pane->destroy(widgetContext);
 
+        context.ui.removeNode(context.surface, markerLayer);
+        markers.clear();
         statusChrome.destroy(widgetContext);
         toolbarChrome.destroy(widgetContext);
         topChrome.destroy(widgetContext);

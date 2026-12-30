@@ -12,6 +12,7 @@
 #include "ResourceTypes.h"
 #include "UiDropdownWidget.h"
 #include "UiWidget.h"
+#include "WorldMarkers.h"
 
 namespace gts::tools
 {
@@ -110,6 +111,7 @@ namespace gts::tools
         std::string                            activeSceneName;
         bool                                   debugGuidesAvailable  = false;
         debugdraw::WorldOverlays               overlays;
+        std::vector<WorldMarker>               markers;
         debugdraw::ColliderFilter              colliderFilter{};
         std::string                            collisionNode;
         ColliderSource                         colliderSource = ColliderSource::Volume;

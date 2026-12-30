@@ -8,6 +8,7 @@
 #include "ToolWorkspaceLayout.h"
 #include "UiComposition.h"
 #include "UiWidget.h"
+#include "UiIconWidget.h"
 
 namespace gts::tools
 {
@@ -37,6 +38,14 @@ namespace gts::tools
         std::vector<std::unique_ptr<ToolPane>> panes;
         std::vector<ResolvedPaneLayout>        resolvedLayouts;
 
+        struct MarkerWidget
+        {
+            UiHandle              panel;
+            gts::ui::UiIconWidget icon;
+        };
+
+        UiHandle                  markerLayer = UI_INVALID_HANDLE;
+        std::vector<MarkerWidget> markers;
         gts::ui::UiPanelWidget topChrome;
         gts::ui::UiPanelWidget toolbarChrome;
         gts::ui::UiPanelWidget statusChrome;

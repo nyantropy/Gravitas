@@ -3913,6 +3913,9 @@ Click a checkbox or its label, or submit the focused row. The menu stays
 open for multiple changes. Escape or a click outside closes it.
 **Cameras** shows markers and frustums for other cameras away from the viewer.
 **Object bounds** shows the bounds of other objects. Both start off.
+**Lights** starts on. Click a bulb to select its point light and show the
+world-space range. Markers stay the same size as the camera moves. They
+remain visible through geometry and disappear outside the camera view.
 Guides reset when changing scenes or closing the tools. Setting `debugDraw`
 to `false` hides the control. Gizmos remain independently configurable.
 
