@@ -31,7 +31,8 @@ namespace gts::tools
                                                     uint32_t                                selection,
                                                     ToolCommand                             select,
                                                     ColliderSource                          source,
-                                                    const std::string&                      collisionNode)
+                                                    const std::string&                      collisionNode,
+                                                    debugdraw::ColliderFilter               filter)
     {
         ToolPropertySection section;
         section.title       = "Colliders";
@@ -52,7 +53,10 @@ namespace gts::tools
 
         const auto shapeOptions = [&](ToolPropertyDescriptor& field, bool addShape)
         {
-            field.command.collider = ColliderGeometry{addShape, field.uintValue};
+            field.command.collider =
+                ColliderGeometry{addShape,
+                                 field.uintValue,
+                                 filter.solids ? physics::ColliderRole::Solid : physics::ColliderRole::Trigger};
             for (const auto& choice : choices)
                 if (!std::holds_alternative<physics::TriangleMesh>(choice.geometry) || !collisionNode.empty())
                     field.enumValues.push_back({static_cast<uint32_t>(choice.geometry.index() + 1), choice.name});
@@ -77,9 +81,12 @@ namespace gts::tools
             auto& selector   = dropdown("collider.shape", "Shape", selection);
             selector.command = std::move(select);
             selector.enumValues.push_back({0, "All shapes"});
-            for (const auto& shape : shapes)
+            for (size_t i = 0; i < shapes.size(); ++i)
             {
-                const auto number = static_cast<uint32_t>(selector.enumValues.size());
+                const auto& shape = shapes[i];
+                if (!filter.shows(shape))
+                    continue;
+                const auto number = static_cast<uint32_t>(i + 1);
                 const auto type   = choices.at(shape.geometry.index()).name;
                 const auto role   = shape.role == physics::ColliderRole::Trigger ? "Trigger" : "Solid";
                 selector.enumValues.push_back({number, std::to_string(number) + "  " + type + " / " + role});
@@ -88,7 +95,7 @@ namespace gts::tools
         if (source == ColliderSource::ReadOnly)
             return section;
 
-        auto& add = dropdown("collider.add", "Add", 0);
+        auto& add = dropdown("collider.add", filter.solids ? "Add" : "Add trigger", 0);
         add.enumValues.push_back({0, "Choose shape..."});
         shapeOptions(add, true);
         if (!selection)
@@ -168,7 +175,9 @@ namespace gts::tools
             const auto& choice = choices.at(geometry->choice - 1);
             if (geometry->add)
             {
-                shapes.emplace_back().geometry = choice.geometry;
+                auto& added    = shapes.emplace_back();
+                added.geometry = choice.geometry;
+                added.role     = geometry->role;
                 return static_cast<uint32_t>(shapes.size());
             }
             shapes.at(selection - 1).geometry = choice.geometry;

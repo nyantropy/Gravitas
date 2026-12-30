@@ -162,7 +162,8 @@ namespace gts::tools
             view.activeSceneName.empty() ? "none" : toolui::compact(view.activeSceneName, 48);
         const bool particleWorkspace = view.activeWorkspace == ToolWorkspace::Particles;
         const bool assets            = view.activeWorkspace == ToolWorkspace::Assets;
-        const bool assetEditing = assets && (view.documentDirty || view.canUndo || view.canRedo || view.colliderGuidesVisible);
+        const bool assetEditing =
+            assets && (view.documentDirty || view.canUndo || view.canRedo || view.colliderFilter.solids);
         sceneCaption.setText(context, particleWorkspace ? "Effect" : assets ? "Asset" : "Scene");
         sceneLabel.setText(context, particleWorkspace ? view.particleTitle : assets ? view.assetTitle : activeScene);
         auto groupLayout        = context.document.findNode(sceneGroup.root())->layout;
@@ -227,7 +228,7 @@ namespace gts::tools
                        visible && assets && view.debugGuidesAvailable,
                        "Colliders",
                        true,
-                       view.colliderGuidesVisible);
+                       view.colliderFilter.solids);
     }
 
     void ToolToolbarPane::onEvent(gts::ui::UiWidgetContext& context,

@@ -31,10 +31,16 @@ namespace gts::tools
 
         const auto& settings = debugdraw::ensureSettings(world);
         // A second yellow outline would obscure the highlighted shape.
-        if (settings.enabled && settings.overlays[debugdraw::PhysicsColliders] &&
-            world.hasComponent<ColliderComponent>(entity) &&
-            !world.getComponent<ColliderComponent>(entity).shapes.empty())
-            return;
+        if (settings.enabled && world.hasComponent<ColliderComponent>(entity))
+        {
+            const auto filter = settings.colliderFilter(world, entity);
+            if (std::ranges::any_of(world.getComponent<ColliderComponent>(entity).shapes,
+                                    [&](const auto& shape)
+                                    {
+                                        return filter.shows(shape);
+                                    }))
+                return;
+        }
 
         // Selection remains visible when optional debug guides are hidden.
         auto        bounds = world.getComponent<BoundsComponent>(entity);

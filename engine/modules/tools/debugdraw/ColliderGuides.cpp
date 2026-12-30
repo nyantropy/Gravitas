@@ -13,12 +13,15 @@ namespace gts::tools
                               std::span<const physics::ColliderShape> shapes,
                               const glm::mat4&                        placement,
                               float                                   thickness,
-                              uint32_t                                highlight)
+                              uint32_t                                highlight,
+                              debugdraw::ColliderFilter               filter)
     {
         using debugdraw::DebugDrawColor;
         for (std::size_t i = 0; i < shapes.size(); ++i)
         {
             const auto& shape    = shapes[i];
+            if (!filter.shows(shape))
+                continue;
             const bool  selected = highlight == i + 1;
             const auto  roleColor =
                 shape.role == physics::ColliderRole::Trigger ? DebugDrawColor::Orange : DebugDrawColor::Cyan;

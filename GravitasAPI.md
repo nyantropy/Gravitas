@@ -3936,14 +3936,19 @@ weights reduce the shift proportionally. Changing the mesh or selecting
 
 With debug drawing enabled, **Assets → Colliders** shows the manifest's
 [default shapes](#authored-colliders) at the preview pose. Independently,
-**World → Overlays → Physics colliders** shows live shapes at their world transforms,
-including inherited shapes, overrides and volumes without visuals.
-Solid outlines are cyan and triggers are orange. An object with guides
-uses them in place of its yellow selection box.
+**World → Overlays** shows live shapes at their world transforms, including
+inherited shapes, overrides and volumes without visuals. **Physics colliders**
+shows solid primitives and mesh colliders in cyan. **Triggers** shows trigger
+volumes in orange. **Terrain collision** shows terrain edges independently.
+Only visible volume guides add pick targets. Ordinary picking and placement
+on mesh surfaces still work with guides hidden. Visible collider guides
+replace the yellow selection box.
 
 Choose a numbered **Shape** in the Assets inspector or in **World → Details**
 for an authored node to highlight it in yellow. **All shapes** restores the
-role colors. Changing the selection clears the highlight. The guides start
+role colors. World lists visible shapes with their original numbers.
+With only triggers visible, **Add trigger** creates a trigger. Changing the
+selection or hiding a shape clears its highlight. The collision guides start
 off and reset when the scene changes or the tools close. Inspecting shapes
 leaves the document, preview camera and animation playback unchanged.
 

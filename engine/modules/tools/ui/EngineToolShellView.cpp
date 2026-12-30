@@ -99,7 +99,7 @@ namespace gts::tools
 
         const auto* asset      = activeWorkspace == ToolWorkspace::Assets ? assetSession.selected() : nullptr;
         const bool  canInspect = asset ? asset->valid : view.details && view.colliderSource != ColliderSource::ReadOnly;
-        if (!view.debugGuidesAvailable || !view.colliderGuidesVisible || !canInspect)
+        if (!view.debugGuidesAvailable || (!view.colliderFilter.solids && !view.colliderFilter.triggers) || !canInspect)
             return;
 
         std::span<const physics::ColliderShape> shapes;
@@ -119,10 +119,13 @@ namespace gts::tools
             select.value = asset->manifestPath;
         else
             select.index = state.selectedEntity.id;
-        view.propertySections.insert(
-            view.propertySections.begin(),
-            ColliderInspector::describe(
-                shapes, highlight.shape, std::move(select), view.colliderSource, view.collisionNode));
+        view.propertySections.insert(view.propertySections.begin(),
+                                     ColliderInspector::describe(shapes,
+                                                                 highlight.shape,
+                                                                 std::move(select),
+                                                                 view.colliderSource,
+                                                                 view.collisionNode,
+                                                                 view.colliderFilter));
     }
 
     void EngineToolShellSystem::fillAssetRows(ToolShellView& view) const
@@ -177,7 +180,7 @@ namespace gts::tools
             view.status = "Source missing. Restore the project manifest or discard the draft.";
         else if (!asset->editStatus.empty())
             view.status = asset->editStatus;
-        else if (view.colliderGuidesVisible && !asset->editable)
+        else if (view.colliderFilter.solids && !asset->editable)
             view.status = "Read-only preview. Edit the project asset manifest.";
     }
 

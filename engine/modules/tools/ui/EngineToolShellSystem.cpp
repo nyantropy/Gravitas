@@ -202,21 +202,26 @@ namespace gts::tools
             auto& settings             = debugdraw::ensureSettings(ctx.world);
             view.debugGuidesAvailable  = settings.enabled && activeWorkspace != ToolWorkspace::Particles;
             view.overlays              = settings.overlays;
-            view.colliderGuidesVisible =
-                worldActive ? settings.overlays[debugdraw::PhysicsColliders] : settings.assetColliders;
+            view.colliderFilter = worldActive
+                                      ? settings.colliderFilter(ctx.world, state.selectedEntity)
+                                      : debugdraw::ColliderFilter{settings.assetColliders, settings.assetColliders};
 
             auto& highlight = settings.colliderHighlight;
             if (highlight.shape != 0)
             {
                 const auto* asset      = activeWorkspace == ToolWorkspace::Assets ? assetSession.selected() : nullptr;
                 const auto  entity     = state.selectedEntity;
-                const bool  validAsset = asset && asset->valid && highlight.manifest == asset->manifestPath &&
-                                         highlight.shape <= asset->colliders().size();
-                const bool  validEntity =
-                    view.details && view.colliderSource != ColliderSource::ReadOnly && highlight.entity == entity &&
-                    ctx.world.hasComponent<ColliderComponent>(entity) &&
-                    highlight.shape <= ctx.world.getComponent<ColliderComponent>(entity).shapes.size();
-                if (!view.debugGuidesAvailable || !view.colliderGuidesVisible || !(validAsset || validEntity))
+                const bool  validAsset  = view.colliderFilter.solids && asset && asset->valid &&
+                                          highlight.manifest == asset->manifestPath &&
+                                          highlight.shape <= asset->colliders().size();
+                const auto* collider    = worldActive && ctx.world.hasComponent<ColliderComponent>(entity)
+                                              ? &ctx.world.getComponent<ColliderComponent>(entity)
+                                              : nullptr;
+                const bool  validEntity = view.details && view.colliderSource != ColliderSource::ReadOnly &&
+                                          highlight.entity == entity && collider &&
+                                          highlight.shape <= collider->shapes.size() &&
+                                          view.colliderFilter.shows(collider->shapes[highlight.shape - 1]);
+                if (!view.debugGuidesAvailable || !(validAsset || validEntity))
                     highlight = {};
             }
         }

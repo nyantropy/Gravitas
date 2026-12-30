@@ -138,8 +138,8 @@ namespace gts::tools
         const auto* settings = world.hasAny<debugdraw::DebugDrawSettingsComponent>()
                                    ? &world.getSingleton<debugdraw::DebugDrawSettingsComponent>()
                                    : nullptr;
-        const bool  guides   = preferredRoot != INVALID_ENTITY && exclude == INVALID_ENTITY && settings &&
-                               settings->enabled && settings->overlays[debugdraw::PhysicsColliders];
+        const bool  guides =
+            preferredRoot != INVALID_ENTITY && exclude == INVALID_ENTITY && settings && settings->enabled;
         world.forEachNonstructural<const WorldTransformComponent, const ColliderComponent>(
             [&](Entity entity, const WorldTransformComponent& transform, const ColliderComponent& colliders)
             {
@@ -152,7 +152,8 @@ namespace gts::tools
                         if (surface)
                             consider(entity, surface->distance, false, surface->normal);
                     }
-                    else if (guides && !world.hasComponent<BoundsComponent>(entity))
+                    else if (guides && !world.hasComponent<BoundsComponent>(entity) &&
+                             settings->colliderFilter(world, entity).shows(shape))
                     {
                         consider(
                             entity,

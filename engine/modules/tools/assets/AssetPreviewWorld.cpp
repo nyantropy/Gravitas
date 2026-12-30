@@ -492,8 +492,12 @@ namespace gts::tools
                 }
                 colliders = previewColliders;
             }
-            colliderGuides.draw(
-                debugdraw::ensureQueue(world), colliders, placement, bounds.radius * 0.012f, colliderHighlight);
+            colliderGuides.draw(debugdraw::ensureQueue(world),
+                                colliders,
+                                placement,
+                                bounds.radius * 0.012f,
+                                colliderHighlight,
+                                {true, true});
         }
 
         colliderGuides.finishFrame();

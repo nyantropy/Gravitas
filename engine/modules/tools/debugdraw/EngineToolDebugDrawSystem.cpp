@@ -48,7 +48,8 @@ namespace gts::tools
 
         gts::debugdraw::DebugDrawQueueComponent& queue     = gts::debugdraw::ensureQueue(ctx.world);
         const float                              thickness = settings.lineThickness;
-        if (settings.overlays[debugdraw::PhysicsColliders] &&
+        if ((settings.overlays[debugdraw::PhysicsColliders] || settings.overlays[debugdraw::Triggers] ||
+             settings.overlays[debugdraw::TerrainCollision]) &&
             ctx.world.getSingleton<EngineToolWorkspaceComponent>().activeWorkspace == ToolWorkspace::World)
         {
             const auto& highlight = settings.colliderHighlight;
@@ -57,8 +58,12 @@ namespace gts::tools
                 {
                     const bool selected = entity == state.selectedEntity;
                     const auto shape    = selected && highlight.entity == entity ? highlight.shape : 0;
-                    colliderGuides.draw(
-                        queue, collider.shapes, transform.matrix, selected ? thickness : thickness * 0.6f, shape);
+                    colliderGuides.draw(queue,
+                                        collider.shapes,
+                                        transform.matrix,
+                                        selected ? thickness : thickness * 0.6f,
+                                        shape,
+                                        settings.colliderFilter(ctx.world, entity));
                 });
         }
 

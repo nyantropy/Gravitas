@@ -10,6 +10,7 @@
 #include "PhysicsDiagnostics.h"
 
 #include "DebugDrawQueueComponent.h"
+#include "DebugDrawSettingsComponent.h"
 
 namespace gts::tools
 {
@@ -20,7 +21,8 @@ namespace gts::tools
                   std::span<const physics::ColliderShape> shapes,
                   const glm::mat4&                        placement,
                   float                                   thickness,
-                  uint32_t                                highlight);
+                  uint32_t                                highlight,
+                  debugdraw::ColliderFilter               filter);
 
         void finishFrame();
 

@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <string>
 
+#include "ColliderShape.h"
 #include "ECSWorld.h"
 #include "Entity.h"
 
@@ -21,12 +22,22 @@ namespace gts::debugdraw
     enum WorldOverlay : std::size_t
     {
         PhysicsColliders,
+        Triggers,
+        TerrainCollision,
         Cameras,
         ObjectBounds,
         OverlayCount
     };
 
     using WorldOverlays = std::bitset<OverlayCount>;
+
+    struct ColliderFilter
+    {
+        bool solids;
+        bool triggers;
+
+        bool shows(const physics::ColliderShape& shape) const;
+    };
 
     struct DebugDrawSettingsComponent
     {
@@ -43,6 +54,7 @@ namespace gts::debugdraw
         float axisLength    = 1.35f;
         float pickRayLength = 30.0f;
 
+        ColliderFilter colliderFilter(const ECSWorld& world, Entity entity) const;
         void resetGuides();
     };
 

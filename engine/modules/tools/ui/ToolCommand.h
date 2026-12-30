@@ -38,6 +38,7 @@ namespace gts::tools
     {
         bool     add;
         uint32_t choice;
+        physics::ColliderRole role;
     };
 
     struct ColliderNumber

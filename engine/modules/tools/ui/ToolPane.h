@@ -110,7 +110,7 @@ namespace gts::tools
         std::string                            activeSceneName;
         bool                                   debugGuidesAvailable  = false;
         debugdraw::WorldOverlays               overlays;
-        bool                                   colliderGuidesVisible = false;
+        debugdraw::ColliderFilter              colliderFilter{};
         std::string                            collisionNode;
         ColliderSource                         colliderSource = ColliderSource::Volume;
         std::string                            status;
