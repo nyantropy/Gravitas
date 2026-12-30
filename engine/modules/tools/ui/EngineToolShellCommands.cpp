@@ -98,11 +98,6 @@ namespace gts::tools
                 }
                 break;
 
-            case ToolCommandType::Playtest:
-                if (activeWorkspace == ToolWorkspace::World)
-                    startPlaytest = true;
-                break;
-
             case ToolCommandType::CreateTerrain:
             case ToolCommandType::CreateGroup:
             case ToolCommandType::GroupNode:

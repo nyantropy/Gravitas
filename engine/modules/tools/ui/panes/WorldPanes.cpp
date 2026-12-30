@@ -49,9 +49,8 @@ namespace gts::tools
         modes.build(context,
                     document,
                     font,
-                    std::array<ToolToolbarButtonSlot, 3>{{{"Prefab", toolui::rect(0, 0, 0.29f, 0.26f)},
-                                                          {"Scene", toolui::rect(0.315f, 0, 0.29f, 0.26f)},
-                                                          {"Playtest", toolui::rect(0.63f, 0, 0.37f, 0.26f)}}});
+                    std::array<ToolToolbarButtonSlot, 2>{{{"Prefab", toolui::rect(0, 0, 0.48f, 0.26f)},
+                                                          {"Scene", toolui::rect(0.52f, 0, 0.48f, 0.26f)}}});
         newDocument.build(
             context, document, button("New", toolui::rect(0.75f, 0.32f, 0.25f, 0.26f), ToolTheme::bodyTextScale));
         auto field              = button("File name", toolui::rect(0, 0.32f, 0.72f, 0.26f), ToolTheme::bodyTextScale);
@@ -153,7 +152,6 @@ namespace gts::tools
             page.setText(context, std::to_string(view.page + 1) + " / " + std::to_string(view.pages));
             modes.sync(context, 0, true, "Prefab", true, !view.editingScene);
             modes.sync(context, 1, true, "Scene", true, view.editingScene);
-            modes.sync(context, 2, true, "Playtest", view.hasDocument, false);
             name.sync(context, view.documentName);
             styleToolField(context, name);
             syncToolButton(context, newDocument, true, "New", true, false);
@@ -245,8 +243,6 @@ namespace gts::tools
             modes.onEvent(context, event);
             if ((modes.consumePressed(0) && view.editingScene) || (modes.consumePressed(1) && !view.editingScene))
                 changeDocument(ToolCommandType::SwitchDocument);
-            if (modes.consumePressed(2))
-                commands.push(ToolCommandType::Playtest);
             pageButtons.onEvent(context, event);
             const bool previous = pageButtons.consumePressed(0);
             if (previous || pageButtons.consumePressed(1))

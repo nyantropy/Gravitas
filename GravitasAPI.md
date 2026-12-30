@@ -4128,12 +4128,11 @@ so later file edits cannot change them. Ordinary scene changes use normal
 host resource lookup. Reload does not recook assets or provide rollback
 after scene teardown.
 
-**Playtest** returns control to the running host scene. Reopen World with
-the tools toggle (default **F6**) to rebuild the active composition from
-the in-memory edits and keep its undo history. Its entities receive fresh
-identities. The host's player, simulation and other live objects continue
-from their current state. Closing the tools normally preserves the live
-layout. Save before changing host scenes.
+Use the tools toggle (default **F6**) in World to play the running host scene.
+Toggle again to rebuild the active composition from its in-memory edits
+and keep its undo history. The composition receives fresh entity identities.
+The host's player, simulation and other live objects continue from their
+current state. Save before changing host scenes.
 
 To edit a placement supplied by the scene, give a transformed anchor a
 `gts::tools::ToolPrefabAnchorComponent` and attach the instantiated prefab

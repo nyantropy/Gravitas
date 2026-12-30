@@ -335,19 +335,17 @@ namespace gts::tools
     {
         const uint64_t frame  = ctx.time == nullptr ? 0u : ctx.time->frame;
         const bool     toggle = ctx.input && ctx.input->isPressed(gts::input::defaults::tools::ToggleAction);
-        if ((toggle || startPlaytest) && lastVisibilityToggleFrame != frame)
+        if (toggle && lastVisibilityToggleFrame != frame)
         {
             lastVisibilityToggleFrame = frame;
             state.visible             = !state.visible;
             state.status.clear();
             if (state.visible)
             {
-                activeWorkspace = ToolWorkspace::World;
-                if (playtesting)
+                if (activeWorkspace == ToolWorkspace::World)
                     worldEditor.restoreLayout(ctx, state);
+                activeWorkspace = ToolWorkspace::World;
             }
-            playtesting   = !state.visible && startPlaytest && activeWorkspace == ToolWorkspace::World;
-            startPlaytest = false;
         }
 
         auto& ui = *gts::ui::controllerContext(ctx).ui;

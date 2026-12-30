@@ -59,10 +59,8 @@ namespace gts::tools
 
         BitmapFont      font;
         bool            fontReady                 = false;
-        bool            startPlaytest             = false;
         bool            drawerOpen                = false;
         bool            pendingAssetPlacement     = false;
-        bool            playtesting               = false;
         bool            shellActive               = false;
         uint64_t        lastVisibilityToggleFrame = std::numeric_limits<uint64_t>::max();
         UiSurfaceId     previewSurface            = UI_INVALID_SURFACE;

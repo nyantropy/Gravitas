@@ -84,7 +84,6 @@ namespace gts::tools
         SetLocalTransform,
         PlacePrefab,
         SwitchDocument,
-        Playtest,
         NameAttachment,
         EditSource,
         SelectEntity,

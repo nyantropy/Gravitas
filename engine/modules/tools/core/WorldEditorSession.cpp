@@ -602,16 +602,17 @@ namespace gts::tools
             return;
         try
         {
+            const auto   bookmark    = tree.bookmark(world, root, state.selectedEntity);
             const Entity replacement = spawnDocument(ctx, document, sceneAnchor, editingScene);
             if (sceneAnchor != INVALID_ENTITY)
                 replaceChild(world, sceneAnchor, openedName, replacement);
             else if (world.hasComponent<TransformComponent>(root))
                 world.destroyEntity(root);
             root           = replacement;
-            tree.openDocument(root, false);
+            const Entity selected = tree.restore(world, root, bookmark);
             details        = false;
             refreshSeconds = 0;
-            select(state, root, "Playtest ended  |  Layout restored");
+            select(state, selected == INVALID_ENTITY ? root : selected, "Layout restored");
         }
         catch (const std::exception& error)
         {
