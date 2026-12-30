@@ -261,6 +261,13 @@ namespace gts::tools
             parentChoices.clear();
 
         auto&      world     = ctx.world;
+        if (const auto* name = std::get_if<NameEdit>(&edit.change))
+        {
+            document.name                                           = forward ? name->after : name->before;
+            world.getComponent<ToolEntityLabelComponent>(root).name = document.name;
+            select(state, root, "Renamed to " + document.name);
+            return;
+        }
         const auto parentFor = [&](const NodePath& path)
         {
             Entity parent = root;
@@ -703,6 +710,17 @@ namespace gts::tools
                 record(std::move(edit));
                 break;
             }
+            case ToolCommandType::RenameDocument:
+            {
+                if (root == INVALID_ENTITY || root.id != command.uintValue || command.value == document.name)
+                    break;
+                requireNodeName(command.value);
+                Edit edit;
+                edit.change = NameEdit{document.name, command.value};
+                apply(ctx, edit, true, state);
+                record(std::move(edit));
+                break;
+            }
             case ToolCommandType::RenameNode:
             case ToolCommandType::ReparentNode:
             case ToolCommandType::GroupNode:
@@ -947,6 +965,7 @@ namespace gts::tools
                     if (root != INVALID_ENTITY && sceneAnchor == INVALID_ENTITY)
                         world.destroyEntity(root);
 
+                    renameAfterLoad  = fromTree && command.boolValue;
                     creatingDocument = create;
                     if (create)
                     {
@@ -1076,6 +1095,12 @@ namespace gts::tools
             }
         }
 
+        if (std::exchange(renameAfterLoad, false))
+        {
+            auto& rename     = view.renameDocument.emplace(ToolCommandType::RenameDocument);
+            rename.uintValue = root.id;
+            rename.value     = document.name;
+        }
         const auto* selected = updateHierarchy(ctx, state.selectedEntity);
         if (world.hasAny<EngineGizmoStateComponent>())
         {
@@ -1208,7 +1233,12 @@ namespace gts::tools
         tree.fillView(world, revealed, targets, view);
         for (auto& row : view.objects)
         {
-            if (const auto* node = findNode(world, row.entity))
+            if (row.entity != INVALID_ENTITY && (row.entity == root || (row.depth == 0 && !row.prefab.empty())))
+            {
+                row.documentRoot = true;
+                row.nodeName     = entityDisplayName(world, row.entity);
+            }
+            else if (const auto* node = findNode(world, row.entity))
             {
                 row.nodeName = node->name;
                 row.bound    = targets.contains(row.entity.id) || requiredBranch(world, root, row.entity);

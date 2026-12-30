@@ -77,6 +77,7 @@ namespace gts::tools
         GroupNode,
         CreateTerrain,
         DuplicateNode,
+        RenameDocument,
         RenameNode,
         ReparentNode,
         SetLocalTransform,

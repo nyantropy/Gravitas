@@ -96,6 +96,7 @@ namespace gts::tools
             case ToolCommandType::CreateGroup:
             case ToolCommandType::GroupNode:
             case ToolCommandType::DuplicateNode:
+            case ToolCommandType::RenameDocument:
             case ToolCommandType::RenameNode:
             case ToolCommandType::ReparentNode:
             case ToolCommandType::SetLocalTransform:

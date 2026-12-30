@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <array>
-#include <utility>
 #include "ToolPaneWidgets.h"
 #include "ToolTheme.h"
 
@@ -15,10 +14,22 @@ namespace gts::tools
     {
         if (row.nodeName.empty())
             return;
-        target = row.entity;
-        name   = row.nodeName;
+        target                                                 = row.entity;
+        name                                                   = row.nodeName;
+        prefab                                                 = row.prefab;
+        const bool                                      linked = row.kind == ObjectKind::Prefab;
+        const std::array<gts::ui::UiContextMenuItem, 1> definition{
+            {{static_cast<uint32_t>(prefab.empty() ? ToolCommandType::RenameDocument : ToolCommandType::LoadDocument),
+              linked ? "Rename prefab" : "Rename scene",
+              true,
+              false,
+              "common/rename"}}};
         const std::array<gts::ui::UiContextMenuItem, 4> items{
-            {{static_cast<uint32_t>(ToolCommandType::RenameNode), "Rename", !row.bound, false, "common/rename"},
+            {{static_cast<uint32_t>(ToolCommandType::RenameNode),
+              linked ? "Rename placement" : "Rename",
+              !row.bound,
+              false,
+              "common/rename"},
              {static_cast<uint32_t>(ToolCommandType::DuplicateNode),
               "Duplicate",
               !row.bound || row.depth == 1,
@@ -40,7 +51,8 @@ namespace gts::tools
         popup.open(context,
                    position,
                    row.bound ? name + " (required)" : name,
-                   items,
+                   row.documentRoot ? std::span<const gts::ui::UiContextMenuItem>(definition)
+                                    : std::span<const gts::ui::UiContextMenuItem>(items),
                    {panel, toolButtonStyle(ToolButtonStyle::MenuItem), font, ToolTheme::bodyTextScale});
     }
 
@@ -55,11 +67,7 @@ namespace gts::tools
             popup.sync(context);
     }
 
-    bool ObjectMenu::onEvent(gts::ui::UiWidgetContext& context,
-                             UiEvent&                  event,
-                             ToolCommandQueue&         commands,
-                             ToolCommandDialog&        dialog,
-                             BitmapFont*               font)
+    bool ObjectMenu::onEvent(gts::ui::UiWidgetContext& context, UiEvent& event, ToolCommand& command)
     {
         if (!popup.valid())
             return false;
@@ -67,22 +75,14 @@ namespace gts::tools
         const auto action = popup.consumeAction();
         if (!action)
             return true;
-        ToolCommand command(static_cast<ToolCommandType>(*action));
+        command.type      = static_cast<ToolCommandType>(*action);
         command.uintValue = target.id;
-        if (command.type == ToolCommandType::GroupNode || command.type == ToolCommandType::RenameNode)
+        command.value     = name;
+        if (command.type == ToolCommandType::LoadDocument)
         {
-            const bool group = command.type == ToolCommandType::GroupNode;
-            command.value    = group ? "Group" : name;
-            dialog.open(context,
-                        font,
-                        std::move(command),
-                        {group ? "Group object" : "Rename object",
-                         group ? "Group name" : "Object name",
-                         "Name",
-                         group ? "Group" : "Rename"});
+            command.value     = prefab;
+            command.boolValue = true;
         }
-        else
-            commands.push(std::move(command));
         return true;
     }
 
@@ -91,5 +91,6 @@ namespace gts::tools
         popup.destroy(context);
         target = INVALID_ENTITY;
         name.clear();
+        prefab.clear();
     }
 } // namespace gts::tools

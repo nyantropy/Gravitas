@@ -89,6 +89,7 @@ namespace gts::tools
         std::string prefab{};
         std::string nodeName{};
         bool        bound = false;
+        bool        documentRoot = false;
         std::string thumbnail{};
     };
 
@@ -96,6 +97,7 @@ namespace gts::tools
     {
         ToolWorkspace activeWorkspace = ToolWorkspace::World;
         std::optional<ToolCommand> confirmLoad;
+        std::optional<ToolCommand> renameDocument;
 
         float topBarHeight          = 0.032f;
         float viewportToolbarHeight = 0.030f;

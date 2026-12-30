@@ -4039,10 +4039,12 @@ the scene, switch to **Prefab**, load and edit that definition, then save
 it and reopen the scene. The **Scenes** tab lists registered host scenes.
 
 Right-click an authored child in **Objects** or press **Shift+F10** on its row to
-**Rename**, **Duplicate**, **Group** or **Remove** it. Renaming a linked
-placement changes its name in the scene and preserves the prefab reference.
-Document roots and generated geometry have no node menu. A scene-bound
-prefab must keep its registered file name. Required attachments disable
+**Rename**, **Duplicate**, **Group** or **Remove** it. **Rename placement**
+changes only that instance's name in the scene. **Rename prefab** on a
+definition root opens it if necessary and edits the shared display name.
+Use **Rename scene** for a scene document. Save to persist the label.
+**Details** shows the source file. File names and links stay unchanged.
+Generated geometry is read-only. Required attachments disable
 actions that would break their bindings. **Group** wraps the object in a new folder
 without moving it. Undo removes the folder in one step. Use **+ Group**
 for an empty transform or named marker. **Duplicate** copies the subtree

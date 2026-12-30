@@ -67,6 +67,10 @@ namespace gts::tools
             uint32_t                previousSelection = 0;
             uint32_t                selection         = 0;
         };
+        struct NameEdit
+        {
+            std::string before, after;
+        };
         struct GroupEdit
         {
             std::string name;
@@ -89,7 +93,8 @@ namespace gts::tools
         {
             NodePath path;
             Entity   liveTarget = INVALID_ENTITY;
-            std::variant<TransformEdit, SourceEdit, ColliderEdit, SubtreeEdit, GroupEdit, RelocationEdit> change;
+            std::variant<TransformEdit, SourceEdit, ColliderEdit, SubtreeEdit, GroupEdit, NameEdit, RelocationEdit>
+                                                                                               change;
             std::size_t                                                                        siblingIndex = 0;
         };
 
@@ -135,6 +140,7 @@ namespace gts::tools
         Entity                                 sceneAnchor = INVALID_ENTITY;
         Entity                                 root        = INVALID_ENTITY;
         scene::Composition                     document;
+        bool                                   renameAfterLoad  = false;
         bool                                   editingScene = false;
         bool                                   creatingDocument = false;
         DirectoryListing                       definitions{".json"};

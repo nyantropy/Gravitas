@@ -8,6 +8,7 @@ namespace gts::tools
 {
     namespace
     {
+        const ToolCommandDialogDesc renameDocument{"Rename definition", "Display name", "Name", "Rename"};
         const ToolCommandDialogDesc discardChanges{
             "Discard unsaved changes?", "Choose Cancel to keep editing.", "", "Discard"};
     }
@@ -106,6 +107,8 @@ namespace gts::tools
 
         if (view.confirmLoad)
             dialog.open(context, font, *view.confirmLoad, discardChanges);
+        if (view.renameDocument)
+            dialog.open(context, font, *view.renameDocument, renameDocument);
         dialog.sync(context);
         const bool tree = view.hierarchy;
         tabs.sync(context, 0, true, "Scenes", true, !tree);
@@ -171,8 +174,39 @@ namespace gts::tools
                                    ToolCommandQueue&         commands,
                                    const ToolShellView&      view)
     {
-        if (dialog.onEvent(context, event, commands) || menu.onEvent(context, event, commands, dialog, font))
+        if (dialog.onEvent(context, event, commands))
             return;
+        const auto changeDocument = [&](ToolCommand command)
+        {
+            if (view.documentDirty)
+                dialog.open(context, font, std::move(command), discardChanges);
+            else
+                commands.push(std::move(command));
+        };
+        ToolCommand action;
+        if (menu.onEvent(context, event, action))
+        {
+            if (action.type == ToolCommandType::LoadDocument)
+                changeDocument(std::move(action));
+            else if (action.type == ToolCommandType::RenameDocument)
+                dialog.open(context, font, std::move(action), renameDocument);
+            else if (action.type == ToolCommandType::GroupNode || action.type == ToolCommandType::RenameNode)
+            {
+                const bool group = action.type == ToolCommandType::GroupNode;
+                if (group)
+                    action.value = "Group";
+                dialog.open(context,
+                            font,
+                            std::move(action),
+                            {group ? "Group object" : "Rename object",
+                             group ? "Group name" : "Object name",
+                             "Name",
+                             group ? "Group" : "Rename"});
+            }
+            else if (action.type == ToolCommandType::RemoveNode || action.type == ToolCommandType::DuplicateNode)
+                commands.push(std::move(action));
+            return;
+        }
         tabs.onEvent(context, event);
         for (size_t i = 0; i < 3; ++i)
         {
@@ -184,13 +218,6 @@ namespace gts::tools
                 return;
             }
         }
-        const auto changeDocument = [&](ToolCommand command)
-        {
-            if (view.documentDirty)
-                dialog.open(context, font, std::move(command), discardChanges);
-            else
-                commands.push(std::move(command));
-        };
         if (view.hierarchy)
         {
             search.onEvent(context, event, commands, ToolCommandType::FilterHierarchy);
