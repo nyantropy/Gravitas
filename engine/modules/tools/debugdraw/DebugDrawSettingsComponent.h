@@ -5,9 +5,14 @@
 #include <cstdint>
 #include <string>
 
-#include "ColliderShape.h"
-#include "ECSWorld.h"
 #include "Entity.h"
+
+class ECSWorld;
+
+namespace gts::physics
+{
+    struct ColliderShape;
+}
 
 namespace gts::debugdraw
 {

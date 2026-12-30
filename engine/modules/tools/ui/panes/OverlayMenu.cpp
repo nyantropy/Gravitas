@@ -10,14 +10,24 @@ namespace gts::tools
 {
     namespace
     {
-        constexpr std::array Labels{"Physics colliders",
-                                    "Triggers",
-                                    "Terrain collision",
-                                    "Lights",
-                                    "Particle effects",
-                                    "Cameras",
-                                    "Object bounds"};
-        static_assert(Labels.size() == debugdraw::OverlayCount);
+        struct Option
+        {
+            debugdraw::WorldOverlay overlay;
+            const char*             label;
+        };
+
+        constexpr std::array Options{Option{debugdraw::PhysicsColliders, "Physics colliders"},
+                                     Option{debugdraw::Triggers, "Triggers"},
+                                     Option{debugdraw::TerrainCollision, "Terrain collision"},
+                                     Option{debugdraw::Lights, "Lights"},
+                                     Option{debugdraw::ParticleEffects, "Particle effects"},
+                                     Option{debugdraw::Cameras, "Cameras"},
+                                     Option{debugdraw::ObjectBounds, "Object bounds"}};
+        static_assert(Options.size() == debugdraw::OverlayCount);
+
+        constexpr float RowHeight   = 36.f;
+        constexpr float Padding     = 6.f;
+        constexpr float PanelHeight = Options.size() * RowHeight + 2.f * Padding;
     } // namespace
 
     void OverlayMenu::build(gts::ui::UiWidgetContext& context, UiHandle parent, gts::ui::UiButtonDesc desc)
@@ -38,14 +48,14 @@ namespace gts::tools
         const auto  anchor  = context.document.findNode(trigger.root())->computedLayout.bounds;
         const auto& metrics = context.document.surfaceMetrics();
         const float width   = std::min(1.0f, 224.0f / metrics.pixelWidth());
-        const float top     = anchor.y + anchor.height + 6.f / metrics.pixelHeight();
-        const float height  = std::min(1.f - top, (rows.size() * 36.f + 12.f) / metrics.pixelHeight());
+        const float top     = anchor.y + anchor.height + Padding / metrics.pixelHeight();
+        const float height  = std::min(1.f - top, PanelHeight / metrics.pixelHeight());
         context.ui.setLayout(
             context.surface, panel, toolui::rect(std::max(0.f, anchor.x + anchor.width - width), top, width, height));
         for (size_t i = 0; i < rows.size(); ++i)
         {
-            syncToolButton(context, rows[i], true, Labels[i], true, false, ToolButtonStyle::Row);
-            rows[i].setChecked(context, values[i]);
+            syncToolButton(context, rows[i], true, Options[i].label, true, false, ToolButtonStyle::Row);
+            rows[i].setChecked(context, values[Options[i].overlay]);
         }
     }
 
@@ -65,14 +75,15 @@ namespace gts::tools
             panel = context.ui.createNode(context.surface, UiNodeType::Rect, overlay);
             toolui::setSurfacePayload(context.ui, context.surface, panel, toolui::SurfaceRole::Overlay);
             gts::ui::setWidgetState(context, panel, true, true, true);
-            const float units = rows.size() * 36.f + 12.f;
             for (size_t i = 0; i < rows.size(); ++i)
             {
-                const auto layout = toolui::rect(.025f, (6.f + i * 36.f) / units, .95f, 34.f / units);
-                rows[i].build(context,
-                              panel,
-                              toolButton(font, Labels[i], layout, ToolTheme::bodyTextScale, UiHorizontalAlign::Left),
-                              false);
+                const auto layout =
+                    toolui::rect(.025f, (Padding + i * RowHeight) / PanelHeight, .95f, (RowHeight - 2.f) / PanelHeight);
+                rows[i].build(
+                    context,
+                    panel,
+                    toolButton(font, Options[i].label, layout, ToolTheme::bodyTextScale, UiHorizontalAlign::Left),
+                    false);
             }
             UiModalDesc desc;
             desc.owner           = overlay;
@@ -96,7 +107,7 @@ namespace gts::tools
             if (!rows[i].consumePressed())
                 continue;
             ToolCommand command(ToolCommandType::ToggleOverlay);
-            command.index = i;
+            command.index = Options[i].overlay;
             commands.push(std::move(command));
             event.consume();
             break;

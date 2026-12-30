@@ -3,7 +3,7 @@
 #include <vector>
 #include "DebugDrawSettingsComponent.h"
 #include "Entity.h"
-#include "UiNode.h"
+#include "UiTypes.h"
 
 struct EcsControllerContext;
 namespace gts::tools

@@ -4,6 +4,7 @@
 #include <cmath>
 #include "ActiveCameraViewStateComponent.h"
 #include "ECSControllerSystem.h"
+#include "ECSWorld.h"
 #include "EngineToolInputCaptureComponent.h"
 #include "EngineToolSelectionHelpers.h"
 #include "HiddenVisualComponent.h"

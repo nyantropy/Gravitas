@@ -4,10 +4,11 @@
 #include <numbers>
 #include "BoundsComponent.h"
 #include "DebugDrawBatchPrimitives.h"
+#include "ECSWorld.h"
 #include "HiddenVisualComponent.h"
 #include "ParticleEmitterComponent.h"
-#include "PointLightComponent.h"
 #include "ParticleEffectComponent.h"
+#include "PointLightComponent.h"
 #include "WorldTransformComponent.h"
 
 namespace gts::tools

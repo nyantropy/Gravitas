@@ -37,7 +37,7 @@ namespace gts::tools
         ToolPropertySection section;
         section.title       = "Colliders";
         section.collapseKey = "colliders";
-        section.labelWidth  = 0.30f;
+        section.labelWidth  = filter.solids ? 0.30f : 0.34f;
         auto& fields        = section.properties;
 
         const auto dropdown = [&](const char* id, const char* label, uint32_t current) -> ToolPropertyDescriptor&
@@ -91,6 +91,8 @@ namespace gts::tools
                 const auto role   = shape.role == physics::ColliderRole::Trigger ? "Trigger" : "Solid";
                 selector.enumValues.push_back({number, std::to_string(number) + "  " + type + " / " + role});
             }
+            if (selector.enumValues.size() == 1)
+                selector.enumValues.front().label = "None visible";
         }
         if (source == ColliderSource::ReadOnly)
             return section;

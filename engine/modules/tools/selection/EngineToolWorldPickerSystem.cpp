@@ -83,11 +83,11 @@ namespace gts::tools
             hit = pickToolEntity(ctx.world, *ray, state.editingRoot);
 
         const Entity pickedEntity = hit ? hit->entity : invalidToolEntity();
-        state.hoveredEntity  = pickedEntity;
-        cachedHoveredEntity  = pickedEntity;
-        cachedPointerX       = capture.viewportPointerX;
-        cachedPointerY       = capture.viewportPointerY;
-        cachedViewProjMatrix = camera.viewProjMatrix;
+        state.hoveredEntity       = pickedEntity;
+        cachedHoveredEntity       = pickedEntity;
+        cachedPointerX            = capture.viewportPointerX;
+        cachedPointerY            = capture.viewportPointerY;
+        cachedViewProjMatrix      = camera.viewProjMatrix;
         cacheValid                = capture.marker == INVALID_ENTITY;
 
         if (capture.primaryPressed && hit)

@@ -1,4 +1,5 @@
 #include "DebugDrawSettingsComponent.h"
+#include "ColliderShape.h"
 #include "ECSWorld.h"
 #include "SceneComposition.h"
 
