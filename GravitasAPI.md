@@ -3492,8 +3492,11 @@ const Entity root = gate.instantiate(ctx, "resources/assets");
 const Entity arch = gts::transform::findAttachment(ctx.world, root, "Arch");
 ```
 
-`load` reads a description without creating entities or opening referenced
-assets. `save(path)` checks the document with the same reader before replacing
+Construct a `CompositionLibrary` with the resources directory (default
+`resources`). Its `catalog()` indexes models and prefabs. `prefab(id)` loads
+a linked definition and `validateProject()` checks scenes and prefabs and
+returns direct authored users by typed key. `load` checks IDs, appearances
+and effect files without creating entities. `save(path)` checks the document with the same reader before replacing
 the file. Both validate explicit [colliders](#authored-colliders) under their
 ancestors. Instantiation validates inherited shapes and linked placements with
 their actual transforms. Supply an existing parent directory. File and validation

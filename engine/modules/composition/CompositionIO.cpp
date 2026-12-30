@@ -279,6 +279,47 @@ namespace gts::scene
         return !name.empty() && name.find_first_not_of(allowed) == std::string_view::npos;
     }
 
+    CompositionLibrary::CompositionLibrary(std::filesystem::path resources)
+        : root(std::move(resources)), assetsById(root)
+    {
+    }
+
+    const assets::AssetCatalog& CompositionLibrary::catalog() const
+    {
+        return assetsById;
+    }
+
+    std::shared_ptr<const Composition> CompositionLibrary::prefab(const std::string& id)
+    {
+        return load(assetsById.resolve({assets::AssetKind::Prefab, id}).path);
+    }
+
+    CompositionLibrary::References CompositionLibrary::validateProject()
+    {
+        References users;
+        const auto inspect = [&](const auto& self, const std::string& path, const std::vector<Node>& nodes) -> void
+        {
+            for (const auto& node : nodes)
+            {
+                const auto where = path + " / " + node.name;
+                if (const auto* visual = std::get_if<Visual>(&node.source))
+                    users[{assets::AssetKind::Model, visual->manifest}].push_back(where);
+                if (const auto* link = std::get_if<PrefabReference>(&node.source))
+                    users[{assets::AssetKind::Prefab, link->name}].push_back(where);
+                self(self, where, node.children);
+            }
+        };
+        for (const auto& [key, file] : assetsById.entries())
+            if (key.kind == assets::AssetKind::Prefab)
+                inspect(inspect, file.path.lexically_relative(root).generic_string(), prefab(key.id)->children);
+        if (std::filesystem::exists(root / "scenes"))
+            for (const auto& file : std::filesystem::recursive_directory_iterator(root / "scenes"))
+                if (file.is_regular_file() && file.path().extension() == ".json")
+                    inspect(
+                        inspect, file.path().lexically_relative(root).generic_string(), load(file.path())->children);
+        return users;
+    }
+
     std::shared_ptr<const Composition> CompositionLibrary::load(const std::filesystem::path& path)
     {
         const auto source            = std::filesystem::absolute(path).lexically_normal();
@@ -292,15 +333,32 @@ namespace gts::scene
 
         try
         {
-            auto       document  = std::make_shared<Composition>(readComposition(GtsJsonParser::loadFile(source)));
-            const auto directory = source.parent_path().parent_path() / "prefabs";
-            const auto resolve   = [&](const auto& self, std::vector<Node>& nodes) -> void
+            auto       document = std::make_shared<Composition>(readComposition(GtsJsonParser::loadFile(source)));
+            const auto resolve  = [&](const auto& self, std::vector<Node>& nodes) -> void
             {
                 for (auto& node : nodes)
                 {
-                    if (auto* prefab = std::get_if<PrefabReference>(&node.source))
-                        prefab->definition = load(directory / (prefab->name + ".json"));
-                    self(self, node.children);
+                    try
+                    {
+                        if (auto* link = std::get_if<PrefabReference>(&node.source))
+                            link->definition = prefab(link->name);
+                        if (const auto* visual = std::get_if<Visual>(&node.source))
+                        {
+                            const auto& variants = assetsById.model(visual->manifest).appearances.variants;
+                            if (!visual->appearance.empty() &&
+                                std::ranges::find(variants, visual->appearance, &assets::Appearance::name) ==
+                                    variants.end())
+                                throw std::runtime_error("Unknown appearance: " + visual->appearance);
+                        }
+                        if (const auto* effect = std::get_if<Effect>(&node.source))
+                            if (!std::filesystem::is_regular_file(root / "particles" / effect->path))
+                                throw std::runtime_error("Missing particle effect: " + effect->path);
+                        self(self, node.children);
+                    }
+                    catch (const std::exception& error)
+                    {
+                        throw std::runtime_error(node.name + ": " + error.what());
+                    }
                 }
             };
             resolve(resolve, document->children);

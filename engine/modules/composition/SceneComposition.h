@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "ColliderShape.h"
+#include "AssetCatalog.h"
 #include "Entity.h"
 #include "PointLightComponent.h"
 #include "TransformComponent.h"
@@ -109,9 +110,16 @@ namespace gts::scene
     class CompositionLibrary
     {
         public:
+        explicit CompositionLibrary(std::filesystem::path resources = "resources");
+        const assets::AssetCatalog&        catalog() const;
+        std::shared_ptr<const Composition> prefab(const std::string& id);
+        using References = std::map<assets::AssetKey, std::vector<std::string>>;
+        References                         validateProject();
         std::shared_ptr<const Composition> load(const std::filesystem::path& path);
 
         private:
+        std::filesystem::path                                               root;
+        assets::AssetCatalog                                                assetsById;
         std::map<std::filesystem::path, std::shared_ptr<const Composition>> documents;
     };
 } // namespace gts::scene
