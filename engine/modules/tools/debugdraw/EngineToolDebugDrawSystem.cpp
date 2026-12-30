@@ -62,6 +62,8 @@ namespace gts::tools
                 });
         }
 
+        colliderGuides.finishFrame();
+
         if (settings.allBounds)
             drawAllBounds(ctx.world, queue, state, thickness);
 
@@ -266,9 +268,9 @@ namespace gts::tools
         }
 
         cached.lastSeenFrame = boundsCacheFrame;
-        queue.appendLines(color,
-                          std::span<const gts::debugdraw::DebugDrawLine>(cached.lines.data(), cached.lineCount),
-                          cached.signature);
+        queue.appendCachedLines(color,
+                                std::span<const gts::debugdraw::DebugDrawLine>(cached.lines.data(), cached.lineCount),
+                                cached.signature);
     }
 
     void EngineToolDebugDrawSystem::pruneBoundsCache()

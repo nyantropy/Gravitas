@@ -41,7 +41,7 @@ namespace gts::debugdraw
             return;
         }
         auto& queue = world.getSingleton<DebugDrawQueueComponent>();
-        for (size_t i = 0; i < DebugDrawColorCount; ++i)
+        for (size_t i = 0; i < DebugDrawBatchCount; ++i)
         {
             const auto& batch = queue.lineBatches[i];
             if (batch.empty())
@@ -49,7 +49,7 @@ namespace gts::debugdraw
                 destroyBatch(world, i);
                 continue;
             }
-            const DebugDrawColor color  = static_cast<DebugDrawColor>(i);
+            const DebugDrawColor color  = batch.front().color;
             Entity               entity = batchEntities[i];
             if (!isBatchEntityAlive(world, entity))
             {

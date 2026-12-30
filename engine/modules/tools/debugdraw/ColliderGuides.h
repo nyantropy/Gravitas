@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <vector>
@@ -8,10 +9,7 @@
 #include "GlmConfig.h"
 #include "PhysicsDiagnostics.h"
 
-namespace gts::debugdraw
-{
-    class DebugDrawQueueComponent;
-}
+#include "DebugDrawQueueComponent.h"
 
 namespace gts::tools
 {
@@ -24,7 +22,18 @@ namespace gts::tools
                   float                                   thickness,
                   uint32_t                                highlight);
 
+        void finishFrame();
+
         private:
+        struct MeshOutline
+        {
+            physics::ColliderShape                shape;
+            glm::mat4                             placement{1};
+            std::vector<debugdraw::DebugDrawLine> lines;
+            std::size_t                           signature = 0;
+        };
+        std::vector<MeshOutline>           meshes;
+        std::size_t                        usedMeshes = 0;
         std::vector<physics::ColliderLine> lines;
     };
 } // namespace gts::tools

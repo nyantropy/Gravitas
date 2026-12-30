@@ -17,9 +17,9 @@ namespace gts::debugdraw
         static constexpr EntityId               InvalidEntityId = std::numeric_limits<EntityId>::max();
         static bool                             isBatchEntityAlive(ECSWorld& world, Entity entity);
         void                                    destroyBatch(ECSWorld& world, size_t index);
-        std::array<Entity, DebugDrawColorCount> batchEntities;
-        std::array<bool, DebugDrawColorCount>   batchCacheValid{};
-        std::array<size_t, DebugDrawColorCount> batchHashes{};
-        std::array<size_t, DebugDrawColorCount> batchLineCounts{};
+        std::array<Entity, DebugDrawBatchCount> batchEntities;
+        std::array<bool, DebugDrawBatchCount>   batchCacheValid{};
+        std::array<size_t, DebugDrawBatchCount> batchHashes{};
+        std::array<size_t, DebugDrawBatchCount> batchLineCounts{};
     };
 } // namespace gts::debugdraw

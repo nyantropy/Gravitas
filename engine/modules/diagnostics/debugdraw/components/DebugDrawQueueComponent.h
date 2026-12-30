@@ -9,6 +9,8 @@
 namespace gts::debugdraw
 {
     inline constexpr size_t DebugDrawColorCount = 9;
+    // Keep changing primitives from invalidating cached outlines of the same color.
+    inline constexpr size_t DebugDrawBatchCount = 2 * DebugDrawColorCount;
     struct DebugDrawLine
     {
         glm::vec3      start{0.0f};
@@ -25,12 +27,12 @@ namespace gts::debugdraw
         bool empty() const;
         void clear();
         void pushLine(const DebugDrawLine& line);
-        void appendLines(DebugDrawColor color, std::span<const DebugDrawLine> lines, size_t signature);
+        void appendCachedLines(DebugDrawColor color, std::span<const DebugDrawLine> lines, size_t signature);
         void appendLines(DebugDrawColor color, std::span<const DebugDrawLine> lines);
 
         private:
         friend class DebugDrawSystem;
-        std::array<std::vector<DebugDrawLine>, DebugDrawColorCount> lineBatches;
-        std::array<size_t, DebugDrawColorCount>                     batchSignatures{};
+        std::array<std::vector<DebugDrawLine>, DebugDrawBatchCount> lineBatches;
+        std::array<size_t, DebugDrawBatchCount>                     batchSignatures{};
     };
 } // namespace gts::debugdraw

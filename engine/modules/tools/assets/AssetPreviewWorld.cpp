@@ -178,6 +178,7 @@ namespace gts::tools
         variantName.clear();
         colorPreview.reset();
         previewColliders.clear();
+        colliderGuides = {};
         cameraState = {};
     }
 
@@ -495,6 +496,7 @@ namespace gts::tools
                 debugdraw::ensureQueue(world), colliders, placement, bounds.radius * 0.012f, colliderHighlight);
         }
 
+        colliderGuides.finishFrame();
         world.updateControllers(previewCtx);
 
         auto data = extractPreview(world, renderPipeline, viewport);

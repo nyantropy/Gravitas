@@ -8,6 +8,11 @@ namespace gts::debugdraw
 {
     namespace
     {
+        size_t batchIndex(DebugDrawColor color, bool cached)
+        {
+            return 2 * std::min(static_cast<size_t>(color), DebugDrawColorCount - 1) + cached;
+        }
+
         void combineSignature(size_t& seed, size_t value)
         {
             seed ^= value + 0x9e3779b97f4a7c15ULL + (seed << 6) + (seed >> 2);
@@ -52,18 +57,19 @@ namespace gts::debugdraw
 
     void DebugDrawQueueComponent::pushLine(const DebugDrawLine& line)
     {
-        const size_t index = std::min(static_cast<size_t>(line.color), DebugDrawColorCount - 1);
+        const size_t index = batchIndex(line.color, false);
         lineBatches[index].push_back(line);
         appendLineSignature(batchSignatures[index], line);
     }
 
-    void
-    DebugDrawQueueComponent::appendLines(DebugDrawColor color, std::span<const DebugDrawLine> lines, size_t signature)
+    void DebugDrawQueueComponent::appendCachedLines(DebugDrawColor                 color,
+                                                    std::span<const DebugDrawLine> lines,
+                                                    size_t                         signature)
     {
         if (lines.empty())
             return;
 
-        const size_t index = std::min(static_cast<size_t>(color), DebugDrawColorCount - 1);
+        const size_t index = batchIndex(color, true);
         auto&        batch = lineBatches[index];
         batch.insert(batch.end(), lines.begin(), lines.end());
         combineSignature(batchSignatures[index], signature);
@@ -72,6 +78,10 @@ namespace gts::debugdraw
 
     void DebugDrawQueueComponent::appendLines(DebugDrawColor color, std::span<const DebugDrawLine> lines)
     {
-        appendLines(color, lines, debugDrawHashLines(lines));
+        const auto index = batchIndex(color, false);
+        auto&      batch = lineBatches[index];
+        batch.insert(batch.end(), lines.begin(), lines.end());
+        for (const auto& line : lines)
+            appendLineSignature(batchSignatures[index], line);
     }
 } // namespace gts::debugdraw

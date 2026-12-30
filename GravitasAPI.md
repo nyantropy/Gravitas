@@ -2006,6 +2006,8 @@ direction length so a transformed ray retains its original parameter.
 [PhysicsDiagnostics.h](engine/modules/physics/diagnostics/PhysicsDiagnostics.h)
 uses the same validation and transform rules. It appends world-space
 `ColliderLine` endpoints to the caller's vector without requiring a renderer.
+Mesh outlines emit each undirected pair of vertex indices once. Interior
+triangle edges remain visible.
 
 Diagnostics use `gts::physics::recordPhysicsDebugProfile(physics, colliderCount,
 segmentCount, debugRenderMs)` to record the latest drawing counts and timing for
@@ -3701,7 +3703,9 @@ a maximum.
 operations. They enqueue scene-local visualization rather than changing mechanics.
 Install `DebugDrawSceneFeature.h` with the scene's default selection and drawing
 group; repeated installation is ignored. The drawing system consumes queued lines
-in color order, reuses unchanged batches and removes empty batches. Queue storage,
+in color order, reuses unchanged batches and removes empty batches. Cached
+outlines are batched separately so moving a primitive does not require
+uploading a stationary mesh outline of the same color. Queue storage,
 cache signatures, generated render entities and the concrete system are private;
 engine tool/physics integrations use `gravitas_debugdraw_access`. Ordinary drawing,
 batch construction and feature installation use paired headers/sources.

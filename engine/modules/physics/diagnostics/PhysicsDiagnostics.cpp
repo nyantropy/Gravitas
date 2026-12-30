@@ -1,5 +1,8 @@
 #include "PhysicsDiagnostics.h"
 
+#include <algorithm>
+#include <cstdint>
+#include <utility>
 #include <cmath>
 #include <numbers>
 #include <variant>
@@ -19,14 +22,17 @@ namespace gts::physics
         };
         if (const auto* mesh = std::get_if<MeshPlacement>(&resolved.geometry))
         {
+            // Adjacent faces share an undirected edge, including the diagonals on terrain.
+            std::vector<std::pair<uint32_t, uint32_t>> edges;
+            edges.reserve(mesh->data->triangles.size() * 3);
             for (const auto& face : mesh->data->triangles)
-            {
-                glm::dvec3 corners[3];
                 for (int i = 0; i < 3; ++i)
-                    corners[i] = mesh->vertex(face[i]);
-                for (int i = 0; i < 3; ++i)
-                    line(corners[i], corners[(i + 1) % 3]);
-            }
+                    edges.push_back(std::minmax(face[i], face[(i + 1) % 3]));
+            std::ranges::sort(edges);
+            edges.erase(std::unique(edges.begin(), edges.end()), edges.end());
+            lines.reserve(lines.size() + edges.size());
+            for (const auto& [a, b] : edges)
+                line(mesh->vertex(a), mesh->vertex(b));
             return;
         }
         if (const auto* box = std::get_if<OrientedBox>(&resolved.geometry))
