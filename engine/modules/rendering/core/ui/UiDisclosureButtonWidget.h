@@ -1,18 +1,27 @@
 #pragma once
 
-#include <array>
-
+#include "UiIconWidget.h"
 #include "UiWidget.h"
 
 namespace gts::ui
 {
+    enum class UiDisclosureStyle
+    {
+        Heading,
+        Tree
+    };
+
     class UiDisclosureButtonWidget final : public UiButtonWidget
     {
         public:
-        void build(UiWidgetContext& context, UiHandle parent, const UiButtonDesc& desc);
+        void build(UiWidgetContext&    context,
+                   UiHandle            parent,
+                   const UiButtonDesc& desc,
+                   UiDisclosureStyle   style = UiDisclosureStyle::Heading);
         void sync(UiWidgetContext& context, bool expanded, UiHandle popup = UI_INVALID_HANDLE);
 
         private:
-        std::array<UiHandle, 2> chevron{};
+        UiIconWidget      chevron;
+        UiDisclosureStyle style = UiDisclosureStyle::Heading;
     };
 } // namespace gts::ui

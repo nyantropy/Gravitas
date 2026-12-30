@@ -9,7 +9,9 @@
 #include "EngineToolUiHelpers.h"
 #include "ToolPane.h"
 #include "ToolTheme.h"
+#include "UiDisclosureButtonWidget.h"
 #include "UiDropdownWidget.h"
+#include "UiIconWidget.h"
 #include "UiTextFieldWidget.h"
 #include "UiWidget.h"
 
@@ -82,6 +84,7 @@ namespace gts::tools
         void onEvent(gts::ui::UiWidgetContext& context, UiEvent& event);
 
         bool consumePressed();
+        bool consumeToggle();
 
         UiHandle root() const;
 
@@ -89,7 +92,9 @@ namespace gts::tools
 
         private:
         gts::ui::UiButtonWidget row;
-        size_t                  depth = 0;
+        gts::ui::UiDisclosureButtonWidget disclosure;
+        gts::ui::UiIconWidget             icon;
+        BitmapFont*                       font = nullptr;
     };
 
     struct ToolListSectionDesc
@@ -113,6 +118,7 @@ namespace gts::tools
                   std::optional<size_t>                     total = {});
         void onEvent(gts::ui::UiWidgetContext& context, UiEvent& event);
         bool consumeRowPressed(size_t& index);
+        bool consumeToggle(size_t& index);
         void destroy(gts::ui::UiWidgetContext& context);
 
         private:

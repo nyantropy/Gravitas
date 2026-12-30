@@ -1,10 +1,10 @@
 #pragma once
 
-#include <array>
 #include <cstddef>
 #include <vector>
 #include "ToolCommand.h"
 #include "ToolPropertyTypes.h"
+#include "UiIconWidget.h"
 #include "UiWidget.h"
 
 namespace gts::tools
@@ -25,7 +25,7 @@ namespace gts::tools
         struct Button
         {
             gts::ui::UiButtonWidget widget;
-            std::array<UiHandle, 4> strokes{};
+            gts::ui::UiIconWidget   icon;
         };
 
         gts::ui::UiStackWidget row;

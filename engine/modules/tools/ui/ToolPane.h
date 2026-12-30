@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -57,6 +58,19 @@ namespace gts::tools
 
     bool paneVisibleInWorkspace(const PaneDescriptor& descriptor, ToolWorkspace workspace);
 
+    enum class ObjectKind
+    {
+        None,
+        Prefab,
+        Actor,
+        Group,
+        Mesh,
+        Terrain,
+        Light,
+        Effect,
+        Generated
+    };
+
     struct ToolSelectableRowData
     {
         std::string id;
@@ -66,11 +80,16 @@ namespace gts::tools
         bool        warning = false;
         Entity      entity  = INVALID_ENTITY;
         size_t      depth   = 0;
+        ObjectKind  kind       = ObjectKind::None;
+        bool        expandable = false;
+        bool        expanded   = false;
+        std::string prefab{};
     };
 
     struct ToolShellView
     {
         ToolWorkspace activeWorkspace = ToolWorkspace::World;
+        std::optional<ToolCommand> confirmLoad;
 
         float topBarHeight          = 0.032f;
         float viewportToolbarHeight = 0.030f;
@@ -105,6 +124,7 @@ namespace gts::tools
         size_t                                 pages         = 0;
         bool                                   canUndo       = false;
         bool                                   canRedo       = false;
+        bool                                   canInspect    = false;
         bool                                   canRemove     = false;
         bool                                   canPlace      = false;
         bool                                   assetMissing  = false;

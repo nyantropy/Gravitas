@@ -205,10 +205,11 @@ namespace gts::tools
 
     void ToolSelectableRow::build(gts::ui::UiWidgetContext& context,
                                   UiHandle                  parent,
-                                  BitmapFont*               font,
+                                  BitmapFont*               inFont,
                                   const UiLayoutSpec&       layout,
                                   float                     fontSizePixels)
     {
+        font              = inFont;
         auto desc        = toolButton(font, "--", layout, fontSizePixels, UiHorizontalAlign::Left);
         desc.semanticRole = UiSemanticRole::ListItem;
         desc.labelLayout = toolui::rect(0.03f, 0.0f, 0.94f, 1.0f);
@@ -223,12 +224,82 @@ namespace gts::tools
 
     void ToolSelectableRow::sync(gts::ui::UiWidgetContext& context, const ToolSelectableRowData& data)
     {
-        if (data.depth != depth)
+        if (data.kind != ObjectKind::None)
         {
-            depth              = data.depth;
-            const float indent = 0.06f * static_cast<float>(std::min<size_t>(depth, 6));
-            context.ui.setLayout(context.surface, row.label(), toolui::rect(0.03f + indent, 0, 0.94f - indent, 1));
+            const float indent                  = 0.06f * static_cast<float>(std::min<size_t>(data.depth, 6));
+            auto        label                   = toolui::rect(indent + 0.19f, 0, 0.78f - indent, 1);
+            label.constraints.preferredHeight   = {UiLayoutUnit::Content, 0};
+            label.constraints.verticalAlignment = UiLayoutAlignment::Center;
+            context.ui.setLayout(context.surface, row.label(), label);
+
+            auto layout                          = toolui::rect(indent + 0.094f, 0, 0.08f, 1);
+            layout.constraints.preferredHeight   = {UiLayoutUnit::Pixels, 20};
+            layout.constraints.verticalAlignment = UiLayoutAlignment::Center;
+            if (!icon.valid())
+                icon.build(context, row.root(), layout);
+            else
+                context.ui.setLayout(context.surface, icon.root(), layout);
+            switch (data.kind)
+            {
+            case ObjectKind::Prefab:
+                icon.sync(context, "objects/prefab", ToolTheme::focus);
+                break;
+            case ObjectKind::Actor:
+                icon.sync(context, "objects/actor", ToolTheme::curveViolet);
+                break;
+            case ObjectKind::Group:
+                icon.sync(context, "objects/folder", ToolTheme::curveYellow);
+                break;
+            case ObjectKind::Mesh:
+                icon.sync(context, "objects/cube", ToolTheme::icon);
+                break;
+            case ObjectKind::Terrain:
+                icon.sync(context, "objects/terrain", ToolTheme::curveGreen);
+                break;
+            case ObjectKind::Light:
+                icon.sync(context, "objects/light", ToolTheme::curveYellow);
+                break;
+            case ObjectKind::Effect:
+                icon.sync(context, "objects/effect", ToolTheme::curveViolet);
+                break;
+            case ObjectKind::Generated:
+                icon.sync(context, "objects/generated", ToolTheme::iconMuted);
+                break;
+            case ObjectKind::None:
+                break;
+            }
         }
+        else if (icon.valid())
+        {
+            icon.destroy(context);
+            auto label                          = toolui::rect(0.03f, 0, 0.94f, 1);
+            label.constraints.preferredHeight   = {UiLayoutUnit::Content, 0};
+            label.constraints.verticalAlignment = UiLayoutAlignment::Center;
+            context.ui.setLayout(context.surface, row.label(), label);
+        }
+        if (data.expandable)
+        {
+            const float indent = 0.06f * static_cast<float>(std::min<size_t>(data.depth, 6));
+            const auto  layout = toolui::rect(indent, 0, 0.094f, 1);
+            if (!disclosure.valid())
+            {
+                auto desc = toolButton(font, "", layout, ToolTheme::bodyTextScale);
+                disclosure.build(context, row.root(), desc, gts::ui::UiDisclosureStyle::Tree);
+                gts::ui::setWidgetState(context, disclosure.label(), false, false, false);
+            }
+            else
+                context.ui.setLayout(context.surface, disclosure.root(), layout);
+            syncToolButton(context,
+                           disclosure,
+                           true,
+                           (data.expanded ? "Collapse " : "Expand ") + data.primary,
+                           true,
+                           false,
+                           ToolButtonStyle::Row);
+            disclosure.sync(context, data.expanded);
+        }
+        else if (disclosure.valid())
+            disclosure.destroy(context);
         std::string caption = data.primary.empty() ? data.id : data.primary;
         if (!data.secondary.empty())
             caption += "  " + data.secondary;
@@ -237,7 +308,15 @@ namespace gts::tools
 
     void ToolSelectableRow::onEvent(gts::ui::UiWidgetContext& context, UiEvent& event)
     {
-        row.onEvent(context, event);
+        if (disclosure.valid() && disclosure.contains(event))
+            disclosure.onEvent(context, event);
+        else
+            row.onEvent(context, event);
+    }
+
+    bool ToolSelectableRow::consumeToggle()
+    {
+        return disclosure.consumePressed();
     }
 
     bool ToolSelectableRow::consumePressed()
@@ -252,6 +331,8 @@ namespace gts::tools
 
     void ToolSelectableRow::destroy(gts::ui::UiWidgetContext& context)
     {
+        if (disclosure.valid())
+            disclosure.destroy(context);
         row.destroy(context);
     }
 
@@ -338,6 +419,19 @@ namespace gts::tools
         for (size_t i = 0; i < rows.size(); ++i)
         {
             if (rows[i].consumePressed())
+            {
+                index = i;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool ToolListSection::consumeToggle(size_t& index)
+    {
+        for (size_t i = 0; i < rows.size(); ++i)
+        {
+            if (rows[i].consumeToggle())
             {
                 index = i;
                 return true;

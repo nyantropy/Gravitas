@@ -23,6 +23,8 @@ namespace gts::tools
                              const scene::TerrainBrush&        brush,
                              std::vector<ToolPropertySection>& sections,
                              std::string&                      collisionNode) const;
+        static void
+        describeTransform(const TransformComponent& local, std::vector<ToolPropertySection>& sections, bool editable);
         scene::Node createAttachment(std::size_t option) const;
         void        editSource(scene::NodeSource& source, const ToolCommand& command) const;
 

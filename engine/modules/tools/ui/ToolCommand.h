@@ -83,6 +83,7 @@ namespace gts::tools
         NameAttachment,
         EditSource,
         SelectEntity,
+        ToggleObject,
         FilterHierarchy,
         HierarchyPage,
         SetGizmoMode,

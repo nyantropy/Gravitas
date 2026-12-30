@@ -9,10 +9,13 @@ namespace gts::tools
     inline constexpr EntityId InvalidToolEntityId = std::numeric_limits<EntityId>::max();
 
     // Viewport picks inside a linked definition select its placement.
-    struct ToolPrefabInstanceComponent
-    {
-    };
+    bool        isLinkedPrefab(const ECSWorld& world, Entity entity);
+    bool        isGeneratedObject(const ECSWorld& world, Entity entity);
+    std::string entityCategory(const ECSWorld& world, Entity entity);
 
+    Entity selectionProxyTarget(const ECSWorld& world, Entity entity);
+    Entity parentOf(const ECSWorld& world, Entity entity);
+    Entity linkedPrefabParent(const ECSWorld& world, Entity entity);
     Entity invalidToolEntity();
 
     bool isValidToolEntity(Entity entity);

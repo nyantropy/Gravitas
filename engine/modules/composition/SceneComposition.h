@@ -57,6 +57,21 @@ namespace gts::scene
 
     using NodeSource = std::variant<std::monostate, Visual, PointLightComponent, Effect, PrefabReference, Terrain>;
 
+    struct CompositionNodeComponent
+    {
+        enum class Kind
+        {
+            Group,
+            Visual,
+            Light,
+            Effect,
+            Prefab,
+            Terrain
+        };
+
+        Kind kind;
+    };
+
     struct Node
     {
         std::string        name;

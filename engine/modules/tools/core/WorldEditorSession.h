@@ -17,6 +17,7 @@
 #include "TriangleMesh.h"
 #include "NodeInspector.h"
 #include "UiDropdownWidget.h"
+#include "WorldObjectTree.h"
 
 class ECSWorld;
 struct EcsControllerContext;
@@ -41,9 +42,7 @@ namespace gts::tools
                    scene::Node                        node,
                    const assets::AssetManifestBounds* bounds = nullptr);
         void restoreLayout(const EcsControllerContext& ctx, EngineToolStateComponent& state);
-        const scene::Node* updateHierarchy(const EcsControllerContext& ctx, Entity selection);
-        void               fillView(const ECSWorld& world, const scene::Node* selected, ToolShellView& view) const;
-        bool               confirmDiscard(const std::string& action, std::string& status);
+        void updateView(const EcsControllerContext& ctx, EngineToolStateComponent& state, ToolShellView& view);
 
         private:
         struct TransformEdit
@@ -85,6 +84,7 @@ namespace gts::tools
             std::size_t                                                                        siblingIndex = 0;
         };
 
+        const scene::Node* updateHierarchy(const EcsControllerContext& ctx, Entity selection);
         scene::Node* findNode(const ECSWorld& world, Entity entity, NodePath* path = nullptr);
         void         record(Edit edit);
         void apply(const EcsControllerContext& ctx, const Edit& edit, bool forward, EngineToolStateComponent& state);
@@ -125,15 +125,10 @@ namespace gts::tools
         std::string                            fileName;
         std::string                            openedName;
         std::optional<SourceRevision>          openedRevision;
-        std::string                            pendingDiscard;
         EditHistory<Edit>                      history;
 
-        std::size_t pageCount() const;
-
-        bool                hierarchy = false;
-        std::string         search;
-        std::vector<Entity> objects;
-        std::size_t         page           = 0;
+        WorldObjectTree     tree;
+        bool                hierarchy      = false;
         Entity              revealed       = INVALID_ENTITY;
         float               refreshSeconds = 0;
     };

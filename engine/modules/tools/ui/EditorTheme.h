@@ -187,33 +187,6 @@ namespace gts::tools
         UiColor railBackground = sidebarBackground;
     };
 
-    struct EditorIconSet
-    {
-        const char* save      = "save";
-        const char* reload    = "reload";
-        const char* search    = "search";
-        const char* add       = "add";
-        const char* remove    = "remove";
-        const char* duplicate = "duplicate";
-        const char* copy      = "copy";
-        const char* paste     = "paste";
-        const char* undo      = "undo";
-        const char* redo      = "redo";
-        const char* play      = "play";
-        const char* pause     = "pause";
-        const char* reset     = "reset";
-        const char* settings  = "settings";
-        const char* hierarchy = "hierarchy";
-        const char* inspector = "inspector";
-        const char* graph     = "graph";
-        const char* timeline  = "timeline";
-        const char* assets    = "assets";
-        const char* console   = "console";
-        const char* warning   = "warning";
-        const char* error     = "error";
-        const char* success   = "success";
-    };
-
     struct EditorTheme
     {
         EditorTypography       typography;
@@ -223,7 +196,6 @@ namespace gts::tools
         EditorAnimation        animation;
         EditorWidgetDimensions dimensions;
         EditorColors           colors;
-        EditorIconSet          icons;
     };
 
     inline constexpr EditorTheme DefaultEditorTheme{};

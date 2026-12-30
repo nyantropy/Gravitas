@@ -155,10 +155,17 @@ namespace gts::tools
             for (auto& field : sections[i].properties)
                 field.command.type = ToolCommandType::EditSource;
 
+        describeTransform(node.local, sections, true);
+    }
+
+    void NodeInspector::describeTransform(const TransformComponent&         local,
+                                          std::vector<ToolPropertySection>& sections,
+                                          bool                              editable)
+    {
         constexpr std::array titles{"Position (m)", "Rotation (deg)", "Scale"};
         constexpr std::array axes{"X", "Y", "Z"};
         constexpr std::array steps{0.25f, 15.0f, 0.1f};
-        const std::array     vectors{node.local.position, glm::degrees(node.local.rotation), node.local.scale};
+        const std::array     vectors{local.position, glm::degrees(local.rotation), local.scale};
         for (std::size_t i = 0; i < vectors.size(); ++i)
         {
             auto& transform       = sections.emplace_back();
@@ -169,6 +176,7 @@ namespace gts::tools
             {
                 auto field = floatProperty(
                     transform.collapseKey + axes[axis], axes[axis], vectors[i][axis], -100000, 100000, steps[i]);
+                field.readOnly      = !editable;
                 field.command.type  = ToolCommandType::SetLocalTransform;
                 field.command.index = i * 3 + axis;
                 transform.properties.push_back(std::move(field));

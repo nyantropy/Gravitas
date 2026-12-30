@@ -4,6 +4,10 @@
 
 namespace gts::tools
 {
+    struct ToolGeneratedComponent
+    {
+    };
+
     struct ToolEntityLabelComponent
     {
         std::string name;

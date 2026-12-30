@@ -176,10 +176,7 @@ namespace gts::tools
         const bool    worldActive = activeWorkspace == ToolWorkspace::World;
         ToolShellView view;
         if (worldActive)
-        {
-            const auto* selected = worldEditor.updateHierarchy(ctx, state.selectedEntity);
-            worldEditor.fillView(ctx.world, selected, view);
-        }
+            worldEditor.updateView(ctx, state, view);
         if (activeWorkspace != ToolWorkspace::Dialogue)
         {
             auto& settings             = debugdraw::ensureSettings(ctx.world);

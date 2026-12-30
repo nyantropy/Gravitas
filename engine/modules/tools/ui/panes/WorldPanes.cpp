@@ -6,6 +6,12 @@
 
 namespace gts::tools
 {
+    namespace
+    {
+        const ToolCommandDialogDesc discardChanges{
+            "Discard unsaved changes?", "Choose Cancel to keep editing.", "", "Discard"};
+    }
+
     SceneBrowserPane::SceneBrowserPane()
         : ToolPaneBase({ToolPaneId::SceneBrowser, ToolDockArea::Left, "Scenes", true, false, false})
     {
@@ -27,7 +33,7 @@ namespace gts::tools
                    row,
                    font,
                    std::array<ToolToolbarButtonSlot, 3>{{{"Scenes", toolui::rect(0, 0.16f, 0.28f, 0.72f)},
-                                                         {"Hierarchy", toolui::rect(0.30f, 0.16f, 0.38f, 0.72f)},
+                                                         {"Objects", toolui::rect(0.30f, 0.16f, 0.38f, 0.72f)},
                                                          {"Details", toolui::rect(0.70f, 0.16f, 0.30f, 0.72f)}}});
         search.build(context, content(), font, "Search name or category");
         actionRow = dockRow(context, content(), UiDockEdge::Top, 42);
@@ -92,7 +98,7 @@ namespace gts::tools
     {
         updateRoot(context, layout, visible);
         const bool showActions = visible && view.hierarchy && !view.details;
-        if (!showActions)
+        if (!visible)
             dialog.close(context);
         const bool canPlace = showActions && view.editingScene && view.prefabChoices.size() > 1;
         if (!canPlace && placement.valid())
@@ -100,18 +106,20 @@ namespace gts::tools
         if (!visible)
             return;
 
+        if (view.confirmLoad)
+            dialog.open(context, font, *view.confirmLoad, discardChanges);
+        dialog.sync(context);
         const bool tree = view.hierarchy;
         tabs.sync(context, 0, true, "Scenes", true, !tree);
-        tabs.sync(context, 1, true, view.documentDirty ? "Hierarchy *" : "Hierarchy", true, tree && !view.details);
-        tabs.sync(context, 2, true, "Details", view.canRemove, view.details);
+        tabs.sync(context, 1, true, view.documentDirty ? "Objects *" : "Objects", true, tree && !view.details);
+        tabs.sync(context, 2, true, "Details", view.canInspect, view.details);
         search.sync(context, view.hierarchySearch, showActions);
         gts::ui::setWidgetState(context, actionRow, showActions, showActions, false);
         if (showActions)
         {
             nodeActions.sync(context, 0, true, "+ Group", true, false);
             nodeActions.sync(context, 1, true, "Rename", view.canRemove, false);
-            nodeActions.sync(context, 2, true, "Duplicate", view.canRemove, false);
-            dialog.sync(context);
+            nodeActions.sync(context, 2, true, "Duplicate", !view.nodeName.empty(), false);
         }
         gts::ui::setWidgetState(context, placementRow, showActions, showActions, false);
         syncToolButton(context, terrain, showActions, "+ Terrain", true, false);
@@ -152,7 +160,7 @@ namespace gts::tools
         else
             list.sync(context,
                       tree ? view.objects : view.scenes,
-                      tree ? "Objects" : "Registered scenes",
+                      tree ? "Scene objects" : "Registered scenes",
                       tree ? view.objectCount : view.scenes.size());
     }
 
@@ -174,6 +182,13 @@ namespace gts::tools
                 return;
             }
         }
+        const auto changeDocument = [&](ToolCommand command)
+        {
+            if (view.documentDirty)
+                dialog.open(context, font, std::move(command), discardChanges);
+            else
+                commands.push(std::move(command));
+        };
         if (view.hierarchy)
         {
             search.onEvent(context, event, commands, ToolCommandType::FilterHierarchy);
@@ -210,7 +225,7 @@ namespace gts::tools
             }
             modes.onEvent(context, event);
             if ((modes.consumePressed(0) && view.editingScene) || (modes.consumePressed(1) && !view.editingScene))
-                commands.push(ToolCommandType::SwitchDocument);
+                changeDocument(ToolCommandType::SwitchDocument);
             if (modes.consumePressed(2))
                 commands.push(ToolCommandType::Playtest);
             pageButtons.onEvent(context, event);
@@ -224,7 +239,7 @@ namespace gts::tools
             }
             newDocument.onEvent(context, event);
             if (newDocument.consumePressed())
-                commands.push(ToolCommandType::NewDocument);
+                changeDocument(ToolCommandType::NewDocument);
             name.onEvent(context, event);
             if (name.consumeTextChanged())
             {
@@ -236,7 +251,7 @@ namespace gts::tools
             if (actions.consumePressed(0))
                 commands.push(ToolCommandType::SaveDocument);
             if (actions.consumePressed(1))
-                commands.push(ToolCommandType::LoadDocument);
+                changeDocument(ToolCommandType::LoadDocument);
             if (actions.consumePressed(2))
                 commands.push(ToolCommandType::RemoveNode);
         }
@@ -260,11 +275,32 @@ namespace gts::tools
         list.onEvent(context, event);
         size_t      row  = 0;
         const auto& rows = view.hierarchy ? view.objects : view.scenes;
-        if (!list.consumeRowPressed(row) || row >= rows.size() || rows[row].selected)
+        const bool  toggle = list.consumeToggle(row);
+        if ((!toggle && !list.consumeRowPressed(row)) || row >= rows.size())
             return;
-        ToolCommand command(view.hierarchy ? ToolCommandType::SelectEntity : ToolCommandType::LoadScene);
-        command.uintValue = rows[row].entity.id;
-        command.value     = rows[row].id;
+        const auto& item = rows[row];
+        if (!view.hierarchy)
+        {
+            if (!item.selected)
+            {
+                ToolCommand command(ToolCommandType::LoadScene);
+                command.value = item.id;
+                changeDocument(std::move(command));
+            }
+            return;
+        }
+
+        if (!item.prefab.empty() && (toggle ? !item.expanded && view.hierarchySearch.empty() : item.depth > 0))
+        {
+            ToolCommand command(ToolCommandType::LoadDocument);
+            command.value     = item.prefab;
+            command.uintValue = item.entity.id;
+            changeDocument(std::move(command));
+            return;
+        }
+        const bool  expand = toggle || item.kind == ObjectKind::Generated;
+        ToolCommand command(expand ? ToolCommandType::ToggleObject : ToolCommandType::SelectEntity);
+        command.uintValue = item.entity.id;
         commands.push(std::move(command));
     }
 

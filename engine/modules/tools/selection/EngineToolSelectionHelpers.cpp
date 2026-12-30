@@ -1,10 +1,81 @@
 #include "EngineToolSelectionHelpers.h"
 #include "DebugDrawRenderableComponent.h"
 #include "ECSWorld.h"
+#include "HierarchyComponent.h"
+#include "SceneComposition.h"
 #include "ToolEntityLabelComponent.h"
+#include "ToolPrefabAnchorComponent.h"
+#include "TransformHierarchyHelpers.h"
 
 namespace gts::tools
 {
+    Entity parentOf(const ECSWorld& world, Entity entity)
+    {
+        return world.hasComponent<HierarchyComponent>(entity) ? world.getComponent<HierarchyComponent>(entity).parent
+                                                              : INVALID_ENTITY;
+    }
+
+    Entity selectionProxyTarget(const ECSWorld& world, Entity entity)
+    {
+        if (!world.hasComponent<ToolSelectionProxyComponent>(entity))
+            return INVALID_ENTITY;
+        const auto& proxy = world.getComponent<ToolSelectionProxyComponent>(entity);
+        if (!proxy.enabled || !world.hasComponent<ToolPrefabAnchorComponent>(proxy.anchor))
+            return INVALID_ENTITY;
+        const auto& prefab = world.getComponent<ToolPrefabAnchorComponent>(proxy.anchor);
+        const auto  root   = transform::findAttachment(world, proxy.anchor, prefab.name);
+        return transform::findAttachment(world, root, proxy.attachment);
+    }
+
+    bool isLinkedPrefab(const ECSWorld& world, Entity entity)
+    {
+        return world.hasComponent<scene::CompositionNodeComponent>(entity) &&
+               world.getComponent<scene::CompositionNodeComponent>(entity).kind ==
+                   scene::CompositionNodeComponent::Kind::Prefab;
+    }
+
+    bool isGeneratedObject(const ECSWorld& world, Entity entity)
+    {
+        for (auto current = entity; current != INVALID_ENTITY; current = parentOf(world, current))
+            if (world.hasComponent<ToolGeneratedComponent>(current))
+                return true;
+        return false;
+    }
+
+    std::string entityCategory(const ECSWorld& world, Entity entity)
+    {
+        if (world.hasComponent<scene::CompositionNodeComponent>(entity))
+        {
+            using Kind = scene::CompositionNodeComponent::Kind;
+            switch (world.getComponent<scene::CompositionNodeComponent>(entity).kind)
+            {
+            case Kind::Group:
+                return "Group";
+            case Kind::Visual:
+                return "Object";
+            case Kind::Light:
+                return "Light";
+            case Kind::Effect:
+                return "Effect";
+            case Kind::Prefab:
+                return "Prefab";
+            case Kind::Terrain:
+                return "Terrain";
+            }
+        }
+        if (world.hasComponent<ToolEntityLabelComponent>(entity))
+            return world.getComponent<ToolEntityLabelComponent>(entity).category;
+        return {};
+    }
+
+    Entity linkedPrefabParent(const ECSWorld& world, Entity entity)
+    {
+        for (auto parent = parentOf(world, entity); parent != INVALID_ENTITY; parent = parentOf(world, parent))
+            if (isLinkedPrefab(world, parent))
+                return parent;
+        return INVALID_ENTITY;
+    }
+
     Entity invalidToolEntity()
     {
         return Entity{InvalidToolEntityId};
@@ -27,7 +98,13 @@ namespace gts::tools
                 return label.name;
         }
 
-        return "Entity " + std::to_string(entity.id);
+        if (world.hasComponent<HierarchyComponent>(entity))
+        {
+            const auto& name = world.getComponent<HierarchyComponent>(entity).ownedAttachmentName;
+            if (!name.empty())
+                return name;
+        }
+        return "Entity";
     }
 
     bool entitySelectable(const ECSWorld& world, Entity entity)

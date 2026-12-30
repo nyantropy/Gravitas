@@ -9,6 +9,7 @@
 #include "EngineToolSelectionHelpers.h"
 #include "EngineToolStateComponent.h"
 #include "HiddenVisualComponent.h"
+#include "ToolPrefabAnchorComponent.h"
 #include "WorldTransformComponent.h"
 
 namespace gts::tools
@@ -91,6 +92,14 @@ namespace gts::tools
 
         if (capture.primaryPressed && hit)
         {
+            // Let the document owner resolve this pick against the replacement hierarchy.
+            const auto placement = parentOf(ctx.world, hit->selection);
+            if (placement != state.editingRoot &&
+                ctx.world.hasComponent<ToolPrefabAnchorComponent>(parentOf(ctx.world, placement)))
+            {
+                state.pickedPlacementChild = hit->selection;
+                return;
+            }
             state.selectedEntity  = hit->selection;
             state.selectionSource = EngineToolSelectionSource::WorldPick;
 

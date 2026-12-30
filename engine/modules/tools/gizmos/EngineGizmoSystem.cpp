@@ -133,7 +133,8 @@ namespace gts::tools
         if (ctx.world.hasComponent<rendering::HiddenVisualComponent>(selected) || capture.worldConsumed || meshScale ||
             !toolState.visible || !gizmo.enabled || !camera.valid ||
             workspace.activeWorkspace != ToolWorkspace::World || !isValidToolEntity(selected) ||
-            isToolInternalEntity(ctx.world, selected) || !ctx.world.hasComponent<TransformComponent>(selected) ||
+            isToolInternalEntity(ctx.world, selected) || linkedPrefabParent(ctx.world, selected) != INVALID_ENTITY ||
+            !ctx.world.hasComponent<TransformComponent>(selected) ||
             !ctx.world.hasComponent<WorldTransformComponent>(selected))
         {
             clearDrag(gizmo);

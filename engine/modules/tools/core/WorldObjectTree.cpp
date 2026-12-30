@@ -1,0 +1,236 @@
+#include "WorldObjectTree.h"
+
+#include <algorithm>
+#include "BoundsComponent.h"
+#include "ECSWorld.h"
+#include "EngineToolSelectionHelpers.h"
+#include "HiddenVisualComponent.h"
+#include "HierarchyComponent.h"
+#include "PointLightComponent.h"
+#include "SceneComposition.h"
+#include "ToolEntityLabelComponent.h"
+#include "ToolPane.h"
+#include "ToolPrefabAnchorComponent.h"
+#include "ToolStringUtils.h"
+#include "TransformComponent.h"
+#include "TransformHierarchyHelpers.h"
+
+namespace gts::tools
+{
+    namespace
+    {
+        // Bound retained widget work even when a procedural scene contains thousands of tiles.
+        constexpr std::size_t pageSize = 32;
+        // The generated collection is a view, never an entity or a transform parent.
+        constexpr Entity generatedFolder = INVALID_ENTITY;
+    } // namespace
+
+    void WorldObjectTree::filter(const std::string& query)
+    {
+        search = query;
+        collapsedMatches.clear();
+        page = 0;
+    }
+
+    void WorldObjectTree::toggle(Entity entity)
+    {
+        auto& branches = search.empty() ? expanded : collapsedMatches;
+        if (!branches.erase(entity.id))
+            branches.insert(entity.id);
+    }
+
+    void WorldObjectTree::openDocument(Entity root, bool keepSearch)
+    {
+        expanded.clear();
+        collapsedMatches.clear();
+        if (root != INVALID_ENTITY)
+            expanded.insert(root.id);
+        if (!keepSearch)
+            filter({});
+        page = 0;
+    }
+
+    std::size_t WorldObjectTree::pageCount() const
+    {
+        return std::max<std::size_t>(1, (rows.size() + pageSize - 1) / pageSize);
+    }
+
+    bool WorldObjectTree::hasExpiredRows(const ECSWorld& world) const
+    {
+        const auto first = page * pageSize;
+        for (auto i = first; i < std::min(first + pageSize, rows.size()); ++i)
+            if (rows[i].entity != generatedFolder && !world.hasComponent<TransformComponent>(rows[i].entity))
+                return true;
+        return false;
+    }
+
+    void WorldObjectTree::append(const ECSWorld& world, Entity entity, Entity anchor, std::size_t depth)
+    {
+        if (!entitySelectable(world, entity) || isToolInternalEntity(world, entity) ||
+            selectionProxyTarget(world, entity) != INVALID_ENTITY)
+            return;
+
+        const bool filtering = !search.empty();
+        const bool open      = filtering ? !collapsedMatches.contains(entity.id) : expanded.contains(entity.id);
+        const auto index     = rows.size();
+        rows.push_back({entity, anchor, depth, depth == 0 && anchor != INVALID_ENTITY, open});
+        if (world.hasComponent<HierarchyComponent>(entity))
+        {
+            for (const Entity child : world.getComponent<HierarchyComponent>(entity).children)
+            {
+                if (!world.hasComponent<TransformComponent>(child))
+                    continue;
+                if (!world.hasComponent<scene::CompositionNodeComponent>(child) &&
+                    !world.hasComponent<ToolEntityLabelComponent>(child))
+                    continue;
+                rows[index].expandable = true;
+                if (open || filtering)
+                    append(world, child, anchor, depth + 1);
+            }
+        }
+        if (!filtering)
+            return;
+
+        // Keep ancestors for context, even when only a grandchild matches.
+        const bool descendants = rows.size() > index + 1;
+        if (!descendants && !toolui::matchesSearch(entityDisplayName(world, entity), search) &&
+            !toolui::matchesSearch(entityCategory(world, entity), search))
+        {
+            rows.pop_back();
+            return;
+        }
+        rows[index].expandable = descendants;
+        if (!open)
+            rows.resize(index + 1);
+    }
+
+    void WorldObjectTree::refresh(ECSWorld& world, Entity root, Entity selection, bool reveal)
+    {
+        rows.clear();
+        std::erase_if(expanded,
+                      [&](EntityId id)
+                      {
+                          return id != generatedFolder.id && !world.hasComponent<TransformComponent>(Entity{id});
+                      });
+        if (reveal && selection != INVALID_ENTITY)
+        {
+            for (auto parent = parentOf(world, selection); parent != INVALID_ENTITY; parent = parentOf(world, parent))
+                expanded.insert(parent.id);
+            if (isGeneratedObject(world, selection))
+                expanded.insert(generatedFolder.id);
+        }
+
+        // Keep scene placements in their original order when opening one for editing.
+        if (root != INVALID_ENTITY && !world.hasComponent<ToolPrefabAnchorComponent>(parentOf(world, root)))
+            append(world, root, INVALID_ENTITY, 0);
+        world.forEachNonstructural<const ToolPrefabAnchorComponent, const TransformComponent>(
+            [&](Entity anchor, const ToolPrefabAnchorComponent& prefab, const TransformComponent&)
+            {
+                const Entity placement = transform::findAttachment(world, anchor, prefab.name);
+                if (placement != INVALID_ENTITY)
+                    append(world, placement, placement == root ? INVALID_ENTITY : anchor, 0);
+            });
+
+        const bool open =
+            search.empty() ? expanded.contains(generatedFolder.id) : !collapsedMatches.contains(generatedFolder.id);
+        std::vector<Entity> generated;
+        bool                hasGenerated = false;
+        world.forEachNonstructural<const ToolEntityLabelComponent, const TransformComponent>(
+            [&](Entity entity, const ToolEntityLabelComponent&, const TransformComponent&)
+            {
+                const Entity parent = parentOf(world, entity);
+                if (entity == root || world.hasComponent<scene::CompositionNodeComponent>(entity) ||
+                    world.hasComponent<scene::CompositionNodeComponent>(parent) ||
+                    world.hasComponent<ToolEntityLabelComponent>(parent) ||
+                    world.hasComponent<ToolPrefabAnchorComponent>(parent))
+                    return;
+                if (!world.hasComponent<ToolGeneratedComponent>(entity))
+                {
+                    append(world, entity, INVALID_ENTITY, 0);
+                    return;
+                }
+                if (!entitySelectable(world, entity) || isToolInternalEntity(world, entity))
+                    return;
+                hasGenerated = true;
+                if (open || !search.empty())
+                    generated.push_back(entity);
+            });
+
+        if (hasGenerated)
+        {
+            const auto index = rows.size();
+            rows.push_back({generatedFolder, INVALID_ENTITY, 0, true, open});
+            for (const Entity entity : generated)
+                append(world, entity, INVALID_ENTITY, 1);
+            if (rows.size() == index + 1 && !search.empty())
+            {
+                if (toolui::matchesSearch("Autogenerated", search))
+                    rows[index].expandable = false;
+                else
+                    rows.pop_back();
+            }
+            else if (!open)
+                rows.resize(index + 1);
+        }
+
+        if (reveal && selection != INVALID_ENTITY)
+        {
+            const auto found = std::ranges::find(rows, selection, &Row::entity);
+            if (found != rows.end())
+                page = static_cast<std::size_t>(found - rows.begin()) / pageSize;
+        }
+        page = std::min(page, pageCount() - 1);
+    }
+
+    void WorldObjectTree::fillView(const ECSWorld&                     world,
+                                   Entity                              selection,
+                                   const std::unordered_set<EntityId>& represented,
+                                   ToolShellView&                      view) const
+    {
+        view.hierarchySearch    = search;
+        view.objectCount        = rows.size();
+        view.pages              = pageCount();
+        view.page               = page;
+        const std::size_t first = page * pageSize;
+        for (std::size_t i = first; i < std::min(first + pageSize, rows.size()); ++i)
+        {
+            const auto&  object = rows[i];
+            const Entity entity = object.entity;
+            auto&        row    = view.objects.emplace_back();
+            row.entity          = entity;
+            row.depth           = object.depth;
+            row.expandable      = object.expandable;
+            row.expanded        = object.expanded;
+            if (entity == generatedFolder)
+            {
+                row.primary = "Autogenerated";
+                row.kind    = ObjectKind::Generated;
+                continue;
+            }
+
+            row.selected = entity == selection;
+            row.primary  = entityDisplayName(world, entity);
+            if (world.hasComponent<rendering::HiddenVisualComponent>(entity))
+                row.primary = "[hidden] " + row.primary;
+            if (object.anchor != INVALID_ENTITY)
+                row.prefab = world.getComponent<ToolPrefabAnchorComponent>(object.anchor).name;
+
+            const auto category = entityCategory(world, entity);
+            if ((!row.prefab.empty() && row.depth == 0) || category == "Prefab")
+                row.kind = ObjectKind::Prefab;
+            else if (represented.contains(entity.id))
+                row.kind = ObjectKind::Actor;
+            else if (category == "Terrain")
+                row.kind = ObjectKind::Terrain;
+            else if (world.hasComponent<PointLightComponent>(entity))
+                row.kind = ObjectKind::Light;
+            else if (category == "Effect")
+                row.kind = ObjectKind::Effect;
+            else if (category == "Group" || category == "Scene" ||
+                     (object.expandable && !world.hasComponent<BoundsComponent>(entity)))
+                row.kind = ObjectKind::Group;
+            else
+                row.kind = ObjectKind::Mesh;
+        }
+    }
+} // namespace gts::tools

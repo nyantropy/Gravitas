@@ -59,14 +59,26 @@ namespace gts::tools
             // Large host bounds can enclose an entire room. Prefer objects being edited.
             Entity selection = entity;
             bool   authored  = false;
+            // A representation can have its own pickable model and collider children.
+            for (Entity current = entity; current != INVALID_ENTITY; current = parentOf(world, current))
+            {
+                const auto target = selectionProxyTarget(world, current);
+                if (target != INVALID_ENTITY)
+                {
+                    if (target == exclude || !entitySelectable(world, target) || isToolInternalEntity(world, target))
+                        return;
+                    selection = target;
+                    break;
+                }
+            }
             if (preferredRoot != INVALID_ENTITY || exclude != INVALID_ENTITY)
             {
-                for (Entity current = entity; world.hasComponent<HierarchyComponent>(current);)
+                for (Entity current = selection; world.hasComponent<HierarchyComponent>(current);)
                 {
                     current = world.getComponent<HierarchyComponent>(current).parent;
                     if (current == exclude && exclude != INVALID_ENTITY)
                         return;
-                    if (world.hasComponent<ToolPrefabInstanceComponent>(current))
+                    if (isLinkedPrefab(world, current))
                         selection = current;
                     if (preferredRoot != INVALID_ENTITY && current == preferredRoot)
                     {

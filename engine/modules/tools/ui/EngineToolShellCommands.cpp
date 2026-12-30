@@ -110,6 +110,7 @@ namespace gts::tools
             case ToolCommandType::SetColliderSource:
             case ToolCommandType::ShowHierarchy:
             case ToolCommandType::SelectEntity:
+            case ToolCommandType::ToggleObject:
             case ToolCommandType::FilterHierarchy:
             case ToolCommandType::HierarchyPage:
             case ToolCommandType::SetGizmoMode:
@@ -201,8 +202,6 @@ namespace gts::tools
                     state.status = "NO SCENE COMMANDS";
                 else
                 {
-                    if (!worldEditor.confirmDiscard("scene:" + command.value, state.status))
-                        break;
                     ctx.engineCommands->requestChangeScene(command.value);
                     state.status = "LOADING " + command.value;
                 }

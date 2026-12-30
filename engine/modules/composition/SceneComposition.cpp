@@ -327,15 +327,27 @@ namespace gts::scene
                     validateColliderSource(node.source, *node.colliders);
                     physics::setStaticColliders(world, entity, parent, *node.colliders);
                 }
+                using Kind = CompositionNodeComponent::Kind;
+                auto kind  = visual ? Kind::Visual : Kind::Group;
                 if (const auto* terrain = std::get_if<Terrain>(&node.source))
+                {
+                    kind = Kind::Terrain;
                     terrain->apply(world, entity, parent);
+                }
                 else if (const auto* light = std::get_if<PointLightComponent>(&node.source))
+                {
+                    kind = Kind::Light;
                     world.addComponent(entity, *light);
+                }
                 else if (const auto* effect = std::get_if<Effect>(&node.source))
+                {
+                    kind = Kind::Effect;
                     effect->apply(world, entity, assetsRoot);
+                }
                 transform::attachOwnedChild(world, entity, parent, node.name);
                 if (const auto* prefab = std::get_if<PrefabReference>(&node.source))
                 {
+                    kind = Kind::Prefab;
                     if (!validCompositionName(prefab->name) || !node.children.empty())
                         throw std::runtime_error("Invalid prefab placement: " + node.name);
                     if (!definitions.active.insert(prefab->name).second)
@@ -354,6 +366,7 @@ namespace gts::scene
                 else
                     for (const auto& child : node.children)
                         instantiateNode(child, context, entity, assetsRoot, definitions);
+                world.addComponent(entity, CompositionNodeComponent{kind});
             }
             catch (...)
             {

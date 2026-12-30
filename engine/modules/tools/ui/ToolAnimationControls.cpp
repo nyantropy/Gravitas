@@ -17,17 +17,19 @@ namespace gts::tools
         struct PlaybackAction
         {
             const char*     label;
+            const char*     icon;
             ToolCommandType command;
             bool            reverse;
         };
 
+        // Jumps put the bar ahead of the arrow, sample steps put it behind.
         constexpr std::array actions{
-            PlaybackAction{"Jump to start", ToolCommandType::SeekAssetPreview, true},
-            PlaybackAction{"Previous sample", ToolCommandType::StepAssetPreview, true},
-            PlaybackAction{"Play backwards", ToolCommandType::ToggleAssetPlayback, true},
-            PlaybackAction{"Play forwards", ToolCommandType::ToggleAssetPlayback, false},
-            PlaybackAction{"Next sample", ToolCommandType::StepAssetPreview, false},
-            PlaybackAction{"Jump to end", ToolCommandType::SeekAssetPreview, false},
+            PlaybackAction{"Jump to start", "playback/start", ToolCommandType::SeekAssetPreview, true},
+            PlaybackAction{"Previous sample", "playback/previous", ToolCommandType::StepAssetPreview, true},
+            PlaybackAction{"Play backwards", "playback/reverse", ToolCommandType::ToggleAssetPlayback, true},
+            PlaybackAction{"Play forwards", "playback/play", ToolCommandType::ToggleAssetPlayback, false},
+            PlaybackAction{"Next sample", "playback/next", ToolCommandType::StepAssetPreview, false},
+            PlaybackAction{"Jump to end", "playback/end", ToolCommandType::SeekAssetPreview, false},
         };
     } // namespace
 
@@ -77,14 +79,7 @@ namespace gts::tools
             }
             // Keep the text as the accessible label and activation announcement.
             gts::ui::setWidgetState(context, button.widget.label(), false, false, false);
-            const std::size_t count = actions[i].command == ToolCommandType::ToggleAssetPlayback ? 3 : 4;
-            for (std::size_t j = 0; j < count; ++j)
-            {
-                auto& stroke = button.strokes[j];
-                stroke       = context.ui.createNode(context.surface, UiNodeType::Line, button.widget.root());
-                context.ui.setLayout(context.surface, stroke, icon);
-                gts::ui::setWidgetState(context, stroke, true, false, false);
-            }
+            button.icon.build(context, button.widget.root(), icon);
         }
     }
 
@@ -107,34 +102,7 @@ namespace gts::tools
 
             const auto& text  = *context.document.findNode(button.widget.label());
             const auto  color = context.document.resolveTextData(text, context.ui.theme(context.surface)).color;
-            const auto  line  = [&](std::size_t index, UiVec2 start, UiVec2 end)
-            {
-                context.ui.setPayload(context.surface,
-                                      button.strokes[index],
-                                      UiLineData{start, end, color, metrics.normalizedWidth(pause ? 3 : 2)});
-            };
-            gts::ui::setWidgetState(context, button.strokes[2], !pause, false, false);
-            if (pause)
-            {
-                line(0, {0.35f, 0.18f}, {0.35f, 0.82f});
-                line(1, {0.65f, 0.18f}, {0.65f, 0.82f});
-                continue;
-            }
-
-            // Jumps put the bar ahead of the arrow, sample steps put it behind.
-            const float  direction = action.reverse ? -1.0f : 1.0f;
-            const float  barSide   = action.command == ToolCommandType::SeekAssetPreview ? direction : -direction;
-            const float  center    = 0.5f + (play ? direction * 0.05f : -barSide * 0.10f);
-            const float  back      = center - direction * 0.25f;
-            const UiVec2 tip{center + direction * (play ? 0.30f : 0.25f), 0.5f};
-            line(0, {back, 0.20f}, tip);
-            line(1, {back, 0.80f}, tip);
-            line(2, {back, 0.15f}, {back, 0.85f});
-            if (!play)
-            {
-                const float bar = 0.5f + barSide * 0.36f;
-                line(3, {bar, 0.15f}, {bar, 0.85f});
-            }
+            button.icon.sync(context, pause ? "playback/pause" : action.icon, color);
         }
     }
 

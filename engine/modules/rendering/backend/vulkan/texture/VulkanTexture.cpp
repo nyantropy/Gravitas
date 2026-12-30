@@ -4,10 +4,10 @@
 #include <algorithm>
 #include <bit>
 #include <limits>
-#include <memory>
 #include <stdexcept>
 #include <vector>
-#include <stb_image.h>
+#include "GtsImageDecode.h"
+#include "GtsSvgDecode.h"
 #include "VulkanBackendContext.h"
 #include "VulkanResult.h"
 #include "MemoryUtil.h"
@@ -42,16 +42,14 @@ VulkanTexture::VulkanTexture(VulkanBackendContext& backendContext,
     : upload(upload), backendContext(backendContext),
       textureFormat(colorSpace == TextureColorSpace::SRgb ? VK_FORMAT_R8G8B8A8_SRGB : VK_FORMAT_R8G8B8A8_UNORM)
 {
-    int                                                  texWidth = 0, texHeight = 0, texChannels = 0;
-    std::unique_ptr<stbi_uc, decltype(&stbi_image_free)> pixels(
-        stbi_load(path.c_str(), &texWidth, &texHeight, &texChannels, STBI_rgb_alpha), stbi_image_free);
-    if (!pixels || texWidth <= 0 || texHeight <= 0)
-        throw std::runtime_error("failed to load texture image: " + path);
-    width                   = texWidth;
-    height                  = texHeight;
-    const size_t texelCount = static_cast<size_t>(width) * static_cast<size_t>(height);
-    if (texelCount > std::numeric_limits<size_t>::max() / 4)
-        throw std::runtime_error("source texture is too large");
+    GtsDecodedImage image;
+    std::string     error;
+    const bool      decoded =
+        path.ends_with(".svg") ? decodeGtsSvg(path, image, &error) : decodeGtsImage(path, image, &error);
+    if (!decoded)
+        throw std::runtime_error(error);
+    width  = static_cast<int>(image.width);
+    height = static_cast<int>(image.height);
     // Grayscale font-atlas post-processing:
     // stbi_load expands a 1-channel (grayscale) PNG to RGBA with A=255 always.
     // The fragment shader discards on color.a < 0.1, so without this step the
@@ -60,12 +58,12 @@ VulkanTexture::VulkanTexture(VulkanBackendContext& backendContext,
     // sampled colour is always white with variable opacity (black → transparent,
     // white → opaque white).  Only applied to pixel textures from a grayscale source.
 
-    if (nearestFilter && texChannels == 1)
+    if (nearestFilter && image.sourceChannelCount == 1)
     {
-        stbi_uc* p = pixels.get();
-        for (size_t i = 0; i < texelCount; ++i, p += 4)
+        for (size_t i = 0; i < image.rgba8Pixels.size(); i += 4)
         {
-            const stbi_uc lum = p[0]; // R == G == B == original gray value
+            auto*      p      = image.rgba8Pixels.data() + i;
+            const auto lum    = p[0]; // R == G == B == original gray value
             p[0]              = 255;
             p[1]              = 255;
             p[2]              = 255;
@@ -83,8 +81,7 @@ VulkanTexture::VulkanTexture(VulkanBackendContext& backendContext,
     samplerDesc.addressV      = samplerDesc.addressU;
     samplerDesc.addressW      = samplerDesc.addressU;
     samplerDesc.maxAnisotropy = nearestFilter ? 1.0f : 0.0f;
-    const VulkanTextureUpload::Mip mip{
-        static_cast<uint32_t>(width), static_cast<uint32_t>(height), std::span(pixels.get(), texelCount * 4)};
+    const VulkanTextureUpload::Mip mip{image.width, image.height, image.rgba8Pixels};
     try
     {
         createTextureImage();

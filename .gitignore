@@ -22,6 +22,7 @@ config
 HEAD
 hooks
 objects
+!/resources/icons/objects/
 refs
 
 /GtsScene1

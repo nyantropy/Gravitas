@@ -50,7 +50,8 @@ namespace gts::tools
 
                 if (startupOptions.hasVisualEvaluation && startupOptions.visualEvaluation)
                 {
-                    persistentToolState.selectedEntity  = invalidToolEntity();
+                    persistentToolState.pickedPlacementChild = INVALID_ENTITY;
+                    persistentToolState.selectedEntity       = invalidToolEntity();
                     persistentToolState.hoveredEntity   = invalidToolEntity();
                     persistentToolState.selectionSource = EngineToolSelectionSource::None;
 
@@ -149,6 +150,7 @@ namespace gts::tools
 
         void resetSceneSystems()
         {
+            persistentToolState.pickedPlacementChild = INVALID_ENTITY;
             persistentToolState.selectedEntity  = invalidToolEntity();
             persistentToolState.hoveredEntity   = invalidToolEntity();
             persistentToolState.selectionSource = EngineToolSelectionSource::None;
