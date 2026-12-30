@@ -1,0 +1,42 @@
+#pragma once
+
+#include <filesystem>
+#include <map>
+#include <string>
+
+#include "AssetManifest.h"
+
+namespace gts::assets
+{
+    enum class AssetKind
+    {
+        Model,
+        Prefab
+    };
+
+    struct AssetKey
+    {
+        AssetKind   kind;
+        std::string id;
+        auto        operator<=>(const AssetKey&) const = default;
+    };
+
+    struct AssetLocation
+    {
+        std::filesystem::path path;
+        std::string           displayName;
+    };
+
+    class AssetCatalog
+    {
+        public:
+        explicit AssetCatalog(const std::filesystem::path& resources);
+        const AssetLocation&                     resolve(const AssetKey& key) const;
+        const std::map<AssetKey, AssetLocation>& entries() const;
+        const AssetManifest&                     model(const std::string& id) const;
+
+        private:
+        std::map<AssetKey, AssetLocation>    locations;
+        std::map<std::string, AssetManifest> models;
+    };
+} // namespace gts::assets

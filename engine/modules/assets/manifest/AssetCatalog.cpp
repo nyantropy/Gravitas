@@ -1,0 +1,75 @@
+#include "AssetCatalog.h"
+
+#include <stdexcept>
+#include <utility>
+#include "GtsJsonParser.h"
+
+namespace gts::assets
+{
+    AssetCatalog::AssetCatalog(const std::filesystem::path& resources)
+    {
+        for (const auto kind : {AssetKind::Model, AssetKind::Prefab})
+        {
+            const bool modelFile = kind == AssetKind::Model;
+            const auto directory = resources / (modelFile ? "assets" : "prefabs");
+            if (!std::filesystem::exists(directory))
+                continue;
+            for (const auto& file : std::filesystem::recursive_directory_iterator(directory))
+            {
+                const auto& path = file.path();
+                if (!file.is_regular_file() ||
+                    (modelFile ? path.filename() != "asset.json" : path.extension() != ".json"))
+                    continue;
+
+                AssetKey      key{kind, {}};
+                AssetLocation location{path, {}};
+                if (modelFile)
+                {
+                    auto manifest        = loadAssetManifestOrThrow(path.string());
+                    key.id               = manifest.id;
+                    location.displayName = manifest.displayName;
+                    models.emplace(key.id, std::move(manifest));
+                }
+                else
+                {
+                    try
+                    {
+                        const auto json      = GtsJsonParser::loadFile(path);
+                        key.id               = json.requireNonBlankString("id");
+                        location.displayName = json.requireNonBlankString("name");
+                    }
+                    catch (const std::exception& error)
+                    {
+                        throw std::runtime_error(path.string() + ": " + error.what());
+                    }
+                }
+                const auto [it, added] = locations.emplace(key, std::move(location));
+                if (!added)
+                    throw std::runtime_error("Duplicate ID '" + key.id + "' in " + it->second.path.string() + " and " +
+                                             path.string());
+            }
+        }
+    }
+
+    const AssetLocation& AssetCatalog::resolve(const AssetKey& key) const
+    {
+        const auto it = locations.find(key);
+        if (it == locations.end())
+            throw std::runtime_error(
+                std::string(key.kind == AssetKind::Model ? "Unknown model ID: " : "Unknown prefab ID: ") + key.id);
+        return it->second;
+    }
+
+    const std::map<AssetKey, AssetLocation>& AssetCatalog::entries() const
+    {
+        return locations;
+    }
+
+    const AssetManifest& AssetCatalog::model(const std::string& id) const
+    {
+        const auto it = models.find(id);
+        if (it == models.end())
+            throw std::runtime_error("Unknown model ID: " + id);
+        return it->second;
+    }
+} // namespace gts::assets

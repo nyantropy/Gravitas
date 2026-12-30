@@ -2952,6 +2952,12 @@ material operation remains independent.
 
 #### Asset manifests
 
+`AssetCatalog.h` in `gravitas_asset_manifest` provides a CPU snapshot. Construct
+`gts::assets::AssetCatalog` with a resources directory. Use `entries()`,
+`resolve({AssetKind::Prefab, id})` and `model(id)` for discovery, locations
+and parsed model manifests. The snapshot owns returned references. Duplicate
+IDs within a kind and missing lookups throw. Rebuild the snapshot on reload.
+
 Use the path to `asset.json` for preview, prefab parts and game setup. The
 CPU-only `gravitas_asset_manifest` target exposes `gts::assets::loadAssetManifest(path,
 output, error)` and `loadAssetManifestOrThrow(path)`. File, JSON and schema
