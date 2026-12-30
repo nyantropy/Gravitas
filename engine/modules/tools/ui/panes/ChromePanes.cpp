@@ -148,6 +148,9 @@ namespace gts::tools
         place.build(context,
                     content(),
                     button("Add to World", toolui::rect(0.82f, 0.15f, 0.165f, 0.70f), ToolTheme::buttonTextScale));
+        editPrefab.build(context,
+                         content(),
+                         button("Edit in World", toolui::rect(.644f, .15f, .165f, .7f), ToolTheme::buttonTextScale));
         colliderGuides.build(context,
                              content(),
                              button("Colliders", toolui::rect(0.71f, 0.15f, 0.10f, 0.70f), ToolTheme::buttonTextScale));
@@ -168,16 +171,17 @@ namespace gts::tools
             view.activeSceneName.empty() ? "none" : toolui::compact(view.activeSceneName, 48);
         const bool particleWorkspace = view.activeWorkspace == ToolWorkspace::Particles;
         const bool assets            = view.activeWorkspace == ToolWorkspace::Assets;
-        const bool assetEditing =
-            assets && (view.documentDirty || view.canUndo || view.canRedo || view.colliderFilter.solids);
+        const bool assetEditing = assets && !view.prefabSelected &&
+                                  (view.documentDirty || view.canUndo || view.canRedo || view.colliderFilter.solids);
         sceneCaption.setText(context, particleWorkspace ? "Effect" : assets ? "Asset" : "Scene");
         sceneLabel.setText(context, particleWorkspace ? view.particleTitle : assets ? view.assetTitle : activeScene);
         auto groupLayout        = context.document.findNode(sceneGroup.root())->layout;
         groupLayout.anchorMax.x = particleWorkspace ? 0.40f : assetEditing ? 0.30f : assets ? 0.38f : 0.26f;
         context.ui.setLayout(context.surface, sceneGroup.root(), groupLayout);
         workspaceInfo.setVisible(context,
-                                 visible && ((assets && !assetEditing && !view.assets.empty()) ||
-                                             (particleWorkspace && view.particleLoaded)));
+                                 visible &&
+                                     ((assets && !view.prefabSelected && !assetEditing && !view.assets.empty()) ||
+                                      (particleWorkspace && view.particleLoaded)));
         if (assets)
         {
             context.ui.setLayout(context.surface, workspaceInfo.root(), toolui::rect(0.39f, 0, 0.31f, 1));
@@ -208,8 +212,12 @@ namespace gts::tools
         if (assetEditing)
         {
             actions.sync(context, 0, showActions, "Save", view.documentDirty && !view.assetMissing, false);
-            actions.sync(context, 1, showActions, view.assetMissing ? "Discard" : "Revert",
-                         view.assetMissing || view.documentDirty, false);
+            actions.sync(context,
+                         1,
+                         showActions,
+                         view.assetMissing ? "Discard" : "Revert",
+                         view.assetMissing || view.documentDirty,
+                         false);
             actions.sync(context, 2, showActions, "Undo", view.canUndo, false);
             actions.sync(context, 3, showActions, "Redo", view.canRedo, false);
         }
@@ -220,8 +228,9 @@ namespace gts::tools
             actions.sync(context, 2, showActions, view.particlePlaying ? "Pause" : "Play", view.particleLoaded, false);
             actions.sync(context, 3, showActions, "Restart", view.particleLoaded, false);
         }
+        syncToolButton(context, editPrefab, visible && assets && view.prefabSelected, "Edit in World", true, false);
         syncToolButton(context, place, visible && assets, "Add to World", view.canPlace, false);
-        const bool           world = visible && view.activeWorkspace == ToolWorkspace::World;
+        const bool world = visible && view.activeWorkspace == ToolWorkspace::World;
         syncToolButton(context, reloadScene, world, "Reload Scene", !view.activeSceneName.empty(), false);
         if (world)
             confirmReload.sync(context);
@@ -236,7 +245,7 @@ namespace gts::tools
         overlays.update(context, world && view.debugGuidesAvailable, view.overlays);
         syncToolButton(context,
                        colliderGuides,
-                       visible && assets && view.debugGuidesAvailable,
+                       visible && assets && !view.prefabSelected && view.debugGuidesAvailable,
                        "Colliders",
                        true,
                        view.colliderFilter.solids);
@@ -263,6 +272,9 @@ namespace gts::tools
         }
         if (overlays.onEvent(context, event, commands, font))
             return;
+        editPrefab.onEvent(context, event);
+        if (editPrefab.consumePressed())
+            commands.push(ToolCommandType::EditPrefab);
         place.onEvent(context, event);
         if (place.consumePressed())
             commands.push(ToolCommandType::PlaceAsset);
@@ -309,6 +321,7 @@ namespace gts::tools
         actions.destroy(context);
         overlays.destroy(context);
         colliderGuides.destroy(context);
+        editPrefab.destroy(context);
         place.destroy(context);
         worldActions.destroy(context);
         actionGroup.destroy(context);

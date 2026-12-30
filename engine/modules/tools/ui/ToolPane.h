@@ -80,22 +80,22 @@ namespace gts::tools
         std::string primary;
         bool        selected = false;
         std::string secondary{};
-        bool        warning = false;
-        Entity      entity  = INVALID_ENTITY;
-        size_t      depth   = 0;
+        bool        warning    = false;
+        Entity      entity     = INVALID_ENTITY;
+        size_t      depth      = 0;
         ObjectKind  kind       = ObjectKind::None;
         bool        expandable = false;
         bool        expanded   = false;
         std::string prefab{};
         std::string nodeName{};
-        bool        bound = false;
+        bool        bound        = false;
         bool        documentRoot = false;
         std::string thumbnail{};
     };
 
     struct ToolShellView
     {
-        ToolWorkspace activeWorkspace = ToolWorkspace::World;
+        ToolWorkspace              activeWorkspace = ToolWorkspace::World;
         std::optional<ToolCommand> confirmLoad;
         std::optional<ToolCommand> renameDocument;
 
@@ -111,7 +111,7 @@ namespace gts::tools
         float viewportHeight        = 0.768f;
 
         std::string                            activeSceneName;
-        bool                                   debugGuidesAvailable  = false;
+        bool                                   debugGuidesAvailable = false;
         debugdraw::WorldOverlays               overlays;
         std::vector<WorldMarker>               markers;
         debugdraw::ColliderFilter              colliderFilter{};
@@ -119,27 +119,28 @@ namespace gts::tools
         ColliderSource                         colliderSource = ColliderSource::Volume;
         std::string                            status;
         std::vector<ToolSelectableRowData>     scenes;
-        bool                                   hierarchy    = false;
-        bool                                   details      = false;
-        bool                                   editingScene = false;
+        bool                                   hierarchy        = false;
+        bool                                   details          = false;
+        bool                                   editingScene     = false;
         UiHandle                               objectMenuTarget = UI_INVALID_HANDLE;
         UiVec2                                 objectMenuPosition{};
-        bool                                   drawerOpen     = false;
+        bool                                   drawerOpen = false;
         std::vector<gts::ui::UiDropdownOption> prefabChoices;
         bool                                   canAttach = false;
         std::string                            attachmentName;
         std::string                            hierarchySearch;
         std::vector<ToolSelectableRowData>     objects;
-        std::size_t                            objectCount   = 0;
-        size_t                                 page          = 0;
-        size_t                                 pages         = 0;
-        bool                                   canUndo       = false;
-        bool                                   canRedo       = false;
-        bool                                   canInspect    = false;
-        bool                                   canPlace      = false;
-        bool                                   assetMissing  = false;
-        bool                                   documentDirty = false;
-        bool                                   hasDocument   = false;
+        std::size_t                            objectCount    = 0;
+        size_t                                 page           = 0;
+        size_t                                 pages          = 0;
+        bool                                   canUndo        = false;
+        bool                                   canRedo        = false;
+        bool                                   canInspect     = false;
+        bool                                   prefabSelected = false;
+        bool                                   canPlace       = false;
+        bool                                   assetMissing   = false;
+        bool                                   documentDirty  = false;
+        bool                                   hasDocument    = false;
         std::string                            documentName;
         EngineGizmoMode                        gizmoMode = EngineGizmoMode::Move;
         bool                                   snap      = false;
@@ -152,10 +153,10 @@ namespace gts::tools
         std::string                        assetSearch;
         std::string                        previewMessage;
 
-        bool            particleLoaded         = false;
-        bool            particleDirty          = false;
-        bool            particlePlaying        = false;
-        std::string     particleTitle          = "No Effect";
+        bool            particleLoaded  = false;
+        bool            particleDirty   = false;
+        bool            particlePlaying = false;
+        std::string     particleTitle   = "No Effect";
         std::string     particlePath;
         texture_id_type previewTexture           = 0;
         uint32_t        previewRenderedParticles = 0;
@@ -164,7 +165,7 @@ namespace gts::tools
         bool            previewLooping           = false;
 
         std::vector<ToolSelectableRowData> emitters;
-        std::vector<ToolPropertySection> propertySections;
+        std::vector<ToolPropertySection>   propertySections;
     };
 
     class ToolPane

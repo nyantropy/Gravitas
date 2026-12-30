@@ -90,6 +90,16 @@ namespace gts::tools
                 listingRefreshSeconds = 0;
                 break;
 
+            case ToolCommandType::EditPrefab:
+                if (inspectedAsset && inspectedAsset->prefab)
+                {
+                    activeWorkspace = ToolWorkspace::World;
+                    worldEditor.syncScene(ctx.world, state);
+                    ToolCommand edit(ToolCommandType::EditPrefab);
+                    edit.value = inspectedAsset->prefab->id;
+                    worldEditor.execute(ctx, edit, state);
+                }
+                break;
             case ToolCommandType::PlaceAsset:
                 if (const auto* asset = assetSession.selected(); asset && asset->canPlace())
                 {
@@ -150,7 +160,7 @@ namespace gts::tools
             case ToolCommandType::SaveAsset:
             case ToolCommandType::RevertAsset:
             {
-                if (!inspectedAsset || inspectedAsset != assetSession.selected())
+                if (!inspectedAsset || inspectedAsset->prefab || inspectedAsset != assetSession.selected())
                     break;
                 auto& asset     = *inspectedAsset;
                 auto& highlight = debugdraw::ensureSettings(ctx.world).colliderHighlight;

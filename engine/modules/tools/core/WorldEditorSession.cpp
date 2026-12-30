@@ -980,13 +980,17 @@ namespace gts::tools
             case ToolCommandType::SwitchDocument:
             case ToolCommandType::NewDocument:
             case ToolCommandType::SaveDocument:
+            case ToolCommandType::EditPrefab:
             case ToolCommandType::LoadDocument:
             {
+                const bool fromBrowser = command.type == ToolCommandType::EditPrefab;
+                if (fromBrowser && history.dirty())
+                    throw std::runtime_error("Save or discard your World edits before opening a prefab");
                 const bool  switching = command.type == ToolCommandType::SwitchDocument;
                 const bool  create    = switching || command.type == ToolCommandType::NewDocument;
                 const bool  fromTree  = command.type == ToolCommandType::LoadDocument && !command.value.empty();
-                const auto& name      = fromTree ? command.value : fileName;
-                const bool  sceneFile = editingScene && !fromTree;
+                const auto& name      = fromTree || fromBrowser ? command.value : fileName;
+                const bool  sceneFile = editingScene && !fromTree && !fromBrowser;
                 if (!create && !scene::validCompositionName(name))
                     throw std::runtime_error("Use letters, numbers, - or _ in the file name");
                 const auto                resources = GtsPaths::getProjectRoot() / "resources";
@@ -1094,7 +1098,7 @@ namespace gts::tools
                         editingScene = sceneFile;
                         select(state, target, "Loaded " + path.filename().string());
                     }
-                    if (fromTree)
+                    if (fromTree || fromBrowser)
                         hierarchy = true;
                     tree.openDocument(replacement, fromTree);
                     sceneAnchor = nextAnchor;

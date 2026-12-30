@@ -159,7 +159,8 @@ namespace gts::tools
         }
         if (view.activeWorkspace == ToolWorkspace::World)
             return;
-        view.assetTitle = asset ? asset->displayName : "None";
+        view.prefabSelected = asset && asset->prefab;
+        view.assetTitle     = asset ? asset->displayName : "None";
         if (!asset)
             view.previewMessage = assets.empty() ? "No models or prefabs found" : "No matching assets";
         else if (!asset->valid)
@@ -181,7 +182,7 @@ namespace gts::tools
             view.status = "Source missing. Restore the project manifest or discard the draft.";
         else if (!asset->editStatus.empty())
             view.status = asset->editStatus;
-        else if (view.colliderFilter.solids && !asset->editable)
+        else if (view.colliderFilter.solids && !asset->editable && !asset->prefab)
             view.status = "Read-only preview. Edit the project asset manifest.";
     }
 

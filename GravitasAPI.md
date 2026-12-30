@@ -4212,6 +4212,9 @@ the first match supplies the preview and inspector. **Clear** restores
 the previous selection unless you chose another row. The filter survives
 tab changes. **Enter** finishes editing and **Esc** undoes the current edit.
 
+**Used by** lists direct authored references in compositions and mesh effects.
+Game-selected IDs are outside this list. **Edit in World** opens a prefab's
+shared definition. Save or discard pending World edits before opening it.
 Prefab previews render their linked hierarchy, particles and lights in an isolated world.
 The camera frames transformed model and terrain bounds.
 

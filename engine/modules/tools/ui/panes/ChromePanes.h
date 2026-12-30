@@ -74,14 +74,15 @@ namespace gts::tools
         private:
         gts::ui::UiStackWidget  sceneGroup;
         gts::ui::UiLabelWidget  sceneCaption;
-        gts::ui::UiLabelWidget sceneLabel;
+        gts::ui::UiLabelWidget  sceneLabel;
         gts::ui::UiLabelWidget  workspaceInfo;
-        gts::ui::UiPanelWidget actionGroup;
+        gts::ui::UiPanelWidget  actionGroup;
         gts::ui::UiButtonWidget reloadScene;
         ToolCommandDialog       confirmReload;
         ToolToolbarRow          actions;
         ToolToolbarRow          worldActions;
         gts::ui::UiButtonWidget place;
+        gts::ui::UiButtonWidget editPrefab;
         OverlayMenu             overlays;
         gts::ui::UiButtonWidget colliderGuides;
     };

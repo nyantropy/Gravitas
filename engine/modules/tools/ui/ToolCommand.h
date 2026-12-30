@@ -36,8 +36,8 @@ namespace gts::tools
 
     struct ColliderGeometry
     {
-        bool     add;
-        uint32_t choice;
+        bool                  add;
+        uint32_t              choice;
         physics::ColliderRole role;
     };
 
@@ -95,6 +95,7 @@ namespace gts::tools
         Undo,
         Redo,
         PlaceAsset,
+        EditPrefab,
         NewDocument,
         NameDocument,
         RemoveNode,
