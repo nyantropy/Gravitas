@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "DebugDrawSettingsComponent.h"
 #include "ToolCommand.h"
 #include "EngineGizmoStateComponent.h"
 #include "ToolPropertyTypes.h"
@@ -108,7 +109,7 @@ namespace gts::tools
 
         std::string                            activeSceneName;
         bool                                   debugGuidesAvailable  = false;
-        bool                                   cameraGuidesVisible   = false;
+        debugdraw::WorldOverlays               overlays;
         bool                                   colliderGuidesVisible = false;
         std::string                            collisionNode;
         ColliderSource                         colliderSource = ColliderSource::Volume;

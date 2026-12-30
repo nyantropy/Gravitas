@@ -3908,10 +3908,13 @@ reserves **Up/Down** for navigation while it has keyboard focus. Clicking
 the viewport returns keyboard control to the camera. When a click changes
 focus, **Up/Down** routing switches on release so the click or drag can
 finish. Changing scenes preserves the selected workspace and clears the
-previous scene's selection and camera guides. With debug drawing enabled,
-**Show cameras** toggles markers and frustums for other cameras. Guides
-start off, hide near the viewer and reset when the tools close. Setting
-`debugDraw` to `false` hides the control. Gizmos remain independently configurable.
+previous scene's selection. **World → Overlays** controls the viewport guides.
+Click a checkbox or its label, or submit the focused row. The menu stays
+open for multiple changes. Escape or a click outside closes it.
+**Cameras** shows markers and frustums for other cameras away from the viewer.
+**Object bounds** shows the bounds of other objects. Both start off.
+Guides reset when changing scenes or closing the tools. Setting `debugDraw`
+to `false` hides the control. Gizmos remain independently configurable.
 
 In **Assets → Cloth → Mesh**, select a [simulation surface](#cloth-surfaces)
 to inspect it during playback or seeking. Under **View**, **Isolate** shows
@@ -3931,9 +3934,9 @@ points receive the full shift and pinned points stay attached. Intermediate
 weights reduce the shift proportionally. Changing the mesh or selecting
 **Off** clears the preview displacement. This control does not edit the asset.
 
-With debug drawing enabled, **Colliders** toggles the same guides in
-**Assets** and **World**. Assets shows the manifest's [default shapes](#authored-colliders)
-at the preview pose. World shows live shapes at their world transforms,
+With debug drawing enabled, **Assets → Colliders** shows the manifest's
+[default shapes](#authored-colliders) at the preview pose. Independently,
+**World → Overlays → Physics colliders** shows live shapes at their world transforms,
 including inherited shapes, overrides and volumes without visuals.
 Solid outlines are cyan and triggers are orange. An object with guides
 uses them in place of its yellow selection box.

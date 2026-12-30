@@ -139,7 +139,7 @@ namespace gts::tools
                                    ? &world.getSingleton<debugdraw::DebugDrawSettingsComponent>()
                                    : nullptr;
         const bool  guides   = preferredRoot != INVALID_ENTITY && exclude == INVALID_ENTITY && settings &&
-                               settings->enabled && settings->showColliders;
+                               settings->enabled && settings->overlays[debugdraw::PhysicsColliders];
         world.forEachNonstructural<const WorldTransformComponent, const ColliderComponent>(
             [&](Entity entity, const WorldTransformComponent& transform, const ColliderComponent& colliders)
             {

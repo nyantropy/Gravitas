@@ -1,5 +1,7 @@
 #pragma once
 
+#include <bitset>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
@@ -16,13 +18,22 @@ namespace gts::debugdraw
         std::string manifest;
     };
 
+    enum WorldOverlay : std::size_t
+    {
+        PhysicsColliders,
+        Cameras,
+        ObjectBounds,
+        OverlayCount
+    };
+
+    using WorldOverlays = std::bitset<OverlayCount>;
+
     struct DebugDrawSettingsComponent
     {
         bool enabled       = true;
-        bool allBounds     = false;
         bool transformAxes = true;
-        bool showCameras   = false;
-        bool showColliders = false;
+        WorldOverlays overlays;
+        bool          assetColliders = false;
         bool cameraFrustum = false;
         bool pickRay       = false;
 

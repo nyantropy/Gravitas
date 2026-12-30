@@ -160,17 +160,17 @@ namespace gts::tools
                 break;
             }
 
-            case ToolCommandType::ToggleCameraGuides:
+            case ToolCommandType::ToggleOverlay:
             {
                 auto& settings = gts::debugdraw::ensureSettings(ctx.world);
-                settings.showCameras = !settings.showCameras;
+                settings.overlays.flip(command.index);
                 break;
             }
 
-            case ToolCommandType::ToggleColliderGuides:
+            case ToolCommandType::ToggleAssetColliders:
             {
                 auto& settings             = debugdraw::ensureSettings(ctx.world);
-                settings.showColliders     = !settings.showColliders;
+                settings.assetColliders    = !settings.assetColliders;
                 settings.colliderHighlight = {};
                 break;
             }

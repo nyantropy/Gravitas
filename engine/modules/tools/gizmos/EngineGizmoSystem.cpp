@@ -108,8 +108,8 @@ namespace gts::tools
         {
             const auto& settings  = ctx.world.getSingleton<debugdraw::DebugDrawSettingsComponent>();
             const auto& highlight = settings.colliderHighlight;
-            if (settings.enabled && settings.showColliders && highlight.entity == selected && highlight.shape &&
-                ctx.world.hasComponent<ColliderComponent>(selected))
+            if (settings.enabled && settings.overlays[debugdraw::PhysicsColliders] && highlight.entity == selected &&
+                highlight.shape && ctx.world.hasComponent<ColliderComponent>(selected))
             {
                 auto& shapes = ctx.world.getComponent<ColliderComponent>(selected).shapes;
                 if (highlight.shape <= shapes.size())

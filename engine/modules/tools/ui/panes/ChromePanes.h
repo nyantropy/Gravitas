@@ -3,6 +3,7 @@
 #include <array>
 #include <string>
 
+#include "OverlayMenu.h"
 #include "ToolPaneBase.h"
 #include "ToolStringUtils.h"
 
@@ -78,7 +79,7 @@ namespace gts::tools
         ToolToolbarRow          actions;
         ToolToolbarRow          worldActions;
         gts::ui::UiButtonWidget place;
-        gts::ui::UiButtonWidget cameraGuides;
+        OverlayMenu             overlays;
         gts::ui::UiButtonWidget colliderGuides;
     };
 

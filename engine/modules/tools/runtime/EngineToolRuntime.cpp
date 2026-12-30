@@ -61,7 +61,6 @@ namespace gts::tools
 
                     persistentDebugDrawSettings               = gts::debugdraw::DebugDrawSettingsComponent{};
                     persistentDebugDrawSettings.enabled       = false;
-                    persistentDebugDrawSettings.allBounds     = false;
                     persistentDebugDrawSettings.transformAxes = false;
                     persistentDebugDrawSettings.cameraFrustum = false;
                     persistentDebugDrawSettings.pickRay       = false;
@@ -83,7 +82,6 @@ namespace gts::tools
                     persistentDebugDrawSettings.enabled = startupOptions.debugDrawEnabled;
                     if (!startupOptions.debugDrawEnabled)
                     {
-                        persistentDebugDrawSettings.allBounds     = false;
                         persistentDebugDrawSettings.transformAxes = false;
                         persistentDebugDrawSettings.cameraFrustum = false;
                         persistentDebugDrawSettings.pickRay       = false;

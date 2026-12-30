@@ -148,7 +148,8 @@ namespace gts::tools
         auto guidesLayout                            = toolui::rect(0.82f, 0.15f, 0.165f, 0.70f);
         guidesLayout.constraints.preferredWidth      = {UiLayoutUnit::Pixels, 144.0f};
         guidesLayout.constraints.horizontalAlignment = UiLayoutAlignment::End;
-        cameraGuides.build(context, content(), button("", guidesLayout, ToolTheme::buttonTextScale));
+        overlays.build(
+            context, content(), button("Overlays", guidesLayout, ToolTheme::buttonTextScale, UiHorizontalAlign::Left));
     }
 
     void ToolToolbarPane::update(gts::ui::UiWidgetContext& context,
@@ -220,15 +221,10 @@ namespace gts::tools
         worldActions.sync(context, 3, world, "Snap", view.gizmos, view.snap);
         worldActions.sync(context, 4, world, "Undo", view.canUndo, false);
         worldActions.sync(context, 5, world, "Redo", view.canRedo, false);
-        syncToolButton(context,
-                       cameraGuides,
-                       world && view.debugGuidesAvailable,
-                       view.cameraGuidesVisible ? "Hide cameras" : "Show cameras",
-                       true,
-                       view.cameraGuidesVisible);
+        overlays.update(context, world && view.debugGuidesAvailable, view.overlays);
         syncToolButton(context,
                        colliderGuides,
-                       visible && view.debugGuidesAvailable,
+                       visible && assets && view.debugGuidesAvailable,
                        "Colliders",
                        true,
                        view.colliderGuidesVisible);
@@ -239,6 +235,8 @@ namespace gts::tools
                                   ToolCommandQueue&         commands,
                                   const ToolShellView&      view)
     {
+        if (overlays.onEvent(context, event, commands, font))
+            return;
         place.onEvent(context, event);
         if (place.consumePressed())
             commands.push(ToolCommandType::PlaceAsset);
@@ -260,10 +258,7 @@ namespace gts::tools
             commands.push(ToolCommandType::Redo);
         colliderGuides.onEvent(context, event);
         if (colliderGuides.consumePressed())
-            commands.push({ToolCommandType::ToggleColliderGuides});
-        cameraGuides.onEvent(context, event);
-        if (cameraGuides.consumePressed())
-            commands.push({ToolCommandType::ToggleCameraGuides});
+            commands.push({ToolCommandType::ToggleAssetColliders});
 
         actions.onEvent(context, event);
 
@@ -284,7 +279,7 @@ namespace gts::tools
         sceneLabel.destroy(context);
         workspaceInfo.destroy(context);
         actions.destroy(context);
-        cameraGuides.destroy(context);
+        overlays.destroy(context);
         colliderGuides.destroy(context);
         place.destroy(context);
         worldActions.destroy(context);

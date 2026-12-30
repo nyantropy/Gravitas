@@ -48,7 +48,7 @@ namespace gts::tools
 
         gts::debugdraw::DebugDrawQueueComponent& queue     = gts::debugdraw::ensureQueue(ctx.world);
         const float                              thickness = settings.lineThickness;
-        if (settings.showColliders &&
+        if (settings.overlays[debugdraw::PhysicsColliders] &&
             ctx.world.getSingleton<EngineToolWorkspaceComponent>().activeWorkspace == ToolWorkspace::World)
         {
             const auto& highlight = settings.colliderHighlight;
@@ -64,10 +64,10 @@ namespace gts::tools
 
         colliderGuides.finishFrame();
 
-        if (settings.allBounds)
+        if (settings.overlays[debugdraw::ObjectBounds])
             drawAllBounds(ctx.world, queue, state, thickness);
 
-        if (settings.showCameras)
+        if (settings.overlays[debugdraw::Cameras])
             drawCameras(ctx.world, state, thickness);
 
         if (settings.transformAxes && !gizmoOwnsSelectedAxes(ctx.world, state))

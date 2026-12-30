@@ -201,8 +201,9 @@ namespace gts::tools
         {
             auto& settings             = debugdraw::ensureSettings(ctx.world);
             view.debugGuidesAvailable  = settings.enabled && activeWorkspace != ToolWorkspace::Particles;
-            view.cameraGuidesVisible   = settings.showCameras;
-            view.colliderGuidesVisible = settings.showColliders;
+            view.overlays              = settings.overlays;
+            view.colliderGuidesVisible =
+                worldActive ? settings.overlays[debugdraw::PhysicsColliders] : settings.assetColliders;
 
             auto& highlight = settings.colliderHighlight;
             if (highlight.shape != 0)

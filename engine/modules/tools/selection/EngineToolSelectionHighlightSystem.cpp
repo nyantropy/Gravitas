@@ -31,7 +31,8 @@ namespace gts::tools
 
         const auto& settings = debugdraw::ensureSettings(world);
         // A second yellow outline would obscure the highlighted shape.
-        if (settings.enabled && settings.showColliders && world.hasComponent<ColliderComponent>(entity) &&
+        if (settings.enabled && settings.overlays[debugdraw::PhysicsColliders] &&
+            world.hasComponent<ColliderComponent>(entity) &&
             !world.getComponent<ColliderComponent>(entity).shapes.empty())
             return;
 

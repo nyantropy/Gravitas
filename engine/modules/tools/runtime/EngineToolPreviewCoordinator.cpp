@@ -225,7 +225,7 @@ namespace gts::tools
                 const auto&                             settings  = debugdraw::ensureSettings(ctx.world);
                 const auto&                             highlight = settings.colliderHighlight;
                 std::span<const physics::ColliderShape> shapes;
-                if (settings.enabled && settings.showColliders)
+                if (settings.enabled && settings.assetColliders)
                     shapes = asset->colliders();
                 const auto selected = highlight.manifest == asset->manifestPath ? highlight.shape : 0;
                 data = assetPreviewWorld->buildFrame(deltaSeconds, viewport, shapes, selected, jobs, inputCapture);

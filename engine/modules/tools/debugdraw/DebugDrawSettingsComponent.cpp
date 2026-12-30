@@ -5,8 +5,8 @@ namespace gts::debugdraw
 {
     void DebugDrawSettingsComponent::resetGuides()
     {
-        showCameras       = false;
-        showColliders     = false;
+        overlays          = {};
+        assetColliders    = false;
         colliderHighlight = {};
     }
 

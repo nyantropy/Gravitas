@@ -62,8 +62,8 @@ namespace gts::tools
     enum class ToolCommandType
     {
         SetWorkspace,
-        ToggleCameraGuides,
-        ToggleColliderGuides,
+        ToggleOverlay,
+        ToggleAssetColliders,
         HighlightCollider,
         EditCollider,
         SetColliderSource,
