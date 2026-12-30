@@ -14,6 +14,7 @@
 
 #include "AssetCooker.h"
 #include "AssetManifest.h"
+#include "SceneComposition.h"
 #include "AssetTypes.h"
 #include "GtsModelCooker.h"
 #include "RuntimeAssetPolicy.h"
@@ -141,6 +142,21 @@ namespace
 
 int main(int argc, char** argv)
 {
+    if (argc == 3 && std::string_view(argv[1]) == "validate-project")
+    {
+        try
+        {
+            gts::scene::CompositionLibrary project(argv[2]);
+            project.validateProject();
+            return cookAssets(fs::path(argv[2]) / "assets", true);
+        }
+        catch (const std::exception& error)
+        {
+            std::cerr << "assetc: " << error.what() << '\n';
+            return 1;
+        }
+    }
+
     if (argc >= 3 && std::string_view(argv[1]) == "cook-assets")
     {
         const bool validateOnly = argc == 4 && std::string_view(argv[3]) == "--validate-only";

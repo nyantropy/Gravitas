@@ -3476,6 +3476,9 @@ draw snapshots. Children retain their own visibility.
 
 #### Scene composition
 
+Run `assetc validate-project resources` to validate the complete collection
+before staging. Individual packages still use `cook-assets`.
+
 The CPU target `gravitas_composition_io` owns document loading and saving.
 Use `gravitas_composition` for instantiation in a rendering world.
 
