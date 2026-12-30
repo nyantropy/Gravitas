@@ -6,7 +6,7 @@
 
 namespace gts::assets
 {
-    AssetCatalog::AssetCatalog(const std::filesystem::path& resources)
+    AssetCatalog::AssetCatalog(const std::filesystem::path& resources) : root(resources)
     {
         for (const auto kind : {AssetKind::Model, AssetKind::Prefab})
         {
@@ -49,6 +49,11 @@ namespace gts::assets
                                              path.string());
             }
         }
+    }
+
+    const std::filesystem::path& AssetCatalog::resources() const
+    {
+        return root;
     }
 
     const AssetLocation& AssetCatalog::resolve(const AssetKey& key) const

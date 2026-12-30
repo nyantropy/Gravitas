@@ -29,19 +29,19 @@ namespace gts::scene
 
     struct Visual
     {
-        std::string manifest;
+        std::string modelId;
         glm::vec3   tint{1.0f};
         bool        unlit = false;
         std::string appearance{};
 
         rendering::VisualAsset prepare(const EcsControllerContext&          context,
-                                       const std::filesystem::path&         assetsRoot,
+                                       const assets::AssetCatalog&          catalog,
                                        std::vector<physics::ColliderShape>* defaults = nullptr) const;
-        Entity                 instantiate(const EcsControllerContext&  context,
-                                           const TransformComponent&    local,
-                                           const std::filesystem::path& assetsRoot,
-                                           const ColliderOverride&      colliders = std::nullopt,
-                                           Entity                       parent    = INVALID_ENTITY) const;
+        Entity                 instantiate(const EcsControllerContext& context,
+                                           const TransformComponent&   local,
+                                           const assets::AssetCatalog& catalog,
+                                           const ColliderOverride&     colliders = std::nullopt,
+                                           Entity                      parent    = INVALID_ENTITY) const;
     };
 
     struct Effect
@@ -52,7 +52,7 @@ namespace gts::scene
         bool        enabled          = true;
 
         void validatePath() const;
-        void apply(ECSWorld& world, Entity entity, const std::filesystem::path& assetsRoot) const;
+        void apply(ECSWorld& world, Entity entity, const assets::AssetCatalog& catalog) const;
     };
 
     bool validCompositionName(std::string_view name);
@@ -61,7 +61,7 @@ namespace gts::scene
 
     struct PrefabReference
     {
-        std::string                        name;
+        std::string                        id;
         std::shared_ptr<const Composition> definition;
     };
 
@@ -91,11 +91,10 @@ namespace gts::scene
         ColliderOverride   colliders;
 
         void validateColliders(const std::vector<physics::ColliderShape>& shapes) const;
-        void
-        setColliders(ECSWorld& world, Entity entity, const std::filesystem::path& assetsRoot, ColliderOverride shapes);
+        void setColliders(ECSWorld& world, Entity entity, const assets::AssetCatalog& catalog, ColliderOverride shapes);
 
         Entity
-        instantiate(const EcsControllerContext& context, Entity parent, const std::filesystem::path& assetsRoot) const;
+        instantiate(const EcsControllerContext& context, Entity parent, const assets::AssetCatalog& catalog) const;
     };
 
     struct Composition
@@ -103,9 +102,10 @@ namespace gts::scene
         std::string        name = "Untitled";
         TransformComponent placement;
         std::vector<Node>  children;
+        std::string        id;
 
         void   save(const std::filesystem::path& path) const;
-        Entity instantiate(const EcsControllerContext& context, const std::filesystem::path& assetsRoot) const;
+        Entity instantiate(const EcsControllerContext& context, const assets::AssetCatalog& catalog) const;
     };
     class CompositionLibrary
     {

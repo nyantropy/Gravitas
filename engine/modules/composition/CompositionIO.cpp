@@ -10,7 +10,7 @@ namespace gts::scene
 {
     namespace
     {
-        constexpr int CompositionVersion = 4;
+        constexpr int CompositionVersion = 5;
 
         TransformComponent readTransform(const GtsJsonValue& value)
         {
@@ -29,23 +29,6 @@ namespace gts::scene
                 {"position", transform.position}, {"rotation", transform.rotation}, {"scale", transform.scale}};
         }
 
-        enum class Resource
-        {
-            Manifest,
-            Effect
-        };
-
-        void checkPath(const std::string& relative, Resource resource)
-        {
-            const bool                  particle = resource == Resource::Effect;
-            const std::filesystem::path path(relative);
-            if (relative.find_first_of(":\\") != std::string::npos || relative.find('\0') != std::string::npos ||
-                path.has_root_path() || (particle ? path.extension() != ".json" : path.filename() != "asset.json") ||
-                path.lexically_normal() != path || *path.begin() == "..")
-                throw std::runtime_error(particle ? "Expected a JSON path relative to the particles directory"
-                                                  : "Expected an asset.json path relative to the assets directory");
-        }
-
         std::vector<Node> readChildren(const GtsJsonValue& parent, const glm::mat4& parentWorld)
         {
             std::vector<Node>               nodes;
@@ -61,9 +44,8 @@ namespace gts::scene
                 const auto& type = entry.requireString("type");
                 if (type == "visual")
                 {
-                    auto& visual    = node.source.emplace<Visual>();
-                    visual.manifest = entry.requireNonBlankString("manifest");
-                    checkPath(visual.manifest, Resource::Manifest);
+                    auto& visual   = node.source.emplace<Visual>();
+                    visual.modelId = entry.requireNonBlankString("modelId");
                     if (entry.find("appearance"))
                         visual.appearance = entry.requireNonBlankString("appearance");
                     visual.unlit = entry.find("unlitTint") != nullptr;
@@ -134,7 +116,7 @@ namespace gts::scene
                 }
                 else if (type == "prefab")
                 {
-                    const auto& name = entry.requireNonBlankString("prefab");
+                    const auto& name = entry.requireNonBlankString("prefabId");
                     if (!validCompositionName(name) || entry.find("children"))
                         throw std::runtime_error("Invalid prefab placement: " + node.name);
                     node.source = PrefabReference{name, nullptr};
@@ -168,7 +150,10 @@ namespace gts::scene
                 throw std::runtime_error("Unsupported composition version " + std::to_string(version) + ", expected " +
                                          std::to_string(CompositionVersion));
             const auto placement = readTransform(json.requireObject("placement"));
-            return {json.requireNonBlankString("name"), placement, readChildren(json, placement.getModelMatrix())};
+            const auto id        = json.requireNonBlankString("id");
+            if (!validCompositionName(id))
+                throw std::invalid_argument("Invalid composition ID: " + id);
+            return {json.requireNonBlankString("name"), placement, readChildren(json, placement.getModelMatrix()), id};
         }
 
         GtsJsonValue::Array writeChildren(const std::vector<Node>& nodes)
@@ -181,7 +166,7 @@ namespace gts::scene
                 if (const auto* visual = std::get_if<Visual>(&node.source))
                 {
                     entry.emplace_back("type", "visual");
-                    entry.emplace_back("manifest", visual->manifest);
+                    entry.emplace_back("modelId", visual->modelId);
                     if (!visual->appearance.empty())
                         entry.emplace_back("appearance", visual->appearance);
                     if (visual->unlit || visual->tint != glm::vec3(1))
@@ -223,7 +208,7 @@ namespace gts::scene
                 else if (const auto* prefab = std::get_if<PrefabReference>(&node.source))
                 {
                     entry.emplace_back("type", "prefab");
-                    entry.emplace_back("prefab", prefab->name);
+                    entry.emplace_back("prefabId", prefab->id);
                 }
                 else
                     entry.emplace_back("type", "group");
@@ -250,7 +235,11 @@ namespace gts::scene
 
     void Effect::validatePath() const
     {
-        checkPath(path, Resource::Effect);
+        const std::filesystem::path file(path);
+        if (path.find_first_of(":\\") != std::string::npos || path.find('\0') != std::string::npos ||
+            file.has_root_path() || file.extension() != ".json" || file.lexically_normal() != file ||
+            *file.begin() == "..")
+            throw std::runtime_error("Expected a JSON path relative to the particles directory");
     }
 
     void Terrain::validate() const
@@ -303,9 +292,9 @@ namespace gts::scene
             {
                 const auto where = path + " / " + node.name;
                 if (const auto* visual = std::get_if<Visual>(&node.source))
-                    users[{assets::AssetKind::Model, visual->manifest}].push_back(where);
+                    users[{assets::AssetKind::Model, visual->modelId}].push_back(where);
                 if (const auto* link = std::get_if<PrefabReference>(&node.source))
-                    users[{assets::AssetKind::Prefab, link->name}].push_back(where);
+                    users[{assets::AssetKind::Prefab, link->id}].push_back(where);
                 self(self, where, node.children);
             }
         };
@@ -341,10 +330,10 @@ namespace gts::scene
                     try
                     {
                         if (auto* link = std::get_if<PrefabReference>(&node.source))
-                            link->definition = prefab(link->name);
+                            link->definition = prefab(link->id);
                         if (const auto* visual = std::get_if<Visual>(&node.source))
                         {
-                            const auto& variants = assetsById.model(visual->manifest).appearances.variants;
+                            const auto& variants = assetsById.model(visual->modelId).appearances.variants;
                             if (!visual->appearance.empty() &&
                                 std::ranges::find(variants, visual->appearance, &assets::Appearance::name) ==
                                     variants.end())
@@ -375,6 +364,7 @@ namespace gts::scene
     void Composition::save(const std::filesystem::path& path) const
     {
         const GtsJsonValue document = GtsJsonValue::Object{{"version", CompositionVersion},
+                                                           {"id", id},
                                                            {"name", name},
                                                            {"placement", writeTransform(placement)},
                                                            {"children", writeChildren(children)}};

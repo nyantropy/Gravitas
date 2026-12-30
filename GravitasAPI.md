@@ -3342,7 +3342,7 @@ rendering are excluded.
 
 #### Authored colliders
 
-Version 2 asset manifests and version 4 scene or prefab nodes use the same
+Version 2 asset manifests and version 5 scene or prefab nodes use the same
 optional `colliders` array. The following object shows a solid counter with
 a trigger in front of it. Add the field to the manifest or to a node.
 
@@ -3491,7 +3491,7 @@ can be instantiated repeatedly, including under a generated placement.
 gts::scene::CompositionLibrary library;
 auto gate = *library.load("resources/prefabs/Gate.json");
 gate.placement.position = {4.0f, 0.0f, 2.0f};
-const Entity root = gate.instantiate(ctx, "resources/assets");
+const Entity root = gate.instantiate(ctx, library.catalog());
 const Entity arch = gts::transform::findAttachment(ctx.world, root, "Arch");
 ```
 
@@ -3503,16 +3503,16 @@ and effect files without creating entities. `save(path)` checks the document wit
 the file. Both validate explicit [colliders](#authored-colliders) under their
 ancestors. Instantiation validates inherited shapes and linked placements with
 their actual transforms. Supply an existing parent directory. File and validation
-errors throw. Both operations use version 4 JSON exclusively.
+errors throw. Both operations use version 5 JSON exclusively.
 
 ```json
 {
-  "version": 4,
+  "version": 5, "id": "Gate",
   "name": "Gate",
   "placement": { "position": [0, 0, 0], "rotation": [0, 0, 0], "scale": [1, 1, 1] },
   "children": [
     {
-      "name": "Arch", "type": "visual", "manifest": "arch/asset.json",
+      "name": "Arch", "type": "visual", "modelId": "arch",
       "local": { "position": [0, 0, 0], "rotation": [0, 0, 0], "scale": [1, 1, 1] },
       "children": [
         {
@@ -3526,7 +3526,7 @@ errors throw. Both operations use version 4 JSON exclusively.
 ```
 
 The root holds a required nonblank display `name`, `placement` and a `children` array.
-File stems identify definitions independently of their display names. Every `gts::scene::Node`
+A required stable `id` identifies the document independently of its filename and display name. Every `gts::scene::Node`
 has a nonblank `name` unique among siblings, a `local` transform relative
 to its parent, a `type` and optional `children` following the same rules.
 Transforms use three-element arrays for position, XYZ rotation in radians
@@ -3535,35 +3535,33 @@ and nonzero scale. The node's `source` selects its contents.
 | JSON type | C++ source | Fields and behavior |
 |---|---|---|
 | `group` | `std::monostate` | A transform for grouping or for a named location. The host interprets markers. |
-| `visual` | `gts::scene::Visual` | A `manifest` path to an `asset.json` relative to the assets root. Optional `appearance` selects a named manifest variant. Use either `tint` or `unlitTint` for RGB values in [0, 1]. The default is white with manifest shading. |
+| `visual` | `gts::scene::Visual` | A `modelId` selects a manifest. Optional `appearance` selects a named manifest variant. Use either `tint` or `unlitTint` for RGB values in [0, 1]. The default is white with manifest shading. |
 | `terrain` | [`gts::scene::Terrain`](#terrain) | `width`, `depth`, `cellsX`, `cellsZ` and row-major `heights`. Terrain owns its collision. Explicit `colliders` are rejected. The collider follows the surface and has no separate editing controls. |
 | `pointLight` | `PointLightComponent` | RGB `color` and optional `range`, `intensity`, `falloff`, `enabled`, `priority` and `castsShadows`. Light range and intensity are independent of parent scale. |
 | `effect` | `gts::scene::Effect` | A JSON `path` relative to the particles directory beside the assets root, plus optional `enabled`, `intensityScale` and `emissionStrength`. |
-| `prefab` | `gts::scene::PrefabReference` | Set `prefab` to the definition's file stem. Omit `children`. The placement owns its name and local transform. |
+| `prefab` | `gts::scene::PrefabReference` | Set `prefabId` to the definition ID. Omit `children`. The placement owns its name and local transform. |
 
 For example, this child places a copy of the gate at the south exit.
 
 ```json
 {
-  "name": "South exit", "type": "prefab", "prefab": "Gate",
+  "name": "South exit", "type": "prefab", "prefabId": "Gate",
   "local": { "position": [0, 0, 4], "rotation": [0, 0, 0], "scale": [1, 1, 1] }
 }
 ```
 
-`gts::scene::validCompositionName` accepts a nonempty stem containing ASCII
-letters, digits, hyphens and underscores. A document in `resources/scenes`
-or `resources/prefabs` resolves this link to `resources/prefabs/Gate.json`. Its
+`gts::scene::validCompositionName` accepts a nonempty ID containing ASCII
+letters, digits, hyphens and underscores. The catalogue resolves each prefab ID to its current location. Its
 `local` replaces the definition's root `placement`. The gate's children keep
 their own local transforms. A `gts::scene::CompositionLibrary` loads each
 document once, resolving nested links and rejecting missing files and cycles.
 Share the returned immutable definitions across layout and spawning. Start a
 fresh library to read edits. To create a link in code use
 `PrefabReference{"Gate", library.load("resources/prefabs/Gate.json")}`.
-Saving preserves the reference. Each instantiation reads visual manifests
-once and creates independent entities and colliders.
+Saving preserves the reference. Each instantiation borrows the supplied AssetCatalog and creates independent entities and colliders.
 
-`Composition::instantiate(ctx, assetsRoot)` creates a fresh root in
-`ctx.world`. `Node::instantiate(ctx, parent, assetsRoot)` adds one named
+`Composition::instantiate(ctx, catalog)` creates a fresh root in
+`ctx.world`. `Node::instantiate(ctx, parent, catalog)` adds one named
 subtree. Descendants follow [owned child lifetime](#named-attachments-and-lifetime).
 Each instantiated node carries a `gts::scene::CompositionNodeComponent`.
 Its `kind` identifies a group, visual, light, effect, prefab placement or terrain
@@ -3572,14 +3570,14 @@ Destroying the root removes its descendants. On failure each operation
 removes its partial hierarchy and throws. The same names can occur under
 different parents. Resolve one level at a time with `findAttachment`.
 
-`Visual::prepare(ctx, assetsRoot)` resolves the manifest to a `VisualAsset`.
+`Visual::prepare(ctx, catalog)` resolves the manifest to a `VisualAsset`.
 Pass an optional pointer to a shape vector to receive the same manifest's defaults.
-`Visual::instantiate(ctx, local, assetsRoot)` sets up the model service,
+`Visual::instantiate(ctx, local, catalog)` sets up the model service,
 preloads the asset and creates a visual with its default colliders.
 The optional fourth argument supplies a `gts::scene::ColliderOverride`.
 The fifth identifies the intended parent for placement validation. The caller
 owns attachment when instantiating a visual directly.
-`Effect::apply(world, entity, assetsRoot)` preloads and assigns the particle
+`Effect::apply(world, entity, catalog)` preloads and assigns the particle
 effect to an existing entity.
 
 Models follow **source → canonical import → optional cooking → model

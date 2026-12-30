@@ -31,11 +31,13 @@ namespace gts::assets
     {
         public:
         explicit AssetCatalog(const std::filesystem::path& resources);
+        const std::filesystem::path&             resources() const;
         const AssetLocation&                     resolve(const AssetKey& key) const;
         const std::map<AssetKey, AssetLocation>& entries() const;
         const AssetManifest&                     model(const std::string& id) const;
 
         private:
+        std::filesystem::path                root;
         std::map<AssetKey, AssetLocation>    locations;
         std::map<std::string, AssetManifest> models;
     };

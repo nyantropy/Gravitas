@@ -33,7 +33,7 @@ namespace gts::tools
         scene::Node node;
         node.name         = asset.displayName;
         auto& visual      = node.source.emplace<scene::Visual>();
-        visual.manifest   = asset.resourcePath;
+        visual.modelId = asset.manifest.id;
         visual.appearance = asset.selectedAppearance().name;
         node.local.scale  = asset.manifest.scale;
         place(ctx, state, std::move(node), &asset.manifest.bounds, point);

@@ -401,7 +401,7 @@ namespace gts::tools
         if (const auto* visual = std::get_if<scene::Visual>(&source))
         {
             const auto& previous = std::get<scene::Visual>(node->source);
-            if (visual->manifest != previous.manifest)
+            if (visual->modelId != previous.modelId)
             {
                 const Entity replacement = visual->instantiate(ctx, node->local, assetsRoot(), node->colliders, parent);
                 for (const auto& child : node->children)

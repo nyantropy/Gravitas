@@ -77,7 +77,7 @@ namespace gts::tools
                 if (!assets[i].valid)
                     continue;
                 visual.enumValues.push_back({i, assets[i].displayName});
-                if (assets[i].resourcePath == part->manifest)
+                if (assets[i].manifest.id == part->modelId)
                 {
                     visual.uintValue = i;
                     collisionNode    = assets[i].manifest.collisionNode;
@@ -144,7 +144,7 @@ namespace gts::tools
         else if (const auto* prefab = std::get_if<scene::PrefabReference>(&node.source))
         {
             section.title = "Linked placement";
-            fields.push_back(readOnlyProperty("prefab", "Prefab", prefab->name));
+            fields.push_back(readOnlyProperty("prefab", "Prefab", prefab->id));
         }
         for (auto i = first; i < sections.size(); ++i)
             for (auto& field : sections[i].properties)
@@ -220,21 +220,26 @@ namespace gts::tools
         {
             if (command.value == "manifest")
             {
-                const auto& path = browser.assets().at(command.uintValue).resourcePath;
-                if (visual->manifest != path)
+                const auto& path = browser.assets().at(command.uintValue).manifest.id;
+                if (visual->modelId != path)
                 {
-                    visual->manifest = path;
+                    visual->modelId = path;
                     visual->appearance.clear();
                 }
             }
             else if (command.value == "appearance")
             {
-                const auto& choices = browser.assets();
-                const auto selected = std::ranges::find(choices, visual->manifest, &AssetBrowserEntry::resourcePath);
+                const auto& choices  = browser.assets();
+                const auto  selected = std::ranges::find(choices,
+                                                         visual->modelId,
+                                                         [](const auto& entry)
+                                                         {
+                                                            return entry.manifest.id;
+                                                         });
                 if (selected == choices.end() || !selected->valid)
                     throw std::runtime_error("Select an available visual");
                 const auto& variants = selected->manifest.appearances.variants;
-                visual->appearance = command.uintValue ? variants.at(command.uintValue - 1).name : "";
+                visual->appearance   = command.uintValue ? variants.at(command.uintValue - 1).name : "";
             }
             else if (command.value == "unlit")
                 visual->unlit = command.boolValue;
