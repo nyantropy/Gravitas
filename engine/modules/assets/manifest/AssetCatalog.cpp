@@ -34,7 +34,11 @@ namespace gts::assets
                 {
                     try
                     {
-                        const auto json      = GtsJsonParser::loadFile(path);
+                        const auto json    = GtsJsonParser::loadFile(path);
+                        const auto version = json.requireInt32("version");
+                        if (version != CompositionVersion)
+                            throw std::runtime_error("Unsupported composition version " + std::to_string(version) +
+                                                     ", expected " + std::to_string(CompositionVersion));
                         key.id               = json.requireNonBlankString("id");
                         location.displayName = json.requireNonBlankString("name");
                     }

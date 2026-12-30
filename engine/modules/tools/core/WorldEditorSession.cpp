@@ -112,10 +112,11 @@ namespace gts::tools
         Entity spawnDocument(const EcsControllerContext& ctx,
                              const scene::Composition&   document,
                              Entity                      anchor,
-                             bool                        sceneFile)
+                             bool                        sceneFile,
+                             const assets::AssetCatalog& catalog)
         {
             auto&        world = ctx.world;
-            const Entity root  = document.instantiate(ctx, assets::AssetCatalog(projectResources()));
+            const Entity root  = document.instantiate(ctx, catalog);
             try
             {
                 if (anchor != INVALID_ENTITY)
@@ -145,6 +146,13 @@ namespace gts::tools
             state.status          = std::move(message);
         }
     } // namespace
+
+    const assets::AssetCatalog& WorldEditorSession::catalog()
+    {
+        if (!editCatalog)
+            editCatalog = std::make_shared<assets::AssetCatalog>(projectResources());
+        return *editCatalog;
+    }
 
     scene::Node* WorldEditorSession::findNode(const ECSWorld& world, Entity entity, NodePath* path)
     {
@@ -302,7 +310,7 @@ namespace gts::tools
             if (subtree->adding == forward)
             {
                 requireNodeName(node.name);
-                const Entity added = node.instantiate(ctx, parent, assets::AssetCatalog(projectResources()));
+                const Entity added = node.instantiate(ctx, parent, catalog());
                 siblings.insert(position, node);
                 select(state, added, "Added " + node.name);
             }
@@ -323,7 +331,7 @@ namespace gts::tools
                 scene::Node folder;
                 folder.name      = group->name;
                 const auto child = transform::findAttachment(world, parent, slot.name);
-                const auto added = folder.instantiate(ctx, parent, assets::AssetCatalog(projectResources()));
+                const auto added = folder.instantiate(ctx, parent, catalog());
                 transform::attachOwnedChild(world, child, added, slot.name);
                 folder.children.push_back(std::move(slot));
                 slot     = std::move(folder);
@@ -390,10 +398,7 @@ namespace gts::tools
 
         if (const auto* collision = std::get_if<ColliderEdit>(&edit.change))
         {
-            node->setColliders(world,
-                               entity,
-                               assets::AssetCatalog(projectResources()),
-                               forward ? collision->after : collision->before);
+            node->setColliders(world, entity, catalog(), forward ? collision->after : collision->before);
             const auto selection = forward ? collision->selection : collision->previousSelection;
             debugdraw::ensureSettings(world).colliderHighlight = {selection, entity, {}};
             select(state, entity, "Edited colliders  |  " + node->name);
@@ -407,8 +412,7 @@ namespace gts::tools
             const auto& previous = std::get<scene::Visual>(node->source);
             if (visual->modelId != previous.modelId)
             {
-                const Entity replacement = visual->instantiate(
-                    ctx, node->local, assets::AssetCatalog(projectResources()), node->colliders, parent);
+                const Entity replacement = visual->instantiate(ctx, node->local, catalog(), node->colliders, parent);
                 for (const auto& child : node->children)
                 {
                     const Entity attached = transform::findAttachment(world, entity, child.name);
@@ -420,7 +424,7 @@ namespace gts::tools
                 entity = replacement;
             }
             else if (visual->unlit != previous.unlit || visual->appearance != previous.appearance)
-                visual->prepare(ctx, assets::AssetCatalog(projectResources())).applyMaterial(world, entity);
+                visual->prepare(ctx, catalog()).applyMaterial(world, entity);
             else
                 rendering::setVisualTint(world, entity, glm::vec4(visual->tint, 1));
         }
@@ -429,7 +433,7 @@ namespace gts::tools
         else if (const auto* light = std::get_if<PointLightComponent>(&source))
             world.addComponent(entity, *light);
         else
-            std::get<scene::Effect>(source).apply(world, entity, assets::AssetCatalog(projectResources()));
+            std::get<scene::Effect>(source).apply(world, entity, catalog());
         node->source = source;
         select(state, entity, "Updated " + node->name);
     }
@@ -440,10 +444,18 @@ namespace gts::tools
                                    const assets::AssetManifestBounds* bounds,
                                    std::optional<glm::vec3>           point)
     {
-        hierarchy      = true;
-        details        = false;
-        auto& world    = ctx.world;
-        bool  grounded = point.has_value();
+        hierarchy   = true;
+        details     = false;
+        auto& world = ctx.world;
+        if (const auto* link = std::get_if<scene::PrefabReference>(&node.source); link && !editingScene)
+        {
+            if (link->id == document.id || link->definition->references(document.id))
+            {
+                state.status = "Cannot place a prefab inside itself";
+                return;
+            }
+        }
+        bool grounded = point.has_value();
         if (!point)
         {
             if (!world.hasAny<ActiveCameraViewStateComponent>() ||
@@ -482,7 +494,7 @@ namespace gts::tools
                 if (!fileName.empty())
                     document.name = fileName;
                 document.placement.position = position;
-                root                        = spawnDocument(ctx, document, INVALID_ENTITY, editingScene);
+                root                        = spawnDocument(ctx, document, INVALID_ENTITY, editingScene, catalog());
             }
 
             Edit edit;
@@ -545,7 +557,7 @@ namespace gts::tools
                 throw std::runtime_error(path.filename().string() + " changed during reload");
             try
             {
-                const auto probe = spawnDocument(ctx, *reload.document, sceneAnchor, editingScene);
+                const auto probe = spawnDocument(ctx, *reload.document, sceneAnchor, editingScene, library.catalog());
                 world.destroyEntity(probe);
             }
             catch (const std::exception& error)
@@ -571,13 +583,14 @@ namespace gts::tools
             world.createSingleton<EngineToolCameraStateComponent>().resume = reload.camera;
         hierarchy    = reload.objects;
         editingScene = reload.sceneFile;
+        editCatalog.reset();
         if (reload.document)
         {
             const auto anchor = reload.anchored ? prefabAnchor(world, reload.file) : INVALID_ENTITY;
             if (reload.anchored && anchor == INVALID_ENTITY)
                 throw std::runtime_error("Scene placement no longer available: " + reload.file);
             root = reload.anchored ? transform::findAttachment(world, anchor, reload.file)
-                                   : spawnDocument(ctx, *reload.document, INVALID_ENTITY, editingScene);
+                                   : spawnDocument(ctx, *reload.document, INVALID_ENTITY, editingScene, catalog());
             if (root == INVALID_ENTITY)
                 throw std::runtime_error("Missing scene placement: " + reload.file);
             sceneAnchor    = anchor;
@@ -608,7 +621,7 @@ namespace gts::tools
         try
         {
             const auto   bookmark    = tree.bookmark(world, root, state.selectedEntity);
-            const Entity replacement = spawnDocument(ctx, document, sceneAnchor, editingScene);
+            const Entity replacement = spawnDocument(ctx, document, sceneAnchor, editingScene, catalog());
             if (sceneAnchor != INVALID_ENTITY)
                 replaceChild(world, sceneAnchor, openedName, replacement);
             else if (world.hasComponent<TransformComponent>(root))
@@ -638,7 +651,10 @@ namespace gts::tools
                 hierarchy = command.index != 0;
                 details   = command.index == 2;
                 if (details)
+                {
+                    editCatalog.reset();
                     inspector.refreshChoices(projectResources() / "assets");
+                }
                 refreshSeconds = 0;
                 revealed       = INVALID_ENTITY;
                 break;
@@ -720,10 +736,13 @@ namespace gts::tools
                 }
                 else if (command.type == ToolCommandType::PlacePrefab)
                 {
-                    if (!editingScene || !scene::validCompositionName(command.value))
-                        throw std::runtime_error("Choose a prefab to place in the scene");
-                    node.source = scene::PrefabReference{
-                        command.value, scene::CompositionLibrary(projectResources()).prefab(command.value)};
+                    auto library      = std::make_shared<scene::CompositionLibrary>(projectResources());
+                    node              = library->placement({assets::AssetKind::Prefab, command.value});
+                    const auto& link  = std::get<scene::PrefabReference>(node.source);
+                    editCatalog       = std::shared_ptr<const assets::AssetCatalog>(library, &library->catalog());
+                    const auto bounds = link.definition->visualBounds(*editCatalog);
+                    place(ctx, state, std::move(node), &bounds);
+                    break;
                 }
                 place(ctx, state, std::move(node));
                 details = command.type == ToolCommandType::CreateTerrain;
@@ -1012,6 +1031,8 @@ namespace gts::tools
                     auto        saved = document;
                     if (openedName != fileName)
                         saved.id = fileName;
+                    if (!sceneFile && saved.references(saved.id))
+                        throw std::runtime_error("Circular prefab link: " + saved.id);
                     saved.save(save.stagingPath());
                     openedRevision = save.publish();
                     document.id    = saved.id;
@@ -1045,7 +1066,7 @@ namespace gts::tools
                         loaded   = *library.load(path);
                         if (!revision || revision != sourceRevision(path))
                             throw std::runtime_error("Source changed during load. Load it again.");
-                        replacement = spawnDocument(ctx, loaded, nextAnchor, sceneFile);
+                        replacement = spawnDocument(ctx, loaded, nextAnchor, sceneFile, library.catalog());
                         target      = replacement;
                         for (const auto& part : std::views::reverse(targetPath))
                         {
@@ -1065,8 +1086,10 @@ namespace gts::tools
                         try
                         {
                             const auto saved = library.prefab(openedName);
-                            replaceChild(
-                                world, sceneAnchor, openedName, spawnDocument(ctx, *saved, sceneAnchor, false));
+                            replaceChild(world,
+                                         sceneAnchor,
+                                         openedName,
+                                         spawnDocument(ctx, *saved, sceneAnchor, false, library.catalog()));
                         }
                         catch (...)
                         {
@@ -1105,7 +1128,8 @@ namespace gts::tools
                     details     = false;
                     revealed    = INVALID_ENTITY;
                     attachmentName.clear();
-                    root           = replacement;
+                    root = replacement;
+                    editCatalog.reset();
                     document       = std::move(loaded);
                     openedRevision = revision;
                     history        = {};
@@ -1161,7 +1185,6 @@ namespace gts::tools
         refreshSeconds -= ctx.time ? ctx.time->unscaledDeltaTime : 0.0f;
         if (refreshSeconds <= 0 || changedSelection || tree.hasExpiredRows(world))
         {
-            if (editingScene)
             {
                 const auto directory = GtsPaths::getProjectRoot() / "resources/prefabs";
                 if (definitions.refresh({directory}))
@@ -1348,8 +1371,7 @@ namespace gts::tools
             return;
         }
 
-        if (editingScene)
-            view.prefabChoices = prefabChoices;
+        view.prefabChoices = prefabChoices;
         tree.fillView(world, revealed, targets, view);
         for (auto& row : view.objects)
         {

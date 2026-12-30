@@ -11,7 +11,7 @@ namespace gts::tools
         const ToolCommandDialogDesc renameDocument{"Rename definition", "Display name", "Name", "Rename"};
         const ToolCommandDialogDesc discardChanges{
             "Discard unsaved changes?", "Choose Cancel to keep editing.", "", "Discard"};
-    }
+    } // namespace
 
     SceneBrowserPane::SceneBrowserPane()
         : ToolPaneBase({ToolPaneId::SceneBrowser, ToolDockArea::Left, "Scenes", true, false, false})
@@ -45,7 +45,7 @@ namespace gts::tools
             std::array<ToolToolbarButtonSlot, 2>{{{"+ Group", toolui::rect(0, 0.08f, 0.48f, 0.8f)},
                                                   {"+ Terrain", toolui::rect(0.52f, 0.08f, 0.48f, 0.8f)}}});
         placementRow = dockRow(context, content(), UiDockEdge::Top, 42);
-        document = dockRow(context, content(), UiDockEdge::Bottom, 128);
+        document     = dockRow(context, content(), UiDockEdge::Bottom, 128);
         modes.build(context,
                     document,
                     font,
@@ -98,7 +98,7 @@ namespace gts::tools
             menu.close(context);
         if (!visible)
             dialog.close(context);
-        const bool canPlace = showActions && view.editingScene && view.prefabChoices.size() > 1;
+        const bool canPlace = showActions && view.prefabChoices.size() > 1;
         if (!canPlace && placement.valid())
             placement.destroy(context);
         if (!visible)
@@ -286,8 +286,8 @@ namespace gts::tools
         }
 
         list.onEvent(context, event);
-        size_t      row  = 0;
-        const auto& rows = view.hierarchy ? view.objects : view.scenes;
+        size_t      row    = 0;
+        const auto& rows   = view.hierarchy ? view.objects : view.scenes;
         const bool  toggle = list.consumeToggle(row);
         if ((!toggle && !list.consumeRowPressed(row)) || row >= rows.size())
             return;

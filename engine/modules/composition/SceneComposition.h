@@ -106,7 +106,9 @@ namespace gts::scene
         std::vector<Node>  children;
         std::string        id;
 
-        void   save(const std::filesystem::path& path) const;
+        assets::AssetManifestBounds visualBounds(const assets::AssetCatalog& catalog) const;
+        bool                        references(std::string_view prefabId) const;
+        void                        save(const std::filesystem::path& path) const;
         Entity instantiate(const EcsControllerContext& context, const assets::AssetCatalog& catalog) const;
     };
     class CompositionLibrary

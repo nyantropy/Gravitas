@@ -180,6 +180,8 @@ namespace gts::tools
             view.assetTitle += " *";
         if (asset->sourceMissing)
             view.status = "Source missing. Restore the project manifest or discard the draft.";
+        else if (!asset->error.empty())
+            view.status = asset->error;
         else if (!asset->editStatus.empty())
             view.status = asset->editStatus;
         else if (view.colliderFilter.solids && !asset->editable && !asset->prefab)

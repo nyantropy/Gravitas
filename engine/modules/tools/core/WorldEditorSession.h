@@ -158,6 +158,8 @@ namespace gts::tools
         Entity                                 sceneAnchor = INVALID_ENTITY;
         Entity                                 root        = INVALID_ENTITY;
         scene::Composition                     document;
+        std::shared_ptr<const assets::AssetCatalog> editCatalog;
+        const assets::AssetCatalog& catalog();
         bool                                   renameAfterLoad  = false;
         bool                                   editingScene = false;
         bool                                   creatingDocument = false;

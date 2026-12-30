@@ -30,7 +30,7 @@ namespace gts::tools
             if (!asset->users.empty())
             {
                 ToolPropertySection users;
-                users.title       = "Used by";
+                users.title       = "Used by (authored)";
                 users.collapseKey = "asset.users";
                 for (const auto& reference : asset->users)
                 {

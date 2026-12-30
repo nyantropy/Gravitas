@@ -1,6 +1,7 @@
 #include "SceneComposition.h"
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 #include <unordered_set>
 #include "GtsJsonParser.h"
@@ -11,8 +12,6 @@ namespace gts::scene
 {
     namespace
     {
-        constexpr int CompositionVersion = 5;
-
         TransformComponent readTransform(const GtsJsonValue& value)
         {
             TransformComponent transform;
@@ -147,9 +146,9 @@ namespace gts::scene
         Composition readComposition(const GtsJsonValue& json)
         {
             const auto version = json.requireInt32("version");
-            if (version != CompositionVersion)
+            if (version != assets::CompositionVersion)
                 throw std::runtime_error("Unsupported composition version " + std::to_string(version) + ", expected " +
-                                         std::to_string(CompositionVersion));
+                                         std::to_string(assets::CompositionVersion));
             const auto placement = readTransform(json.requireObject("placement"));
             const auto id        = json.requireNonBlankString("id");
             if (!validCompositionName(id))
@@ -409,9 +408,71 @@ namespace gts::scene
         }
     }
 
+    assets::AssetManifestBounds Composition::visualBounds(const assets::AssetCatalog& catalog) const
+    {
+        glm::vec3  low(std::numeric_limits<float>::max());
+        glm::vec3  high(std::numeric_limits<float>::lowest());
+        const auto include =
+            [&](const auto& self, const std::vector<scene::Node>& nodes, const glm::mat4& parent) -> void
+        {
+            for (const auto& node : nodes)
+            {
+                const auto  matrix  = parent * node.local.getModelMatrix();
+                const auto* visual  = std::get_if<scene::Visual>(&node.source);
+                const auto* terrain = std::get_if<scene::Terrain>(&node.source);
+                if (visual || terrain)
+                {
+                    assets::AssetManifestBounds box;
+                    if (visual)
+                        box = catalog.model(visual->modelId).bounds;
+                    else
+                    {
+                        const auto [bottom, top] = std::ranges::minmax(terrain->heights);
+                        box.min                  = {-terrain->size.x / 2, bottom, -terrain->size.y / 2};
+                        box.max                  = {terrain->size.x / 2, top, terrain->size.y / 2};
+                    }
+                    const auto middle = glm::vec3(matrix * glm::vec4((box.min + box.max) * 0.5f, 1));
+                    const auto half   = (box.max - box.min) * 0.5f;
+                    const auto extent = glm::abs(glm::vec3(matrix[0])) * half.x +
+                                        glm::abs(glm::vec3(matrix[1])) * half.y +
+                                        glm::abs(glm::vec3(matrix[2])) * half.z;
+                    low               = glm::min(low, middle - extent);
+                    high              = glm::max(high, middle + extent);
+                }
+                if (const auto* link = std::get_if<scene::PrefabReference>(&node.source))
+                    self(self, link->definition->children, matrix);
+                else
+                    self(self, node.children, matrix);
+            }
+        };
+        include(include, children, glm::mat4(1));
+        if (low.x <= high.x)
+            return {low, high};
+        return {glm::vec3(0), glm::vec3(0)};
+    }
+
+    bool Composition::references(std::string_view prefabId) const
+    {
+        const auto contains = [&](const auto& self, const std::vector<Node>& nodes) -> bool
+        {
+            for (const auto& node : nodes)
+            {
+                if (const auto* link = std::get_if<PrefabReference>(&node.source))
+                {
+                    if (link->id == prefabId || (link->definition && link->definition->references(prefabId)))
+                        return true;
+                }
+                else if (self(self, node.children))
+                    return true;
+            }
+            return false;
+        };
+        return contains(contains, children);
+    }
+
     void Composition::save(const std::filesystem::path& path) const
     {
-        const GtsJsonValue document = GtsJsonValue::Object{{"version", CompositionVersion},
+        const GtsJsonValue document = GtsJsonValue::Object{{"version", assets::CompositionVersion},
                                                            {"id", id},
                                                            {"name", name},
                                                            {"placement", writeTransform(placement)},

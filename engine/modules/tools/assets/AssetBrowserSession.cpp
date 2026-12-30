@@ -26,7 +26,7 @@ namespace gts::tools
 
     bool AssetBrowserEntry::canPlace() const
     {
-        return valid && !sourceMissing && !history.dirty();
+        return valid && error.empty() && !sourceMissing && !history.dirty();
     }
 
     const AssetBrowserEntry::Draft* AssetBrowserEntry::draft() const
@@ -248,11 +248,6 @@ namespace gts::tools
             return;
         revisions = std::move(next);
 
-        std::unordered_map<std::string, AssetBrowserEntry> previous;
-        for (auto& entry : entries)
-            if (!entry.prefab)
-                previous.emplace(entry.manifestPath, std::move(entry));
-        entries.clear();
         const auto projectAssets = fs::weakly_canonical(GtsPaths::getProjectRoot() / "resources/assets");
         std::shared_ptr<scene::CompositionLibrary> library;
         scene::CompositionLibrary::References      users;
@@ -267,6 +262,25 @@ namespace gts::tools
             diagnostics = error.what();
         }
 
+        // A partially written or conflicting manifest cannot replace the last coherent snapshot.
+        if (!library && std::ranges::any_of(entries, &AssetBrowserEntry::valid))
+        {
+            for (auto& entry : entries)
+                entry.error = diagnostics;
+            return;
+        }
+
+        std::map<fs::path, std::string> modelIds;
+        if (library)
+            for (const auto& [key, file] : library->catalog().entries())
+                if (key.kind == assets::AssetKind::Model)
+                    modelIds.emplace(file.path, key.id);
+
+        std::unordered_map<std::string, AssetBrowserEntry> previous;
+        for (auto& entry : entries)
+            if (!entry.prefab)
+                previous.emplace(entry.manifestPath, std::move(entry));
+        entries.clear();
         for (const auto& file : listing.files())
         {
             const auto relative = file.lexically_relative(root);
@@ -292,7 +306,7 @@ namespace gts::tools
                     entry.editable = models == projectAssets;
                     if (!entry.history.dirty())
                     {
-                        const auto loaded = assets::loadAssetManifestOrThrow(entry.manifestPath);
+                        const auto& loaded = library->catalog().model(modelIds.at(file));
                         if (!entry.valid || entry.manifest != loaded)
                         {
                             entry.history = {};
@@ -310,52 +324,15 @@ namespace gts::tools
                 }
                 else
                 {
-                    entry.prefab = library->load(file);
-                    glm::vec3  low(std::numeric_limits<float>::max());
-                    glm::vec3  high(std::numeric_limits<float>::lowest());
-                    const auto include =
-                        [&](const auto& self, const std::vector<scene::Node>& nodes, const glm::mat4& parent) -> void
-                    {
-                        for (const auto& node : nodes)
-                        {
-                            const auto  matrix  = parent * node.local.getModelMatrix();
-                            const auto* visual  = std::get_if<scene::Visual>(&node.source);
-                            const auto* terrain = std::get_if<scene::Terrain>(&node.source);
-                            if (visual || terrain)
-                            {
-                                assets::AssetManifestBounds box;
-                                if (visual)
-                                    box = library->catalog().model(visual->modelId).bounds;
-                                else
-                                {
-                                    const auto [bottom, top] = std::ranges::minmax(terrain->heights);
-                                    box.min                  = {-terrain->size.x / 2, bottom, -terrain->size.y / 2};
-                                    box.max                  = {terrain->size.x / 2, top, terrain->size.y / 2};
-                                }
-                                const auto middle = glm::vec3(matrix * glm::vec4((box.min + box.max) * 0.5f, 1));
-                                const auto half   = (box.max - box.min) * 0.5f;
-                                const auto extent = glm::abs(glm::vec3(matrix[0])) * half.x +
-                                                    glm::abs(glm::vec3(matrix[1])) * half.y +
-                                                    glm::abs(glm::vec3(matrix[2])) * half.z;
-                                low               = glm::min(low, middle - extent);
-                                high              = glm::max(high, middle + extent);
-                            }
-                            if (const auto* link = std::get_if<scene::PrefabReference>(&node.source))
-                                self(self, link->definition->children, matrix);
-                            else
-                                self(self, node.children, matrix);
-                        }
-                    };
-                    include(include, entry.prefab->children, glm::mat4(1));
-                    if (low.x <= high.x)
-                        entry.prefabBounds = {low, high};
-                    entry.displayName = entry.prefab->name;
-                    key               = {assets::AssetKind::Prefab, entry.prefab->id};
+                    entry.prefab       = library->load(file);
+                    entry.prefabBounds = entry.prefab->visualBounds(library->catalog());
+                    entry.displayName  = entry.prefab->name;
+                    key                = {assets::AssetKind::Prefab, entry.prefab->id};
                 }
                 entry.catalog = std::shared_ptr<const assets::AssetCatalog>(library, &library->catalog());
                 entry.users   = users[key];
                 entry.valid   = true;
-                entry.error.clear();
+                entry.error   = diagnostics;
             }
             catch (const std::exception& error)
             {

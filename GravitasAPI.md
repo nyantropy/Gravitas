@@ -3560,6 +3560,9 @@ fresh library to read edits. To create a link in code use
 `PrefabReference{"Gate", library.load("resources/prefabs/Gate.json")}`.
 Saving preserves the reference. Each instantiation borrows the supplied AssetCatalog and creates independent entities and colliders.
 
+On resolved definitions, `visualBounds(catalog)` includes nested model and terrain
+bounds in root-local space, with the origin for an empty assembly. Use
+`references(prefabId)` to check direct and nested links before placement.
 Use `library.placement({gts::assets::AssetKind::Prefab, "Gate"})` or a model
 key to prepare a placeable `Node`. Set its local transform and name, then
 call `node.instantiate(ctx, parent, library.catalog())`. Pass `INVALID_ENTITY`
@@ -4056,7 +4059,7 @@ by 0.25 world units, 15 degrees or 0.1 scale. **Undo** and **Redo** cover
 completed drags, hierarchy changes, attachments and property edits, up to 128 edits.
 
 Choose **Prefab** to author a reusable definition or **Scene** to assemble
-a room. Both use the same [composition](#scene-composition). In **Scene**,
+a room. Both use the same [composition](#scene-composition). In either mode,
 choose **Place prefab** to insert a linked placement from the project.
 Picking any of its meshes selects the placement. **Details** shows the
 referenced definition. Expand a linked placement to inspect its contents
@@ -4096,7 +4099,7 @@ Scene and prefab files store its exact name, omitting the field for the default.
 Update references after renaming or deleting a variant. Missing variants fail
 instantiation.
 
-**Assets → Add to World** places a visual three units along the camera's
+**Assets → Add to World** places a visual or linked prefab three units along the camera's
 center ray. It aligns the base to the nearest selectable bounds below the
 drop point when available. Further additions join the active document. Use
 the root to move the group.

@@ -30,10 +30,19 @@ namespace gts::tools
                                         const AssetBrowserEntry&    asset,
                                         std::optional<glm::vec3>    point)
     {
+        if (!asset.canPlace())
+            return;
+        editCatalog = asset.catalog;
         scene::Node node;
-        node.name         = asset.displayName;
+        node.name = asset.displayName;
+        if (asset.prefab)
+        {
+            node.source = scene::PrefabReference{asset.prefab->id, asset.prefab};
+            place(ctx, state, std::move(node), &asset.prefabBounds, point);
+            return;
+        }
         auto& visual      = node.source.emplace<scene::Visual>();
-        visual.modelId = asset.manifest.id;
+        visual.modelId    = asset.manifest.id;
         visual.appearance = asset.selectedAppearance().name;
         node.local.scale  = asset.manifest.scale;
         place(ctx, state, std::move(node), &asset.manifest.bounds, point);
@@ -99,7 +108,7 @@ namespace gts::tools
         }
 
         const auto& manifest      = asset->manifest;
-        const auto& bounds        = manifest.bounds;
+        const auto& bounds        = asset->prefab ? asset->prefabBounds : manifest.bounds;
         auto        foot          = (bounds.min + bounds.max) * .5f;
         foot.y                    = manifest.scale.y < 0 ? bounds.max.y : bounds.min.y;
         const auto         parent = root == INVALID_ENTITY ? glm::mat4(1) : transform::resolvedWorldMatrix(world, root);
@@ -123,6 +132,28 @@ namespace gts::tools
 
         try
         {
+            if (asset->prefab)
+            {
+                // A drag is a visual guide. Only the drop creates colliders, emitters and lights.
+                assetPreview    = world.createEntityWith(pose);
+                const auto show = [&](const auto& self, Entity parent, const std::vector<scene::Node>& nodes) -> void
+                {
+                    for (const auto& node : nodes)
+                    {
+                        const auto* visual = std::get_if<scene::Visual>(&node.source);
+                        const auto* link   = std::get_if<scene::PrefabReference>(&node.source);
+                        if (!visual && !link && node.children.empty())
+                            continue;
+                        const Entity part = visual
+                                                ? visual->prepare(ctx, *asset->catalog).instantiate(world, node.local)
+                                                : world.createEntityWith(node.local);
+                        transform::attachOwnedChild(world, part, parent, node.name);
+                        self(self, part, link ? link->definition->children : node.children);
+                    }
+                };
+                show(show, assetPreview, asset->prefab->children);
+                return;
+            }
             rendering::VisualAsset visual(
                 ctx, manifest, {.55f, .9f, 1.f, 1.f}, false, asset->selectedAppearance().name);
             visual.preload(ctx);

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <compare>
 #include <filesystem>
 #include <map>
 #include <string>
@@ -8,6 +9,8 @@
 
 namespace gts::assets
 {
+    inline constexpr int CompositionVersion = 5;
+
     enum class AssetKind
     {
         Model,
