@@ -8,7 +8,7 @@
 #include "ParticleEmitterComponent.h"
 #include "ParticleModuleAuthoring.h"
 
-inline constexpr uint32_t CurrentParticleEffectSchemaVersion = 8u;
+#include "ParticleSchema.h"
 
 struct ParticleEffectMetadata
 {

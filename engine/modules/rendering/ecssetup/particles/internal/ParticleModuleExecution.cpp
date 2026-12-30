@@ -224,7 +224,7 @@ namespace gts::particles
                     std::min<uint32_t>(uintParameter(module, "spriteShape", static_cast<uint32_t>(emitter.spriteShape)),
                                        static_cast<uint32_t>(ParticleSpriteShape::Streak)));
                 emitter.texturePath  = stringParameter(module, "texturePath", emitter.texturePath);
-                emitter.meshPath     = stringParameter(module, "meshPath", emitter.meshPath);
+                emitter.modelId      = stringParameter(module, "modelId", emitter.modelId);
                 emitter.materialPath = stringParameter(module, "materialPath", emitter.materialPath);
                 emitter.spriteEdgeSoftness =
                     std::max(0.0f, floatParameter(module, "spriteEdgeSoftness", emitter.spriteEdgeSoftness));

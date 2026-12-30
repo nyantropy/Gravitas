@@ -1046,7 +1046,7 @@ layer reselects it. Loading and hot reload preserve the caller's random seed and
 defaults to 1 and can exceed 1 for bright HDR effects. It leaves particle
 counts, opacity and timing unchanged and is independent of the saved effect.
 
-Particle files require top-level `schemaVersion: 8`, `metadata`, `preview`
+Particle files require top-level `schemaVersion: 9`, `metadata`, `preview`
 and a nonempty `emitters` array. Use the same document for one layer.
 Each emitter owns its unique `id`, `name`, `localSpace`, `flipbook`, `modules`
 and `graph`. A module stores its stable ID, type, display name, enabled state
@@ -3036,8 +3036,8 @@ Parsing does not require the source model on disk. At setup,
 flat mesh under the working directory's `resources/assets/` and throws for
 missing output. `gts::assets::cookedAssetName` applies the same stem naming
 rules during cooking and lookup. Direct mesh consumers such as
-`StaticMeshComponent::meshPath` and mesh particle emitters also accept an
-`asset.json` path. They reject packages that require a model instance.
+`StaticMeshComponent::meshPath` accepts an
+`asset.json` path. Mesh particle emitters use a persistent `modelId` in the renderer module and resolve it against staged resources. Both operations require a flat mesh.
 
 Use `gts::rendering::VisualAsset` to place a manifest in a world with the
 renderer geometry and transform features installed. During setup, configure

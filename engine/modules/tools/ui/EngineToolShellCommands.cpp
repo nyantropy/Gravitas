@@ -94,7 +94,7 @@ namespace gts::tools
                 if (const auto* asset = assetSession.selected(); asset && asset->canPlace())
                 {
                     pendingAssetPlacement = true;
-                    activeWorkspace = ToolWorkspace::World;
+                    activeWorkspace       = ToolWorkspace::World;
                 }
                 break;
 
@@ -340,6 +340,13 @@ namespace gts::tools
         if (command.value.starts_with(PropertyModuleParameter))
             return particleSession.setModuleParameter(
                 command.value.substr(PropertyModuleParameter.size()), command.floatValue, status);
+        if (command.value == std::string(PropertyModuleEnum) + "modelId")
+        {
+            const auto& choices = assetSession.assets();
+            if (command.uintValue >= choices.size() || choices[command.uintValue].manifest.id.empty())
+                return false;
+            return particleSession.setModuleParameter("modelId", choices[command.uintValue].manifest.id, status);
+        }
         if (command.value.starts_with(PropertyModuleEnum))
             return particleSession.setModuleParameter(
                 command.value.substr(PropertyModuleEnum.size()), command.uintValue, status);

@@ -54,10 +54,10 @@ namespace gts::tools
         floatParameterBounds(const gts::particles::ParticleModuleInstance&            module,
                              const gts::particles::ParticleModuleParameterDefinition& field);
 
-        bool setModuleParameter(const std::string&                  parameterId,
-                                std::variant<float, uint32_t, bool> value,
-                                std::string&                        status,
-                                const std::string&                  moduleType = {});
+        bool setModuleParameter(const std::string&                               parameterId,
+                                std::variant<float, uint32_t, bool, std::string> value,
+                                std::string&                                     status,
+                                const std::string&                               moduleType = {});
 
         ParticleEffectEmitter* selectedEmitter();
 
@@ -74,14 +74,14 @@ namespace gts::tools
 
         static void compileNewEmitter(ParticleEffectEmitter& emitter);
 
-        bool                loaded            = false;
-        bool                dirty             = false;
-        bool                playbackPaused    = false;
-        float               playbackTimeScale = 1.0f;
-        size_t              emitterIndex      = 0;
-        size_t              moduleIndex       = 0;
+        bool                          loaded            = false;
+        bool                          dirty             = false;
+        bool                          playbackPaused    = false;
+        float                         playbackTimeScale = 1.0f;
+        size_t                        emitterIndex      = 0;
+        size_t                        moduleIndex       = 0;
         std::optional<SourceRevision> revision;
-        std::string         currentPath;
+        std::string                   currentPath;
         ParticleEffectAsset           currentAsset;
     };
 } // namespace gts::tools

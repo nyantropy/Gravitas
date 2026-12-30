@@ -4,6 +4,7 @@
 #include <stdexcept>
 #include <unordered_set>
 #include "GtsJsonParser.h"
+#include "ParticleSchema.h"
 #include "ColliderJson.h"
 
 namespace gts::scene
@@ -306,6 +307,39 @@ namespace gts::scene
                 if (file.is_regular_file() && file.path().extension() == ".json")
                     inspect(
                         inspect, file.path().lexically_relative(root).generic_string(), load(file.path())->children);
+        if (std::filesystem::exists(root / "particles"))
+        {
+            for (const auto& file : std::filesystem::recursive_directory_iterator(root / "particles"))
+            {
+                if (!file.is_regular_file() || file.path().extension() != ".json")
+                    continue;
+                try
+                {
+                    const auto effect = GtsJsonParser::loadFile(file.path());
+                    if (effect.findUInt32("schemaVersion") != CurrentParticleEffectSchemaVersion)
+                        throw std::invalid_argument("Expected particle schema " +
+                                                    std::to_string(CurrentParticleEffectSchemaVersion));
+                    for (const auto& emitter : effect.requireArray("emitters", 1))
+                        for (const auto& module : emitter.requireArray("modules", 1))
+                        {
+                            if (module.requireString("type") != "renderer.basic")
+                                continue;
+                            const auto& fields = module.requireObject("parameters");
+                            const auto& id     = fields.requireString("modelId");
+                            if (id.empty() && fields.findUInt32("primitive") == 0)
+                                continue;
+                            assetsById.model(id);
+                            users[{assets::AssetKind::Model, id}].push_back(
+                                file.path().lexically_relative(root).generic_string() + " / " +
+                                emitter.requireString("id"));
+                        }
+                }
+                catch (const std::exception& error)
+                {
+                    throw std::runtime_error(file.path().string() + ": " + error.what());
+                }
+            }
+        }
         return users;
     }
 

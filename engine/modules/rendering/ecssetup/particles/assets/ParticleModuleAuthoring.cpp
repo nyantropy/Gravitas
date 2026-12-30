@@ -110,7 +110,7 @@ namespace gts::particles
             setUIntParameter(module, "blend", static_cast<uint32_t>(emitter.blend));
             setUIntParameter(module, "spriteShape", static_cast<uint32_t>(emitter.spriteShape));
             setStringParameter(module, "texturePath", emitter.texturePath);
-            setStringParameter(module, "meshPath", emitter.meshPath);
+            setStringParameter(module, "modelId", emitter.modelId);
             setStringParameter(module, "materialPath", emitter.materialPath);
             setFloatParameter(module, "spriteEdgeSoftness", emitter.spriteEdgeSoftness);
             setFloatParameter(module, "softness", emitter.softness);

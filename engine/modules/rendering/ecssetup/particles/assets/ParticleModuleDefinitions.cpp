@@ -379,7 +379,7 @@ namespace gts::particles
               enumParam(
                   "spriteShape", "SPRITE", static_cast<uint32_t>(ParticleSpriteShape::SoftCircle), spriteShapeOptions),
               stringParam("texturePath", "TEXTURE", {}, ParticleModuleAssetPicker::Texture),
-              stringParam("meshPath", "MESH", {}, ParticleModuleAssetPicker::Mesh),
+              stringParam("modelId", "MESH", {}, ParticleModuleAssetPicker::Mesh),
               stringParam("materialPath", "MATERIAL", {}, ParticleModuleAssetPicker::None),
               floatParam("spriteEdgeSoftness", "EDGE", 0.0f, 1.0f, 1.0f),
               floatParam("softness", "SOFT", 0.0f, 240.0f, 80.0f),

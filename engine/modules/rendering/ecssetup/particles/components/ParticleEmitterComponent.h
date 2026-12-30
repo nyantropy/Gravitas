@@ -28,7 +28,7 @@ struct ParticleEmitterComponent
     std::string effectPath;
     std::string effectEmitterId;
     std::string texturePath;
-    std::string meshPath;
+    std::string modelId;
     std::string materialPath;
 
     // base color multiplier before lifetime/random color changes

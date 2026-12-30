@@ -52,7 +52,8 @@ void ParticleEffectHotReloadSystem::update(const EcsControllerContext& ctx)
                                 ? &ctx.world.getComponent<ParticleEmitterRuntimeComponent>(entity)
                                 : nullptr;
             if (runtime && runtime->appliedEffectVersion == entry.version &&
-                runtime->appliedEffectPath == emitter.effectPath && runtime->appliedEmitterId == emitter.effectEmitterId)
+                runtime->appliedEffectPath == emitter.effectPath &&
+                runtime->appliedEmitterId == emitter.effectEmitterId)
                 return;
 
             if (!gts::particles::bindParticleEffectEmitter(entry.asset, emitter.effectPath, emitter) || !runtime)
@@ -66,7 +67,7 @@ void ParticleEffectHotReloadSystem::update(const EcsControllerContext& ctx)
             runtime->textureID = 0;
             runtime->meshID    = 0;
             runtime->boundTexturePath.clear();
-            runtime->boundMeshPath.clear();
+            runtime->boundModelId.clear();
             runtime->appliedEffectPath    = emitter.effectPath;
             runtime->appliedEmitterId     = emitter.effectEmitterId;
             runtime->appliedEffectVersion = entry.version;

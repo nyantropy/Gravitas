@@ -303,10 +303,10 @@ namespace gts::tools
         if (module.enabled == enabled)
             return false;
 
-        module.enabled = enabled;
+        module.enabled           = enabled;
         emitter->compiledProgram = gts::particles::compileParticleEffectEmitter(*emitter);
-        dirty  = true;
-        status = enabled ? "MODULE ENABLED" : "MODULE DISABLED";
+        dirty                    = true;
+        status                   = enabled ? "MODULE ENABLED" : "MODULE DISABLED";
         return true;
     }
 
@@ -330,10 +330,10 @@ namespace gts::tools
         return {minimum, maximum};
     }
 
-    bool ParticleEditorSession::setModuleParameter(const std::string&                  parameterId,
-                                                   std::variant<float, uint32_t, bool> value,
-                                                   std::string&                        status,
-                                                   const std::string&                  moduleType)
+    bool ParticleEditorSession::setModuleParameter(const std::string&                               parameterId,
+                                                   std::variant<float, uint32_t, bool, std::string> value,
+                                                   std::string&                                     status,
+                                                   const std::string&                               moduleType)
     {
         using namespace gts::particles;
         auto* emitter = selectedEmitter();
@@ -380,6 +380,12 @@ namespace gts::tools
             if (field->type != ParticleModuleParameterType::Bool || parameter->boolValue == *enabled)
                 return false;
             parameter->boolValue = *enabled;
+        }
+        else if (const auto* model = std::get_if<std::string>(&value))
+        {
+            if (field->assetPicker != ParticleModuleAssetPicker::Mesh || parameter->stringValue == *model)
+                return false;
+            parameter->stringValue = *model;
         }
         else if (field->type == ParticleModuleParameterType::UInt)
         {

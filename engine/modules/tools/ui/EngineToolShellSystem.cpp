@@ -155,14 +155,14 @@ namespace gts::tools
             listingRefreshSeconds -= ctx.time->unscaledDeltaTime;
         if (refresh && listingRefreshSeconds <= 0.0f)
         {
-            if (browseAssets)
+            if (browseAssets || activeWorkspace == ToolWorkspace::Particles)
                 assetSession.refresh({GtsPaths::getProjectRoot() / "resources/assets",
                                       "resources/assets",
                                       "../resources/assets",
                                       "../../resources/assets"});
-            else if (activeWorkspace == ToolWorkspace::Dialogue)
+            if (activeWorkspace == ToolWorkspace::Dialogue)
                 dialogueSession.refresh();
-            else
+            else if (!browseAssets)
                 refreshEffectRows(ctx.world);
             listingRefreshSeconds = 1.0f;
         }

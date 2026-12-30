@@ -47,13 +47,13 @@ namespace gts::tools
                 animation.properties.push_back(std::move(selector));
 
                 ToolPropertyDescriptor timeline;
-                timeline.id            = "asset.time." + std::to_string(playback.selected);
-                timeline.displayName   = "Time";
-                timeline.kind          = ToolPropertyKind::Timeline;
-                timeline.floatValue    = static_cast<float>(playback.timeSeconds);
-                timeline.maxFloat      = playback.durationSeconds;
-                timeline.floatStep     = 0.01f;
-                timeline.enabled       = playback.durationSeconds > 0;
+                timeline.id          = "asset.time." + std::to_string(playback.selected);
+                timeline.displayName = "Time";
+                timeline.kind        = ToolPropertyKind::Timeline;
+                timeline.floatValue  = static_cast<float>(playback.timeSeconds);
+                timeline.maxFloat    = playback.durationSeconds;
+                timeline.floatStep   = 0.01f;
+                timeline.enabled     = playback.durationSeconds > 0;
                 if (playback.playing)
                     timeline.playback = playback.reverse ? TimelinePlayback::Reverse : TimelinePlayback::Forward;
                 timeline.command.type  = ToolCommandType::SeekAssetPreview;
@@ -78,11 +78,11 @@ namespace gts::tools
                 };
 
                 ToolPropertyDescriptor selector;
-                selector.id                = "asset.cloth.mesh";
-                selector.displayName       = "Mesh";
-                selector.kind              = ToolPropertyKind::Enum;
-                selector.uintValue         = playback.clothSelection;
-                selector.command           = clothCommand(ToolCommandType::ShowAssetCloth);
+                selector.id          = "asset.cloth.mesh";
+                selector.displayName = "Mesh";
+                selector.kind        = ToolPropertyKind::Enum;
+                selector.uintValue   = playback.clothSelection;
+                selector.command     = clothCommand(ToolCommandType::ShowAssetCloth);
                 selector.enumValues.push_back({0, "Off"});
                 for (const auto& binding : asset->manifest.cloth)
                     selector.enumValues.push_back(
@@ -310,10 +310,10 @@ namespace gts::tools
         tint.collapseKey = "particle.tint";
         tint.title       = "Base tint";
         ToolPropertySection parameters;
-        parameters.collapseKey    = module->typeId;
-        const bool color          = module->typeId == "color.basic";
-        parameters.title          = color ? "Lifetime and variation" : "Module parameters";
-        const bool spawn = module->typeId == "spawn.basic";
+        parameters.collapseKey = module->typeId;
+        const bool color       = module->typeId == "color.basic";
+        parameters.title       = color ? "Lifetime and variation" : "Module parameters";
+        const bool spawn       = module->typeId == "spawn.basic";
         const bool shapeModule = module->typeId == "shape.basic";
         const auto shape = shapeModule
                                ? static_cast<ParticleEmitterShape>(gts::particles::uintParameter(*module, "shape"))
@@ -341,7 +341,7 @@ namespace gts::tools
                 {
                     auto control = colorProperty(
                         id, channel - channels.begin(), parameter.floatValue, field->minValue, field->maxValue);
-                    control.enabled      = module->enabled;
+                    control.enabled = module->enabled;
                     tint.properties.push_back(std::move(control));
                     continue;
                 }
@@ -357,6 +357,29 @@ namespace gts::tools
                 std::replace(label.begin(), label.end(), '_', ' ');
                 for (size_t i = 1; i < label.size(); ++i)
                     label[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(label[i])));
+            }
+
+            if (field && field->assetPicker == gts::particles::ParticleModuleAssetPicker::Mesh &&
+                gts::particles::uintParameter(*module, "primitive") == static_cast<uint32_t>(ParticlePrimitive::Mesh))
+            {
+                ToolPropertyDescriptor selector;
+                selector.id          = std::string(PropertyModuleEnum) + parameter.id;
+                selector.displayName = "Model";
+                selector.kind        = ToolPropertyKind::Enum;
+                selector.enabled     = module->enabled;
+                selector.command     = propertyEditCommand(selector.id);
+                const auto& choices  = assetSession.assets();
+                for (uint32_t i = 0; i < choices.size(); ++i)
+                {
+                    const auto& asset = choices[i];
+                    if (!asset.valid || asset.manifest.id.empty())
+                        continue;
+                    selector.enumValues.push_back({i, asset.displayName});
+                    if (asset.manifest.id == parameter.stringValue)
+                        selector.uintValue = i;
+                }
+                parameters.properties.push_back(std::move(selector));
+                continue;
             }
 
             if (shapeModule && field && parameter.id == "shape")

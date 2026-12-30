@@ -5,6 +5,8 @@
 #include <exception>
 #include <limits>
 #include <vector>
+#include <optional>
+#include "AssetCatalog.h"
 
 #include "ECSControllerSystem.h"
 
@@ -24,6 +26,7 @@ class ParticleEmitterSystem : public ECSControllerSystem
     void update(const EcsControllerContext& ctx) override;
 
     private:
+    std::optional<gts::assets::AssetCatalog> assets;
     struct CameraInfo
     {
         view_id_type  viewID     = 0;

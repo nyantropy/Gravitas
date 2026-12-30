@@ -144,15 +144,18 @@ void ParticleEmitterSystem::update(const EcsControllerContext& ctx)
                 runtime.textureID        = resources->requestTexture(texturePath);
                 runtime.boundTexturePath = texturePath;
             }
-            if (emitter.primitive != ParticlePrimitive::Mesh || emitter.meshPath.empty())
+            if (emitter.primitive != ParticlePrimitive::Mesh || emitter.modelId.empty())
             {
                 runtime.meshID = 0;
-                runtime.boundMeshPath.clear();
+                runtime.boundModelId.clear();
             }
-            else if (runtime.meshID == 0 || runtime.boundMeshPath != emitter.meshPath)
+            else if (runtime.meshID == 0 || runtime.boundModelId != emitter.modelId)
             {
-                runtime.meshID        = resources->requestMesh(emitter.meshPath);
-                runtime.boundMeshPath = emitter.meshPath;
+                if (!assets)
+                    assets.emplace("resources");
+                const auto& file     = assets->resolve({gts::assets::AssetKind::Model, emitter.modelId});
+                runtime.meshID       = resources->requestMesh(file.path.generic_string());
+                runtime.boundModelId = emitter.modelId;
             }
         }
         activeParticles += runtime.particles.size();
@@ -211,7 +214,6 @@ void ParticleEmitterSystem::update(const EcsControllerContext& ctx)
         const float scale = std::max(0.0f, emitter.runtime.effectScale);
         policy.spawnScale = scale * runtime.lodSpawnScale;
         policy.simulate   = runtime.visible || emitter.runtime.simulateWhenCulled;
-
 
         const float emitterDt = runtime.playbackPaused ? 0.0f : dt * std::max(0.0f, runtime.playbackTimeScale);
         updateEmitter(emitter, runtime, emitterTransform, emitterDt, policy);
