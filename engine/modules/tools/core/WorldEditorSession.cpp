@@ -108,9 +108,9 @@ namespace gts::tools
 
         Entity spawnDocument(const EcsControllerContext& ctx,
                              const scene::Composition&   document,
-                             const std::string&          name,
-                             Entity                      anchor,
-                             bool                        sceneFile)
+
+                             Entity anchor,
+                             bool   sceneFile)
         {
             auto&        world = ctx.world;
             const Entity root  = document.instantiate(ctx, assetsRoot());
@@ -118,7 +118,7 @@ namespace gts::tools
             {
                 if (anchor != INVALID_ENTITY)
                     physics::validateColliderHierarchy(world, root, anchor, document.placement);
-                world.addComponent(root, ToolEntityLabelComponent{name, sceneFile ? "Scene" : "Prefab"});
+                world.addComponent(root, ToolEntityLabelComponent{document.name, sceneFile ? "Scene" : "Prefab"});
             }
             catch (...)
             {
@@ -466,8 +466,10 @@ namespace gts::tools
             }
             if (first)
             {
+                if (!fileName.empty())
+                    document.name = fileName;
                 document.placement.position = position;
-                root                        = spawnDocument(ctx, document, "Untitled", INVALID_ENTITY, editingScene);
+                root                        = spawnDocument(ctx, document, INVALID_ENTITY, editingScene);
             }
 
             Edit edit;
@@ -499,8 +501,7 @@ namespace gts::tools
             return;
         try
         {
-            const auto   title       = openedName.empty() ? "Untitled" : openedName;
-            const Entity replacement = spawnDocument(ctx, document, title, sceneAnchor, editingScene);
+            const Entity replacement = spawnDocument(ctx, document, sceneAnchor, editingScene);
             if (sceneAnchor != INVALID_ENTITY)
                 replaceChild(world, sceneAnchor, openedName, replacement);
             else if (world.hasComponent<TransformComponent>(root))
@@ -882,7 +883,6 @@ namespace gts::tools
                     PendingSave save(path, openedName == fileName ? openedRevision : std::nullopt);
                     document.save(save.stagingPath());
                     openedRevision = save.publish();
-                    world.getComponent<ToolEntityLabelComponent>(root).name = fileName;
                     state.status = "Saved " + path.filename().string();
                 }
                 else
@@ -913,7 +913,7 @@ namespace gts::tools
                         loaded   = scene::Composition::load(path);
                         if (!revision || revision != sourceRevision(path))
                             throw std::runtime_error("Source changed during load. Load it again.");
-                        replacement = spawnDocument(ctx, loaded, name, nextAnchor, sceneFile);
+                        replacement = spawnDocument(ctx, loaded, nextAnchor, sceneFile);
                         target      = replacement;
                         for (const auto& part : std::views::reverse(targetPath))
                         {
@@ -933,10 +933,7 @@ namespace gts::tools
                         try
                         {
                             const auto saved = scene::Composition::load(resources / "prefabs" / (openedName + ".json"));
-                            replaceChild(world,
-                                         sceneAnchor,
-                                         openedName,
-                                         spawnDocument(ctx, saved, openedName, sceneAnchor, false));
+                            replaceChild(world, sceneAnchor, openedName, spawnDocument(ctx, saved, sceneAnchor, false));
                         }
                         catch (...)
                         {

@@ -23,7 +23,7 @@ namespace gts::scene
 {
     namespace
     {
-        constexpr int CompositionVersion = 3;
+        constexpr int CompositionVersion = 4;
 
         TransformComponent readTransform(const GtsJsonValue& value)
         {
@@ -189,7 +189,7 @@ namespace gts::scene
         {
             json.requireInt32("version", {CompositionVersion, CompositionVersion});
             const auto placement = readTransform(json.requireObject("placement"));
-            return {placement, readChildren(json, placement.getModelMatrix())};
+            return {json.requireNonBlankString("name"), placement, readChildren(json, placement.getModelMatrix())};
         }
 
         GtsJsonValue::Array writeChildren(const std::vector<Node>& nodes)
@@ -392,6 +392,7 @@ namespace gts::scene
     void Composition::save(const std::filesystem::path& path) const
     {
         const GtsJsonValue document = GtsJsonValue::Object{{"version", CompositionVersion},
+                                                           {"name", name},
                                                            {"placement", writeTransform(placement)},
                                                            {"children", writeChildren(children)}};
         // Only replace the previous file with a document that passes the loader's checks.

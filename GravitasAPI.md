@@ -3336,7 +3336,7 @@ rendering are excluded.
 
 #### Authored colliders
 
-Version 2 asset manifests and version 3 scene or prefab nodes use the same
+Version 2 asset manifests and version 4 scene or prefab nodes use the same
 optional `colliders` array. The following object shows a solid counter with
 a trigger in front of it. Add the field to the manifest or to a node.
 
@@ -3487,11 +3487,12 @@ assets. `save(path)` checks the document with the same reader before replacing
 the file. Both validate explicit [colliders](#authored-colliders) under their
 ancestors. Instantiation validates inherited shapes and linked placements with
 their actual transforms. Supply an existing parent directory. File and validation
-errors throw. Both operations use version 3 JSON exclusively.
+errors throw. Both operations use version 4 JSON exclusively.
 
 ```json
 {
-  "version": 3,
+  "version": 4,
+  "name": "Gate",
   "placement": { "position": [0, 0, 0], "rotation": [0, 0, 0], "scale": [1, 1, 1] },
   "children": [
     {
@@ -3508,7 +3509,8 @@ errors throw. Both operations use version 3 JSON exclusively.
 }
 ```
 
-The root holds `placement` and a `children` array. Every `gts::scene::Node`
+The root holds a required nonblank display `name`, `placement` and a `children` array.
+File stems identify definitions independently of their display names. Every `gts::scene::Node`
 has a nonblank `name` unique among siblings, a `local` transform relative
 to its parent, a `type` and optional `children` following the same rules.
 Transforms use three-element arrays for position, XYZ rotation in radians

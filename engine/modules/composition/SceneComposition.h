@@ -89,6 +89,7 @@ namespace gts::scene
 
     struct Composition
     {
+        std::string        name = "Untitled";
         TransformComponent placement;
         std::vector<Node>  children;
 
