@@ -103,7 +103,7 @@ namespace gts::tools
             auto& tile = tiles[i];
             context.ui.setLayout(context.surface, tile.button.root(), layout);
             syncToolButton(context, tile.button, true, "", !row.warning, false);
-            tile.caption.setText(context, row.primary);
+            tile.caption.setText(context, row.id.starts_with("prefab:") ? "Prefab / " + row.primary : row.primary);
             UiImageData picture;
             picture.imageAsset = row.thumbnail;
             picture.fitInside  = true;

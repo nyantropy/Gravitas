@@ -23,6 +23,10 @@ namespace gts::tools
         context.ui.setLayout(context.surface, content(), column);
 
         search.build(context, content(), font, "Search assets");
+        const auto row = dockRow(context, content(), UiDockEdge::Top, 38);
+        for (size_t i = 0; i < kinds.size(); ++i)
+            kinds[i].build(
+                context, row, button("", toolui::rect(i / 3.f + .01f, .03f, .315f, .91f), ToolTheme::bodyTextScale));
         list.title              = "Assets";
         list.stackLayout        = {};
         list.headerHeightPixels = 34.0f;
@@ -39,6 +43,9 @@ namespace gts::tools
             return;
 
         search.sync(context, view.assetSearch);
+        syncToolButton(context, kinds[0], true, "All", true, view.assetSearch.empty());
+        syncToolButton(context, kinds[1], true, "Models", true, view.assetSearch == "model:");
+        syncToolButton(context, kinds[2], true, "Prefabs", true, view.assetSearch == "prefab:");
         assets.sync(context, view.assets);
     }
 
@@ -48,6 +55,16 @@ namespace gts::tools
                                    const ToolShellView&      view)
     {
         search.onEvent(context, event, commands, ToolCommandType::FilterAssets);
+        for (size_t i = 0; i < kinds.size(); ++i)
+        {
+            kinds[i].onEvent(context, event);
+            if (kinds[i].consumePressed())
+            {
+                ToolCommand filter(ToolCommandType::FilterAssets);
+                filter.value = i == 0 ? "" : i == 1 ? "model:" : "prefab:";
+                commands.push(std::move(filter));
+            }
+        }
         assets.onEvent(context, event);
 
         size_t rowIndex = 0;
@@ -62,6 +79,8 @@ namespace gts::tools
 
     void AssetBrowserPane::destroy(gts::ui::UiWidgetContext& context)
     {
+        for (auto& kind : kinds)
+            kind.destroy(context);
         assets.destroy(context);
         search.destroy(context);
         destroyRoot(context);

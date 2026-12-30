@@ -4196,14 +4196,17 @@ the anchor ends the edit session and removes the assembly. Save before
 unloading or regenerating the scene.
 
 In **Assets**, scroll the list with the wheel or move focus with
-**Up/Down**. The first manifest in path order supplies the initial preview.
+**Up/Down**. The first model in path order supplies the initial preview.
 Click a row or press **Enter** to select it. An application preset's
 `assetKey` (for example `model:arch` or `prefab:Gate`) selects the matching entry after discovery, including
-entries outside the initial viewport. Assets checks for `asset.json` files
+entries outside the initial viewport. Assets discovers models and all project prefabs
 on entry and about once a second while active. It rereads a manifest when
 its modification time or size changes, unless that asset has unsaved edits.
 
-**Search assets** filters by display name, manifest ID or path relative
+Choose **All**, **Models** or **Prefabs** to filter by kind. The World drawer
+shares the search. Use `model:` or `prefab:` to match a kind and ID.
+
+**Search assets** filters by display name, typed key or path relative
 to `resources/assets`, ignoring ASCII case. If the selection is hidden,
 the first match supplies the preview and inspector. **Clear** restores
 the previous selection unless you chose another row. The filter survives

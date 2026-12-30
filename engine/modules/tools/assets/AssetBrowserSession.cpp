@@ -16,16 +16,10 @@
 #include <variant>
 namespace gts::tools
 {
-    namespace
-    {
-        std::string normalizedPathString(const std::filesystem::path& path)
-        {
-            return path.lexically_normal().generic_string();
-        }
-    } // namespace
-
     std::string AssetBrowserEntry::key() const
     {
+        if (prefab)
+            return "prefab:" + prefab->id;
         return valid ? "model:" + manifest.id : manifestPath;
     }
 
@@ -226,102 +220,120 @@ namespace gts::tools
 
     void AssetBrowserSession::refresh(const std::vector<std::filesystem::path>& roots)
     {
-        namespace fs = std::filesystem;
-        bool changed = listing.refresh(roots);
-        // Discarding an orphan also releases its row to a staged copy on the next refresh.
-        if (changed || std::ranges::any_of(entries,
-                                           [](const auto& entry)
-                                           {
-                                               return entry.sourceMissing && !entry.valid;
-                                           }))
-        {
-            changed = true;
-            std::map<std::string, fs::path> manifestPaths;
-            for (const auto& file : listing.files())
-            {
-                if (file.filename() != "asset.json")
-                    continue;
-                std::error_code error;
-                auto            path = fs::weakly_canonical(file, error);
-                if (error)
-                    path = file.lexically_normal();
-                const auto        relative = assets::pathRelativeToResourceAssets(path);
-                const std::string key      = relative ? relative->generic_string() : normalizedPathString(path);
-                manifestPaths.try_emplace(key, std::move(path));
-            }
-
-            std::unordered_map<std::string, AssetBrowserEntry> previous;
-            for (auto& entry : entries)
-            {
-                if (entry.sourceMissing && !entry.valid)
-                    continue;
-                // A staged copy must never take ownership of an edited project manifest.
-                if (entry.history.dirty() || entry.sourceMissing)
-                {
-                    auto& path          = manifestPaths[entry.resourcePath];
-                    entry.sourceMissing = path != entry.manifestPath;
-                    path                = entry.manifestPath;
-                }
-                previous.emplace(entry.manifestPath, std::move(entry));
-            }
-            entries.clear();
-            entries.reserve(manifestPaths.size());
-            const auto projectAssets = fs::weakly_canonical(GtsPaths::getProjectRoot() / "resources/assets");
-            for (const auto& [resourcePath, path] : manifestPaths)
-            {
-                auto& entry        = entries.emplace_back();
-                auto  manifestPath = path.generic_string();
-                if (auto existing = previous.find(manifestPath); existing != previous.end())
-                    entry = std::move(existing->second);
-                else
-                    entry.manifestPath = std::move(manifestPath);
-                entry.editable     = !fs::path(resourcePath).is_absolute() && path == projectAssets / resourcePath;
-                entry.resourcePath = resourcePath;
-            }
-            std::ranges::sort(entries, {}, &AssetBrowserEntry::manifestPath);
-        }
-
-        for (auto& entry : entries)
-        {
-            // A dirty entry keeps its saved baseline until Save or Revert resolves external changes.
-            if (entry.sourceMissing || entry.history.dirty())
-                continue;
-            const fs::path  path(entry.manifestPath);
-            std::error_code error;
-            const auto      modified = fs::last_write_time(path, error);
-            const auto      size     = error ? 0 : fs::file_size(path, error);
-            if (!error && modified == entry.modified && size == entry.size)
-                continue;
-
-            changed        = true;
-            entry.modified = modified;
-            entry.size     = size;
-            entry.error.clear();
-            assets::AssetManifest loaded;
-            entry.valid = assets::loadAssetManifest(entry.manifestPath, loaded, &entry.error);
-            if (!entry.valid || entry.manifest != loaded)
-            {
-                entry.history = {};
-                entry.variant = entry.material = 0;
-                entry.preview.reset();
-                entry.editStatus.clear();
-            }
-            entry.manifest = std::move(loaded);
-            const auto thumbnail =
-                assets::expectedCookedThumbnailPath(fs::path("resources/assets") / entry.manifest.sourceModelPath);
-            entry.thumbnail   = entry.valid && fs::is_regular_file(thumbnail, error) ? thumbnail.generic_string() : "";
-            entry.displayName = entry.valid ? entry.manifest.displayName : "";
-            if (entry.displayName.empty())
-                entry.displayName = path.parent_path().filename().string();
-            if (entry.displayName.empty())
-                entry.displayName = path.filename().string();
-        }
-
-        if (!changed)
+        namespace fs     = std::filesystem;
+        const auto first = std::ranges::find_if(roots,
+                                                [](const auto& path)
+                                                {
+                                                    return fs::is_directory(path);
+                                                });
+        if (first == roots.end())
             return;
+        const auto          models  = fs::weakly_canonical(*first);
+        const auto          root    = models.parent_path();
+        const bool          changed = listing.refresh({models, root / "prefabs", root / "scenes", root / "particles"});
+        decltype(revisions) next;
+        for (const auto& file : listing.files())
+        {
+            std::error_code error;
+            const auto      time = fs::last_write_time(file, error);
+            next.emplace(file, std::pair{time, fs::file_size(file, error)});
+        }
+        if (!changed && next == revisions &&
+            std::ranges::none_of(entries,
+                                 [](const auto& entry)
+                                 {
+                                     return entry.sourceMissing && !entry.valid;
+                                 }))
+            return;
+        revisions = std::move(next);
+
+        std::unordered_map<std::string, AssetBrowserEntry> previous;
+        for (auto& entry : entries)
+            if (!entry.prefab)
+                previous.emplace(entry.manifestPath, std::move(entry));
+        entries.clear();
+        const auto projectAssets = fs::weakly_canonical(GtsPaths::getProjectRoot() / "resources/assets");
+        std::shared_ptr<scene::CompositionLibrary> library;
+        scene::CompositionLibrary::References      users;
+        std::string                                diagnostics;
+        try
+        {
+            library = std::make_shared<scene::CompositionLibrary>(root);
+            users   = library->validateProject();
+        }
+        catch (const std::exception& error)
+        {
+            diagnostics = error.what();
+        }
+
+        for (const auto& file : listing.files())
+        {
+            const auto relative = file.lexically_relative(root);
+            const bool model    = *relative.begin() == "assets" && file.filename() == "asset.json";
+            if (!model && *relative.begin() != "prefabs")
+                continue;
+            auto& entry        = entries.emplace_back();
+            entry.manifestPath = file.generic_string();
+            entry.resourcePath = model ? file.lexically_relative(models).generic_string() : relative.generic_string();
+            entry.displayName  = model ? file.parent_path().filename().string() : file.stem().string();
+            try
+            {
+                if (!library)
+                    throw std::runtime_error(diagnostics);
+                assets::AssetKey key;
+                if (model)
+                {
+                    if (auto old = previous.extract(entry.manifestPath); old)
+                    {
+                        entry               = std::move(old.mapped());
+                        entry.sourceMissing = false;
+                    }
+                    entry.editable = models == projectAssets;
+                    if (!entry.history.dirty())
+                    {
+                        const auto loaded = assets::loadAssetManifestOrThrow(entry.manifestPath);
+                        if (!entry.valid || entry.manifest != loaded)
+                        {
+                            entry.history = {};
+                            entry.variant = entry.material = 0;
+                            entry.preview.reset();
+                            entry.editStatus.clear();
+                        }
+                        entry.manifest = loaded;
+                    }
+                    entry.displayName    = entry.manifest.displayName;
+                    key                  = {assets::AssetKind::Model, entry.manifest.id};
+                    const auto thumbnail = assets::expectedCookedThumbnailPath(fs::path("resources/assets") /
+                                                                               entry.manifest.sourceModelPath);
+                    entry.thumbnail      = fs::is_regular_file(thumbnail) ? thumbnail.generic_string() : "";
+                }
+                else
+                {
+                    entry.prefab      = library->load(file);
+                    entry.displayName = entry.prefab->name;
+                    key               = {assets::AssetKind::Prefab, entry.prefab->id};
+                }
+                entry.catalog = std::shared_ptr<const assets::AssetCatalog>(library, &library->catalog());
+                entry.users   = users[key];
+                entry.valid   = true;
+                entry.error.clear();
+            }
+            catch (const std::exception& error)
+            {
+                entry.valid = false;
+                entry.error = error.what();
+            }
+        }
+        // Keep orphaned edits visible until explicitly discarded.
+        for (auto& [file, entry] : previous)
+            if (entry.history.dirty())
+            {
+                entry.sourceMissing = true;
+                entries.push_back(std::move(entry));
+            }
+        std::ranges::sort(entries, {}, &AssetBrowserEntry::manifestPath);
         clampSelection();
-        if (!search.empty())
-            applyFilter();
+        applyFilter();
     }
 
     const std::vector<AssetBrowserEntry>& AssetBrowserSession::assets() const
@@ -367,7 +379,7 @@ namespace gts::tools
         for (auto& entry : entries)
             entry.matches = toolui::matchesSearch(entry.displayName, search) ||
                             toolui::matchesSearch(entry.resourcePath, search) ||
-                            (entry.valid && toolui::matchesSearch(entry.manifest.id, search));
+                            (entry.valid && toolui::matchesSearch(entry.key(), search));
     }
 
     void AssetBrowserSession::select(const std::string& key)

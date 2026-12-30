@@ -1,5 +1,6 @@
 #pragma once
 #include "AssetManifest.h"
+#include "SceneComposition.h"
 #include "DirectoryListing.h"
 #include "ColliderShape.h"
 #include "EditHistory.h"
@@ -48,17 +49,18 @@ namespace gts::tools
         uint32_t
         applyCommand(const ToolCommand& command, uint32_t selection, std::span<const assets::AppearancePart> parts);
 
-        std::string                     key() const;
-        std::string                     manifestPath;
-        std::string                     resourcePath;
-        std::string                     thumbnail;
-        std::string                     displayName;
-        bool                            matches = true;
-        assets::AssetManifest           manifest;
-        std::string                     error;
-        bool                            valid    = false;
-        std::filesystem::file_time_type modified = std::filesystem::file_time_type::min();
-        std::uintmax_t                  size     = 0;
+        std::shared_ptr<const scene::Composition>   prefab;
+        std::shared_ptr<const assets::AssetCatalog> catalog;
+        std::vector<std::string>                    users;
+        std::string                                 key() const;
+        std::string                                 manifestPath;
+        std::string                                 resourcePath;
+        std::string                                 thumbnail;
+        std::string                                 displayName;
+        bool                                        matches = true;
+        assets::AssetManifest                       manifest;
+        std::string                                 error;
+        bool                                        valid = false;
     };
     class AssetBrowserSession
     {
@@ -73,13 +75,14 @@ namespace gts::tools
         void select(const std::string& key);
 
         private:
-        std::size_t                    displayedIndex() const;
-        void                           clampSelection();
-        void                           applyFilter();
-        DirectoryListing               listing{".json"};
-        std::vector<AssetBrowserEntry> entries;
-        size_t                         selectedEntry = 0;
-        std::string                    selectedKey;
-        std::string                    search;
+        std::size_t displayedIndex() const;
+        void        clampSelection();
+        void        applyFilter();
+        std::map<std::filesystem::path, std::pair<std::filesystem::file_time_type, std::uintmax_t>> revisions;
+        DirectoryListing                                                                            listing{".json"};
+        std::vector<AssetBrowserEntry>                                                              entries;
+        size_t                                                                                      selectedEntry = 0;
+        std::string                                                                                 selectedKey;
+        std::string                                                                                 search;
     };
 } // namespace gts::tools

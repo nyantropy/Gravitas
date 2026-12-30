@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ToolPaneBase.h"
+#include <array>
 
 namespace gts::tools
 {
@@ -27,7 +28,8 @@ namespace gts::tools
         void destroy(gts::ui::UiWidgetContext& context) override;
 
         private:
-        ToolSearchField            search;
-        ToolListSection            assets;
+        std::array<gts::ui::UiButtonWidget, 3> kinds;
+        ToolSearchField                        search;
+        ToolListSection                        assets;
     };
 } // namespace gts::tools

@@ -97,8 +97,9 @@ namespace gts::tools
         if (activeWorkspace != ToolWorkspace::World)
             fillPropertySections(view);
 
-        const auto* asset      = activeWorkspace == ToolWorkspace::Assets ? assetSession.selected() : nullptr;
-        const bool  canInspect = asset ? asset->valid : view.details && view.colliderSource != ColliderSource::ReadOnly;
+        const auto* asset = activeWorkspace == ToolWorkspace::Assets ? assetSession.selected() : nullptr;
+        const bool  canInspect =
+            asset ? asset->valid && !asset->prefab : view.details && view.colliderSource != ColliderSource::ReadOnly;
         if (!view.debugGuidesAvailable || (!view.colliderFilter.solids && !view.colliderFilter.triggers) || !canInspect)
             return;
 
@@ -138,11 +139,12 @@ namespace gts::tools
         {
             if (!entry.matches)
                 continue;
-            auto& row    = view.assets.emplace_back();
-            row.id       = entry.key();
-            row.selected = &entry == asset;
-            row.warning  = !entry.valid || entry.sourceMissing;
-            row.primary  = entry.displayName;
+            auto& row     = view.assets.emplace_back();
+            row.id        = entry.key();
+            row.selected  = &entry == asset;
+            row.warning   = !entry.valid || entry.sourceMissing;
+            row.primary   = entry.displayName;
+            row.secondary = entry.prefab ? "Prefab" : "Model";
             if (entry.history.dirty())
                 row.primary += " *";
             if (view.activeWorkspace == ToolWorkspace::World)
@@ -159,8 +161,7 @@ namespace gts::tools
             return;
         view.assetTitle = asset ? asset->displayName : "None";
         if (!asset)
-            view.previewMessage =
-                assets.empty() ? "No asset manifests found in resources/assets" : "No matching assets";
+            view.previewMessage = assets.empty() ? "No models or prefabs found" : "No matching assets";
         else if (!asset->valid)
             view.previewMessage = asset->error;
         else

@@ -74,7 +74,7 @@ namespace gts::tools
             visual.uintValue   = static_cast<uint32_t>(assets.size());
             for (uint32_t i = 0; i < assets.size(); ++i)
             {
-                if (!assets[i].valid)
+                if (!assets[i].valid || assets[i].prefab)
                     continue;
                 visual.enumValues.push_back({i, assets[i].displayName});
                 if (assets[i].manifest.id == part->modelId)
