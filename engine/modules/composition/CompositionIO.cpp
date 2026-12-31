@@ -388,6 +388,8 @@ namespace gts::scene
     Node CompositionLibrary::placement(const assets::AssetKey& key)
     {
         Node node;
+        if (key.kind == assets::AssetKind::Material)
+            throw std::invalid_argument("Assign a material to a slot instead of placing it");
         node.name = assetsById.resolve(key).displayName;
         if (key.kind == assets::AssetKind::Prefab)
             node.source = PrefabReference{key.id, prefab(key.id)};

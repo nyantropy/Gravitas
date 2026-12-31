@@ -6,6 +6,7 @@
 #include <string>
 
 #include "AssetManifest.h"
+#include "MaterialResource.h"
 
 namespace gts::assets
 {
@@ -14,7 +15,8 @@ namespace gts::assets
     enum class AssetKind
     {
         Model,
-        Prefab
+        Prefab,
+        Material
     };
 
     struct AssetKey
@@ -39,9 +41,12 @@ namespace gts::assets
         const std::map<AssetKey, AssetLocation>& entries() const;
         const AssetManifest&                     model(const std::string& id) const;
 
+        const MaterialResource& material(const std::string& id) const;
+
         private:
-        std::filesystem::path                root;
-        std::map<AssetKey, AssetLocation>    locations;
-        std::map<std::string, AssetManifest> models;
+        std::map<std::string, MaterialResource> materials;
+        std::filesystem::path                   root;
+        std::map<AssetKey, AssetLocation>       locations;
+        std::map<std::string, AssetManifest>    models;
     };
 } // namespace gts::assets

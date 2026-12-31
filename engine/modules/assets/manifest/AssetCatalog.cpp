@@ -8,10 +8,12 @@ namespace gts::assets
 {
     AssetCatalog::AssetCatalog(const std::filesystem::path& resources) : root(resources)
     {
-        for (const auto kind : {AssetKind::Model, AssetKind::Prefab})
+        for (const auto kind : {AssetKind::Model, AssetKind::Prefab, AssetKind::Material})
         {
             const bool modelFile = kind == AssetKind::Model;
-            const auto directory = resources / (modelFile ? "assets" : "prefabs");
+            const auto directory = resources / (modelFile                     ? "assets"
+                                                : kind == AssetKind::Material ? "materials"
+                                                                              : "prefabs");
             if (!std::filesystem::exists(directory))
                 continue;
             for (const auto& file : std::filesystem::recursive_directory_iterator(directory))
@@ -29,6 +31,20 @@ namespace gts::assets
                     key.id               = manifest.id;
                     location.displayName = manifest.displayName;
                     models.emplace(key.id, std::move(manifest));
+                }
+                else if (kind == AssetKind::Material)
+                {
+                    try
+                    {
+                        auto material        = loadMaterial(path, root);
+                        key.id               = material.id;
+                        location.displayName = material.displayName;
+                        materials.emplace(key.id, std::move(material));
+                    }
+                    catch (const std::exception& error)
+                    {
+                        throw std::runtime_error(path.string() + ": " + error.what());
+                    }
                 }
                 else
                 {
@@ -64,14 +80,24 @@ namespace gts::assets
     {
         const auto it = locations.find(key);
         if (it == locations.end())
-            throw std::runtime_error(
-                std::string(key.kind == AssetKind::Model ? "Unknown model ID: " : "Unknown prefab ID: ") + key.id);
+            throw std::runtime_error(std::string(key.kind == AssetKind::Model      ? "Unknown model ID: "
+                                                 : key.kind == AssetKind::Material ? "Unknown material ID: "
+                                                                                   : "Unknown prefab ID: ") +
+                                     key.id);
         return it->second;
     }
 
     const std::map<AssetKey, AssetLocation>& AssetCatalog::entries() const
     {
         return locations;
+    }
+
+    const MaterialResource& AssetCatalog::material(const std::string& id) const
+    {
+        const auto found = materials.find(id);
+        if (found == materials.end())
+            throw std::runtime_error("Unknown material ID: " + id);
+        return found->second;
     }
 
     const AssetManifest& AssetCatalog::model(const std::string& id) const

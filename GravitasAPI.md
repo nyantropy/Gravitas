@@ -3474,6 +3474,14 @@ Call `gts::rendering::setVisualVisible(world, entity, visible)` from
 visibility. The renderer maintains `HiddenVisualComponent` and invalidates
 draw snapshots. Children retain their own visibility.
 
+#### Shared materials
+
+Place version 1 JSON files under `resources/materials/`. Each has a stable
+`id` and a nonblank `displayName`. Use `AssetCatalog::material(id)` for the
+definition and `resolve({AssetKind::Material, id})` for its source location.
+Material IDs are unique across folders. Assign materials to model slots.
+`CompositionLibrary::placement` accepts models and prefabs only.
+
 #### Scene composition
 
 Supply `config.tools.markerCatalog` (`MarkerToolCatalog.h`) at startup. Each
