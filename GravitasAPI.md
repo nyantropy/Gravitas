@@ -114,7 +114,7 @@ GPU state, resource caches or engine command consumers.
 | VN playback without UI | `gravitas_vn_runtime` | `VNRuntime.h`, `VNTypes.h`, `VNStage.h`, `VNCommandRegistry.h`, `VNPresentationState.h` |
 | VN presentation configuration and UI extension slots | `gravitas_vn_frontend` | `VNDialogueView.h`, `VNDialogueUiConfig.h`, `VNPresentationProfile.h`, `VNFrontendStateComponent.h` |
 | Complete VN integration | `gravitas_visualnovel` | `VNSystem.h`, `DialoguePresentation.h`, `DialoguePlayback.h`, frontend/playback/external-presentation/session components |
-| Tool metadata/startup observations | `gravitas_tool_contracts` | `ToolEntityLabelComponent.h`, `ToolPrefabAnchorComponent.h`, `ToolSceneReloadComponent.h`, `EngineToolQueries.h`, `ToolCameraHandoff.h`, `ToolLaunchPreset.h`, `ToolSettings.h`, `ToolWorkspace.h`, `DialogueToolCatalog.h` |
+| Tool metadata/startup observations | `gravitas_tool_contracts` | `ToolEntityLabelComponent.h`, `ToolPrefabAnchorComponent.h`, `ToolSceneReloadComponent.h`, `EngineToolQueries.h`, `ToolCameraHandoff.h`, `ToolLaunchPreset.h`, `ToolSettings.h`, `MarkerToolCatalog.h`, `ToolWorkspace.h`, `DialogueToolCatalog.h` |
 | CPU asset manifests | `gravitas_asset_manifest` | `AssetManifest.h`, `AssetManifestPaths.h` |
 | Prepared visual assets | `gravitas_visual_assets` | `VisualAsset.h` |
 | Authored scenes and prefabs | `gravitas_composition` | `SceneComposition.h` |
@@ -3342,7 +3342,7 @@ rendering are excluded.
 
 #### Authored colliders
 
-Version 2 asset manifests and version 5 scene or prefab nodes use the same
+Version 2 asset manifests and version 6 scene or prefab nodes use the same
 optional `colliders` array. The following object shows a solid counter with
 a trigger in front of it. Add the field to the manifest or to a node.
 
@@ -3537,11 +3537,11 @@ and effect files without creating entities. `save(path)` checks the document wit
 the file. Both validate explicit [colliders](#authored-colliders) under their
 ancestors. Instantiation validates inherited shapes and linked placements with
 their actual transforms. Supply an existing parent directory. File and validation
-errors throw. Both operations use version 5 JSON exclusively.
+errors throw. Both operations use version 6 JSON exclusively.
 
 ```json
 {
-  "version": 5, "id": "Gate",
+  "version": 6, "id": "Gate",
   "name": "Gate",
   "placement": { "position": [0, 0, 0], "rotation": [0, 0, 0], "scale": [1, 1, 1] },
   "children": [
@@ -3558,6 +3558,12 @@ errors throw. Both operations use version 5 JSON exclusively.
   ]
 }
 ```
+
+A root or child may have a `marker` object, for example
+`{"id":"guard_1","type":"spawn","values":{"character":"guard"}}`. IDs, type
+names and field keys use the composition ID character set. Marker IDs must
+be unique within the definition. Values are nonblank strings. Unassigned
+references are allowed only while editing an incomplete draft.
 
 The root holds a required nonblank display `name`, `placement` and a `children` array.
 A required stable `id` identifies the document independently of its filename and display name. Every `gts::scene::Node`
@@ -4109,8 +4115,7 @@ changes only that instance's name in the scene. **Rename prefab** on a
 definition root opens it if necessary and edits the shared display name.
 Use **Rename scene** for a scene document. Save to persist the label.
 **Details** shows the source file. File names and links stay unchanged.
-Generated geometry is read-only. Required attachments disable
-actions that would break their bindings. **Group** wraps the object in a new folder
+Generated geometry is read-only. **Group** wraps the object in a new folder
 without moving it. Undo removes the folder in one step. Use **+ Add object** for a group, terrain, point light, particle effect,
 model or linked prefab. Select the root to add top-level objects. Adding a child
 to a link creates a group around the link and its local sibling. **Duplicate** copies the subtree
@@ -4216,19 +4221,11 @@ or select a child from search results to open the prefab for editing.
 This uses the same in-place replacement as **Load** and prompts before
 discarding unsaved edits. Collapsing the open prefab preserves its edits.
 
-List any top-level branches the host depends on in
-`ToolPrefabAnchorComponent::requiredBranches`. World protects their names
-and parent relationships, including those of descendants, and disables
-removal. Their transforms remain editable. You cannot attach, duplicate or
-move children into a required branch. Duplicating the top-level branch
-creates an independent copy under a new name.
-
-On a runtime actor, add `gts::tools::ToolSelectionProxyComponent{anchor, "Guard"}`
-to represent the placement's direct child named `Guard`. World resolves
-the name through the anchor after each reload. While enabled and resolved,
-the actor shares the child's row and picks on the actor or its descendants
-select that child. The child's transform remains editable. World protects
-its name and parent and prevents removal while bound. Set `enabled` to
+On a runtime actor, add `gts::tools::ToolSelectionProxyComponent{anchor, "guard_1"}`
+to represent a marker with local ID `guard_1` in the anchor's placement. World
+resolves the ID through the anchor after each replacement. When enabled and
+resolved, the actor shares the marker row. Picks on the actor or its descendants
+select that marker. Rename and reparent freely within the definition. Set `enabled` to
 false when the actor moves independently. The host owns the actor's pose,
 lifetime and binding state. Selection never reparents the actor.
 

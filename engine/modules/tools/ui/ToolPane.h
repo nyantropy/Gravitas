@@ -90,7 +90,6 @@ namespace gts::tools
         bool        expanded   = false;
         std::string prefab{};
         std::string nodeName{};
-        bool        bound        = false;
         bool        documentRoot = false;
         std::string thumbnail{};
         std::string folder{};

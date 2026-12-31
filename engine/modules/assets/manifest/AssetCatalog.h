@@ -9,7 +9,7 @@
 
 namespace gts::assets
 {
-    inline constexpr int CompositionVersion = 5;
+    inline constexpr int CompositionVersion = 6;
 
     enum class AssetKind
     {

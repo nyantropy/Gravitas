@@ -27,18 +27,14 @@ namespace gts::tools
         const std::array<gts::ui::UiContextMenuItem, 4> items{
             {{static_cast<uint32_t>(ToolCommandType::RenameNode),
               linked ? "Rename placement" : "Rename",
-              !row.bound,
+              true,
               false,
               "common/rename"},
-             {static_cast<uint32_t>(ToolCommandType::DuplicateNode),
-              "Duplicate",
-              !row.bound || row.depth == 1,
-              false,
-              "common/duplicate"},
-             {static_cast<uint32_t>(ToolCommandType::GroupNode), "Group", !row.bound, false, "objects/folder"},
+             {static_cast<uint32_t>(ToolCommandType::DuplicateNode), "Duplicate", true, false, "common/duplicate"},
+             {static_cast<uint32_t>(ToolCommandType::GroupNode), "Group", true, false, "objects/folder"},
              {static_cast<uint32_t>(ToolCommandType::RemoveNode),
               "Remove",
-              !row.bound,
+              true,
               true,
               "common/remove",
               ToolTheme::warning}}};
@@ -50,7 +46,7 @@ namespace gts::tools
         panel.usePixelMetrics = true;
         popup.open(context,
                    position,
-                   row.bound ? name + " (required)" : name,
+                   name,
                    row.documentRoot ? std::span<const gts::ui::UiContextMenuItem>(definition)
                                     : std::span<const gts::ui::UiContextMenuItem>(items),
                    {panel, toolButtonStyle(ToolButtonStyle::MenuItem), font, ToolTheme::bodyTextScale});

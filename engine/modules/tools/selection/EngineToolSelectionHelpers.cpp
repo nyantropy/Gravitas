@@ -24,7 +24,7 @@ namespace gts::tools
             return INVALID_ENTITY;
         const auto& prefab = world.getComponent<ToolPrefabAnchorComponent>(proxy.anchor);
         const auto  root   = transform::findAttachment(world, proxy.anchor, prefab.name);
-        return transform::findAttachment(world, root, proxy.attachment);
+        return scene::findMarker(world, root, proxy.markerId);
     }
 
     bool isLinkedPrefab(const ECSWorld& world, Entity entity)

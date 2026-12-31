@@ -232,13 +232,13 @@ namespace gts::tools
         if (data.entity != INVALID_ENTITY)
         {
             UiDragSourceDesc drag;
-            drag.enabled       = !data.nodeName.empty() && !data.bound && !data.documentRoot;
+            drag.enabled       = !data.nodeName.empty() && !data.documentRoot;
             drag.payload.type  = "hierarchy.node";
             drag.payload.id    = data.entity.id;
             drag.payload.label = data.nodeName;
             context.ui.registerDragSource(context.surface, row.root(), drag);
             UiDropTargetDesc drop;
-            drop.enabled              = !data.nodeName.empty() && !data.bound;
+            drop.enabled              = !data.nodeName.empty();
             drop.acceptedPayloadTypes = {"hierarchy.node"};
             context.ui.registerDropTarget(context.surface, row.root(), drop);
         }

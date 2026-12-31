@@ -29,6 +29,27 @@ namespace gts::scene
                 {"position", transform.position}, {"rotation", transform.rotation}, {"scale", transform.scale}};
         }
 
+        std::optional<Marker> readMarker(const GtsJsonValue& owner)
+        {
+            if (!owner.find("marker"))
+                return std::nullopt;
+            const auto& json = owner.requireObject("marker");
+            Marker      marker{json.requireNonBlankString("id"), json.requireNonBlankString("type"), {}};
+            const auto& values = json.requireObject("values");
+            for (const auto& [key, field] : values.asObject())
+                if (!marker.values.emplace(key, values.requireNonBlankString(key)).second)
+                    throw std::runtime_error(marker.id + ": duplicate field " + key);
+            return marker;
+        }
+
+        GtsJsonValue writeMarker(const Marker& marker)
+        {
+            GtsJsonValue::Object fields;
+            for (const auto& [key, value] : marker.values)
+                fields.emplace_back(key, value);
+            return GtsJsonValue::Object{{"id", marker.id}, {"type", marker.type}, {"values", std::move(fields)}};
+        }
+
         std::vector<Node> readChildren(const GtsJsonValue& parent, const glm::mat4& parentWorld)
         {
             std::vector<Node>               nodes;
@@ -40,6 +61,7 @@ namespace gts::scene
                 if (!names.insert(node.name).second)
                     throw std::runtime_error("Duplicate sibling name: " + node.name);
 
+                node.marker      = readMarker(entry);
                 node.local       = readTransform(entry.requireObject("local"));
                 const auto& type = entry.requireString("type");
                 if (type == "visual")
@@ -153,7 +175,13 @@ namespace gts::scene
             const auto id        = json.requireNonBlankString("id");
             if (!validCompositionName(id))
                 throw std::invalid_argument("Invalid composition ID: " + id);
-            return {json.requireNonBlankString("name"), placement, readChildren(json, placement.getModelMatrix()), id};
+            Composition result{json.requireNonBlankString("name"),
+                               placement,
+                               readChildren(json, placement.getModelMatrix()),
+                               id,
+                               readMarker(json)};
+            result.markers(glm::mat4(1));
+            return result;
         }
 
         GtsJsonValue::Array writeChildren(const std::vector<Node>& nodes)
@@ -163,6 +191,8 @@ namespace gts::scene
             for (const auto& node : nodes)
             {
                 GtsJsonValue::Object entry{{"name", node.name}, {"local", writeTransform(node.local)}};
+                if (node.marker)
+                    entry.emplace_back("marker", writeMarker(*node.marker));
                 if (const auto* visual = std::get_if<Visual>(&node.source))
                 {
                     entry.emplace_back("type", "visual");
@@ -544,11 +574,14 @@ namespace gts::scene
 
     void Composition::save(const std::filesystem::path& path) const
     {
-        const GtsJsonValue document = GtsJsonValue::Object{{"version", assets::CompositionVersion},
-                                                           {"id", id},
-                                                           {"name", name},
-                                                           {"placement", writeTransform(placement)},
-                                                           {"children", writeChildren(children)}};
+        GtsJsonValue::Object fields{{"version", assets::CompositionVersion},
+                                    {"id", id},
+                                    {"name", name},
+                                    {"placement", writeTransform(placement)},
+                                    {"children", writeChildren(children)}};
+        if (marker)
+            fields.emplace_back("marker", writeMarker(*marker));
+        const GtsJsonValue document(std::move(fields));
         // Only replace the previous file with a document that passes the loader's checks.
         readComposition(document);
         GtsJsonParser::replaceFile(path, document);

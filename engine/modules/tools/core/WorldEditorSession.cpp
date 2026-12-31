@@ -61,22 +61,6 @@ namespace gts::tools
             return targets;
         }
 
-        bool requiredBranch(const ECSWorld& world, Entity root, Entity entity)
-        {
-            const auto anchor = parentOf(world, root);
-            if (!world.hasComponent<ToolPrefabAnchorComponent>(anchor))
-                return false;
-            const auto& branches = world.getComponent<ToolPrefabAnchorComponent>(anchor).requiredBranches;
-            for (auto item = entity; item != INVALID_ENTITY; item = parentOf(world, item))
-            {
-                if (parentOf(world, item) != root)
-                    continue;
-                const auto& name = world.getComponent<HierarchyComponent>(item).ownedAttachmentName;
-                return std::ranges::find(branches, name) != branches.end();
-            }
-            return false;
-        }
-
         void requireNodeName(const std::string& name)
         {
             if (name.find_first_not_of(" \t\r\n") == std::string::npos)
@@ -837,7 +821,7 @@ namespace gts::tools
                               : std::optional<glm::vec3>(glm::vec3(transform::resolvedWorldMatrix(world, root)[3])));
                     break;
                 }
-                if (!owner || requiredBranch(world, root, target))
+                if (!owner)
                     throw std::runtime_error("Select an editable parent or the document root");
                 if (std::holds_alternative<scene::PrefabReference>(owner->source))
                 {
@@ -974,14 +958,10 @@ namespace gts::tools
                 const auto*     selected = findNode(world, target, &edit.path);
                 if (!selected)
                     throw std::runtime_error("Generated objects and linked internals are read-only");
-                const Entity parent          = parentOf(world, target);
-                const bool   duplicateAtRoot = command.type == ToolCommandType::DuplicateNode && parent == root;
-                if (command.type != ToolCommandType::EditSource && !duplicateAtRoot &&
-                    (requiredBranch(world, root, target) || proxyTargets(world).contains(target.id)))
-                    throw std::runtime_error("A scene object requires this attachment name and parent");
-                const auto& node     = *selected;
-                const auto& siblings = parent == root ? draft->content.children : findNode(world, parent)->children;
-                edit.siblingIndex    = static_cast<std::size_t>(&node - siblings.data());
+                const Entity parent   = parentOf(world, target);
+                const auto&  node     = *selected;
+                const auto&  siblings = parent == root ? draft->content.children : findNode(world, parent)->children;
+                edit.siblingIndex     = static_cast<std::size_t>(&node - siblings.data());
                 if (command.type == ToolCommandType::RemoveNode)
                 {
                     if (draft->content.marker)
@@ -1052,8 +1032,7 @@ namespace gts::tools
                     if (newParent != root)
                     {
                         const auto* parentNode = findNode(world, newParent, &destination);
-                        if (!parentNode || std::holds_alternative<scene::PrefabReference>(parentNode->source) ||
-                            requiredBranch(world, root, newParent))
+                        if (!parentNode || std::holds_alternative<scene::PrefabReference>(parentNode->source))
                             throw std::runtime_error("Choose a parent in the current document");
                     }
                     if (std::ranges::equal(edit.path, destination | std::views::take(edit.path.size())))
@@ -1127,8 +1106,6 @@ namespace gts::tools
                 }
                 else if (command.value == "attach")
                 {
-                    if (requiredBranch(world, root, target))
-                        throw std::runtime_error("This branch is reserved by the scene");
                     auto child = inspector.createAttachment(command.uintValue);
                     child.name =
                         attachmentName.empty() ? uniqueName(world, state.selectedEntity, child.name) : attachmentName;
@@ -1187,6 +1164,8 @@ namespace gts::tools
                         draft->path = path;
                     draft->save(*markerCatalog);
                     state.status = "Saved " + path.filename().string();
+                    if (draft->content.marker)
+                        state.status += "  |  Reload Scene to rebuild gameplay";
                 }
                 else
                 {
@@ -1327,7 +1306,7 @@ namespace gts::tools
                         return;
                     for (const Entity child : world.getComponent<HierarchyComponent>(owner).children)
                     {
-                        if (child == selection || isLinkedPrefab(world, child) || requiredBranch(world, root, child) ||
+                        if (child == selection || isLinkedPrefab(world, child) ||
                             !world.hasComponent<scene::CompositionNodeComponent>(child))
                             continue;
                         const auto label = prefix + world.getComponent<HierarchyComponent>(child).ownedAttachmentName;
@@ -1395,11 +1374,9 @@ namespace gts::tools
         if (!hierarchy)
             return;
 
-        const auto targets  = proxyTargets(world);
-        const bool required = selected && requiredBranch(world, root, revealed);
-        const bool bound    = required || targets.contains(revealed.id);
-        view.documentName   = draft->fileName;
-        view.hasDocument    = root != INVALID_ENTITY;
+        const auto targets = proxyTargets(world);
+        view.documentName  = draft->fileName;
+        view.hasDocument   = root != INVALID_ENTITY;
         if (!details || view.isolated)
         {
             inspector.additions(view.additions);
@@ -1419,7 +1396,6 @@ namespace gts::tools
                 else if (const auto* node = findNode(world, row.entity))
                 {
                     row.nodeName = node->name;
-                    row.bound    = targets.contains(row.entity.id) || requiredBranch(world, root, row.entity);
                 }
             }
         }
@@ -1472,19 +1448,12 @@ namespace gts::tools
                     view.colliderSource =
                         selected->colliders->empty() ? ColliderSource::Disabled : ColliderSource::Override;
             }
-            view.canAttach       = !required && (std::holds_alternative<scene::Visual>(selected->source) ||
-                                                 std::holds_alternative<std::monostate>(selected->source));
+            view.canAttach       = (std::holds_alternative<scene::Visual>(selected->source) ||
+                                    std::holds_alternative<std::monostate>(selected->source));
             view.attachmentName  = attachmentName;
             auto& hierarchy      = view.propertySections.emplace_back();
             hierarchy.title      = "Object";
             hierarchy.labelWidth = 0.30f;
-            if (bound)
-            {
-                const auto parent = parentOf(world, revealed);
-                hierarchy.properties.push_back(
-                    readOnlyProperty("parent", "Parent", parent == root ? "Root" : entityDisplayName(world, parent)));
-            }
-            else
             {
                 auto& parent        = hierarchy.properties.emplace_back();
                 parent.id           = "parent";
