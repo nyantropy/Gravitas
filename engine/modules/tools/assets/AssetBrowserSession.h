@@ -1,4 +1,5 @@
 #pragma once
+#include "TextureColorSpace.h"
 #include "EngineToolViewportCameraControl.h"
 #include "AssetManifest.h"
 #include "SceneComposition.h"
@@ -20,8 +21,17 @@ namespace gts::tools
 {
     struct ToolCommand;
 
+    struct TextureSettings
+    {
+        std::string id;
+        std::string role;
+        bool        mipmaps                                  = true;
+        bool        operator==(const TextureSettings&) const = default;
+    };
+
     struct ProjectAsset
     {
+        std::optional<TextureSettings>              texture;
         std::optional<assets::MaterialResource>     surface;
         std::optional<SourceRevision>               revision;
         bool                                        editable = false;
@@ -33,6 +43,7 @@ namespace gts::tools
         std::string                                 manifestPath;
         std::string                                 resourcePath;
         std::string                                 thumbnail;
+        TextureColorSpace                           thumbnailSpace = TextureColorSpace::SRgb;
         std::string                                 displayName;
         bool                                        matches = true;
         assets::AssetManifest                       manifest;
@@ -42,8 +53,9 @@ namespace gts::tools
 
     struct ProjectIndex
     {
-        std::vector<ProjectAsset> entries;
-        std::vector<std::string>  effects;
+        std::shared_ptr<const assets::AssetCatalog> catalog;
+        std::vector<ProjectAsset>                   entries;
+        std::vector<std::string>                    effects;
     };
     enum class ClothView : uint32_t
     {
@@ -68,6 +80,8 @@ namespace gts::tools
     {
         std::shared_ptr<CompositionDocument> composition;
         bool                                 dirty() const;
+        void                                 refreshTextures();
+        const TextureSettings&               currentTexture() const;
         explicit AssetDocument(const ProjectAsset& saved);
         PreviewPose                pose;
         EngineToolOrbitCameraState camera;
@@ -78,7 +92,8 @@ namespace gts::tools
             assets::AssetAppearances                appearances;
             std::optional<assets::MaterialResource> surface{};
 
-            bool operator==(const Draft&) const = default;
+            std::optional<TextureSettings> texture{};
+            bool                           operator==(const Draft&) const = default;
         };
         struct Edit
         {
@@ -130,7 +145,6 @@ namespace gts::tools
         void                                setFilter(std::string query);
 
         const std::map<std::string, AssetDocument>& openDocuments() const;
-        void                                        registerTexture(const std::filesystem::path& relative);
         void                                        finishSurface(const std::string& id, bool saved);
         void createSurface(const std::filesystem::path& path, assets::MaterialResource surface, bool copy);
         void openComposition(std::shared_ptr<CompositionDocument> document);
@@ -144,6 +158,7 @@ namespace gts::tools
         bool                                                                                        initialized = false;
         void                                                                                        applyFilter();
         std::map<std::filesystem::path, std::pair<std::filesystem::file_time_type, std::uintmax_t>> revisions;
+        DirectoryListing                                                                            metadata{".meta"};
         DirectoryListing                                                                            listing{".json"};
         std::shared_ptr<ProjectIndex>                index = std::make_shared<ProjectIndex>();
         std::map<std::string, AssetDocument>         documents;

@@ -36,7 +36,7 @@ namespace gts::tools
         choices = {{0, "Choose..."}, {1, "Point light"}, {CreateEffectOption, "Particle effect / Create new..."}};
         for (const auto& path : project->effects)
             choices.push_back({static_cast<uint32_t>(choices.size()),
-                               "FX  /  " + std::filesystem::path(path).replace_extension().generic_string()});
+                               "FX  /  " + project->catalog->resolve({assets::AssetKind::Particle, path}).displayName});
     }
 
     void NodeInspector::describe(const scene::Node&                node,
@@ -69,7 +69,7 @@ namespace gts::tools
             visual.uintValue   = static_cast<uint32_t>(assets.size());
             for (uint32_t i = 0; i < assets.size(); ++i)
             {
-                if (!assets[i].valid || assets[i].surface || assets[i].prefab)
+                if (!assets[i].valid || assets[i].texture || assets[i].surface || assets[i].prefab)
                     continue;
                 visual.enumValues.push_back({i, assets[i].displayName});
                 if (assets[i].manifest.id == part->modelId)
@@ -131,7 +131,8 @@ namespace gts::tools
         else if (const auto* effect = std::get_if<scene::Effect>(&node.source))
         {
             section.title = "Effect  /  " + node.name;
-            fields.push_back(readOnlyProperty("path", "File", effect->path));
+            fields.push_back(readOnlyProperty(
+                "effect", "Effect", project->catalog->resolve({assets::AssetKind::Particle, effect->id}).displayName));
             fields.push_back(boolProperty("enabled", "Enabled", effect->enabled));
             fields.push_back(floatProperty("intensity", "Intensity", effect->intensityScale, 0, 100, 0.1f));
             fields.push_back(floatProperty("emission", "Brightness", effect->emissionStrength, 0, 100, 0.1f));
@@ -207,7 +208,7 @@ namespace gts::tools
         for (uint32_t i = 0; i < project->entries.size(); ++i)
         {
             const auto& asset = project->entries[i];
-            if (asset.valid && !asset.surface && asset.error.empty())
+            if (asset.valid && !asset.texture && !asset.surface && asset.error.empty())
                 options.push_back({static_cast<uint32_t>(choices.size() + 2 + i),
                                    (asset.prefab ? "Prefab / " : "Model / ") + asset.displayName});
         }
@@ -245,7 +246,7 @@ namespace gts::tools
             if (option < 3 || option - 3 >= project->effects.size())
                 throw std::runtime_error("Select an available particle effect");
             const auto& path  = project->effects[option - 3];
-            attachment.name   = std::filesystem::path(path).stem().string();
+            attachment.name   = project->catalog->resolve({assets::AssetKind::Particle, path}).displayName;
             attachment.source = scene::Effect{path};
         }
         return attachment;

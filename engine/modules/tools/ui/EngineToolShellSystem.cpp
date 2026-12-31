@@ -81,6 +81,16 @@ namespace gts::tools
             try
             {
                 draft.presentation.validate(draft.document.graph);
+                for (const auto& image : dialogueSession.catalog.images)
+                    draft.presentation.imagePaths.emplace(image.id, image.path);
+                for (const auto& stage : draft.presentation.stages)
+                {
+                    if (!stage.background.empty() && !draft.presentation.imagePaths.contains(stage.background))
+                        throw std::runtime_error("Missing background texture");
+                    for (const auto& portrait : stage.portraits)
+                        if (!draft.presentation.imagePaths.contains(portrait.image))
+                            throw std::runtime_error("Missing portrait texture");
+                }
                 UiSurfaceDesc desc;
                 desc.name             = "dialogue-preview";
                 desc.kind             = UiSurfaceKind::Window;
@@ -292,7 +302,7 @@ namespace gts::tools
             else if (key.starts_with("particle:"))
             {
                 if (assetSession.files().contains(key))
-                    dragging.effectPath = key.substr(9);
+                    dragging.effectId = key.substr(9);
             }
             else if (key.starts_with("material:"))
             {
@@ -420,8 +430,8 @@ namespace gts::tools
                                                          options.hasSelectedModule ? options.selectedModule : 0};
                 if (options.assetKey != "particle:*")
                 {
-                    const auto path = ParticleEditorSession::projectDirectory() / options.assetKey.substr(9);
-                    if (!focusEffect(path.generic_string(), status))
+                    assetSession.refresh({GtsPaths::getProjectRoot() / "resources/assets"}, false, markerCatalog.get());
+                    if (!focusEffect(options.assetKey, status))
                         initialEffectSelection.reset();
                 }
             }

@@ -138,11 +138,16 @@ void ParticleEmitterSystem::update(const EcsControllerContext& ctx)
         {
             static const std::string fallbackTexture =
                 GraphicsConstants::ENGINE_RESOURCES + "/textures/engine_particle_fallback.png";
-            const auto& texturePath = emitter.texturePath.empty() ? fallbackTexture : emitter.texturePath;
-            if (runtime.textureID == 0 || runtime.boundTexturePath != texturePath)
+            if (runtime.textureID == 0 || runtime.boundTextureId != emitter.textureId)
             {
-                runtime.textureID        = resources->requestTexture(texturePath);
-                runtime.boundTexturePath = texturePath;
+                if (!emitter.textureId.empty() && !assets)
+                    assets.emplace("resources");
+                const auto texture =
+                    emitter.textureId.empty()
+                        ? fallbackTexture
+                        : assets->resolve({gts::assets::AssetKind::Texture, emitter.textureId}).path.generic_string();
+                runtime.textureID      = resources->requestTexture(texture);
+                runtime.boundTextureId = emitter.textureId;
             }
             if (emitter.primitive != ParticlePrimitive::Mesh || emitter.modelId.empty())
             {

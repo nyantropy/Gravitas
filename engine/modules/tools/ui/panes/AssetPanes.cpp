@@ -190,6 +190,7 @@ namespace gts::tools
             {
                 UiImageData picture;
                 picture.imageAsset = row.thumbnail;
+                picture.colorSpace = row.thumbnailSpace;
                 picture.fitInside  = true;
                 context.ui.setPayload(context.surface, tile.thumbnail.root(), picture);
             }

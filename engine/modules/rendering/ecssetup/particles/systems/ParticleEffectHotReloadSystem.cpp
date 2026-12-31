@@ -66,7 +66,7 @@ void ParticleEffectHotReloadSystem::update(const EcsControllerContext& ctx)
             runtime->burstRepeatCounts.clear();
             runtime->textureID = 0;
             runtime->meshID    = 0;
-            runtime->boundTexturePath.clear();
+            runtime->boundTextureId.clear();
             runtime->boundModelId.clear();
             runtime->appliedEffectPath    = emitter.effectPath;
             runtime->appliedEmitterId     = emitter.effectEmitterId;

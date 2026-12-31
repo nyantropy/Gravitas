@@ -1,3 +1,4 @@
+#include "Uuid.h"
 #include "ToolLaunchPreset.h"
 #include "GtsJsonParser.h"
 
@@ -130,28 +131,22 @@ namespace gts::tools
             if (tools->find("particleEffect"))
             {
                 if (outError)
-                    *outError = "Use assetKey particle:<relative file.json> in Assets";
+                    *outError = "Use assetKey particle:<uuid> in Assets";
                 return false;
             }
             if (tools->find("assetKey"))
             {
-                const auto     key       = tools->findString("assetKey").value_or("");
-                const auto     delimiter = key.find(':');
-                const auto     id        = key.substr(delimiter + 1);
-                const fs::path file(id);
-                const bool     effect = key.starts_with("particle:");
+                const auto key       = tools->findString("assetKey").value_or("");
+                const auto delimiter = key.find(':');
+                const auto id        = key.substr(delimiter + 1);
+                const bool effect    = key.starts_with("particle:");
                 if ((preset.tools.hasWorkspace && preset.tools.workspace != ToolWorkspace::Assets) ||
-                    id.find_first_not_of(" \t\n\r") == std::string::npos ||
                     (!effect && !key.starts_with("model:") && !key.starts_with("prefab:") &&
-                     !key.starts_with("material:")) ||
-                    (effect && id != "*" &&
-                     (file.is_absolute() || file.has_root_name() || id.find_first_of(":\\") != std::string::npos ||
-                      file.lexically_normal().generic_string() != id || *file.begin() == ".." ||
-                      file.extension() != ".json")))
+                     !key.starts_with("material:") && !key.starts_with("texture:")) ||
+                    (!Uuid::valid(id) && !(effect && id == "*")))
                 {
                     if (outError)
-                        *outError = "Expected an Assets document key (model:id, material:id, prefab:id or "
-                                    "particle:file.json)";
+                        *outError = "Expected an asset kind and UUID or particle:*";
                     return false;
                 }
                 preset.tools.assetKey = key;

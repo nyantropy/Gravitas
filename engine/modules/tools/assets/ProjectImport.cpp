@@ -42,8 +42,8 @@ namespace gts::tools
         project.validateProject();
         if (!replace && model)
             for (const auto& [key, entry] : project.catalog().entries())
-                if (key.kind == assets::AssetKind::Model && (key.id == target.id || entry.displayName == target.name))
-                    throw std::runtime_error("Choose a new model ID and display name");
+                if (key.kind == assets::AssetKind::Model && key.id == target.id)
+                    throw std::runtime_error("Duplicate model UUID");
         const auto work = runtime.parent_path() / ".project-import";
         if (!fs::create_directory(work))
             throw std::runtime_error("Another import is pending at " + work.string());
@@ -65,8 +65,8 @@ namespace gts::tools
             {
                 if (target.source.extension() != ".glb")
                     throw std::runtime_error("Select a self-contained .glb");
-                const auto file =
-                    replace ? fs::path(previous->manifest.sourceModelPath).filename() : fs::path(target.id + ".glb");
+                const auto file   = replace ? fs::path(previous->manifest.sourceModelPath).filename()
+                                            : fs::path(destination.filename().string() + ".glb");
                 const auto source = package / file;
                 fs::copy_file(target.source, source);
                 const auto imported = GtsGltfModelImporter{}.importAsset({source, true});
@@ -140,7 +140,17 @@ namespace gts::tools
                 if (!rendering::parseTextureCookRole(textureRole, options.textureRole))
                     throw std::runtime_error("Select a texture usage");
                 fs::copy_file(target.source, output);
-                result = rendering::AssetCooker::cookSourceAsset(output, options);
+                result              = rendering::AssetCooker::cookSourceAsset(output, options);
+                const auto metadata = work / "image.meta";
+                GtsJsonParser::replaceFile(metadata,
+                                           GtsJsonValue::Object{{"version", 1},
+                                                                {"id", target.id},
+                                                                {"displayName", target.name},
+                                                                {"role", textureRole},
+                                                                {"mipmaps", true}});
+                fs::copy_file(metadata, work / "staged.meta");
+                products.push_back({metadata, destination.string() + ".meta", {}});
+                products.push_back({work / "staged.meta", staged.string() + ".meta", {}});
                 fs::copy_file(output, work / "image");
                 products.push_back({work / "image", destination, {}});
                 products.push_back({output, staged, {}});

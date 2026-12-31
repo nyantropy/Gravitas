@@ -73,13 +73,13 @@ namespace gts::vn
                 if (layout.background.empty())
                     stage.useSolidBackground({0, 0, 0, 1});
                 else
-                    stage.useImageBackground(layout.background);
+                    stage.useImageBackground(presentation.imagePaths.at(layout.background));
 
                 int index = 0;
                 for (const auto& portrait : layout.portraits)
                 {
                     VNSprite sprite;
-                    sprite.imageAsset = portrait.image;
+                    sprite.imageAsset = presentation.imagePaths.at(portrait.image);
                     sprite.position   = portrait.position;
                     sprite.size       = portrait.size;
                     sprite.zOrder     = index;

@@ -63,7 +63,7 @@ namespace gts::tools
     {
         auto&       world = ctx.world;
         const auto* asset = drag.asset;
-        if (!asset && drag.markerType.empty() && drag.effectPath.empty())
+        if (!asset && drag.markerType.empty() && drag.effectId.empty())
         {
             clearAssetPreview(world);
             updatePlacement(ctx, state);
@@ -120,7 +120,7 @@ namespace gts::tools
         {
             clearAssetPreview(world);
             // Dropping on a closed placement opens its definition only when no document is active.
-            if (hit && root == INVALID_ENTITY && !draft->creating && draft->fileName.empty())
+            if (hit && root == INVALID_ENTITY && !draft->creating && draft->definitionId.empty())
             {
                 for (auto item = hit->selection; item != INVALID_ENTITY; item = parentOf(world, item))
                 {
@@ -141,14 +141,14 @@ namespace gts::tools
             else
             {
                 scene::Node node;
-                node.name   = std::filesystem::path(drag.effectPath).stem().string();
-                node.source = scene::Effect{drag.effectPath};
+                node.name   = catalog().resolve({assets::AssetKind::Particle, drag.effectId}).displayName;
+                node.source = scene::Effect{drag.effectId};
                 place(ctx, state, std::move(node), nullptr, point);
             }
             return;
         }
 
-        if (!drag.effectPath.empty())
+        if (!drag.effectId.empty())
         {
             debugdraw::basis(world, glm::translate(glm::mat4(1), point), .25f, .012f, true);
             return;

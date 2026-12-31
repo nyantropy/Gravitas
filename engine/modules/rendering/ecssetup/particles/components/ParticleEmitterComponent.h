@@ -27,9 +27,8 @@ struct ParticleEmitterComponent
     // optional json source plus particle texture
     std::string effectPath;
     std::string effectEmitterId;
-    std::string texturePath;
+    std::string textureId;
     std::string modelId;
-    std::string materialPath;
 
     // base color multiplier before lifetime/random color changes
     glm::vec4 baseTint = {1.0f, 1.0f, 1.0f, 1.0f};

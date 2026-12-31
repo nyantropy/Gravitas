@@ -1,4 +1,5 @@
 #pragma once
+#include "TextureColorSpace.h"
 
 #include <cstdint>
 #include <optional>
@@ -79,23 +80,24 @@ namespace gts::tools
 
     struct ToolSelectableRowData
     {
-        std::string id;
-        std::string primary;
-        bool        selected = false;
-        std::string secondary{};
-        bool        warning    = false;
-        Entity      entity     = INVALID_ENTITY;
-        size_t      depth      = 0;
-        ObjectKind  kind       = ObjectKind::None;
-        bool        expandable = false;
-        bool        expanded   = false;
-        std::string prefab{};
-        std::string nodeName{};
-        bool        documentRoot = false;
-        std::string thumbnail{};
-        std::string folder{};
-        std::string usage{};
-        std::string dragKey{};
+        std::string       id;
+        std::string       primary;
+        bool              selected = false;
+        std::string       secondary{};
+        bool              warning    = false;
+        Entity            entity     = INVALID_ENTITY;
+        size_t            depth      = 0;
+        ObjectKind        kind       = ObjectKind::None;
+        bool              expandable = false;
+        bool              expanded   = false;
+        std::string       prefab{};
+        std::string       nodeName{};
+        bool              documentRoot = false;
+        std::string       thumbnail{};
+        TextureColorSpace thumbnailSpace = TextureColorSpace::SRgb;
+        std::string       folder{};
+        std::string       usage{};
+        std::string       dragKey{};
     };
 
     struct ProjectIndex;
@@ -146,18 +148,21 @@ namespace gts::tools
         std::string                            hierarchySearch;
         std::vector<ToolSelectableRowData>     objects;
         std::vector<gts::ui::UiDropdownOption> additions;
-        std::size_t                            objectCount     = 0;
-        size_t                                 page            = 0;
-        size_t                                 pages           = 0;
-        bool                                   canUndo         = false;
-        bool                                   canRedo         = false;
-        bool                                   canInspect      = false;
-        bool                                   prefabSelected  = false;
-        bool                                   surfaceSelected = false;
-        bool                                   canPlace        = false;
-        bool                                   assetMissing    = false;
-        bool                                   documentDirty   = false;
-        bool                                   hasDocument     = false;
+        std::size_t                            objectCount    = 0;
+        size_t                                 page           = 0;
+        size_t                                 pages          = 0;
+        bool                                   canUndo        = false;
+        bool                                   canRedo        = false;
+        bool                                   canInspect     = false;
+        bool                                   prefabSelected = false;
+        std::string                            texturePreview;
+        TextureColorSpace                      texturePreviewSpace = TextureColorSpace::SRgb;
+        bool                                   textureSelected     = false;
+        bool                                   surfaceSelected     = false;
+        bool                                   canPlace            = false;
+        bool                                   assetMissing        = false;
+        bool                                   documentDirty       = false;
+        bool                                   hasDocument         = false;
         std::string                            documentName;
         EngineGizmoMode                        gizmoMode = EngineGizmoMode::Move;
         bool                                   snap      = false;

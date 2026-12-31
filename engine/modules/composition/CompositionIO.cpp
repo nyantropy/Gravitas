@@ -1,3 +1,4 @@
+#include "Uuid.h"
 #include "SceneComposition.h"
 #include <algorithm>
 #include <cmath>
@@ -68,6 +69,8 @@ namespace gts::scene
                 {
                     auto& visual   = node.source.emplace<Visual>();
                     visual.modelId = entry.requireNonBlankString("modelId");
+                    if (!Uuid::valid(visual.modelId))
+                        throw std::invalid_argument("Invalid model UUID");
                     if (entry.find("appearance"))
                         visual.appearance = entry.requireNonBlankString("appearance");
                     visual.unlit = entry.find("unlitTint") != nullptr;
@@ -130,8 +133,9 @@ namespace gts::scene
                 else if (type == "effect")
                 {
                     auto& effect = node.source.emplace<Effect>();
-                    effect.path  = entry.requireNonBlankString("path");
-                    effect.validatePath();
+                    effect.id    = entry.requireNonBlankString("effectId");
+                    if (!Uuid::valid(effect.id))
+                        throw std::invalid_argument("Invalid particle effect UUID");
                     effect.intensityScale   = entry.floatOr("intensityScale", effect.intensityScale, {0});
                     effect.emissionStrength = entry.floatOr("emissionStrength", effect.emissionStrength, {0});
                     effect.enabled          = entry.boolOr("enabled", effect.enabled);
@@ -139,7 +143,7 @@ namespace gts::scene
                 else if (type == "prefab")
                 {
                     const auto& name = entry.requireNonBlankString("prefabId");
-                    if (!validCompositionName(name) || entry.find("children"))
+                    if (!Uuid::valid(name) || entry.find("children"))
                         throw std::runtime_error("Invalid prefab placement: " + node.name);
                     node.source = PrefabReference{name, nullptr};
                 }
@@ -173,7 +177,7 @@ namespace gts::scene
                                          std::to_string(assets::CompositionVersion));
             const auto placement = readTransform(json.requireObject("placement"));
             const auto id        = json.requireNonBlankString("id");
-            if (!validCompositionName(id))
+            if (!Uuid::valid(id))
                 throw std::invalid_argument("Invalid composition ID: " + id);
             Composition result{json.requireNonBlankString("name"),
                                placement,
@@ -230,7 +234,7 @@ namespace gts::scene
                 else if (const auto* effect = std::get_if<Effect>(&node.source))
                 {
                     entry.emplace_back("type", "effect");
-                    entry.emplace_back("path", effect->path);
+                    entry.emplace_back("effectId", effect->id);
                     entry.emplace_back("intensityScale", effect->intensityScale);
                     entry.emplace_back("emissionStrength", effect->emissionStrength);
                     entry.emplace_back("enabled", effect->enabled);
@@ -261,15 +265,6 @@ namespace gts::scene
         for (const auto& shape : shapes)
             if (std::holds_alternative<physics::TriangleMesh>(shape.geometry))
                 throw std::invalid_argument("Mesh colliders require a visual asset");
-    }
-
-    void Effect::validatePath() const
-    {
-        const std::filesystem::path file(path);
-        if (path.find_first_of(":\\") != std::string::npos || path.find('\0') != std::string::npos ||
-            file.has_root_path() || file.extension() != ".json" || file.lexically_normal() != file ||
-            *file.begin() == "..")
-            throw std::runtime_error("Expected a JSON path relative to the particles directory");
     }
 
     void Terrain::validate() const
@@ -388,11 +383,14 @@ namespace gts::scene
     Node CompositionLibrary::placement(const assets::AssetKey& key)
     {
         Node node;
-        if (key.kind == assets::AssetKind::Material)
-            throw std::invalid_argument("Assign a material to a slot instead of placing it");
+        if (key.kind != assets::AssetKind::Model && key.kind != assets::AssetKind::Prefab &&
+            key.kind != assets::AssetKind::Particle)
+            throw std::invalid_argument("Asset cannot be placed");
         node.name = assetsById.resolve(key).displayName;
         if (key.kind == assets::AssetKind::Prefab)
             node.source = PrefabReference{key.id, prefab(key.id)};
+        else if (key.kind == assets::AssetKind::Particle)
+            node.source = Effect{key.id};
         else
         {
             node.source      = Visual{key.id};
@@ -413,6 +411,8 @@ namespace gts::scene
                     users[{assets::AssetKind::Model, visual->modelId}].push_back(where);
                 if (const auto* link = std::get_if<PrefabReference>(&node.source))
                     users[{assets::AssetKind::Prefab, link->id}].push_back(where);
+                if (const auto* effect = std::get_if<Effect>(&node.source))
+                    users[{assets::AssetKind::Particle, effect->id}].push_back(where);
                 self(self, where, node.children);
             }
         };
@@ -440,15 +440,20 @@ namespace gts::scene
                 inspect(inspect, file.path.lexically_relative(root).generic_string(), prefab(key.id)->children);
         if (std::filesystem::exists(root / "scenes"))
             throw std::runtime_error("Unsupported scenes directory. Author hierarchies as prefabs.");
-        if (std::filesystem::exists(root / "particles"))
+        for (const auto& [key, file] : assetsById.entries())
         {
-            for (const auto& file : std::filesystem::recursive_directory_iterator(root / "particles"))
+            if (key.kind == assets::AssetKind::Material)
+                for (const auto& field : assets::surfaceTextures)
+                {
+                    const auto& id = assetsById.material(key.id).*field.value;
+                    if (!id.empty())
+                        users[{assets::AssetKind::Texture, id}].push_back(file.displayName);
+                }
+            if (key.kind == assets::AssetKind::Particle)
             {
-                if (!file.is_regular_file() || file.path().extension() != ".json")
-                    continue;
                 try
                 {
-                    const auto effect = GtsJsonParser::loadFile(file.path());
+                    const auto effect = GtsJsonParser::loadFile(file.path);
                     if (effect.findUInt32("schemaVersion") != CurrentParticleEffectSchemaVersion)
                         throw std::invalid_argument("Expected particle schema " +
                                                     std::to_string(CurrentParticleEffectSchemaVersion));
@@ -457,19 +462,27 @@ namespace gts::scene
                         {
                             if (module.requireString("type") != "renderer.basic")
                                 continue;
-                            const auto& fields = module.requireObject("parameters");
-                            const auto& id     = fields.requireString("modelId");
+                            const auto& fields  = module.requireObject("parameters");
+                            const auto& texture = fields.requireString("textureId");
+                            if (!texture.empty())
+                            {
+                                const assets::AssetKey image{assets::AssetKind::Texture, texture};
+                                if (!assets::supportsParticleTexture(assetsById.resolve(image).textureRole))
+                                    throw std::invalid_argument("Expected particle or base-color texture: " + texture);
+                                users[image].push_back(file.displayName + " / " + emitter.requireString("id"));
+                            }
+                            const auto& id = fields.requireString("modelId");
                             if (id.empty() && fields.findUInt32("primitive") == 0)
                                 continue;
                             assetsById.model(id);
                             users[{assets::AssetKind::Model, id}].push_back(
-                                file.path().lexically_relative(root).generic_string() + " / " +
+                                file.path.lexically_relative(root).generic_string() + " / " +
                                 emitter.requireString("id"));
                         }
                 }
                 catch (const std::exception& error)
                 {
-                    throw std::runtime_error(file.path().string() + ": " + error.what());
+                    throw std::runtime_error(file.path.string() + ": " + error.what());
                 }
             }
         }
@@ -495,8 +508,7 @@ namespace gts::scene
                             throw std::runtime_error("Unknown appearance: " + visual->appearance);
                     }
                     if (const auto* effect = std::get_if<Effect>(&node.source))
-                        if (!std::filesystem::is_regular_file(root / "particles" / effect->path))
-                            throw std::runtime_error("Missing particle effect: " + effect->path);
+                        assetsById.resolve({assets::AssetKind::Particle, effect->id});
                     self(self, node.children);
                 }
                 catch (const std::exception& error)

@@ -1,3 +1,6 @@
+#include "Uuid.h"
+#include <string_view>
+#include <algorithm>
 #include "AssetCatalog.h"
 
 #include <stdexcept>
@@ -6,67 +9,110 @@
 
 namespace gts::assets
 {
+    bool supportsParticleTexture(const std::string& role)
+    {
+        return role == "particle" || role == "base-color";
+    }
+
     AssetCatalog::AssetCatalog(const std::filesystem::path& resources) : root(resources)
     {
-        for (const auto kind : {AssetKind::Model, AssetKind::Prefab, AssetKind::Material})
+        namespace fs = std::filesystem;
+        std::map<std::string, fs::path> identities;
+        const auto                      add = [&](AssetKind kind, const std::string& id, AssetLocation location)
         {
-            const bool modelFile = kind == AssetKind::Model;
-            const auto directory = resources / (modelFile                     ? "assets"
-                                                : kind == AssetKind::Material ? "materials"
-                                                                              : "prefabs");
-            if (!std::filesystem::exists(directory))
+            if (!Uuid::valid(id))
+                throw std::runtime_error(location.path.string() + ": invalid asset UUID " + id);
+            const auto [it, inserted] = identities.emplace(id, location.path);
+            if (!inserted)
+                throw std::runtime_error("Duplicate UUID " + id + " in " + it->second.string() + " and " +
+                                         location.path.string());
+            locations.emplace(AssetKey{kind, id}, std::move(location));
+        };
+        // Materials resolve texture slots while loading, so index images first.
+        for (const auto folder : {"textures",
+                                  "pictures",
+                                  "fonts",
+                                  "assets",
+                                  "particles",
+                                  "prefabs",
+                                  "materials",
+                                  "dialogues",
+                                  "presentations"})
+        {
+            const auto directory = root / folder;
+            if (!fs::exists(directory))
                 continue;
-            for (const auto& file : std::filesystem::recursive_directory_iterator(directory))
+            const auto category = std::string_view(folder);
+            for (const auto& file : fs::recursive_directory_iterator(directory))
             {
-                const auto& path = file.path();
-                if (!file.is_regular_file() ||
-                    (modelFile ? path.filename() != "asset.json" : path.extension() != ".json"))
+                if (!file.is_regular_file())
                     continue;
-
-                AssetKey      key{kind, {}};
-                AssetLocation location{path, {}};
-                if (modelFile)
+                const auto& path = file.path();
+                const auto  ext  = path.extension();
+                try
                 {
-                    auto manifest        = loadAssetManifestOrThrow(path.string());
-                    key.id               = manifest.id;
-                    location.displayName = manifest.displayName;
-                    models.emplace(key.id, std::move(manifest));
+                    if (category == "textures" || category == "pictures" || category == "fonts")
+                    {
+                        if (ext == ".meta" && !fs::is_regular_file(fs::path(path).replace_extension()))
+                            throw std::runtime_error("Orphaned asset metadata");
+                        if (ext != ".png" && ext != ".jpg" && ext != ".jpeg" && ext != ".font")
+                            continue;
+                        const auto json = GtsJsonParser::loadFile(path.string() + ".meta");
+                        if (json.requireInt32("version") != 1)
+                            throw std::runtime_error("Expected asset metadata version 1");
+                        const auto id   = json.requireNonBlankString("id");
+                        const auto name = json.requireNonBlankString("displayName");
+                        if (ext == ".font")
+                            add(AssetKind::Font, id, {path, name});
+                        else
+                        {
+                            const auto& role = json.requireNonBlankString("role");
+                            if (std::ranges::find(textureRoles, role) == textureRoles.end())
+                                throw std::runtime_error("Invalid texture role: " + role);
+                            add(AssetKind::Texture, id, {path, name, role, json.requireBool("mipmaps")});
+                        }
+                    }
+                    else if (category == "assets")
+                    {
+                        if (path.filename() != "asset.json")
+                            continue;
+                        auto model = loadAssetManifestOrThrow(path.string());
+                        add(AssetKind::Model, model.id, {path, model.displayName});
+                        models.emplace(model.id, std::move(model));
+                    }
+                    else if (ext == ".json")
+                    {
+                        if (category == "materials")
+                        {
+                            auto material = loadMaterial(path, *this);
+                            add(AssetKind::Material, material.id, {path, material.displayName});
+                            materials.emplace(material.id, std::move(material));
+                            continue;
+                        }
+                        const auto json = GtsJsonParser::loadFile(path);
+                        if (category == "particles")
+                            add(AssetKind::Particle,
+                                json.requireNonBlankString("id"),
+                                {path, json.requireObject("metadata").requireNonBlankString("name")});
+                        else if (category == "prefabs")
+                        {
+                            if (json.requireInt32("version") != CompositionVersion)
+                                throw std::runtime_error("Expected prefab version " +
+                                                         std::to_string(CompositionVersion));
+                            add(AssetKind::Prefab,
+                                json.requireNonBlankString("id"),
+                                {path, json.requireNonBlankString("name")});
+                        }
+                        else
+                            add(category == "dialogues" ? AssetKind::Dialogue : AssetKind::Presentation,
+                                json.requireNonBlankString("assetId"),
+                                {path, path.stem().string()});
+                    }
                 }
-                else if (kind == AssetKind::Material)
+                catch (const std::exception& error)
                 {
-                    try
-                    {
-                        auto material        = loadMaterial(path, root);
-                        key.id               = material.id;
-                        location.displayName = material.displayName;
-                        materials.emplace(key.id, std::move(material));
-                    }
-                    catch (const std::exception& error)
-                    {
-                        throw std::runtime_error(path.string() + ": " + error.what());
-                    }
+                    throw std::runtime_error(path.string() + ": " + error.what());
                 }
-                else
-                {
-                    try
-                    {
-                        const auto json    = GtsJsonParser::loadFile(path);
-                        const auto version = json.requireInt32("version");
-                        if (version != CompositionVersion)
-                            throw std::runtime_error("Unsupported composition version " + std::to_string(version) +
-                                                     ", expected " + std::to_string(CompositionVersion));
-                        key.id               = json.requireNonBlankString("id");
-                        location.displayName = json.requireNonBlankString("name");
-                    }
-                    catch (const std::exception& error)
-                    {
-                        throw std::runtime_error(path.string() + ": " + error.what());
-                    }
-                }
-                const auto [it, added] = locations.emplace(key, std::move(location));
-                if (!added)
-                    throw std::runtime_error("Duplicate ID '" + key.id + "' in " + it->second.path.string() + " and " +
-                                             path.string());
             }
         }
     }
@@ -80,10 +126,7 @@ namespace gts::assets
     {
         const auto it = locations.find(key);
         if (it == locations.end())
-            throw std::runtime_error(std::string(key.kind == AssetKind::Model      ? "Unknown model ID: "
-                                                 : key.kind == AssetKind::Material ? "Unknown material ID: "
-                                                                                   : "Unknown prefab ID: ") +
-                                     key.id);
+            throw std::runtime_error("Unknown asset or incorrect asset kind for UUID " + key.id);
         return it->second;
     }
 

@@ -428,7 +428,7 @@ namespace
         const float bottom = bounds.y + bounds.height;
 
         const glm::vec2 radii        = unit * radius;
-        auto appendCorner = [&](glm::vec2 center, float startAngle, float endAngle)
+        auto            appendCorner = [&](glm::vec2 center, float startAngle, float endAngle)
         {
             for (int i = 0; i <= SegmentsPerCorner; ++i)
             {
@@ -449,8 +449,8 @@ namespace
     {
         const UiVec2    pixel  = metrics.unitsPerPixel();
         const glm::vec2 unit   = value.radiusInPixels ? glm::vec2{pixel.x, pixel.y} : glm::vec2{1.0f};
-        UiRect bounds = value.bounds;
-        UiRect clip   = value.clipRect;
+        UiRect          bounds = value.bounds;
+        UiRect          clip   = value.clipRect;
         if (value.radiusInPixels)
         {
             // A fractional self-clip can cut a one-pixel border off the snapped rectangle.
@@ -513,7 +513,9 @@ void gts::ui::detail::buildUiCommandBuffer(UiCommandBuffer&                     
                         return;
 
                     const texture_id_type textureId =
-                        value.textureID != 0 ? value.textureID : resources->requestTexture(value.imageAsset);
+                        value.textureID != 0 ? value.textureID
+                        : value.colorSpace   ? resources->requestTexture(value.imageAsset, *value.colorSpace)
+                                             : resources->requestTexture(value.imageAsset);
                     if (textureId == 0)
                         return;
 

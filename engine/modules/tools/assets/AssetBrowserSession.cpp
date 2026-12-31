@@ -1,3 +1,5 @@
+#include "Uuid.h"
+#include "TextureCooker.h"
 #include "AssetBrowserSession.h"
 #include "AssetManifestPaths.h"
 #include "GtsJsonParser.h"
@@ -20,6 +22,8 @@ namespace gts::tools
 {
     std::string ProjectAsset::key() const
     {
+        if (texture)
+            return "texture:" + texture->id;
         if (surface)
             return "material:" + surface->id;
         if (prefab)
@@ -34,29 +38,28 @@ namespace gts::tools
             for (auto& [key, entry] : catalog->entries())
                 if (key.kind == assets::AssetKind::Model)
                     previewModels.push_back(key.id);
-            for (auto& texture : assets::surfaceTextures)
-            {
-                auto& choices = textures[texture.key];
-                choices.push_back("");
-                const auto dir = catalog->resources() / "textures/materials" / texture.role;
-                if (!std::filesystem::exists(dir))
-                    continue;
-                for (auto& f : std::filesystem::recursive_directory_iterator(dir))
-                {
-                    auto ext = f.path().extension();
-                    if (f.is_regular_file() && (ext == ".png" || ext == ".jpg" || ext == ".jpeg"))
-                        choices.push_back(f.path().lexically_relative(catalog->resources()).generic_string());
-                }
-                std::ranges::sort(choices);
-            }
+            refreshTextures();
         }
         if (prefab)
         {
-            composition           = std::make_shared<CompositionDocument>();
-            composition->path     = manifestPath;
-            composition->content  = *prefab;
-            composition->revision = revision;
-            composition->fileName = composition->openedName = prefab->id;
+            composition               = std::make_shared<CompositionDocument>();
+            composition->path         = manifestPath;
+            composition->content      = *prefab;
+            composition->revision     = revision;
+            composition->definitionId = composition->openedId = prefab->id;
+        }
+    }
+
+    void AssetDocument::refreshTextures()
+    {
+        textures.clear();
+        for (auto& texture : assets::surfaceTextures)
+        {
+            auto& choices = textures[texture.key];
+            choices.push_back("");
+            for (const auto& [key, file] : catalog->entries())
+                if (key.kind == assets::AssetKind::Texture && file.textureRole == texture.role)
+                    choices.push_back(key.id);
         }
     }
 
@@ -65,18 +68,6 @@ namespace gts::tools
         return composition ? composition->dirty() : (surface && !revision) || history.dirty();
     }
 
-    void AssetBrowserSession::registerTexture(const std::filesystem::path& relative)
-    {
-        for (auto& [key, doc] : documents)
-            if (doc.surface)
-                for (auto& t : assets::surfaceTextures)
-                    if (relative.parent_path().filename() == t.role)
-                    {
-                        auto& choices = doc.textures.at(t.key);
-                        choices.push_back(relative.generic_string());
-                        std::ranges::sort(choices);
-                    }
-    }
     void AssetBrowserSession::finishSurface(const std::string& id, bool saved)
     {
         for (auto& [key, doc] : documents)
@@ -145,9 +136,15 @@ namespace gts::tools
         select(key);
     }
 
+    const TextureSettings& AssetDocument::currentTexture() const
+    {
+        const auto* pending = draft();
+        return pending ? pending->texture.value() : texture.value();
+    }
+
     bool AssetDocument::canPlace() const
     {
-        return valid && !surface && error.empty() && !sourceMissing && !dirty();
+        return valid && !texture && !surface && error.empty() && !sourceMissing && !dirty();
     }
 
     const AssetDocument::Draft* AssetDocument::draft() const
@@ -213,6 +210,19 @@ namespace gts::tools
         }
         if (!editable)
             return selection;
+        if (texture && command.type == ToolCommandType::EditTexture)
+        {
+            Draft before;
+            before.texture = currentTexture();
+            auto after     = before;
+            if (command.value == "role")
+                after.texture->role = assets::textureRoles.at(command.uintValue);
+            else if (command.value == "mipmaps")
+                after.texture->mipmaps = command.uintValue != 0;
+            if (before != after)
+                history.record({before, after});
+            return selection;
+        }
         if (surface && command.type == ToolCommandType::EditSurface)
         {
             Draft before{{}, {}, currentSurface()};
@@ -279,6 +289,26 @@ namespace gts::tools
         {
             namespace fs    = std::filesystem;
             const bool copy = command.type == ToolCommandType::SaveModelAs;
+            if (texture)
+            {
+                if (!dirty())
+                    return selection;
+                const auto next = currentTexture();
+                if (next.role != texture->role && !users.empty())
+                    throw std::runtime_error("Clear texture assignments before changing its usage.");
+                PendingSave save(manifestPath, revision);
+                GtsJsonParser::replaceFile(save.stagingPath(),
+                                           GtsJsonValue::Object{{"version", 1},
+                                                                {"id", next.id},
+                                                                {"displayName", displayName},
+                                                                {"role", next.role},
+                                                                {"mipmaps", next.mipmaps}});
+                revision = save.publish();
+                texture  = next;
+                history.markSaved();
+                editStatus = "Saved texture settings. Rebuild to recook.";
+                return selection;
+            }
             if (surface)
             {
                 if (!dirty())
@@ -288,13 +318,13 @@ namespace gts::tools
                 if (!revision && assets::AssetCatalog(root).entries().contains({assets::AssetKind::Material, value.id}))
                     throw std::runtime_error("Material ID already exists: " + value.id);
                 PendingSave source(manifestPath, revision);
-                value.save(source.stagingPath(), root);
+                value.save(source.stagingPath(), *catalog);
                 const auto path = assets::materialProduct("resources", value.id);
                 if (fs::weakly_canonical("resources") == fs::weakly_canonical(root))
                     throw std::runtime_error("Choose a separate runtime directory");
                 PendingSave cooked(path, sourceRevision(path));
                 std::string error;
-                if (!rendering::MaterialAssetSerializer::writeFile(value.cook(root), cooked.stagingPath(), &error))
+                if (!rendering::MaterialAssetSerializer::writeFile(value.cook(*catalog), cooked.stagingPath(), &error))
                     throw std::runtime_error(error);
                 cooked.checkSource();
                 revision = source.publish();
@@ -325,22 +355,19 @@ namespace gts::tools
             auto updated = assets::saveAssetEdits(save.stagingPath(), colliders(), appearances(), parts, manifest);
             if (copy)
             {
-                const auto& id = command.value;
-                if (id.empty() ||
-                    id.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") !=
-                        std::string::npos)
-                    throw std::runtime_error("Use letters, digits, hyphens or underscores for the new model ID");
+                ResourceTarget target;
+                target.name            = command.value;
+                target.type            = ResourceType::Model;
                 const auto dir         = sourcePath.parent_path();
-                const auto destination = dir.parent_path() / id;
-                if (assets::AssetCatalog(catalog->resources()).entries().contains({assets::AssetKind::Model, id}) ||
-                    fs::exists(destination))
-                    throw std::runtime_error("Model ID or directory already exists: " + id);
-                auto json = GtsJsonParser::loadFile(save.stagingPath());
-                json.set("id", id);
-                json.set("displayName", id);
+                target.folder          = dir.parent_path().lexically_relative(catalog->resources());
+                target.source          = dir / fs::path(manifest.sourceModelPath).filename();
+                const auto destination = target.destination();
+                auto       json        = GtsJsonParser::loadFile(save.stagingPath());
+                json.set("id", Uuid::generate());
+                json.set("displayName", target.name);
                 const auto staging = destination.string() + ".pending";
                 if (!fs::create_directory(staging))
-                    throw std::runtime_error("Model copy already pending: " + id);
+                    throw std::runtime_error("Model copy already pending: " + target.name);
                 try
                 {
                     for (const auto& path : {manifest.sourceModelPath, manifest.baseColorTexturePath})
@@ -360,7 +387,7 @@ namespace gts::tools
                     fs::remove_all(staging, ignored);
                     throw;
                 }
-                editStatus = "Saved copy " + id + ". Rebuild to stage the new model.";
+                editStatus = "Saved copy " + target.name + ". Rebuild to stage the new model.";
                 return selection;
             }
             revision    = save.publish();
@@ -373,11 +400,21 @@ namespace gts::tools
         case ToolCommandType::RevertAsset:
         {
             const auto observed = sourceRevision(manifestPath);
+            if (texture)
+            {
+                const assets::AssetCatalog project(catalog->resources());
+                const auto&                saved = project.resolve({assets::AssetKind::Texture, texture->id});
+                texture->role                    = saved.textureRole;
+                texture->mipmaps                 = saved.mipmaps;
+                revision                         = observed;
+                history                          = {};
+                return selection;
+            }
             if (surface)
             {
                 if (revision)
                 {
-                    auto loaded = assets::loadMaterial(manifestPath, catalog->resources());
+                    auto loaded = assets::loadMaterial(manifestPath, *catalog);
                     if (loaded.id != surface->id)
                         throw std::runtime_error("Material ID changed. Reopen this file.");
                     surface     = loaded;
@@ -539,17 +576,20 @@ namespace gts::tools
                                                 });
         if (first == roots.end())
             return;
-        const auto models  = fs::weakly_canonical(*first);
-        const auto root    = models.parent_path();
-        const bool changed = listing.refresh({models, root / "prefabs", root / "particles", root / "materials"});
+        const auto models        = fs::weakly_canonical(*first);
+        const auto root          = models.parent_path();
+        const bool changed       = listing.refresh({models, root / "prefabs", root / "particles", root / "materials"});
+        const bool imagesChanged = metadata.refresh({root / "textures", root / "pictures", root / "fonts"});
         decltype(revisions) next;
+        for (const auto& file : metadata.files())
+            next.emplace(file, std::pair{fs::last_write_time(file), fs::file_size(file)});
         for (const auto& file : listing.files())
         {
             std::error_code error;
             const auto      time = fs::last_write_time(file, error);
             next.emplace(file, std::pair{time, fs::file_size(file, error)});
         }
-        if (!changed && next == revisions)
+        if (!changed && !imagesChanged && next == revisions)
             return;
         next.swap(revisions);
         const auto modified = [&](const fs::path& path)
@@ -568,20 +608,15 @@ namespace gts::tools
             std::map<std::string, fs::path> discovered;
             for (const auto& file : listing.files())
             {
-                const auto relative = file.lexically_relative(root);
-                const auto category = *relative.begin();
                 if (fs::weakly_canonical(file) != file)
                     throw std::runtime_error("Project files must resolve inside their category: " + file.string());
-                if (category == "particles")
-                {
-                    const auto key = "particle:" + file.lexically_relative(root / category).generic_string();
-                    if (!discovered.emplace(key, file).second)
-                        throw std::runtime_error("Ambiguous resource: " + key);
-                }
             }
             library = std::make_shared<scene::CompositionLibrary>(root);
             users   = library->validateProject();
-            paths   = std::move(discovered);
+            for (const auto& [key, location] : library->catalog().entries())
+                if (key.kind == assets::AssetKind::Particle)
+                    discovered.emplace("particle:" + key.id, location.path);
+            paths = std::move(discovered);
         }
         catch (const std::exception& error)
         {
@@ -606,6 +641,8 @@ namespace gts::tools
                     modelIds.emplace(file.path, key.id);
 
         index = std::make_shared<ProjectIndex>();
+        if (library)
+            index->catalog = std::shared_ptr<const assets::AssetCatalog>(library, &library->catalog());
         for (auto& [key, file] : paths)
             if (key.starts_with("particle:"))
                 index->effects.push_back(key.substr(9));
@@ -665,12 +702,45 @@ namespace gts::tools
                 entry.error = error.what();
             }
         }
+        if (index->catalog)
+            for (const auto& [key, file] : index->catalog->entries())
+            {
+                if (key.kind != assets::AssetKind::Texture)
+                    continue;
+                auto& entry        = entries.emplace_back();
+                entry.catalog      = index->catalog;
+                entry.valid        = true;
+                entry.editable     = models == projectAssets;
+                entry.texture      = TextureSettings{key.id, file.textureRole, file.mipmaps};
+                entry.resourcePath = file.path.lexically_relative(root).generic_string();
+                entry.displayName  = file.displayName;
+                entry.manifestPath = file.path.string() + ".meta";
+                entry.revision     = sourceRevision(entry.manifestPath);
+                entry.users        = users[key];
+                const auto staged  = fs::path("resources") / entry.resourcePath;
+                if (fs::exists(assets::expectedCookedTextureAssetPath(staged)) && fs::exists(staged.string() + ".meta"))
+                {
+                    const auto                 settings = GtsJsonParser::loadFile(staged.string() + ".meta");
+                    rendering::TextureCookRole role;
+                    if (settings.requireString("id") == key.id &&
+                        rendering::parseTextureCookRole(settings.requireString("role"), role))
+                    {
+                        entry.thumbnail      = staged.generic_string();
+                        entry.thumbnailSpace = rendering::colorSpaceForTextureCookRole(role);
+                    }
+                }
+            }
         std::ranges::sort(entries, {}, &ProjectAsset::manifestPath);
         // Keep orphaned edits visible until explicitly discarded.
         for (auto& [key, doc] : documents)
         {
             const auto saved  = std::ranges::find(entries, key, &ProjectAsset::key);
             doc.sourceMissing = saved == entries.end() || saved->manifestPath != doc.manifestPath;
+            if (doc.surface && index->catalog)
+            {
+                doc.catalog = index->catalog;
+                doc.refreshTextures();
+            }
             if (doc.surface && !doc.revision)
             {
                 doc.sourceMissing = false;
@@ -716,7 +786,8 @@ namespace gts::tools
                                         library->catalog().resolve({assets::AssetKind::Model, visual->modelId}).path))
                                     return true;
                             if (const auto* effect = std::get_if<scene::Effect>(&node.source))
-                                if (modified(root / "particles" / effect->path))
+                                if (modified(
+                                        library->catalog().resolve({assets::AssetKind::Particle, effect->id}).path))
                                     return true;
                             if (self(self, node.children))
                                 return true;
@@ -727,7 +798,7 @@ namespace gts::tools
                     {
                         auto updated = draft.content;
                         library->resolveReferences(updated);
-                        if (updated.references(draft.fileName))
+                        if (updated.references(draft.definitionId))
                             throw std::runtime_error("Circular prefab link");
                         draft.content        = std::move(updated);
                         draft.refreshPreview = true;
@@ -756,8 +827,8 @@ namespace gts::tools
             doc.catalog = saved->catalog;
             if (!doc.history.dirty())
                 doc.revision = saved->revision;
-            if (!doc.history.dirty() &&
-                (doc.manifest != saved->manifest || doc.surface != saved->surface || !doc.valid))
+            if (!doc.history.dirty() && (doc.texture != saved->texture || doc.manifest != saved->manifest ||
+                                         doc.surface != saved->surface || !doc.valid))
             {
                 doc = AssetDocument{*saved};
             }

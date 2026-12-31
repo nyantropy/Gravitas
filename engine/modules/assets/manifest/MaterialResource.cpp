@@ -1,3 +1,5 @@
+#include "AssetCatalog.h"
+#include "Uuid.h"
 #include "MaterialResource.h"
 
 #include <stdexcept>
@@ -16,28 +18,19 @@ namespace gts::assets
                 throw std::runtime_error("Expected a file under " + root.string() + ": " + path.string());
         }
     } // namespace
-    void MaterialResource::validate(const std::filesystem::path& resources) const
+    void MaterialResource::validate(const AssetCatalog& catalog) const
     {
-        if (id.empty() ||
-            id.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") !=
-                std::string::npos ||
-            displayName.find_first_not_of(" \r\n\t") == std::string::npos)
-            throw std::runtime_error("Expected a material ID (letters, digits, - or _) and display name");
+        if (!Uuid::valid(id) || displayName.find_first_not_of(" \r\n\t") == std::string::npos)
+            throw std::runtime_error("Expected a material UUID and display name");
         for (const auto& texture : surfaceTextures)
         {
             const auto& file = this->*texture.value;
             if (file.empty())
                 continue;
-            const auto dir = std::filesystem::path("textures/materials") / texture.role;
-            const auto ext = std::filesystem::path(file).extension();
-            if ((unlit && texture.value != &MaterialResource::baseTexture) ||
-                !file.starts_with(dir.generic_string() + "/") ||
-                file != std::filesystem::path(file).lexically_normal().generic_string() ||
-                (ext != ".png" && ext != ".jpeg" && ext != ".jpg") ||
-                !std::filesystem::is_regular_file(resources / file))
-                throw std::runtime_error(id + ": " + texture.label + " requires a compatible PNG/JPEG under " +
-                                         dir.string() + ": " + file);
-            requireInside(resources / file, resources / dir);
+            const auto& image = catalog.resolve({AssetKind::Texture, file});
+            if ((unlit && texture.value != &MaterialResource::baseTexture) || image.textureRole != texture.role)
+                throw std::runtime_error(displayName + ": incompatible " + texture.label + " texture " +
+                                         image.displayName);
         }
         const MaterialResource defaults;
         for (auto& parameter : surfaceParameters)
@@ -56,9 +49,9 @@ namespace gts::assets
         if ((unlit && emission != defaults.emission) || (ramp.empty() && rimColor != defaults.rimColor))
             throw std::runtime_error(id + ": emission requires lit shading and rim color requires a ramp");
     }
-    rendering::MaterialAssetData MaterialResource::cook(const std::filesystem::path& resources) const
+    rendering::MaterialAssetData MaterialResource::cook(const AssetCatalog& catalog) const
     {
-        validate(resources);
+        validate(catalog);
         rendering::MaterialAssetData output;
         output.id                 = rendering::stableAssetIdFromLogicalPath("material:" + id);
         output.debugName          = displayName;
@@ -81,7 +74,9 @@ namespace gts::assets
             if (path.empty())
                 return;
             reference = rendering::AssetReference::fromLogicalPath(
-                ("../" + expectedCookedTextureAssetPath(path).generic_string()));
+                ("../" + expectedCookedTextureAssetPath(
+                             catalog.resolve({AssetKind::Texture, path}).path.lexically_relative(catalog.resources()))
+                             .generic_string()));
             output.dependencies.push_back(reference);
         };
         bind(baseTexture, output.baseColorTexture);
@@ -91,11 +86,11 @@ namespace gts::assets
         bind(ramp, output.ramp);
         return output;
     }
-    void MaterialResource::save(const std::filesystem::path& path, const std::filesystem::path& resources) const
+    void MaterialResource::save(const std::filesystem::path& path, const AssetCatalog& catalog) const
     {
-        requireInside(path, resources / "materials");
-        validate(resources);
-        GtsJsonValue::Object fields{{"version", 1},
+        requireInside(path, catalog.resources() / "materials");
+        validate(catalog);
+        GtsJsonValue::Object fields{{"version", 2},
                                     {"id", id},
                                     {"displayName", displayName},
                                     {"shader", unlit ? "unlit" : "lit"},
@@ -108,12 +103,12 @@ namespace gts::assets
             fields.emplace_back(t.key, this->*t.value);
         GtsJsonParser::replaceFile(path, fields);
     }
-    MaterialResource loadMaterial(const std::filesystem::path& path, const std::filesystem::path& resources)
+    MaterialResource loadMaterial(const std::filesystem::path& path, const AssetCatalog& catalog)
     {
-        requireInside(path, resources / "materials");
+        requireInside(path, catalog.resources() / "materials");
         const auto json = GtsJsonParser::loadFile(path);
-        if (json.requireInt32("version") != 1)
-            throw std::runtime_error("Unsupported material version, expected 1");
+        if (json.requireInt32("version") != 2)
+            throw std::runtime_error("Unsupported material version, expected 2");
         MaterialResource result;
         result.id          = json.requireNonBlankString("id");
         result.displayName = json.requireNonBlankString("displayName");
@@ -130,7 +125,7 @@ namespace gts::assets
             result.*t.value = json.requireString(t.key);
         if (json.asObject().size() != 7 + std::size(surfaceParameters) + std::size(surfaceTextures))
             throw std::runtime_error("Unsupported material properties in " + path.string());
-        result.validate(resources);
+        result.validate(catalog);
         return result;
     }
 } // namespace gts::assets

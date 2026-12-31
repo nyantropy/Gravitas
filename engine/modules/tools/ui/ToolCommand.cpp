@@ -2,7 +2,7 @@
 #include "MaterialResource.h"
 #include "RuntimeAssetPolicy.h"
 #include "GtsPaths.h"
-#include "SceneComposition.h"
+#include <algorithm>
 #include <stdexcept>
 #include <cstddef>
 #include <cstdint>
@@ -16,8 +16,8 @@ namespace gts::tools
     std::filesystem::path ResourceTarget::destination() const
     {
         namespace fs = std::filesystem;
-        if (!scene::validCompositionName(id) || name.find_first_not_of(" \t\n\r") == std::string::npos)
-            throw std::invalid_argument("Enter a name and a valid ID (letters, digits, - or _)");
+        if (name.find_first_not_of(" \t\n\r") == std::string::npos)
+            throw std::invalid_argument("Enter a display name");
         const auto root    = fs::weakly_canonical(GtsPaths::getProjectRoot() / "resources");
         const auto ext     = source.extension().string();
         const bool model   = type == ResourceType::Model;
@@ -28,8 +28,13 @@ namespace gts::tools
             throw std::invalid_argument("Choose a self-contained .glb");
         if (texture && ext != ".png" && ext != ".jpg" && ext != ".jpeg")
             throw std::invalid_argument("Choose a PNG or JPEG");
-        const auto destination =
-            root / folder / (type == ResourceType::Folder || model ? id : id + (texture ? ext : ".json"));
+        std::string stem = name;
+        for (auto& c : stem)
+            if (std::string_view("\\/:*?\"<>|. ").find(c) != std::string_view::npos ||
+                static_cast<unsigned char>(c) < 32)
+                c = '_';
+        const auto suffix      = type == ResourceType::Folder || model ? "" : texture ? ext : ".json";
+        auto       destination = root / folder / (stem + suffix);
         if (folder.empty() || folder.is_absolute() || folder.lexically_normal() != folder || *folder.begin() == ".." ||
             fs::weakly_canonical(destination) != destination)
             throw std::invalid_argument("Choose a project folder");
@@ -60,8 +65,8 @@ namespace gts::tools
                  (type == ResourceType::Effect && *folder.begin() != "particles") ||
                  (type == ResourceType::Prefab && *folder.begin() != "prefabs"))
             throw std::invalid_argument("Choose a project folder for this resource");
-        if (fs::exists(fs::symlink_status(destination)))
-            throw std::runtime_error("Already exists: " + destination.lexically_relative(root).generic_string());
+        for (int i = 2; fs::exists(fs::symlink_status(destination)); ++i)
+            destination = root / folder / (stem + "_" + std::to_string(i) + suffix);
         return destination;
     }
 

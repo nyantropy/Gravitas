@@ -1,3 +1,4 @@
+#include "GtsJsonParser.h"
 #include "EngineToolShellSystem.h"
 #include "RendererParticleSceneFeature.h"
 #include "RenderingControllerContext.h"
@@ -82,7 +83,7 @@ namespace gts::tools
             {
                 const auto add = [&](const ParticleEditorSession& effect)
                 {
-                    view.documents.push_back({effect.path(),
+                    view.documents.push_back({"particle:" + effect.asset().id,
                                               effect.title(),
                                               view.editingEffect && &effect == &particleSession,
                                               "particle",
@@ -129,7 +130,7 @@ namespace gts::tools
 
         const auto* asset =
             activeWorkspace == ToolWorkspace::Assets && !view.editingEffect ? assetSession.selected() : nullptr;
-        const bool canInspect = asset ? asset->valid && !asset->prefab && !asset->surface
+        const bool canInspect = asset ? asset->valid && !asset->prefab && !asset->texture && !asset->surface
                                       : view.canInspect && view.colliderSource != ColliderSource::ReadOnly;
         if (!view.debugGuidesAvailable || (!view.colliderFilter.solids && !view.colliderFilter.triggers) || !canInspect)
             return;
@@ -169,7 +170,7 @@ namespace gts::tools
         view.assetSearch                        = assetSession.filter();
         view.assets.reserve(assets.size());
         const bool canPlace  = view.isolated || view.activeWorkspace == ToolWorkspace::World;
-        const bool canAssign = asset && asset->editable && !asset->surface && !asset->prefab &&
+        const bool canAssign = asset && asset->editable && !asset->texture && !asset->surface && !asset->prefab &&
                                view.activeWorkspace == ToolWorkspace::Assets && !view.editingEffect && !view.isolated;
         for (const auto& entry : assets)
         {
@@ -177,19 +178,20 @@ namespace gts::tools
                 continue;
             auto& row  = view.assets.emplace_back();
             row.id     = entry.key();
-            row.folder = (entry.prefab || entry.surface
+            row.folder = (entry.texture || entry.prefab || entry.surface
                               ? std::filesystem::path(entry.resourcePath).parent_path()
                               : std::filesystem::path("assets") /
                                     std::filesystem::path(entry.resourcePath).parent_path().parent_path())
                              .generic_string();
-            if (entry.valid && entry.error.empty() && (entry.surface ? canAssign : canPlace))
+            if (!entry.texture && entry.valid && entry.error.empty() && (entry.surface ? canAssign : canPlace))
                 row.dragKey = row.id;
             row.usage   = entry.users.empty() ? "No authored users"
                                               : std::to_string(entry.users.size()) + " users / " + entry.users.front();
             row.warning = !entry.valid || !entry.error.empty();
             row.primary = entry.displayName;
-            row.secondary = entry.surface ? "Material" : entry.prefab ? "Prefab" : "Model";
+            row.secondary = entry.texture ? "Texture" : entry.surface ? "Material" : entry.prefab ? "Prefab" : "Model";
             row.thumbnail = entry.thumbnail;
+            row.thumbnailSpace = entry.thumbnailSpace;
             if (!entry.valid)
                 row.secondary = "Invalid";
         }
@@ -207,24 +209,23 @@ namespace gts::tools
             }
         for (const auto& effect : effectRows)
         {
-            if (!toolui::matchesSearch("particle:" + effect.primary, view.assetSearch))
+            if (!toolui::matchesSearch("particle:" + effect.primary + " " + effect.folder + " " + effect.id,
+                                       view.assetSearch))
                 continue;
-            const auto path = std::filesystem::path(effect.primary);
-            auto&      row  = view.assets.emplace_back();
-            row.id          = effect.id;
-            if (canPlace && assetSession.files().contains(effect.dragKey))
-                row.dragKey = effect.dragKey;
-            row.primary   = path.filename().string();
-            row.kind      = ObjectKind::Effect;
-            row.secondary = effect.primary.starts_with("Runtime/") ? "Runtime FX" : "Effect";
-            row.folder    = (effect.primary.starts_with("Project/")
-                                 ? std::filesystem::path("particles") / path.parent_path().lexically_relative("Project")
-                                 : path.parent_path())
-                                .lexically_normal()
-                                .generic_string();
+            auto& row = view.assets.emplace_back(effect);
+            if (canPlace && assetSession.files().contains(row.id))
+                row.dragKey = row.id;
         }
         if (view.activeWorkspace == ToolWorkspace::World || view.editingEffect)
             return;
+        view.textureSelected = asset && asset->texture;
+        if (view.textureSelected)
+        {
+            view.texturePreview      = asset->thumbnail;
+            view.texturePreviewSpace = asset->thumbnailSpace;
+            if (view.texturePreview.empty())
+                view.previewMessage = "Rebuild to stage this texture";
+        }
         view.surfaceSelected = asset && asset->surface;
         view.prefabSelected  = asset && asset->prefab;
         view.assetTitle      = asset ? asset->displayName : "None";
@@ -246,7 +247,7 @@ namespace gts::tools
             view.previewMessage = "Open a resource in Project or choose Create";
         else if (!asset->valid)
             view.previewMessage = asset->error;
-        else
+        else if (!asset->texture)
             view.previewMessage = previewCoordinator.assetError(asset->manifestPath);
         view.status = asset ? asset->manifestPath : "";
         if (!asset || !asset->valid)
@@ -346,11 +347,20 @@ namespace gts::tools
 
     void EngineToolShellSystem::refreshEffectRows(ECSWorld& world)
     {
-        const auto               projectDirectory = ParticleEditorSession::projectDirectory();
-        std::vector<std::string> effectPaths;
+        effectRows.clear();
+        runtimeEffectPaths.clear();
+        const auto index = assetSession.projectIndex();
         for (const auto& [key, file] : assetSession.files())
-            if (key.starts_with("particle:"))
-                effectPaths.push_back(file.generic_string());
+        {
+            const auto& location = index->catalog->resolve({assets::AssetKind::Particle, key.substr(9)});
+            auto&       row      = effectRows.emplace_back();
+            row.id               = key;
+            row.kind             = ObjectKind::Effect;
+            row.primary          = location.displayName;
+            row.folder           = file.parent_path().lexically_relative(index->catalog->resources()).generic_string();
+            row.secondary        = "Effect";
+        }
+        std::vector<std::string> effectPaths;
         runtimeEffects.refresh({"resources/particles"});
         for (const auto& file : runtimeEffects.files())
             effectPaths.push_back(file.generic_string());
@@ -364,49 +374,36 @@ namespace gts::tools
                     effectPaths.push_back(emitter.effectPath);
             });
 
-        if (!particleSession.path().empty())
-            effectPaths.push_back(particleSession.path());
-
         for (auto& path : effectPaths)
             path = effectPath(path);
-        const auto runtime = effectPath("resources/particles") + "/";
-        const auto project = effectPath(projectDirectory) + "/";
-        if (project != runtime)
-            std::erase_if(effectPaths,
-                          [&](const std::string& path)
-                          {
-                              return path.starts_with(runtime) &&
-                                     assetSession.files().contains("particle:" + path.substr(runtime.size()));
-                          });
-        std::sort(effectPaths.begin(),
-                  effectPaths.end(),
-                  [&](const auto& left, const auto& right)
-                  {
-                      const bool local = left.starts_with(project);
-                      return local == right.starts_with(project) ? left < right : local;
-                  });
+        std::ranges::sort(effectPaths);
         effectPaths.erase(std::unique(effectPaths.begin(), effectPaths.end()), effectPaths.end());
-
-        if (std::ranges::equal(effectPaths, effectRows, {}, {}, &ToolSelectableRowData::id))
-            return;
-
-        effectRows.clear();
-        effectRows.reserve(effectPaths.size());
         for (const auto& path : effectPaths)
         {
-            std::filesystem::path label(path);
-            label.replace_extension();
-            auto& effect = effectRows.emplace_back();
-            effect.id    = path;
-            if (path.starts_with(project))
+            try
             {
-                effect.dragKey = "particle:" + path.substr(project.size());
-                label          = "Project" / label.lexically_relative(project);
+                const auto json = GtsJsonParser::loadFile(path);
+                const auto key  = "particle:" + json.requireNonBlankString("id");
+                if (assetSession.files().contains(key) || !runtimeEffectPaths.emplace(key, path).second)
+                    continue;
+                auto& row     = effectRows.emplace_back();
+                row.id        = key;
+                row.primary   = json.requireObject("metadata").requireNonBlankString("name");
+                row.kind      = ObjectKind::Effect;
+                row.secondary = "Runtime FX";
+                row.folder    = "Runtime";
             }
-            else if (path.starts_with(runtime))
-                label = "Runtime" / label.lexically_relative(runtime);
-            effect.primary = label.generic_string();
+            catch (const std::exception& error)
+            {
+                auto& row   = effectRows.emplace_back();
+                row.id      = path;
+                row.primary = std::filesystem::path(path).stem().string();
+                row.warning = true;
+                row.usage   = error.what();
+                row.kind    = ObjectKind::Effect;
+                row.folder  = "Runtime";
+            }
         }
+        std::ranges::sort(effectRows, {}, &ToolSelectableRowData::primary);
     }
-
 } // namespace gts::tools

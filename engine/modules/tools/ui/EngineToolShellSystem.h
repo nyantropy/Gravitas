@@ -84,6 +84,7 @@ namespace gts::tools
 
         DirectoryListing                   runtimeEffects{".json"};
         std::vector<ToolSelectableRowData> effectRows;
+        std::map<std::string, std::string> runtimeEffectPaths;
         bool                               editingEffect = false;
         struct EffectSelection
         {

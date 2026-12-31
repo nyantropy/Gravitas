@@ -49,6 +49,8 @@ namespace gts::vn
 
     struct DialoguePresentation
     {
+        std::string                        assetId;
+        std::map<std::string, std::string> imagePaths;
         DialogueMode                       mode = DialogueMode::World;
         std::vector<DialogueStage>         stages{1};
         std::map<std::string, DialogueCue> nodes;

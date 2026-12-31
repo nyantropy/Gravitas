@@ -28,13 +28,12 @@ namespace gts::tools
         std::vector<std::filesystem::path>     paths;
         std::vector<gts::ui::UiDropdownOption> sources;
         std::vector<gts::ui::UiDropdownOption> choices;
-        gts::ui::UiTextFieldWidget             name, id;
+        gts::ui::UiTextFieldWidget             name;
         gts::ui::UiLabelWidget                 path;
         gts::ui::UiButtonWidget                accept, cancel, fromModel;
         std::vector<gts::ui::UiDropdownOption> pivots;
         uint32_t                               pivot    = 0;
         bool                                   useModel = false;
-        bool                                   customId = false;
         bool                                   valid    = false;
     };
 } // namespace gts::tools

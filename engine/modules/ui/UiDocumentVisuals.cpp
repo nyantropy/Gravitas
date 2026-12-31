@@ -93,7 +93,7 @@ UiTextData UiDocument::resolveTextData(const UiNode& node, const UiTheme* theme)
     {
         if (!style.typography.fontAsset.empty())
             data.fontAsset = style.typography.fontAsset;
-        data.scale         = style.typography.scale;
+        data.scale = style.typography.scale;
         if (style.typography.fontSizePixels > 0.0f)
             data.fontSizePixels = style.typography.fontSizePixels;
         data.lineHeight    = style.typography.lineHeight;
@@ -182,7 +182,7 @@ void UiDocument::rebuildVisualRecursive(UiHandle       handle,
             const UiVec2 unit         = data.usePixelMetrics ? metrics.unitsPerPixel() : UiVec2{1.0f, 1.0f};
             const UiVec2 offset       = style.hasShadowOffset ? style.shadowOffset : data.shadowOffset;
             const UiVec2 shadowOffset{offset.x * unit.x, offset.y * unit.y};
-            const float  shadowBlur   = style.hasShadowBlur ? style.shadowBlur : data.shadowBlur;
+            const float  shadowBlur = style.hasShadowBlur ? style.shadowBlur : data.shadowBlur;
             if (style.hasOpacity)
             {
                 borderColor.a *= style.opacity;
@@ -207,8 +207,8 @@ void UiDocument::rebuildVisualRecursive(UiHandle       handle,
                     constexpr int ShadowLayers = 6;
                     for (int layer = ShadowLayers; layer >= 1; --layer)
                     {
-                        const float t      = static_cast<float>(layer) / static_cast<float>(ShadowLayers);
-                        const float spread = shadowBlur * t;
+                        const float t       = static_cast<float>(layer) / static_cast<float>(ShadowLayers);
+                        const float spread  = shadowBlur * t;
                         const float spreadX = spread * unit.x;
                         const float spreadY = spread * unit.y;
                         const float weight =
@@ -300,7 +300,8 @@ void UiDocument::rebuildVisualRecursive(UiHandle       handle,
                              skin.type == UiPanelSkinType::Image ? skin.tint : data.tint,
                              data.imageAspect,
                              data.rotation,
-                             data.fitInside});
+                             data.fitInside,
+                             data.colorSpace});
         break;
     }
 
@@ -325,7 +326,7 @@ void UiDocument::rebuildVisualRecursive(UiHandle       handle,
 
     case UiNodeType::Text:
     {
-        const UiTextData data = resolveTextData(node, theme);
+        const UiTextData data  = resolveTextData(node, theme);
         const UiVec2     scale = textScale(data);
         visualList.primitives.push_back(UiTextPrimitive{node.handle,
                                                         node.computedLayout.bounds,

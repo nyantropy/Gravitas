@@ -2,4 +2,4 @@
 
 #include <cstdint>
 
-inline constexpr uint32_t CurrentParticleEffectSchemaVersion = 9u;
+inline constexpr uint32_t CurrentParticleEffectSchemaVersion = 10u;

@@ -1,4 +1,5 @@
 #include "DialogueEditorSession.h"
+#include "Uuid.h"
 #include "DialogueOperations.h"
 #include "GtsJsonParser.h"
 
@@ -423,6 +424,8 @@ namespace gts::tools
                 previous->finishTyping();
             auto& draft                     = drafts[file];
             auto& graph                     = draft.document.graph;
+            graph.assetId                   = Uuid::generate();
+            draft.presentation.assetId      = Uuid::generate();
             graph.id                        = graphId;
             graph.startNode                 = "start";
             graph.nodes[graph.startNode].id = graph.startNode;
@@ -461,7 +464,7 @@ namespace gts::tools
         {
             DialogueDraft draft;
             draft.graphRevision = sourceRevision(sourcePath(root, file));
-            draft.document   = dialogue::DialogueGraphDocument::load(root / file, dialogue::DialogueReadMode::Editing);
+            draft.document = dialogue::DialogueGraphDocument::load(root / file, dialogue::DialogueReadMode::Editing);
             const auto presentationPath = sourcePath(catalog.presentationDirectory, file);
             draft.presentationRevision  = sourceRevision(presentationPath);
             if (draft.presentationRevision)
@@ -469,6 +472,8 @@ namespace gts::tools
                 draft.presentation = vn::DialoguePresentation::load(
                     presentationPath, draft.document.graph, dialogue::DialogueReadMode::Editing);
             }
+            else
+                draft.presentation.assetId = Uuid::generate();
             draft.arrange(true);
             draft.selection = draft.order.front();
             draft.pan -= draft.document.positions.at(draft.selection);

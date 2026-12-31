@@ -7,6 +7,7 @@
 
 namespace gts::assets
 {
+    class AssetCatalog;
     struct MaterialResource
     {
         std::string                  id;
@@ -29,10 +30,10 @@ namespace gts::assets
         float                        highlightThreshold = .97f;
         float                        highlightSoftness  = .015f;
         float                        highlightStrength  = 0;
-        rendering::MaterialAssetData cook(const std::filesystem::path& resources) const;
-        void                         validate(const std::filesystem::path& resources) const;
-        void save(const std::filesystem::path& path, const std::filesystem::path& resources) const;
-        bool operator==(const MaterialResource&) const = default;
+        rendering::MaterialAssetData cook(const AssetCatalog& catalog) const;
+        void                         validate(const AssetCatalog& catalog) const;
+        void                         save(const std::filesystem::path& path, const AssetCatalog& catalog) const;
+        bool                         operator==(const MaterialResource&) const = default;
     };
 
     struct SurfaceParameter
@@ -70,5 +71,5 @@ namespace gts::assets
          "metallic-roughness"},
         {"emissionTexture", "Emission map", &MaterialResource::emissionTexture, "emissive"},
         {"ramp", "Toon ramp", &MaterialResource::ramp, "ramp"}};
-    MaterialResource loadMaterial(const std::filesystem::path& path, const std::filesystem::path& resources);
+    MaterialResource loadMaterial(const std::filesystem::path& path, const AssetCatalog& catalog);
 } // namespace gts::assets

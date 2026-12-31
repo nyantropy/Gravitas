@@ -8,10 +8,17 @@
 
 namespace gts::tools
 {
+    struct DialogueImage
+    {
+        std::string id;
+        std::string displayName;
+        std::string path;
+    };
+
     struct DialogueToolCatalog
     {
         dialogue::DialogueOperations operations;
         std::filesystem::path        presentationDirectory;
-        std::vector<std::string>     images;
+        std::vector<DialogueImage>   images;
     };
 } // namespace gts::tools

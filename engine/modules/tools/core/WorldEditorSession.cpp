@@ -183,12 +183,12 @@ namespace gts::tools
                                    bool                                 anchored)
     {
         auto&      world  = ctx.world;
-        const auto anchor = anchored ? prefabAnchor(world, next->fileName) : INVALID_ENTITY;
+        const auto anchor = anchored ? prefabAnchor(world, next->definitionId) : INVALID_ENTITY;
         if (anchored)
             CompositionDocument::validate(next->content, *markerCatalog);
         const auto replacement = spawnDocument(ctx, next->content, anchor, catalog());
         if (anchor != INVALID_ENTITY)
-            replaceChild(world, anchor, next->fileName, replacement);
+            replaceChild(world, anchor, next->definitionId, replacement);
         if (sceneAnchor == INVALID_ENTITY && world.hasComponent<TransformComponent>(root))
             world.destroyEntity(root);
         draft = std::move(next);
@@ -231,7 +231,7 @@ namespace gts::tools
 
     void WorldEditorSession::syncScene(ECSWorld& world, EngineToolStateComponent& state)
     {
-        if (sceneAnchor != INVALID_ENTITY && transform::findAttachment(world, sceneAnchor, draft->openedName) != root)
+        if (sceneAnchor != INVALID_ENTITY && transform::findAttachment(world, sceneAnchor, draft->openedId) != root)
         {
             auto markers          = std::move(markerCatalog);
             *this                 = WorldEditorSession{};
@@ -568,8 +568,7 @@ namespace gts::tools
             }
             if (first)
             {
-                if (draft->content.id.empty() && !draft->fileName.empty())
-                    draft->content.name = draft->fileName;
+
                 draft->content.placement.position = position;
                 root                              = spawnDocument(ctx, draft->content, INVALID_ENTITY, catalog());
             }
@@ -621,11 +620,11 @@ namespace gts::tools
 
         // Load the editor document first so the host borrows exactly the revision World will edit.
         scene::CompositionLibrary library(projectResources());
-        if (!draft->openedName.empty())
+        if (!draft->openedId.empty())
         {
-            reload.file        = draft->openedName;
+            reload.file        = draft->openedId;
             reload.destination = draft->path;
-            const auto path    = library.catalog().resolve({assets::AssetKind::Prefab, draft->openedName}).path;
+            const auto path    = library.catalog().resolve({assets::AssetKind::Prefab, draft->openedId}).path;
             reload.revision    = sourceRevision(path);
             reload.document    = library.load(path);
             CompositionDocument::validate(*reload.document, *markerCatalog);
@@ -667,12 +666,12 @@ namespace gts::tools
                                    : spawnDocument(ctx, *reload.document, INVALID_ENTITY, catalog());
             if (root == INVALID_ENTITY)
                 throw std::runtime_error("Missing scene placement: " + reload.file);
-            sceneAnchor       = anchor;
-            draft->content    = *reload.document;
-            draft->path       = reload.destination;
-            draft->openedName = reload.file;
-            draft->fileName   = reload.file;
-            draft->revision   = reload.revision;
+            sceneAnchor         = anchor;
+            draft->content      = *reload.document;
+            draft->path         = reload.destination;
+            draft->openedId     = reload.file;
+            draft->definitionId = reload.file;
+            draft->revision     = reload.revision;
             draft->history.markSaved();
         }
         Entity selected = tree.restore(world, root, reload.tree);
@@ -697,7 +696,7 @@ namespace gts::tools
         bookmark.selection       = path;
         const Entity replacement = spawnDocument(ctx, content, sceneAnchor, catalog());
         if (sceneAnchor != INVALID_ENTITY)
-            replaceChild(world, sceneAnchor, draft->openedName, replacement);
+            replaceChild(world, sceneAnchor, draft->openedId, replacement);
         else if (world.hasComponent<TransformComponent>(root))
             world.destroyEntity(root);
         draft->content = content;
@@ -726,10 +725,10 @@ namespace gts::tools
     {
         if (sceneAnchor != INVALID_ENTITY)
         {
-            auto restored      = std::make_shared<CompositionDocument>();
-            restored->fileName = restored->openedName = draft->openedName;
-            restored->path                            = draft->path;
-            restored->revision                        = sourceRevision(restored->path);
+            auto restored          = std::make_shared<CompositionDocument>();
+            restored->definitionId = restored->openedId = draft->openedId;
+            restored->path                              = draft->path;
+            restored->revision                          = sourceRevision(restored->path);
             restored->content = *scene::CompositionLibrary(projectResources()).load(restored->path);
             mount(ctx, state, std::move(restored), true);
         }
@@ -749,7 +748,7 @@ namespace gts::tools
     {
         auto& world = ctx.world;
         if (root == INVALID_ENTITY ||
-            (sceneAnchor != INVALID_ENTITY && transform::findAttachment(world, sceneAnchor, draft->openedName) != root))
+            (sceneAnchor != INVALID_ENTITY && transform::findAttachment(world, sceneAnchor, draft->openedId) != root))
             return;
         try
         {
@@ -901,6 +900,7 @@ namespace gts::tools
                 scene::Node node;
                 if (command.type == ToolCommandType::AttachEffect)
                 {
+                    editCatalog.reset();
                     auto request = draft->effectTargets.extract(command.value);
                     if (request.empty())
                         throw std::runtime_error("Effect saved. Attachment target removed");
@@ -910,7 +910,7 @@ namespace gts::tools
                     if (target == INVALID_ENTITY)
                         throw std::runtime_error("Effect saved. Attachment target moved");
                     state.selectedEntity = target;
-                    node.name            = std::filesystem::path(command.value).stem().string();
+                    node.name            = command.target.name;
                     node.source          = scene::Effect{command.value};
                 }
                 else
@@ -1295,10 +1295,10 @@ namespace gts::tools
                 {
                     try
                     {
-                        const auto saved = library.prefab(draft->openedName);
+                        const auto saved = library.prefab(draft->openedId);
                         replaceChild(world,
                                      sceneAnchor,
-                                     draft->openedName,
+                                     draft->openedId,
                                      spawnDocument(ctx, *saved, sceneAnchor, library.catalog()));
                     }
                     catch (...)
@@ -1315,9 +1315,9 @@ namespace gts::tools
 
                 draft = std::make_shared<CompositionDocument>();
                 liveTargets.clear();
-                renameAfterLoad = command.boolValue;
-                draft->path     = path;
-                draft->fileName = draft->openedName = name;
+                renameAfterLoad     = command.boolValue;
+                draft->path         = path;
+                draft->definitionId = draft->openedId = name;
                 select(state, target, "Loaded " + path.filename().string());
                 tree.openDocument(replacement, true);
                 sceneAnchor = nextAnchor;
@@ -1380,8 +1380,8 @@ namespace gts::tools
                                         ToolShellView&              view)
     {
         auto& world = ctx.world;
-        if (view.project && !view.project->entries.empty() && view.project->entries.front().catalog)
-            editCatalog = view.project->entries.front().catalog;
+        if (view.project && view.project->catalog)
+            editCatalog = view.project->catalog;
         inspector.refreshChoices(view.project);
         if (const Entity picked = std::exchange(state.extendPick, INVALID_ENTITY); picked != INVALID_ENTITY)
         {
@@ -1438,7 +1438,7 @@ namespace gts::tools
         view.documentDirty = draft->dirty();
 
         const auto targets = proxyTargets(world);
-        view.documentName  = draft->fileName;
+        view.documentName  = draft->definitionId.empty() ? "" : draft->content.name;
         view.hasDocument   = root != INVALID_ENTITY;
         inspector.additions(view.additions);
 
@@ -1491,9 +1491,12 @@ namespace gts::tools
                 if (revealed == root || anchored)
                 {
                     const auto& source =
-                        anchored ? world.getComponent<ToolPrefabAnchorComponent>(parentEntity).name : draft->openedName;
-                    info.properties.push_back(
-                        readOnlyProperty("source", "Prefab", source.empty() ? "Unsaved" : source + ".json"));
+                        anchored ? world.getComponent<ToolPrefabAnchorComponent>(parentEntity).name : draft->openedId;
+                    info.properties.push_back(readOnlyProperty(
+                        "source",
+                        "Prefab",
+                        source.empty() ? "Unsaved"
+                                       : catalog().resolve({assets::AssetKind::Prefab, source}).displayName));
                 }
                 else if (link != INVALID_ENTITY)
                     info.properties.push_back(readOnlyProperty("link", "Linked to", entityDisplayName(world, link)));
@@ -1523,7 +1526,7 @@ namespace gts::tools
             hierarchy.title     = draft->content.name;
             for (const auto& item : draft->selection)
                 hierarchy.title += " / " + item;
-            hierarchy.properties.push_back(readOnlyProperty("scope", "Save edits", draft->fileName));
+            hierarchy.properties.push_back(readOnlyProperty("scope", "Save edits", draft->content.name));
             hierarchy.labelWidth = 0.30f;
             {
                 auto& parent        = hierarchy.properties.emplace_back();

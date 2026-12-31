@@ -1,4 +1,5 @@
 #include "ParticleEffectAssetIO.h"
+#include "Uuid.h"
 #include "GtsJsonParser.h"
 
 #include <algorithm>
@@ -376,12 +377,17 @@ namespace
             ids.push_back(emitter.stableId);
             if (emitter.modules.empty())
                 throw std::invalid_argument("Missing modules for emitter " + emitter.stableId);
+            for (const auto& module : emitter.modules)
+                for (const auto& parameter : module.parameters)
+                    if ((parameter.id == "textureId" || parameter.id == "modelId") && !parameter.stringValue.empty() &&
+                        !gts::Uuid::valid(parameter.stringValue))
+                        throw std::invalid_argument("Expected a UUID for " + parameter.id);
             const auto&        atlas = emitter.flipbook;
             constexpr uint32_t limit = std::numeric_limits<int32_t>::max();
             const uint64_t     cells = uint64_t{atlas.columns} * atlas.rows;
-            if (!atlas.columns || !atlas.rows || !atlas.frameCount || atlas.frameRate < 0 ||
-                atlas.columns > limit || atlas.rows > limit || atlas.frameCount > limit ||
-                cells > std::numeric_limits<uint32_t>::max() || atlas.frameCount > cells)
+            if (!atlas.columns || !atlas.rows || !atlas.frameCount || atlas.frameRate < 0 || atlas.columns > limit ||
+                atlas.rows > limit || atlas.frameCount > limit || cells > std::numeric_limits<uint32_t>::max() ||
+                atlas.frameCount > cells)
                 throw std::invalid_argument("Invalid flipbook dimensions or frame rate for " + emitter.stableId);
         }
     }
@@ -412,13 +418,16 @@ namespace gts::particles
             if (root.findUInt32("schemaVersion") != CurrentParticleEffectSchemaVersion)
                 throw std::invalid_argument("Expected particle effect schema " +
                                             std::to_string(CurrentParticleEffectSchemaVersion));
-            root.requireOnlyKeys({"schemaVersion", "metadata", "preview", "emitters"});
+            root.requireOnlyKeys({"schemaVersion", "id", "metadata", "preview", "emitters"});
             ParticleEffectAsset loaded;
-            const auto&         metadata = root.requireObject("metadata");
-            loaded.metadata.name         = metadata.requireString("name");
-            loaded.metadata.description  = metadata.requireString("description");
-            loaded.metadata.author       = metadata.requireString("author");
-            const auto& preview          = root.requireObject("preview");
+            loaded.id = root.requireNonBlankString("id");
+            if (!Uuid::valid(loaded.id))
+                throw std::invalid_argument("Invalid effect UUID: " + loaded.id);
+            const auto& metadata        = root.requireObject("metadata");
+            loaded.metadata.name        = metadata.requireString("name");
+            loaded.metadata.description = metadata.requireString("description");
+            loaded.metadata.author      = metadata.requireString("author");
+            const auto& preview         = root.requireObject("preview");
             if (!readVec4(preview.find("backgroundColor"), loaded.preview.backgroundColor))
                 throw std::invalid_argument("Invalid particle preview color");
             loaded.preview.cameraPosition = preview.requireVec3("cameraPosition");
@@ -459,6 +468,8 @@ namespace gts::particles
     {
         try
         {
+            if (!Uuid::valid(asset.id))
+                return false;
             validateEmitterSettings(asset);
             for (const auto& emitter : asset.emitters)
                 if (!validateParticleEffectGraph(emitter))
@@ -473,6 +484,7 @@ namespace gts::particles
             emitters.push_back(emitterJson(emitter));
         const GtsJsonValue root = GtsJsonValue::Object{
             {"schemaVersion", CurrentParticleEffectSchemaVersion},
+            {"id", asset.id},
             {"metadata",
              GtsJsonValue::Object{{"name", asset.metadata.name},
                                   {"description", asset.metadata.description},
@@ -542,6 +554,17 @@ namespace gts::particles
     bool saveParticleEffect(const std::string& path, const ParticleEmitterComponent& emitter)
     {
         ParticleEffectAsset asset;
+        std::error_code     error;
+        if (std::filesystem::exists(path, error))
+        {
+            if (!loadParticleEffectAsset(path, asset))
+                return false;
+            asset.emitters.clear();
+        }
+        else if (error)
+            return false;
+        else
+            asset.id = Uuid::generate();
         asset.metadata.name = std::filesystem::path(path).stem().string();
 
         ParticleEffectEmitter effectEmitter;

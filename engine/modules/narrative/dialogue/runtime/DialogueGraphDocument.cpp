@@ -1,3 +1,4 @@
+#include "Uuid.h"
 #include "DialogueGraphDocument.h"
 
 #include <algorithm>
@@ -13,7 +14,7 @@ namespace gts::dialogue
 {
     namespace
     {
-        constexpr int GraphVersion = 1;
+        constexpr int GraphVersion = 2;
 
         template <typename Operation>
         void readOperations(const GtsJsonValue& source, std::string_view key, std::vector<Operation>& operations)
@@ -60,12 +61,15 @@ namespace gts::dialogue
         {
             if (json.requireInt32("version") != GraphVersion)
                 throw std::invalid_argument("Unsupported dialogue graph version");
-            json.requireOnlyKeys({"version", "id", "startNode", "nodes", "editor"});
+            json.requireOnlyKeys({"version", "assetId", "id", "startNode", "nodes", "editor"});
 
             DialogueGraphDocument document;
-            auto&                 graph = document.graph;
-            graph.id                    = json.requireNonBlankString("id");
-            graph.startNode             = json.requireNonBlankString("startNode");
+            document.graph.assetId = json.requireNonBlankString("assetId");
+            if (!Uuid::valid(document.graph.assetId))
+                throw std::invalid_argument("Invalid dialogue asset UUID");
+            auto& graph     = document.graph;
+            graph.id        = json.requireNonBlankString("id");
+            graph.startNode = json.requireNonBlankString("startNode");
             for (const auto& entry : json.requireArray("nodes", 1))
             {
                 const auto& id            = entry.requireNonBlankString("id");
@@ -199,8 +203,11 @@ namespace gts::dialogue
             nodes.push_back(std::move(entry));
         }
 
-        GtsJsonValue json = GtsJsonValue::Object{
-            {"version", GraphVersion}, {"id", graph.id}, {"startNode", graph.startNode}, {"nodes", std::move(nodes)}};
+        GtsJsonValue json = GtsJsonValue::Object{{"version", GraphVersion},
+                                                 {"assetId", graph.assetId},
+                                                 {"id", graph.id},
+                                                 {"startNode", graph.startNode},
+                                                 {"nodes", std::move(nodes)}};
         if (!positions.empty())
         {
             GtsJsonValue::Object layout;

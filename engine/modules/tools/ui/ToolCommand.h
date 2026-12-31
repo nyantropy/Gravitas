@@ -72,6 +72,7 @@ namespace gts::tools
         CloseDocument,
         AssignSurface,
         EditSurface,
+        EditTexture,
         PreviewSurface,
         SaveModelAs,
         SaveAsset,

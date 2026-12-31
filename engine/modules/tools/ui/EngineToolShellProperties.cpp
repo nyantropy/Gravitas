@@ -36,10 +36,40 @@ namespace gts::tools
                 {
                     const auto split = reference.find(" / ");
                     const auto file  = std::filesystem::path(reference.substr(0, split)).stem().string();
-                    users.properties.push_back(readOnlyProperty(
-                        "user." + std::to_string(users.properties.size()), file, reference.substr(split + 3)));
+                    users.properties.push_back(
+                        readOnlyProperty("user." + std::to_string(users.properties.size()),
+                                         file,
+                                         split == std::string::npos ? "" : reference.substr(split + 3)));
                 }
                 view.propertySections.push_back(std::move(users));
+            }
+            if (asset->texture)
+            {
+                const auto& current = asset->currentTexture();
+                auto&       section = view.propertySections.emplace_back();
+                section.title       = "Texture import";
+                section.properties.push_back(readOnlyProperty("image.file", "File", asset->resourcePath));
+                auto& role         = section.properties.emplace_back();
+                role.id            = "role";
+                role.displayName   = "Usage";
+                role.kind          = ToolPropertyKind::Enum;
+                role.command.type  = ToolCommandType::EditTexture;
+                role.command.value = role.id;
+                for (uint32_t i = 0; i < assets::textureRoles.size(); ++i)
+                {
+                    if (current.role == assets::textureRoles[i])
+                        role.uintValue = i;
+                    role.enumValues.push_back({i, assets::textureRoles[i]});
+                }
+                auto& mipmaps         = section.properties.emplace_back();
+                mipmaps.id            = "mipmaps";
+                mipmaps.displayName   = "Mipmaps";
+                mipmaps.kind          = ToolPropertyKind::Enum;
+                mipmaps.enumValues    = {{0, "Off"}, {1, "On"}};
+                mipmaps.uintValue     = current.mipmaps;
+                mipmaps.command.type  = ToolCommandType::EditTexture;
+                mipmaps.command.value = mipmaps.id;
+                return;
             }
             if (asset->surface)
             {
@@ -83,10 +113,10 @@ namespace gts::tools
                         const auto index = static_cast<uint32_t>(map.enumValues.size());
                         if (path == value.*t.value)
                             map.uintValue = index;
-                        map.enumValues.push_back({index,
-                                                  path.empty() ? "None"
-                                                               : path.substr(std::string("textures/materials/").size() +
-                                                                             std::string_view(t.role).size() + 1)});
+                        map.enumValues.push_back(
+                            {index,
+                             path.empty() ? "None"
+                                          : asset->catalog->resolve({assets::AssetKind::Texture, path}).displayName});
                     }
                 }
                 const auto color = [&](const char* key, const char* label, glm::vec3 rgb)
@@ -470,6 +500,25 @@ namespace gts::tools
                     label[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(label[i])));
             }
 
+            if (field && field->assetPicker == gts::particles::ParticleModuleAssetPicker::Texture)
+            {
+                auto& selector       = parameters.properties.emplace_back();
+                selector.id          = std::string(PropertyModuleEnum) + parameter.id;
+                selector.displayName = "Texture";
+                selector.kind        = ToolPropertyKind::Enum;
+                selector.command     = propertyEditCommand(selector.id);
+                selector.enabled     = module->enabled;
+                selector.enumValues.push_back({0, "None"});
+                const auto& entries = assetSession.assets();
+                for (uint32_t i = 0; i < entries.size(); ++i)
+                    if (const auto& image = entries[i].texture; image && assets::supportsParticleTexture(image->role))
+                    {
+                        selector.enumValues.push_back({i + 1, entries[i].displayName});
+                        if (parameter.stringValue == image->id)
+                            selector.uintValue = i + 1;
+                    }
+                continue;
+            }
             if (field && field->assetPicker == gts::particles::ParticleModuleAssetPicker::Mesh &&
                 gts::particles::uintParameter(*module, "primitive") == static_cast<uint32_t>(ParticlePrimitive::Mesh))
             {

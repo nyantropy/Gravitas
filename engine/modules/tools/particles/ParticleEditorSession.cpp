@@ -1,4 +1,6 @@
+#include "ToolCommand.h"
 #include "ParticleEditorSession.h"
+#include "Uuid.h"
 #include "ParticleGraphAuthoring.h"
 #include <algorithm>
 #include <cmath>
@@ -116,8 +118,10 @@ namespace gts::tools
         return GtsPaths::getProjectRoot() / "resources/particles";
     }
 
-    void ParticleEditorSession::create(const std::filesystem::path& path, const std::string& name)
+    void
+    ParticleEditorSession::create(const std::filesystem::path& path, const std::string& name, const std::string& id)
     {
+        currentAsset.id            = id;
         currentAsset.metadata.name = name;
         auto& emitter              = currentAsset.emitters.emplace_back();
         emitter.modules            = gts::particles::buildModulesFromEmitterDescriptor({});
@@ -133,26 +137,13 @@ namespace gts::tools
             status = "NO PARTICLE EFFECT SELECTED";
             return false;
         }
-        if (name.ends_with(".json"))
-            name.resize(name.size() - 5);
-        if (name.empty() || name.front() == ' ' || name.back() == ' ' ||
-            name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_- ") !=
-                std::string::npos)
-        {
-            status = "USE LETTERS, NUMBERS, SPACES, - OR _ FOR THE EFFECT NAME";
-            return false;
-        }
-
-        const auto      path = projectDirectory() / (name + ".json");
-        std::error_code error;
-        const auto      file = std::filesystem::symlink_status(path, error);
-        if (file.type() != std::filesystem::file_type::not_found)
-        {
-            status = error ? "CANNOT CHECK PARTICLE FILE" : "EFFECT ALREADY EXISTS";
-            return false;
-        }
-
-        auto copy          = currentAsset;
+        ResourceTarget target;
+        target.type        = ResourceType::Effect;
+        target.name        = name;
+        target.folder      = "particles";
+        const auto path    = target.destination();
+        auto       copy    = currentAsset;
+        copy.id            = Uuid::generate();
         copy.metadata.name = name;
         if (!writeAsset(path.generic_string(), std::move(copy), status))
             return false;
@@ -394,7 +385,7 @@ namespace gts::tools
         }
         else if (const auto* model = std::get_if<std::string>(&value))
         {
-            if (field->assetPicker != ParticleModuleAssetPicker::Mesh || parameter->stringValue == *model)
+            if (field->assetPicker == ParticleModuleAssetPicker::None || parameter->stringValue == *model)
                 return false;
             parameter->stringValue = *model;
         }

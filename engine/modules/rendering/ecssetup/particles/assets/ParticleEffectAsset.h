@@ -80,6 +80,7 @@ struct ParticleEffectEmitter
 
 struct ParticleEffectAsset
 {
+    std::string                        id;
     ParticleEffectMetadata             metadata;
     ParticleEffectPreviewSettings      preview;
     std::vector<ParticleEffectEmitter> emitters;

@@ -306,7 +306,7 @@ namespace gts::tools
         const auto  key   = doc.manifestPath + "#" + std::to_string(shape);
         if (currentManifestPath == key && previewSurface == value)
             return;
-        const auto asset       = value.cook(doc.catalog->resources());
+        const auto asset       = value.cook(*doc.catalog);
         auto&      runtime     = rendering::materialRuntime(world);
         const auto description = rendering::MaterialAssetRealization::makeInstance(
             asset, runtime.surfaceDefinition(asset.shaderFamily), "resources/materials");

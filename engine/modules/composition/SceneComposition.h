@@ -46,12 +46,11 @@ namespace gts::scene
 
     struct Effect
     {
-        std::string path;
+        std::string id;
         float       intensityScale   = 1.0f;
         float       emissionStrength = 1.0f;
         bool        enabled          = true;
 
-        void validatePath() const;
         void apply(ECSWorld& world, Entity entity, const assets::AssetCatalog& catalog) const;
     };
 

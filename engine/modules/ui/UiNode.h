@@ -44,14 +44,17 @@ struct UiRectData
     bool operator==(const UiRectData&) const = default;
 };
 
+enum class TextureColorSpace;
+
 struct UiImageData
 {
-    std::string     imageAsset;
-    texture_id_type textureID   = 0;
-    UiColor         tint        = {1.0f, 1.0f, 1.0f, 1.0f};
-    float           imageAspect = 1.0f;
-    float           rotation    = 0.0f;
-    bool            fitInside   = false;
+    std::string                      imageAsset;
+    texture_id_type                  textureID   = 0;
+    UiColor                          tint        = {1.0f, 1.0f, 1.0f, 1.0f};
+    float                            imageAspect = 1.0f;
+    float                            rotation    = 0.0f;
+    bool                             fitInside   = false;
+    std::optional<TextureColorSpace> colorSpace{};
 
     bool operator==(const UiImageData&) const = default;
 };

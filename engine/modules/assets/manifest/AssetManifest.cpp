@@ -1,3 +1,4 @@
+#include "Uuid.h"
 #include "AssetManifest.h"
 
 #include <array>
@@ -45,9 +46,7 @@ namespace gts::assets
                     entry.requireOnlyKeys({"slot", "materialId"});
                     const auto& slot = entry.requireNonBlankString("slot");
                     const auto& id   = entry.requireString("materialId");
-                    if (!id.empty() &&
-                        id.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") !=
-                            std::string::npos)
+                    if (!id.empty() && !Uuid::valid(id))
                         throw std::invalid_argument("Invalid material ID: " + id);
                     if (!result.assignments.emplace(slot, id).second)
                         throw std::invalid_argument("Duplicate assignment to " + slot);
@@ -107,9 +106,11 @@ namespace gts::assets
         {
             AssetManifest parsed;
             parsed.version = root.requireInt32("version");
-            if (parsed.version != 3)
-                throw std::invalid_argument("Unsupported model manifest version, expected 3");
-            parsed.id          = root.requireNonBlankString("id");
+            if (parsed.version != 4)
+                throw std::invalid_argument("Unsupported model manifest version, expected 4");
+            parsed.id = root.requireNonBlankString("id");
+            if (!Uuid::valid(parsed.id))
+                throw std::invalid_argument("Invalid model UUID: " + parsed.id);
             parsed.displayName = root.requireString("displayName");
             if (parsed.displayName.empty())
                 throw std::invalid_argument("Manifest displayName must not be empty");

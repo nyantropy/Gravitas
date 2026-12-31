@@ -1,3 +1,4 @@
+#include "Uuid.h"
 #include "DialoguePresentation.h"
 
 #include <array>
@@ -31,10 +32,12 @@ namespace gts::vn
                          dialogue::DialogueReadMode     validationMode = dialogue::DialogueReadMode::Playback)
         {
             DialoguePresentation result;
-            json.requireOnlyKeys({"version", "graph", "mode", "stages", "nodes"});
-            if (json.requireInt32("version") != 1)
+            json.requireOnlyKeys({"version", "assetId", "graph", "mode", "stages", "nodes"});
+            if (json.requireInt32("version") != 2)
                 throw std::invalid_argument("Unsupported dialogue presentation version");
-            if (json.requireString("graph") != graph.id)
+            result.assetId = json.requireNonBlankString("assetId");
+            if (!Uuid::valid(result.assetId) || !Uuid::valid(graph.assetId) ||
+                json.requireString("graph") != graph.assetId)
                 throw std::invalid_argument("Expected presentation for " + graph.id);
             result.mode = readMode(json);
             result.stages.clear();
@@ -43,11 +46,15 @@ namespace gts::vn
                 source.requireOnlyKeys({"background", "portraits"});
                 auto& stage      = result.stages.emplace_back();
                 stage.background = source.requireString("background");
+                if (!stage.background.empty() && !Uuid::valid(stage.background))
+                    throw std::invalid_argument("Expected texture UUID");
                 for (const auto& item : source.requireArray("portraits"))
                 {
                     item.requireOnlyKeys({"image", "x", "y", "width", "height"});
-                    auto& portrait    = stage.portraits.emplace_back();
-                    portrait.image    = item.requireNonBlankString("image");
+                    auto& portrait = stage.portraits.emplace_back();
+                    portrait.image = item.requireNonBlankString("image");
+                    if (!portrait.image.empty() && !Uuid::valid(portrait.image))
+                        throw std::invalid_argument("Expected texture UUID");
                     portrait.position = {item.requireFloat("x", {0, 1}), item.requireFloat("y", {0, 1})};
                     portrait.size     = {item.requireFloat("width", {.01f, 2}), item.requireFloat("height", {.01f, 2})};
                 }
@@ -173,8 +180,9 @@ namespace gts::vn
             if (!item.asObject().empty())
                 overrides.emplace_back(id, std::move(item));
         }
-        const GtsJsonValue json = GtsJsonValue::Object{{"version", 1},
-                                                       {"graph", graph.id},
+        const GtsJsonValue json = GtsJsonValue::Object{{"version", 2},
+                                                       {"assetId", assetId},
+                                                       {"graph", graph.assetId},
                                                        {"mode", std::string(enumName(modes, mode).value())},
                                                        {"stages", std::move(layouts)},
                                                        {"nodes", std::move(overrides)}};

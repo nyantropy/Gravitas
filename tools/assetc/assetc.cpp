@@ -149,11 +149,12 @@ int main(int argc, char** argv)
     {
         try
         {
-            const auto surface = gts::assets::loadMaterial(argv[3], argv[2]);
-            const auto path    = gts::assets::materialProduct(argv[4], surface.id);
+            const gts::assets::AssetCatalog catalog(argv[2]);
+            const auto                      surface = gts::assets::loadMaterial(argv[3], catalog);
+            const auto                      path    = gts::assets::materialProduct(argv[4], surface.id);
             fs::create_directories(path.parent_path());
             std::string error;
-            if (!gts::rendering::MaterialAssetSerializer::writeFile(surface.cook(argv[2]), path, &error))
+            if (!gts::rendering::MaterialAssetSerializer::writeFile(surface.cook(catalog), path, &error))
                 throw std::runtime_error(error);
             return 0;
         }

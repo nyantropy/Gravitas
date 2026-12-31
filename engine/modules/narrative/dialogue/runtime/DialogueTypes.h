@@ -79,6 +79,7 @@ namespace gts::dialogue
 
     struct DialogueGraph
     {
+        std::string                                   assetId;
         std::string                                   id;
         std::string                                   startNode;
         std::unordered_map<std::string, DialogueNode> nodes;

@@ -147,8 +147,8 @@ namespace gts::scene
             visual->prepare(context, catalog).preload(context);
         if (const auto* effect = std::get_if<Effect>(&source))
         {
-            effect->validatePath();
-            ParticleEffectComponent particle{(catalog.resources() / "particles" / effect->path).generic_string()};
+            ParticleEffectComponent particle{
+                catalog.resolve({assets::AssetKind::Particle, effect->id}).path.generic_string()};
             particle.preload(context.world);
         }
         const auto* link = std::get_if<PrefabReference>(&source);
@@ -201,9 +201,8 @@ namespace gts::scene
 
     void Effect::apply(ECSWorld& world, Entity entity, const assets::AssetCatalog& catalog) const
     {
-        validatePath();
         ParticleEffectComponent component;
-        component.effectPath       = (catalog.resources() / "particles" / path).lexically_normal().generic_string();
+        component.effectPath       = catalog.resolve({assets::AssetKind::Particle, id}).path.generic_string();
         component.enabled          = enabled;
         component.intensityScale   = intensityScale;
         component.emissionStrength = emissionStrength;

@@ -36,7 +36,7 @@ namespace gts::assets
 
     struct AssetManifest
     {
-        int                                 version = 3;
+        int                                 version = 4;
         std::string                         id;
         std::string                         displayName;
         std::string                         sourceModelPath;

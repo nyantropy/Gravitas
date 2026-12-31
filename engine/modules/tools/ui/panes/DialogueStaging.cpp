@@ -98,11 +98,12 @@ namespace gts::tools
         number(characterRows, amplitude, "Amplitude");
         number(characterRows, frequency, "Rate (Hz)");
 
-        paths = catalog.images;
+        for (const auto& image : catalog.images)
+            paths.push_back(image.id);
         backgrounds.push_back({0, "Solid black"});
         for (std::uint32_t i = 0; i < paths.size(); ++i)
         {
-            const auto label = std::filesystem::path(paths[i]).stem().string();
+            const auto& label = catalog.images[i].displayName;
             images.push_back({i, label});
             backgrounds.push_back({i + 1, label});
         }

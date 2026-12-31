@@ -1,4 +1,5 @@
 #include "CompositionDocument.h"
+#include "Uuid.h"
 #include "GtsPaths.h"
 #include <stdexcept>
 #include <algorithm>
@@ -100,26 +101,26 @@ namespace gts::tools
 
     void CompositionDocument::save(const MarkerToolCatalog& markers)
     {
-        if (!scene::validCompositionName(fileName) || path.empty())
+        if (!Uuid::valid(definitionId) || path.empty())
             throw std::runtime_error("Choose a project name before saving");
         scene::CompositionLibrary library(GtsPaths::getProjectRoot() / "resources");
         if (!revision)
         {
-            if (library.catalog().entries().contains({assets::AssetKind::Prefab, fileName}))
-                throw std::runtime_error("Prefab ID already exists: " + fileName);
+            if (library.catalog().entries().contains({assets::AssetKind::Prefab, definitionId}))
+                throw std::runtime_error("Prefab ID already exists: " + definitionId);
         }
         PendingSave save(path, revision);
         auto        saved = content;
-        saved.id          = fileName;
+        saved.id          = definitionId;
         library.resolveReferences(saved);
-        if (saved.references(fileName))
-            throw std::runtime_error("Circular prefab link: " + fileName);
+        if (saved.references(definitionId))
+            throw std::runtime_error("Circular prefab link: " + definitionId);
         validate(saved, markers);
         saved.save(save.stagingPath());
-        revision   = save.publish();
-        content    = std::move(saved);
-        openedName = fileName;
-        creating   = false;
+        revision = save.publish();
+        content  = std::move(saved);
+        openedId = definitionId;
+        creating = false;
         history.markSaved();
     }
 } // namespace gts::tools

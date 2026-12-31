@@ -34,7 +34,7 @@ namespace gts::tools
     {
         const AssetDocument* asset = nullptr;
         std::string          markerType;
-        std::string          effectPath;
+        std::string          effectId;
     };
 
     struct WorldReload

@@ -143,7 +143,7 @@ namespace gts::tools
             }
         }
         const auto path = target.destination();
-        if (target.id == draft->fileName ||
+        if (target.id == draft->definitionId ||
             library.catalog().entries().contains({assets::AssetKind::Prefab, target.id}))
             throw std::runtime_error("Choose a new prefab ID");
         definition.name = target.name;

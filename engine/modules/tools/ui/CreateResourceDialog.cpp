@@ -1,3 +1,4 @@
+#include "Uuid.h"
 #include "CreateResourceDialog.h"
 #include "ToolCommand.h"
 #include "GtsKey.h"
@@ -33,6 +34,7 @@ namespace gts::tools
         if (modal != UI_INVALID_MODAL)
             return;
         target               = {};
+        target.id            = Uuid::generate();
         const auto requested = std::filesystem::path(folder);
         if (!requested.empty())
             for (size_t i = 0; i < roots.size(); ++i)
@@ -65,7 +67,6 @@ namespace gts::tools
             target.type   = ResourceType::Material;
             target.folder = "materials";
         }
-        customId = false;
         pivots   = preview;
         pivot    = pivots.empty() ? 0 : pivots.front().value;
         useModel = purpose == CreatePurpose::Extract;
@@ -104,8 +105,6 @@ namespace gts::tools
         name.build(context,
                    panel,
                    toolButton(font, "Display name", toolui::rect(.05f, .34f, .90f, .09f), ToolTheme::bodyTextScale));
-        id.build(
-            context, panel, toolButton(font, "ID", toolui::rect(.05f, .45f, .90f, .09f), ToolTheme::bodyTextScale));
         folders.build(context, panel, toolDropdown(font, "Folder", toolui::rect(.05f, .56f, .90f, .09f)));
         path.build(
             context,
@@ -168,7 +167,7 @@ namespace gts::tools
             files.sync(context, sources, selected == paths.end() ? 0 : static_cast<uint32_t>(selected - paths.begin()));
         }
         gts::ui::setWidgetState(context, files.root(), importing, importing, importing);
-        for (auto control : {folders.root(), name.root(), id.root()})
+        for (auto control : {folders.root(), name.root()})
             gts::ui::setWidgetState(context, control, !reimport, !reimport, !reimport);
         if (choices.empty() && target.type == ResourceType::Texture)
         {
@@ -224,9 +223,7 @@ namespace gts::tools
             kind.sync(context, std::vector<gts::ui::UiDropdownOption>{kinds.at(type)}, type);
         folders.sync(context, choices, index);
         name.sync(context, target.name);
-        id.sync(context, target.id);
         styleToolField(context, name);
-        styleToolField(context, id);
         try
         {
             if (importing && target.source.empty())
@@ -281,19 +278,12 @@ namespace gts::tools
                 {
                     target.source = file;
                     target.name   = file.stem().string();
-                    target.id     = target.name;
-                    for (auto& c : target.id)
-                        if (std::string_view("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")
-                                .find(c) == std::string_view::npos)
-                            c = '_';
-                    customId = false;
                 }
             }
         }
         kind.onEvent(context, event);
         folders.onEvent(context, event);
         name.onEvent(context, event);
-        id.onEvent(context, event);
         accept.onEvent(context, event);
         cancel.onEvent(context, event);
         if (auto selected = kind.consumeSelection())
@@ -308,20 +298,8 @@ namespace gts::tools
         }
         if (auto selected = folders.consumeSelection(); selected && *selected < choices.size())
             target.folder = choices[*selected].label;
-        if (id.consumeTextChanged())
-        {
-            customId  = true;
-            target.id = id.text();
-        }
         if (name.consumeTextChanged())
-        {
             target.name = name.text();
-            if (!customId)
-            {
-                target.id = target.name;
-                std::ranges::replace(target.id, ' ', '_');
-            }
-        }
         if (cancel.consumePressed() || event.type == UiEventType::NavigationCancel ||
             (event.type == UiEventType::KeyDown && static_cast<GtsKey>(event.keyCode) == GtsKey::Escape))
             close(context);
@@ -351,7 +329,6 @@ namespace gts::tools
         folders.destroy(context);
         choices.clear();
         name.destroy(context);
-        id.destroy(context);
         path.destroy(context);
         if (fromModel.valid())
             fromModel.destroy(context);

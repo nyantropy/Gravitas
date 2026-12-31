@@ -150,11 +150,11 @@ namespace gts::tools
                 create.target.purpose = view.surfaceSelected ? CreatePurpose::CopyMaterial : CreatePurpose::CopyPrefab;
                 queue.push(std::move(create));
             }
-            else if (action == ToolCommandType::SaveModelAs && !view.prefabSelected)
+            else if (action == ToolCommandType::SaveModelAs && !view.textureSelected && !view.prefabSelected)
                 dialog.open(context,
                             font,
                             action,
-                            {"Save model as", "New model ID in the same category", "Model ID", "Save as"});
+                            {"Save model as", "New model name in the same category", "Display name", "Save as"});
             else if (action == ToolCommandType::SaveParticleEffectAs)
                 dialog.open(
                     context, font, action, {"Save effect as", "New project effect name", "Effect name", "Save as"});
@@ -194,7 +194,7 @@ namespace gts::tools
                          row && row->selected);
         }
         buttons.sync(context, 4, true, ">", first + 2 < docs.size(), false);
-        buttons.sync(context, 5, true, "Save as", active != docs.end(), false);
+        buttons.sync(context, 5, true, "Save as", active != docs.end() && !view.textureSelected, false);
         buttons.sync(context, 6, true, "x", active != docs.end(), false);
         if (view.shortcut)
             activate(context, view, *view.shortcut);
@@ -338,10 +338,10 @@ namespace gts::tools
         auto groupLayout        = context.document.findNode(sceneGroup.root())->layout;
         groupLayout.anchorMax.x = particleWorkspace ? .4f : assets && !view.isolated && !assetEditing ? .38f : .30f;
         context.ui.setLayout(context.surface, sceneGroup.root(), groupLayout);
-        workspaceInfo.setVisible(
-            context,
-            visible && ((assets && !view.prefabSelected && !assetEditing && view.previewMessage.empty()) ||
-                        (particleWorkspace && view.particleLoaded)));
+        workspaceInfo.setVisible(context,
+                                 visible && ((assets && !view.textureSelected && !view.prefabSelected &&
+                                              !assetEditing && view.previewMessage.empty()) ||
+                                             (particleWorkspace && view.particleLoaded)));
         if (assets)
         {
             context.ui.setLayout(context.surface, workspaceInfo.root(), toolui::rect(0.39f, 0, 0.31f, 1));
@@ -388,8 +388,12 @@ namespace gts::tools
             actions.sync(context, 3, showActions, "Restart", view.particleLoaded, false);
         }
         syncToolButton(context, editPrefab, visible && assets && view.prefabSelected, "Edit in World", true, false);
-        syncToolButton(
-            context, place, visible && assets && !view.surfaceSelected, "Add to World", view.canPlace, false);
+        syncToolButton(context,
+                       place,
+                       visible && assets && !view.textureSelected && !view.surfaceSelected,
+                       "Add to World",
+                       view.canPlace,
+                       false);
         const bool editing = world || (visible && view.isolated);
         syncToolButton(context, viewport, world, view.maximized ? "Restore  F11" : "Focus  F11", true, view.maximized);
         syncToolButton(context, reloadScene, world, "Reload", !view.activeSceneName.empty(), false);
@@ -406,7 +410,7 @@ namespace gts::tools
         overlays.update(context, world && view.debugGuidesAvailable, view.overlays);
         syncToolButton(context,
                        colliderGuides,
-                       visible && assets && !view.prefabSelected && view.debugGuidesAvailable,
+                       visible && assets && !view.textureSelected && !view.prefabSelected && view.debugGuidesAvailable,
                        "Colliders",
                        true,
                        view.colliderFilter.solids);

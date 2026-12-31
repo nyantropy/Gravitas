@@ -6,7 +6,6 @@ namespace gts::tools
     {
     }
 
-
     void
     PreviewPane::build(gts::ui::UiWidgetContext& context, UiHandle parent, BitmapFont* font, const UiLayoutSpec& layout)
     {
@@ -31,13 +30,20 @@ namespace gts::tools
         if (!visible)
             return;
 
-        const bool ready = view.previewTexture != 0 && view.previewMessage.empty();
+        const bool ready = (!view.texturePreview.empty() || view.previewTexture != 0) && view.previewMessage.empty();
         previewImage.setVisible(context, ready);
         placeholder.setVisible(context, !ready);
         if (ready)
         {
             UiImageData imageData;
-            imageData.textureID = view.previewTexture;
+            if (view.textureSelected)
+            {
+                imageData.imageAsset = view.texturePreview;
+                imageData.colorSpace = view.texturePreviewSpace;
+                imageData.fitInside  = true;
+            }
+            else
+                imageData.textureID = view.previewTexture;
             context.ui.setPayload(context.surface, previewImage.root(), imageData);
         }
         else

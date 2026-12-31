@@ -84,8 +84,8 @@ namespace gts::tools
         std::optional<SourceRevision>   revision;
         bool                            creating       = false;
         bool                            refreshPreview = false;
-        std::string                     fileName;
-        std::string                     openedName;
+        std::string                     definitionId;
+        std::string                     openedId;
         ObjectTreeBookmark              bookmark;
         NodePath                        selection;
         std::vector<NodePath>           selectedRoots;

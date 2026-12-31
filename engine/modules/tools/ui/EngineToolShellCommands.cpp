@@ -47,23 +47,37 @@ namespace gts::tools
     void EngineToolShellSystem::activateEffect(ParticleEditorSession effect)
     {
         if (particleSession.hasAsset())
-            inactiveEffects.emplace(particleSession.path(), std::move(particleSession));
+            inactiveEffects.emplace("particle:" + particleSession.asset().id, std::move(particleSession));
         particleSession = std::move(effect);
     }
 
-    bool EngineToolShellSystem::focusEffect(const std::string& path, std::string& status)
+    bool EngineToolShellSystem::focusEffect(const std::string& key, std::string& status)
     {
-        std::error_code error;
-        const auto      key = std::filesystem::weakly_canonical(path, error).generic_string();
-        if (!error && key == particleSession.path() && particleSession.hasAsset())
+        if (particleSession.hasAsset() && key == "particle:" + particleSession.asset().id)
             return true;
         if (auto existing = inactiveEffects.extract(key); existing)
             activateEffect(std::move(existing.mapped()));
         else
         {
+            const auto& project = assetSession.files();
+            std::string path;
+            if (project.contains(key))
+                path = project.at(key).generic_string();
+            else if (runtimeEffectPaths.contains(key))
+                path = runtimeEffectPaths.at(key);
+            else
+            {
+                status = "Effect unavailable: " + key;
+                return false;
+            }
             ParticleEditorSession next;
             if (!next.open(path, status))
                 return false;
+            if (key != "particle:" + next.asset().id)
+            {
+                status = "Effect changed. Refresh Project.";
+                return false;
+            }
             activateEffect(std::move(next));
         }
         return true;
@@ -73,14 +87,18 @@ namespace gts::tools
                                                  EngineToolStateComponent&   state,
                                                  bool                        saved)
     {
-        const auto  relative = std::filesystem::path(particleSession.path())
-                                   .lexically_relative(GtsPaths::getProjectRoot() / "resources/particles")
-                                   .generic_string();
+        const auto& effectId = particleSession.asset().id;
         ToolCommand attach(ToolCommandType::AttachEffect);
-        attach.value = relative;
+        attach.value       = effectId;
+        attach.target.name = particleSession.asset().metadata.name;
+        if (saved)
+        {
+            assetSession.refresh({GtsPaths::getProjectRoot() / "resources/assets"}, false, markerCatalog.get());
+            listingRefreshSeconds = 0;
+        }
         for (const auto& [key, asset] : assetSession.openDocuments())
         {
-            if (!asset.composition || !asset.composition->effectTargets.contains(relative))
+            if (!asset.composition || !asset.composition->effectTargets.contains(effectId))
                 continue;
             editingEffect   = false;
             activeWorkspace = ToolWorkspace::Assets;
@@ -88,18 +106,20 @@ namespace gts::tools
             if (saved)
                 stageCommands.push_back(attach);
             else
-                asset.composition->effectTargets.erase(relative);
+                asset.composition->effectTargets.erase(effectId);
             return;
         }
         const auto doc = worldEditor.currentDocument();
-        if (doc->effectTargets.contains(relative))
+        if (doc->effectTargets.contains(effectId))
         {
             editingEffect   = false;
             activeWorkspace = ToolWorkspace::World;
             if (saved)
+            {
                 worldEditor.execute(ctx, attach, state);
+            }
             else
-                doc->effectTargets.erase(relative);
+                doc->effectTargets.erase(effectId);
         }
     }
 
@@ -332,6 +352,7 @@ namespace gts::tools
             case ToolCommandType::DeleteAppearance:
             case ToolCommandType::SetAppearanceColor:
             case ToolCommandType::AssignSurface:
+            case ToolCommandType::EditTexture:
             case ToolCommandType::EditSurface:
             case ToolCommandType::PreviewSurface:
             case ToolCommandType::SetMaterialColor:
@@ -527,13 +548,13 @@ namespace gts::tools
                                 previewCoordinator.resetAssetPreview(true);
                                 if (auto* doc = assetSession.selected())
                                     doc->editStatus = replace ? "Source replaced. Restart to refresh cached geometry."
-                                                              : "Imported " + id;
+                                                              : "Imported " + target.name;
                             }
                             else
                             {
                                 const auto relative = target.destination().lexically_relative(root);
                                 importResource(target, nullptr);
-                                assetSession.registerTexture(relative);
+
                                 state.status = "Imported " + relative.generic_string();
                                 if (inspectedAsset)
                                     inspectedAsset->editStatus = state.status;
@@ -547,7 +568,7 @@ namespace gts::tools
                             auto current       = worldEditor.currentDocument();
                             auto saved         = *current;
                             saved.path         = path;
-                            saved.fileName     = target.id;
+                            saved.definitionId = target.id;
                             saved.content.name = target.name;
                             saved.save(*markerCatalog);
                             *current = std::move(saved);
@@ -589,10 +610,10 @@ namespace gts::tools
                         if (target.type != ResourceType::Effect)
                         {
                             auto doc        = std::make_shared<CompositionDocument>();
-                            doc->content.id = doc->fileName = target.id;
-                            doc->content.name               = target.name;
-                            doc->path                       = path;
-                            doc->creating                   = true;
+                            doc->content.id = doc->definitionId = target.id;
+                            doc->content.name                   = target.name;
+                            doc->path                           = path;
+                            doc->creating                       = true;
                             if (assets::AssetCatalog(GtsPaths::getProjectRoot() / "resources")
                                     .entries()
                                     .contains({assets::AssetKind::Prefab, target.id}))
@@ -624,19 +645,20 @@ namespace gts::tools
                             previewCoordinator.resetAssetPreview();
                             break;
                         }
-                        if (particleSession.path() == path || inactiveEffects.contains(path.generic_string()))
+                        if (particleSession.path() == path || std::ranges::any_of(inactiveEffects,
+                                                                                  [&](const auto& item)
+                                                                                  {
+                                                                                      return item.second.path() == path;
+                                                                                  }))
                             throw std::runtime_error("Effect already open at " + path.string());
-                        next.create(path, target.name);
+                        next.create(path, target.name, target.id);
                         if (target.purpose == CreatePurpose::AttachEffect)
                         {
                             const auto doc =
                                 inspectedAsset ? inspectedAsset->composition : worldEditor.currentDocument();
                             if (!doc)
                                 throw std::runtime_error("Choose a parent composition");
-                            const auto relative =
-                                path.lexically_relative(GtsPaths::getProjectRoot() / "resources/particles")
-                                    .generic_string();
-                            doc->effectTargets[relative] = doc->selection;
+                            doc->effectTargets[next.asset().id] = doc->selection;
                         }
                         state.status = "New effect. Save to publish.";
                     }
@@ -734,6 +756,14 @@ namespace gts::tools
         if (command.value.starts_with(PropertyModuleParameter))
             return particleSession.setModuleParameter(
                 command.value.substr(PropertyModuleParameter.size()), command.floatValue, status);
+        if (command.value == std::string(PropertyModuleEnum) + "textureId")
+        {
+            const auto& entries = assetSession.assets();
+            if (!command.uintValue)
+                return particleSession.setModuleParameter("textureId", std::string{}, status);
+            const auto& image = entries.at(command.uintValue - 1).texture;
+            return image && particleSession.setModuleParameter("textureId", image->id, status);
+        }
         if (command.value == std::string(PropertyModuleEnum) + "modelId")
         {
             const auto& choices = assetSession.assets();

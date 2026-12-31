@@ -177,6 +177,11 @@ namespace gts::tools
                                                const AssetDrag&                       dragging,
                                                std::span<const ToolCommand>           commands)
     {
+        if (asset && asset->texture)
+        {
+            clear(ctx.world);
+            return;
+        }
         if (asset && asset->valid)
         {
             if (asset->manifestPath == failedManifest)

@@ -1048,8 +1048,9 @@ layer reselects it. Loading and hot reload preserve the caller's random seed and
 defaults to 1 and can exceed 1 for bright HDR effects. It leaves particle
 counts, opacity and timing unchanged and is independent of the saved effect.
 
-Particle files require top-level `schemaVersion: 9`, `metadata`, `preview`
+Particle files require top-level `schemaVersion: 10`, a UUID `id`, `metadata`, `preview`
 and a nonempty `emitters` array. Use the same document for one layer.
+The renderer uses `textureId` for a particle or base-color texture UUID or an empty string.
 Each emitter owns its unique `id`, `name`, `localSpace`, `flipbook`, `modules`
 and `graph`. A module stores its stable ID, type, display name, enabled state
 and a parameter object keyed by field ID. Its definition supplies field types.
@@ -2487,11 +2488,12 @@ document.save(path);
 registry.addGraph(document.graph);
 ```
 
-Version 1 uses the following JSON structure.
+Version 2 keeps the asset UUID separate from the gameplay graph key.
 
 ```json
 {
-  "version": 1,
+  "version": 2,
+  "assetId": "5f543367-7248-4f83-a8b9-cdb859dff111",
   "id": "crossing",
   "startNode": "ask",
   "nodes": [
@@ -2661,17 +2663,19 @@ system's profile marked as pushed so it can retry.
 belongs to `gravitas_visualnovel`. Load the graph first. Use
 `gts::vn::DialoguePresentation::load(path, graph)` and insert the result in
 the scene's `DialoguePresentationsComponent::graphs` under `graph.id`.
-The application chooses the path. Unregistered graphs use World when
+Resolve background and portrait UUIDs into the transient `imagePaths` map
+before playback. The application chooses the path. Unregistered graphs use World when
 presented by `VNSystem`. Headless `DialogueRuntime` needs no presentation.
 
 ```json
 {
-  "version": 1,
-  "graph": "memory",
+  "version": 2,
+  "assetId": "cacfac63-28c0-4908-be5a-d8d7ed29a7fe",
+  "graph": "5f543367-7248-4f83-a8b9-cdb859dff111",
   "mode": "world",
   "stages": [
-    { "background": "room.png", "portraits": [
-      { "image": "speaker.png", "x": 0.65, "y": 0.5, "width": 0.35, "height": 0.9 }
+    { "background": "8a474db2-780a-4692-bed9-94b48a3ae86b", "portraits": [
+      { "image": "40f665c5-53b2-48c7-8bee-075b4abcf539", "x": 0.65, "y": 0.5, "width": 0.35, "height": 0.9 }
     ] }
   ],
   "nodes": {
@@ -2984,7 +2988,20 @@ material operation remains independent.
 `gts::assets::AssetCatalog` with a resources directory. Use `entries()`,
 `resolve({AssetKind::Prefab, id})` and `model(id)` for discovery, locations
 and parsed model manifests. The snapshot owns returned references. Duplicate
-IDs within a kind and missing lookups throw. Rebuild the snapshot on reload.
+UUIDs across kinds and missing or wrong-kind lookups throw. Rebuild on reload.
+
+Use `gts::Uuid::generate()` from `Uuid.h` once for a new asset or independent
+copy. `Uuid::valid(text)` accepts canonical lowercase UUIDv4 strings. Renames,
+moves and ordinary saves preserve identity. Resolve the expected kind and
+UUID before passing a file path to a runtime loader. Local node names, marker
+IDs, gameplay keys and filenames inside a model package retain their own scope.
+
+Standalone PNG and JPEG files under `textures/`, `pictures/` and `fonts/`
+have an adjacent file such as `spray.png.meta`. Store `version` 1, `id`,
+`displayName`, a `role` from `assets::textureRoles` and boolean `mipmaps`.
+Font descriptors use `.font.meta` with the first three fields. Move the pair
+together. Embedded model images stay in the model. Rebuild after changing
+import settings. Set `UiImageData::colorSpace` for a linear image preview.
 
 Use model IDs for placements and mesh emitters. For direct file access the
 CPU-only `gravitas_asset_manifest` target exposes `gts::assets::loadAssetManifest(path,
@@ -2993,13 +3010,13 @@ errors include the path and leave the previous output intact. For a known
 manifest, `gts::assets::pathRelativeToResourceAssets(path)` returns its
 location relative to the assets directory.
 
-Each version 3 manifest names one adjacent source file. For example, an
+Each version 4 manifest names one adjacent source file. For example, an
 asset folder containing `arch.glb` can use this `asset.json`.
 
 ```json
 {
-  "version": 3,
-  "id": "stone_arch",
+  "version": 4,
+  "id": "428918e4-a8ed-4455-9f7d-85ec103388a3",
   "displayName": "Stone Arch",
   "sourceModel": "arch.glb",
   "materialMode": "cooked_mesh_materials",
@@ -3141,7 +3158,7 @@ playback and owned children survive the change.
 
 #### Cloth surfaces
 
-A version 3 manifest can bind a low-resolution simulation mesh to a visible
+A version 4 manifest can bind a low-resolution simulation mesh to a visible
 garment. Both GLB nodes must be named uniquely, each must own a separate
 mesh, and both must use the same skin. For example, add this field to a
 skinned model manifest.
@@ -3370,7 +3387,7 @@ rendering are excluded.
 
 #### Authored colliders
 
-Version 3 asset manifests and version 6 prefab nodes use the same
+Version 4 asset manifests and version 7 prefab nodes use the same
 optional `colliders` array. The following object shows a solid counter with
 a trigger in front of it. Add the field to the manifest or to a node.
 
@@ -3504,25 +3521,24 @@ draw snapshots. Children retain their own visibility.
 
 #### Shared materials
 
-Place version 1 JSON files under `resources/materials/`. Each has a stable
+Place version 2 JSON files under `resources/materials/`. Each has a stable
 `id` and a nonblank `displayName`. Use `AssetCatalog::material(id)` for the
 definition and `resolve({AssetKind::Material, id})` for its source location.
 Choose **Create → Material** in Project or open `material:<id>` in Assets.
 Preview the draft on a sphere, plane, cube or model. The Inspector lists
 authored users. Save writes the definition and its staged surface, while
 Save as creates a separate ID. Rebuild to stage sources for game launches.
-Use `MaterialResource::save(path, resources)` and `loadMaterial(path, resources)`.
-Version 1 requires `shader` (lit or unlit), linear RGB `baseColor`, `emission`
+Use `MaterialResource::save(path, catalog)` and `loadMaterial(path, catalog)`.
+Version 2 requires `shader` (lit or unlit), linear RGB `baseColor`, `emission`
 and `rimColor` in [0,1], and every field in `surfaceParameters` and
-`surfaceTextures`. The latter describe limits and usage directories.
-Use resource-relative PNG or JPEG files under `textures/materials/<role>/`
+`surfaceTextures`. The latter describe limits and texture roles.
+Use UUIDs of compatible standalone textures
 or empty strings. Surface maps use UV0. Metallic uses B and roughness G.
 A horizontal sRGB ramp enables toon lighting. Keep inactive controls at their
 defaults. Unlit uses only base color and its texture.
 Run `assetc cook-material <resources> <source> <output resources>` to
 write a version 2 cooked material at `materialProduct(output, id)`.
-Stage its JSON and import maps with `--texture-role` matching their role
-directory. Ramps use sRGB and clamp to edge. Texture references resolve
+Stage its JSON and import maps with `--texture-role` matching their metadata. Ramps use sRGB and clamp to edge. Texture references resolve
 relative to the cooked material and keep their own build dependencies.
 Material IDs are unique across folders. Assign materials to model slots.
 `CompositionLibrary::placement` accepts models and prefabs only.
@@ -3584,22 +3600,22 @@ const Entity arch = gts::transform::findAttachment(ctx.world, root, "Arch");
 Construct a `CompositionLibrary` with the resources directory (default
 `resources`). Its `catalog()` indexes models, materials and prefabs. `prefab(id)` loads
 a linked definition.
-Use `validateProject()` to check scenes, prefabs, material assignments and mesh emitter references
+Use `validateProject()` to check prefabs, material assignments and mesh emitter references
 and get the direct authored users of each typed key. `load` checks IDs, appearances
 and effect files without creating entities. `save(path)` checks the document with the same reader before replacing
 the file. Both validate explicit [colliders](#authored-colliders) under their
 ancestors. Instantiation validates inherited shapes and linked placements with
 their actual transforms. Supply an existing parent directory. File and validation
-errors throw. Both operations use version 6 JSON exclusively.
+errors throw. Both operations use version 7 JSON exclusively.
 
 ```json
 {
-  "version": 6, "id": "Gate",
+  "version": 7, "id": "36f0ef3d-6128-44a7-9995-9d914e8d919a",
   "name": "Gate",
   "placement": { "position": [0, 0, 0], "rotation": [0, 0, 0], "scale": [1, 1, 1] },
   "children": [
     {
-      "name": "Arch", "type": "visual", "modelId": "arch",
+      "name": "Arch", "type": "visual", "modelId": "428918e4-a8ed-4455-9f7d-85ec103388a3",
       "local": { "position": [0, 0, 0], "rotation": [0, 0, 0], "scale": [1, 1, 1] },
       "children": [
         {
@@ -3631,7 +3647,7 @@ and nonzero scale. The node's `source` selects its contents.
 | `visual` | `gts::scene::Visual` | A `modelId` selects a manifest. Optional `appearance` selects a named manifest variant. Use either `tint` or `unlitTint` for RGB values in [0, 1]. The default is white with manifest shading. |
 | `terrain` | [`gts::scene::Terrain`](#terrain) | `width`, `depth`, `cellsX`, `cellsZ` and row-major `heights`. Terrain owns its collision. Explicit `colliders` are rejected. The collider follows the surface and has no separate editing controls. |
 | `pointLight` | `PointLightComponent` | RGB `color` and optional `range`, `intensity`, `falloff`, `enabled`, `priority` and `castsShadows`. Light range and intensity are independent of parent scale. |
-| `effect` | `gts::scene::Effect` | A JSON `path` relative to the particles directory beside the assets root, plus optional `enabled`, `intensityScale` and `emissionStrength`. |
+| `effect` | `gts::scene::Effect` | An `effectId` UUID, plus optional `enabled`, `intensityScale` and `emissionStrength`. |
 | `prefab` | `gts::scene::PrefabReference` | Set `prefabId` to the definition ID. Omit `children`. The placement owns its name and local transform. |
 
 For example, this child places a copy of the gate at the south exit.
@@ -3907,7 +3923,7 @@ visualEvaluation, debugDraw, gizmos, assetKey and selected
 emitter/module. Screenshot fields are enabled, afterSeconds, intervalSeconds,
 count, directory and exitAfterCapture. The default workspace is **World**.
 Use `model:<id>`, `material:<id>` or `prefab:<id>` for a catalogue entry.
-Use `particle:folder/effect.json` relative to the project particles directory.
+Use `particle:<id>` for an effect and `texture:<id>` for an image.
 `particle:*` discovers an effect without a project-specific path.
 A target implies Assets and conflicts with any other explicit workspace.
 Only effects accept emitter and module selections. Opening the
@@ -4021,7 +4037,7 @@ callbacks. The host chooses how to stage and load the saved files for playback.
 Set `config.tools.dialogueCatalog.presentationDirectory` to a separate source
 tree. Its default is a sibling directory named `presentations`. Each
 [companion file](#dialogue-presentation-files) has the graph's relative path.
-Supply runtime image paths in `dialogueCatalog.images` for the backdrop and
+Supply UUIDs, names and resolved runtime paths in `dialogueCatalog.images` for the backdrop and
 character pickers. A graph without a companion starts in World mode.
 **Save** stages both files, checks modification times and sizes against the
 opened revisions and publishes the presentation before the graph. A failed
@@ -4455,7 +4471,7 @@ preview from the in-memory effect when you return to Assets. A scene
 change never saves or reloads the file.
 
 Use **Project → Create**, the document **+** or **Ctrl+N** to start a prefab,
-material or particle effect. Choose a display name, ID and folder. Check the
+material or particle effect. Choose a display name and folder. Check the
 derived destination before creating. New documents stay in memory until
 saved. **New folder** creates the directory immediately. A new effect starts
 with one emitter. **Save as** copies an effect including unsaved edits.

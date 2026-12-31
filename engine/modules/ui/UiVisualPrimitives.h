@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <string>
 #include <variant>
 #include <vector>
@@ -14,21 +15,24 @@ struct UiRectPrimitive
     UiRect   bounds;
     UiRect   clipRect;
     UiColor  color;
-    float    cornerRadius = 0.0f;
+    float    cornerRadius   = 0.0f;
     bool     radiusInPixels = false;
 };
 
+enum class TextureColorSpace;
+
 struct UiImagePrimitive
 {
-    UiHandle        source = UI_INVALID_HANDLE;
-    UiRect          bounds;
-    UiRect          clipRect;
-    std::string     imageAsset;
-    texture_id_type textureID = 0;
-    UiColor         tint;
-    float           imageAspect = 1.0f;
-    float           rotation    = 0.0f;
-    bool            fitInside   = false;
+    UiHandle                         source = UI_INVALID_HANDLE;
+    UiRect                           bounds;
+    UiRect                           clipRect;
+    std::string                      imageAsset;
+    texture_id_type                  textureID = 0;
+    UiColor                          tint;
+    float                            imageAspect = 1.0f;
+    float                            rotation    = 0.0f;
+    bool                             fitInside   = false;
+    std::optional<TextureColorSpace> colorSpace{};
 };
 
 struct UiNineSlicePrimitive

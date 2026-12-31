@@ -1,6 +1,7 @@
 #pragma once
 
 #include <compare>
+#include <array>
 #include <filesystem>
 #include <map>
 #include <string>
@@ -10,13 +11,18 @@
 
 namespace gts::assets
 {
-    inline constexpr int CompositionVersion = 6;
+    inline constexpr int CompositionVersion = 7;
 
     enum class AssetKind
     {
         Model,
         Prefab,
-        Material
+        Material,
+        Particle,
+        Texture,
+        Font,
+        Dialogue,
+        Presentation
     };
 
     struct AssetKey
@@ -26,10 +32,25 @@ namespace gts::assets
         auto        operator<=>(const AssetKey&) const = default;
     };
 
+    inline constexpr std::array textureRoles{"base-color",
+                                             "normal",
+                                             "metallic-roughness",
+                                             "emissive",
+                                             "ramp",
+                                             "particle",
+                                             "ui",
+                                             "data",
+                                             "ambient-occlusion",
+                                             "font-atlas"};
+
+    bool supportsParticleTexture(const std::string& role);
+
     struct AssetLocation
     {
         std::filesystem::path path;
         std::string           displayName;
+        std::string           textureRole{};
+        bool                  mipmaps = false;
     };
 
     class AssetCatalog
