@@ -34,7 +34,8 @@ namespace gts::tools
             : execution(std::move(inExecution)),
               shellSystem(
                   execution.preview,
-                  DialogueEditorSession(std::move(execution.dialogueDirectory), std::move(execution.dialogueCatalog)))
+                  DialogueEditorSession(std::move(execution.dialogueDirectory), std::move(execution.dialogueCatalog)),
+                  std::move(execution.markerCatalog))
         {
         }
 
@@ -52,8 +53,8 @@ namespace gts::tools
                 {
                     persistentToolState.pickedPlacementChild = INVALID_ENTITY;
                     persistentToolState.selectedEntity       = invalidToolEntity();
-                    persistentToolState.hoveredEntity   = invalidToolEntity();
-                    persistentToolState.selectionSource = EngineToolSelectionSource::None;
+                    persistentToolState.hoveredEntity        = invalidToolEntity();
+                    persistentToolState.selectionSource      = EngineToolSelectionSource::None;
 
                     persistentGizmoState         = EngineGizmoStateComponent{};
                     persistentGizmoState.enabled = false;
@@ -150,14 +151,14 @@ namespace gts::tools
         {
             persistentToolState.editingRoot          = INVALID_ENTITY;
             persistentToolState.pickedPlacementChild = INVALID_ENTITY;
-            persistentToolState.selectedEntity  = invalidToolEntity();
-            persistentToolState.hoveredEntity   = invalidToolEntity();
-            persistentToolState.selectionSource = EngineToolSelectionSource::None;
+            persistentToolState.selectedEntity       = invalidToolEntity();
+            persistentToolState.hoveredEntity        = invalidToolEntity();
+            persistentToolState.selectionSource      = EngineToolSelectionSource::None;
             persistentToolState.status.clear();
-            persistentGizmoState.hoveredAxis        = EngineGizmoAxis::None;
-            persistentGizmoState.activeAxis         = EngineGizmoAxis::None;
-            persistentGizmoState.activeEntity       = invalidToolEntity();
-            persistentGizmoState.completedEntity    = invalidToolEntity();
+            persistentGizmoState.hoveredAxis     = EngineGizmoAxis::None;
+            persistentGizmoState.activeAxis      = EngineGizmoAxis::None;
+            persistentGizmoState.activeEntity    = invalidToolEntity();
+            persistentGizmoState.completedEntity = invalidToolEntity();
             persistentDebugDrawSettings.resetGuides();
 
             shellSystem.resetScene(execution.preview);

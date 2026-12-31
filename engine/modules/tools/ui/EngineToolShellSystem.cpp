@@ -43,8 +43,10 @@
 
 namespace gts::tools
 {
-    EngineToolShellSystem::EngineToolShellSystem(const ToolPreviewInputs& preview, DialogueEditorSession dialogue)
-        : dialogueSession(std::move(dialogue)), previewCoordinator(preview)
+    EngineToolShellSystem::EngineToolShellSystem(const ToolPreviewInputs& preview,
+                                                 DialogueEditorSession    dialogue,
+                                                 MarkerToolCatalog        markers)
+        : dialogueSession(std::move(dialogue)), markerCatalog(std::move(markers)), previewCoordinator(preview)
     {
     }
 
@@ -52,7 +54,7 @@ namespace gts::tools
     {
         // Only owned editor values can cross worlds. Rebuild the preview from the in-memory effect.
         dialogueSession.previewCanvasSize.reset();
-        EngineToolShellSystem next(preview, std::move(dialogueSession));
+        EngineToolShellSystem next(preview, std::move(dialogueSession), std::move(markerCatalog));
         next.pendingReload        = std::move(pendingReload);
         next.projectOpen          = projectOpen;
         next.activeWorkspace      = activeWorkspace;

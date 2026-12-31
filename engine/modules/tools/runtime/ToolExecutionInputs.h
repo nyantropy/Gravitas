@@ -3,6 +3,7 @@
 #include <filesystem>
 
 #include "DialogueToolCatalog.h"
+#include "MarkerToolCatalog.h"
 #include "RendererExecutionInputs.h"
 #include "RendererWorldInstaller.h"
 
@@ -17,9 +18,10 @@ namespace gts::tools
 
     struct ToolExecutionInputs
     {
-        EcsSystemGroup        timingGroup;
-        ToolPreviewInputs     preview;
-        std::filesystem::path dialogueDirectory;
-        DialogueToolCatalog   dialogueCatalog;
+        EcsSystemGroup                timingGroup;
+        ToolPreviewInputs             preview;
+        std::filesystem::path         dialogueDirectory;
+        DialogueToolCatalog           dialogueCatalog;
+        gts::tools::MarkerToolCatalog markerCatalog;
     };
 } // namespace gts::tools

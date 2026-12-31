@@ -14,6 +14,7 @@
 #include "EngineToolPreviewCoordinator.h"
 #include "DirectoryListing.h"
 #include "DialogueEditorSession.h"
+#include "MarkerToolCatalog.h"
 #include "ParticleEditorSession.h"
 #include "ToolCommand.h"
 #include "ToolPane.h"
@@ -33,7 +34,9 @@ namespace gts::tools
     class EngineToolShellSystem : public ECSControllerSystem
     {
         public:
-        EngineToolShellSystem(const ToolPreviewInputs& preview, DialogueEditorSession dialogue);
+        EngineToolShellSystem(const ToolPreviewInputs& preview,
+                              DialogueEditorSession    dialogue,
+                              MarkerToolCatalog        markers);
 
         void resetScene(const ToolPreviewInputs& preview);
 
@@ -79,6 +82,7 @@ namespace gts::tools
         float                                        listingRefreshSeconds = 0.0f;
         AssetBrowserSession                          assetSession;
         DialogueEditorSession                        dialogueSession;
+        MarkerToolCatalog                            markerCatalog;
         std::vector<ToolCommand>                     stageCommands;
         WorldEditorSession                           worldEditor;
         std::optional<WorldReload>                   pendingReload;

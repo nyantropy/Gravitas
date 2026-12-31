@@ -3,6 +3,7 @@
 #include <filesystem>
 
 #include "DialogueToolCatalog.h"
+#include "MarkerToolCatalog.h"
 
 // settings for our shitty tooling
 struct ToolSettings
@@ -16,4 +17,5 @@ struct ToolSettings
     // Host-owned source directory. Empty disables dialogue discovery.
     std::filesystem::path           dialogueDirectory;
     gts::tools::DialogueToolCatalog dialogueCatalog;
+    gts::tools::MarkerToolCatalog   markerCatalog;
 };

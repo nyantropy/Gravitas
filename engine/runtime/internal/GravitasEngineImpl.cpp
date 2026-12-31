@@ -77,8 +77,7 @@ bool GravitasEngine::Impl::switchScene(std::string name, const GtsSceneTransitio
 
 GravitasEngine::Impl::Impl(EngineConfig config)
     : engineConfig(std::move(config)), jobs(GtsPlatform::jobWorkerCount()), platform(engineConfig.graphics, jobs),
-      gameLoop(engineConfig.simulation),
-      rendererInstaller{platform.graphics().getResourceProvider()},
+      gameLoop(engineConfig.simulation), rendererInstaller{platform.graphics().getResourceProvider()},
       modelInstaller{modelRealizations, rendererInstaller.resources}
 {
     if (engineConfig.tools.debugOverlayEnabledByDefault)
@@ -110,11 +109,12 @@ GravitasEngine::Impl::Impl(EngineConfig config)
     }
     if (engineConfig.tools.enabled)
     {
-        toolRuntime = std::make_unique<gts::tools::EngineToolRuntime>(gts::tools::ToolExecutionInputs{
-            gts::execution::groups::Tools,
-            {gts::execution::rendererExecutionInputs(), rendererInstaller},
-            engineConfig.tools.dialogueDirectory,
-            engineConfig.tools.dialogueCatalog});
+        toolRuntime = std::make_unique<gts::tools::EngineToolRuntime>(
+            gts::tools::ToolExecutionInputs{gts::execution::groups::Tools,
+                                            {gts::execution::rendererExecutionInputs(), rendererInstaller},
+                                            engineConfig.tools.dialogueDirectory,
+                                            engineConfig.tools.dialogueCatalog,
+                                            engineConfig.tools.markerCatalog});
         installEngineModule(*toolRuntime);
     }
 }

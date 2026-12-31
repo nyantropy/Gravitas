@@ -3476,6 +3476,15 @@ draw snapshots. Children retain their own visibility.
 
 #### Scene composition
 
+Supply `config.tools.markerCatalog` (`MarkerToolCatalog.h`) at startup. Each
+`MarkerType` has a stable ID, display label, allowed targets and fields. A field
+uses explicit choices, a local marker reference type or inclusive integer bounds.
+Preview models use catalogue IDs and a local translation. Optional host functions
+snap a position, supply guide boxes or validate a composition by throwing a
+diagnostic. These functions receive borrowed values for the call. Keep gameplay
+and scene handlers in the application. No host code is needed by the cooker.
+
+
 Run `assetc validate-project resources` to validate the complete collection
 before staging. Individual packages still use `cook-assets`.
 
