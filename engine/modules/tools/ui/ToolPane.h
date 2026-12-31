@@ -101,6 +101,7 @@ namespace gts::tools
     {
         std::shared_ptr<const MarkerToolCatalog> markerCatalog;
         std::string                              draggingMarker;
+        CreatePurpose                            createPurpose   = CreatePurpose::Standalone;
         bool                                     isolated        = false;
         bool                                     editingEffect   = false;
         ToolWorkspace                            activeWorkspace = ToolWorkspace::World;

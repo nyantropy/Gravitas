@@ -58,7 +58,7 @@ namespace gts::tools
             return;
         }
         if (view.shortcut == ToolCommandType::RequestCreate)
-            dialog.open(context, font, folder, view.canPlace && !view.prefabSelected);
+            dialog.open(context, font, folder, view.canPlace && !view.prefabSelected, view.createPurpose);
         dialog.sync(context);
         syncToolButton(context, create, true, "Create", true, false);
 
@@ -116,7 +116,7 @@ namespace gts::tools
         create.onEvent(context, event);
         if (create.consumePressed())
         {
-            dialog.open(context, font, folder, view.canPlace && !view.prefabSelected);
+            dialog.open(context, font, folder, view.canPlace && !view.prefabSelected, view.createPurpose);
             return;
         }
         toggle.onEvent(context, event);

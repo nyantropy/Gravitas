@@ -21,7 +21,8 @@ namespace gts::tools
     void CreateResourceDialog::open(gts::ui::UiWidgetContext& context,
                                     BitmapFont*               font,
                                     const std::string&        folder,
-                                    bool                      offerModel)
+                                    bool                      offerModel,
+                                    CreatePurpose             purpose)
     {
         if (modal != UI_INVALID_MODAL)
             return;
@@ -34,6 +35,12 @@ namespace gts::tools
                     target.folder = requested;
                     target.type   = static_cast<ResourceType>(i);
                 }
+        target.purpose = purpose;
+        if (purpose == CreatePurpose::AttachEffect)
+        {
+            target.type   = ResourceType::Effect;
+            target.folder = "particles";
+        }
         customId = false;
         useModel = false;
         overlay  = context.ui.createNode(context.surface, UiNodeType::Rect, context.compositionRoot);
@@ -117,7 +124,10 @@ namespace gts::tools
             std::ranges::find(choices, target.folder.generic_string(), &gts::ui::UiDropdownOption::label);
         const auto index = choice == choices.end() ? 0 : choice->value;
         target.folder    = choices[index].label;
-        kind.sync(context, kinds, type);
+        if (target.purpose == CreatePurpose::Standalone)
+            kind.sync(context, kinds, type);
+        else
+            kind.sync(context, std::vector<gts::ui::UiDropdownOption>{kinds.at(type)}, type);
         folders.sync(context, choices, index);
         name.sync(context, target.name);
         id.sync(context, target.id);

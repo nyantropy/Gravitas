@@ -78,6 +78,7 @@ namespace gts::tools
         ShowHierarchy,
         ToggleProject,
         AddNode,
+        AttachEffect,
         EditMarker,
         GroupNode,
         DuplicateNode,
@@ -145,6 +146,11 @@ namespace gts::tools
         EditProperty
     };
 
+    enum class CreatePurpose
+    {
+        Standalone,
+        AttachEffect
+    };
     enum class ResourceType
     {
         Prefab,
@@ -158,6 +164,7 @@ namespace gts::tools
         std::string           name;
         std::string           id;
         std::filesystem::path folder;
+        CreatePurpose         purpose = CreatePurpose::Standalone;
         std::filesystem::path destination() const;
     };
 

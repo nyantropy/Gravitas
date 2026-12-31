@@ -339,8 +339,11 @@ namespace gts::tools
             else if (!worldActive && ctx.input->isPressed(NextAction))
                 view.shortcut = ToolCommandType::SelectAsset;
         }
-        if (std::exchange(requestCreate, false))
-            view.shortcut = ToolCommandType::RequestCreate;
+        if (const auto purpose = std::exchange(requestCreate, std::nullopt))
+        {
+            view.shortcut      = ToolCommandType::RequestCreate;
+            view.createPurpose = *purpose;
+        }
         shell->setView(std::move(view));
         ui.updateComposition(shellComposition);
 

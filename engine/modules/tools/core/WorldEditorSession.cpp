@@ -365,6 +365,10 @@ namespace gts::tools
             {
                 world.destroyEntity(transform::findAttachment(world, parent, node.name));
                 siblings.erase(position);
+                auto removed = path;
+                if (removed.empty())
+                    removed.push_back(node.name);
+                draft->redirectTargets(removed, std::nullopt);
                 select(state, parent, "Removed " + node.name);
             }
             return;
@@ -372,7 +376,9 @@ namespace gts::tools
 
         if (const auto* group = std::get_if<GroupEdit>(&edit.change))
         {
-            auto& slot = childrenOf(parent).at(edit.siblingIndex);
+            auto& slot    = childrenOf(parent).at(edit.siblingIndex);
+            auto  grouped = edit.path;
+            grouped.insert(grouped.end() - 1, group->name);
             if (forward)
             {
                 scene::Node folder;
@@ -383,7 +389,8 @@ namespace gts::tools
                 const auto added = folder.instantiate(ctx, parent, catalog());
                 transform::attachOwnedChild(world, child, added, slot.name);
                 folder.children.insert(folder.children.begin(), std::move(slot));
-                slot     = std::move(folder);
+                slot = std::move(folder);
+                draft->redirectTargets(edit.path, grouped);
                 revealed = INVALID_ENTITY;
                 select(state,
                        group->sibling ? transform::findAttachment(world, added, group->sibling->name) : child,
@@ -397,6 +404,7 @@ namespace gts::tools
                 transform::attachOwnedChild(world, child, parent, node.name);
                 world.destroyEntity(folder);
                 slot = std::move(node);
+                draft->redirectTargets(grouped, edit.path);
                 select(state, child, "Ungrouped " + slot.name);
             }
             return;
@@ -423,6 +431,7 @@ namespace gts::tools
                 const auto  index    = node - siblings.data();
                 transform::attachOwnedChild(world, entity, newParent, name);
                 node->name = name;
+                draft->redirectTargets(path, destination);
                 if (parent != newParent)
                 {
                     auto moved = std::move(*node);
@@ -683,7 +692,20 @@ namespace gts::tools
             replaceChild(world, sceneAnchor, draft->openedName, replacement);
         else if (world.hasComponent<TransformComponent>(root))
             world.destroyEntity(root);
-        draft->content        = content;
+        draft->content = content;
+        std::erase_if(draft->effectTargets,
+                      [&](const auto& pair)
+                      {
+                          const auto* children = &content.children;
+                          for (const auto& part : pair.second)
+                          {
+                              const auto found = std::ranges::find(*children, part, &scene::Node::name);
+                              if (found == children->end())
+                                  return true;
+                              children = &found->children;
+                          }
+                          return false;
+                      });
         root                  = replacement;
         state.editingRoot     = root;
         const Entity selected = tree.restore(world, root, bookmark);
@@ -800,9 +822,27 @@ namespace gts::tools
             case ToolCommandType::EditMarker:
                 editMarker(ctx, state, command);
                 break;
+            case ToolCommandType::AttachEffect:
             case ToolCommandType::AddNode:
             {
-                auto node = inspector.createAttachment(command.uintValue);
+                scene::Node node;
+                if (command.type == ToolCommandType::AttachEffect)
+                {
+                    auto request = draft->effectTargets.extract(command.value);
+                    if (request.empty())
+                        throw std::runtime_error("Effect saved. Attachment target removed");
+                    Entity target = root;
+                    for (const auto& part : request.mapped())
+                        target = transform::findAttachment(world, target, part);
+                    if (target == INVALID_ENTITY)
+                        throw std::runtime_error("Effect saved. Attachment target moved");
+                    state.selectedEntity = target;
+                    node.name            = std::filesystem::path(command.value).stem().string();
+                    node.source          = scene::Effect{command.value};
+                    inspector.refreshChoices(projectResources() / "assets");
+                }
+                else
+                    node = inspector.createAttachment(command.uintValue);
                 if (const auto* link = std::get_if<scene::PrefabReference>(&node.source);
                     link && !draft->sceneFile &&
                     (link->id == draft->content.id || link->definition->references(draft->content.id)))
@@ -1357,6 +1397,9 @@ namespace gts::tools
         if (view.isolated)
             details = true;
         const auto* selected = updateHierarchy(ctx, state.selectedEntity);
+        draft->selection.clear();
+        if (selected)
+            findNode(world, state.selectedEntity, &draft->selection);
         if (world.hasAny<EngineGizmoStateComponent>())
         {
             const auto& gizmo = world.getSingleton<EngineGizmoStateComponent>();

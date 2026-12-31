@@ -9,7 +9,11 @@ namespace gts::tools
     class CreateResourceDialog
     {
         public:
-        void open(gts::ui::UiWidgetContext&, BitmapFont*, const std::string& folder, bool offerModel);
+        void open(gts::ui::UiWidgetContext&,
+                  BitmapFont*,
+                  const std::string& folder,
+                  bool               offerModel,
+                  CreatePurpose      purpose = CreatePurpose::Standalone);
         void sync(gts::ui::UiWidgetContext&);
         bool onEvent(gts::ui::UiWidgetContext&, UiEvent&, ToolCommandQueue&);
         void close(gts::ui::UiWidgetContext&);

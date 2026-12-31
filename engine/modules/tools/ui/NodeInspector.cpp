@@ -38,7 +38,7 @@ namespace gts::tools
         for (const auto& path : particleFiles.files())
             effects.push_back(path.lexically_relative(directory).generic_string());
         std::ranges::sort(effects);
-        choices = {{0, "Choose..."}, {1, "Point light"}};
+        choices = {{0, "Choose..."}, {1, "Point light"}, {2, "Particle effect / Create new..."}};
         for (const auto& path : effects)
             choices.push_back({static_cast<uint32_t>(choices.size()),
                                "FX  /  " + std::filesystem::path(path).replace_extension().generic_string()});
@@ -225,9 +225,9 @@ namespace gts::tools
         }
         else
         {
-            if (option < 2 || option - 2 >= effects.size())
+            if (option < 3 || option - 3 >= effects.size())
                 throw std::runtime_error("Select an available particle effect");
-            const auto& path  = effects[option - 2];
+            const auto& path  = effects[option - 3];
             attachment.name   = std::filesystem::path(path).stem().string();
             attachment.source = scene::Effect{path};
         }

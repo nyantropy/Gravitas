@@ -6,6 +6,25 @@
 
 namespace gts::tools
 {
+    void CompositionDocument::redirectTargets(const NodePath& from, const std::optional<NodePath>& to)
+    {
+        for (auto it = effectTargets.begin(); it != effectTargets.end();)
+        {
+            auto& target = it->second;
+            if (target.size() >= from.size() && std::equal(from.begin(), from.end(), target.begin()))
+            {
+                if (!to)
+                {
+                    it = effectTargets.erase(it);
+                    continue;
+                }
+                target.erase(target.begin(), target.begin() + from.size());
+                target.insert(target.begin(), to->begin(), to->end());
+            }
+            ++it;
+        }
+    }
+
     bool CompositionDocument::dirty() const
     {
         return creating || history.dirty();

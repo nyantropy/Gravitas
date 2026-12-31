@@ -4116,7 +4116,11 @@ definition root opens it if necessary and edits the shared display name.
 Use **Rename scene** for a scene document. Save to persist the label.
 **Details** shows the source file. File names and links stay unchanged.
 Generated geometry is read-only. **Group** wraps the object in a new folder
-without moving it. Undo removes the folder in one step. Use **+ Add object** for a group, terrain, point light, particle effect,
+without moving it. Undo removes the folder in one step. Choose **Particle effect / Create new** in **Attach** or **+ Add object**
+to open a child effect. Save the effect to return and attach it in one
+undoable edit. Discarding the child leaves the parent unchanged. Removing
+the target cancels the assignment.
+Use **+ Add object** for a group, terrain, point light, particle effect,
 model or linked prefab. Select the root to add top-level objects. Adding a child
 to a link creates a group around the link and its local sibling. **Duplicate** copies the subtree
 at its current pose, keeping any prefab links. **Delete** removes the

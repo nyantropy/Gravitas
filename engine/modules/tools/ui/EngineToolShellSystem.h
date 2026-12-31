@@ -61,9 +61,10 @@ namespace gts::tools
         static constexpr std::string_view PropertyModuleParameter     = "particle.module.parameter.";
         static constexpr std::string_view PropertyModuleEnum          = "particle.module.enum.";
 
-        BitmapFont      font;
-        bool            fontReady                 = false;
-        bool            requestCreate             = false;
+        BitmapFont                   font;
+        bool                         fontReady = false;
+        std::optional<CreatePurpose> requestCreate;
+        void            returnFromEffect(const EcsControllerContext&, EngineToolStateComponent&, bool saved);
         bool            projectOpen               = true;
         bool            pendingAssetPlacement     = false;
         bool            shellActive               = false;

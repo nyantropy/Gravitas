@@ -1,6 +1,7 @@
 #pragma once
 
 #include <filesystem>
+#include <map>
 #include <optional>
 #include <string>
 #include <variant>
@@ -77,19 +78,22 @@ namespace gts::tools
 
     struct CompositionDocument
     {
-        scene::Composition            content;
-        std::filesystem::path         path;
-        std::optional<SourceRevision> revision;
-        bool                          sceneFile = false;
-        bool                          creating  = false;
-        std::string                   fileName;
-        std::string                   openedName;
-        ObjectTreeBookmark            bookmark;
-        EngineToolOrbitCameraState    camera;
-        EditHistory<CompositionEdit>  history;
-        bool                          dirty() const;
-        void                          save(const MarkerToolCatalog& catalog);
-        static void                   validate(const scene::Composition& content, const MarkerToolCatalog& catalog);
-        static MarkerTarget           target(const scene::Node* node);
+        scene::Composition              content;
+        std::filesystem::path           path;
+        std::optional<SourceRevision>   revision;
+        bool                            sceneFile = false;
+        bool                            creating  = false;
+        std::string                     fileName;
+        std::string                     openedName;
+        ObjectTreeBookmark              bookmark;
+        NodePath                        selection;
+        std::map<std::string, NodePath> effectTargets;
+        void                            redirectTargets(const NodePath& from, const std::optional<NodePath>& to);
+        EngineToolOrbitCameraState      camera;
+        EditHistory<CompositionEdit>    history;
+        bool                            dirty() const;
+        void                            save(const MarkerToolCatalog& catalog);
+        static void                     validate(const scene::Composition& content, const MarkerToolCatalog& catalog);
+        static MarkerTarget             target(const scene::Node* node);
     };
 } // namespace gts::tools

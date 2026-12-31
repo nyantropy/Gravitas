@@ -64,6 +64,40 @@ namespace gts::tools
         return true;
     }
 
+    void EngineToolShellSystem::returnFromEffect(const EcsControllerContext& ctx,
+                                                 EngineToolStateComponent&   state,
+                                                 bool                        saved)
+    {
+        const auto  relative = std::filesystem::path(particleSession.path())
+                                   .lexically_relative(GtsPaths::getProjectRoot() / "resources/particles")
+                                   .generic_string();
+        ToolCommand attach(ToolCommandType::AttachEffect);
+        attach.value = relative;
+        for (const auto& [key, asset] : assetSession.openDocuments())
+        {
+            if (!asset.composition || !asset.composition->effectTargets.contains(relative))
+                continue;
+            editingEffect   = false;
+            activeWorkspace = ToolWorkspace::Assets;
+            assetSession.select(key);
+            if (saved)
+                stageCommands.push_back(attach);
+            else
+                asset.composition->effectTargets.erase(relative);
+            return;
+        }
+        const auto doc = worldEditor.currentDocument();
+        if (doc->effectTargets.contains(relative))
+        {
+            editingEffect   = false;
+            activeWorkspace = ToolWorkspace::World;
+            if (saved)
+                worldEditor.execute(ctx, attach, state);
+            else
+                doc->effectTargets.erase(relative);
+        }
+    }
+
     bool EngineToolShellSystem::applyCommands(const EcsControllerContext& ctx)
     {
         if (shellSurface == UI_INVALID_SURFACE)
@@ -99,6 +133,12 @@ namespace gts::tools
         auto* inspectedAsset = previous == ToolWorkspace::Assets && !editingEffect ? assetSession.selected() : nullptr;
         for (const ToolCommand& command : shell->consumeCommands())
         {
+            if (command.uintValue == 2 && (command.type == ToolCommandType::AddNode ||
+                                           (command.type == ToolCommandType::EditSource && command.value == "attach")))
+            {
+                requestCreate = CreatePurpose::AttachEffect;
+                continue;
+            }
             worldEditor.finishStroke(ctx.world);
             switch (command.type)
             {
@@ -195,6 +235,7 @@ namespace gts::tools
                 {
                     if (command.boolValue && !particleSession.save(state.status))
                         break;
+                    returnFromEffect(ctx, state, command.boolValue);
                     particleSession      = {};
                     initialEffectPending = false;
                 }
@@ -371,7 +412,7 @@ namespace gts::tools
                 break;
 
             case ToolCommandType::RequestCreate:
-                requestCreate = true;
+                requestCreate = CreatePurpose::Standalone;
                 break;
             case ToolCommandType::CreateResource:
             case ToolCommandType::SaveParticleEffectAs:
@@ -429,6 +470,17 @@ namespace gts::tools
                         if (particleSession.path() == path || inactiveEffects.contains(path.generic_string()))
                             throw std::runtime_error("Effect already open at " + path.string());
                         next.create(path, target.name);
+                        if (target.purpose == CreatePurpose::AttachEffect)
+                        {
+                            const auto doc =
+                                inspectedAsset ? inspectedAsset->composition : worldEditor.currentDocument();
+                            if (!doc)
+                                throw std::runtime_error("Choose a parent composition");
+                            const auto relative =
+                                path.lexically_relative(GtsPaths::getProjectRoot() / "resources/particles")
+                                    .generic_string();
+                            doc->effectTargets[relative] = doc->selection;
+                        }
                         state.status = "New effect. Save to publish.";
                     }
                     activeWorkspace = ToolWorkspace::Assets;
@@ -444,7 +496,11 @@ namespace gts::tools
                 break;
             }
             case ToolCommandType::SaveParticleEffect:
-                particleSession.save(state.status);
+                if (particleSession.save(state.status))
+                {
+                    listingRefreshSeconds = 0;
+                    returnFromEffect(ctx, state, true);
+                }
                 break;
 
             case ToolCommandType::ReloadParticleEffect:
