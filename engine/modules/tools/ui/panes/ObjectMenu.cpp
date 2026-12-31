@@ -20,25 +20,36 @@ namespace gts::tools
         const bool                                      linked = row.kind == ObjectKind::Prefab;
         const std::array<gts::ui::UiContextMenuItem, 1> definition{
             {{static_cast<uint32_t>(prefab.empty() ? ToolCommandType::RenameDocument : ToolCommandType::LoadDocument),
-              linked ? "Rename prefab" : "Rename scene",
+              "Rename prefab",
               true,
               false,
-              "common/rename"}}};
-        const std::array<gts::ui::UiContextMenuItem, 4> items{
-            {{static_cast<uint32_t>(ToolCommandType::RenameNode),
-              linked ? "Rename placement" : "Rename",
-              true,
-              false,
-              "common/rename"},
-             {static_cast<uint32_t>(ToolCommandType::DuplicateNode), "Duplicate", true, false, "common/duplicate"},
-             {static_cast<uint32_t>(ToolCommandType::GroupNode), "Group", true, false, "objects/folder"},
-             {static_cast<uint32_t>(ToolCommandType::RemoveNode),
-              "Remove",
-              true,
-              true,
-              "common/remove",
-              ToolTheme::warning}}};
-        UiRectData panel;
+              "common/rename",
+              ToolTheme::changeAction}}};
+        const std::array<gts::ui::UiContextMenuItem, 4> items{{{static_cast<uint32_t>(ToolCommandType::RenameNode),
+                                                                linked ? "Rename placement" : "Rename",
+                                                                true,
+                                                                false,
+                                                                "common/rename",
+                                                                ToolTheme::changeAction},
+                                                               {static_cast<uint32_t>(ToolCommandType::DuplicateNode),
+                                                                "Duplicate",
+                                                                true,
+                                                                false,
+                                                                "common/duplicate",
+                                                                ToolTheme::addAction},
+                                                               {static_cast<uint32_t>(ToolCommandType::GroupNode),
+                                                                "Group",
+                                                                true,
+                                                                false,
+                                                                "objects/folder",
+                                                                ToolTheme::addAction},
+                                                               {static_cast<uint32_t>(ToolCommandType::RemoveNode),
+                                                                "Remove",
+                                                                true,
+                                                                true,
+                                                                "common/remove",
+                                                                ToolTheme::deleteAction}}};
+        UiRectData                                      panel;
         panel.color           = ToolTheme::viewportOverlay;
         panel.borderColor     = ToolTheme::border;
         panel.borderThickness = ToolTheme::panelBorderWidth;

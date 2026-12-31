@@ -86,7 +86,7 @@ namespace gts::tools
             bool        enabled = view.particleLoaded;
             if (action.command == ToolCommandType::RemoveEmitter)
                 enabled = view.emitters.size() > 1;
-            syncToolButton(context, actions[i], true, action.label, enabled, false);
+            syncToolButton(context, actions[i], true, action.label, enabled, false, commandButtonStyle(action.command));
         }
         dialog.sync(context);
     }

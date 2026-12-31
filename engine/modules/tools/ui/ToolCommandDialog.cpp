@@ -88,9 +88,9 @@ namespace gts::tools
                 styleToolField(context, name);
             }
             const bool ready = canConfirm();
-            syncToolButton(context, confirm, true, confirmText, ready, ready);
+            syncToolButton(context, confirm, true, confirmText, ready, false, commandButtonStyle(pending));
             if (save.valid())
-                syncToolButton(context, save, true, "Save", true, true);
+                syncToolButton(context, save, true, "Save", true, true, ToolButtonStyle::Change);
             syncToolButton(context, cancel, true, "Cancel", true, false);
         }
     }

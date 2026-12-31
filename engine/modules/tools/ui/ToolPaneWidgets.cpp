@@ -1,4 +1,5 @@
 #include "ToolPaneWidgets.h"
+#include <cmath>
 #include <algorithm>
 #include <optional>
 #include <span>
@@ -90,6 +91,51 @@ namespace gts::tools
         field.applyStyle(context, style, invalid);
     }
 
+    ToolButtonStyle commandButtonStyle(const ToolCommand& command)
+    {
+        switch (command.type)
+        {
+        case ToolCommandType::EditCollider:
+            if (const auto* action = std::get_if<ColliderAction>(&command.collider))
+            {
+                if (*action == ColliderAction::Remove)
+                    return ToolButtonStyle::Delete;
+                if (*action == ColliderAction::Duplicate)
+                    return ToolButtonStyle::Add;
+            }
+            if (const auto* geometry = std::get_if<ColliderGeometry>(&command.collider); geometry && geometry->add)
+                return ToolButtonStyle::Add;
+            return ToolButtonStyle::Change;
+        case ToolCommandType::RequestCreate:
+            return command.target.purpose == CreatePurpose::Reimport ? ToolButtonStyle::Change : ToolButtonStyle::Add;
+        case ToolCommandType::AddNode:
+        case ToolCommandType::AddEmitter:
+        case ToolCommandType::DuplicateEmitter:
+        case ToolCommandType::AttachEffect:
+        case ToolCommandType::NewAppearance:
+        case ToolCommandType::DuplicateAppearance:
+        case ToolCommandType::SaveParticleEffectAs:
+        case ToolCommandType::SaveModelAs:
+            return ToolButtonStyle::Add;
+        case ToolCommandType::RemoveEmitter:
+        case ToolCommandType::RemoveNode:
+        case ToolCommandType::DeleteAppearance:
+        case ToolCommandType::CloseDocument:
+            return ToolButtonStyle::Delete;
+        case ToolCommandType::OpenParticleEffect:
+        case ToolCommandType::SelectAsset:
+        case ToolCommandType::EditPrefab:
+        case ToolCommandType::ShowAssetCloth:
+        case ToolCommandType::FrameSelection:
+        case ToolCommandType::SetAssetClothView:
+        case ToolCommandType::ShiftAssetCloth:
+        case ToolCommandType::ResetAssetCloth:
+            return ToolButtonStyle::Inspect;
+        default:
+            return ToolButtonStyle::Change;
+        }
+    }
+
     gts::ui::UiButtonStyle toolButtonStyle(ToolButtonStyle style, bool warning)
     {
         gts::ui::UiButtonStyle palette{.normal    = {ToolTheme::button, ToolTheme::mutedText, ToolTheme::borderSubtle},
@@ -122,6 +168,26 @@ namespace gts::tools
             palette.active.fill  = ToolTheme::viewportBar;
             palette.cornerRadius = 0.0f;
             palette.borderWidth  = 0.0f;
+        }
+        if (style == ToolButtonStyle::Inspect || style == ToolButtonStyle::Add || style == ToolButtonStyle::Change ||
+            style == ToolButtonStyle::Delete)
+        {
+            const UiColor accent = style == ToolButtonStyle::Inspect  ? ToolTheme::inspectAction
+                                   : style == ToolButtonStyle::Add    ? ToolTheme::addAction
+                                   : style == ToolButtonStyle::Delete ? ToolTheme::deleteAction
+                                                                      : ToolTheme::changeAction;
+            const auto    tint   = [accent](UiColor base, float amount)
+            {
+                return UiColor{std::lerp(base.r, accent.r, amount),
+                               std::lerp(base.g, accent.g, amount),
+                               std::lerp(base.b, accent.b, amount),
+                               base.a};
+            };
+            palette.normal = {
+                tint(ToolTheme::paneBackground, .12f), tint(ToolTheme::text, .53f), tint(ToolTheme::border, .68f)};
+            palette.active      = {tint(ToolTheme::paneBackground, .24f), ToolTheme::text, accent};
+            palette.hoverFill   = tint(ToolTheme::paneBackground, .26f);
+            palette.pressedFill = tint(ToolTheme::paneBackground, .36f);
         }
         if (warning)
         {
@@ -503,11 +569,12 @@ namespace gts::tools
                               bool                      visible,
                               const std::string&        text,
                               bool                      enabled,
-                              bool                      active)
+                              bool                      active,
+                              ToolButtonStyle           style)
     {
         if (index >= buttons.size())
             return;
-        syncToolButton(context, buttons[index], visible, text, enabled, active);
+        syncToolButton(context, buttons[index], visible, text, enabled, active, style);
     }
 
     void ToolToolbarRow::onEvent(gts::ui::UiWidgetContext& context, UiEvent& event)

@@ -84,7 +84,7 @@ namespace gts::tools
         dialog.sync(context);
         search.sync(context, view.hierarchySearch, true);
         nodeActions.sync(context, view.additions, 0);
-        syncToolButton(context, extract, true, "Save prefab", view.canExtract, false);
+        syncToolButton(context, extract, true, "Save prefab", view.canExtract, false, ToolButtonStyle::Add);
         if (view.objectMenuTarget != UI_INVALID_HANDLE)
         {
             const auto row = list.rowAt(context.document, view.objectMenuTarget);
@@ -104,8 +104,14 @@ namespace gts::tools
             name += " *";
         scope.setVisible(context, !view.isolated);
         scope.setText(context, name);
-        syncToolButton(context, frame, view.isolated, "Frame", true, false);
-        syncToolButton(context, save, true, view.documentName.empty() ? "Save as" : "Save", view.hasDocument, false);
+        syncToolButton(context, frame, view.isolated, "Frame", true, false, ToolButtonStyle::Inspect);
+        syncToolButton(context,
+                       save,
+                       true,
+                       view.documentName.empty() ? "Save as" : "Save",
+                       view.hasDocument,
+                       false,
+                       view.documentName.empty() ? ToolButtonStyle::Add : ToolButtonStyle::Change);
         list.sync(context, view.objects, "Objects", view.objectCount);
     }
 

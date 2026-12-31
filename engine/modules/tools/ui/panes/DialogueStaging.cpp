@@ -163,7 +163,7 @@ namespace gts::tools
         for (std::uint32_t i = 1; i < presentation.stages.size(); ++i)
             options.push_back({i, "Stage " + std::to_string(i)});
         stage.sync(context, options, cue.stage);
-        syncToolButton(context, copyStage, true, "Copy stage", true, false);
+        syncToolButton(context, copyStage, true, "Copy stage", true, false, ToolButtonStyle::Add);
         syncToolButton(context,
                        removeStage,
                        true,
@@ -182,8 +182,9 @@ namespace gts::tools
                        true,
                        "+ Character",
                        !images.empty() && portraits.size() < vn::VNInteractionLayout{}.maxSprites,
-                       false);
-        syncToolButton(context, remove, true, "Remove", populated, false, ToolButtonStyle::Action, true);
+                       false,
+                       ToolButtonStyle::Add);
+        syncToolButton(context, remove, true, "Remove", populated, false, ToolButtonStyle::Delete);
         if (!populated)
             return;
         selected = std::min(selected, portraits.size() - 1);

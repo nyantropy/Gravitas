@@ -245,7 +245,15 @@ namespace gts::tools
                            target.purpose == CreatePurpose::Extract ? "Replace" : "From model",
                            true,
                            useModel);
-        syncToolButton(context, accept, true, reimport ? "Reimport" : importing ? "Import" : "Create", valid, valid);
+        syncToolButton(context,
+                       accept,
+                       true,
+                       reimport    ? "Reimport"
+                       : importing ? "Import"
+                                   : "Create",
+                       valid,
+                       false,
+                       reimport ? ToolButtonStyle::Change : ToolButtonStyle::Add);
         syncToolButton(context, cancel, true, "Cancel", true, false);
     }
 

@@ -23,10 +23,10 @@ namespace gts::tools
         }
     } // namespace
 
-    DialogueRules::Row::Row(ui::UiWidgetContext&     context,
-                            UiHandle                 parent,
-                            BitmapFont*              font,
-                            const std::string&       inId,
+    DialogueRules::Row::Row(ui::UiWidgetContext&               context,
+                            UiHandle                           parent,
+                            BitmapFont*                        font,
+                            const std::string&                 inId,
                             const dialogue::DialogueOperation* spec)
         : id(inId)
     {
@@ -64,13 +64,15 @@ namespace gts::tools
             field.label.build(
                 context, root, toolLabel(font, argument.label, rect(.03f, y, .26f, 34), ToolTheme::text, scale));
             const auto layout = rect(.30f, y, .67f, 34);
-            if (argument.kind == dialogue::DialogueArgumentKind::Text || argument.kind == dialogue::DialogueArgumentKind::Integer)
-                field.text.build(context,
-                                 root,
-                                 toolButton(font,
-                                            argument.kind == dialogue::DialogueArgumentKind::Integer ? "Integer" : argument.label,
-                                            layout,
-                                            ToolTheme::bodyTextScale));
+            if (argument.kind == dialogue::DialogueArgumentKind::Text ||
+                argument.kind == dialogue::DialogueArgumentKind::Integer)
+                field.text.build(
+                    context,
+                    root,
+                    toolButton(font,
+                               argument.kind == dialogue::DialogueArgumentKind::Integer ? "Integer" : argument.label,
+                               layout,
+                               ToolTheme::bodyTextScale));
             else
             {
                 auto desc                  = toolDropdown(font, argument.label, layout);
@@ -150,7 +152,8 @@ namespace gts::tools
                 help = "Run in order, then end dialogue.";
             break;
         }
-        const auto& operations = group == Group::Conditions ? catalog.operations.conditions : catalog.operations.actions;
+        const auto& operations =
+            group == Group::Conditions ? catalog.operations.conditions : catalog.operations.actions;
         std::vector<ui::UiDropdownOption> options;
         for (std::size_t i = 0; i < operations.size(); ++i)
         {
@@ -178,9 +181,9 @@ namespace gts::tools
                 if (rows.size() == i)
                     rows.emplace_back(context, stack.root(), font, item.id, spec);
                 auto& row = rows[i];
-                syncToolButton(context, row.up, true, "Up", i > 0, false);
-                syncToolButton(context, row.down, true, "Down", i + 1 < items.size(), false);
-                syncToolButton(context, row.remove, true, "X", true, false, ToolButtonStyle::Action, true);
+                syncToolButton(context, row.up, true, "Up", i > 0, false, ToolButtonStyle::Change);
+                syncToolButton(context, row.down, true, "Down", i + 1 < items.size(), false, ToolButtonStyle::Change);
+                syncToolButton(context, row.remove, true, "X", true, false, ToolButtonStyle::Delete);
                 for (std::size_t j = 0; j < row.fields.size(); ++j)
                 {
                     auto&             field    = row.fields[j];

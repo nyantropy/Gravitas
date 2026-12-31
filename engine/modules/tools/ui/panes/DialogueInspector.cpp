@@ -123,12 +123,25 @@ namespace gts::tools
         syncToolButton(
             context, entry, true, "On entry (" + std::to_string(node.onEnterActions.size()) + ")", true, false);
         syncToolButton(context, exit, true, "On exit (" + std::to_string(node.onExitActions.size()) + ")", true, false);
-        syncToolButton(context, duplicate, true, "Duplicate", true, false);
+        syncToolButton(context, duplicate, true, "Duplicate", true, false, ToolButtonStyle::Add);
         syncToolButton(
-            context, remove, true, "Delete", !first && graph.nodes.size() > 1, false, ToolButtonStyle::Action, true);
-        syncToolButton(context, start, true, first ? "Start node" : "Set start", !first, first);
-        syncToolButton(context, end, true, "Immediate end", node.nextNode.empty() && node.choices.empty(), node.end);
-        syncToolButton(context, addChoice, true, "+ Choice", !node.end && mode != vn::DialogueMode::Ambient, false);
+            context, remove, true, "Delete", !first && graph.nodes.size() > 1, false, ToolButtonStyle::Delete);
+        syncToolButton(
+            context, start, true, first ? "Start node" : "Set start", !first, first, ToolButtonStyle::Change);
+        syncToolButton(context,
+                       end,
+                       true,
+                       "Immediate end",
+                       node.nextNode.empty() && node.choices.empty(),
+                       node.end,
+                       ToolButtonStyle::Change);
+        syncToolButton(context,
+                       addChoice,
+                       true,
+                       "+ Choice",
+                       !node.end && mode != vn::DialogueMode::Ambient,
+                       false,
+                       ToolButtonStyle::Add);
         speaker.sync(context, node.speaker);
         text.sync(context, node.text);
         styleToolField(context, speaker);
@@ -204,9 +217,9 @@ namespace gts::tools
                            "Actions (" + std::to_string(choice.actions.size()) + ")",
                            true,
                            !choice.actions.empty());
-            syncToolButton(context, row.up, true, "Up", i > 0, false);
-            syncToolButton(context, row.down, true, "Down", i + 1 < rows.size(), false);
-            syncToolButton(context, row.remove, true, "X", true, false, ToolButtonStyle::Action, true);
+            syncToolButton(context, row.up, true, "Up", i > 0, false, ToolButtonStyle::Change);
+            syncToolButton(context, row.down, true, "Down", i + 1 < rows.size(), false, ToolButtonStyle::Change);
+            syncToolButton(context, row.remove, true, "X", true, false, ToolButtonStyle::Delete);
         }
     }
 

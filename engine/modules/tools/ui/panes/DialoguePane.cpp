@@ -121,11 +121,13 @@ namespace gts::tools
             place(control->root(), x, 49, w - 5, 32);
             x += w;
         }
-        syncToolButton(context, newGraph, !editing, "+ Conversation", true, false);
-        syncToolButton(context, rename, !editing, "Rename ID", count && !selecting, false);
+        syncToolButton(context, newGraph, !editing, "+ Conversation", true, false, ToolButtonStyle::Add);
+        syncToolButton(context, rename, !editing, "Rename ID", count && !selecting, false, ToolButtonStyle::Change);
         syncToolButton(context, selectCards, !editing, selecting ? "Done" : "Select cards", draft, selecting);
-        syncToolButton(context, copy, !editing, "Copy (" + std::to_string(count) + ")", count, false);
-        syncToolButton(context, paste, !editing, "Paste", draft && !editor.clipboard.cards.empty(), false);
+        syncToolButton(
+            context, copy, !editing, "Copy (" + std::to_string(count) + ")", count, false, ToolButtonStyle::Inspect);
+        syncToolButton(
+            context, paste, !editing, "Paste", draft && !editor.clipboard.cards.empty(), false, ToolButtonStyle::Add);
         const float pathWidth = creating ? 2 * part : 0;
         place(fileName.root(), left + 6, 49, 2 * part - 5, 32);
         place(identifier.root(), left + 6 + pathWidth, 49, 4 * part - pathWidth - 5, 32);
@@ -143,7 +145,13 @@ namespace gts::tools
             identifier.sync(context, inputId);
             styleToolField(context, identifier);
         }
-        syncToolButton(context, apply, editing, creating ? "Create" : "Rename", true, false);
+        syncToolButton(context,
+                       apply,
+                       editing,
+                       creating ? "Create" : "Rename",
+                       true,
+                       false,
+                       creating ? ToolButtonStyle::Add : ToolButtonStyle::Change);
         syncToolButton(context, cancel, editing, "Cancel", true, false);
         const auto extent = glm::max(glm::vec2(1), glm::vec2(width - left - right, height - 124));
         const bool valid  = draft && draft->validate(editor.catalog);
@@ -216,7 +224,7 @@ namespace gts::tools
         place(issue.root(), left + 10, height - 34, width - left - 20 - (multiple ? 120 : 0), 32);
         place(nextIssue.root(), width - 124, height - 34, 114, 32);
         syncToolButton(context, issue, showIssues, description, true, false, ToolButtonStyle::Action, true);
-        syncToolButton(context, nextIssue, multiple, "Next issue", true, false);
+        syncToolButton(context, nextIssue, multiple, "Next issue", true, false, ToolButtonStyle::Inspect);
         place(message.root(), left + 10, height - 36, width - left - 20, 36);
         message.setVisible(context, !editor.error.empty());
         message.setText(context, editor.error);
@@ -225,12 +233,13 @@ namespace gts::tools
                        true,
                        "Start",
                        draft && draft->document.graph.nodes.contains(draft->document.graph.startNode),
-                       false);
-        syncToolButton(context, fit, true, "Fit", draft, false);
-        syncToolButton(context, arrange, true, "Arrange", draft, false);
-        syncToolButton(context, add, true, "+ Node", draft, false);
-        syncToolButton(context, undo, true, "Undo", draft && draft->canRestore(false), false);
-        syncToolButton(context, redo, true, "Redo", draft && draft->canRestore(true), false);
+                       false,
+                       ToolButtonStyle::Change);
+        syncToolButton(context, fit, true, "Fit", draft, false, ToolButtonStyle::Inspect);
+        syncToolButton(context, arrange, true, "Arrange", draft, false, ToolButtonStyle::Change);
+        syncToolButton(context, add, true, "+ Node", draft, false, ToolButtonStyle::Add);
+        syncToolButton(context, undo, true, "Undo", draft && draft->canRestore(false), false, ToolButtonStyle::Change);
+        syncToolButton(context, redo, true, "Redo", draft && draft->canRestore(true), false, ToolButtonStyle::Change);
         syncToolButton(context,
                        reload,
                        true,
@@ -239,8 +248,8 @@ namespace gts::tools
                        false,
                        ToolButtonStyle::Action,
                        confirmReload);
-        syncToolButton(context, save, true, "Save", valid, dirty);
-        syncToolButton(context, inspect, true, "Edit", draft, inspecting);
+        syncToolButton(context, save, true, "Save", valid, dirty, ToolButtonStyle::Change);
+        syncToolButton(context, inspect, true, "Edit", draft, inspecting, ToolButtonStyle::Inspect);
         title.setVisible(context, !compact || (!alert && !canvas.linking() && !selecting));
         title.setText(context,
                       draft ? draft->document.graph.id + "    /    " + toolui::fixed(draft->zoom * 100, 0) + "%" +

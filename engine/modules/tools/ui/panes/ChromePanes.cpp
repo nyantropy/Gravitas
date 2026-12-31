@@ -181,7 +181,7 @@ namespace gts::tools
         }
         if (first >= docs.size())
             first = 0;
-        buttons.sync(context, 0, true, "+", true, false);
+        buttons.sync(context, 0, true, "+", true, false, ToolButtonStyle::Add);
         buttons.sync(context, 1, true, "<", first > 0, false);
         for (size_t i = 0; i < 2; ++i)
         {
@@ -194,7 +194,8 @@ namespace gts::tools
                          row && row->selected);
         }
         buttons.sync(context, 4, true, ">", first + 2 < docs.size(), false);
-        buttons.sync(context, 5, true, "Save as", active != docs.end() && !view.textureSelected, false);
+        buttons.sync(
+            context, 5, true, "Save as", active != docs.end() && !view.textureSelected, false, ToolButtonStyle::Add);
         buttons.sync(context, 6, true, "x", active != docs.end(), false);
         if (view.shortcut)
             activate(context, view, *view.shortcut);
@@ -370,33 +371,66 @@ namespace gts::tools
         sceneLabel.setVisible(context, visible && !world);
         if (assetEditing)
         {
-            actions.sync(context, 0, showActions, "Save", view.documentDirty && !view.assetMissing, false);
+            actions.sync(context,
+                         0,
+                         showActions,
+                         "Save",
+                         view.documentDirty && !view.assetMissing,
+                         false,
+                         ToolButtonStyle::Change);
             actions.sync(context,
                          1,
                          showActions,
                          view.assetMissing ? "Discard" : "Revert",
                          view.assetMissing || view.documentDirty,
-                         false);
-            actions.sync(context, 2, showActions, "Undo", view.canUndo, false);
-            actions.sync(context, 3, showActions, "Redo", view.canRedo, false);
+                         false,
+                         ToolButtonStyle::Change);
+            actions.sync(context, 2, showActions, "Undo", view.canUndo, false, ToolButtonStyle::Change);
+            actions.sync(context, 3, showActions, "Redo", view.canRedo, false, ToolButtonStyle::Change);
         }
         else
         {
-            actions.sync(context, 0, showActions, "Save", view.particleLoaded && view.particleEditable, false);
-            actions.sync(context, 1, showActions, "Reload", view.particleLoaded, false);
-            actions.sync(context, 2, showActions, view.particlePlaying ? "Pause" : "Play", view.particleLoaded, false);
-            actions.sync(context, 3, showActions, "Restart", view.particleLoaded, false);
+            actions.sync(context,
+                         0,
+                         showActions,
+                         "Save",
+                         view.particleLoaded && view.particleEditable,
+                         false,
+                         ToolButtonStyle::Change);
+            actions.sync(context, 1, showActions, "Reload", view.particleLoaded, false, ToolButtonStyle::Change);
+            actions.sync(context,
+                         2,
+                         showActions,
+                         view.particlePlaying ? "Pause" : "Play",
+                         view.particleLoaded,
+                         false,
+                         ToolButtonStyle::Inspect);
+            actions.sync(context, 3, showActions, "Restart", view.particleLoaded, false, ToolButtonStyle::Inspect);
         }
-        syncToolButton(context, editPrefab, visible && assets && view.prefabSelected, "Edit in World", true, false);
+        syncToolButton(context,
+                       editPrefab,
+                       visible && assets && view.prefabSelected,
+                       "Edit in World",
+                       true,
+                       false,
+                       ToolButtonStyle::Inspect);
         syncToolButton(context,
                        place,
                        visible && assets && !view.textureSelected && !view.surfaceSelected,
                        "Add to World",
                        view.canPlace,
-                       false);
+                       false,
+                       ToolButtonStyle::Add);
         const bool editing = world || (visible && view.isolated);
-        syncToolButton(context, viewport, world, view.maximized ? "Restore  F11" : "Focus  F11", true, view.maximized);
-        syncToolButton(context, reloadScene, world, "Reload", !view.activeSceneName.empty(), false);
+        syncToolButton(context,
+                       viewport,
+                       world,
+                       view.maximized ? "Restore  F11" : "Focus  F11",
+                       true,
+                       view.maximized,
+                       ToolButtonStyle::Inspect);
+        syncToolButton(
+            context, reloadScene, world, "Reload", !view.activeSceneName.empty(), false, ToolButtonStyle::Change);
         if (visible)
             confirmReload.sync(context);
         else
@@ -405,8 +439,8 @@ namespace gts::tools
         for (size_t i = 0; i < modes.size(); ++i)
             worldActions.sync(context, i, editing, modes[i], view.gizmos, static_cast<size_t>(view.gizmoMode) == i);
         worldActions.sync(context, 3, editing, "Snap", view.gizmos, view.snap);
-        worldActions.sync(context, 4, editing, "Undo", view.canUndo, false);
-        worldActions.sync(context, 5, editing, "Redo", view.canRedo, false);
+        worldActions.sync(context, 4, editing, "Undo", view.canUndo, false, ToolButtonStyle::Change);
+        worldActions.sync(context, 5, editing, "Redo", view.canRedo, false, ToolButtonStyle::Change);
         overlays.update(context, world && view.debugGuidesAvailable, view.overlays);
         syncToolButton(context,
                        colliderGuides,

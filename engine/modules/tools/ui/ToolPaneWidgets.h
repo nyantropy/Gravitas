@@ -39,12 +39,17 @@ namespace gts::tools
     enum class ToolButtonStyle
     {
         Action,
+        Inspect,
+        Add,
+        Change,
+        Delete,
         Row,
         MenuItem,
         Section,
         Tab
     };
 
+    ToolButtonStyle        commandButtonStyle(const ToolCommand& command);
     gts::ui::UiButtonStyle toolButtonStyle(ToolButtonStyle style, bool warning = false);
 
     void syncToolButton(gts::ui::UiWidgetContext& context,
@@ -164,7 +169,8 @@ namespace gts::tools
                   bool                      visible,
                   const std::string&        text,
                   bool                      enabled,
-                  bool                      active);
+                  bool                      active,
+                  ToolButtonStyle           style = ToolButtonStyle::Action);
 
         void onEvent(gts::ui::UiWidgetContext& context, UiEvent& event);
 

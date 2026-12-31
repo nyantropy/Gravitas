@@ -59,6 +59,10 @@ namespace gts::tools
         static constexpr UiColor success                = DefaultEditorTheme.colors.success;
         static constexpr UiColor warning                = DefaultEditorTheme.colors.warning;
         static constexpr UiColor error                  = DefaultEditorTheme.colors.error;
+        static constexpr UiColor inspectAction          = info;
+        static constexpr UiColor addAction              = success;
+        static constexpr UiColor changeAction           = warning;
+        static constexpr UiColor deleteAction           = error;
         static constexpr UiColor curveBlue              = DefaultEditorTheme.colors.curveBlue;
         static constexpr UiColor curveRed               = DefaultEditorTheme.colors.curveRed;
         static constexpr UiColor curveGreen             = DefaultEditorTheme.colors.curveGreen;

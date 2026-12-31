@@ -49,17 +49,17 @@ namespace gts::tools
     {
         if (property.id != descriptor.id)
             destroyEditors(context);
-        property = descriptor;
-        const bool editable = property.enabled && !property.readOnly;
+        property                 = descriptor;
+        const bool  editable     = property.enabled && !property.readOnly;
         const bool  action       = property.kind == ToolPropertyKind::Action;
         const bool  showToggle   = editable && (property.kind == ToolPropertyKind::Bool || action);
-        const bool showDropdown = editable && property.kind == ToolPropertyKind::Enum;
+        const bool  showDropdown = editable && property.kind == ToolPropertyKind::Enum;
         const bool  timeline     = property.kind == ToolPropertyKind::Timeline;
         const bool  channel      = property.colorChannel.has_value();
         const bool  showStepper = editable && !channel &&
                                   (property.kind == ToolPropertyKind::Float || property.kind == ToolPropertyKind::Int ||
                                    property.kind == ToolPropertyKind::UInt);
-        std::string caption = property.displayName.empty() ? property.id : property.displayName;
+        std::string caption     = property.displayName.empty() ? property.id : property.displayName;
 
         if (showDropdown)
         {
@@ -84,12 +84,12 @@ namespace gts::tools
                     desc.layout = toolui::rect(0.20f, 0.18f, 0.50f, 0.64f);
                 else
                     desc.layout.constraints.preferredHeight = {UiLayoutUnit::Pixels, 22.0f};
-                desc.accessibilityName                  = caption;
-                desc.liveUpdate                         = timeline;
-                desc.trackColor                         = ToolTheme::border;
-                desc.fillColor                          = channel ? property.colorChannel->fill : ToolTheme::accent;
-                desc.thumbColor                         = channel ? ToolTheme::text : ToolTheme::focus;
-                desc.focusColor                         = ToolTheme::text;
+                desc.accessibilityName = caption;
+                desc.liveUpdate        = timeline;
+                desc.trackColor        = ToolTheme::border;
+                desc.fillColor         = channel ? property.colorChannel->fill : ToolTheme::accent;
+                desc.thumbColor        = channel ? ToolTheme::text : ToolTheme::focus;
+                desc.focusColor        = ToolTheme::text;
                 slider.build(context, channel ? rowPanel.content() : rowPanel.root(), desc);
             }
             displayed =
@@ -136,8 +136,8 @@ namespace gts::tools
         else if (number.valid())
             number.destroy(context);
 
-        auto labelLayout = context.document.findNode(name.root())->layout;
-        const float labelRight = showToggle ? 0.73f : fieldStart - 0.005f;
+        auto        labelLayout = context.document.findNode(name.root())->layout;
+        const float labelRight  = showToggle ? 0.73f : fieldStart - 0.005f;
         if (labelLayout.anchorMax.x != labelRight)
         {
             labelLayout.anchorMax.x = labelRight;
@@ -169,7 +169,8 @@ namespace gts::tools
                            showToggle,
                            action ? property.textValue : (property.boolValue ? "On" : "Off"),
                            showToggle,
-                           property.boolValue);
+                           property.boolValue,
+                           action ? commandButtonStyle(property.command) : ToolButtonStyle::Action);
         if (showStepper && !decrement.valid())
         {
             decrement.build(
@@ -189,8 +190,11 @@ namespace gts::tools
         return displayed;
     }
 
-    void ToolPropertyRow::onEvent(gts::ui::UiWidgetContext& context, UiEvent& event, ToolCommandQueue& commands,
-                                  ToolCommandDialog& dialog, BitmapFont* font)
+    void ToolPropertyRow::onEvent(gts::ui::UiWidgetContext& context,
+                                  UiEvent&                  event,
+                                  ToolCommandQueue&         commands,
+                                  ToolCommandDialog&        dialog,
+                                  BitmapFont*               font)
     {
         if (property.readOnly || !property.enabled)
             return;
@@ -343,7 +347,7 @@ namespace gts::tools
         else
         {
             command.uintValue = value;
-            command.intValue = static_cast<int32_t>(std::min<uint32_t>(value, std::numeric_limits<int32_t>::max()));
+            command.intValue  = static_cast<int32_t>(std::min<uint32_t>(value, std::numeric_limits<int32_t>::max()));
         }
         commands.push(command);
     }
@@ -355,8 +359,8 @@ namespace gts::tools
         case ToolPropertyKind::Float:
         {
             const float step      = property.floatStep <= 0.0f ? 0.1f : property.floatStep;
-            const float nextValue = std::clamp(gts::ui::stepValue(property.floatValue, step, direction),
-                                               property.minFloat, property.maxFloat);
+            const float nextValue = std::clamp(
+                gts::ui::stepValue(property.floatValue, step, direction), property.minFloat, property.maxFloat);
             commitFloat(commands, nextValue);
             return;
         }
@@ -445,9 +449,9 @@ namespace gts::tools
             const auto& group = properties[i];
             if (i == sections.size())
             {
-                auto&                section = sections.emplace_back();
-                section.title                = group.title;
-                section.collapseKey          = group.collapseKey;
+                auto& section       = sections.emplace_back();
+                section.title       = group.title;
+                section.collapseKey = group.collapseKey;
                 gts::ui::UiStackDesc stack;
                 stack.layout.stackGapPixels = DefaultEditorTheme.spacing.rowGapPixels;
                 section.stack.build(context, content.root(), stack);
@@ -476,7 +480,7 @@ namespace gts::tools
                 section.body.build(context, section.stack.root(), stack);
             }
 
-            auto& section = sections[i];
+            auto&      section  = sections[i];
             const bool expanded = !collapsed.contains(group.collapseKey);
             if (section.toggle.valid())
             {
