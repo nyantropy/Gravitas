@@ -96,7 +96,7 @@ namespace gts::tools
             const auto& action  = particleActions[i];
             bool        enabled = view.particleLoaded;
             if (action.command == ToolCommandType::NewParticleEffect)
-                enabled = !view.particleDirty;
+                enabled = true;
             else if (action.command == ToolCommandType::RemoveEmitter)
                 enabled = view.emitters.size() > 1;
             syncToolButton(context, actions[i], true, action.label, enabled, false);

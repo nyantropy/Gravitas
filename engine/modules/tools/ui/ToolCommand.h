@@ -68,6 +68,8 @@ namespace gts::tools
         HighlightCollider,
         EditCollider,
         SetColliderSource,
+        CloseDocument,
+        SaveModelAs,
         SaveAsset,
         RevertAsset,
         LoadScene,

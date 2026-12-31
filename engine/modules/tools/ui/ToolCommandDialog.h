@@ -14,6 +14,7 @@ namespace gts::tools
         std::string prompt;
         std::string field;
         std::string confirm;
+        bool        offerSave = false;
     };
 
     class ToolCommandDialog
@@ -37,5 +38,6 @@ namespace gts::tools
         gts::ui::UiTextFieldWidget name;
         gts::ui::UiButtonWidget    confirm;
         gts::ui::UiButtonWidget    cancel;
+        gts::ui::UiButtonWidget    save;
     };
 } // namespace gts::tools

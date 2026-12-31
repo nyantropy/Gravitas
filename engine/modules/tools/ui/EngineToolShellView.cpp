@@ -182,6 +182,7 @@ namespace gts::tools
 
     void EngineToolShellSystem::fillParticleRows(ToolShellView& view) const
     {
+        view.particleEditable = particleSession.editable();
         view.particleLoaded   = particleSession.hasAsset();
         view.particleDirty    = particleSession.isDirty();
         view.particlePlaying  = particleSession.isPlaying();

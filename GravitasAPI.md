@@ -4316,8 +4316,7 @@ change never saves or reloads the file.
 write immediately under the project root's `resources/particles`
 directory and reject existing names. Enter a filename with letters,
 digits, spaces, underscores or hyphens and an optional `.json` suffix.
-Project entries have a **Project/** prefix. **Save** writes to the
-currently open path, which can also be a runtime copy. **Reload**
+Project entries have a **Project/** prefix. **Save** checks the project revision before publication. For a runtime copy use **Save as** to create an editable project effect. **Reload**
 discards unsaved edits. Switching effects preserves each draft, undo history, camera and emitter selection.
 
 **Add** and **Duplicate** create a separately editable emitter with a

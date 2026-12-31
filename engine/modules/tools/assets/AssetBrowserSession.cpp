@@ -1,5 +1,6 @@
 #include "AssetBrowserSession.h"
 #include "AssetManifestPaths.h"
+#include "GtsJsonParser.h"
 #include "RuntimeAssetPolicy.h"
 #include "ColliderInspector.h"
 #include "GlmConfig.h"
@@ -100,23 +101,80 @@ namespace gts::tools
             return redo ? edit->selection : edit->previousSelection;
         }
         case ToolCommandType::SaveAsset:
-            if (sourceMissing || !history.dirty())
+        case ToolCommandType::SaveModelAs:
+        {
+            namespace fs    = std::filesystem;
+            const bool copy = command.type == ToolCommandType::SaveModelAs;
+            if (sourceMissing || (!copy && !history.dirty()))
                 return selection;
-            manifest    = assets::saveAssetEdits(manifestPath, colliders(), appearances(), parts, manifest);
+            if (!error.empty())
+                throw std::runtime_error(error);
+            const fs::path sourcePath(manifestPath);
+            PendingSave    save(sourcePath, revision);
+            save.checkSource();
+            fs::copy_file(sourcePath, save.stagingPath());
+            auto updated = assets::saveAssetEdits(save.stagingPath(), colliders(), appearances(), parts, manifest);
+            if (copy)
+            {
+                const auto& id = command.value;
+                if (id.empty() ||
+                    id.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") !=
+                        std::string::npos)
+                    throw std::runtime_error("Use letters, digits, hyphens or underscores for the new model ID");
+                const auto dir         = sourcePath.parent_path();
+                const auto destination = dir.parent_path() / id;
+                if (assets::AssetCatalog(catalog->resources()).entries().contains({assets::AssetKind::Model, id}) ||
+                    fs::exists(destination))
+                    throw std::runtime_error("Model ID or directory already exists: " + id);
+                auto json = GtsJsonParser::loadFile(save.stagingPath());
+                json.set("id", id);
+                json.set("displayName", id);
+                const auto staging = destination.string() + ".pending";
+                if (!fs::create_directory(staging))
+                    throw std::runtime_error("Model copy already pending: " + id);
+                try
+                {
+                    for (const auto& path : {manifest.sourceModelPath, manifest.baseColorTexturePath})
+                    {
+                        if (path.empty())
+                            continue;
+                        const auto file = fs::path(path).filename();
+                        fs::copy_file(dir / file, fs::path(staging) / file);
+                    }
+                    GtsJsonParser::replaceFile(fs::path(staging) / "asset.json", json);
+                    save.checkSource();
+                    fs::rename(staging, destination);
+                }
+                catch (...)
+                {
+                    std::error_code ignored;
+                    fs::remove_all(staging, ignored);
+                    throw;
+                }
+                editStatus = "Saved copy " + id + ". Rebuild to stage the new model.";
+                return selection;
+            }
+            revision    = save.publish();
+            manifest    = std::move(updated);
             displayName = manifest.displayName;
             history.markSaved();
             editStatus = "Saved asset. Rebuild to stage the manifest.";
             return selection;
+        }
         case ToolCommandType::RevertAsset:
-            if (sourceMissing)
-                valid = false;
-            else
-                manifest = assets::loadAssetManifestOrThrow(manifestPath);
-            history = {};
+        {
+            const auto observed = sourceRevision(manifestPath);
+            auto       loaded   = assets::loadAssetManifestOrThrow(manifestPath);
+            if (loaded.id != manifest.id)
+                throw std::runtime_error("Model identity changed. Close this document and open the new ID.");
+            revision = observed;
+            manifest = std::move(loaded);
+            history  = {};
             variant = material = 0;
             preview.reset();
             editStatus = "Reloaded asset from disk";
             return 0;
+        }
         default:
             break;
         }
@@ -307,6 +365,7 @@ namespace gts::tools
                 assets::AssetKey key;
                 if (model)
                 {
+                    entry.revision       = sourceRevision(file);
                     entry.editable       = models == projectAssets;
                     entry.manifest       = library->catalog().model(modelIds.at(file));
                     entry.displayName    = entry.manifest.displayName;
@@ -344,14 +403,17 @@ namespace gts::tools
             doc.users   = saved->users;
             doc.error   = saved->error;
             doc.catalog = saved->catalog;
+            if (!doc.history.dirty())
+                doc.revision = saved->revision;
             if (!doc.history.dirty() && (doc.prefab || doc.manifest != saved->manifest || !doc.valid))
             {
                 doc = AssetDocument{*saved};
             }
         }
         // Preserve a launch preset until the first scan finds manifests.
-        if (selectedKey.empty() && !entries.empty())
+        if (!initialized && selectedKey.empty() && !entries.empty())
             selectedKey = entries.front().key();
+        initialized = true;
         select(selectedKey);
         applyFilter();
     }
@@ -404,6 +466,12 @@ namespace gts::tools
             entry.matches = toolui::matchesSearch(entry.displayName, search) ||
                             toolui::matchesSearch(entry.resourcePath, search) ||
                             (entry.valid && toolui::matchesSearch(entry.key(), search));
+    }
+
+    void AssetBrowserSession::close()
+    {
+        documents.erase(selectedKey);
+        selectedKey.clear();
     }
 
     void AssetBrowserSession::select(const std::string& key)

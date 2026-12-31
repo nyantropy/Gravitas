@@ -153,10 +153,11 @@ namespace gts::tools
         std::string                        assetSearch;
         std::string                        previewMessage;
 
-        bool            particleLoaded  = false;
-        bool            particleDirty   = false;
-        bool            particlePlaying = false;
-        std::string     particleTitle   = "No Effect";
+        bool            particleEditable = false;
+        bool            particleLoaded   = false;
+        bool            particleDirty    = false;
+        bool            particlePlaying  = false;
+        std::string     particleTitle    = "No Effect";
         std::string     particlePath;
         texture_id_type previewTexture           = 0;
         uint32_t        previewRenderedParticles = 0;

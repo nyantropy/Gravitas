@@ -94,8 +94,8 @@ namespace gts::tools
                 worldEditor.placeAsset(ctx, state, *asset);
         }
 
-        const auto  previous       = activeWorkspace;
-        auto* const inspectedAsset = previous == ToolWorkspace::Assets ? assetSession.selected() : nullptr;
+        const auto previous       = activeWorkspace;
+        auto*      inspectedAsset = previous == ToolWorkspace::Assets ? assetSession.selected() : nullptr;
         for (const ToolCommand& command : shell->consumeCommands())
         {
             worldEditor.finishStroke(ctx.world);
@@ -161,6 +161,34 @@ namespace gts::tools
                 worldEditor.execute(ctx, command, state);
                 break;
 
+            case ToolCommandType::CloseDocument:
+                if (previous == ToolWorkspace::Particles)
+                {
+                    if (command.boolValue && !particleSession.save(state.status))
+                        break;
+                    particleSession      = {};
+                    initialEffectPending = false;
+                }
+                else if (inspectedAsset && inspectedAsset == assetSession.selected())
+                {
+                    try
+                    {
+                        if (command.boolValue)
+                            inspectedAsset->applyCommand(ToolCommandType::SaveAsset,
+                                                         inspectedAsset->collider,
+                                                         previewCoordinator.assetPlayback(inspectedAsset).parts);
+                        if (!command.boolValue || !inspectedAsset->history.dirty())
+                        {
+                            assetSession.close();
+                            inspectedAsset = nullptr;
+                        }
+                    }
+                    catch (const std::exception& failure)
+                    {
+                        inspectedAsset->editStatus = failure.what();
+                    }
+                }
+                break;
             case ToolCommandType::EditCollider:
             case ToolCommandType::Undo:
             case ToolCommandType::Redo:
@@ -188,6 +216,7 @@ namespace gts::tools
             case ToolCommandType::SetPartVisible:
             case ToolCommandType::SetMaterialVisible:
             case ToolCommandType::ResetVisibility:
+            case ToolCommandType::SaveModelAs:
             case ToolCommandType::SaveAsset:
             case ToolCommandType::RevertAsset:
             {
@@ -197,10 +226,15 @@ namespace gts::tools
                 auto& highlight = debugdraw::ensureSettings(ctx.world).colliderHighlight;
                 try
                 {
+                    if (command.type == ToolCommandType::RevertAsset && command.boolValue)
+                        asset.applyCommand(ToolCommandType::SaveAsset,
+                                           highlight.shape,
+                                           previewCoordinator.assetPlayback(&asset).parts);
                     const auto selection =
                         asset.applyCommand(command, highlight.shape, previewCoordinator.assetPlayback(&asset).parts);
-                    asset.collider = selection;
-                    highlight      = {selection, INVALID_ENTITY, asset.manifestPath};
+                    listingRefreshSeconds = 0;
+                    asset.collider        = selection;
+                    highlight             = {selection, INVALID_ENTITY, asset.manifestPath};
                 }
                 catch (const std::exception& error)
                 {
@@ -317,7 +351,7 @@ namespace gts::tools
                 break;
 
             case ToolCommandType::ReloadParticleEffect:
-                if (particleSession.reload(state.status))
+                if ((!command.boolValue || particleSession.save(state.status)) && particleSession.reload(state.status))
                     previewCoordinator.resetParticlePreview();
                 break;
 

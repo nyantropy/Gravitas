@@ -5,6 +5,7 @@
 #include "DirectoryListing.h"
 #include "ColliderShape.h"
 #include "EditHistory.h"
+#include "SourceFile.h"
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -20,6 +21,7 @@ namespace gts::tools
 
     struct ProjectAsset
     {
+        std::optional<SourceRevision>               revision;
         bool                                        editable = false;
         std::shared_ptr<const scene::Composition>   prefab;
         std::shared_ptr<const assets::AssetCatalog> catalog;
@@ -82,12 +84,14 @@ namespace gts::tools
         const std::string&               filter() const;
         void                             setFilter(std::string query);
 
+        void close();
         void select(const std::string& key);
 
         const std::map<std::string, std::filesystem::path>& files() const;
         AssetDocument*                                      document(const std::string& key);
 
         private:
+        bool                                                                                        initialized = false;
         void                                                                                        applyFilter();
         std::map<std::filesystem::path, std::pair<std::filesystem::file_time_type, std::uintmax_t>> revisions;
         DirectoryListing                                                                            listing{".json"};

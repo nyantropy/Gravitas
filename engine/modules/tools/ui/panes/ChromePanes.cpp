@@ -223,7 +223,7 @@ namespace gts::tools
         }
         else
         {
-            actions.sync(context, 0, showActions, "Save", view.particleLoaded, false);
+            actions.sync(context, 0, showActions, "Save", view.particleLoaded && view.particleEditable, false);
             actions.sync(context, 1, showActions, "Reload", view.particleLoaded, false);
             actions.sync(context, 2, showActions, view.particlePlaying ? "Pause" : "Play", view.particleLoaded, false);
             actions.sync(context, 3, showActions, "Restart", view.particleLoaded, false);
@@ -232,7 +232,7 @@ namespace gts::tools
         syncToolButton(context, place, visible && assets, "Add to World", view.canPlace, false);
         const bool world = visible && view.activeWorkspace == ToolWorkspace::World;
         syncToolButton(context, reloadScene, world, "Reload Scene", !view.activeSceneName.empty(), false);
-        if (world)
+        if (visible)
             confirmReload.sync(context);
         else
             confirmReload.close(context);
@@ -304,7 +304,22 @@ namespace gts::tools
         if (actions.consumePressed(0))
             commands.push(assets ? ToolCommandType::SaveAsset : ToolCommandType::SaveParticleEffect);
         if (actions.consumePressed(1))
-            commands.push(assets ? ToolCommandType::RevertAsset : ToolCommandType::ReloadParticleEffect);
+        {
+            const auto reload =
+                assets ? (view.assetMissing ? ToolCommandType::CloseDocument : ToolCommandType::RevertAsset)
+                       : ToolCommandType::ReloadParticleEffect;
+            if (assets ? view.documentDirty : view.particleDirty)
+                confirmReload.open(context,
+                                   font,
+                                   reload,
+                                   {"Reload from disk?",
+                                    "Discard unsaved edits to this document?",
+                                    "",
+                                    "Discard",
+                                    assets ? !view.assetMissing : view.particleEditable});
+            else
+                commands.push(reload);
+        }
         if (actions.consumePressed(2))
             commands.push(assets ? ToolCommandType::Undo : ToolCommandType::ToggleParticlePlayback);
         if (actions.consumePressed(3))

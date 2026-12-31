@@ -164,6 +164,12 @@ namespace gts::tools
         return true;
     }
 
+    bool ParticleEditorSession::editable() const
+    {
+        const auto relative = std::filesystem::path(currentPath).lexically_relative(projectDirectory());
+        return !relative.empty() && *relative.begin() != "..";
+    }
+
     bool ParticleEditorSession::save(std::string& status)
     {
         if (!loaded || currentPath.empty())
@@ -172,6 +178,11 @@ namespace gts::tools
             return false;
         }
 
+        if (!editable())
+        {
+            status = "Runtime effect. Use Save as to create a project copy.";
+            return false;
+        }
         return writeAsset(currentPath, currentAsset, status);
     }
 
@@ -183,7 +194,7 @@ namespace gts::tools
         try
         {
             const auto target = std::filesystem::weakly_canonical(path).generic_string();
-            if (path == currentPath && target != currentPath)
+            if (target != path)
                 throw std::runtime_error("Effect destination changed. Reload before saving " + path);
             PendingSave save(target, path == currentPath ? revision : std::nullopt);
             if (!gts::particles::saveParticleEffectAsset(save.stagingPath().generic_string(), saveAsset))

@@ -53,6 +53,10 @@ namespace gts::tools
             name.build(context, panel, desc);
             name.sync(context, pending.value);
         }
+        if (spec.offerSave)
+            save.build(context,
+                       panel,
+                       toolButton(font, "Save", toolui::rect(.06f, .72f, .28f, .18f), ToolTheme::buttonTextScale));
         cancel.build(context,
                      panel,
                      toolButton(font, "Cancel", toolui::rect(0.38f, 0.72f, 0.26f, 0.18f), ToolTheme::buttonTextScale));
@@ -85,6 +89,8 @@ namespace gts::tools
             }
             const bool ready = canConfirm();
             syncToolButton(context, confirm, true, confirmText, ready, ready);
+            if (save.valid())
+                syncToolButton(context, save, true, "Save", true, true);
             syncToolButton(context, cancel, true, "Cancel", true, false);
         }
     }
@@ -104,6 +110,18 @@ namespace gts::tools
                 pending.value = name.text();
         }
         confirm.onEvent(context, event);
+        if (save.valid())
+        {
+            save.onEvent(context, event);
+            if (save.consumePressed())
+            {
+                pending.boolValue = true;
+                commands.push(std::move(pending));
+                close(context);
+                event.consume();
+                return true;
+            }
+        }
         cancel.onEvent(context, event);
         if (cancel.consumePressed() || event.type == UiEventType::NavigationCancel ||
             (fieldKey && key == GtsKey::Escape) || (event.type == UiEventType::PointerClick && event.target == overlay))
@@ -133,6 +151,8 @@ namespace gts::tools
         if (name.valid())
             name.destroy(context);
         confirm.destroy(context);
+        if (save.valid())
+            save.destroy(context);
         cancel.destroy(context);
         context.ui.removeNode(context.surface, overlay);
         modal   = UI_INVALID_MODAL;

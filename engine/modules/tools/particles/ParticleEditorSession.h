@@ -43,6 +43,7 @@ namespace gts::tools
 
         bool create(std::string name, bool copyCurrent, std::string& status);
 
+        bool editable() const;
         bool save(std::string& status);
 
         bool reload(std::string& status);
