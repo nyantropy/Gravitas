@@ -38,13 +38,7 @@ namespace gts::tools
         uint32_t              use;
     };
 
-    enum class ClothView : uint32_t
-    {
-        Isolate,
-        Overlay,
-        Garment
-    };
-
+    enum class ClothView : uint32_t;
     struct ClothParameter
     {
         const char* label;
@@ -71,8 +65,8 @@ namespace gts::tools
         bool                                    playing         = false;
         bool                                    reverse         = false;
         uint32_t                                clothSelection  = 0;
-        ClothView                               clothView       = ClothView::Isolate;
-        float                                   clothShift      = 0;
+        ClothView                               clothView{};
+        float                                   clothShift = 0;
         assets::ClothSettings                   clothSettings{};
         float                                   clothStepMs = 0;
         size_t                                  particles   = 0;
@@ -148,9 +142,9 @@ namespace gts::tools
         uint32_t               nextClipId     = 1;
         bool                   playing        = false;
         uint32_t               clothSelection = 0;
-        ClothView              clothView      = ClothView::Isolate;
-        float                  clothShift     = 0;
-        bool                   clothDirty     = false;
+        ClothView              clothView{};
+        float                  clothShift = 0;
+        bool                   clothDirty = false;
         std::vector<glm::vec3> clothPositions;
         std::vector<glm::vec3> clothTargets;
 

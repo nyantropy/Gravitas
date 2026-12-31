@@ -160,7 +160,8 @@ namespace gts::tools
                 assetSession.refresh({GtsPaths::getProjectRoot() / "resources/assets",
                                       "resources/assets",
                                       "../resources/assets",
-                                      "../../resources/assets"});
+                                      "../../resources/assets"},
+                                     activeWorkspace == ToolWorkspace::Assets);
             if (activeWorkspace == ToolWorkspace::Dialogue)
                 dialogueSession.refresh();
             else if (!browseAssets)
@@ -177,7 +178,6 @@ namespace gts::tools
                     focusEffect(effectRows.front().id, state.status);
             }
             particleSession.clampSelection();
-            previewCoordinator.syncParticle(particleSession);
         }
 
         const bool    worldActive = activeWorkspace == ToolWorkspace::World;
@@ -267,7 +267,10 @@ namespace gts::tools
             }
         }
         // Read the timeline and texture from the same frame as the preview pose.
-        previewCoordinator.publish(ctx, activeWorkspace, capture, particleSession, assetSession);
+        previewCoordinator.publish(ctx,
+                                   activeWorkspace == ToolWorkspace::Assets ? assetSession.selected() : nullptr,
+                                   capture,
+                                   activeWorkspace == ToolWorkspace::Particles ? &particleSession : nullptr);
         fillView(ctx, state, view);
         if (ctx.input && activeWorkspace != ToolWorkspace::Dialogue && !dispatch.modalActive && !dispatch.dragActive &&
             !dispatch.primaryDown && !dispatch.textInputConsumed && !ui.hasTextInputFocus())

@@ -38,8 +38,28 @@ namespace gts::tools
         bool                                        valid = false;
     };
 
+    enum class ClothView : uint32_t
+    {
+        Isolate,
+        Overlay,
+        Garment
+    };
+
+    struct PreviewPose
+    {
+        std::string           clip;
+        double                seconds = 0;
+        bool                  playing = false;
+        bool                  reverse = false;
+        uint32_t              garment = 0;
+        ClothView             view    = ClothView::Isolate;
+        float                 shift   = 0;
+        assets::ClothSettings settings{};
+    };
+
     struct AssetDocument : ProjectAsset
     {
+        PreviewPose                pose;
         EngineToolOrbitCameraState camera;
         uint32_t                   collider = 0;
         struct Draft
@@ -77,7 +97,7 @@ namespace gts::tools
     class AssetBrowserSession
     {
         public:
-        void                             refresh(const std::vector<std::filesystem::path>& roots);
+        void refresh(const std::vector<std::filesystem::path>& roots, bool chooseDefault = true);
         const std::vector<ProjectAsset>& assets() const;
         const AssetDocument*             selected() const;
         AssetDocument*                   selected();

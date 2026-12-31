@@ -276,7 +276,7 @@ namespace gts::tools
         return selected;
     }
 
-    void AssetBrowserSession::refresh(const std::vector<std::filesystem::path>& roots)
+    void AssetBrowserSession::refresh(const std::vector<std::filesystem::path>& roots, bool chooseDefault)
     {
         namespace fs     = std::filesystem;
         const auto first = std::ranges::find_if(roots,
@@ -411,7 +411,7 @@ namespace gts::tools
             }
         }
         // Preserve a launch preset until the first scan finds manifests.
-        if (!initialized && selectedKey.empty() && !entries.empty())
+        if (chooseDefault && !initialized && selectedKey.empty() && !entries.empty())
             selectedKey = entries.front().key();
         initialized = true;
         select(selectedKey);

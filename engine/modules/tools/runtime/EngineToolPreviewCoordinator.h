@@ -1,6 +1,5 @@
 #pragma once
 #include "ResourceTypes.h"
-#include "ToolWorkspace.h"
 #include <memory>
 #include <string>
 class ECSWorld;
@@ -12,7 +11,6 @@ namespace gts::tools
     struct ToolCommand;
     struct AssetDocument;
     struct AssetPreviewPlayback;
-    class AssetBrowserSession;
     class AssetPreviewWorld;
     class ParticleEditorSession;
     class ParticlePreviewWorld;
@@ -31,14 +29,14 @@ namespace gts::tools
         std::string                   assetError(const std::string& manifestPath) const;
         AssetPreviewPlayback          assetPlayback(const AssetDocument* asset) const;
         void applyAssetCommand(ECSWorld& world, const AssetDocument* asset, const ToolCommand& command);
-        void syncParticle(const ParticleEditorSession& session);
+
         void publish(const EcsControllerContext&            ctx,
-                     ToolWorkspace                          activeWorkspace,
+                     AssetDocument*                         asset,
                      const EngineToolInputCaptureComponent& inputCapture,
-                     ParticleEditorSession&                 particleSession,
-                     AssetBrowserSession&                   assetSession);
+                     ParticleEditorSession*                 effect);
 
         private:
+        void syncParticle(const ParticleEditorSession& session);
         void failAsset(ECSWorld& world, const std::string& manifestPath, const std::string& message);
 
         std::unique_ptr<ParticlePreviewWorld> particlePreviewWorld;

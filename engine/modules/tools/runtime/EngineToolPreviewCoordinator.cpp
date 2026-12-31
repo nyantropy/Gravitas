@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "EngineToolPreviewCoordinator.h"
 #include "AssetBrowserSession.h"
 #include "AssetPreviewWorld.h"
@@ -167,30 +168,12 @@ namespace gts::tools
     }
 
     void EngineToolPreviewCoordinator::publish(const EcsControllerContext&            ctx,
-                                               ToolWorkspace                          activeWorkspace,
+                                               AssetDocument*                         asset,
                                                const EngineToolInputCaptureComponent& inputCapture,
-                                               ParticleEditorSession&                 particleSession,
-                                               AssetBrowserSession&                   assetSession)
+                                               ParticleEditorSession*                 effect)
     {
-        AssetDocument* asset = nullptr;
-        switch (activeWorkspace)
+        if (asset && asset->valid)
         {
-        case ToolWorkspace::Particles:
-            if (!particleSession.hasAsset() || particleSession.path().empty())
-            {
-                clearPreviewRender(ctx.world);
-                previewTexture = 0;
-                return;
-            }
-            break;
-        case ToolWorkspace::Assets:
-            asset = assetSession.selected();
-            if (!asset || !asset->valid)
-            {
-                assetPreviewWorld->clearAsset();
-                clear(ctx.world);
-                return;
-            }
             if (asset->manifestPath == failedManifest)
             {
                 clearPreviewRender(ctx.world);
@@ -199,12 +182,15 @@ namespace gts::tools
             }
             if (!failedManifest.empty())
                 resetAssetPreview();
-            break;
-        case ToolWorkspace::World:
-        default:
+        }
+        else if (!effect || !effect->hasAsset())
+        {
+            assetPreviewWorld->clearAsset();
             clear(ctx.world);
             return;
         }
+        else
+            syncParticle(*effect);
 
         const auto&           pane     = gts::rendering::controllerContext(ctx).sceneViewport;
         const auto            viewport = RenderViewportRect::full(pane.width, pane.height);
@@ -224,7 +210,31 @@ namespace gts::tools
                     assetPreviewWorld->syncPrefab(ctx, *asset);
                 else
                 {
+                    const bool restore = !assetPreviewWorld->matches(asset->manifestPath, asset->manifest);
                     assetPreviewWorld->syncAsset(ctx, asset->manifestPath, asset->manifest);
+                    if (restore)
+                    {
+                        const auto& pose     = asset->pose;
+                        const auto  playback = assetPreviewWorld->playback();
+                        const auto  clip     = std::ranges::find(playback.clips, pose.clip, &AssetPreviewClip::name);
+                        if (clip != playback.clips.end())
+                        {
+                            assetPreviewWorld->selectClip(clip->id);
+                            assetPreviewWorld->seek(
+                                std::min(pose.seconds, static_cast<double>(clip->reference.durationSeconds())));
+                            if (pose.playing)
+                                assetPreviewWorld->togglePlayback(pose.reverse);
+                        }
+                        if (pose.garment)
+                        {
+                            assetPreviewWorld->showCloth(pose.garment, pose.view, 0);
+                            if (assetPreviewWorld->playback().clothSelection)
+                            {
+                                assetPreviewWorld->showCloth(pose.garment, pose.view, pose.shift);
+                                assetPreviewWorld->tuneCloth(pose.settings, true);
+                            }
+                        }
+                    }
                     assetPreviewWorld->syncAppearance(
                         asset->appearances(), asset->selectedAppearance().name, asset->preview);
                 }
@@ -236,6 +246,19 @@ namespace gts::tools
                 const auto selected = highlight.manifest == asset->manifestPath ? highlight.shape : 0;
                 data                = assetPreviewWorld->buildFrame(
                     asset->camera, deltaSeconds, viewport, shapes, selected, jobs, inputCapture);
+                if (!asset->prefab)
+                {
+                    const auto playback = assetPreviewWorld->playback();
+                    const auto clip     = std::ranges::find(playback.clips, playback.selected, &AssetPreviewClip::id);
+                    asset->pose         = {clip == playback.clips.end() ? "" : clip->name,
+                                           playback.timeSeconds,
+                                           playback.playing,
+                                           playback.reverse,
+                                           playback.clothSelection,
+                                           playback.clothView,
+                                           playback.clothShift,
+                                           playback.clothSettings};
+                }
             }
             catch (const std::exception& error)
             {
@@ -244,11 +267,11 @@ namespace gts::tools
             }
         }
         else
-            data = particlePreviewWorld->buildFrame(particleSession.camera,
-                                                    particleSession.asset(),
+            data = particlePreviewWorld->buildFrame(effect->camera,
+                                                    effect->asset(),
                                                     deltaSeconds,
-                                                    particleSession.isPlaying(),
-                                                    particleSession.timeScale(),
+                                                    effect->isPlaying(),
+                                                    effect->timeScale(),
                                                     viewport,
                                                     jobs,
                                                     &inputCapture);
