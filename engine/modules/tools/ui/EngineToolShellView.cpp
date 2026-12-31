@@ -177,7 +177,9 @@ namespace gts::tools
                                  : std::filesystem::path("assets") /
                                        std::filesystem::path(entry.resourcePath).parent_path().parent_path())
                                 .generic_string();
-            row.placeable = !entry.surface && !entry.sceneFile && entry.valid && entry.error.empty();
+            row.placeable = !entry.sceneFile && entry.valid && entry.error.empty() &&
+                            (!entry.surface || (asset && asset->editable && !asset->surface && !asset->prefab &&
+                                                view.activeWorkspace == ToolWorkspace::Assets && !view.editingEffect));
             row.usage   = entry.users.empty() ? "No authored users"
                                               : std::to_string(entry.users.size()) + " users / " + entry.users.front();
             row.warning = !entry.valid || !entry.error.empty();
@@ -363,6 +365,13 @@ namespace gts::tools
             path = effectPath(path);
         const auto runtime = effectPath("resources/particles") + "/";
         const auto project = effectPath(projectDirectory) + "/";
+        if (project != runtime)
+            std::erase_if(effectPaths,
+                          [&](const std::string& path)
+                          {
+                              return path.starts_with(runtime) &&
+                                     assetSession.files().contains("particle:" + path.substr(runtime.size()));
+                          });
         std::sort(effectPaths.begin(),
                   effectPaths.end(),
                   [&](const auto& left, const auto& right)

@@ -89,7 +89,6 @@ namespace gts::tools
         RenameNode,
         ReparentNode,
         SetLocalTransform,
-        SwitchDocument,
         NameAttachment,
         EditSource,
         SelectEntity,
@@ -103,8 +102,6 @@ namespace gts::tools
         Redo,
         PlaceAsset,
         EditPrefab,
-        NewDocument,
-        NameDocument,
         RemoveNode,
         SaveDocument,
         LoadDocument,
@@ -161,6 +158,7 @@ namespace gts::tools
         CopyScene,
         CopyMaterial,
         AssignMaterial,
+        SaveWorld,
         Reimport
     };
     enum class ResourceType

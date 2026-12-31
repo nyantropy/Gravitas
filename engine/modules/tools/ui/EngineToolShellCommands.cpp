@@ -1,6 +1,7 @@
 #include "EngineToolShellSystem.h"
 #include "PrefabSelection.h"
 #include "ProjectImport.h"
+#include "NodeInspector.h"
 #include <sstream>
 #include <iomanip>
 #include "RenderingControllerContext.h"
@@ -29,7 +30,7 @@
 #include "EngineToolWorkspaceComponent.h"
 #include "Entity.h"
 #include "GraphicsConstants.h"
-#include "GtsPaths.h"
+
 #include "InputBindingRegistry.h"
 #include "ParticleEditorSession.h"
 #include "ParticleEffectAsset.h"
@@ -137,8 +138,9 @@ namespace gts::tools
         auto* inspectedAsset = previous == ToolWorkspace::Assets && !editingEffect ? assetSession.selected() : nullptr;
         for (const ToolCommand& command : shell->consumeCommands())
         {
-            if (command.uintValue == 2 && (command.type == ToolCommandType::AddNode ||
-                                           (command.type == ToolCommandType::EditSource && command.value == "attach")))
+            if (command.uintValue == NodeInspector::CreateEffectOption &&
+                (command.type == ToolCommandType::AddNode ||
+                 (command.type == ToolCommandType::EditSource && command.value == "attach")))
             {
                 requestCreate = CreatePurpose::AttachEffect;
                 continue;
@@ -150,15 +152,15 @@ namespace gts::tools
                 activeWorkspace = command.workspace;
                 if (activeWorkspace == ToolWorkspace::World && previous != ToolWorkspace::World)
                 {
-                    if (inspectedAsset && inspectedAsset->composition &&
-                        inspectedAsset->composition == worldEditor.currentDocument())
+                    const auto doc = worldEditor.currentDocument();
+                    if (!doc->path.empty())
                         worldEditor.restoreLayout(ctx, state);
                     worldEditor.syncScene(ctx.world, state);
                 }
                 if (activeWorkspace == ToolWorkspace::Assets && previous == ToolWorkspace::World)
                 {
                     const auto doc = worldEditor.currentDocument();
-                    if (!doc->path.empty() && doc->dirty())
+                    if (!doc->path.empty())
                     {
                         assetSession.openComposition(doc);
                         editingEffect = false;
@@ -210,7 +212,6 @@ namespace gts::tools
             case ToolCommandType::RenameNode:
             case ToolCommandType::ReparentNode:
             case ToolCommandType::SetLocalTransform:
-            case ToolCommandType::SwitchDocument:
             case ToolCommandType::NameAttachment:
             case ToolCommandType::EditSource:
             case ToolCommandType::SetColliderSource:
@@ -222,11 +223,15 @@ namespace gts::tools
             case ToolCommandType::FrameSelection:
             case ToolCommandType::SetGizmoMode:
             case ToolCommandType::ToggleSnap:
-            case ToolCommandType::NewDocument:
-            case ToolCommandType::NameDocument:
             case ToolCommandType::RemoveNode:
             case ToolCommandType::SaveDocument:
             case ToolCommandType::LoadDocument:
+                if (command.type == ToolCommandType::SaveDocument && previous == ToolWorkspace::World &&
+                    worldEditor.currentDocument()->path.empty())
+                {
+                    requestCreate = CreatePurpose::SaveWorld;
+                    break;
+                }
                 if (inspectedAsset && inspectedAsset->composition)
                 {
                     stageCommands.push_back(command);
@@ -250,8 +255,14 @@ namespace gts::tools
                 {
                     try
                     {
-                        if (inspectedAsset->composition && command.boolValue)
-                            inspectedAsset->composition->save(*markerCatalog);
+                        if (inspectedAsset->composition)
+                        {
+                            if (command.boolValue)
+                                inspectedAsset->composition->save(*markerCatalog);
+                            else if (inspectedAsset->dirty() &&
+                                     inspectedAsset->composition == worldEditor.currentDocument())
+                                worldEditor.discardDocument(ctx, state);
+                        }
                         else if (command.boolValue)
                             inspectedAsset->applyCommand(ToolCommandType::SaveAsset,
                                                          inspectedAsset->collider,
@@ -412,6 +423,8 @@ namespace gts::tools
 
             case ToolCommandType::SelectAsset:
                 editingEffect = false;
+                if (previous == ToolWorkspace::World && !worldEditor.currentDocument()->path.empty())
+                    assetSession.openComposition(worldEditor.currentDocument());
                 assetSession.select(command.value);
                 activeWorkspace = ToolWorkspace::Assets;
                 previewCoordinator.resetAssetPreview();
@@ -511,6 +524,21 @@ namespace gts::tools
                             break;
                         }
                         const auto path = target.destination();
+                        if (target.purpose == CreatePurpose::SaveWorld)
+                        {
+                            auto current       = worldEditor.currentDocument();
+                            auto saved         = *current;
+                            saved.sceneFile    = target.type == ResourceType::Scene;
+                            saved.path         = path;
+                            saved.fileName     = target.id;
+                            saved.content.name = target.name;
+                            saved.save(*markerCatalog);
+                            *current = std::move(saved);
+                            worldEditor.restoreLayout(ctx, state);
+                            state.status          = "Saved " + path.filename().string();
+                            listingRefreshSeconds = 0;
+                            break;
+                        }
                         if (target.type == ResourceType::Folder)
                         {
                             if (!std::filesystem::create_directories(path))

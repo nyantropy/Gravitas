@@ -1,12 +1,12 @@
 #pragma once
 
 #include <cstddef>
-#include <filesystem>
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "AssetBrowserSession.h"
-#include "DirectoryListing.h"
+
 #include "SceneComposition.h"
 #include "ToolCommand.h"
 #include "ToolPropertyTypes.h"
@@ -17,12 +17,13 @@ namespace gts::tools
     class NodeInspector
     {
         public:
-        void refreshChoices(const std::filesystem::path& assetsRoot);
-        void describe(const scene::Node&                node,
-                      bool                              canAttach,
-                      const scene::TerrainBrush&        brush,
-                      std::vector<ToolPropertySection>& sections,
-                      std::string&                      collisionNode) const;
+        static constexpr uint32_t CreateEffectOption = 2;
+        void                      refreshChoices(std::shared_ptr<const ProjectIndex> index);
+        void                      describe(const scene::Node&                node,
+                                           bool                              canAttach,
+                                           const scene::TerrainBrush&        brush,
+                                           std::vector<ToolPropertySection>& sections,
+                                           std::string&                      collisionNode) const;
         static void
         describeTransform(const TransformComponent& local, std::vector<ToolPropertySection>& sections, bool editable);
         void        additions(std::vector<gts::ui::UiDropdownOption>& options) const;
@@ -30,9 +31,7 @@ namespace gts::tools
         void        editSource(scene::NodeSource& source, const ToolCommand& command) const;
 
         private:
-        AssetBrowserSession                    browser;
-        DirectoryListing                       particleFiles{".json"};
-        std::vector<std::string>               effects;
+        std::shared_ptr<const ProjectIndex>    project;
         std::vector<gts::ui::UiDropdownOption> choices;
     };
 } // namespace gts::tools

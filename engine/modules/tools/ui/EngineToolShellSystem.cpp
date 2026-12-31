@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 #include "AssetBrowserSession.h"
+#include "AssetPreviewWorld.h"
 #include "DebugDrawSettingsComponent.h"
 #include "ColliderComponent.h"
 #include "ECSControllerSystem.h"
@@ -154,12 +155,11 @@ namespace gts::tools
             return;
         }
 
-        const bool browseAssets =
-            activeWorkspace == ToolWorkspace::Assets || (activeWorkspace == ToolWorkspace::World && projectOpen);
-        const bool refresh = activeWorkspace != ToolWorkspace::World || projectOpen;
-        if (refresh && ctx.time)
+        const bool browseAssets = activeWorkspace != ToolWorkspace::Dialogue;
+
+        if (ctx.time)
             listingRefreshSeconds -= ctx.time->unscaledDeltaTime;
-        if (refresh && listingRefreshSeconds <= 0.0f)
+        if (listingRefreshSeconds <= 0.f)
         {
             if (browseAssets)
                 assetSession.refresh({GtsPaths::getProjectRoot() / "resources/assets",
@@ -189,6 +189,7 @@ namespace gts::tools
         const bool    worldActive = activeWorkspace == ToolWorkspace::World;
         ToolShellView view;
         view.markerCatalog = markerCatalog;
+        view.project       = assetSession.projectIndex();
         if (ctx.input)
         {
             view.additive = ctx.input->isHeld(gts::input::defaults::tools::ExtendSelectionAction);
@@ -283,7 +284,25 @@ namespace gts::tools
         {
             const auto& key  = dispatch.dragPayload.label;
             const auto& open = assetSession.openDocuments();
-            if (const auto found = open.find(key); found != open.end())
+            if (key.starts_with("material:"))
+            {
+                auto* doc = assetSession.selected();
+                if (doc && !worldActive && !editingEffect && !doc->surface && !doc->prefab &&
+                    dispatch.primaryReleased && capture.pointerOverViewport && !capture.pointerOverToolUi)
+                {
+                    try
+                    {
+                        ToolCommand assign(ToolCommandType::AssignSurface);
+                        assign.value = key.substr(9);
+                        doc->applyCommand(assign, doc->collider, previewCoordinator.assetPlayback(doc).parts);
+                    }
+                    catch (const std::exception& issue)
+                    {
+                        doc->editStatus = issue.what();
+                    }
+                }
+            }
+            else if (const auto found = open.find(key); found != open.end())
             {
                 if (found->second.canPlace())
                     dragging = &found->second;

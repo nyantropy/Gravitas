@@ -41,6 +41,11 @@ namespace gts::tools
         bool                                        valid = false;
     };
 
+    struct ProjectIndex
+    {
+        std::vector<ProjectAsset> entries;
+        std::vector<std::string>  effects;
+    };
     enum class ClothView : uint32_t
     {
         Isolate,
@@ -115,14 +120,15 @@ namespace gts::tools
     class AssetBrowserSession
     {
         public:
-        void                             refresh(const std::vector<std::filesystem::path>& roots,
-                                                 bool                                      chooseDefault = true,
-                                                 const MarkerToolCatalog*                  markers       = nullptr);
-        const std::vector<ProjectAsset>& assets() const;
-        const AssetDocument*             selected() const;
-        AssetDocument*                   selected();
-        const std::string&               filter() const;
-        void                             setFilter(std::string query);
+        void                                refresh(const std::vector<std::filesystem::path>& roots,
+                                                    bool                                      chooseDefault = true,
+                                                    const MarkerToolCatalog*                  markers       = nullptr);
+        const std::vector<ProjectAsset>&    assets() const;
+        std::shared_ptr<const ProjectIndex> projectIndex() const;
+        const AssetDocument*                selected() const;
+        AssetDocument*                      selected();
+        const std::string&                  filter() const;
+        void                                setFilter(std::string query);
 
         const std::map<std::string, AssetDocument>& openDocuments() const;
         void                                        registerTexture(const std::filesystem::path& relative);
@@ -140,10 +146,10 @@ namespace gts::tools
         void                                                                                        applyFilter();
         std::map<std::filesystem::path, std::pair<std::filesystem::file_time_type, std::uintmax_t>> revisions;
         DirectoryListing                                                                            listing{".json"};
-        std::vector<ProjectAsset>                                                                   entries;
-        std::map<std::string, AssetDocument>                                                        documents;
-        std::map<std::string, std::filesystem::path>                                                paths;
-        std::string                                                                                 selectedKey;
-        std::string                                                                                 search;
+        std::shared_ptr<ProjectIndex>                index = std::make_shared<ProjectIndex>();
+        std::map<std::string, AssetDocument>         documents;
+        std::map<std::string, std::filesystem::path> paths;
+        std::string                                  selectedKey;
+        std::string                                  search;
     };
 } // namespace gts::tools

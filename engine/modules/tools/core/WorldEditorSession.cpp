@@ -734,6 +734,29 @@ namespace gts::tools
         select(state, selected == INVALID_ENTITY ? root : selected, "Updated " + content.name);
     }
 
+    void WorldEditorSession::discardDocument(const EcsControllerContext& ctx, EngineToolStateComponent& state)
+    {
+        if (sceneAnchor != INVALID_ENTITY)
+        {
+            auto restored      = std::make_shared<CompositionDocument>();
+            restored->fileName = restored->openedName = draft->openedName;
+            restored->path                            = draft->path;
+            restored->revision                        = sourceRevision(restored->path);
+            restored->content = *scene::CompositionLibrary(projectResources()).load(restored->path);
+            mount(ctx, state, std::move(restored), true);
+        }
+        else
+        {
+            if (ctx.world.hasComponent<TransformComponent>(root))
+                ctx.world.destroyEntity(root);
+            auto markers      = std::move(markerCatalog);
+            *this             = WorldEditorSession{};
+            markerCatalog     = std::move(markers);
+            state.editingRoot = state.selectedEntity = INVALID_ENTITY;
+            state.selection.clear();
+            state.selectionSource = EngineToolSelectionSource::None;
+        }
+    }
     void WorldEditorSession::restoreLayout(const EcsControllerContext& ctx, EngineToolStateComponent& state)
     {
         auto& world = ctx.world;
@@ -742,6 +765,8 @@ namespace gts::tools
             return;
         try
         {
+            if (sceneAnchor != INVALID_ENTITY)
+                CompositionDocument::validate(draft->content, *markerCatalog);
             NodePath path;
             findNode(world, state.selectedEntity, &path);
             replaceDocument(ctx, state, draft->content, path);
@@ -768,7 +793,6 @@ namespace gts::tools
                 if (details)
                 {
                     editCatalog.reset();
-                    inspector.refreshChoices(projectResources() / "assets");
                 }
                 refreshSeconds = 0;
                 revealed       = INVALID_ENTITY;
@@ -911,7 +935,6 @@ namespace gts::tools
                     state.selectedEntity = target;
                     node.name            = std::filesystem::path(command.value).stem().string();
                     node.source          = scene::Effect{command.value};
-                    inspector.refreshChoices(projectResources() / "assets");
                 }
                 else
                     node = inspector.createAttachment(command.uintValue);
@@ -1237,147 +1260,100 @@ namespace gts::tools
                 record(std::move(edit));
                 break;
             }
-            case ToolCommandType::NameDocument:
-                draft->fileName = command.value;
-                break;
-            case ToolCommandType::SwitchDocument:
-            case ToolCommandType::NewDocument:
             case ToolCommandType::SaveDocument:
+                if (!world.hasComponent<TransformComponent>(root))
+                    throw std::runtime_error("No document to save");
+                // The host depends on these top-level branches retaining their names and hierarchy.
+                // Stable markers now carry those bindings, so the host validates roles and poses instead.
+                draft->save(*markerCatalog);
+                state.status = "Saved " + draft->path.filename().string();
+                if (draft->content.marker)
+                    state.status += "  |  Reload Scene to rebuild gameplay";
+                break;
             case ToolCommandType::LoadDocument:
             {
-                const bool switching = command.type == ToolCommandType::SwitchDocument;
-                const bool create    = switching || command.type == ToolCommandType::NewDocument;
-                const bool fromTree  = command.type == ToolCommandType::LoadDocument && !command.value.empty();
-                const auto name      = fromTree ? command.value : draft->fileName;
-                const bool sceneFile = draft->sceneFile && !fromTree;
-                if (!create && !scene::validCompositionName(name))
-                    throw std::runtime_error("Use letters, numbers, - or _ in the file name");
-                const auto                resources = GtsPaths::getProjectRoot() / "resources";
-                scene::CompositionLibrary library(resources);
-                const bool                saving = command.type == ToolCommandType::SaveDocument;
-                const auto                key    = assets::AssetKey{assets::AssetKind::Prefab, name};
-                const auto path = !fromTree && !create && !draft->path.empty() ? draft->path
-                                  : sceneFile || create || (saving && !library.catalog().entries().contains(key))
-                                      ? resources / (sceneFile ? "scenes" : "prefabs") / (name + ".json")
-                                      : library.catalog().resolve(key).path;
-                if (command.type == ToolCommandType::SaveDocument)
+                const auto&               name = command.value;
+                scene::CompositionLibrary library(projectResources());
+                const auto                path = library.catalog().resolve({assets::AssetKind::Prefab, name}).path;
+                const Entity              nextAnchor = prefabAnchor(world, name);
+                // A search result can be a child of a closed placement. Resolve its name path
+                // against the replacement before changing the current document.
+                NodePath targetPath;
                 {
-                    if (!world.hasComponent<TransformComponent>(root))
-                        throw std::runtime_error("No document to save");
-                    if (!draft->content.id.empty() && draft->fileName != draft->content.id)
-                        throw std::runtime_error("Use Save as to create a different ID");
-                    if (draft->path.empty())
-                        draft->path = path;
-                    draft->save(*markerCatalog);
-                    state.status = "Saved " + path.filename().string();
-                    if (draft->content.marker)
-                        state.status += "  |  Reload Scene to rebuild gameplay";
+                    const Entity placement = transform::findAttachment(world, nextAnchor, name);
+                    if (nextAnchor == INVALID_ENTITY || placement == INVALID_ENTITY)
+                        throw std::runtime_error("Scene placement unloaded");
+                    for (Entity item{command.uintValue}; item != placement; item = parentOf(world, item))
+                    {
+                        if (!world.hasComponent<HierarchyComponent>(item))
+                            throw std::runtime_error("Scene object unloaded");
+                        targetPath.push_back(world.getComponent<HierarchyComponent>(item).ownedAttachmentName);
+                    }
                 }
-                else
+                Entity                        target = INVALID_ENTITY;
+                scene::Composition            loaded;
+                std::optional<SourceRevision> revision;
+                Entity                        replacement = INVALID_ENTITY;
                 {
-                    const Entity nextAnchor = create || sceneFile ? INVALID_ENTITY : prefabAnchor(world, name);
-                    // A search result can be a child of a closed placement. Resolve its name path
-                    // against the replacement before changing the current document.
-                    NodePath targetPath;
-                    if (fromTree)
+                    revision = sourceRevision(path);
+                    loaded   = *library.load(path);
+                    CompositionDocument::validate(loaded, *markerCatalog);
+                    if (!revision || revision != sourceRevision(path))
+                        throw std::runtime_error("Source changed during load. Load it again.");
+                    replacement = spawnDocument(ctx, loaded, nextAnchor, false, library.catalog());
+                    target      = replacement;
+                    for (const auto& part : std::views::reverse(targetPath))
                     {
-                        const Entity placement = transform::findAttachment(world, nextAnchor, name);
-                        if (nextAnchor == INVALID_ENTITY || placement == INVALID_ENTITY)
-                            throw std::runtime_error("Scene placement unloaded");
-                        for (Entity item{command.uintValue}; item != placement; item = parentOf(world, item))
+                        target = transform::findAttachment(world, target, part);
+                        if (target == INVALID_ENTITY)
                         {
-                            if (!world.hasComponent<HierarchyComponent>(item))
-                                throw std::runtime_error("Scene object unloaded");
-                            targetPath.push_back(world.getComponent<HierarchyComponent>(item).ownedAttachmentName);
+                            world.destroyEntity(replacement);
+                            throw std::runtime_error("Missing object in " + name + ": " + part);
                         }
                     }
-                    Entity                        target = INVALID_ENTITY;
-                    scene::Composition            loaded;
-                    std::optional<SourceRevision> revision;
-                    Entity                        replacement = INVALID_ENTITY;
-                    if (!create)
-                    {
-                        revision = sourceRevision(path);
-                        loaded   = *library.load(path);
-                        CompositionDocument::validate(loaded, *markerCatalog);
-                        if (!revision || revision != sourceRevision(path))
-                            throw std::runtime_error("Source changed during load. Load it again.");
-                        replacement = spawnDocument(ctx, loaded, nextAnchor, sceneFile, library.catalog());
-                        target      = replacement;
-                        for (const auto& part : std::views::reverse(targetPath))
-                        {
-                            target = transform::findAttachment(world, target, part);
-                            if (target == INVALID_ENTITY)
-                            {
-                                world.destroyEntity(replacement);
-                                throw std::runtime_error("Missing object in " + name + ": " + part);
-                            }
-                        }
-                    }
-
-                    // A scene placement outlives this editing session. Restore discarded edits
-                    // before leaving it, keeping the open group intact if either file fails.
-                    if (sceneAnchor != INVALID_ENTITY && sceneAnchor != nextAnchor && draft->history.dirty())
-                    {
-                        try
-                        {
-                            const auto saved = library.prefab(draft->openedName);
-                            replaceChild(world,
-                                         sceneAnchor,
-                                         draft->openedName,
-                                         spawnDocument(ctx, *saved, sceneAnchor, false, library.catalog()));
-                        }
-                        catch (...)
-                        {
-                            if (replacement != INVALID_ENTITY)
-                                world.destroyEntity(replacement);
-                            throw;
-                        }
-                    }
-                    if (nextAnchor != INVALID_ENTITY)
-                        replaceChild(world, nextAnchor, name, replacement);
-                    if (root != INVALID_ENTITY && sceneAnchor == INVALID_ENTITY)
-                        world.destroyEntity(root);
-
-                    const bool previousScene = draft->sceneFile;
-                    draft                    = std::make_shared<CompositionDocument>();
-                    draft->sceneFile         = previousScene;
-                    liveTargets.clear();
-                    renameAfterLoad = fromTree && command.boolValue;
-                    draft->path     = create ? std::filesystem::path{} : path;
-                    draft->creating = create;
-                    if (create)
-                    {
-                        if (switching)
-                            draft->sceneFile = !draft->sceneFile;
-                        draft->fileName.clear();
-                        state.selectedEntity  = INVALID_ENTITY;
-                        state.selectionSource = EngineToolSelectionSource::None;
-                        state.status          = draft->sceneFile ? "Place a prefab, create a group or add an asset"
-                                                                 : "Create a group or add an asset";
-                    }
-                    else
-                    {
-                        draft->fileName  = name;
-                        draft->sceneFile = sceneFile;
-                        select(state, target, "Loaded " + path.filename().string());
-                    }
-                    if (fromTree)
-                        hierarchy = true;
-                    tree.openDocument(replacement, fromTree);
-                    sceneAnchor = nextAnchor;
-                    details     = false;
-                    revealed    = INVALID_ENTITY;
-                    attachmentName.clear();
-                    root = replacement;
-                    editCatalog.reset();
-                    draft->content  = std::move(loaded);
-                    draft->revision = revision;
-                    draft->history  = {};
-                    refreshSeconds  = 0;
                 }
-                draft->history.markSaved();
-                draft->openedName = draft->fileName;
+
+                // A scene placement outlives this editing session. Restore discarded edits
+                // before leaving it, keeping the open group intact if either file fails.
+                if (sceneAnchor != INVALID_ENTITY && sceneAnchor != nextAnchor && draft->history.dirty())
+                {
+                    try
+                    {
+                        const auto saved = library.prefab(draft->openedName);
+                        replaceChild(world,
+                                     sceneAnchor,
+                                     draft->openedName,
+                                     spawnDocument(ctx, *saved, sceneAnchor, false, library.catalog()));
+                    }
+                    catch (...)
+                    {
+                        if (replacement != INVALID_ENTITY)
+                            world.destroyEntity(replacement);
+                        throw;
+                    }
+                }
+                if (nextAnchor != INVALID_ENTITY)
+                    replaceChild(world, nextAnchor, name, replacement);
+                if (root != INVALID_ENTITY && sceneAnchor == INVALID_ENTITY)
+                    world.destroyEntity(root);
+
+                draft = std::make_shared<CompositionDocument>();
+                liveTargets.clear();
+                renameAfterLoad = command.boolValue;
+                draft->path     = path;
+                draft->fileName = draft->openedName = name;
+                select(state, target, "Loaded " + path.filename().string());
+                hierarchy = true;
+                tree.openDocument(replacement, true);
+                sceneAnchor = nextAnchor;
+                details     = false;
+                revealed    = INVALID_ENTITY;
+                attachmentName.clear();
+                root = replacement;
+                editCatalog.reset();
+                draft->content  = std::move(loaded);
+                draft->revision = revision;
+                refreshSeconds  = 0;
                 break;
             }
             default:
@@ -1401,8 +1377,6 @@ namespace gts::tools
             return selected;
         if (details)
         {
-            if (changedSelection)
-                inspector.refreshChoices(projectResources() / "assets");
             if (selected && (changedSelection || parentChoices.empty()))
             {
                 parentChoices          = {{root.id, "Root"}};
@@ -1438,6 +1412,9 @@ namespace gts::tools
                                         ToolShellView&              view)
     {
         auto& world = ctx.world;
+        if (view.project && !view.project->entries.empty() && view.project->entries.front().catalog)
+            editCatalog = view.project->entries.front().catalog;
+        inspector.refreshChoices(view.project);
         if (const Entity picked = std::exchange(state.extendPick, INVALID_ENTITY); picked != INVALID_ENTITY)
         {
             ToolCommand command(ToolCommandType::SelectEntity);
@@ -1505,11 +1482,7 @@ namespace gts::tools
         if (!details || view.isolated)
         {
             inspector.additions(view.additions);
-            if (view.additions.empty())
-            {
-                inspector.refreshChoices(projectResources() / "assets");
-                inspector.additions(view.additions);
-            }
+
             tree.fillView(world, revealed, targets, view);
             for (auto& row : view.objects)
             {

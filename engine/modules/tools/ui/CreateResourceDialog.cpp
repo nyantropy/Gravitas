@@ -49,6 +49,11 @@ namespace gts::tools
             target.folder = requested;
         }
         target.purpose = purpose;
+        if (purpose == CreatePurpose::SaveWorld)
+        {
+            target.type   = ResourceType::Prefab;
+            target.folder = "prefabs";
+        }
         if (purpose == CreatePurpose::Reimport)
             target.type = ResourceType::Model;
         if (purpose == CreatePurpose::AttachEffect)
@@ -219,6 +224,8 @@ namespace gts::tools
         target.folder    = choices[index].label;
         if (target.purpose == CreatePurpose::Extract)
             kind.sync(context, pivots, pivot);
+        else if (target.purpose == CreatePurpose::SaveWorld)
+            kind.sync(context, {kinds[0], kinds[1]}, type);
         else if (target.purpose == CreatePurpose::Standalone)
             kind.sync(context, kinds, type);
         else

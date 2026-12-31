@@ -596,9 +596,9 @@ namespace gts::tools
         }
 
         // A partially written or conflicting manifest cannot replace the last coherent snapshot.
-        if (!library && std::ranges::any_of(entries, &ProjectAsset::valid))
+        if (!library && std::ranges::any_of(index->entries, &ProjectAsset::valid))
         {
-            for (auto& entry : entries)
+            for (auto& entry : index->entries)
                 entry.error = diagnostics;
             for (auto& [key, doc] : documents)
                 doc.error = diagnostics;
@@ -611,7 +611,11 @@ namespace gts::tools
                 if (key.kind != assets::AssetKind::Prefab)
                     modelIds.emplace(file.path, key.id);
 
-        entries.clear();
+        index = std::make_shared<ProjectIndex>();
+        for (auto& [key, file] : paths)
+            if (key.starts_with("particle:"))
+                index->effects.push_back(key.substr(9));
+        auto& entries = index->entries;
         for (const auto& file : listing.files())
         {
             const auto relative = file.lexically_relative(root);
@@ -765,6 +769,8 @@ namespace gts::tools
                 doc = AssetDocument{*saved};
             }
         }
+        // Preview the first match without replacing the user's explicit selection.
+        // Only initial discovery may select it. Filtering keeps the active document.
         // Preserve a launch preset until the first scan finds manifests.
         if (chooseDefault && !initialized && selectedKey.empty() && !entries.empty())
             selectedKey = entries.front().key();
@@ -778,16 +784,21 @@ namespace gts::tools
         return paths;
     }
 
+    std::shared_ptr<const ProjectIndex> AssetBrowserSession::projectIndex() const
+    {
+        return index;
+    }
     const std::vector<ProjectAsset>& AssetBrowserSession::assets() const
     {
-        return entries;
+        return index->entries;
     }
 
     AssetDocument* AssetBrowserSession::document(const std::string& key)
     {
         if (auto it = documents.find(key); it != documents.end())
             return &it->second;
-        auto found = std::ranges::find(entries, key, &ProjectAsset::key);
+        const auto& entries = index->entries;
+        auto        found   = std::ranges::find(entries, key, &ProjectAsset::key);
         if (found == entries.end())
             return nullptr;
         return &documents.emplace(key, AssetDocument{*found}).first->second;
@@ -817,7 +828,7 @@ namespace gts::tools
 
     void AssetBrowserSession::applyFilter()
     {
-        for (auto& entry : entries)
+        for (auto& entry : index->entries)
             entry.matches = toolui::matchesSearch(entry.displayName, search) ||
                             toolui::matchesSearch(entry.resourcePath, search) ||
                             (entry.valid && toolui::matchesSearch(entry.key(), search));

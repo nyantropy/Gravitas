@@ -2940,7 +2940,7 @@ Defaults start visible with combined color. Each layer applies its optional colo
 source to all parts, then named material colors and node/material visibility.
 Defaults and variants may include `"assignments": [{"slot":"Sculpt","materialId":"Stone"}]`.
 In **Materials & meshes**, select a variant and a slot. **Surface** assigns
-a saved material. **Create new material** opens a child document. Its first
+a saved material. Dragging a material onto the model preview assigns it to the selected slot. **New surface → New** opens a child document. Its first
 save returns to the model with one undoable assignment. **Edit** opens the
 shared definition for all users. Save the model separately to publish its slots.
 Use a unique exported material name on a UV0 mesh. Omit a slot to inherit,
@@ -4226,17 +4226,14 @@ Select a child in **Objects** to move it, remove its subtree or edit
 its settings in **Details**. Effect controls change that instance
 only. Edit the file itself in **Assets**.
 
-Enter a name using ASCII letters, digits, hyphens or underscores in
-**Objects**. For a new document **Save** uses this as the ID and writes
-`resources/prefabs/<name>.json` or `resources/scenes/<name>.json` in the project.
-Load an existing prefab by ID. Saving preserves its location, including
-subdirectories. A new unused ID saves a separate definition. Display name
-edits preserve the ID. Linked placements cannot contain their own definition. World stages saves and rejects a missing source or
-a change in size or modification time since loading or saving. The open
-edits remain available after rejection. **Load** builds the replacement before removing the
-current document. **New** clears the document for the next placement.
-New, Load, switching document types and changing host scenes through the
-browser prompt before discarding unsaved edits. Choose **Cancel** to
+World shows the active definition in **Objects**. **Save as** on an
+unnamed arrangement opens the same creation dialog for a prefab or scene.
+Use ASCII letters, digits, hyphens or underscores for the ID. Open existing
+files in Project and choose **Edit in World**. Saving preserves the ID and
+location across display name edits. Linked placements cannot contain their own
+definition. World checks the source revision before publication. A failed
+save keeps the draft. Opening another placement in World or changing host
+scenes prompts before discarding unsaved edits. Choose **Cancel** to
 keep editing or **Discard** to proceed.
 
 **Reload Scene** restarts the current host scene. World prompts before
@@ -4278,7 +4275,7 @@ gts::transform::attachOwnedChild(ctx.world, gate, anchor, "Gate");
 
 Track the anchor for the scene lifetime. Expand its placement in **Objects**
 or select a child from search results to open the prefab for editing.
-This uses the same in-place replacement as **Load** and prompts before
+World replaces the placement in place and prompts before
 discarding unsaved edits. Collapsing the open prefab preserves its edits.
 
 On a runtime actor, add `gts::tools::ToolSelectionProxyComponent{anchor, "guard_1"}`
@@ -4291,7 +4288,7 @@ lifetime and binding state. Selection never reparents the actor.
 
 Use a unique anchor ID within a world. Ambiguous loads fail. **Save**
 uses the original ID and stores the prefab transform relative to the
-anchor. **New** or loading another group leaves the scene placement in
+anchor. Loading another group leaves the scene placement in
 place, restoring its saved version if edits were discarded. Destroying
 the anchor ends the edit session and removes the assembly. Save before
 unloading or regenerating the scene.

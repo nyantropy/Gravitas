@@ -41,22 +41,11 @@ namespace gts::tools
         nodeActions.build(context, actionRow, toolDropdown(font, "Add", toolui::rect(.01f, .05f, .52f, .90f)));
         extract.build(
             context, actionRow, button("Save prefab", toolui::rect(.55f, .05f, .44f, .90f), ToolTheme::smallTextScale));
-        document = dockRow(context, content(), UiDockEdge::Bottom, 128);
-        modes.build(context,
+        document = dockRow(context, content(), UiDockEdge::Bottom, 44);
+        scope.build(context,
                     document,
-                    font,
-                    std::array<ToolToolbarButtonSlot, 2>{{{"Prefab", toolui::rect(0, 0, 0.48f, 0.26f)},
-                                                          {"Scene", toolui::rect(0.52f, 0, 0.48f, 0.26f)}}});
-        newDocument.build(
-            context, document, button("New", toolui::rect(0.75f, 0.32f, 0.25f, 0.26f), ToolTheme::bodyTextScale));
-        auto field              = button("File name", toolui::rect(0, 0.32f, 0.72f, 0.26f), ToolTheme::bodyTextScale);
-        field.accessibilityName = "File name";
-        name.build(context, document, field);
-        actions.build(context,
-                      document,
-                      font,
-                      std::array<ToolToolbarButtonSlot, 2>{{{"Save", toolui::rect(0, 0.64f, 0.48f, 0.26f)},
-                                                            {"Load", toolui::rect(0.52f, 0.64f, 0.48f, 0.26f)}}});
+                    label("", toolui::rect(.01f, .06f, .64f, .88f), ToolTheme::text, ToolTheme::smallTextScale));
+        save.build(context, document, button("Save", toolui::rect(.66f, .06f, .33f, .88f), ToolTheme::bodyTextScale));
         pager = dockRow(context, content(), UiDockEdge::Bottom, 46);
         pageButtons.build(context,
                           pager,
@@ -141,13 +130,12 @@ namespace gts::tools
             pageButtons.sync(context, 0, true, "Prev", view.page > 0, false);
             pageButtons.sync(context, 1, true, "Next", view.page + 1 < view.pages, false);
             page.setText(context, std::to_string(view.page + 1) + " / " + std::to_string(view.pages));
-            modes.sync(context, 0, true, "Prefab", !view.isolated, !view.editingScene);
-            modes.sync(context, 1, true, "Scene", !view.isolated, view.editingScene);
-            name.sync(context, view.documentName);
-            styleToolField(context, name);
-            syncToolButton(context, newDocument, true, "New", true, false);
-            actions.sync(context, 0, true, "Save", view.hasDocument && !view.documentName.empty(), false);
-            actions.sync(context, 1, true, "Load", !view.documentName.empty(), false);
+            scope.setText(context,
+                          view.documentName.empty()
+                              ? "World selection"
+                              : (view.editingScene ? "Scene / " : "Prefab / ") + view.documentName);
+            syncToolButton(
+                context, save, true, view.documentName.empty() ? "Save as" : "Save", view.hasDocument, false);
         }
         if (view.details)
             inspector.sync(context, font, view.propertySections);
@@ -252,9 +240,6 @@ namespace gts::tools
                 }
                 return;
             }
-            modes.onEvent(context, event);
-            if ((modes.consumePressed(0) && view.editingScene) || (modes.consumePressed(1) && !view.editingScene))
-                changeDocument(ToolCommandType::SwitchDocument);
             pageButtons.onEvent(context, event);
             const bool previous = pageButtons.consumePressed(0);
             if (previous || pageButtons.consumePressed(1))
@@ -264,21 +249,9 @@ namespace gts::tools
                 commands.push(std::move(command));
                 return;
             }
-            newDocument.onEvent(context, event);
-            if (newDocument.consumePressed())
-                commands.push(ToolCommandType::RequestCreate);
-            name.onEvent(context, event);
-            if (name.consumeTextChanged())
-            {
-                ToolCommand command(ToolCommandType::NameDocument);
-                command.value = name.text();
-                commands.push(std::move(command));
-            }
-            actions.onEvent(context, event);
-            if (actions.consumePressed(0))
+            save.onEvent(context, event);
+            if (save.consumePressed())
                 commands.push(ToolCommandType::SaveDocument);
-            if (actions.consumePressed(1))
-                changeDocument(ToolCommandType::LoadDocument);
         }
 
         if (view.details)
@@ -341,13 +314,12 @@ namespace gts::tools
         pageButtons.destroy(context);
         page.destroy(context);
         dialog.close(context);
-        modes.destroy(context);
+
         nodeActions.destroy(context);
         extract.destroy(context);
         menu.close(context);
-        newDocument.destroy(context);
-        name.destroy(context);
-        actions.destroy(context);
+        scope.destroy(context);
+        save.destroy(context);
         destroyRoot(context);
     }
 } // namespace gts::tools

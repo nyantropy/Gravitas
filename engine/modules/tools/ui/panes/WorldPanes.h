@@ -50,10 +50,8 @@ namespace gts::tools
         ToolToolbarRow             pageButtons;
         gts::ui::UiLabelWidget     page;
         UiHandle                   document = UI_INVALID_HANDLE;
-        ToolToolbarRow             modes;
-        gts::ui::UiButtonWidget    newDocument;
-        gts::ui::UiTextFieldWidget name;
-        ToolToolbarRow             actions;
+        gts::ui::UiLabelWidget     scope;
+        gts::ui::UiButtonWidget    save;
     };
 
 } // namespace gts::tools

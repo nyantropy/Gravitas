@@ -71,6 +71,7 @@ namespace gts::tools
                              const AssetDocument*        asset,
                              bool                        released,
                              const std::string&          markerType);
+        void discardDocument(const EcsControllerContext& ctx, EngineToolStateComponent& state);
         void restoreLayout(const EcsControllerContext& ctx, EngineToolStateComponent& state);
         void updateView(const EcsControllerContext& ctx, EngineToolStateComponent& state, ToolShellView& view);
 

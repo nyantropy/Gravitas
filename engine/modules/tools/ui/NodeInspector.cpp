@@ -28,18 +28,13 @@ namespace gts::tools
         }
     } // namespace
 
-    void NodeInspector::refreshChoices(const std::filesystem::path& assetsRoot)
+    void NodeInspector::refreshChoices(std::shared_ptr<const ProjectIndex> index)
     {
-        browser.refresh({assetsRoot});
-        const auto directory = (assetsRoot / ".." / "particles").lexically_normal();
-        if (!particleFiles.refresh({directory}))
+        if (project == index)
             return;
-        effects.clear();
-        for (const auto& path : particleFiles.files())
-            effects.push_back(path.lexically_relative(directory).generic_string());
-        std::ranges::sort(effects);
-        choices = {{0, "Choose..."}, {1, "Point light"}, {2, "Particle effect / Create new..."}};
-        for (const auto& path : effects)
+        project = std::move(index);
+        choices = {{0, "Choose..."}, {1, "Point light"}, {CreateEffectOption, "Particle effect / Create new..."}};
+        for (const auto& path : project->effects)
             choices.push_back({static_cast<uint32_t>(choices.size()),
                                "FX  /  " + std::filesystem::path(path).replace_extension().generic_string()});
     }
@@ -70,11 +65,11 @@ namespace gts::tools
             visual.id          = "manifest";
             visual.displayName = "Visual";
             visual.kind        = ToolPropertyKind::Enum;
-            const auto& assets = browser.assets();
+            const auto& assets = project->entries;
             visual.uintValue   = static_cast<uint32_t>(assets.size());
             for (uint32_t i = 0; i < assets.size(); ++i)
             {
-                if (!assets[i].valid || assets[i].prefab)
+                if (!assets[i].valid || assets[i].surface || assets[i].prefab)
                     continue;
                 visual.enumValues.push_back({i, assets[i].displayName});
                 if (assets[i].manifest.id == part->modelId)
@@ -145,7 +140,7 @@ namespace gts::tools
         {
             section.title = "Linked placement";
             fields.push_back(readOnlyProperty("prefab", "Prefab", prefab->id));
-            for (const auto& asset : browser.assets())
+            for (const auto& asset : project->entries)
                 if (asset.key() == "prefab:" + prefab->id)
                 {
                     fields.push_back(readOnlyProperty("source", "Source", asset.resourcePath));
@@ -209,9 +204,9 @@ namespace gts::tools
         options.front() = {0, "+ Add object"};
         options.push_back({static_cast<uint32_t>(options.size()), "Group"});
         options.push_back({static_cast<uint32_t>(options.size()), "Terrain"});
-        for (uint32_t i = 0; i < browser.assets().size(); ++i)
+        for (uint32_t i = 0; i < project->entries.size(); ++i)
         {
-            const auto& asset = browser.assets()[i];
+            const auto& asset = project->entries[i];
             if (asset.valid && !asset.surface && !asset.sceneFile && asset.error.empty())
                 options.push_back({static_cast<uint32_t>(choices.size() + 2 + i),
                                    (asset.prefab ? "Prefab / " : "Model / ") + asset.displayName});
@@ -223,7 +218,7 @@ namespace gts::tools
         scene::Node attachment;
         if (option >= choices.size() + 2)
         {
-            const auto& asset = browser.assets().at(option - choices.size() - 2);
+            const auto& asset = project->entries.at(option - choices.size() - 2);
             attachment.name   = asset.displayName;
             if (asset.prefab)
                 attachment.source = scene::PrefabReference{asset.prefab->id, asset.prefab};
@@ -247,9 +242,9 @@ namespace gts::tools
         }
         else
         {
-            if (option < 3 || option - 3 >= effects.size())
+            if (option < 3 || option - 3 >= project->effects.size())
                 throw std::runtime_error("Select an available particle effect");
-            const auto& path  = effects[option - 3];
+            const auto& path  = project->effects[option - 3];
             attachment.name   = std::filesystem::path(path).stem().string();
             attachment.source = scene::Effect{path};
         }
@@ -278,7 +273,7 @@ namespace gts::tools
         {
             if (command.value == "manifest")
             {
-                const auto& path = browser.assets().at(command.uintValue).manifest.id;
+                const auto& path = project->entries.at(command.uintValue).manifest.id;
                 if (visual->modelId != path)
                 {
                     visual->modelId = path;
@@ -287,7 +282,7 @@ namespace gts::tools
             }
             else if (command.value == "appearance")
             {
-                const auto& choices  = browser.assets();
+                const auto& choices  = project->entries;
                 const auto  selected = std::ranges::find(choices,
                                                          visual->modelId,
                                                          [](const auto& entry)

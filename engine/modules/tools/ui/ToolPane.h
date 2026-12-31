@@ -97,8 +97,10 @@ namespace gts::tools
         bool        placeable = false;
     };
 
+    struct ProjectIndex;
     struct ToolShellView
     {
+        std::shared_ptr<const ProjectIndex>      project;
         std::vector<gts::ui::UiDropdownOption>   pivots;
         bool                                     canExtract = false;
         bool                                     additive   = false;
