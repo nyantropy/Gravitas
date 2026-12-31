@@ -29,7 +29,7 @@ namespace gts
 
 namespace gts::tools
 {
-    struct AssetBrowserEntry;
+    struct AssetDocument;
     struct AssetPreviewClip
     {
         uint32_t              id;
@@ -96,7 +96,7 @@ namespace gts::tools
         void clearAsset();
 
         bool matches(const std::string& manifestPath, const assets::AssetManifest& manifest) const;
-        void syncPrefab(const EcsControllerContext& ctx, const AssetBrowserEntry& entry);
+        void syncPrefab(const EcsControllerContext& ctx, const AssetDocument& entry);
         void syncAsset(const EcsControllerContext&  context,
                        const std::string&           manifestPath,
                        const assets::AssetManifest& manifest);

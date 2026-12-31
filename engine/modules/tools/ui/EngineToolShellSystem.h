@@ -69,7 +69,7 @@ namespace gts::tools
         UiCompositionId shellComposition          = UI_INVALID_COMPOSITION;
         ToolWorkspace   activeWorkspace           = ToolWorkspace::World;
 
-        DirectoryListing                   particleFiles{".json"};
+        DirectoryListing                   runtimeEffects{".json"};
         std::vector<ToolSelectableRowData> effectRows;
         bool                               initialEffectPending = true;
 
@@ -84,7 +84,8 @@ namespace gts::tools
 
         void publishWorkspace(const EcsControllerContext& ctx, bool active);
 
-        void fillView(const EcsControllerContext& ctx, const EngineToolStateComponent& state, ToolShellView& view) const;
+        void
+        fillView(const EcsControllerContext& ctx, const EngineToolStateComponent& state, ToolShellView& view) const;
 
         void fillAssetRows(ToolShellView& view) const;
 

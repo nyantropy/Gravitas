@@ -27,7 +27,7 @@ namespace gts::tools
 {
     void WorldEditorSession::placeAsset(const EcsControllerContext& ctx,
                                         EngineToolStateComponent&   state,
-                                        const AssetBrowserEntry&    asset,
+                                        const AssetDocument&        asset,
                                         std::optional<glm::vec3>    point)
     {
         if (!asset.canPlace())
@@ -56,7 +56,7 @@ namespace gts::tools
 
     void WorldEditorSession::updateAssetDrag(const EcsControllerContext& ctx,
                                              EngineToolStateComponent&   state,
-                                             const AssetBrowserEntry*    asset,
+                                             const AssetDocument*        asset,
                                              bool                        released)
     {
         auto& world   = ctx.world;

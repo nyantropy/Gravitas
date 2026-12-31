@@ -26,7 +26,7 @@ struct EcsControllerContext;
 
 namespace gts::tools
 {
-    struct AssetBrowserEntry;
+    struct AssetDocument;
     struct EngineToolStateComponent;
     struct ToolCommand;
     struct ToolShellView;
@@ -58,11 +58,11 @@ namespace gts::tools
         void execute(const EcsControllerContext& ctx, const ToolCommand& command, EngineToolStateComponent& state);
         void placeAsset(const EcsControllerContext& ctx,
                         EngineToolStateComponent&   state,
-                        const AssetBrowserEntry&    asset,
+                        const AssetDocument&    asset,
                         std::optional<glm::vec3>    point = std::nullopt);
         void updateAssetDrag(const EcsControllerContext& ctx,
                              EngineToolStateComponent&   state,
-                             const AssetBrowserEntry*    asset,
+                             const AssetDocument*    asset,
                              bool                        released);
         void restoreLayout(const EcsControllerContext& ctx, EngineToolStateComponent& state);
         void updateView(const EcsControllerContext& ctx, EngineToolStateComponent& state, ToolShellView& view);

@@ -131,9 +131,9 @@ namespace gts::tools
 
     void EngineToolShellSystem::fillAssetRows(ToolShellView& view) const
     {
-        const std::vector<AssetBrowserEntry>& assets = assetSession.assets();
-        const auto*                           asset  = assetSession.selected();
-        view.assetSearch                             = assetSession.filter();
+        const std::vector<ProjectAsset>& assets = assetSession.assets();
+        const auto*                      asset  = assetSession.selected();
+        view.assetSearch                        = assetSession.filter();
         view.assets.reserve(assets.size());
         for (const auto& entry : assets)
         {
@@ -141,20 +141,12 @@ namespace gts::tools
                 continue;
             auto& row     = view.assets.emplace_back();
             row.id        = entry.key();
-            row.selected  = &entry == asset;
-            row.warning   = !entry.valid || entry.sourceMissing;
+            row.selected  = asset && entry.key() == asset->key();
+            row.warning   = !entry.valid || !entry.error.empty();
             row.primary   = entry.displayName;
             row.secondary = entry.prefab ? "Prefab" : "Model";
-            if (entry.history.dirty())
-                row.primary += " *";
-            if (view.activeWorkspace == ToolWorkspace::World)
-            {
-                row.thumbnail = entry.thumbnail;
-                row.warning   = !entry.canPlace();
-            }
-            if (entry.sourceMissing)
-                row.secondary = "Source missing";
-            else if (!entry.valid)
+            row.thumbnail = entry.thumbnail;
+            if (!entry.valid)
                 row.secondary = "Invalid";
         }
         if (view.activeWorkspace == ToolWorkspace::World)
@@ -272,15 +264,13 @@ namespace gts::tools
 
     void EngineToolShellSystem::refreshEffectRows(ECSWorld& world)
     {
-        const auto                         projectDirectory = ParticleEditorSession::projectDirectory();
-        std::vector<std::filesystem::path> roots{"resources/particles", "../resources/particles", projectDirectory};
-        std::error_code                    error;
-        if (!std::filesystem::equivalent(projectDirectory, "../../resources/particles", error))
-            roots.emplace_back("../../resources/particles");
-        particleFiles.refresh(roots);
-
+        const auto               projectDirectory = ParticleEditorSession::projectDirectory();
         std::vector<std::string> effectPaths;
-        for (const auto& file : particleFiles.files())
+        for (const auto& [key, file] : assetSession.files())
+            if (key.starts_with("particle:"))
+                effectPaths.push_back(file.generic_string());
+        runtimeEffects.refresh({"resources/particles"});
+        for (const auto& file : runtimeEffects.files())
             effectPaths.push_back(file.generic_string());
 
         gts::rendering::appendParticleEffectPaths(world, effectPaths);

@@ -12,24 +12,23 @@
 #include <map>
 #include <stdexcept>
 #include <system_error>
-#include <unordered_map>
 #include <utility>
 #include <variant>
 namespace gts::tools
 {
-    std::string AssetBrowserEntry::key() const
+    std::string ProjectAsset::key() const
     {
         if (prefab)
             return "prefab:" + prefab->id;
         return valid ? "model:" + manifest.id : manifestPath;
     }
 
-    bool AssetBrowserEntry::canPlace() const
+    bool AssetDocument::canPlace() const
     {
         return valid && error.empty() && !sourceMissing && !history.dirty();
     }
 
-    const AssetBrowserEntry::Draft* AssetBrowserEntry::draft() const
+    const AssetDocument::Draft* AssetDocument::draft() const
     {
         if (!history.dirty())
             return nullptr;
@@ -40,27 +39,27 @@ namespace gts::tools
         return &history.pending(true)->before;
     }
 
-    const std::vector<physics::ColliderShape>& AssetBrowserEntry::colliders() const
+    const std::vector<physics::ColliderShape>& AssetDocument::colliders() const
     {
         const auto* current = draft();
         return current ? current->colliders : manifest.colliders;
     }
 
-    const assets::AssetAppearances& AssetBrowserEntry::appearances() const
+    const assets::AssetAppearances& AssetDocument::appearances() const
     {
         const auto* current = draft();
         return current ? current->appearances : manifest.appearances;
     }
 
-    const assets::Appearance& AssetBrowserEntry::selectedAppearance() const
+    const assets::Appearance& AssetDocument::selectedAppearance() const
     {
         const auto& choices = appearances();
         return variant ? choices.variants.at(variant - 1) : choices.defaults;
     }
 
-    uint32_t AssetBrowserEntry::applyCommand(const ToolCommand&                      command,
-                                             uint32_t                                selection,
-                                             std::span<const assets::AppearancePart> parts)
+    uint32_t AssetDocument::applyCommand(const ToolCommand&                      command,
+                                         uint32_t                                selection,
+                                         std::span<const assets::AppearancePart> parts)
     {
         if (!valid)
             return selection;
@@ -225,7 +224,7 @@ namespace gts::tools
         const auto first = std::ranges::find_if(roots,
                                                 [](const auto& path)
                                                 {
-                                                    return fs::is_directory(path);
+                                                    return fs::is_directory(path.parent_path());
                                                 });
         if (first == roots.end())
             return;
@@ -239,12 +238,7 @@ namespace gts::tools
             const auto      time = fs::last_write_time(file, error);
             next.emplace(file, std::pair{time, fs::file_size(file, error)});
         }
-        if (!changed && next == revisions &&
-            std::ranges::none_of(entries,
-                                 [](const auto& entry)
-                                 {
-                                     return entry.sourceMissing && !entry.valid;
-                                 }))
+        if (!changed && next == revisions)
             return;
         revisions = std::move(next);
 
@@ -254,19 +248,38 @@ namespace gts::tools
         std::string                                diagnostics;
         try
         {
+            std::map<std::string, fs::path> discovered;
+            for (const auto& file : listing.files())
+            {
+                const auto relative = file.lexically_relative(root);
+                const auto category = *relative.begin();
+                if (fs::weakly_canonical(file) != file)
+                    throw std::runtime_error("Project files must resolve inside their category: " + file.string());
+                if (category == "scenes" || category == "particles")
+                {
+                    const auto key = (category == "scenes" ? "scene:" : "particle:") +
+                                     file.lexically_relative(root / category).generic_string();
+                    if (!discovered.emplace(key, file).second)
+                        throw std::runtime_error("Ambiguous resource: " + key);
+                }
+            }
             library = std::make_shared<scene::CompositionLibrary>(root);
             users   = library->validateProject();
+            paths   = std::move(discovered);
         }
         catch (const std::exception& error)
         {
             diagnostics = error.what();
+            library.reset();
         }
 
         // A partially written or conflicting manifest cannot replace the last coherent snapshot.
-        if (!library && std::ranges::any_of(entries, &AssetBrowserEntry::valid))
+        if (!library && std::ranges::any_of(entries, &ProjectAsset::valid))
         {
             for (auto& entry : entries)
                 entry.error = diagnostics;
+            for (auto& [key, doc] : documents)
+                doc.error = diagnostics;
             return;
         }
 
@@ -276,10 +289,6 @@ namespace gts::tools
                 if (key.kind == assets::AssetKind::Model)
                     modelIds.emplace(file.path, key.id);
 
-        std::unordered_map<std::string, AssetBrowserEntry> previous;
-        for (auto& entry : entries)
-            if (!entry.prefab)
-                previous.emplace(entry.manifestPath, std::move(entry));
         entries.clear();
         for (const auto& file : listing.files())
         {
@@ -298,24 +307,8 @@ namespace gts::tools
                 assets::AssetKey key;
                 if (model)
                 {
-                    if (auto old = previous.extract(entry.manifestPath); old)
-                    {
-                        entry               = std::move(old.mapped());
-                        entry.sourceMissing = false;
-                    }
-                    entry.editable = models == projectAssets;
-                    if (!entry.history.dirty())
-                    {
-                        const auto& loaded = library->catalog().model(modelIds.at(file));
-                        if (!entry.valid || entry.manifest != loaded)
-                        {
-                            entry.history = {};
-                            entry.variant = entry.material = 0;
-                            entry.preview.reset();
-                            entry.editStatus.clear();
-                        }
-                        entry.manifest = loaded;
-                    }
+                    entry.editable       = models == projectAssets;
+                    entry.manifest       = library->catalog().model(modelIds.at(file));
                     entry.displayName    = entry.manifest.displayName;
                     key                  = {assets::AssetKind::Model, entry.manifest.id};
                     const auto thumbnail = assets::expectedCookedThumbnailPath(fs::path("resources/assets") /
@@ -340,43 +333,58 @@ namespace gts::tools
                 entry.error = error.what();
             }
         }
+        std::ranges::sort(entries, {}, &ProjectAsset::manifestPath);
         // Keep orphaned edits visible until explicitly discarded.
-        for (auto& [file, entry] : previous)
-            if (entry.history.dirty())
+        for (auto& [key, doc] : documents)
+        {
+            const auto saved  = std::ranges::find(entries, key, &ProjectAsset::key);
+            doc.sourceMissing = saved == entries.end() || saved->manifestPath != doc.manifestPath;
+            if (doc.sourceMissing)
+                continue;
+            doc.users   = saved->users;
+            doc.error   = saved->error;
+            doc.catalog = saved->catalog;
+            if (!doc.history.dirty() && (doc.prefab || doc.manifest != saved->manifest || !doc.valid))
             {
-                entry.sourceMissing = true;
-                entries.push_back(std::move(entry));
+                doc = AssetDocument{*saved};
             }
-        std::ranges::sort(entries, {}, &AssetBrowserEntry::manifestPath);
-        clampSelection();
+        }
+        // Preserve a launch preset until the first scan finds manifests.
+        if (selectedKey.empty() && !entries.empty())
+            selectedKey = entries.front().key();
+        select(selectedKey);
         applyFilter();
     }
 
-    const std::vector<AssetBrowserEntry>& AssetBrowserSession::assets() const
+    const std::map<std::string, std::filesystem::path>& AssetBrowserSession::files() const
+    {
+        return paths;
+    }
+
+    const std::vector<ProjectAsset>& AssetBrowserSession::assets() const
     {
         return entries;
     }
 
-    std::size_t AssetBrowserSession::displayedIndex() const
+    AssetDocument* AssetBrowserSession::document(const std::string& key)
     {
-        if (!entries.empty() && entries[selectedEntry].matches)
-            return selectedEntry;
-
-        // Preview the first match without replacing the user's explicit selection.
-        const auto first = std::ranges::find(entries, true, &AssetBrowserEntry::matches);
-        return static_cast<std::size_t>(first - entries.begin());
+        if (auto it = documents.find(key); it != documents.end())
+            return &it->second;
+        auto found = std::ranges::find(entries, key, &ProjectAsset::key);
+        if (found == entries.end())
+            return nullptr;
+        return &documents.emplace(key, AssetDocument{*found}).first->second;
     }
 
-    const AssetBrowserEntry* AssetBrowserSession::selected() const
+    const AssetDocument* AssetBrowserSession::selected() const
     {
-        const auto index = displayedIndex();
-        return index == entries.size() ? nullptr : &entries[index];
+        const auto it = documents.find(selectedKey);
+        return it == documents.end() ? nullptr : &it->second;
     }
 
-    AssetBrowserEntry* AssetBrowserSession::selected()
+    AssetDocument* AssetBrowserSession::selected()
     {
-        const auto index = displayedIndex();
-        return index == entries.size() ? nullptr : &entries[index];
+        return document(selectedKey);
     }
 
     const std::string& AssetBrowserSession::filter() const
@@ -401,30 +409,6 @@ namespace gts::tools
     void AssetBrowserSession::select(const std::string& key)
     {
         selectedKey = key;
-        clampSelection();
-    }
-
-    void AssetBrowserSession::clampSelection()
-    {
-        if (entries.empty())
-        {
-            // Preserve a launch preset until the first scan finds manifests.
-            selectedEntry = 0;
-            return;
-        }
-
-        if (!selectedKey.empty())
-        {
-            const auto it = std::ranges::find(entries, selectedKey, &AssetBrowserEntry::key);
-            if (it != entries.end())
-            {
-                selectedEntry = static_cast<size_t>(std::distance(entries.begin(), it));
-                selectedKey   = it->key();
-                return;
-            }
-        }
-
-        selectedEntry = std::min(selectedEntry, entries.size() - 1u);
-        selectedKey   = entries[selectedEntry].key();
+        document(key);
     }
 } // namespace gts::tools

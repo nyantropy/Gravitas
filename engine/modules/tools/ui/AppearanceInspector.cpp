@@ -32,7 +32,7 @@ namespace gts::tools
         return row;
     }
 
-    ToolPropertySection describeAppearance(const AssetBrowserEntry& asset, const AssetPreviewPlayback& playback)
+    ToolPropertySection describeAppearance(const AssetDocument& asset, const AssetPreviewPlayback& playback)
     {
         ToolPropertySection section;
         section.title       = "Materials & meshes";

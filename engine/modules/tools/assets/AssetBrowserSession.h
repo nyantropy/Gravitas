@@ -17,7 +17,25 @@ namespace gts::tools
 {
     struct ToolCommand;
 
-    struct AssetBrowserEntry
+    struct ProjectAsset
+    {
+        bool                                        editable = false;
+        std::shared_ptr<const scene::Composition>   prefab;
+        std::shared_ptr<const assets::AssetCatalog> catalog;
+        assets::AssetManifestBounds                 prefabBounds;
+        std::vector<std::string>                    users;
+        std::string                                 key() const;
+        std::string                                 manifestPath;
+        std::string                                 resourcePath;
+        std::string                                 thumbnail;
+        std::string                                 displayName;
+        bool                                        matches = true;
+        assets::AssetManifest                       manifest;
+        std::string                                 error;
+        bool                                        valid = false;
+    };
+
+    struct AssetDocument : ProjectAsset
     {
         struct Draft
         {
@@ -43,48 +61,36 @@ namespace gts::tools
         const Draft*                               draft() const;
         const assets::AssetAppearances&            appearances() const;
         const assets::Appearance&                  selectedAppearance() const;
-        bool                                       editable      = false;
-        bool                                       sourceMissing = false;
-        std::string                                editStatus;
+
+        bool        sourceMissing = false;
+        std::string editStatus;
 
         const std::vector<physics::ColliderShape>& colliders() const;
         uint32_t
         applyCommand(const ToolCommand& command, uint32_t selection, std::span<const assets::AppearancePart> parts);
-
-        std::shared_ptr<const scene::Composition>   prefab;
-        std::shared_ptr<const assets::AssetCatalog> catalog;
-        assets::AssetManifestBounds                 prefabBounds;
-        std::vector<std::string>                    users;
-        std::string                                 key() const;
-        std::string                                 manifestPath;
-        std::string                                 resourcePath;
-        std::string                                 thumbnail;
-        std::string                                 displayName;
-        bool                                        matches = true;
-        assets::AssetManifest                       manifest;
-        std::string                                 error;
-        bool                                        valid = false;
     };
     class AssetBrowserSession
     {
         public:
-        void                                  refresh(const std::vector<std::filesystem::path>& roots);
-        const std::vector<AssetBrowserEntry>& assets() const;
-        const AssetBrowserEntry*              selected() const;
-        AssetBrowserEntry*                    selected();
-        const std::string&                    filter() const;
-        void                                  setFilter(std::string query);
+        void                             refresh(const std::vector<std::filesystem::path>& roots);
+        const std::vector<ProjectAsset>& assets() const;
+        const AssetDocument*             selected() const;
+        AssetDocument*                   selected();
+        const std::string&               filter() const;
+        void                             setFilter(std::string query);
 
         void select(const std::string& key);
 
+        const std::map<std::string, std::filesystem::path>& files() const;
+        AssetDocument*                                      document(const std::string& key);
+
         private:
-        std::size_t displayedIndex() const;
-        void        clampSelection();
-        void        applyFilter();
+        void                                                                                        applyFilter();
         std::map<std::filesystem::path, std::pair<std::filesystem::file_time_type, std::uintmax_t>> revisions;
         DirectoryListing                                                                            listing{".json"};
-        std::vector<AssetBrowserEntry>                                                              entries;
-        size_t                                                                                      selectedEntry = 0;
+        std::vector<ProjectAsset>                                                                   entries;
+        std::map<std::string, AssetDocument>                                                        documents;
+        std::map<std::string, std::filesystem::path>                                                paths;
         std::string                                                                                 selectedKey;
         std::string                                                                                 search;
     };

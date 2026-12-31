@@ -4216,9 +4216,7 @@ Choose **All**, **Models** or **Prefabs** to filter by kind. The World drawer
 shares the search. Use `model:` or `prefab:` to match a kind and ID.
 
 **Search assets** filters by display name, typed key or path relative
-to `resources/assets` for models or `resources` for prefabs, ignoring ASCII case. If the selection is hidden,
-the first match supplies the preview and inspector. **Clear** restores
-the previous selection unless you chose another row. The filter survives
+to `resources/assets` for models or `resources` for prefabs, ignoring ASCII case. Filtering leaves the open draft, inspector and Save target unchanged. The filter survives
 tab changes. **Enter** finishes editing and **Esc** undoes the current edit.
 
 **Used by (authored)** lists direct authored references in compositions and mesh effects.

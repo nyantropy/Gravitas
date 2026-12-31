@@ -245,14 +245,13 @@ namespace gts::tools
         {
             if (view.debugGuidesAvailable)
                 view.markers = projectWorldMarkers(ctx, view.overlays, state.selectedEntity);
-            const AssetBrowserEntry* dragging = nullptr;
+            const AssetDocument* dragging = nullptr;
             if (drawerOpen && dispatch.dragging && !dispatch.dragCancelled && !dispatch.modalActive &&
                 dispatch.dragPayload.type == "world.asset")
             {
-                const auto& assets = assetSession.assets();
-                const auto  found  = std::ranges::find(assets, dispatch.dragPayload.label, &AssetBrowserEntry::key);
-                if (found != assets.end() && found->canPlace())
-                    dragging = &*found;
+                auto* found = assetSession.document(dispatch.dragPayload.label);
+                if (found && found->canPlace())
+                    dragging = found;
             }
             worldEditor.updateAssetDrag(ctx, state, dragging, dispatch.primaryReleased);
             if (!dragging)

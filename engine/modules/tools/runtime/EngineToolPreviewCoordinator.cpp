@@ -72,16 +72,16 @@ namespace gts::tools
         return manifestPath == failedManifest ? previewError : std::string{};
     }
 
-    AssetPreviewPlayback EngineToolPreviewCoordinator::assetPlayback(const AssetBrowserEntry* asset) const
+    AssetPreviewPlayback EngineToolPreviewCoordinator::assetPlayback(const AssetDocument* asset) const
     {
         if (!asset || !asset->valid || !assetPreviewWorld->matches(asset->manifestPath, asset->manifest))
             return {};
         return assetPreviewWorld->playback();
     }
 
-    void EngineToolPreviewCoordinator::applyAssetCommand(ECSWorld&                world,
-                                                         const AssetBrowserEntry* asset,
-                                                         const ToolCommand&       command)
+    void EngineToolPreviewCoordinator::applyAssetCommand(ECSWorld&            world,
+                                                         const AssetDocument* asset,
+                                                         const ToolCommand&   command)
     {
         if (!asset || !asset->valid || !assetPreviewWorld->matches(asset->manifestPath, asset->manifest))
             return;
@@ -172,7 +172,7 @@ namespace gts::tools
                                                const ParticleEditorSession&           particleSession,
                                                const AssetBrowserSession&             assetSession)
     {
-        const AssetBrowserEntry* asset = nullptr;
+        const AssetDocument* asset = nullptr;
         switch (activeWorkspace)
         {
         case ToolWorkspace::Particles:

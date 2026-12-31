@@ -196,7 +196,7 @@ namespace gts::tools
                manifest.baseAtGround == currentManifest.baseAtGround;
     }
 
-    void AssetPreviewWorld::syncPrefab(const EcsControllerContext& ctx, const AssetBrowserEntry& entry)
+    void AssetPreviewWorld::syncPrefab(const EcsControllerContext& ctx, const AssetDocument& entry)
     {
         if (!installed || entry.prefab == currentPrefab)
             return;

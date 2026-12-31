@@ -23,7 +23,7 @@ namespace gts::tools
     {
         if (activeWorkspace == ToolWorkspace::Assets)
         {
-            const AssetBrowserEntry* asset = assetSession.selected();
+            const AssetDocument* asset = assetSession.selected();
             if (!asset)
                 return;
 
