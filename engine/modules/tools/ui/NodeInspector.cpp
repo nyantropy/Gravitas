@@ -33,7 +33,9 @@ namespace gts::tools
         if (project == index)
             return;
         project = std::move(index);
-        choices = {{0, "Choose..."}, {1, "Point light"}, {CreateEffectOption, "Particle effect / Create new..."}};
+        choices = {{0, "Choose..."},
+                   {PointLightOption, "Point Light"},
+                   {CreateEffectOption, "Particle effect / Create new..."}};
         for (const auto& path : project->effects)
             choices.push_back({static_cast<uint32_t>(choices.size()),
                                "FX  /  " + project->catalog->resolve({assets::AssetKind::Particle, path}).displayName});
@@ -236,9 +238,9 @@ namespace gts::tools
             attachment.name = "Terrain";
             attachment.source.emplace<scene::Terrain>();
         }
-        else if (option == 1)
+        else if (option == PointLightOption)
         {
-            attachment.name   = "light";
+            attachment.name   = "Point Light";
             attachment.source = PointLightComponent{};
         }
         else

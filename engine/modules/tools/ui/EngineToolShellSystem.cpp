@@ -299,6 +299,8 @@ namespace gts::tools
             const auto& open = assetSession.openDocuments();
             if (key.starts_with("marker:"))
                 dragging.markerType = key.substr(7);
+            else if (key == "light:point")
+                dragging.pointLight = true;
             else if (key.starts_with("particle:"))
             {
                 if (assetSession.files().contains(key))

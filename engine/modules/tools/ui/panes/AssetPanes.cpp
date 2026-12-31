@@ -1,4 +1,5 @@
 #include "AssetPanes.h"
+#include "NodeInspector.h"
 #include "UiSurfaceMetrics.h"
 #include <string>
 #include <set>
@@ -22,7 +23,8 @@ namespace gts::tools
                                      ProjectFilter{"particle:", "Particle effects", "objects/effect"},
                                      ProjectFilter{"marker:", "Markers", "objects/marker"},
                                      ProjectFilter{"material:", "Materials", "objects/material"},
-                                     ProjectFilter{"texture:", "Textures", "objects/texture"}};
+                                     ProjectFilter{"texture:", "Textures", "objects/texture"},
+                                     ProjectFilter{"light:", "Lights", "objects/light"}};
     } // namespace
 
     AssetBrowserPane::AssetBrowserPane()
@@ -188,7 +190,7 @@ namespace gts::tools
         if (!folder.empty() && folder != "Markers" && !folder.starts_with("Runtime"))
             options.insert(options.begin() + 1, {UINT32_MAX, "+ Create or import here"});
         folders.sync(context, options, choice);
-        const bool marker = selection && selection->id.starts_with("marker:");
+        const bool marker = selection && (selection->id.starts_with("marker:") || selection->kind == ObjectKind::Light);
         syncToolButton(context, open, true, marker ? "Add" : "Open", selection != nullptr, false);
         std::string hint;
         if (rows.empty())
@@ -207,7 +209,7 @@ namespace gts::tools
         {
             hint = std::to_string(rows.size()) + (rows.size() == 1 ? " resource" : " resources");
             if (view.activeWorkspace == ToolWorkspace::World || view.isolated)
-                hint += "    |    Drag models, prefabs or FX into the viewport";
+                hint += "    |    Drag models, prefabs, lights or FX into the viewport";
             hint += "    |    Double-click to open";
         }
         info.setText(context, hint);
@@ -274,7 +276,8 @@ namespace gts::tools
                                                            return *filter.prefix && row.id.starts_with(filter.prefix);
                                                        });
                 const auto tint = row.kind == ObjectKind::Effect  ? ToolTheme::curveViolet
-                                  : row.id.starts_with("marker:") ? ToolTheme::curveYellow
+                                  : row.kind == ObjectKind::Light ? ToolTheme::curveYellow
+                                  : row.id.starts_with("marker:") ? ToolTheme::success
                                   : row.id.starts_with("prefab:") ? ToolTheme::focus
                                                                   : ToolTheme::icon;
                 tile.icon.sync(context, type == filters.end() ? "objects/cube" : type->icon, tint);
@@ -364,6 +367,13 @@ namespace gts::tools
         const auto row = std::ranges::find(rows, selected, &ToolSelectableRowData::id);
         if (row == rows.end())
             return;
+        if (row->kind == ObjectKind::Light)
+        {
+            ToolCommand add(ToolCommandType::AddNode);
+            add.uintValue = NodeInspector::PointLightOption;
+            commands.push(std::move(add));
+            return;
+        }
         if (selected.starts_with("marker:"))
         {
             ToolCommand command(ToolCommandType::EditMarker);

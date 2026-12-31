@@ -4243,6 +4243,11 @@ Choose a folder or search. Click a tile to select it. Double-click or use **Open
 to edit it. In World drag a model or prefab thumbnail over a surface to
 preview its placement. A prefab drag shows model geometry and bounds.
 Release to create the linked instance, including its lights and effects.
+In World or an isolated prefab, choose the bulb filter and drag **Point Light**
+to a surface or the floor grid. It uses the same defaults as **+ Add object**.
+Adjust color, range and intensity in Details. The light belongs to the prefab.
+Save a customized light as part of a prefab to reuse it.
+
 Drag a saved project **FX** tile onto a surface or the isolated editor's
 floor grid to add a standalone effect under the document root. The drop
 point sets its position. Adjust the selected effect with the gizmo or

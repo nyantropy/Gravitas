@@ -200,6 +200,15 @@ namespace gts::tools
             if (!entry.valid)
                 row.secondary = "Invalid";
         }
+        if (canPlace && toolui::matchesSearch("light:Point Light", view.assetSearch))
+        {
+            auto& row     = view.assets.emplace_back();
+            row.id        = "light:point";
+            row.primary   = "Point Light";
+            row.secondary = "Light";
+            row.kind      = ObjectKind::Light;
+            row.dragKey   = row.id;
+        }
         if (canPlace)
             for (const auto& type : markerCatalog->types)
             {

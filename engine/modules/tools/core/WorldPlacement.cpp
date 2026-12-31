@@ -1,4 +1,5 @@
 #include "WorldEditorSession.h"
+#include "NodeInspector.h"
 #include "EngineToolWorkspaceComponent.h"
 #include <exception>
 #include <filesystem>
@@ -63,7 +64,7 @@ namespace gts::tools
     {
         auto&       world = ctx.world;
         const auto* asset = drag.asset;
-        if (!asset && drag.markerType.empty() && drag.effectId.empty())
+        if (!asset && drag.markerType.empty() && drag.effectId.empty() && !drag.pointLight)
         {
             clearAssetPreview(world);
             updatePlacement(ctx, state);
@@ -138,6 +139,8 @@ namespace gts::tools
             }
             if (asset)
                 placeAsset(ctx, state, *asset, point);
+            else if (drag.pointLight)
+                place(ctx, state, inspector.createAttachment(NodeInspector::PointLightOption), nullptr, point);
             else
             {
                 scene::Node node;
@@ -148,7 +151,7 @@ namespace gts::tools
             return;
         }
 
-        if (!drag.effectId.empty())
+        if (!asset)
         {
             debugdraw::basis(world, glm::translate(glm::mat4(1), point), .25f, .012f, true);
             return;
