@@ -197,8 +197,10 @@ namespace gts::tools
                                    std::shared_ptr<CompositionDocument> next,
                                    bool                                 anchored)
     {
-        auto&      world       = ctx.world;
-        const auto anchor      = anchored && !next->sceneFile ? prefabAnchor(world, next->fileName) : INVALID_ENTITY;
+        auto&      world  = ctx.world;
+        const auto anchor = anchored && !next->sceneFile ? prefabAnchor(world, next->fileName) : INVALID_ENTITY;
+        if (anchored)
+            CompositionDocument::validate(next->content, *markerCatalog);
         const auto replacement = spawnDocument(ctx, next->content, anchor, next->sceneFile, catalog());
         if (anchor != INVALID_ENTITY)
             replaceChild(world, anchor, next->fileName, replacement);
@@ -622,6 +624,7 @@ namespace gts::tools
                                      : library.catalog().resolve({assets::AssetKind::Prefab, draft->openedName}).path;
             reload.revision    = sourceRevision(path);
             reload.document    = library.load(path);
+            CompositionDocument::validate(*reload.document, *markerCatalog);
             if (!reload.revision || reload.revision != sourceRevision(path))
                 throw std::runtime_error(path.filename().string() + " changed during reload");
             try
@@ -1174,6 +1177,7 @@ namespace gts::tools
                     {
                         revision = sourceRevision(path);
                         loaded   = *library.load(path);
+                        CompositionDocument::validate(loaded, *markerCatalog);
                         if (!revision || revision != sourceRevision(path))
                             throw std::runtime_error("Source changed during load. Load it again.");
                         replacement = spawnDocument(ctx, loaded, nextAnchor, sceneFile, library.catalog());

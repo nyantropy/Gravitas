@@ -180,14 +180,32 @@ namespace gts::tools
                 view.additions.insert(view.additions.begin() + 1 + i, {1000000 + i, types[i].label});
         auto&      world = ctx.world;
         const auto frame = transform::resolvedWorldMatrix(world, root);
-        if (markerCatalog->guides)
-            for (const auto& guide : markerCatalog->guides(content))
-                debugdraw::bounds(world,
-                                  frame * guide.pose,
-                                  {-guide.size * .5f, guide.size * .5f},
-                                  guide.color.x > guide.color.y ? debugdraw::DebugDrawColor::Orange
-                                                                : debugdraw::DebugDrawColor::Cyan,
-                                  .012f);
+        try
+        {
+            CompositionDocument::validate(content, *markerCatalog);
+        }
+        catch (const std::exception& error)
+        {
+            auto& diagnostic = view.propertySections.emplace_back();
+            diagnostic.title = "Cannot publish";
+            diagnostic.properties.push_back(readOnlyProperty("marker.issue", "Check", error.what()));
+            world.getSingleton<EngineToolStateComponent>().status = error.what();
+        }
+        try
+        {
+            if (markerCatalog->guides)
+                for (const auto& guide : markerCatalog->guides(content))
+                    debugdraw::bounds(world,
+                                      frame * guide.pose,
+                                      {-guide.size * .5f, guide.size * .5f},
+                                      guide.color.x > guide.color.y ? debugdraw::DebugDrawColor::Orange
+                                                                    : debugdraw::DebugDrawColor::Cyan,
+                                      .012f);
+        }
+        catch (const std::exception& error)
+        {
+            world.getSingleton<EngineToolStateComponent>().status = error.what();
+        }
         for (const auto& entry : content.markers(frame))
         {
             const auto entity = scene::findMarker(world, root, entry.node.marker->id);

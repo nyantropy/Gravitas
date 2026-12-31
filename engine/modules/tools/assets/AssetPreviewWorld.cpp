@@ -276,7 +276,6 @@ namespace gts::tools
             else
                 stage.execute(preview, command, state);
         }
-        stage.markerCatalog = view.markerCatalog;
         stage.syncScene(world, state);
         assetEntity       = state.editingRoot;
         entry.composition = stage.currentDocument();
