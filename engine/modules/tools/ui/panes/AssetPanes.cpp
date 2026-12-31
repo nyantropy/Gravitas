@@ -35,7 +35,7 @@ namespace gts::tools
         auto row = dockRow(context, body, UiDockEdge::Top, 34);
         for (size_t i = 0; i < kinds.size(); ++i)
             kinds[i].build(
-                context, row, button("", toolui::rect(i * .25f + .005f, .03f, .24f, .94f), ToolTheme::smallTextScale));
+                context, row, button("", toolui::rect(i * .2f + .005f, .03f, .19f, .94f), ToolTheme::smallTextScale));
         auto location = dockRow(context, body, UiDockEdge::Top, 36);
         folders.build(context, location, toolDropdown(font, "Folder", toolui::rect(.01f, .03f, .98f, .94f)));
         ToolListSectionDesc list;
@@ -68,8 +68,8 @@ namespace gts::tools
         if (!view.projectOpen)
             return;
         search.sync(context, view.assetSearch);
-        constexpr std::array labels{"All", "Models", "Prefabs", "FX"};
-        constexpr std::array keys{"", "model:", "prefab:", "particle:"};
+        constexpr std::array labels{"All", "Models", "Prefabs", "FX", "Markers"};
+        constexpr std::array keys{"", "model:", "prefab:", "particle:", "marker:"};
         for (size_t i = 0; i < kinds.size(); ++i)
             syncToolButton(context, kinds[i], true, labels[i], true, view.assetSearch == keys[i]);
         std::set<std::string> paths;
@@ -134,7 +134,7 @@ namespace gts::tools
             if (kinds[i].consumePressed())
             {
                 ToolCommand          filter(ToolCommandType::FilterAssets);
-                constexpr std::array keys{"", "model:", "prefab:", "particle:"};
+                constexpr std::array keys{"", "model:", "prefab:", "particle:", "marker:"};
                 filter.value = keys[i];
                 folder.clear();
                 commands.push(std::move(filter));
@@ -156,6 +156,14 @@ namespace gts::tools
         const auto row = std::ranges::find(rows, selected, &ToolSelectableRowData::id);
         if (row == rows.end())
             return;
+        if (selected.starts_with("marker:"))
+        {
+            ToolCommand command(ToolCommandType::EditMarker);
+            command.value     = "add";
+            command.target.id = selected.substr(7);
+            commands.push(std::move(command));
+            return;
+        }
         ToolCommand command(row->kind == ObjectKind::Effect ? ToolCommandType::OpenParticleEffect
                                                             : ToolCommandType::SelectAsset);
         command.value = row->id;

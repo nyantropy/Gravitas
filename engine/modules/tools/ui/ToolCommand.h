@@ -78,6 +78,7 @@ namespace gts::tools
         ShowHierarchy,
         ToggleProject,
         AddNode,
+        EditMarker,
         GroupNode,
         DuplicateNode,
         RenameDocument,

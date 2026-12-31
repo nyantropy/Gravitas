@@ -155,6 +155,7 @@ namespace gts::tools
                 }
                 break;
 
+            case ToolCommandType::EditMarker:
             case ToolCommandType::AddNode:
             case ToolCommandType::GroupNode:
             case ToolCommandType::DuplicateNode:

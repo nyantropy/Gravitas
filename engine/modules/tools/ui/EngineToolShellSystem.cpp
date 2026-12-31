@@ -267,6 +267,9 @@ namespace gts::tools
                     highlight = {};
             }
         }
+        if (projectOpen && dispatch.dragging && !dispatch.dragCancelled && !dispatch.modalActive &&
+            dispatch.dragPayload.type == "world.asset" && dispatch.dragPayload.label.starts_with("marker:"))
+            view.draggingMarker = dispatch.dragPayload.label.substr(7);
         std::optional<AssetDocument> placement;
         const AssetDocument*         dragging = nullptr;
         if (projectOpen && dispatch.dragging && !dispatch.dragCancelled && !dispatch.modalActive &&
@@ -291,7 +294,7 @@ namespace gts::tools
         {
             if (view.debugGuidesAvailable)
                 view.markers = projectWorldMarkers(ctx, view.overlays, state.selectedEntity);
-            worldEditor.updateAssetDrag(ctx, state, dragging, dispatch.primaryReleased);
+            worldEditor.updateAssetDrag(ctx, state, dragging, dispatch.primaryReleased, view.draggingMarker);
             if (!dragging)
             {
                 worldEditor.updatePlacement(ctx, state);

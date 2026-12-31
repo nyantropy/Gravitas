@@ -280,7 +280,7 @@ namespace gts::tools
         stage.syncScene(world, state);
         assetEntity       = state.editingRoot;
         entry.composition = stage.currentDocument();
-        stage.updateAssetDrag(preview, state, dragging, capture.primaryReleased);
+        stage.updateAssetDrag(preview, state, dragging, capture.primaryReleased, view.draggingMarker);
         if (!dragging)
         {
             stage.updatePlacement(preview, state);

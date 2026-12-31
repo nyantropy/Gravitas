@@ -69,11 +69,23 @@ namespace gts::tools
         void updateAssetDrag(const EcsControllerContext& ctx,
                              EngineToolStateComponent&   state,
                              const AssetDocument*        asset,
-                             bool                        released);
+                             bool                        released,
+                             const std::string&          markerType);
         void restoreLayout(const EcsControllerContext& ctx, EngineToolStateComponent& state);
         void updateView(const EcsControllerContext& ctx, EngineToolStateComponent& state, ToolShellView& view);
 
         private:
+        void editMarker(const EcsControllerContext&,
+                        EngineToolStateComponent&,
+                        const ToolCommand&,
+                        std::optional<glm::vec3> position = std::nullopt);
+        void describeMarkers(const EcsControllerContext&, ToolShellView&, const scene::Node*);
+        void snapMarker(const ECSWorld&, Entity, const scene::Marker&, TransformComponent&) const;
+        void replaceDocument(const EcsControllerContext&,
+                             EngineToolStateComponent&,
+                             const scene::Composition&,
+                             const NodePath&);
+
         const scene::Node* updateHierarchy(const EcsControllerContext& ctx, Entity selection);
         scene::Node*       findNode(const ECSWorld& world, Entity entity, NodePath* path = nullptr);
         void               record(CompositionEdit edit);

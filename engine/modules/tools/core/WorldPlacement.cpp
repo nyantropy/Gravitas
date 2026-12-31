@@ -58,13 +58,14 @@ namespace gts::tools
     void WorldEditorSession::updateAssetDrag(const EcsControllerContext& ctx,
                                              EngineToolStateComponent&   state,
                                              const AssetDocument*        asset,
-                                             bool                        released)
+                                             bool                        released,
+                                             const std::string&          markerType)
     {
         auto& world   = ctx.world;
         auto& capture = world.getSingleton<EngineToolInputCaptureComponent>();
-        if (asset)
+        if (asset || !markerType.empty())
             capture.worldConsumed = true;
-        if (!asset || !capture.pointerOverViewport || capture.pointerOverToolUi ||
+        if ((!asset && markerType.empty()) || !capture.pointerOverViewport || capture.pointerOverToolUi ||
             !world.hasAny<ActiveCameraViewStateComponent>())
         {
             clearAssetPreview(world);
@@ -92,6 +93,21 @@ namespace gts::tools
         }
 
         const auto point = grid ? *grid : ray->origin + ray->direction * hit->distance;
+        if (!markerType.empty())
+        {
+            try
+            {
+                ToolCommand add(ToolCommandType::EditMarker);
+                add.value     = released ? "add" : "preview";
+                add.target.id = markerType;
+                editMarker(ctx, state, add, point);
+            }
+            catch (const std::exception& error)
+            {
+                state.status = error.what();
+            }
+            return;
+        }
         if (released)
         {
             clearAssetPreview(world);

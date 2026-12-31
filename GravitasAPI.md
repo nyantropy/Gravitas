@@ -3499,6 +3499,13 @@ one marked visual, keep its marker and its pose on the new placement. Refuse
 extraction or unpacking that would move markers across scopes. Undo restores
 the original IDs. A nested setpiece never contributes its roles to a parent.
 
+Select the prefab root to choose a definition marker. Add a location from
+**Project → Markers** or **+ Add object**, or choose **Marker → Role** on
+a compatible object. Dragging a location onto the viewport asks the host for
+a snapped pose. Yellow arrows indicate local +Z. Host guides show the shape
+of the placement. Use integer and choice fields to edit values. A reference
+field stores its target's local ID and defaults to the first suitable marker.
+
 
 Run `assetc validate-project resources` to validate the complete collection
 before staging. Individual packages still use `cook-assets`.

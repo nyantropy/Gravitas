@@ -32,7 +32,7 @@ namespace gts::tools
         private:
         CreateResourceDialog                   dialog;
         gts::ui::UiButtonWidget                create;
-        std::array<gts::ui::UiButtonWidget, 4> kinds;
+        std::array<gts::ui::UiButtonWidget, 5> kinds;
         gts::ui::UiButtonWidget                toggle;
         gts::ui::UiButtonWidget                open;
         gts::ui::UiDropdownWidget              folders;

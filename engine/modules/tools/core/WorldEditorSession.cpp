@@ -277,7 +277,20 @@ namespace gts::tools
             state.status = "Edited collider  |  " + node->name;
             return;
         }
-        const auto& after = world.getComponent<TransformComponent>(entity);
+        auto& after = world.getComponent<TransformComponent>(entity);
+        if (const auto* node = findNode(world, entity); node && node->marker)
+        {
+            try
+            {
+                snapMarker(world, entity, *node->marker, after);
+            }
+            catch (const std::exception& error)
+            {
+                after        = before;
+                state.status = error.what();
+            }
+            transform::markDirty(world, entity);
+        }
         if (unchanged(after))
             return;
 
@@ -309,6 +322,14 @@ namespace gts::tools
             parentChoices.clear();
 
         auto& world = ctx.world;
+        if (const auto* replacement = std::get_if<DocumentEdit>(&edit.change))
+        {
+            replaceDocument(ctx,
+                            state,
+                            forward ? replacement->after : replacement->before,
+                            forward ? replacement->selection : replacement->previous);
+            return;
+        }
         if (const auto* name = std::get_if<NameEdit>(&edit.change))
         {
             draft->content.name                                     = forward ? name->after : name->before;
@@ -662,6 +683,28 @@ namespace gts::tools
             select(state, selected, state.status);
     }
 
+    void WorldEditorSession::replaceDocument(const EcsControllerContext& ctx,
+                                             EngineToolStateComponent&   state,
+                                             const scene::Composition&   content,
+                                             const NodePath&             path)
+    {
+        auto& world              = ctx.world;
+        auto  bookmark           = tree.bookmark(world, root, state.selectedEntity);
+        bookmark.selection       = path;
+        const Entity replacement = spawnDocument(ctx, content, sceneAnchor, draft->sceneFile, catalog());
+        if (sceneAnchor != INVALID_ENTITY)
+            replaceChild(world, sceneAnchor, draft->openedName, replacement);
+        else if (world.hasComponent<TransformComponent>(root))
+            world.destroyEntity(root);
+        draft->content        = content;
+        root                  = replacement;
+        state.editingRoot     = root;
+        const Entity selected = tree.restore(world, root, bookmark);
+        revealed              = INVALID_ENTITY;
+        refreshSeconds        = 0;
+        select(state, selected == INVALID_ENTITY ? root : selected, "Updated " + content.name);
+    }
+
     void WorldEditorSession::restoreLayout(const EcsControllerContext& ctx, EngineToolStateComponent& state)
     {
         auto& world = ctx.world;
@@ -670,17 +713,10 @@ namespace gts::tools
             return;
         try
         {
-            const auto   bookmark    = tree.bookmark(world, root, state.selectedEntity);
-            const Entity replacement = spawnDocument(ctx, draft->content, sceneAnchor, draft->sceneFile, catalog());
-            if (sceneAnchor != INVALID_ENTITY)
-                replaceChild(world, sceneAnchor, draft->openedName, replacement);
-            else if (world.hasComponent<TransformComponent>(root))
-                world.destroyEntity(root);
-            root                  = replacement;
-            const Entity selected = tree.restore(world, root, bookmark);
-            details               = false;
-            refreshSeconds        = 0;
-            select(state, selected == INVALID_ENTITY ? root : selected, "Layout restored");
+            NodePath path;
+            findNode(world, state.selectedEntity, &path);
+            replaceDocument(ctx, state, draft->content, path);
+            details = false;
         }
         catch (const std::exception& error)
         {
@@ -773,6 +809,9 @@ namespace gts::tools
             }
             case ToolCommandType::NameAttachment:
                 attachmentName = command.value;
+                break;
+            case ToolCommandType::EditMarker:
+                editMarker(ctx, state, command);
                 break;
             case ToolCommandType::AddNode:
             {
@@ -895,6 +934,8 @@ namespace gts::tools
                         throw std::runtime_error("Scale cannot be zero");
                     local.scale[axis] = command.floatValue;
                 }
+                if (node && node->marker && command.index < 3)
+                    snapMarker(world, state.selectedEntity, *node->marker, local);
                 edit.change = TransformEdit{before, local};
                 apply(ctx, edit, true, state);
                 record(std::move(edit));
@@ -1341,6 +1382,7 @@ namespace gts::tools
                 }
             }
         }
+        describeMarkers(ctx, view, selected);
         if (details)
         {
             const auto describeRuntime = [&](ToolPropertySection& info)

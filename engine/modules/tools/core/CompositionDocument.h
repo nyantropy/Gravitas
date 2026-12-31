@@ -54,11 +54,24 @@ namespace gts::tools
         NodePath      destination;
         TransformEdit transform;
     };
+    struct DocumentEdit
+    {
+        scene::Composition before, after;
+        NodePath           previous, selection;
+    };
     struct CompositionEdit
     {
         NodePath              path;
         std::optional<size_t> liveTarget;
-        std::variant<TransformEdit, SourceEdit, ColliderEdit, SubtreeEdit, GroupEdit, NameEdit, RelocationEdit> change;
+        std::variant<TransformEdit,
+                     SourceEdit,
+                     ColliderEdit,
+                     SubtreeEdit,
+                     GroupEdit,
+                     NameEdit,
+                     RelocationEdit,
+                     DocumentEdit>
+                    change;
         std::size_t siblingIndex = 0;
     };
 

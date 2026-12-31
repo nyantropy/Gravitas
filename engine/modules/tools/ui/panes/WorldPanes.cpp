@@ -219,6 +219,12 @@ namespace gts::tools
             if (const auto option = nodeActions.consumeSelection(); option && *option)
             {
                 ToolCommand add(ToolCommandType::AddNode);
+                if (*option >= 1000000)
+                {
+                    add.type      = ToolCommandType::EditMarker;
+                    add.value     = "add";
+                    add.target.id = view.markerCatalog->types.at(*option - 1000000).id;
+                }
                 add.uintValue = *option;
                 commands.push(std::move(add));
                 return;

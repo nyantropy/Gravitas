@@ -184,6 +184,18 @@ namespace gts::tools
             if (!entry.valid)
                 row.secondary = "Invalid";
         }
+        if (view.isolated || view.activeWorkspace == ToolWorkspace::World)
+            for (const auto& type : markerCatalog->types)
+            {
+                if (!toolui::matchesSearch("marker:" + type.label, view.assetSearch))
+                    continue;
+                auto& row     = view.assets.emplace_back();
+                row.id        = "marker:" + type.id;
+                row.folder    = "Markers";
+                row.primary   = type.label;
+                row.placeable = true;
+                row.secondary = "Marker";
+            }
         for (const auto& effect : effectRows)
         {
             if (!toolui::matchesSearch("particle:" + effect.primary, view.assetSearch))

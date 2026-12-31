@@ -101,6 +101,7 @@ namespace gts::tools
     struct ToolShellView
     {
         std::shared_ptr<const MarkerToolCatalog> markerCatalog;
+        std::string                              draggingMarker;
         bool                                     isolated        = false;
         bool                                     editingEffect   = false;
         ToolWorkspace                            activeWorkspace = ToolWorkspace::World;
