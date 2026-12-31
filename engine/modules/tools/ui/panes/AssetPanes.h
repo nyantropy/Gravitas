@@ -35,6 +35,7 @@ namespace gts::tools
         void destroy(gts::ui::UiWidgetContext& context) override;
 
         private:
+        void                                   activateTile(ToolCommandQueue& commands) const;
         void                                   showCreationMenu(gts::ui::UiWidgetContext& context);
         gts::ui::UiContextMenuWidget           creationMenu;
         CreateResourceDialog                   dialog;
@@ -42,7 +43,7 @@ namespace gts::tools
         std::array<ToolIconButton, 8>          kinds;
         size_t                                 activeFilter = 0;
         gts::ui::UiDisclosureButtonWidget      toggle;
-        gts::ui::UiButtonWidget                open;
+        gts::ui::UiContextMenuWidget           tileMenu;
         gts::ui::UiDropdownWidget              folders;
         std::vector<gts::ui::UiDropdownOption> options;
         std::vector<ToolSelectableRowData>     rows;

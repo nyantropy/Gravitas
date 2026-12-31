@@ -85,11 +85,11 @@ namespace gts::tools
         search.sync(context, view.hierarchySearch, true);
         nodeActions.sync(context, view.additions, 0);
         syncToolButton(context, extract, true, "Save prefab", view.canExtract, false, ToolButtonStyle::Add);
-        if (view.objectMenuTarget != UI_INVALID_HANDLE)
+        if (view.contextMenuTarget != UI_INVALID_HANDLE)
         {
-            const auto row = list.rowAt(context.document, view.objectMenuTarget);
+            const auto row = list.rowAt(context.document, view.contextMenuTarget);
             if (row && *row < view.objects.size())
-                menu.open(context, font, view.objectMenuPosition, view.objects[*row]);
+                menu.open(context, font, view.contextMenuPosition, view.objects[*row]);
         }
         menu.sync(context, view.objects);
         gts::ui::setWidgetState(context, pager, view.pages > 1, view.pages > 1, false);

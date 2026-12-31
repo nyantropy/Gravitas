@@ -51,8 +51,7 @@ namespace gts::tools
         auto add              = button("+", toolui::rect(.045f, .17f, .044f, .76f), ToolTheme::headerTextScale);
         add.accessibilityName = "Create or import";
         create.build(context, header, add);
-        open.build(context, header, button("Open", toolui::rect(.122f, .17f, .06f, .76f), ToolTheme::buttonTextScale));
-        search.build(context, header, font, "Search project", toolui::rect(.193f, .14f, .275f, .82f));
+        search.build(context, header, font, "Search project", toolui::rect(.097f, .14f, .368f, .82f));
         static_assert(filters.size() == std::tuple_size_v<decltype(kinds)>);
         for (size_t i = 0; i < kinds.size(); ++i)
             kinds[i].build(context,
@@ -129,6 +128,7 @@ namespace gts::tools
         if (!visible)
         {
             creationMenu.destroy(context);
+            tileMenu.destroy(context);
             dialog.close(context);
             return;
         }
@@ -159,8 +159,26 @@ namespace gts::tools
             kinds[i].sync(context, view.projectOpen, i == activeFilter);
         if (!view.projectOpen)
         {
-            syncToolButton(context, open, false, "Open", false, false);
+            tileMenu.destroy(context);
             return;
+        }
+        if (view.contextMenuTarget != UI_INVALID_HANDLE)
+        {
+            for (size_t i = 0; i < tiles.size(); ++i)
+            {
+                const auto button = tiles[i].button.root();
+                if (button != view.contextMenuTarget &&
+                    !context.document.isDescendantOf(view.contextMenuTarget, button))
+                    continue;
+                const auto& entry = rows[i];
+                selected          = entry.id;
+                lastClick         = {};
+                const bool add    = entry.kind == ObjectKind::Light || entry.id.starts_with("marker:");
+                const gts::ui::UiContextMenuItem item{
+                    0, add ? "Add" : "Edit", true, false, "", add ? ToolTheme::addAction : ToolTheme::inspectAction};
+                tileMenu.open(context, view.contextMenuPosition, entry.primary, {&item, 1}, toolMenuStyle(font));
+                break;
+            }
         }
         std::set<std::string> paths;
         rows.clear();
@@ -190,8 +208,9 @@ namespace gts::tools
         if (!folder.empty() && folder != "Markers" && !folder.starts_with("Runtime"))
             options.insert(options.begin() + 1, {UINT32_MAX, "+ Create or import here"});
         folders.sync(context, options, choice);
-        const bool marker = selection && (selection->id.starts_with("marker:") || selection->kind == ObjectKind::Light);
-        syncToolButton(context, open, true, marker ? "Add" : "Open", selection != nullptr, false);
+        if (!selection)
+            tileMenu.destroy(context);
+        tileMenu.sync(context);
         std::string hint;
         if (rows.empty())
             hint = "No results. Try clearing search or choosing All folders.";
@@ -210,7 +229,7 @@ namespace gts::tools
             hint = std::to_string(rows.size()) + (rows.size() == 1 ? " resource" : " resources");
             if (view.activeWorkspace == ToolWorkspace::World || view.isolated)
                 hint += "    |    Drag models, prefabs, lights or FX into the viewport";
-            hint += "    |    Double-click to open";
+            hint += "    |    Right-click for actions or double-click";
         }
         info.setText(context, hint);
 
@@ -298,6 +317,13 @@ namespace gts::tools
     {
         if (dialog.onEvent(context, event, commands))
             return;
+        if (tileMenu.valid())
+        {
+            tileMenu.onEvent(context, event);
+            if (tileMenu.consumeAction())
+                activateTile(commands);
+            return;
+        }
         if (creationMenu.valid())
         {
             creationMenu.onEvent(context, event);
@@ -344,9 +370,7 @@ namespace gts::tools
                 firstKey.clear();
             }
         }
-        open.onEvent(context, event);
         scroll.onEvent(context, event);
-        bool launch = open.consumePressed();
         for (size_t i = 0; i < tiles.size(); ++i)
         {
             auto& button = tiles[i].button;
@@ -355,15 +379,20 @@ namespace gts::tools
             button.onEvent(context, event);
             if (button.consumePressed())
             {
-                const auto now = std::chrono::steady_clock::now();
-                launch         = selected == rows[i].id && now - lastClick < std::chrono::milliseconds(400);
-                selected       = rows[i].id;
-                lastClick      = now;
+                const auto now    = std::chrono::steady_clock::now();
+                const bool launch = event.type == UiEventType::NavigationSubmit ||
+                                    (selected == rows[i].id && now - lastClick < std::chrono::milliseconds(400));
+                selected          = rows[i].id;
+                lastClick         = launch ? std::chrono::steady_clock::time_point{} : now;
+                if (launch)
+                    activateTile(commands);
             }
             break;
         }
-        if (!launch)
-            return;
+    }
+
+    void AssetBrowserPane::activateTile(ToolCommandQueue& commands) const
+    {
         const auto row = std::ranges::find(rows, selected, &ToolSelectableRowData::id);
         if (row == rows.end())
             return;
@@ -393,10 +422,10 @@ namespace gts::tools
         for (auto& kind : kinds)
             kind.destroy(context);
         creationMenu.destroy(context);
+        tileMenu.destroy(context);
         dialog.close(context);
         create.destroy(context);
         folders.destroy(context);
-        open.destroy(context);
         toggle.destroy(context);
         tiles.clear();
         scroll.destroy(context);

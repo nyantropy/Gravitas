@@ -139,9 +139,9 @@ namespace gts::tools
         std::string                            status;
         std::vector<ToolSelectableRowData>     scenes;
         std::array<DockRange, DockCount>       docks{};
-        bool                                   maximized        = false;
-        UiHandle                               objectMenuTarget = UI_INVALID_HANDLE;
-        UiVec2                                 objectMenuPosition{};
+        bool                                   maximized         = false;
+        UiHandle                               contextMenuTarget = UI_INVALID_HANDLE;
+        UiVec2                                 contextMenuPosition{};
         bool                                   projectOpen = false;
         bool                                   canAttach   = false;
         std::string                            attachmentName;

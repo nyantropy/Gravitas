@@ -4239,8 +4239,7 @@ duplicate sibling names, cycles and transforms that require shear. Edit
 local position, rotation in degrees and nonzero scale in **Details**.
 
 The collapsible **Project** panel spans the bottom of World and Assets.
-Choose a folder or search. Click a tile to select it. Double-click or use **Open**
-to edit it. In World drag a model or prefab thumbnail over a surface to
+Choose a folder or search. Click a tile to select it. Double-click or right-click and choose **Edit**. In World drag a model or prefab thumbnail over a surface to
 preview its placement. A prefab drag shows model geometry and bounds.
 Release to create the linked instance, including its lights and effects.
 In World or an isolated prefab, choose the bulb filter and drag **Point Light**
@@ -4363,8 +4362,10 @@ World and in composition documents.
 **Search project** matches names, typed keys and resource paths without
 regard to ASCII case. **Enter** finishes text entry and **Esc** cancels
 it. Filtering or selecting a tile leaves the open draft and Save target
-unchanged. Double-click or use **Open** to edit the selected resource.
-For marker types, **Add** or a double-click adds the marker in the active composition.
+unchanged. Right-click a preview or press **Shift+F10** on a focused tile.
+Choose **Edit** to open its editor. Marker and light templates offer **Add**.
+Double-click and keyboard activation invoke the same action. Escape closes
+the menu without modifying the document.
 
 Assets discovers project files on entry and refreshes the catalogue about
 once a second while active. A preset's `assetKey` can open a document

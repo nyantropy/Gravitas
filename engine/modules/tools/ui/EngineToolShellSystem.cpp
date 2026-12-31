@@ -217,7 +217,7 @@ namespace gts::tools
         const auto  capture       = inputCapture.update(ctx, dispatch, worldActive);
         const bool  stageActive   = activeWorkspace == ToolWorkspace::Assets && !editingEffect &&
                                     assetSession.selected() && assetSession.selected()->composition;
-        if (worldActive || stageActive)
+        if (activeWorkspace != ToolWorkspace::Dialogue)
         {
             if (!dispatch.modalActive && !dispatch.primaryDown && !dispatch.dragActive &&
                 state.pickedPlacementChild == INVALID_ENTITY)
@@ -225,19 +225,20 @@ namespace gts::tools
                 if (ctx.input && ctx.input->isPressed(gts::input::defaults::tools::ContextMenuAction) &&
                     dispatch.surface == shellSurface)
                 {
-                    view.objectMenuTarget   = dispatch.hovered;
-                    view.objectMenuPosition = {dispatch.pointerX, dispatch.pointerY};
+                    view.contextMenuTarget   = dispatch.hovered;
+                    view.contextMenuPosition = {dispatch.pointerX, dispatch.pointerY};
                 }
                 else if (ctx.input && ctx.input->isPressed(gts::input::defaults::tools::KeyboardMenuAction))
                 {
-                    view.objectMenuTarget = ui.findSurface(shellSurface)->focusManager().focusedNode();
-                    if (const auto* node = ui.findNode(shellSurface, view.objectMenuTarget))
+                    view.contextMenuTarget = ui.findSurface(shellSurface)->focusManager().focusedNode();
+                    if (const auto* node = ui.findNode(shellSurface, view.contextMenuTarget))
                     {
-                        const auto bounds       = node->computedLayout.bounds;
-                        view.objectMenuPosition = {bounds.x + bounds.width * .5f, bounds.y + bounds.height};
+                        const auto bounds        = node->computedLayout.bounds;
+                        view.contextMenuPosition = {bounds.x + bounds.width * .5f, bounds.y + bounds.height};
                     }
                 }
-                if (ctx.input && !dispatch.keyboardBlocked && !dispatch.textInputConsumed && !ui.hasTextInputFocus() &&
+                if ((worldActive || stageActive) && ctx.input && !dispatch.keyboardBlocked &&
+                    !dispatch.textInputConsumed && !ui.hasTextInputFocus() &&
                     ctx.input->isPressed(gts::input::defaults::tools::DeleteAction))
                 {
                     ToolCommand remove(ToolCommandType::RemoveNode);
