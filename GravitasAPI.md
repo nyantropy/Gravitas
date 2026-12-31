@@ -4215,6 +4215,8 @@ Resolve project validation errors before placing assets.
 Choose **All**, **Models** or **Prefabs** to filter by kind. The World drawer
 shares the search. Use `model:` or `prefab:` to match a kind and ID.
 
+In the document strip, **+** starts an effect and **Save as** copies a model or effect under a new identity. Page with the arrows. The **x** closes the active tab. An asterisk means unsaved edits. Use **Ctrl+N**, **Ctrl+S**, **Ctrl+Shift+S**, **Ctrl+W**, **Ctrl+Tab**, **Ctrl+Z** and **Ctrl+Y** for new, save, save as, close, next tab, undo and redo. Text entry and dialogs take priority.
+
 **Search assets** filters by display name, typed key or path relative
 to `resources/assets` for models or `resources` for prefabs, ignoring ASCII case. Filtering leaves the open draft, inspector and Save target unchanged. The filter survives
 tab changes. **Enter** finishes editing and **Esc** undoes the current edit.

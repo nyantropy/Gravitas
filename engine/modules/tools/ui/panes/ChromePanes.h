@@ -49,6 +49,25 @@ namespace gts::tools
                                           {ToolWorkspace::Dialogue, "Dialogue"}}};
     };
 
+    class DocumentTabsPane final : public ToolPaneBase
+    {
+        public:
+        explicit DocumentTabsPane(ToolCommandQueue& commands);
+        void build(gts::ui::UiWidgetContext&, UiHandle, BitmapFont*, const UiLayoutSpec&) override;
+        void update(gts::ui::UiWidgetContext&, const ToolShellView&, const UiLayoutSpec&, bool) override;
+        void onEvent(gts::ui::UiWidgetContext&, UiEvent&, ToolCommandQueue&, const ToolShellView&) override;
+        void destroy(gts::ui::UiWidgetContext&) override;
+
+        private:
+        void              activate(gts::ui::UiWidgetContext&, const ToolShellView&, ToolCommandType);
+        void              focus(const ToolSelectableRowData&);
+        ToolCommandQueue& queue;
+        ToolToolbarRow    buttons;
+        ToolCommandDialog dialog;
+        size_t            first = 0;
+        std::string       current;
+    };
+
     class ToolToolbarPane final : public ToolPaneBase
     {
         public:

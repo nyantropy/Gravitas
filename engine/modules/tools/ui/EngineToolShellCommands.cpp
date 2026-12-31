@@ -339,6 +339,7 @@ namespace gts::tools
                 auto       next = copy ? particleSession : ParticleEditorSession{};
                 if (next.create(command.value, copy, state.status))
                 {
+                    activeWorkspace = ToolWorkspace::Particles;
                     activateEffect(std::move(next));
                     listingRefreshSeconds = 0.0f;
                     previewCoordinator.resetParticlePreview();

@@ -269,6 +269,28 @@ namespace gts::tools
         // Read the timeline and texture from the same frame as the preview pose.
         previewCoordinator.publish(ctx, activeWorkspace, capture, particleSession, assetSession);
         fillView(ctx, state, view);
+        if (ctx.input && activeWorkspace != ToolWorkspace::Dialogue && !dispatch.modalActive && !dispatch.dragActive &&
+            !dispatch.primaryDown && !dispatch.textInputConsumed && !ui.hasTextInputFocus())
+        {
+            using namespace gts::input::defaults::tools;
+            if (ctx.input->isPressed(UndoAction))
+                view.shortcut = ToolCommandType::Undo;
+            else if (ctx.input->isPressed(RedoAction))
+                view.shortcut = ToolCommandType::Redo;
+            else if (ctx.input->isPressed(SaveAction))
+                view.shortcut = worldActive                                   ? ToolCommandType::SaveDocument
+                                : activeWorkspace == ToolWorkspace::Particles ? ToolCommandType::SaveParticleEffect
+                                                                              : ToolCommandType::SaveAsset;
+            else if (ctx.input->isPressed(NewAction))
+                view.shortcut = ToolCommandType::NewParticleEffect;
+            else if (!worldActive && ctx.input->isPressed(SaveAsAction))
+                view.shortcut = activeWorkspace == ToolWorkspace::Particles ? ToolCommandType::SaveParticleEffectAs
+                                                                            : ToolCommandType::SaveModelAs;
+            else if (!worldActive && ctx.input->isPressed(CloseAction))
+                view.shortcut = ToolCommandType::CloseDocument;
+            else if (!worldActive && ctx.input->isPressed(NextAction))
+                view.shortcut = ToolCommandType::SelectAsset;
+        }
         shell->setView(std::move(view));
         ui.updateComposition(shellComposition);
 

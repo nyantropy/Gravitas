@@ -84,8 +84,9 @@ namespace gts::tools
         const std::string&               filter() const;
         void                             setFilter(std::string query);
 
-        void close();
-        void select(const std::string& key);
+        const std::map<std::string, AssetDocument>& openDocuments() const;
+        void                                        close();
+        void                                        select(const std::string& key);
 
         const std::map<std::string, std::filesystem::path>& files() const;
         AssetDocument*                                      document(const std::string& key);

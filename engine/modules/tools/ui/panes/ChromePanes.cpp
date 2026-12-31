@@ -1,5 +1,6 @@
 #include "ChromePanes.h"
 #include <array>
+#include <algorithm>
 #include <string>
 #include "ToolPaneBase.h"
 #include "ToolStringUtils.h"
@@ -88,6 +89,144 @@ namespace gts::tools
         }
         title.destroy(context);
         strip.destroy(context);
+        destroyRoot(context);
+    }
+
+    DocumentTabsPane::DocumentTabsPane(ToolCommandQueue& commands)
+        : ToolPaneBase({ToolPaneId::DocumentTabs, ToolDockArea::MenuBar, "Documents", false}), queue(commands)
+    {
+    }
+
+    void DocumentTabsPane::build(gts::ui::UiWidgetContext& context,
+                                 UiHandle                  parent,
+                                 BitmapFont*               font,
+                                 const UiLayoutSpec&       layout)
+    {
+        buildRoot(context, parent, font, layout, transparent(), false);
+        const std::array<ToolToolbarButtonSlot, 7> slots{{{"+", toolui::rect(.01f, .08f, .07f, .84f)},
+                                                          {"<", toolui::rect(.09f, .08f, .06f, .84f)},
+                                                          {"", toolui::rect(.16f, .08f, .26f, .84f)},
+                                                          {"", toolui::rect(.43f, .08f, .26f, .84f)},
+                                                          {">", toolui::rect(.70f, .08f, .06f, .84f)},
+                                                          {"Save as", toolui::rect(.77f, .08f, .15f, .84f)},
+                                                          {"x", toolui::rect(.93f, .08f, .06f, .84f)}}};
+        buttons.build(context, content(), font, slots);
+    }
+
+    void DocumentTabsPane::focus(const ToolSelectableRowData& row)
+    {
+        ToolCommand command(row.secondary == "particle" ? ToolCommandType::OpenParticleEffect
+                                                        : ToolCommandType::SelectAsset);
+        command.value = row.id;
+        queue.push(std::move(command));
+    }
+
+    void
+    DocumentTabsPane::activate(gts::ui::UiWidgetContext& context, const ToolShellView& view, ToolCommandType action)
+    {
+        const auto& docs   = view.documents;
+        const auto  active = std::ranges::find(docs, true, &ToolSelectableRowData::selected);
+        if (action == ToolCommandType::NewParticleEffect)
+            dialog.open(context, font, action, {"New particle effect", "Project effect name", "Effect name", "Create"});
+        else if (action == ToolCommandType::SelectAsset && !docs.empty())
+            focus(active == docs.end() || std::next(active) == docs.end() ? docs.front() : *std::next(active));
+        else if (active != docs.end())
+        {
+            if (action == ToolCommandType::CloseDocument)
+            {
+                if (active->warning)
+                    dialog.open(context,
+                                font,
+                                action,
+                                {"Close document?",
+                                 "Keep your edits to " + active->primary + "?",
+                                 "",
+                                 "Discard",
+                                 active->secondary == "particle" ? view.particleEditable : !view.assetMissing});
+                else
+                    queue.push(action);
+            }
+            else if (action == ToolCommandType::SaveModelAs && !view.prefabSelected)
+                dialog.open(context,
+                            font,
+                            action,
+                            {"Save model as", "New model ID in the same category", "Model ID", "Save as"});
+            else if (action == ToolCommandType::SaveParticleEffectAs)
+                dialog.open(
+                    context, font, action, {"Save effect as", "New project effect name", "Effect name", "Save as"});
+        }
+    }
+
+    void DocumentTabsPane::update(gts::ui::UiWidgetContext& context,
+                                  const ToolShellView&      view,
+                                  const UiLayoutSpec&       layout,
+                                  bool                      visible)
+    {
+        updateRoot(context, layout, visible);
+        if (!visible)
+        {
+            dialog.close(context);
+            return;
+        }
+        const auto& docs   = view.documents;
+        const auto  active = std::ranges::find(docs, true, &ToolSelectableRowData::selected);
+        if (active != docs.end() && current != active->id)
+        {
+            current = active->id;
+            first   = static_cast<size_t>(active - docs.begin()) / 2 * 2;
+        }
+        if (first >= docs.size())
+            first = 0;
+        buttons.sync(context, 0, true, "+", true, false);
+        buttons.sync(context, 1, true, "<", first > 0, false);
+        for (size_t i = 0; i < 2; ++i)
+        {
+            const auto* row = first + i < docs.size() ? &docs[first + i] : nullptr;
+            buttons.sync(context,
+                         2 + i,
+                         row,
+                         row ? (row->warning ? "* " : "") + toolui::compact(row->primary, 16) : "",
+                         true,
+                         row && row->selected);
+        }
+        buttons.sync(context, 4, true, ">", first + 2 < docs.size(), false);
+        buttons.sync(context, 5, true, "Save as", active != docs.end() && !view.prefabSelected, false);
+        buttons.sync(context, 6, true, "x", active != docs.end(), false);
+        if (view.shortcut)
+            activate(context, view, *view.shortcut);
+        dialog.sync(context);
+    }
+
+    void DocumentTabsPane::onEvent(gts::ui::UiWidgetContext& context,
+                                   UiEvent&                  event,
+                                   ToolCommandQueue&         commands,
+                                   const ToolShellView&      view)
+    {
+        if (dialog.onEvent(context, event, commands))
+            return;
+        buttons.onEvent(context, event);
+        if (buttons.consumePressed(0))
+            activate(context, view, ToolCommandType::NewParticleEffect);
+        if (buttons.consumePressed(1) && first >= 2)
+            first -= 2;
+        for (size_t i = 0; i < 2; ++i)
+            if (buttons.consumePressed(2 + i) && first + i < view.documents.size())
+                focus(view.documents[first + i]);
+        if (buttons.consumePressed(4) && first + 2 < view.documents.size())
+            first += 2;
+        if (buttons.consumePressed(5))
+            activate(context,
+                     view,
+                     view.activeWorkspace == ToolWorkspace::Assets ? ToolCommandType::SaveModelAs
+                                                                   : ToolCommandType::SaveParticleEffectAs);
+        if (buttons.consumePressed(6))
+            activate(context, view, ToolCommandType::CloseDocument);
+    }
+
+    void DocumentTabsPane::destroy(gts::ui::UiWidgetContext& context)
+    {
+        dialog.close(context);
+        buttons.destroy(context);
         destroyRoot(context);
     }
 

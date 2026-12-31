@@ -68,6 +68,34 @@ namespace gts::tools
         if (activeWorkspace == ToolWorkspace::Dialogue)
             return;
         view.previewTexture = previewCoordinator.texture();
+        if (activeWorkspace != ToolWorkspace::World)
+        {
+            for (const auto& [key, doc] : assetSession.openDocuments())
+                view.documents.push_back({key,
+                                          doc.displayName,
+                                          activeWorkspace == ToolWorkspace::Assets && &doc == assetSession.selected(),
+                                          "",
+                                          doc.history.dirty()});
+            if (particleSession.hasAsset())
+            {
+                const auto add = [&](const ParticleEditorSession& effect)
+                {
+                    view.documents.push_back(
+                        {effect.path(),
+                         effect.title(),
+                         activeWorkspace == ToolWorkspace::Particles && &effect == &particleSession,
+                         "particle",
+                         effect.isDirty()});
+                };
+                for (const auto& [path, effect] : inactiveEffects)
+                    add(effect);
+                add(particleSession);
+            }
+            else
+                for (const auto& [path, effect] : inactiveEffects)
+                    view.documents.push_back({path, effect.title(), false, "particle", effect.isDirty()});
+            std::ranges::sort(view.documents, {}, &ToolSelectableRowData::id);
+        }
 
         if (activeWorkspace == ToolWorkspace::World)
         {

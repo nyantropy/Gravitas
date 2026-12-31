@@ -468,6 +468,11 @@ namespace gts::tools
                             (entry.valid && toolui::matchesSearch(entry.key(), search));
     }
 
+    const std::map<std::string, AssetDocument>& AssetBrowserSession::openDocuments() const
+    {
+        return documents;
+    }
+
     void AssetBrowserSession::close()
     {
         documents.erase(selectedKey);

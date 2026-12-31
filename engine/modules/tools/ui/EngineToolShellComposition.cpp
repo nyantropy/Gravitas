@@ -18,6 +18,7 @@ namespace gts::tools
         : font(inFont)
     {
         panes.emplace_back(std::make_unique<WorkspaceTabsPane>());
+        panes.emplace_back(std::make_unique<DocumentTabsPane>(commands));
         panes.emplace_back(std::make_unique<ToolToolbarPane>());
         panes.emplace_back(std::make_unique<SceneBrowserPane>());
         panes.emplace_back(std::make_unique<AssetDrawerPane>());
@@ -123,6 +124,11 @@ namespace gts::tools
         topChrome.setVisible(widgetContext, true);
         toolbarChrome.setVisible(widgetContext, true);
         statusChrome.setVisible(widgetContext, view.bottomBarHeight > 0.0f);
+        if (view.shortcut &&
+            (*view.shortcut == ToolCommandType::Undo || *view.shortcut == ToolCommandType::Redo ||
+             *view.shortcut == ToolCommandType::SaveAsset || *view.shortcut == ToolCommandType::SaveDocument ||
+             *view.shortcut == ToolCommandType::SaveParticleEffect))
+            commands.push(*view.shortcut);
         resolvePaneLayouts();
         for (auto& pane : panes)
         {

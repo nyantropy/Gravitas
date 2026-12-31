@@ -19,6 +19,7 @@ namespace gts::tools
     enum class ToolPaneId
     {
         WorkspaceTabs,
+        DocumentTabs,
         ToolToolbar,
         SceneBrowser,
         AssetBrowser,
@@ -95,9 +96,11 @@ namespace gts::tools
 
     struct ToolShellView
     {
-        ToolWorkspace              activeWorkspace = ToolWorkspace::World;
-        std::optional<ToolCommand> confirmLoad;
-        std::optional<ToolCommand> renameDocument;
+        ToolWorkspace                      activeWorkspace = ToolWorkspace::World;
+        std::vector<ToolSelectableRowData> documents;
+        std::optional<ToolCommandType>     shortcut;
+        std::optional<ToolCommand>         confirmLoad;
+        std::optional<ToolCommand>         renameDocument;
 
         float topBarHeight          = 0.032f;
         float viewportToolbarHeight = 0.030f;

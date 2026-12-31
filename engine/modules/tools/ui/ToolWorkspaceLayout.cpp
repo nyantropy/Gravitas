@@ -12,6 +12,8 @@ namespace gts::tools
         {
             if (descriptor.id == ToolPaneId::WorkspaceTabs)
                 descriptor.preferredSize = WorkspaceTabsWidth;
+            if (descriptor.id == ToolPaneId::DocumentTabs)
+                descriptor.leadingOffset = WorkspaceTabsWidth;
             if (workspace == ToolWorkspace::World && descriptor.id == ToolPaneId::StatusBar)
             {
                 descriptor.dockArea      = ToolDockArea::MenuBar;
