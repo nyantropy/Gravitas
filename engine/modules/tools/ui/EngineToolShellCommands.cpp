@@ -546,7 +546,6 @@ namespace gts::tools
                         {
                             auto current       = worldEditor.currentDocument();
                             auto saved         = *current;
-                            saved.sceneFile    = target.type == ResourceType::Scene;
                             saved.path         = path;
                             saved.fileName     = target.id;
                             saved.content.name = target.name;
@@ -592,15 +591,13 @@ namespace gts::tools
                             auto doc        = std::make_shared<CompositionDocument>();
                             doc->content.id = doc->fileName = target.id;
                             doc->content.name               = target.name;
-                            doc->sceneFile                  = target.type == ResourceType::Scene;
                             doc->path                       = path;
                             doc->creating                   = true;
-                            if (!doc->sceneFile && assets::AssetCatalog(GtsPaths::getProjectRoot() / "resources")
-                                                       .entries()
-                                                       .contains({assets::AssetKind::Prefab, target.id}))
+                            if (assets::AssetCatalog(GtsPaths::getProjectRoot() / "resources")
+                                    .entries()
+                                    .contains({assets::AssetKind::Prefab, target.id}))
                                 throw std::runtime_error("Prefab ID already exists: " + target.id);
-                            if (target.purpose == CreatePurpose::CopyScene ||
-                                target.purpose == CreatePurpose::CopyPrefab)
+                            if (target.purpose == CreatePurpose::CopyPrefab)
                             {
                                 if (!inspectedAsset || !inspectedAsset->composition)
                                     throw std::runtime_error("Open a definition first");

@@ -14,14 +14,13 @@ namespace gts::tools
 {
     namespace
     {
-        constexpr std::array                         roots{"prefabs", "scenes", "particles", "materials"};
+        constexpr std::array                         roots{"prefabs", "particles", "materials"};
         const std::vector<gts::ui::UiDropdownOption> kinds{{0, "Prefab"},
-                                                           {1, "Scene"},
-                                                           {2, "Particle effect"},
-                                                           {3, "Material"},
-                                                           {4, "New folder"},
-                                                           {5, "Import model (.glb)"},
-                                                           {6, "Import texture (.png / .jpg)"}};
+                                                           {1, "Particle effect"},
+                                                           {2, "Material"},
+                                                           {3, "New folder"},
+                                                           {4, "Import model (.glb)"},
+                                                           {5, "Import texture (.png / .jpg)"}};
     } // namespace
 
     void CreateResourceDialog::open(gts::ui::UiWidgetContext&                     context,
@@ -74,11 +73,6 @@ namespace gts::tools
         {
             target.type   = ResourceType::Prefab;
             target.folder = "prefabs";
-        }
-        if (purpose == CreatePurpose::CopyScene)
-        {
-            target.type   = ResourceType::Scene;
-            target.folder = "scenes";
         }
         overlay = context.ui.createNode(context.surface, UiNodeType::Rect, context.compositionRoot);
         context.ui.setLayout(context.surface, overlay, gts::ui::fillLayout());
@@ -224,8 +218,6 @@ namespace gts::tools
         target.folder    = choices[index].label;
         if (target.purpose == CreatePurpose::Extract)
             kind.sync(context, pivots, pivot);
-        else if (target.purpose == CreatePurpose::SaveWorld)
-            kind.sync(context, {kinds[0], kinds[1]}, type);
         else if (target.purpose == CreatePurpose::Standalone)
             kind.sync(context, kinds, type);
         else

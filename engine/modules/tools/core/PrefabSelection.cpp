@@ -148,7 +148,7 @@ namespace gts::tools
             throw std::runtime_error("Choose a new prefab ID");
         definition.name = target.name;
         definition.id   = target.id;
-        if (definition.references(target.id) || (!draft->sceneFile && definition.references(draft->content.id)))
+        if (definition.references(target.id) || definition.references(draft->content.id))
             throw std::runtime_error("Circular prefab references are not allowed");
         CompositionDocument::validate(definition, *markerCatalog);
         PendingSave save(path, std::nullopt);

@@ -97,7 +97,6 @@ namespace gts::tools
         Entity spawnDocument(const EcsControllerContext& ctx,
                              const scene::Composition&   document,
                              Entity                      anchor,
-                             bool                        sceneFile,
                              const assets::AssetCatalog& catalog)
         {
             auto&        world = ctx.world;
@@ -106,7 +105,7 @@ namespace gts::tools
             {
                 if (anchor != INVALID_ENTITY)
                     physics::validateColliderHierarchy(world, root, anchor, document.placement);
-                world.addComponent(root, ToolEntityLabelComponent{document.name, sceneFile ? "Scene" : "Prefab"});
+                world.addComponent(root, ToolEntityLabelComponent{document.name, "Prefab"});
             }
             catch (...)
             {
@@ -184,10 +183,10 @@ namespace gts::tools
                                    bool                                 anchored)
     {
         auto&      world  = ctx.world;
-        const auto anchor = anchored && !next->sceneFile ? prefabAnchor(world, next->fileName) : INVALID_ENTITY;
+        const auto anchor = anchored ? prefabAnchor(world, next->fileName) : INVALID_ENTITY;
         if (anchored)
             CompositionDocument::validate(next->content, *markerCatalog);
-        const auto replacement = spawnDocument(ctx, next->content, anchor, next->sceneFile, catalog());
+        const auto replacement = spawnDocument(ctx, next->content, anchor, catalog());
         if (anchor != INVALID_ENTITY)
             replaceChild(world, anchor, next->fileName, replacement);
         if (sceneAnchor == INVALID_ENTITY && world.hasComponent<TransformComponent>(root))
@@ -525,7 +524,7 @@ namespace gts::tools
                                    std::optional<glm::vec3>           point)
     {
         auto& world = ctx.world;
-        if (const auto* link = std::get_if<scene::PrefabReference>(&node.source); link && !draft->sceneFile)
+        if (const auto* link = std::get_if<scene::PrefabReference>(&node.source); link)
         {
             if (link->id == draft->content.id || link->definition->references(draft->content.id))
             {
@@ -572,7 +571,7 @@ namespace gts::tools
                 if (draft->content.id.empty() && !draft->fileName.empty())
                     draft->content.name = draft->fileName;
                 draft->content.placement.position = position;
-                root = spawnDocument(ctx, draft->content, INVALID_ENTITY, draft->sceneFile, catalog());
+                root                              = spawnDocument(ctx, draft->content, INVALID_ENTITY, catalog());
             }
 
             CompositionEdit edit;
@@ -604,7 +603,6 @@ namespace gts::tools
         auto&       world = ctx.world;
         WorldReload reload;
         reload.sceneName = *ctx.activeSceneName;
-        reload.sceneFile = draft->sceneFile;
         reload.anchored  = sceneAnchor != INVALID_ENTITY;
         if (selection != INVALID_ENTITY && selection != root &&
             world.hasComponent<ToolPrefabAnchorComponent>(parentOf(world, selection)))
@@ -627,9 +625,7 @@ namespace gts::tools
         {
             reload.file        = draft->openedName;
             reload.destination = draft->path;
-            const auto path    = draft->sceneFile
-                                     ? draft->path
-                                     : library.catalog().resolve({assets::AssetKind::Prefab, draft->openedName}).path;
+            const auto path    = library.catalog().resolve({assets::AssetKind::Prefab, draft->openedName}).path;
             reload.revision    = sourceRevision(path);
             reload.document    = library.load(path);
             CompositionDocument::validate(*reload.document, *markerCatalog);
@@ -637,8 +633,7 @@ namespace gts::tools
                 throw std::runtime_error(path.filename().string() + " changed during reload");
             try
             {
-                const auto probe =
-                    spawnDocument(ctx, *reload.document, sceneAnchor, draft->sceneFile, library.catalog());
+                const auto probe = spawnDocument(ctx, *reload.document, sceneAnchor, library.catalog());
                 world.destroyEntity(probe);
             }
             catch (const std::exception& error)
@@ -662,7 +657,6 @@ namespace gts::tools
         auto& world = ctx.world;
         if (reload.camera)
             world.createSingleton<EngineToolCameraStateComponent>().resume = reload.camera;
-        draft->sceneFile = reload.sceneFile;
         editCatalog.reset();
         if (reload.document)
         {
@@ -670,7 +664,7 @@ namespace gts::tools
             if (reload.anchored && anchor == INVALID_ENTITY)
                 throw std::runtime_error("Scene placement no longer available: " + reload.file);
             root = reload.anchored ? transform::findAttachment(world, anchor, reload.file)
-                                   : spawnDocument(ctx, *reload.document, INVALID_ENTITY, draft->sceneFile, catalog());
+                                   : spawnDocument(ctx, *reload.document, INVALID_ENTITY, catalog());
             if (root == INVALID_ENTITY)
                 throw std::runtime_error("Missing scene placement: " + reload.file);
             sceneAnchor       = anchor;
@@ -701,7 +695,7 @@ namespace gts::tools
         auto& world              = ctx.world;
         auto  bookmark           = tree.bookmark(world, root, state.selectedEntity);
         bookmark.selection       = path;
-        const Entity replacement = spawnDocument(ctx, content, sceneAnchor, draft->sceneFile, catalog());
+        const Entity replacement = spawnDocument(ctx, content, sceneAnchor, catalog());
         if (sceneAnchor != INVALID_ENTITY)
             replaceChild(world, sceneAnchor, draft->openedName, replacement);
         else if (world.hasComponent<TransformComponent>(root))
@@ -922,8 +916,7 @@ namespace gts::tools
                 else
                     node = inspector.createAttachment(command.uintValue);
                 if (const auto* link = std::get_if<scene::PrefabReference>(&node.source);
-                    link && !draft->sceneFile &&
-                    (link->id == draft->content.id || link->definition->references(draft->content.id)))
+                    link && (link->id == draft->content.id || link->definition->references(draft->content.id)))
                     throw std::runtime_error("Cannot nest a prefab inside itself");
                 const auto      target = state.selectedEntity;
                 CompositionEdit edit;
@@ -1283,7 +1276,7 @@ namespace gts::tools
                     CompositionDocument::validate(loaded, *markerCatalog);
                     if (!revision || revision != sourceRevision(path))
                         throw std::runtime_error("Source changed during load. Load it again.");
-                    replacement = spawnDocument(ctx, loaded, nextAnchor, false, library.catalog());
+                    replacement = spawnDocument(ctx, loaded, nextAnchor, library.catalog());
                     target      = replacement;
                     for (const auto& part : std::views::reverse(targetPath))
                     {
@@ -1306,7 +1299,7 @@ namespace gts::tools
                         replaceChild(world,
                                      sceneAnchor,
                                      draft->openedName,
-                                     spawnDocument(ctx, *saved, sceneAnchor, false, library.catalog()));
+                                     spawnDocument(ctx, *saved, sceneAnchor, library.catalog()));
                     }
                     catch (...)
                     {
@@ -1442,7 +1435,6 @@ namespace gts::tools
         view.canUndo       = draft->history.pending(false) != nullptr;
         view.canRedo       = draft->history.pending(true) != nullptr;
         view.canInspect    = world.hasComponent<TransformComponent>(revealed);
-        view.editingScene  = draft->sceneFile;
         view.documentDirty = draft->dirty();
 
         const auto targets = proxyTargets(world);
@@ -1498,11 +1490,10 @@ namespace gts::tools
                 info.labelWidth         = 0.30f;
                 if (revealed == root || anchored)
                 {
-                    const bool  scene = revealed == root && draft->sceneFile;
                     const auto& source =
                         anchored ? world.getComponent<ToolPrefabAnchorComponent>(parentEntity).name : draft->openedName;
-                    info.properties.push_back(readOnlyProperty(
-                        "source", scene ? "Scene" : "Prefab", source.empty() ? "Unsaved" : source + ".json"));
+                    info.properties.push_back(
+                        readOnlyProperty("source", "Prefab", source.empty() ? "Unsaved" : source + ".json"));
                 }
                 else if (link != INVALID_ENTITY)
                     info.properties.push_back(readOnlyProperty("link", "Linked to", entityDisplayName(world, link)));

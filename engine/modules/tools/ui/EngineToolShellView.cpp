@@ -182,13 +182,13 @@ namespace gts::tools
                               : std::filesystem::path("assets") /
                                     std::filesystem::path(entry.resourcePath).parent_path().parent_path())
                              .generic_string();
-            if (!entry.sceneFile && entry.valid && entry.error.empty() && (entry.surface ? canAssign : canPlace))
+            if (entry.valid && entry.error.empty() && (entry.surface ? canAssign : canPlace))
                 row.dragKey = row.id;
             row.usage   = entry.users.empty() ? "No authored users"
                                               : std::to_string(entry.users.size()) + " users / " + entry.users.front();
             row.warning = !entry.valid || !entry.error.empty();
             row.primary = entry.displayName;
-            row.secondary = entry.surface ? "Material" : entry.sceneFile ? "Scene" : entry.prefab ? "Prefab" : "Model";
+            row.secondary = entry.surface ? "Material" : entry.prefab ? "Prefab" : "Model";
             row.thumbnail = entry.thumbnail;
             if (!entry.valid)
                 row.secondary = "Invalid";

@@ -72,7 +72,7 @@ namespace gts::tools
                                         const ToolCommand&          command,
                                         std::optional<glm::vec3>    position)
     {
-        if (root == INVALID_ENTITY || draft->sceneFile)
+        if (root == INVALID_ENTITY)
             throw std::runtime_error("Open a prefab to edit markers");
         DocumentEdit edit;
         edit.before = edit.after = draft->content;
@@ -172,7 +172,7 @@ namespace gts::tools
                                              ToolShellView&              view,
                                              const scene::Node*          selected)
     {
-        if (root == INVALID_ENTITY || draft->sceneFile || !markerCatalog)
+        if (root == INVALID_ENTITY || !markerCatalog)
             return;
         const auto& types   = markerCatalog->types;
         const auto& content = draft->content;

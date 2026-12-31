@@ -22,8 +22,6 @@ namespace gts::tools
     {
         if (surface)
             return "material:" + surface->id;
-        if (sceneFile)
-            return "scene:" + resourcePath.substr(7);
         if (prefab)
             return "prefab:" + prefab->id;
         return valid ? "model:" + manifest.id : manifestPath;
@@ -54,11 +52,10 @@ namespace gts::tools
         }
         if (prefab)
         {
-            composition            = std::make_shared<CompositionDocument>();
-            composition->sceneFile = sceneFile;
-            composition->path      = manifestPath;
-            composition->content   = *prefab;
-            composition->revision  = revision;
+            composition           = std::make_shared<CompositionDocument>();
+            composition->path     = manifestPath;
+            composition->content  = *prefab;
+            composition->revision = revision;
             composition->fileName = composition->openedName = prefab->id;
         }
     }
@@ -132,7 +129,6 @@ namespace gts::tools
     {
         const auto   root = GtsPaths::getProjectRoot() / "resources";
         ProjectAsset item;
-        item.sceneFile    = doc->sceneFile;
         item.manifestPath = doc->path.generic_string();
         item.resourcePath = doc->path.lexically_relative(root).generic_string();
         item.displayName  = doc->content.name;
@@ -151,7 +147,7 @@ namespace gts::tools
 
     bool AssetDocument::canPlace() const
     {
-        return valid && !surface && !sceneFile && error.empty() && !sourceMissing && !dirty();
+        return valid && !surface && error.empty() && !sourceMissing && !dirty();
     }
 
     const AssetDocument::Draft* AssetDocument::draft() const
@@ -543,10 +539,9 @@ namespace gts::tools
                                                 });
         if (first == roots.end())
             return;
-        const auto models = fs::weakly_canonical(*first);
-        const auto root   = models.parent_path();
-        const bool changed =
-            listing.refresh({models, root / "prefabs", root / "scenes", root / "particles", root / "materials"});
+        const auto models  = fs::weakly_canonical(*first);
+        const auto root    = models.parent_path();
+        const bool changed = listing.refresh({models, root / "prefabs", root / "particles", root / "materials"});
         decltype(revisions) next;
         for (const auto& file : listing.files())
         {
@@ -577,10 +572,9 @@ namespace gts::tools
                 const auto category = *relative.begin();
                 if (fs::weakly_canonical(file) != file)
                     throw std::runtime_error("Project files must resolve inside their category: " + file.string());
-                if (category == "scenes" || category == "particles")
+                if (category == "particles")
                 {
-                    const auto key = (category == "scenes" ? "scene:" : "particle:") +
-                                     file.lexically_relative(root / category).generic_string();
+                    const auto key = "particle:" + file.lexically_relative(root / category).generic_string();
                     if (!discovered.emplace(key, file).second)
                         throw std::runtime_error("Ambiguous resource: " + key);
                 }
@@ -621,10 +615,9 @@ namespace gts::tools
             const auto relative = file.lexically_relative(root);
             const bool model    = *relative.begin() == "assets" && file.filename() == "asset.json";
             const bool surface  = *relative.begin() == "materials";
-            if (!model && !surface && *relative.begin() != "scenes" && *relative.begin() != "prefabs")
+            if (!model && !surface && *relative.begin() != "prefabs")
                 continue;
             auto& entry        = entries.emplace_back();
-            entry.sceneFile    = *relative.begin() == "scenes";
             entry.manifestPath = file.generic_string();
             entry.resourcePath = model ? file.lexically_relative(models).generic_string() : relative.generic_string();
             entry.displayName  = model ? file.parent_path().filename().string() : file.stem().string();
@@ -734,7 +727,7 @@ namespace gts::tools
                     {
                         auto updated = draft.content;
                         library->resolveReferences(updated);
-                        if (!draft.sceneFile && updated.references(draft.fileName))
+                        if (updated.references(draft.fileName))
                             throw std::runtime_error("Circular prefab link");
                         draft.content        = std::move(updated);
                         draft.refreshPreview = true;

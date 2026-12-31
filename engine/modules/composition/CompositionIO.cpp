@@ -439,10 +439,7 @@ namespace gts::scene
             else if (key.kind == assets::AssetKind::Prefab)
                 inspect(inspect, file.path.lexically_relative(root).generic_string(), prefab(key.id)->children);
         if (std::filesystem::exists(root / "scenes"))
-            for (const auto& file : std::filesystem::recursive_directory_iterator(root / "scenes"))
-                if (file.is_regular_file() && file.path().extension() == ".json")
-                    inspect(
-                        inspect, file.path().lexically_relative(root).generic_string(), load(file.path())->children);
+            throw std::runtime_error("Unsupported scenes directory. Author hierarchies as prefabs.");
         if (std::filesystem::exists(root / "particles"))
         {
             for (const auto& file : std::filesystem::recursive_directory_iterator(root / "particles"))

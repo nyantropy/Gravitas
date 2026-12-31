@@ -82,7 +82,6 @@ namespace gts::tools
         scene::Composition              content;
         std::filesystem::path           path;
         std::optional<SourceRevision>   revision;
-        bool                            sceneFile      = false;
         bool                            creating       = false;
         bool                            refreshPreview = false;
         std::string                     fileName;

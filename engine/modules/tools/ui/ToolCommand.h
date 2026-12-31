@@ -156,7 +156,6 @@ namespace gts::tools
         Extract,
         Unique,
         CopyPrefab,
-        CopyScene,
         CopyMaterial,
         AssignMaterial,
         SaveWorld,
@@ -165,7 +164,6 @@ namespace gts::tools
     enum class ResourceType
     {
         Prefab,
-        Scene,
         Effect,
         Material,
         Folder,

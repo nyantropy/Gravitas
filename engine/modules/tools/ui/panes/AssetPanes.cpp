@@ -199,8 +199,6 @@ namespace gts::tools
                 tile.icon.sync(context, "objects/light", ToolTheme::curveYellow);
             else if (row.id.starts_with("prefab:"))
                 tile.icon.sync(context, "objects/prefab", ToolTheme::focus);
-            else if (row.id.starts_with("scene:"))
-                tile.icon.sync(context, "objects/terrain", ToolTheme::curveGreen);
             else
                 tile.icon.sync(context, "objects/cube", ToolTheme::icon);
             UiDragSourceDesc drag;

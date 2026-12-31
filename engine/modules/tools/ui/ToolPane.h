@@ -138,7 +138,6 @@ namespace gts::tools
         std::vector<ToolSelectableRowData>     scenes;
         std::array<DockRange, DockCount>       docks{};
         bool                                   maximized        = false;
-        bool                                   editingScene     = false;
         UiHandle                               objectMenuTarget = UI_INVALID_HANDLE;
         UiVec2                                 objectMenuPosition{};
         bool                                   projectOpen = false;

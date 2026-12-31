@@ -47,8 +47,7 @@ namespace gts::tools
         std::shared_ptr<const scene::Composition> document;
         ObjectTreeBookmark                        tree;
         std::optional<ToolCameraPose>             camera;
-        bool                                      sceneFile = false;
-        bool                                      anchored  = false;
+        bool                                      anchored = false;
     };
 
     class WorldEditorSession

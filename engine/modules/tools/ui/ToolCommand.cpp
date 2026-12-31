@@ -55,12 +55,10 @@ namespace gts::tools
                         assets::expectedCookedTextureAssetPath(destination))
                         throw std::invalid_argument("Choose a different image ID");
         }
-        else if ((*folder.begin() != "prefabs" && *folder.begin() != "scenes" && *folder.begin() != "particles" &&
-                  *folder.begin() != "materials") ||
+        else if ((*folder.begin() != "prefabs" && *folder.begin() != "particles" && *folder.begin() != "materials") ||
                  (type == ResourceType::Material && *folder.begin() != "materials") ||
                  (type == ResourceType::Effect && *folder.begin() != "particles") ||
-                 (type == ResourceType::Prefab && *folder.begin() != "prefabs") ||
-                 (type == ResourceType::Scene && *folder.begin() != "scenes"))
+                 (type == ResourceType::Prefab && *folder.begin() != "prefabs"))
             throw std::invalid_argument("Choose a project folder for this resource");
         if (fs::exists(fs::symlink_status(destination)))
             throw std::runtime_error("Already exists: " + destination.lexically_relative(root).generic_string());

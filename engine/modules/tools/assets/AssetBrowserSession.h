@@ -23,7 +23,6 @@ namespace gts::tools
     struct ProjectAsset
     {
         std::optional<assets::MaterialResource>     surface;
-        bool                                        sceneFile = false;
         std::optional<SourceRevision>               revision;
         bool                                        editable = false;
         std::shared_ptr<const scene::Composition>   prefab;

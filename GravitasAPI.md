@@ -3368,7 +3368,7 @@ rendering are excluded.
 
 #### Authored colliders
 
-Version 3 asset manifests and version 6 scene or prefab nodes use the same
+Version 3 asset manifests and version 6 prefab nodes use the same
 optional `colliders` array. The following object shows a solid counter with
 a trigger in front of it. Add the field to the manifest or to a node.
 
@@ -3567,7 +3567,7 @@ The CPU target `gravitas_composition_io` owns document loading and saving.
 Use `gravitas_composition` for instantiation in a rendering world.
 
 Use [`gts::scene::Composition`](engine/modules/composition/SceneComposition.h)
-for an authored scene hierarchy or a reusable prefab. The host scene owns
+for a reusable prefab hierarchy. The host scene owns
 placement and gameplay. A composition describes only authored values. It
 can be instantiated repeatedly, including under a generated placement.
 
@@ -3905,8 +3905,7 @@ visualEvaluation, debugDraw, gizmos, assetKey and selected
 emitter/module. Screenshot fields are enabled, afterSeconds, intervalSeconds,
 count, directory and exitAfterCapture. The default workspace is **World**.
 Use `model:<id>`, `material:<id>` or `prefab:<id>` for a catalogue entry.
-Use `scene:folder/room.json` or `particle:folder/effect.json` for files
-relative to the project scenes or particles directory respectively.
+Use `particle:folder/effect.json` relative to the project particles directory.
 `particle:*` discovers an effect without a project-specific path.
 A target implies Assets and conflicts with any other explicit workspace.
 Only effects accept emitter and module selections. Opening the
@@ -4060,7 +4059,7 @@ Double-click a divider to reset it, or focus it and use the arrow keys.
 The browser defaults to two rows of tiles. Use the chevron at the bottom
 left to collapse or reopen it. **F11** toggles the expanded
 viewport in World and Assets while retaining the toolbar. Isolated prefab
-and scene editors share the same arrangement. **Dialogue** keeps its own layout.
+editors share the same arrangement. **Dialogue** keeps its own layout.
 
 Set `config.tools.layoutPath` to a host-selected local file to remember
 sizes and Project visibility across launches. An empty path keeps settings
@@ -4204,7 +4203,7 @@ Right-click an authored child in **Objects** or press **Shift+F10** on its row t
 **Rename**, **Duplicate**, **Group** or **Remove** it. **Rename placement**
 changes only that instance's name in the scene. **Rename prefab** on a
 definition root opens it if necessary and edits the shared display name.
-Use **Rename scene** for a scene document. Save to persist the label.
+Save to persist the label.
 **Details** shows the source file. File names and links stay unchanged.
 Generated geometry is read-only. **Group** wraps the object in a new folder
 without moving it. Undo removes the folder in one step. Choose **Particle effect / Create new** in **Attach** or **+ Add object**
@@ -4238,7 +4237,7 @@ for editing. Save or revert asset edits in **Assets** before placement.
 Both Project and **Assets → Add to World** keep the selected variant
 and exclude the temporary preview color. The World visual inspector
 changes **Variant** in place.
-Scene and prefab files store its exact name, omitting the field for the default.
+Prefab files store its exact name, omitting the field for the default.
 Update references after renaming or deleting a variant. Missing variants fail
 instantiation.
 
@@ -4267,7 +4266,7 @@ its settings in **Details**. Effect controls change that instance
 only. Edit the file itself in **Assets**.
 
 World shows the active definition in **Objects**. **Save as** on an
-unnamed arrangement opens the same creation dialog for a prefab or scene.
+unnamed arrangement opens the same creation dialog for a prefab.
 Use ASCII letters, digits, hyphens or underscores for the ID. Open existing
 files in Project and choose **Edit in World**. Saving preserves the ID and
 location across display name edits. Linked placements cannot contain their own
@@ -4335,7 +4334,7 @@ unloading or regenerating the scene.
 
 In **Project**, scroll with the wheel. Choose **All**, **Model**, **Prefab**,
 **FX**, **Marks** or **Mat** to filter by kind. Markers are available in
-World and in composition documents. Use `scene:` to find authored scenes.
+World and in composition documents.
 **Search project** matches names, typed keys and resource paths without
 regard to ASCII case. **Enter** finishes text entry and **Esc** cancels
 it. Filtering or selecting a tile leaves the open draft and Save target
@@ -4360,7 +4359,7 @@ save prompts for a destination.
 appearances and mesh effects.
 Game-selected IDs are outside this list. **Edit in World** opens a prefab's
 shared definition. Save or discard edits to a different World definition first.
-In Assets, open the prefab or scene directly to edit it in isolation. Use the
+In Assets, open the prefab directly to edit it in isolation. Use the
 left hierarchy and right Inspector, **Frame** to center selection, right drag
 to orbit, middle drag to pan, and the wheel to zoom. Drop a resource onto
 a surface or the floor grid. For a selected model, **Create → Prefab → From model**
@@ -4454,7 +4453,7 @@ preview from the in-memory effect when you return to Assets. A scene
 change never saves or reloads the file.
 
 Use **Project → Create**, the document **+** or **Ctrl+N** to start a prefab,
-scene, material or particle effect. Choose a display name, ID and folder. Check the
+material or particle effect. Choose a display name, ID and folder. Check the
 derived destination before creating. New documents stay in memory until
 saved. **New folder** creates the directory immediately. A new effect starts
 with one emitter. **Save as** copies an effect including unsaved edits.

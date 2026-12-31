@@ -147,9 +147,7 @@ namespace gts::tools
             else if (action == ToolCommandType::SaveModelAs && (view.isolated || view.surfaceSelected))
             {
                 ToolCommand create(ToolCommandType::RequestCreate);
-                create.target.purpose = view.surfaceSelected ? CreatePurpose::CopyMaterial
-                                        : view.editingScene  ? CreatePurpose::CopyScene
-                                                             : CreatePurpose::CopyPrefab;
+                create.target.purpose = view.surfaceSelected ? CreatePurpose::CopyMaterial : CreatePurpose::CopyPrefab;
                 queue.push(std::move(create));
             }
             else if (action == ToolCommandType::SaveModelAs && !view.prefabSelected)
