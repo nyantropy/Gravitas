@@ -1,4 +1,5 @@
 #pragma once
+#include "EngineToolViewportCameraControl.h"
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -7,6 +8,7 @@
 #include <utility>
 #include <variant>
 #include "SourceFile.h"
+#include "EditHistory.h"
 #include "ParticleEffectAsset.h"
 #include "ParticleModuleAuthoring.h"
 
@@ -15,18 +17,27 @@ namespace gts::tools
     class ParticleEditorSession
     {
         public:
-        bool               hasAsset() const;
-        bool               isDirty() const;
-        bool               isPlaying() const;
-        float              timeScale() const;
-        const std::string& path() const;
+        struct Snapshot
+        {
+            ParticleEffectAsset effect;
+            size_t              emitter;
+            size_t              module;
+        };
+        EngineToolOrbitCameraState camera;
+        bool                       canUndo(bool redo) const;
+        bool                       undo(bool redo);
+        bool                       hasAsset() const;
+        bool                       isDirty() const;
+        bool                       isPlaying() const;
+        float                      timeScale() const;
+        const std::string&         path() const;
 
         const ParticleEffectAsset& asset() const;
 
         size_t selectedEmitterIndex() const;
         size_t selectedModuleIndex() const;
 
-        bool open(const std::string& path, std::string& status, bool protectDirty, bool forceReload);
+        bool open(const std::string& path, std::string& status);
 
         static std::filesystem::path projectDirectory();
 
@@ -74,8 +85,8 @@ namespace gts::tools
 
         static void compileNewEmitter(ParticleEffectEmitter& emitter);
 
-        bool                          loaded            = false;
-        bool                          dirty             = false;
+        bool                          loaded = false;
+        EditHistory<Snapshot>         history;
         bool                          playbackPaused    = false;
         float                         playbackTimeScale = 1.0f;
         size_t                        emitterIndex      = 0;

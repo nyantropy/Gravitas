@@ -25,7 +25,23 @@ namespace gts::tools
 
     bool ParticleEditorSession::isDirty() const
     {
-        return dirty;
+        return history.dirty();
+    }
+
+    bool ParticleEditorSession::canUndo(bool redo) const
+    {
+        return history.pending(redo) != nullptr;
+    }
+
+    bool ParticleEditorSession::undo(bool redo)
+    {
+        if (!canUndo(redo))
+            return false;
+        auto& snapshot = history.advance(redo);
+        std::swap(currentAsset, snapshot.effect);
+        std::swap(emitterIndex, snapshot.emitter);
+        std::swap(moduleIndex, snapshot.module);
+        return true;
     }
 
     bool ParticleEditorSession::isPlaying() const
@@ -58,7 +74,7 @@ namespace gts::tools
         return moduleIndex;
     }
 
-    bool ParticleEditorSession::open(const std::string& path, std::string& status, bool protectDirty, bool forceReload)
+    bool ParticleEditorSession::open(const std::string& path, std::string& status)
     {
         if (path.empty())
             return false;
@@ -75,15 +91,6 @@ namespace gts::tools
             status = failure.what();
             return false;
         }
-        if (protectDirty && dirty && target != currentPath)
-        {
-            status = "SAVE OR RELOAD PARTICLE EFFECT FIRST";
-            return false;
-        }
-
-        if (!forceReload && target == currentPath && loaded)
-            return false;
-
         ParticleEffectAsset loadedAsset;
         if (!gts::particles::loadParticleEffectAsset(target, loadedAsset, &status))
         {
@@ -95,7 +102,7 @@ namespace gts::tools
         currentPath       = std::move(target);
         revision          = observed;
         loaded            = true;
-        dirty             = false;
+        history           = {};
         playbackPaused    = false;
         playbackTimeScale = 1.0f;
         emitterIndex      = 0;
@@ -111,11 +118,6 @@ namespace gts::tools
 
     bool ParticleEditorSession::create(std::string name, bool copyCurrent, std::string& status)
     {
-        if (!copyCurrent && dirty)
-        {
-            status = "SAVE OR RELOAD PARTICLE EFFECT FIRST";
-            return false;
-        }
         if (copyCurrent && !loaded)
         {
             status = "NO PARTICLE EFFECT SELECTED";
@@ -150,6 +152,7 @@ namespace gts::tools
             compileNewEmitter(emitter);
         }
         asset.metadata.name = name;
+        history             = {};
         if (!writeAsset(path.generic_string(), std::move(asset), status))
             return false;
 
@@ -197,8 +200,8 @@ namespace gts::tools
         currentAsset = std::move(saveAsset);
         currentPath  = std::move(path);
         loaded       = true;
-        dirty        = false;
-        status       = "SAVED " + toolui::fileName(currentPath);
+        history.markSaved();
+        status = "SAVED " + toolui::fileName(currentPath);
         return true;
     }
 
@@ -211,7 +214,7 @@ namespace gts::tools
         }
 
         const std::string pathToReload = currentPath;
-        const bool        changed      = open(pathToReload, status, false, true);
+        const bool        changed      = open(pathToReload, status);
         if (changed)
             status = "RELOADED " + toolui::fileName(pathToReload);
         return changed;
@@ -257,9 +260,9 @@ namespace gts::tools
             emitter.stableId = "emitter_" + std::to_string(number++);
         } while (std::ranges::find(emitters, emitter.stableId, &ParticleEffectEmitter::stableId) != emitters.end());
         compileNewEmitter(emitter);
+        history.record({currentAsset, emitterIndex, moduleIndex});
         emitters.push_back(std::move(emitter));
         selectEmitter(emitters.size() - 1);
-        dirty  = true;
         status = duplicate ? "EMITTER DUPLICATED" : "EMITTER ADDED";
         return true;
     }
@@ -270,8 +273,8 @@ namespace gts::tools
         if (!emitter || emitter->name == name)
             return;
 
+        history.record({currentAsset, emitterIndex, moduleIndex});
         emitter->name = name;
-        dirty         = true;
         status        = "EMITTER RENAMED";
     }
 
@@ -283,9 +286,9 @@ namespace gts::tools
             status = "KEEP AT LEAST ONE EMITTER";
             return false;
         }
+        history.record({currentAsset, emitterIndex, moduleIndex});
         emitters.erase(emitters.begin() + static_cast<std::ptrdiff_t>(emitterIndex));
         selectEmitter(emitterIndex);
-        dirty  = true;
         status = "EMITTER REMOVED";
         return true;
     }
@@ -303,9 +306,9 @@ namespace gts::tools
         if (module.enabled == enabled)
             return false;
 
+        history.record({currentAsset, emitterIndex, moduleIndex});
         module.enabled           = enabled;
         emitter->compiledProgram = gts::particles::compileParticleEffectEmitter(*emitter);
-        dirty                    = true;
         status                   = enabled ? "MODULE ENABLED" : "MODULE DISABLED";
         return true;
     }
@@ -361,6 +364,7 @@ namespace gts::tools
             status = "INVALID MODULE PARAMETER";
             return false;
         }
+        Snapshot before{currentAsset, emitterIndex, moduleIndex};
         if (const auto* number = std::get_if<float>(&value))
         {
             const auto [minimum, maximum] = floatParameterBounds(module, *field);
@@ -411,8 +415,8 @@ namespace gts::tools
             parameter->uintValue = option;
         }
         emitter->compiledProgram = gts::particles::compileParticleEffectEmitter(*emitter);
-        dirty                    = true;
-        status                   = field->label + " UPDATED";
+        history.record(std::move(before));
+        status = field->label + " UPDATED";
         return true;
     }
 

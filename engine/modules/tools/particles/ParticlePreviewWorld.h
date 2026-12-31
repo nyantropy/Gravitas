@@ -30,7 +30,8 @@ namespace gts::tools
 
         void resetSimulation();
 
-        EditorPreviewRenderData buildFrame(const ParticleEffectAsset&             asset,
+        EditorPreviewRenderData buildFrame(EngineToolOrbitCameraState&            cameraState,
+                                           const ParticleEffectAsset&             asset,
                                            float                                  dt,
                                            bool                                   playing,
                                            float                                  playbackTimeScale,
@@ -39,18 +40,16 @@ namespace gts::tools
                                            const EngineToolInputCaptureComponent* inputCapture = nullptr);
 
         private:
-        ToolPreviewInputs                       inputs;
-        ECSWorld                                world;
-        RenderPipeline                          renderPipeline;
-        Entity                                  cameraEntity     = INVALID_ENTITY;
-        Entity                                  effectEntity     = INVALID_ENTITY;
-        bool                                    resetPending     = true;
-        std::string                             currentPath;
-        EngineToolOrbitCameraState              cameraState;
-        bool                                    installed = false;
-        uint64_t                                frame     = 0;
+        ToolPreviewInputs inputs;
+        ECSWorld          world;
+        RenderPipeline    renderPipeline;
+        Entity            cameraEntity = INVALID_ENTITY;
+        Entity            effectEntity = INVALID_ENTITY;
+        bool              resetPending = true;
+        std::string       currentPath;
+        bool              installed = false;
+        uint64_t          frame     = 0;
 
         void createCamera();
-
     };
 } // namespace gts::tools

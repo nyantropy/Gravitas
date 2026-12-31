@@ -2,6 +2,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -73,14 +74,17 @@ namespace gts::tools
         std::vector<ToolSelectableRowData> effectRows;
         bool                               initialEffectPending = true;
 
-        float                        listingRefreshSeconds = 0.0f;
-        AssetBrowserSession          assetSession;
-        DialogueEditorSession        dialogueSession;
-        WorldEditorSession           worldEditor;
-        std::optional<WorldReload>   pendingReload;
-        ParticleEditorSession        particleSession;
-        EngineToolInputCaptureSystem inputCapture;
-        EngineToolPreviewCoordinator previewCoordinator;
+        float                                        listingRefreshSeconds = 0.0f;
+        AssetBrowserSession                          assetSession;
+        DialogueEditorSession                        dialogueSession;
+        WorldEditorSession                           worldEditor;
+        std::optional<WorldReload>                   pendingReload;
+        ParticleEditorSession                        particleSession;
+        std::map<std::string, ParticleEditorSession> inactiveEffects;
+        bool                                         focusEffect(const std::string& path, std::string& status);
+        void                                         activateEffect(ParticleEditorSession effect);
+        EngineToolInputCaptureSystem                 inputCapture;
+        EngineToolPreviewCoordinator                 previewCoordinator;
 
         void publishWorkspace(const EcsControllerContext& ctx, bool active);
 

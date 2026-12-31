@@ -169,10 +169,10 @@ namespace gts::tools
     void EngineToolPreviewCoordinator::publish(const EcsControllerContext&            ctx,
                                                ToolWorkspace                          activeWorkspace,
                                                const EngineToolInputCaptureComponent& inputCapture,
-                                               const ParticleEditorSession&           particleSession,
-                                               const AssetBrowserSession&             assetSession)
+                                               ParticleEditorSession&                 particleSession,
+                                               AssetBrowserSession&                   assetSession)
     {
-        const AssetDocument* asset = nullptr;
+        AssetDocument* asset = nullptr;
         switch (activeWorkspace)
         {
         case ToolWorkspace::Particles:
@@ -234,7 +234,8 @@ namespace gts::tools
                 if (settings.enabled && settings.assetColliders)
                     shapes = asset->colliders();
                 const auto selected = highlight.manifest == asset->manifestPath ? highlight.shape : 0;
-                data = assetPreviewWorld->buildFrame(deltaSeconds, viewport, shapes, selected, jobs, inputCapture);
+                data                = assetPreviewWorld->buildFrame(
+                    asset->camera, deltaSeconds, viewport, shapes, selected, jobs, inputCapture);
             }
             catch (const std::exception& error)
             {
@@ -243,7 +244,8 @@ namespace gts::tools
             }
         }
         else
-            data = particlePreviewWorld->buildFrame(particleSession.asset(),
+            data = particlePreviewWorld->buildFrame(particleSession.camera,
+                                                    particleSession.asset(),
                                                     deltaSeconds,
                                                     particleSession.isPlaying(),
                                                     particleSession.timeScale(),

@@ -181,7 +181,6 @@ namespace gts::tools
         colorPreview.reset();
         previewColliders.clear();
         colliderGuides = {};
-        cameraState    = {};
     }
 
     bool AssetPreviewWorld::matches(const std::string& manifestPath, const assets::AssetManifest& manifest) const
@@ -389,7 +388,8 @@ namespace gts::tools
         playing    = false;
     }
 
-    EditorPreviewRenderData AssetPreviewWorld::buildFrame(float                                   dt,
+    EditorPreviewRenderData AssetPreviewWorld::buildFrame(EngineToolOrbitCameraState&             cameraState,
+                                                          float                                   dt,
                                                           const RenderViewportRect&               viewport,
                                                           std::span<const physics::ColliderShape> colliders,
                                                           uint32_t                                colliderHighlight,

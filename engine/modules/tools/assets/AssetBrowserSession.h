@@ -1,4 +1,5 @@
 #pragma once
+#include "EngineToolViewportCameraControl.h"
 #include "AssetManifest.h"
 #include "SceneComposition.h"
 #include "DirectoryListing.h"
@@ -37,6 +38,8 @@ namespace gts::tools
 
     struct AssetDocument : ProjectAsset
     {
+        EngineToolOrbitCameraState camera;
+        uint32_t                   collider = 0;
         struct Draft
         {
             std::vector<physics::ColliderShape> colliders;

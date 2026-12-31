@@ -3,6 +3,7 @@
 #include <utility>
 
 #include "AssetBrowserSession.h"
+#include "ParticleEditorSession.h"
 #include "WorldEditorSession.h"
 #include "DialogueEditorSession.h"
 
@@ -55,4 +56,5 @@ namespace gts::tools
     template class EditHistory<DialogueDraft::Snapshot>;
     template class EditHistory<WorldEditorSession::Edit>;
     template class EditHistory<AssetDocument::Edit>;
+    template class EditHistory<ParticleEditorSession::Snapshot>;
 } // namespace gts::tools

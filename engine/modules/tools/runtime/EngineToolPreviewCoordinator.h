@@ -35,8 +35,8 @@ namespace gts::tools
         void publish(const EcsControllerContext&            ctx,
                      ToolWorkspace                          activeWorkspace,
                      const EngineToolInputCaptureComponent& inputCapture,
-                     const ParticleEditorSession&           particleSession,
-                     const AssetBrowserSession&             assetSession);
+                     ParticleEditorSession&                 particleSession,
+                     AssetBrowserSession&                   assetSession);
 
         private:
         void failAsset(ECSWorld& world, const std::string& manifestPath, const std::string& message);

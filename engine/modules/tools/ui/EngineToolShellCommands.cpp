@@ -38,6 +38,31 @@
 
 namespace gts::tools
 {
+    void EngineToolShellSystem::activateEffect(ParticleEditorSession effect)
+    {
+        if (particleSession.hasAsset())
+            inactiveEffects.emplace(particleSession.path(), std::move(particleSession));
+        particleSession = std::move(effect);
+    }
+
+    bool EngineToolShellSystem::focusEffect(const std::string& path, std::string& status)
+    {
+        std::error_code error;
+        const auto      key = std::filesystem::weakly_canonical(path, error).generic_string();
+        if (!error && key == particleSession.path() && particleSession.hasAsset())
+            return true;
+        if (auto existing = inactiveEffects.extract(key); existing)
+            activateEffect(std::move(existing.mapped()));
+        else
+        {
+            ParticleEditorSession next;
+            if (!next.open(path, status))
+                return false;
+            activateEffect(std::move(next));
+        }
+        return true;
+    }
+
     bool EngineToolShellSystem::applyCommands(const EcsControllerContext& ctx)
     {
         if (shellSurface == UI_INVALID_SURFACE)
@@ -139,6 +164,12 @@ namespace gts::tools
             case ToolCommandType::EditCollider:
             case ToolCommandType::Undo:
             case ToolCommandType::Redo:
+                if (previous == ToolWorkspace::Particles)
+                {
+                    if (particleSession.undo(command.type == ToolCommandType::Redo))
+                        previewCoordinator.resetParticlePreview();
+                    break;
+                }
                 if (previous == ToolWorkspace::World)
                 {
                     worldEditor.execute(ctx, command, state);
@@ -168,7 +199,8 @@ namespace gts::tools
                 {
                     const auto selection =
                         asset.applyCommand(command, highlight.shape, previewCoordinator.assetPlayback(&asset).parts);
-                    highlight = {selection, INVALID_ENTITY, asset.manifestPath};
+                    asset.collider = selection;
+                    highlight      = {selection, INVALID_ENTITY, asset.manifestPath};
                 }
                 catch (const std::exception& error)
                 {
@@ -195,7 +227,9 @@ namespace gts::tools
             case ToolCommandType::HighlightCollider:
             {
                 auto& highlight = debugdraw::ensureSettings(ctx.world).colliderHighlight;
-                highlight       = {};
+                if (inspectedAsset)
+                    inspectedAsset->collider = command.uintValue;
+                highlight = {};
                 if (command.uintValue == 0)
                     break;
                 highlight.shape = command.uintValue;
@@ -233,7 +267,7 @@ namespace gts::tools
             break;
 
             case ToolCommandType::OpenParticleEffect:
-                if (particleSession.open(command.value, state.status, true, false))
+                if (focusEffect(command.value, state.status))
                 {
                     activeWorkspace = ToolWorkspace::Particles;
                     previewCoordinator.resetParticlePreview();
@@ -266,13 +300,17 @@ namespace gts::tools
 
             case ToolCommandType::NewParticleEffect:
             case ToolCommandType::SaveParticleEffectAs:
-                if (particleSession.create(
-                        command.value, command.type == ToolCommandType::SaveParticleEffectAs, state.status))
+            {
+                const bool copy = command.type == ToolCommandType::SaveParticleEffectAs;
+                auto       next = copy ? particleSession : ParticleEditorSession{};
+                if (next.create(command.value, copy, state.status))
                 {
+                    activateEffect(std::move(next));
                     listingRefreshSeconds = 0.0f;
                     previewCoordinator.resetParticlePreview();
                 }
                 break;
+            }
 
             case ToolCommandType::SaveParticleEffect:
                 particleSession.save(state.status);

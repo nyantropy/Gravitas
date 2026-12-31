@@ -57,6 +57,7 @@ namespace gts::tools
         next.activeWorkspace      = activeWorkspace;
         next.initialEffectPending = initialEffectPending;
         next.particleSession      = std::move(particleSession);
+        next.inactiveEffects      = std::move(inactiveEffects);
         next.assetSession         = std::move(assetSession);
         *this                     = std::move(next);
     }
@@ -173,7 +174,7 @@ namespace gts::tools
             {
                 initialEffectPending = false;
                 if (!particleSession.hasAsset())
-                    particleSession.open(effectRows.front().id, state.status, true, false);
+                    focusEffect(effectRows.front().id, state.status);
             }
             particleSession.clampSelection();
             previewCoordinator.syncParticle(particleSession);
@@ -223,6 +224,11 @@ namespace gts::tools
                                       : debugdraw::ColliderFilter{settings.assetColliders, settings.assetColliders};
 
             auto& highlight = settings.colliderHighlight;
+            if (activeWorkspace == ToolWorkspace::Assets)
+            {
+                if (auto* doc = assetSession.selected(); doc && highlight.manifest != doc->manifestPath)
+                    highlight = {doc->collider, INVALID_ENTITY, doc->manifestPath};
+            }
             if (highlight.shape != 0)
             {
                 const auto* asset       = activeWorkspace == ToolWorkspace::Assets ? assetSession.selected() : nullptr;
@@ -300,7 +306,7 @@ namespace gts::tools
             initialEffectPending = false;
             if (!options.hasWorkspace)
                 activeWorkspace = ToolWorkspace::Particles;
-            if (particleSession.open(options.particleEffect, status, true, false))
+            if (focusEffect(options.particleEffect, status))
                 previewNeedsReset = true;
         }
 

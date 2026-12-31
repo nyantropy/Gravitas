@@ -112,7 +112,8 @@ namespace gts::tools
         void                 stepSample(bool reverse);
         void                 seek(double timeSeconds);
 
-        EditorPreviewRenderData buildFrame(float                                   dt,
+        EditorPreviewRenderData buildFrame(EngineToolOrbitCameraState&             cameraState,
+                                           float                                   dt,
                                            const RenderViewportRect&               viewport,
                                            std::span<const physics::ColliderShape> colliders,
                                            uint32_t                                colliderHighlight,
@@ -136,7 +137,6 @@ namespace gts::tools
         std::vector<physics::ColliderShape>        previewColliders;
         std::shared_ptr<const scene::Composition>  currentPrefab;
         std::string                                currentManifestPath;
-        EngineToolOrbitCameraState                 cameraState;
         bool                                       installed = false;
         uint64_t                                   frame     = 0;
 

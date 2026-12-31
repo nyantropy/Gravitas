@@ -25,10 +25,7 @@
 
 namespace gts::tools
 {
-    ParticlePreviewWorld::ParticlePreviewWorld(const ToolPreviewInputs& preview)
-        : inputs(preview)
-    {
-    }
+    ParticlePreviewWorld::ParticlePreviewWorld(const ToolPreviewInputs& preview) : inputs(preview) {}
 
     ParticlePreviewWorld::~ParticlePreviewWorld() = default;
 
@@ -106,10 +103,9 @@ namespace gts::tools
         resetPending = true;
         cameraEntity = INVALID_ENTITY;
         currentPath.clear();
-        cameraState = {};
         world.clear();
         renderPipeline.resetSceneState();
-        installed        = false;
+        installed = false;
     }
 
     void ParticlePreviewWorld::syncAsset(const std::string& path, const ParticleEffectAsset& asset)
@@ -117,8 +113,6 @@ namespace gts::tools
         if (!installed || (!resetPending && path == currentPath))
             return;
 
-        if (path != currentPath)
-            cameraState = {};
         currentPath = path;
         gts::rendering::bindParticlePreview(world, effectEntity, asset);
         resetPending = false;
@@ -129,7 +123,8 @@ namespace gts::tools
         resetPending = true;
     }
 
-    EditorPreviewRenderData ParticlePreviewWorld::buildFrame(const ParticleEffectAsset&             asset,
+    EditorPreviewRenderData ParticlePreviewWorld::buildFrame(EngineToolOrbitCameraState&            cameraState,
+                                                             const ParticleEffectAsset&             asset,
                                                              float                                  dt,
                                                              bool                                   playing,
                                                              float                                  playbackTimeScale,
@@ -177,15 +172,15 @@ namespace gts::tools
 
         EcsControllerContext previewCtx{.world = world, .frameData = {}};
         previewCtx.frameData.edit<gts::JobSystem*>() = jobs;
-        auto&                rendering = gts::rendering::controllerContext(previewCtx);
-        rendering.resources            = inputs.renderer.resources;
-        previewCtx.time                = &previewTime;
-        rendering.window               = viewport;
-        rendering.sceneViewport        = rendering.window;
+        auto& rendering                              = gts::rendering::controllerContext(previewCtx);
+        rendering.resources                          = inputs.renderer.resources;
+        previewCtx.time                              = &previewTime;
+        rendering.window                             = viewport;
+        rendering.sceneViewport                      = rendering.window;
 
         world.updateControllers(previewCtx);
 
-        auto data = extractPreview(world, renderPipeline, viewport);
+        auto data         = extractPreview(world, renderPipeline, viewport);
         data.particleData = gts::rendering::particleFrame(world);
         return data;
     }
@@ -198,13 +193,13 @@ namespace gts::tools
         transform.position = {0.0f, 1.0f, 4.0f};
 
         CameraDescriptionComponent camera;
-        camera.target      = {0.0f, 0.6f, 0.0f};
-        camera.up          = {0.0f, 1.0f, 0.0f};
-        camera.fov         = glm::radians(48.0f);
-        camera.nearClip    = 0.05f;
-        camera.farClip     = 250.0f;
+        camera.target              = {0.0f, 0.6f, 0.0f};
+        camera.up                  = {0.0f, 1.0f, 0.0f};
+        camera.fov                 = glm::radians(48.0f);
+        camera.nearClip            = 0.05f;
+        camera.farClip             = 250.0f;
         camera.matchViewportAspect = true;
-        camera.active      = true;
+        camera.active              = true;
 
         world.addComponent(cameraEntity, transform);
         world.addComponent(cameraEntity, camera);

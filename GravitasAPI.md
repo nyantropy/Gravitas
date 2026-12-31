@@ -4318,8 +4318,7 @@ directory and reject existing names. Enter a filename with letters,
 digits, spaces, underscores or hyphens and an optional `.json` suffix.
 Project entries have a **Project/** prefix. **Save** writes to the
 currently open path, which can also be a runtime copy. **Reload**
-discards unsaved edits. Save or reload before creating or opening
-another effect.
+discards unsaved edits. Switching effects preserves each draft, undo history, camera and emitter selection.
 
 **Add** and **Duplicate** create a separately editable emitter with a
 new ID. **Rename** preserves the ID. **Remove** asks for confirmation
