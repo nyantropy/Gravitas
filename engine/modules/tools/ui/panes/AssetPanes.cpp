@@ -28,12 +28,16 @@ namespace gts::tools
         auto column       = gts::ui::fillLayout();
         column.layoutMode = UiLayoutMode::Dock;
         context.ui.setLayout(context.surface, content(), column);
-        const auto header = dockRow(context, content(), UiDockEdge::Top, 42);
-        toggle.build(context, header, button("", toolui::rect(.005f, .17f, .09f, .76f), ToolTheme::buttonTextScale));
+        const auto header = dockRow(context, content(), UiDockEdge::Top, ToolDockSettings::ProjectHeader);
+        auto       arrow  = button("", toolui::rect(.005f, .17f, .035f, .76f), ToolTheme::buttonTextScale);
+        arrow.layout.constraints.preferredWidth      = {UiLayoutUnit::Pixels, 32};
+        arrow.layout.constraints.horizontalAlignment = UiLayoutAlignment::Start;
+        arrow.accessibilityName                      = "Project browser";
+        toggle.build(context, header, arrow, gts::ui::UiDisclosureStyle::BottomPane);
         create.build(
-            context, header, button("Create", toolui::rect(.1f, .17f, .072f, .76f), ToolTheme::buttonTextScale));
-        open.build(context, header, button("Open", toolui::rect(.177f, .17f, .06f, .76f), ToolTheme::buttonTextScale));
-        search.build(context, header, font, "Search project", toolui::rect(.248f, .14f, .22f, .82f));
+            context, header, button("Create", toolui::rect(.045f, .17f, .072f, .76f), ToolTheme::buttonTextScale));
+        open.build(context, header, button("Open", toolui::rect(.122f, .17f, .06f, .76f), ToolTheme::buttonTextScale));
+        search.build(context, header, font, "Search project", toolui::rect(.193f, .14f, .275f, .82f));
         for (size_t i = 0; i < kinds.size(); ++i)
             kinds[i].build(context,
                            header,
@@ -42,12 +46,12 @@ namespace gts::tools
         body        = context.ui.createNode(context.surface, UiNodeType::Container, content());
         column.dock = UiDockEdge::Fill;
         context.ui.setLayout(context.surface, body, column);
-        const auto caption = dockRow(context, body, UiDockEdge::Top, 25);
+        const auto caption = dockRow(context, body, UiDockEdge::Top, ToolDockSettings::ProjectCaption);
         info.build(context,
                    caption,
                    label("", toolui::rect(.009f, 0, .98f, 1), ToolTheme::mutedText, ToolTheme::smallTextScale));
         gts::ui::UiScrollViewDesc viewport;
-        viewport.wheelStepPixels = 115;
+        viewport.wheelStepPixels = ToolDockSettings::ProjectRow;
         viewport.indicatorColor  = ToolTheme::focus;
         scroll.build(context, body, viewport);
         grid = context.ui.createNode(context.surface, UiNodeType::Container, scroll.root());
@@ -71,7 +75,8 @@ namespace gts::tools
         syncToolButton(context, create, true, "Create", true, false);
 
         gts::ui::setWidgetState(context, body, view.projectOpen, view.projectOpen, false);
-        syncToolButton(context, toggle, true, view.projectOpen ? "-  Project" : "+  Project", true, view.projectOpen);
+        syncToolButton(context, toggle, true, "", true, false, ToolButtonStyle::Row);
+        toggle.sync(context, view.projectOpen);
 
         search.sync(context, view.assetSearch, view.projectOpen);
         gts::ui::setWidgetState(context, folders.root(), view.projectOpen, view.projectOpen, view.projectOpen);
@@ -120,7 +125,7 @@ namespace gts::tools
         else if (selection)
         {
             hint = selection->primary + "   /   " + selection->secondary;
-            if (selection->placeable)
+            if (!selection->dragKey.empty())
                 hint += selection->id.starts_with("material:") ? "   |   Drag onto the model to assign"
                                                                : "   |   Drag into the viewport to place";
             if (!selection->usage.empty())
@@ -130,7 +135,7 @@ namespace gts::tools
         {
             hint = std::to_string(rows.size()) + (rows.size() == 1 ? " resource" : " resources");
             if (view.activeWorkspace == ToolWorkspace::World || view.isolated)
-                hint += "    |    Drag models and prefabs into the viewport";
+                hint += "    |    Drag models, prefabs or FX into the viewport";
             hint += "    |    Double-click to open";
         }
         info.setText(context, hint);
@@ -142,7 +147,10 @@ namespace gts::tools
         cells.gridRows      = std::max(1, (static_cast<int>(rows.size()) + cells.gridColumns - 1) / cells.gridColumns);
         cells.gridColumnGap = metrics.normalizedWidth(6);
         cells.gridRowGap    = metrics.normalizedHeight(6);
-        cells.constraints.preferredHeight = {UiLayoutUnit::Pixels, 115.f * cells.gridRows};
+        const int available =
+            view.docks[ProjectDock].pixels - ToolDockSettings::ProjectHeader - ToolDockSettings::ProjectCaption;
+        const int rowHeight               = std::clamp((available + 1) / 2, 72, ToolDockSettings::ProjectRow);
+        cells.constraints.preferredHeight = {UiLayoutUnit::Pixels, static_cast<float>(rowHeight * cells.gridRows - 6)};
         context.ui.setLayout(context.surface, grid, cells);
         const auto key = rows.empty() ? std::string{} : rows.front().id;
         if (firstKey != key)
@@ -196,10 +204,10 @@ namespace gts::tools
             else
                 tile.icon.sync(context, "objects/cube", ToolTheme::icon);
             UiDragSourceDesc drag;
-            drag.enabled       = row.placeable;
+            drag.enabled       = !row.dragKey.empty();
             drag.allowDrop     = false;
             drag.payload.type  = "world.asset";
-            drag.payload.label = row.id;
+            drag.payload.label = row.dragKey;
             context.ui.registerDragSource(context.surface, tile.button.root(), drag);
         }
     }

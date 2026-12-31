@@ -1,6 +1,7 @@
 #include "WorldEditorSession.h"
 #include "EngineToolWorkspaceComponent.h"
 #include <exception>
+#include <filesystem>
 #include <optional>
 #include <stdexcept>
 #include <utility>
@@ -22,6 +23,7 @@
 #include "HierarchyComponent.h"
 #include "TransformHierarchyHelpers.h"
 #include "TransformMatrixHelpers.h"
+#include <gtc/matrix_transform.hpp>
 #include <gtx/quaternion.hpp>
 
 namespace gts::tools
@@ -55,17 +57,23 @@ namespace gts::tools
             world.destroyEntity(std::exchange(assetPreview, INVALID_ENTITY));
     }
 
-    void WorldEditorSession::updateAssetDrag(const EcsControllerContext& ctx,
-                                             EngineToolStateComponent&   state,
-                                             const AssetDocument*        asset,
-                                             bool                        released,
-                                             const std::string&          markerType)
+    void WorldEditorSession::updateViewportEditing(const EcsControllerContext& ctx,
+                                                   EngineToolStateComponent&   state,
+                                                   const AssetDrag&            drag)
     {
-        auto& world   = ctx.world;
-        auto& capture = world.getSingleton<EngineToolInputCaptureComponent>();
-        if (asset || !markerType.empty())
-            capture.worldConsumed = true;
-        if ((!asset && markerType.empty()) || !capture.pointerOverViewport || capture.pointerOverToolUi ||
+        auto&       world = ctx.world;
+        const auto* asset = drag.asset;
+        if (!asset && drag.markerType.empty() && drag.effectPath.empty())
+        {
+            clearAssetPreview(world);
+            updatePlacement(ctx, state);
+            updateBrush(world, state);
+            return;
+        }
+        auto& capture         = world.getSingleton<EngineToolInputCaptureComponent>();
+        capture.worldConsumed = true;
+        const bool released   = capture.primaryReleased;
+        if (!capture.pointerOverViewport || capture.pointerOverToolUi ||
             !world.hasAny<ActiveCameraViewStateComponent>())
         {
             clearAssetPreview(world);
@@ -93,13 +101,13 @@ namespace gts::tools
         }
 
         const auto point = grid ? *grid : ray->origin + ray->direction * hit->distance;
-        if (!markerType.empty())
+        if (!drag.markerType.empty())
         {
             try
             {
                 ToolCommand add(ToolCommandType::EditMarker);
                 add.value     = released ? "add" : "preview";
-                add.target.id = markerType;
+                add.target.id = drag.markerType;
                 editMarker(ctx, state, add, point);
             }
             catch (const std::exception& error)
@@ -128,7 +136,21 @@ namespace gts::tools
                     break;
                 }
             }
-            placeAsset(ctx, state, *asset, point);
+            if (asset)
+                placeAsset(ctx, state, *asset, point);
+            else
+            {
+                scene::Node node;
+                node.name   = std::filesystem::path(drag.effectPath).stem().string();
+                node.source = scene::Effect{drag.effectPath};
+                place(ctx, state, std::move(node), nullptr, point);
+            }
+            return;
+        }
+
+        if (!drag.effectPath.empty())
+        {
+            debugdraw::basis(world, glm::translate(glm::mat4(1), point), .25f, .012f, true);
             return;
         }
 

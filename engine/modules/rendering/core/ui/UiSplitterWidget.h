@@ -37,6 +37,7 @@ namespace gts::ui
 
         private:
         UiSplitterDesc                        style{};
+        UiHandle                              rule     = UI_INVALID_HANDLE;
         float                                 current  = 0;
         float                                 minimum  = 0;
         float                                 maximum  = 0;

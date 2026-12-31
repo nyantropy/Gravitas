@@ -95,7 +95,7 @@ namespace gts::tools
         std::string thumbnail{};
         std::string folder{};
         std::string usage{};
-        bool        placeable = false;
+        std::string dragKey{};
     };
 
     struct ProjectIndex;
@@ -107,7 +107,6 @@ namespace gts::tools
         bool                                     additive   = false;
         bool                                     range      = false;
         std::shared_ptr<const MarkerToolCatalog> markerCatalog;
-        std::string                              draggingMarker;
         CreatePurpose                            createPurpose   = CreatePurpose::Standalone;
         bool                                     isolated        = false;
         bool                                     editingEffect   = false;

@@ -12,6 +12,7 @@ namespace gts::tools
     struct ToolCommand;
     struct ToolShellView;
     struct AssetDocument;
+    struct AssetDrag;
     struct AssetPreviewPlayback;
     class AssetPreviewWorld;
     class ParticleEditorSession;
@@ -37,7 +38,7 @@ namespace gts::tools
                      const EngineToolInputCaptureComponent& inputCapture,
                      ParticleEditorSession*                 effect,
                      ToolShellView&                         view,
-                     const AssetDocument*                   dragging,
+                     const AssetDrag&                       dragging,
                      std::span<const ToolCommand>           commands);
 
         private:

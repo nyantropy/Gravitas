@@ -280,17 +280,21 @@ namespace gts::tools
                     highlight = {};
             }
         }
-        if (dockSettings.projectOpen && dispatch.dragging && !dispatch.dragCancelled && !dispatch.modalActive &&
-            dispatch.dragPayload.type == "world.asset" && dispatch.dragPayload.label.starts_with("marker:"))
-            view.draggingMarker = dispatch.dragPayload.label.substr(7);
         std::optional<AssetDocument> placement;
-        const AssetDocument*         dragging = nullptr;
+        AssetDrag                    dragging;
         if (dockSettings.projectOpen && dispatch.dragging && !dispatch.dragCancelled && !dispatch.modalActive &&
             dispatch.dragPayload.type == "world.asset")
         {
             const auto& key  = dispatch.dragPayload.label;
             const auto& open = assetSession.openDocuments();
-            if (key.starts_with("material:"))
+            if (key.starts_with("marker:"))
+                dragging.markerType = key.substr(7);
+            else if (key.starts_with("particle:"))
+            {
+                if (assetSession.files().contains(key))
+                    dragging.effectPath = key.substr(9);
+            }
+            else if (key.starts_with("material:"))
             {
                 auto* doc = assetSession.selected();
                 if (doc && !worldActive && !editingEffect && !doc->surface && !doc->prefab &&
@@ -311,26 +315,21 @@ namespace gts::tools
             else if (const auto found = open.find(key); found != open.end())
             {
                 if (found->second.canPlace())
-                    dragging = &found->second;
+                    dragging.asset = &found->second;
             }
             else
             {
                 const auto& entries = assetSession.assets();
                 const auto  saved   = std::ranges::find(entries, key, &ProjectAsset::key);
                 if (saved != entries.end() && saved->valid && saved->error.empty())
-                    dragging = &placement.emplace(*saved);
+                    dragging.asset = &placement.emplace(*saved);
             }
         }
         if (worldActive)
         {
             if (view.debugGuidesAvailable)
                 view.markers = projectWorldMarkers(ctx, view.overlays, state.selectedEntity);
-            worldEditor.updateAssetDrag(ctx, state, dragging, dispatch.primaryReleased, view.draggingMarker);
-            if (!dragging)
-            {
-                worldEditor.updatePlacement(ctx, state);
-                worldEditor.updateBrush(ctx.world, state);
-            }
+            worldEditor.updateViewportEditing(ctx, state, dragging);
         }
         const auto* active =
             activeWorkspace == ToolWorkspace::Assets && !editingEffect ? assetSession.selected() : nullptr;

@@ -82,7 +82,7 @@ namespace gts::tools
                     const int bottomMin = std::min(164, bottomMax);
                     const int bottom    = settings.projectOpen
                                               ? std::clamp(settings.pixels[ProjectDock], bottomMin, bottomMax)
-                                              : std::min(42, room);
+                                              : std::min(ToolDockSettings::ProjectHeader, room);
                     workspace.docks[LeftDock]    = {left, leftMin, available - right};
                     workspace.docks[RightDock]   = {right, rightMin, available - left};
                     workspace.docks[ProjectDock] = {bottom, bottomMin, bottomMax};

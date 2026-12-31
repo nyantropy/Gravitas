@@ -16,7 +16,10 @@ namespace gts::tools
     };
     struct ToolDockSettings
     {
-        std::array<int, DockCount> pixels{300, 360, 214};
+        static constexpr int       ProjectHeader  = 42;
+        static constexpr int       ProjectCaption = 25;
+        static constexpr int       ProjectRow     = 115;
+        std::array<int, DockCount> pixels{300, 360, ProjectHeader + ProjectCaption + 2 * ProjectRow};
         bool                       projectOpen = true;
 
         void load(const std::filesystem::path& path);

@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 #include "UiIconWidget.h"
+#include "UiDisclosureButtonWidget.h"
 #include <chrono>
 
 namespace gts::tools
@@ -36,7 +37,7 @@ namespace gts::tools
         CreateResourceDialog                   dialog;
         gts::ui::UiButtonWidget                create;
         std::array<gts::ui::UiButtonWidget, 6> kinds;
-        gts::ui::UiButtonWidget                toggle;
+        gts::ui::UiDisclosureButtonWidget      toggle;
         gts::ui::UiButtonWidget                open;
         gts::ui::UiDropdownWidget              folders;
         std::vector<gts::ui::UiDropdownOption> options;

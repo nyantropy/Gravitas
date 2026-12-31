@@ -101,7 +101,7 @@ namespace gts::tools
                          AssetDocument&                         entry,
                          const EngineToolInputCaptureComponent& capture,
                          ToolShellView&                         view,
-                         const AssetDocument*                   dragging,
+                         const AssetDrag&                       dragging,
                          std::span<const ToolCommand>           commands);
         void syncSurface(const EcsControllerContext& context, const AssetDocument& doc);
         void syncAsset(const EcsControllerContext&  context,

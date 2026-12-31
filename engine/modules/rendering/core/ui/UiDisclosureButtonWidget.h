@@ -8,7 +8,8 @@ namespace gts::ui
     enum class UiDisclosureStyle
     {
         Heading,
-        Tree
+        Tree,
+        BottomPane
     };
 
     class UiDisclosureButtonWidget final : public UiButtonWidget

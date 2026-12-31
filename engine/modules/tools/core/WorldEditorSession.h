@@ -30,6 +30,13 @@ namespace gts::tools
     struct ToolCommand;
     struct ToolShellView;
 
+    struct AssetDrag
+    {
+        const AssetDocument* asset = nullptr;
+        std::string          markerType;
+        std::string          effectPath;
+    };
+
     struct WorldReload
     {
         std::string                               sceneName;
@@ -55,8 +62,6 @@ namespace gts::tools
                                                        bool                                 anchored);
         WorldReload                              requestReload(const EcsControllerContext& ctx, Entity selection) const;
         void reopen(const EcsControllerContext& ctx, EngineToolStateComponent& state, const WorldReload& reload);
-        void updatePlacement(const EcsControllerContext& ctx, EngineToolStateComponent& state);
-        void updateBrush(ECSWorld& world, EngineToolStateComponent& state);
         void leaveWorld(ECSWorld& world);
         void finishStroke(ECSWorld& world);
         void syncScene(ECSWorld& world, EngineToolStateComponent& state);
@@ -65,16 +70,15 @@ namespace gts::tools
                         EngineToolStateComponent&   state,
                         const AssetDocument&        asset,
                         std::optional<glm::vec3>    point = std::nullopt);
-        void updateAssetDrag(const EcsControllerContext& ctx,
-                             EngineToolStateComponent&   state,
-                             const AssetDocument*        asset,
-                             bool                        released,
-                             const std::string&          markerType);
+        void
+        updateViewportEditing(const EcsControllerContext& ctx, EngineToolStateComponent& state, const AssetDrag& drag);
         void discardDocument(const EcsControllerContext& ctx, EngineToolStateComponent& state);
         void restoreLayout(const EcsControllerContext& ctx, EngineToolStateComponent& state);
         void updateView(const EcsControllerContext& ctx, EngineToolStateComponent& state, ToolShellView& view);
 
         private:
+        void updatePlacement(const EcsControllerContext& ctx, EngineToolStateComponent& state);
+        void updateBrush(ECSWorld& world, EngineToolStateComponent& state);
         void saveSelection(const EcsControllerContext&, EngineToolStateComponent&, const ToolCommand&);
         void editMarker(const EcsControllerContext&,
                         EngineToolStateComponent&,

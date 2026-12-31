@@ -174,7 +174,7 @@ namespace gts::tools
                                                const EngineToolInputCaptureComponent& inputCapture,
                                                ParticleEditorSession*                 effect,
                                                ToolShellView&                         view,
-                                               const AssetDocument*                   dragging,
+                                               const AssetDrag&                       dragging,
                                                std::span<const ToolCommand>           commands)
     {
         if (asset && asset->valid)

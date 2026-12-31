@@ -2251,7 +2251,9 @@ for a width and Top or Bottom for a height. Fill is invalid. The parent
 owns the pane sizes and positions the handle with
 `sync(context, layout, visible, pixels, minimum, maximum)`. Forward events to
 `onEvent` and apply `consumeChange()` results to the pane. Each reports the
-clamped extent in pixels. Dragging uses pointer capture. Cancellation restores
+clamped extent in pixels. The one-pixel divider expands to the full handle
+on hover, keyboard focus or drag. The entire handle accepts pointer input
+even when idle. Dragging uses pointer capture. Cancellation restores
 the starting extent. Double-click restores the default. Arrow keys move the
 focused divider eight pixels along its axis. Persist the size when `finished`
 is true.
@@ -2283,6 +2285,8 @@ state. Use the same flag for `UiStackWidget::setVisible` on the rows.
 For a popup, pass the open panel handle as the third argument to `sync`.
 For a dedicated tree arrow, pass `gts::ui::UiDisclosureStyle::Tree` as
 the fourth argument to `build`. This centers a right/down chevron.
+Use `UiDisclosureStyle::BottomPane` for a centered chevron pointing up to
+expand a bottom pane and down to collapse it.
 
 Use [`gts::ui::UiContextMenuWidget`](engine/modules/rendering/core/ui/UiContextMenuWidget.h)
 for commands on a target. Call `open(context, position, title, items, style)`
@@ -4053,7 +4057,8 @@ appear above the hierarchy. An asterisk marks unsaved edits.
 
 Drag the dividers to resize either side or the bottom **Project** browser.
 Double-click a divider to reset it, or focus it and use the arrow keys.
-Click **Project** to collapse or reopen it. **F11** toggles the expanded
+The browser defaults to two rows of tiles. Use the chevron at the bottom
+left to collapse or reopen it. **F11** toggles the expanded
 viewport in World and Assets while retaining the toolbar. Isolated prefab
 and scene editors share the same arrangement. **Dialogue** keeps its own layout.
 
@@ -4220,8 +4225,13 @@ The collapsible **Project** panel spans the bottom of World and Assets.
 Choose a folder or search. Click a tile to select it. Double-click or use **Open**
 to edit it. In World drag a model or prefab thumbnail over a surface to
 preview its placement. A prefab drag shows model geometry and bounds.
-Release to create the linked instance, including its lights and effects. Escape
-or releasing over UI or empty space cancels the drag. Before opening or
+Release to create the linked instance, including its lights and effects.
+Drag a saved project **FX** tile onto a surface or the isolated editor's
+floor grid to add a standalone effect under the document root. The drop
+point sets its position. Adjust the selected effect with the gizmo or
+**Details**. Use **Details → Attach** to parent an effect to an object.
+Runtime-only effects need a project copy via **Save as** before placement.
+Escape or releasing over UI or empty space cancels the drag. Before opening or
 creating a document, dropping onto a scene prefab opens its definition
 for editing. Save or revert asset edits in **Assets** before placement.
 

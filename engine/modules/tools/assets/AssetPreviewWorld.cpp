@@ -231,7 +231,7 @@ namespace gts::tools
                                         AssetDocument&                         entry,
                                         const EngineToolInputCaptureComponent& capture,
                                         ToolShellView&                         view,
-                                        const AssetDocument*                   dragging,
+                                        const AssetDrag&                       dragging,
                                         std::span<const ToolCommand>           commands)
     {
         EcsControllerContext preview{.world = world, .input = ctx.input, .time = ctx.time, .frameData = ctx.frameData};
@@ -290,12 +290,7 @@ namespace gts::tools
         stage.syncScene(world, state);
         assetEntity       = state.editingRoot;
         entry.composition = stage.currentDocument();
-        stage.updateAssetDrag(preview, state, dragging, capture.primaryReleased, view.draggingMarker);
-        if (!dragging)
-        {
-            stage.updatePlacement(preview, state);
-            stage.updateBrush(world, state);
-        }
+        stage.updateViewportEditing(preview, state, dragging);
         gizmos.update(preview);
         picker.update(preview);
         EngineToolSelectionHighlightSystem{}.update(preview);

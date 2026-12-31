@@ -1,5 +1,6 @@
 #include "UiSplitterWidget.h"
 #include "UiSystem.h"
+#include "UiFocusManager.h"
 #include "UiSurfaceMetrics.h"
 #include <algorithm>
 #include <cmath>
@@ -14,7 +15,9 @@ namespace gts::ui
             throw std::invalid_argument("A splitter needs a dock edge");
         style      = desc;
         vertical   = desc.edge == UiDockEdge::Bottom || desc.edge == UiDockEdge::Top;
-        rootHandle = context.ui.createNode(context.surface, UiNodeType::Rect, parent);
+        rootHandle = context.ui.createNode(context.surface, UiNodeType::Container, parent);
+        rule       = context.ui.createNode(context.surface, UiNodeType::Rect, rootHandle);
+        setWidgetState(context, rule, true, false, false);
         UiDragSourceDesc drag;
         drag.allowDrop      = false;
         drag.startThreshold = 0;
@@ -47,9 +50,23 @@ namespace gts::ui
             return;
         context.ui.setLayout(context.surface, rootHandle, layout);
         const auto& state = context.document.findNode(rootHandle)->state;
-        UiRectData  bar;
-        bar.color = dragging || state.focused || state.hovered ? style.focusColor : style.idleColor;
-        context.ui.setPayload(context.surface, rootHandle, bar);
+        const bool  highlighted =
+            dragging || state.hovered ||
+            (state.focused &&
+             context.ui.findSurface(context.surface)->focusManager().navigationFocusedNode() == rootHandle);
+        auto line = fillLayout();
+        if (!highlighted)
+        {
+            const bool trailing  = style.edge == UiDockEdge::Left || style.edge == UiDockEdge::Top;
+            auto&      thickness = vertical ? line.constraints.preferredHeight : line.constraints.preferredWidth;
+            auto&      alignment = vertical ? line.constraints.verticalAlignment : line.constraints.horizontalAlignment;
+            thickness            = {UiLayoutUnit::Pixels, 1};
+            alignment            = trailing ? UiLayoutAlignment::End : UiLayoutAlignment::Start;
+        }
+        context.ui.setLayout(context.surface, rule, line);
+        UiRectData bar;
+        bar.color = highlighted ? style.focusColor : style.idleColor;
+        context.ui.setPayload(context.surface, rule, bar);
         UiSemanticDesc semantic;
         semantic.role       = UiSemanticRole::Slider;
         semantic.name       = style.accessibilityName;
