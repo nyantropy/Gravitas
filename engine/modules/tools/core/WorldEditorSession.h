@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "AssetManifest.h"
-#include "EditHistory.h"
+#include "CompositionDocument.h"
 #include "EngineToolCameraStateComponent.h"
 #include "Entity.h"
 #include "SceneComposition.h"
@@ -34,6 +34,7 @@ namespace gts::tools
     {
         std::string                               sceneName;
         std::string                               selectedPlacement;
+        std::filesystem::path                     destination;
         std::string                               file;
         std::optional<SourceRevision>             revision;
         std::shared_ptr<const scene::Composition> document;
@@ -47,13 +48,18 @@ namespace gts::tools
     class WorldEditorSession
     {
         public:
-        WorldReload requestReload(const EcsControllerContext& ctx, Entity selection) const;
-        void        reopen(const EcsControllerContext& ctx, EngineToolStateComponent& state, const WorldReload& reload);
-        void        updatePlacement(const EcsControllerContext& ctx, EngineToolStateComponent& state);
-        void        updateBrush(ECSWorld& world, EngineToolStateComponent& state);
-        void        leaveWorld(ECSWorld& world);
-        void        finishStroke(ECSWorld& world);
-        void        syncScene(ECSWorld& world, EngineToolStateComponent& state);
+        std::shared_ptr<CompositionDocument> currentDocument() const;
+        void                                 mount(const EcsControllerContext&          ctx,
+                                                   EngineToolStateComponent&            state,
+                                                   std::shared_ptr<CompositionDocument> next,
+                                                   bool                                 anchored);
+        WorldReload                          requestReload(const EcsControllerContext& ctx, Entity selection) const;
+        void reopen(const EcsControllerContext& ctx, EngineToolStateComponent& state, const WorldReload& reload);
+        void updatePlacement(const EcsControllerContext& ctx, EngineToolStateComponent& state);
+        void updateBrush(ECSWorld& world, EngineToolStateComponent& state);
+        void leaveWorld(ECSWorld& world);
+        void finishStroke(ECSWorld& world);
+        void syncScene(ECSWorld& world, EngineToolStateComponent& state);
         void execute(const EcsControllerContext& ctx, const ToolCommand& command, EngineToolStateComponent& state);
         void placeAsset(const EcsControllerContext& ctx,
                         EngineToolStateComponent&   state,
@@ -67,64 +73,19 @@ namespace gts::tools
         void updateView(const EcsControllerContext& ctx, EngineToolStateComponent& state, ToolShellView& view);
 
         private:
-        struct TransformEdit
-        {
-            TransformComponent before;
-            TransformComponent after;
-        };
-        struct SourceEdit
-        {
-            scene::NodeSource before;
-            scene::NodeSource after;
-        };
-        struct ColliderEdit
-        {
-            scene::ColliderOverride before;
-            scene::ColliderOverride after;
-            uint32_t                previousSelection = 0;
-            uint32_t                selection         = 0;
-        };
-        struct NameEdit
-        {
-            std::string before, after;
-        };
-        struct GroupEdit
-        {
-            std::string name;
-        };
-        struct SubtreeEdit
-        {
-            scene::Node node;
-            bool        adding;
-        };
-
-        // Ordered undo restores sibling indices even when a replacement gets a new entity.
-        // Named paths also survive moves that change indices in an ancestor.
-        using NodePath = std::vector<std::string>;
-        struct RelocationEdit
-        {
-            NodePath      destination;
-            TransformEdit transform;
-        };
-        struct Edit
-        {
-            NodePath path;
-            Entity   liveTarget = INVALID_ENTITY;
-            std::variant<TransformEdit, SourceEdit, ColliderEdit, SubtreeEdit, GroupEdit, NameEdit, RelocationEdit>
-                        change;
-            std::size_t siblingIndex = 0;
-        };
-
         const scene::Node* updateHierarchy(const EcsControllerContext& ctx, Entity selection);
         scene::Node*       findNode(const ECSWorld& world, Entity entity, NodePath* path = nullptr);
-        void               record(Edit edit);
+        void               record(CompositionEdit edit);
         void               place(const EcsControllerContext&        ctx,
                                  EngineToolStateComponent&          state,
                                  scene::Node                        node,
                                  const assets::AssetManifestBounds* bounds = nullptr,
                                  std::optional<glm::vec3>           point  = std::nullopt);
         void               clearAssetPreview(ECSWorld& world);
-        void apply(const EcsControllerContext& ctx, const Edit& edit, bool forward, EngineToolStateComponent& state);
+        void               apply(const EcsControllerContext& ctx,
+                                 const CompositionEdit&      edit,
+                                 bool                        forward,
+                                 EngineToolStateComponent&   state);
 
         struct SlopeOverlay
         {
@@ -146,7 +107,7 @@ namespace gts::tools
         bool                                   alignSlope   = false;
         bool                                   drop         = false;
         scene::TerrainBrush                    brush;
-        std::optional<Edit>                    stroke;
+        std::optional<CompositionEdit>         stroke;
         Entity                                 strokeEntity = INVALID_ENTITY;
         std::optional<glm::vec2>               lastStamp;
         NodeInspector                          inspector;
@@ -156,17 +117,11 @@ namespace gts::tools
 
         Entity                                      sceneAnchor = INVALID_ENTITY;
         Entity                                      root        = INVALID_ENTITY;
-        scene::Composition                          document;
+        std::shared_ptr<CompositionDocument>        draft       = std::make_shared<CompositionDocument>();
         std::shared_ptr<const assets::AssetCatalog> editCatalog;
         const assets::AssetCatalog&                 catalog();
-        bool                                        renameAfterLoad  = false;
-        bool                                        editingScene     = false;
-        bool                                        creatingDocument = false;
-        std::filesystem::path                       destination;
-        std::string                                 fileName;
-        std::string                                 openedName;
-        std::optional<SourceRevision>               openedRevision;
-        EditHistory<Edit>                           history;
+        bool                                        renameAfterLoad = false;
+        std::vector<Entity>                         liveTargets;
 
         WorldObjectTree tree;
         bool            hierarchy      = false;

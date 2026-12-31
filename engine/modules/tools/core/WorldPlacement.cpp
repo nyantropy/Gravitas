@@ -87,7 +87,7 @@ namespace gts::tools
         {
             clearAssetPreview(world);
             // Dropping on a closed placement opens its definition only when no document is active.
-            if (root == INVALID_ENTITY && !creatingDocument && fileName.empty())
+            if (root == INVALID_ENTITY && !draft->creating && draft->fileName.empty())
             {
                 for (auto item = hit->selection; item != INVALID_ENTITY; item = parentOf(world, item))
                 {
@@ -171,11 +171,11 @@ namespace gts::tools
     {
         if (placing == INVALID_ENTITY)
             return;
-        auto&       world    = ctx.world;
-        const auto  entity   = placing;
-        const bool  downward = std::exchange(drop, false);
-        Edit        edit;
-        const auto* node = findNode(world, entity, &edit.path);
+        auto&           world    = ctx.world;
+        const auto      entity   = placing;
+        const bool      downward = std::exchange(drop, false);
+        CompositionEdit edit;
+        const auto*     node = findNode(world, entity, &edit.path);
         if (!details || state.selectedEntity != entity || !node)
         {
             placing = INVALID_ENTITY;

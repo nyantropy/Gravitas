@@ -14,6 +14,7 @@ namespace gts::tools
         // For a nonthrowing swap, exchange the returned snapshot with the current document.
         Edit& advance(bool redo);
         void  discard(bool redo);
+        void  forgetTransient();
         void  markSaved();
         bool  dirty() const;
 

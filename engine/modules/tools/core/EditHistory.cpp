@@ -1,10 +1,11 @@
 #include "EditHistory.h"
 
+#include <algorithm>
 #include <utility>
 
 #include "AssetBrowserSession.h"
 #include "ParticleEditorSession.h"
-#include "WorldEditorSession.h"
+#include "CompositionDocument.h"
 #include "DialogueEditorSession.h"
 
 namespace gts::tools
@@ -43,6 +44,16 @@ namespace gts::tools
         entries.erase(entries.begin() + cursor);
     }
 
+    template <class Edit> void EditHistory<Edit>::forgetTransient()
+    {
+        const auto transient = [](const Entry& entry)
+        {
+            return entry.before == entry.after;
+        };
+        cursor -= std::count_if(entries.begin(), entries.begin() + cursor, transient);
+        std::erase_if(entries, transient);
+    }
+
     template <class Edit> void EditHistory<Edit>::markSaved()
     {
         savedRevision = revision;
@@ -54,7 +65,7 @@ namespace gts::tools
     }
 
     template class EditHistory<DialogueDraft::Snapshot>;
-    template class EditHistory<WorldEditorSession::Edit>;
+    template class EditHistory<CompositionEdit>;
     template class EditHistory<AssetDocument::Edit>;
     template class EditHistory<ParticleEditorSession::Snapshot>;
 } // namespace gts::tools
