@@ -70,6 +70,8 @@ namespace gts::tools
         EditCollider,
         SetColliderSource,
         CloseDocument,
+        EditSurface,
+        PreviewSurface,
         SaveModelAs,
         SaveAsset,
         RevertAsset,
@@ -155,13 +157,15 @@ namespace gts::tools
         Extract,
         Unique,
         CopyPrefab,
-        CopyScene
+        CopyScene,
+        CopyMaterial
     };
     enum class ResourceType
     {
         Prefab,
         Scene,
         Effect,
+        Material,
         Folder
     };
     struct ResourceTarget

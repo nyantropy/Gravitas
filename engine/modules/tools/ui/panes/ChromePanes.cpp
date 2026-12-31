@@ -144,10 +144,12 @@ namespace gts::tools
                 else
                     queue.push(action);
             }
-            else if (action == ToolCommandType::SaveModelAs && view.isolated)
+            else if (action == ToolCommandType::SaveModelAs && (view.isolated || view.surfaceSelected))
             {
                 ToolCommand create(ToolCommandType::RequestCreate);
-                create.target.purpose = view.editingScene ? CreatePurpose::CopyScene : CreatePurpose::CopyPrefab;
+                create.target.purpose = view.surfaceSelected ? CreatePurpose::CopyMaterial
+                                        : view.editingScene  ? CreatePurpose::CopyScene
+                                                             : CreatePurpose::CopyPrefab;
                 queue.push(std::move(create));
             }
             else if (action == ToolCommandType::SaveModelAs && !view.prefabSelected)
@@ -373,7 +375,8 @@ namespace gts::tools
             actions.sync(context, 3, showActions, "Restart", view.particleLoaded, false);
         }
         syncToolButton(context, editPrefab, visible && assets && view.prefabSelected, "Edit in World", true, false);
-        syncToolButton(context, place, visible && assets, "Add to World", view.canPlace, false);
+        syncToolButton(
+            context, place, visible && assets && !view.surfaceSelected, "Add to World", view.canPlace, false);
         const bool world   = visible && view.activeWorkspace == ToolWorkspace::World;
         const bool editing = world || (visible && view.isolated);
         syncToolButton(context, reloadScene, world, "Reload Scene", !view.activeSceneName.empty(), false);

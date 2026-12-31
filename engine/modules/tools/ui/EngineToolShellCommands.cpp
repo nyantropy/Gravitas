@@ -255,6 +255,8 @@ namespace gts::tools
                             inspectedAsset->applyCommand(ToolCommandType::SaveAsset,
                                                          inspectedAsset->collider,
                                                          previewCoordinator.assetPlayback(inspectedAsset).parts);
+                        if (inspectedAsset->surface && command.boolValue)
+                            previewCoordinator.resetAssetPreview(true);
                         if (!command.boolValue || !inspectedAsset->dirty())
                         {
                             assetSession.close();
@@ -295,6 +297,8 @@ namespace gts::tools
             case ToolCommandType::RenameAppearance:
             case ToolCommandType::DeleteAppearance:
             case ToolCommandType::SetAppearanceColor:
+            case ToolCommandType::EditSurface:
+            case ToolCommandType::PreviewSurface:
             case ToolCommandType::SetMaterialColor:
             case ToolCommandType::SetPartVisible:
             case ToolCommandType::SetMaterialVisible:
@@ -316,8 +320,10 @@ namespace gts::tools
                     const auto selection =
                         asset.applyCommand(command, highlight.shape, previewCoordinator.assetPlayback(&asset).parts);
                     listingRefreshSeconds = 0;
-                    asset.collider        = selection;
-                    highlight             = {selection, INVALID_ENTITY, asset.manifestPath};
+                    if (asset.surface)
+                        previewCoordinator.resetAssetPreview(command.type == ToolCommandType::SaveAsset);
+                    asset.collider = selection;
+                    highlight      = {selection, INVALID_ENTITY, asset.manifestPath};
                 }
                 catch (const std::exception& error)
                 {
@@ -471,6 +477,21 @@ namespace gts::tools
                             if (!std::filesystem::create_directories(path))
                                 throw std::runtime_error("Folder already exists");
                             state.status = "Created " + path.generic_string();
+                            break;
+                        }
+                        if (target.type == ResourceType::Material)
+                        {
+                            assets::MaterialResource surface;
+                            const bool               copy = target.purpose == CreatePurpose::CopyMaterial;
+                            if (copy)
+                                surface = inspectedAsset->currentSurface();
+                            surface.id          = target.id;
+                            surface.displayName = target.name;
+                            assetSession.createSurface(path, std::move(surface), copy);
+                            activeWorkspace       = ToolWorkspace::Assets;
+                            editingEffect         = false;
+                            listingRefreshSeconds = 0;
+                            previewCoordinator.resetAssetPreview();
                             break;
                         }
                         if (target.type != ResourceType::Effect)

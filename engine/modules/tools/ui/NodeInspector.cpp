@@ -212,7 +212,7 @@ namespace gts::tools
         for (uint32_t i = 0; i < browser.assets().size(); ++i)
         {
             const auto& asset = browser.assets()[i];
-            if (asset.valid && !asset.sceneFile && asset.error.empty())
+            if (asset.valid && !asset.surface && !asset.sceneFile && asset.error.empty())
                 options.push_back({static_cast<uint32_t>(choices.size() + 2 + i),
                                    (asset.prefab ? "Prefab / " : "Model / ") + asset.displayName});
         }

@@ -35,7 +35,7 @@ namespace gts::tools
         auto row = dockRow(context, body, UiDockEdge::Top, 34);
         for (size_t i = 0; i < kinds.size(); ++i)
             kinds[i].build(
-                context, row, button("", toolui::rect(i * .2f + .005f, .03f, .19f, .94f), ToolTheme::smallTextScale));
+                context, row, button("", toolui::rect(i / 6.f + .003f, .03f, .161f, .94f), ToolTheme::smallTextScale));
         auto location = dockRow(context, body, UiDockEdge::Top, 36);
         folders.build(context, location, toolDropdown(font, "Folder", toolui::rect(.01f, .03f, .98f, .94f)));
         ToolListSectionDesc list;
@@ -68,8 +68,8 @@ namespace gts::tools
         if (!view.projectOpen)
             return;
         search.sync(context, view.assetSearch);
-        constexpr std::array labels{"All", "Models", "Prefabs", "FX", "Markers"};
-        constexpr std::array keys{"", "model:", "prefab:", "particle:", "marker:"};
+        constexpr std::array labels{"All", "Model", "Prefab", "FX", "Marks", "Mat"};
+        constexpr std::array keys{"", "model:", "prefab:", "particle:", "marker:", "material:"};
         for (size_t i = 0; i < kinds.size(); ++i)
             syncToolButton(context, kinds[i], true, labels[i], true, view.assetSearch == keys[i]);
         std::set<std::string> paths;
@@ -134,7 +134,7 @@ namespace gts::tools
             if (kinds[i].consumePressed())
             {
                 ToolCommand          filter(ToolCommandType::FilterAssets);
-                constexpr std::array keys{"", "model:", "prefab:", "particle:", "marker:"};
+                constexpr std::array keys{"", "model:", "prefab:", "particle:", "marker:", "material:"};
                 filter.value = keys[i];
                 folder.clear();
                 commands.push(std::move(filter));

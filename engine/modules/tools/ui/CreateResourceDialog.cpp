@@ -13,9 +13,9 @@ namespace gts::tools
 {
     namespace
     {
-        constexpr std::array                         roots{"prefabs", "scenes", "particles"};
+        constexpr std::array                         roots{"prefabs", "scenes", "particles", "materials"};
         const std::vector<gts::ui::UiDropdownOption> kinds{
-            {0, "Prefab"}, {1, "Scene"}, {2, "Particle effect"}, {3, "New folder"}};
+            {0, "Prefab"}, {1, "Scene"}, {2, "Particle effect"}, {3, "Material"}, {4, "New folder"}};
     } // namespace
 
     void CreateResourceDialog::open(gts::ui::UiWidgetContext&                     context,
@@ -41,6 +41,11 @@ namespace gts::tools
         {
             target.type   = ResourceType::Effect;
             target.folder = "particles";
+        }
+        if (purpose == CreatePurpose::CopyMaterial)
+        {
+            target.type   = ResourceType::Material;
+            target.folder = "materials";
         }
         customId = false;
         pivots   = preview;

@@ -26,7 +26,7 @@ namespace gts::tools
         void                          destroy();
         void                          clear(ECSWorld& world);
         void                          resetParticlePreview();
-        void                          resetAssetPreview();
+        void                          resetAssetPreview(bool discardWorld = false);
         texture_id_type               texture() const;
         std::string                   assetError(const std::string& manifestPath) const;
         AssetPreviewPlayback          assetPlayback(const AssetDocument* asset) const;

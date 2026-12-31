@@ -37,6 +37,10 @@
 #include "DebugDrawSystem.h"
 #include "DirectionalLightComponent.h"
 #include "DynamicMeshComponent.h"
+#include "MaterialAssetRealization.h"
+#include "MaterialRuntime.h"
+#include "StaticMeshComponent.h"
+#include <numbers>
 #include "ECSWorld.h"
 #include "EcsControllerContext.h"
 #include "EditorPreviewRenderData.h"
@@ -189,6 +193,12 @@ namespace gts::tools
         if (entityAlive(assetEntity))
             world.destroyEntity(assetEntity);
         assetEntity = INVALID_ENTITY;
+        if (surfaceHandle.valid())
+        {
+            rendering::materialRuntime(world).destroyInstance(surfaceHandle);
+            surfaceHandle = {};
+            previewSurface.reset();
+        }
         currentManifestPath.clear();
         if (staging)
         {
@@ -294,6 +304,110 @@ namespace gts::tools
         view.markers = projectWorldMarkers(preview, view.overlays, state.selectedEntity);
     }
 
+    void AssetPreviewWorld::syncSurface(const EcsControllerContext& context, const AssetDocument& doc)
+    {
+        const auto& value = doc.currentSurface();
+        const auto  shape = doc.previewShape;
+        const auto  key   = doc.manifestPath + "#" + std::to_string(shape);
+        if (currentManifestPath == key && previewSurface == value)
+            return;
+        const auto asset       = value.cook(doc.catalog->resources());
+        auto&      runtime     = rendering::materialRuntime(world);
+        const auto description = rendering::MaterialAssetRealization::makeInstance(
+            asset, runtime.surfaceDefinition(asset.shaderFamily), "resources/materials");
+        if (currentManifestPath != key)
+        {
+            if (shape >= 3)
+            {
+                auto manifest        = doc.catalog->model(doc.previewModels.at(shape - 3));
+                manifest.appearances = {};
+                syncAsset(context, key, manifest);
+            }
+            else
+            {
+                clearAsset();
+                DynamicMeshComponent mesh;
+                mesh.sourceAttributes = StandardVertexAttributes;
+                const glm::vec3 center{0, .56f, 0};
+                const auto      grid = [&](uint32_t nx, uint32_t ny, const auto& evaluate)
+                {
+                    for (uint32_t y = 0; y <= ny; ++y)
+                        for (uint32_t x = 0; x <= nx; ++x)
+                        {
+                            const auto      index = static_cast<uint32_t>(mesh.vertices.size());
+                            const glm::vec2 uv{float(x) / nx, float(y) / ny};
+                            auto            vertex = evaluate(uv);
+                            vertex.texCoord        = uv;
+                            mesh.vertices.push_back(vertex);
+                            if (x < nx && y < ny)
+                            {
+                                const auto next = index + nx + 1;
+                                mesh.indices.insert(mesh.indices.end(),
+                                                    {index, index + 1, next, next, index + 1, next + 1});
+                            }
+                        }
+                };
+                if (shape == 0)
+                    grid(48,
+                         24,
+                         [&](glm::vec2 uv)
+                         {
+                             const float     theta = uv.x * 2 * std::numbers::pi_v<float>,
+                                             phi   = (uv.y - .5f) * std::numbers::pi_v<float>;
+                             const glm::vec3 n{
+                                 std::sin(theta) * std::cos(phi), std::sin(phi), std::cos(theta) * std::cos(phi)};
+                             return GtsStaticVertex{.pos     = center + n * .55f,
+                                                    .normal  = n,
+                                                    .tangent = {std::cos(theta), 0, -std::sin(theta), 1}};
+                         });
+                else
+                {
+                    for (glm::vec3 n : std::array<glm::vec3, 6>{
+                             {{0, 0, 1}, {0, 0, -1}, {1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}}})
+                    {
+                        const glm::vec3 t = n.y ? glm::vec3(1, 0, 0) : glm::cross(glm::vec3(0, 1, 0), n);
+                        grid(1,
+                             1,
+                             [&](glm::vec2 uv)
+                             {
+                                 return GtsStaticVertex{.pos     = center + (shape == 1 ? 0.f : .5f) * n +
+                                                                   (uv.x - .5f) * t + (uv.y - .5f) * glm::cross(n, t),
+                                                        .normal  = n,
+                                                        .tangent = glm::vec4(t, 1)};
+                             });
+                        if (shape == 1)
+                            break;
+                    }
+                }
+                assetEntity = world.createEntity();
+                world.addComponent(assetEntity, TransformComponent{});
+                world.addComponent(assetEntity, std::move(mesh));
+                currentManifest.bounds.min = {-.55f, 0, -.55f};
+                currentManifest.bounds.max = {.55f, 1.12f, .55f};
+                currentManifestPath        = key;
+            }
+        }
+        if (!surfaceHandle.valid())
+        {
+            surfaceHandle = runtime.createInstance(description);
+            if (animatedModel)
+            {
+                requirePlayback(animatedModel->setMaterialOverride(surfaceHandle, runtime.lifetimeToken()));
+            }
+            else
+            {
+                if (world.hasComponent<StaticMeshComponent>(assetEntity))
+                    world.getComponent<StaticMeshComponent>(assetEntity).useMeshMaterials = false;
+                if (world.hasComponent<MaterialReferenceComponent>(assetEntity))
+                    world.getComponent<MaterialReferenceComponent>(assetEntity).material = surfaceHandle;
+                else
+                    world.addComponent(assetEntity, MaterialReferenceComponent{surfaceHandle});
+            }
+        }
+        else
+            runtime.setInstance(surfaceHandle, description);
+        previewSurface = value;
+    }
     void AssetPreviewWorld::syncAsset(const EcsControllerContext&  context,
                                       const std::string&           manifestPath,
                                       const assets::AssetManifest& manifest)

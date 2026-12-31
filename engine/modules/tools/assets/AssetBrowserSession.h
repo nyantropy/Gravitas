@@ -22,6 +22,7 @@ namespace gts::tools
 
     struct ProjectAsset
     {
+        std::optional<assets::MaterialResource>     surface;
         bool                                        sceneFile = false;
         std::optional<SourceRevision>               revision;
         bool                                        editable = false;
@@ -69,8 +70,9 @@ namespace gts::tools
         uint32_t                   collider = 0;
         struct Draft
         {
-            std::vector<physics::ColliderShape> colliders;
-            assets::AssetAppearances            appearances;
+            std::vector<physics::ColliderShape>     colliders;
+            assets::AssetAppearances                appearances;
+            std::optional<assets::MaterialResource> surface{};
 
             bool operator==(const Draft&) const = default;
         };
@@ -92,8 +94,12 @@ namespace gts::tools
         const assets::AssetAppearances&            appearances() const;
         const assets::Appearance&                  selectedAppearance() const;
 
-        bool        sourceMissing = false;
-        std::string editStatus;
+        const assets::MaterialResource&                 currentSurface() const;
+        std::vector<std::string>                        previewModels;
+        uint32_t                                        previewShape = 0;
+        std::map<std::string, std::vector<std::string>> textures;
+        bool                                            sourceMissing = false;
+        std::string                                     editStatus;
 
         const std::vector<physics::ColliderShape>& colliders() const;
         uint32_t
@@ -112,9 +118,10 @@ namespace gts::tools
         void                             setFilter(std::string query);
 
         const std::map<std::string, AssetDocument>& openDocuments() const;
-        void                                        openComposition(std::shared_ptr<CompositionDocument> document);
-        void                                        close();
-        void                                        select(const std::string& key);
+        void createSurface(const std::filesystem::path& path, assets::MaterialResource surface, bool copy);
+        void openComposition(std::shared_ptr<CompositionDocument> document);
+        void close();
+        void select(const std::string& key);
 
         const std::map<std::string, std::filesystem::path>& files() const;
         AssetDocument*                                      document(const std::string& key);

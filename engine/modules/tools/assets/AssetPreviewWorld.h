@@ -6,6 +6,9 @@
 #include "ToolCommand.h"
 #include "GlmConfig.h"
 #include "AssetManifest.h"
+#include "MaterialResource.h"
+#include "MaterialInstanceHandle.h"
+#include <optional>
 #include <memory>
 namespace gts::scene
 {
@@ -100,6 +103,7 @@ namespace gts::tools
                          ToolShellView&                         view,
                          const AssetDocument*                   dragging,
                          std::span<const ToolCommand>           commands);
+        void syncSurface(const EcsControllerContext& context, const AssetDocument& doc);
         void syncAsset(const EcsControllerContext&  context,
                        const std::string&           manifestPath,
                        const assets::AssetManifest& manifest);
@@ -131,7 +135,9 @@ namespace gts::tools
         RenderPipeline                             renderPipeline;
         ColliderGuides                             colliderGuides;
         Entity                                     cameraEntity = INVALID_ENTITY;
-        Entity                                     assetEntity  = INVALID_ENTITY;
+        std::optional<assets::MaterialResource>    previewSurface;
+        MaterialInstanceHandle                     surfaceHandle;
+        Entity                                     assetEntity = INVALID_ENTITY;
         std::vector<assets::AppearancePart>        parts;
         std::vector<assets::PartStyle>             styles;
         std::string                                variantName;

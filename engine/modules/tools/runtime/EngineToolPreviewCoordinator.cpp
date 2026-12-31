@@ -56,8 +56,10 @@ namespace gts::tools
         particlePreviewWorld->resetSimulation();
     }
 
-    void EngineToolPreviewCoordinator::resetAssetPreview()
+    void EngineToolPreviewCoordinator::resetAssetPreview(bool discardWorld)
     {
+        if (discardWorld)
+            assetPreviewWorld->destroy();
         previewTexture = 0;
         failedManifest.clear();
         previewError.clear();
@@ -209,7 +211,9 @@ namespace gts::tools
             try
             {
                 assetPreviewWorld->ensure(ctx);
-                if (asset->composition)
+                if (asset->surface)
+                    assetPreviewWorld->syncSurface(ctx, *asset);
+                else if (asset->composition)
                     assetPreviewWorld->updateStage(ctx, *asset, inputCapture, view, dragging, commands);
                 else
                 {

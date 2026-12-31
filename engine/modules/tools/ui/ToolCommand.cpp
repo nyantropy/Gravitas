@@ -20,7 +20,9 @@ namespace gts::tools
         const auto destination = root / folder / (type == ResourceType::Folder ? id : id + ".json");
         if (folder.empty() || folder.is_absolute() || folder.lexically_normal() != folder || *folder.begin() == ".." ||
             fs::weakly_canonical(destination) != destination ||
-            (*folder.begin() != "prefabs" && *folder.begin() != "scenes" && *folder.begin() != "particles") ||
+            (*folder.begin() != "prefabs" && *folder.begin() != "scenes" && *folder.begin() != "particles" &&
+             *folder.begin() != "materials") ||
+            (type == ResourceType::Material && *folder.begin() != "materials") ||
             (type == ResourceType::Effect && *folder.begin() != "particles") ||
             (type == ResourceType::Prefab && *folder.begin() != "prefabs") ||
             (type == ResourceType::Scene && *folder.begin() != "scenes"))

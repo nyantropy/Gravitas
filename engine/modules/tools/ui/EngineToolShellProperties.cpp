@@ -41,6 +41,91 @@ namespace gts::tools
                 }
                 view.propertySections.push_back(std::move(users));
             }
+            if (asset->surface)
+            {
+                const auto& value = asset->currentSurface();
+                auto&       main  = view.propertySections.emplace_back();
+                main.title        = "Material";
+                main.collapseKey  = "material";
+                main.labelWidth   = .37f;
+                main.properties.push_back(readOnlyProperty("surface.id", "ID", value.id));
+                ToolPropertyDescriptor selector;
+                selector.id           = "surface.shape";
+                selector.displayName  = "Preview on";
+                selector.kind         = ToolPropertyKind::Enum;
+                selector.uintValue    = asset->previewShape;
+                selector.command.type = ToolCommandType::PreviewSurface;
+                selector.enumValues   = {{0, "Sphere"}, {1, "Plane"}, {2, "Cube"}};
+                for (auto& id : asset->previewModels)
+                    selector.enumValues.push_back(
+                        {static_cast<uint32_t>(selector.enumValues.size()), asset->catalog->model(id).displayName});
+                main.properties.push_back(std::move(selector));
+                auto& shader        = main.properties.emplace_back();
+                shader.id           = "shader";
+                shader.displayName  = "Shader";
+                shader.command.type = ToolCommandType::EditSurface;
+                shader.kind         = ToolPropertyKind::Enum;
+                shader.enumValues   = {{0, "Lit"}, {1, "Unlit"}};
+                shader.uintValue    = value.unlit;
+                shader.tooltip      = "Unlit resets lighting and toon controls. Undo restores them.";
+                for (const auto& t : assets::surfaceTextures)
+                {
+                    if (value.unlit && t.value != &assets::MaterialResource::baseTexture)
+                        continue;
+                    auto& map        = main.properties.emplace_back();
+                    map.id           = t.key;
+                    map.displayName  = t.label;
+                    map.command.type = ToolCommandType::EditSurface;
+                    map.kind         = ToolPropertyKind::Enum;
+                    map.tooltip      = std::string("Import a ") + t.role + " image into Project";
+                    for (auto& path : asset->textures.at(t.key))
+                    {
+                        const auto index = static_cast<uint32_t>(map.enumValues.size());
+                        if (path == value.*t.value)
+                            map.uintValue = index;
+                        map.enumValues.push_back({index,
+                                                  path.empty() ? "None"
+                                                               : path.substr(std::string("textures/materials/").size() +
+                                                                             std::string_view(t.role).size() + 1)});
+                    }
+                }
+                const auto color = [&](const char* key, const char* label, glm::vec3 rgb)
+                {
+                    auto& section       = view.propertySections.emplace_back();
+                    section.title       = label;
+                    section.collapseKey = key;
+                    section.labelWidth  = .25f;
+                    for (size_t i = 0; i < 3; i++)
+                    {
+                        auto row          = colorProperty(key + std::to_string(i), i, rgb[i]);
+                        row.command.type  = ToolCommandType::EditSurface;
+                        row.command.value = key;
+                        row.command.index = i;
+                        row.showSlider    = true;
+                        section.properties.push_back(std::move(row));
+                    }
+                };
+                color("baseColor", "Base color", value.baseColor);
+                if (!value.unlit)
+                {
+                    auto& light       = view.propertySections.emplace_back();
+                    light.title       = "Lighting";
+                    light.collapseKey = "surface.lighting";
+                    for (auto& p : assets::surfaceParameters)
+                    {
+                        if (p.toon && value.ramp.empty())
+                            continue;
+                        auto row         = floatProperty(p.key, p.label, value.*p.value, p.minimum, p.maximum, .01f);
+                        row.command.type = ToolCommandType::EditSurface;
+                        row.showSlider   = p.maximum <= 1;
+                        light.properties.push_back(std::move(row));
+                    }
+                    color("emission", "Emission", value.emission);
+                    if (!value.ramp.empty())
+                        color("rimColor", "Rim light", value.rimColor);
+                }
+                return;
+            }
             constexpr float assetLabelWidth = 0.21f;
             const auto      playback        = previewCoordinator.assetPlayback(asset);
             if (!playback.clips.empty())

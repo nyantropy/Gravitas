@@ -127,8 +127,8 @@ namespace gts::tools
 
         const auto* asset =
             activeWorkspace == ToolWorkspace::Assets && !view.editingEffect ? assetSession.selected() : nullptr;
-        const bool canInspect =
-            asset ? asset->valid && !asset->prefab : view.details && view.colliderSource != ColliderSource::ReadOnly;
+        const bool canInspect = asset ? asset->valid && !asset->prefab && !asset->surface
+                                      : view.details && view.colliderSource != ColliderSource::ReadOnly;
         if (!view.debugGuidesAvailable || (!view.colliderFilter.solids && !view.colliderFilter.triggers) || !canInspect)
             return;
 
@@ -172,16 +172,17 @@ namespace gts::tools
                 continue;
             auto& row     = view.assets.emplace_back();
             row.id        = entry.key();
-            row.folder    = (entry.prefab ? std::filesystem::path(entry.resourcePath).parent_path()
-                                          : std::filesystem::path("assets") /
-                                                std::filesystem::path(entry.resourcePath).parent_path().parent_path())
+            row.folder    = (entry.prefab || entry.surface
+                                 ? std::filesystem::path(entry.resourcePath).parent_path()
+                                 : std::filesystem::path("assets") /
+                                       std::filesystem::path(entry.resourcePath).parent_path().parent_path())
                                 .generic_string();
-            row.placeable = !entry.sceneFile && entry.valid && entry.error.empty();
+            row.placeable = !entry.surface && !entry.sceneFile && entry.valid && entry.error.empty();
             row.usage   = entry.users.empty() ? "No authored users"
                                               : std::to_string(entry.users.size()) + " users / " + entry.users.front();
             row.warning = !entry.valid || !entry.error.empty();
             row.primary = entry.displayName;
-            row.secondary = entry.sceneFile ? "Scene" : entry.prefab ? "Prefab" : "Model";
+            row.secondary = entry.surface ? "Material" : entry.sceneFile ? "Scene" : entry.prefab ? "Prefab" : "Model";
             row.thumbnail = entry.thumbnail;
             if (!entry.valid)
                 row.secondary = "Invalid";
@@ -216,8 +217,9 @@ namespace gts::tools
         }
         if (view.activeWorkspace == ToolWorkspace::World || view.editingEffect)
             return;
-        view.prefabSelected = asset && asset->prefab;
-        view.assetTitle     = asset ? asset->displayName : "None";
+        view.surfaceSelected = asset && asset->surface;
+        view.prefabSelected  = asset && asset->prefab;
+        view.assetTitle      = asset ? asset->displayName : "None";
         if (view.isolated)
         {
             view.assetTitle = asset->composition->content.name;
@@ -242,7 +244,7 @@ namespace gts::tools
         if (!asset || !asset->valid)
             return;
 
-        view.documentDirty = asset->history.dirty();
+        view.documentDirty = asset->dirty();
         view.canUndo       = asset->history.pending(false) != nullptr;
         view.canRedo       = asset->history.pending(true) != nullptr;
         view.assetMissing  = asset->sourceMissing;

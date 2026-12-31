@@ -143,15 +143,17 @@ namespace gts::tools
                 const bool     path   = effect || key.starts_with("scene:");
                 if ((preset.tools.hasWorkspace && preset.tools.workspace != ToolWorkspace::Assets) ||
                     id.find_first_not_of(" \t\n\r") == std::string::npos ||
-                    (!path && !key.starts_with("model:") && !key.starts_with("prefab:")) ||
+                    (!path && !key.starts_with("model:") && !key.starts_with("prefab:") &&
+                     !key.starts_with("material:")) ||
                     (path && !(effect && id == "*") &&
                      (file.is_absolute() || file.has_root_name() || id.find_first_of(":\\") != std::string::npos ||
                       file.lexically_normal().generic_string() != id || *file.begin() == ".." ||
                       file.extension() != ".json")))
                 {
                     if (outError)
-                        *outError = "Expected an Assets document key (model:id, prefab:id, scene:file.json or "
-                                    "particle:file.json)";
+                        *outError =
+                            "Expected an Assets document key (model:id, material:id, prefab:id, scene:file.json or "
+                            "particle:file.json)";
                     return false;
                 }
                 preset.tools.assetKey = key;

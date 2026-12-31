@@ -2,6 +2,7 @@
 #include "AssetManifestPaths.h"
 #include "GtsJsonParser.h"
 #include "RuntimeAssetPolicy.h"
+#include "AssetSerializers.h"
 #include "ColliderInspector.h"
 #include "GlmConfig.h"
 #include "GtsPaths.h"
@@ -19,6 +20,8 @@ namespace gts::tools
 {
     std::string ProjectAsset::key() const
     {
+        if (surface)
+            return "material:" + surface->id;
         if (sceneFile)
             return "scene:" + resourcePath.substr(7);
         if (prefab)
@@ -28,6 +31,27 @@ namespace gts::tools
 
     AssetDocument::AssetDocument(const ProjectAsset& saved) : ProjectAsset(saved)
     {
+        if (surface)
+        {
+            for (auto& [key, entry] : catalog->entries())
+                if (key.kind == assets::AssetKind::Model)
+                    previewModels.push_back(key.id);
+            for (auto& texture : assets::surfaceTextures)
+            {
+                auto& choices = textures[texture.key];
+                choices.push_back("");
+                const auto dir = catalog->resources() / "textures/materials" / texture.role;
+                if (!std::filesystem::exists(dir))
+                    continue;
+                for (auto& f : std::filesystem::recursive_directory_iterator(dir))
+                {
+                    auto ext = f.path().extension();
+                    if (f.is_regular_file() && (ext == ".png" || ext == ".jpg" || ext == ".jpeg"))
+                        choices.push_back(f.path().lexically_relative(catalog->resources()).generic_string());
+                }
+                std::ranges::sort(choices);
+            }
+        }
         if (prefab)
         {
             composition            = std::make_shared<CompositionDocument>();
@@ -41,9 +65,33 @@ namespace gts::tools
 
     bool AssetDocument::dirty() const
     {
-        return composition ? composition->dirty() : history.dirty();
+        return composition ? composition->dirty() : (surface && !revision) || history.dirty();
     }
 
+    void
+    AssetBrowserSession::createSurface(const std::filesystem::path& path, assets::MaterialResource surface, bool copy)
+    {
+        ProjectAsset item;
+        item.catalog = std::make_shared<assets::AssetCatalog>(GtsPaths::getProjectRoot() / "resources");
+        if (item.catalog->entries().contains({assets::AssetKind::Material, surface.id}) ||
+            documents.contains("material:" + surface.id))
+            throw std::runtime_error("Material ID already used: " + surface.id);
+        item.displayName  = surface.displayName;
+        item.surface      = std::move(surface);
+        item.manifestPath = path.generic_string();
+        item.resourcePath = path.lexically_relative(item.catalog->resources()).generic_string();
+        item.valid = item.editable = true;
+        AssetDocument doc(item);
+        if (copy)
+            doc.applyCommand(ToolCommandType::SaveAsset, 0, {});
+        documents.emplace(item.key(), std::move(doc));
+        select(item.key());
+    }
+    const assets::MaterialResource& AssetDocument::currentSurface() const
+    {
+        const auto* current = draft();
+        return current ? current->surface.value() : surface.value();
+    }
     void AssetBrowserSession::openComposition(std::shared_ptr<CompositionDocument> doc)
     {
         const auto   root = GtsPaths::getProjectRoot() / "resources";
@@ -67,7 +115,7 @@ namespace gts::tools
 
     bool AssetDocument::canPlace() const
     {
-        return valid && !sceneFile && error.empty() && !sourceMissing && !dirty();
+        return valid && !surface && !sceneFile && error.empty() && !sourceMissing && !dirty();
     }
 
     const AssetDocument::Draft* AssetDocument::draft() const
@@ -125,8 +173,61 @@ namespace gts::tools
                 material = command.uintValue;
             return selection;
         }
+        if (surface && command.type == ToolCommandType::PreviewSurface)
+        {
+            previewShape = command.uintValue;
+            camera       = {};
+            return selection;
+        }
         if (!editable)
             return selection;
+        if (surface && command.type == ToolCommandType::EditSurface)
+        {
+            Draft before{{}, {}, currentSurface()};
+            auto  after = before;
+            auto& next  = *after.surface;
+            if (command.value == "shader")
+            {
+                next.unlit = command.uintValue == 1;
+                if (next.unlit)
+                {
+                    assets::MaterialResource reset;
+                    reset.id          = next.id;
+                    reset.displayName = next.displayName;
+                    reset.unlit       = true;
+                    reset.baseColor   = next.baseColor;
+                    reset.baseTexture = next.baseTexture;
+                    next              = reset;
+                }
+            }
+            if (command.index < 3)
+            {
+                if (command.value == "baseColor")
+                    next.baseColor[command.index] = command.floatValue;
+                if (command.value == "rimColor")
+                    next.rimColor[command.index] = command.floatValue;
+                if (command.value == "emission")
+                    next.emission[command.index] = command.floatValue;
+            }
+            for (auto& p : assets::surfaceParameters)
+                if (command.value == p.key)
+                    next.*p.value = command.floatValue;
+            for (auto& t : assets::surfaceTextures)
+                if (command.value == t.key)
+                    next.*t.value = textures.at(t.key).at(command.uintValue);
+            if (next.ramp.empty())
+            {
+                const assets::MaterialResource defaults;
+                next.rimColor = {};
+                for (auto& p : assets::surfaceParameters)
+                    if (p.toon)
+                        next.*p.value = defaults.*p.value;
+            }
+            if (after != before)
+                history.record({before, after});
+            editStatus = "Unsaved material";
+            return selection;
+        }
         switch (command.type)
         {
         case ToolCommandType::Undo:
@@ -146,6 +247,31 @@ namespace gts::tools
         {
             namespace fs    = std::filesystem;
             const bool copy = command.type == ToolCommandType::SaveModelAs;
+            if (surface)
+            {
+                if (!dirty())
+                    return selection;
+                const auto& root  = catalog->resources();
+                const auto  value = currentSurface();
+                if (!revision && assets::AssetCatalog(root).entries().contains({assets::AssetKind::Material, value.id}))
+                    throw std::runtime_error("Material ID already exists: " + value.id);
+                PendingSave source(manifestPath, revision);
+                value.save(source.stagingPath(), root);
+                const auto path = assets::materialProduct("resources", value.id);
+                if (fs::weakly_canonical("resources") == fs::weakly_canonical(root))
+                    throw std::runtime_error("Choose a separate runtime directory");
+                PendingSave cooked(path, sourceRevision(path));
+                std::string error;
+                if (!rendering::MaterialAssetSerializer::writeFile(value.cook(root), cooked.stagingPath(), &error))
+                    throw std::runtime_error(error);
+                cooked.checkSource();
+                revision = source.publish();
+                cooked.publish();
+                surface = value;
+                history.markSaved();
+                editStatus = "Saved material";
+                return selection;
+            }
             if (sourceMissing || (!copy && !history.dirty()))
                 return selection;
             if (!error.empty())
@@ -205,7 +331,22 @@ namespace gts::tools
         case ToolCommandType::RevertAsset:
         {
             const auto observed = sourceRevision(manifestPath);
-            auto       loaded   = assets::loadAssetManifestOrThrow(manifestPath);
+            if (surface)
+            {
+                if (revision)
+                {
+                    auto loaded = assets::loadMaterial(manifestPath, catalog->resources());
+                    if (loaded.id != surface->id)
+                        throw std::runtime_error("Material ID changed. Reopen this file.");
+                    surface     = loaded;
+                    revision    = observed;
+                    displayName = loaded.displayName;
+                }
+                history    = {};
+                editStatus = "Reverted material";
+                return 0;
+            }
+            auto loaded = assets::loadAssetManifestOrThrow(manifestPath);
             if (loaded.id != manifest.id)
                 throw std::runtime_error("Model identity changed. Close this document and open the new ID.");
             revision = observed;
@@ -329,9 +470,10 @@ namespace gts::tools
                                                 });
         if (first == roots.end())
             return;
-        const auto          models  = fs::weakly_canonical(*first);
-        const auto          root    = models.parent_path();
-        const bool          changed = listing.refresh({models, root / "prefabs", root / "scenes", root / "particles"});
+        const auto models = fs::weakly_canonical(*first);
+        const auto root   = models.parent_path();
+        const bool changed =
+            listing.refresh({models, root / "prefabs", root / "scenes", root / "particles", root / "materials"});
         decltype(revisions) next;
         for (const auto& file : listing.files())
         {
@@ -393,7 +535,7 @@ namespace gts::tools
         std::map<fs::path, std::string> modelIds;
         if (library)
             for (const auto& [key, file] : library->catalog().entries())
-                if (key.kind == assets::AssetKind::Model)
+                if (key.kind != assets::AssetKind::Prefab)
                     modelIds.emplace(file.path, key.id);
 
         entries.clear();
@@ -401,7 +543,8 @@ namespace gts::tools
         {
             const auto relative = file.lexically_relative(root);
             const bool model    = *relative.begin() == "assets" && file.filename() == "asset.json";
-            if (!model && *relative.begin() != "scenes" && *relative.begin() != "prefabs")
+            const bool surface  = *relative.begin() == "materials";
+            if (!model && !surface && *relative.begin() != "scenes" && *relative.begin() != "prefabs")
                 continue;
             auto& entry        = entries.emplace_back();
             entry.sceneFile    = *relative.begin() == "scenes";
@@ -413,7 +556,15 @@ namespace gts::tools
                 if (!library)
                     throw std::runtime_error(diagnostics);
                 assets::AssetKey key;
-                if (model)
+                if (surface)
+                {
+                    entry.revision    = sourceRevision(file);
+                    entry.editable    = models == projectAssets;
+                    entry.surface     = library->catalog().material(modelIds.at(file));
+                    entry.displayName = entry.surface->displayName;
+                    key               = {assets::AssetKind::Material, entry.surface->id};
+                }
+                else if (model)
                 {
                     entry.revision       = sourceRevision(file);
                     entry.editable       = models == projectAssets;
@@ -450,6 +601,11 @@ namespace gts::tools
         {
             const auto saved  = std::ranges::find(entries, key, &ProjectAsset::key);
             doc.sourceMissing = saved == entries.end() || saved->manifestPath != doc.manifestPath;
+            if (doc.surface && !doc.revision)
+            {
+                doc.sourceMissing = false;
+                continue;
+            }
             if (doc.composition)
             {
                 auto& draft = *doc.composition;
@@ -530,7 +686,8 @@ namespace gts::tools
             doc.catalog = saved->catalog;
             if (!doc.history.dirty())
                 doc.revision = saved->revision;
-            if (!doc.history.dirty() && (doc.manifest != saved->manifest || !doc.valid))
+            if (!doc.history.dirty() &&
+                (doc.manifest != saved->manifest || doc.surface != saved->surface || !doc.valid))
             {
                 doc = AssetDocument{*saved};
             }

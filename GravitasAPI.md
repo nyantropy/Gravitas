@@ -3484,6 +3484,10 @@ draw snapshots. Children retain their own visibility.
 Place version 1 JSON files under `resources/materials/`. Each has a stable
 `id` and a nonblank `displayName`. Use `AssetCatalog::material(id)` for the
 definition and `resolve({AssetKind::Material, id})` for its source location.
+Choose **Create → Material** in Project or open `material:<id>` in Assets.
+Preview the draft on a sphere, plane, cube or model. The Inspector lists
+authored users. Save writes the definition and its staged surface, while
+Save as creates a separate ID. Rebuild to stage sources for game launches.
 Use `MaterialResource::save(path, resources)` and `loadMaterial(path, resources)`.
 Version 1 requires `shader` (lit or unlit), linear RGB `baseColor`, `emission`
 and `rimColor` in [0,1], and every field in `surfaceParameters` and
