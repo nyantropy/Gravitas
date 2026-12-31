@@ -155,8 +155,7 @@ namespace gts::tools
                 }
                 break;
 
-            case ToolCommandType::CreateTerrain:
-            case ToolCommandType::CreateGroup:
+            case ToolCommandType::AddNode:
             case ToolCommandType::GroupNode:
             case ToolCommandType::DuplicateNode:
             case ToolCommandType::RenameDocument:

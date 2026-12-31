@@ -38,12 +38,7 @@ namespace gts::tools
                                                          {"Details", toolui::rect(0.70f, 0.16f, 0.30f, 0.72f)}}});
         search.build(context, content(), font, "Search name or category");
         actionRow = dockRow(context, content(), UiDockEdge::Top, 42);
-        nodeActions.build(
-            context,
-            actionRow,
-            font,
-            std::array<ToolToolbarButtonSlot, 2>{{{"+ Group", toolui::rect(0, 0.08f, 0.48f, 0.8f)},
-                                                  {"+ Terrain", toolui::rect(0.52f, 0.08f, 0.48f, 0.8f)}}});
+        nodeActions.build(context, actionRow, toolDropdown(font, "Add", toolui::rect(.01f, .05f, .98f, .90f)));
         document = dockRow(context, content(), UiDockEdge::Bottom, 128);
         modes.build(context,
                     document,
@@ -118,8 +113,7 @@ namespace gts::tools
         gts::ui::setWidgetState(context, actionRow, showActions, showActions, false);
         if (showActions)
         {
-            nodeActions.sync(context, 0, true, "+ Group", true, false);
-            nodeActions.sync(context, 1, true, "+ Terrain", true, false);
+            nodeActions.sync(context, view.additions, 0);
             if (view.objectMenuTarget != UI_INVALID_HANDLE)
             {
                 const auto row = list.rowAt(context.document, view.objectMenuTarget);
@@ -222,15 +216,25 @@ namespace gts::tools
         {
             search.onEvent(context, event, commands, ToolCommandType::FilterHierarchy);
             nodeActions.onEvent(context, event);
-            if (nodeActions.consumePressed(0))
+            if (const auto option = nodeActions.consumeSelection(); option && *option)
             {
-                ToolCommand command(ToolCommandType::CreateGroup);
-                command.value = "Group";
-                dialog.open(context, font, std::move(command), {"Create group", "Group name", "Name", "Create"});
+                ToolCommand add(ToolCommandType::AddNode);
+                add.uintValue = *option;
+                commands.push(std::move(add));
                 return;
             }
-            if (nodeActions.consumePressed(1))
-                commands.push(ToolCommandType::CreateTerrain);
+            if (event.type == UiEventType::DragDrop && event.dragPayload.type == "hierarchy.node")
+            {
+                if (const auto row = list.rowAt(context.document, event.dragTarget); row && *row < view.objects.size())
+                {
+                    ToolCommand move(ToolCommandType::ReparentNode);
+                    move.boolValue = true;
+                    move.index     = event.dragPayload.id;
+                    move.uintValue = view.objects[*row].entity.id;
+                    commands.push(std::move(move));
+                }
+                return;
+            }
             modes.onEvent(context, event);
             if ((modes.consumePressed(0) && view.editingScene) || (modes.consumePressed(1) && !view.editingScene))
                 changeDocument(ToolCommandType::SwitchDocument);

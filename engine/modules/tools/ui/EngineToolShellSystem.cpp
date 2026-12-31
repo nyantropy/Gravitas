@@ -184,10 +184,12 @@ namespace gts::tools
 
         const bool    worldActive = activeWorkspace == ToolWorkspace::World;
         ToolShellView view;
-        view.editingEffect   = activeWorkspace == ToolWorkspace::Assets && editingEffect;
-        const auto& dispatch = ui.dispatchResult();
-        const auto  capture  = inputCapture.update(ctx, dispatch, worldActive);
-        if (worldActive)
+        view.editingEffect      = activeWorkspace == ToolWorkspace::Assets && editingEffect;
+        const auto& dispatch    = ui.dispatchResult();
+        const auto  capture     = inputCapture.update(ctx, dispatch, worldActive);
+        const bool  stageActive = activeWorkspace == ToolWorkspace::Assets && !editingEffect &&
+                                  assetSession.selected() && assetSession.selected()->composition;
+        if (worldActive || stageActive)
         {
             if (!dispatch.modalActive && !dispatch.primaryDown && !dispatch.dragActive &&
                 state.pickedPlacementChild == INVALID_ENTITY)
@@ -211,11 +213,20 @@ namespace gts::tools
                     ctx.input->isPressed(gts::input::defaults::tools::DeleteAction))
                 {
                     ToolCommand remove(ToolCommandType::RemoveNode);
-                    remove.uintValue = state.selectedEntity.id;
-                    worldEditor.execute(ctx, remove, state);
+                    if (stageActive)
+                    {
+                        remove.boolValue = true;
+                        stageCommands.push_back(remove);
+                    }
+                    else
+                    {
+                        remove.uintValue = state.selectedEntity.id;
+                        worldEditor.execute(ctx, remove, state);
+                    }
                 }
             }
-            worldEditor.updateView(ctx, state, view);
+            if (worldActive)
+                worldEditor.updateView(ctx, state, view);
         }
         if (activeWorkspace != ToolWorkspace::Dialogue)
         {

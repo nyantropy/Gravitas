@@ -4078,11 +4078,12 @@ Use **Rename scene** for a scene document. Save to persist the label.
 **Details** shows the source file. File names and links stay unchanged.
 Generated geometry is read-only. Required attachments disable
 actions that would break their bindings. **Group** wraps the object in a new folder
-without moving it. Undo removes the folder in one step. Use **+ Group**
-for an empty transform or named marker. **Duplicate** copies the subtree
+without moving it. Undo removes the folder in one step. Use **+ Add object** for a group, terrain, point light, particle effect,
+model or linked prefab. Select the root to add top-level objects. Adding a child
+to a link creates a group around the link and its local sibling. **Duplicate** copies the subtree
 at its current pose, keeping any prefab links. **Delete** removes the
 selected editable subtree outside text fields and dialogs. Neither removal
-operation deletes source assets. Use **Details → Parent** to move an object
+operation deletes source assets. Drag an authored row onto another or use **Details → Parent** to move an object
 under a group or back to **Root**. This preserves the world pose and rejects
 duplicate sibling names, cycles and transforms that require shear. Edit
 local position, rotation in degrees and nonzero scale in **Details**.

@@ -346,6 +346,8 @@ namespace gts::tools
             if (subtree->adding == forward)
             {
                 requireNodeName(node.name);
+                if (transform::findAttachment(world, parent, node.name) != INVALID_ENTITY)
+                    throw std::runtime_error("A sibling already uses this name");
                 const Entity added = node.instantiate(ctx, parent, catalog());
                 siblings.insert(position, node);
                 select(state, added, "Added " + node.name);
@@ -365,14 +367,18 @@ namespace gts::tools
             if (forward)
             {
                 scene::Node folder;
-                folder.name      = group->name;
+                folder.name = group->name;
+                if (group->sibling)
+                    folder.children.push_back(*group->sibling);
                 const auto child = transform::findAttachment(world, parent, slot.name);
                 const auto added = folder.instantiate(ctx, parent, catalog());
                 transform::attachOwnedChild(world, child, added, slot.name);
-                folder.children.push_back(std::move(slot));
+                folder.children.insert(folder.children.begin(), std::move(slot));
                 slot     = std::move(folder);
                 revealed = INVALID_ENTITY;
-                select(state, child, "Grouped in " + slot.name);
+                select(state,
+                       group->sibling ? transform::findAttachment(world, added, group->sibling->name) : child,
+                       "Grouped in " + slot.name);
             }
             else
             {
@@ -764,18 +770,48 @@ namespace gts::tools
             case ToolCommandType::NameAttachment:
                 attachmentName = command.value;
                 break;
-            case ToolCommandType::CreateTerrain:
-            case ToolCommandType::CreateGroup:
+            case ToolCommandType::AddNode:
             {
-                scene::Node node;
-                node.name = command.value;
-                if (command.type == ToolCommandType::CreateTerrain)
+                auto node = inspector.createAttachment(command.uintValue);
+                if (const auto* link = std::get_if<scene::PrefabReference>(&node.source);
+                    link && !draft->sceneFile &&
+                    (link->id == draft->content.id || link->definition->references(draft->content.id)))
+                    throw std::runtime_error("Cannot nest a prefab inside itself");
+                const auto      target = state.selectedEntity;
+                CompositionEdit edit;
+                const auto*     owner = findNode(world, target, &edit.path);
+                if (std::holds_alternative<scene::Terrain>(node.source) || target == INVALID_ENTITY || target == root)
                 {
-                    node.name = "Terrain";
-                    node.source.emplace<scene::Terrain>();
+                    place(ctx,
+                          state,
+                          std::move(node),
+                          nullptr,
+                          root == INVALID_ENTITY
+                              ? std::nullopt
+                              : std::optional<glm::vec3>(glm::vec3(transform::resolvedWorldMatrix(world, root)[3])));
+                    break;
                 }
-                place(ctx, state, std::move(node));
-                details = command.type == ToolCommandType::CreateTerrain;
+                if (!owner || requiredBranch(world, root, target))
+                    throw std::runtime_error("Select an editable parent or the document root");
+                if (std::holds_alternative<scene::PrefabReference>(owner->source))
+                {
+                    const auto  parent   = parentOf(world, target);
+                    const auto& siblings = parent == root ? draft->content.children : findNode(world, parent)->children;
+                    edit.siblingIndex    = owner - siblings.data();
+                    if (node.name == owner->name)
+                        node.name += " 2";
+                    node.local.position = owner->local.position;
+                    edit.change         = GroupEdit{uniqueName(world, parent, owner->name + " group"), std::move(node)};
+                }
+                else
+                {
+                    node.name = uniqueName(world, target, node.name);
+                    edit.path.push_back(node.name);
+                    edit.siblingIndex = owner->children.size();
+                    edit.change       = SubtreeEdit{std::move(node), true};
+                }
+                apply(ctx, edit, true, state);
+                record(std::move(edit));
                 break;
             }
             case ToolCommandType::SetColliderSource:
@@ -880,11 +916,16 @@ namespace gts::tools
             {
                 const bool inspectorEdit =
                     command.type == ToolCommandType::EditSource || command.type == ToolCommandType::ReparentNode;
-                const Entity    target = inspectorEdit ? state.selectedEntity : Entity{command.uintValue};
+                const Entity target =
+                    command.type == ToolCommandType::ReparentNode && command.boolValue
+                        ? Entity{static_cast<uint32_t>(command.index)}
+                    : inspectorEdit || (command.type == ToolCommandType::RemoveNode && command.boolValue)
+                        ? state.selectedEntity
+                        : Entity{command.uintValue};
                 CompositionEdit edit;
                 const auto*     selected = findNode(world, target, &edit.path);
                 if (!selected)
-                    break;
+                    throw std::runtime_error("Generated objects and linked internals are read-only");
                 const Entity parent          = parentOf(world, target);
                 const bool   duplicateAtRoot = command.type == ToolCommandType::DuplicateNode && parent == root;
                 if (command.type != ToolCommandType::EditSource && !duplicateAtRoot &&
@@ -898,7 +939,7 @@ namespace gts::tools
                 else if (command.type == ToolCommandType::GroupNode)
                 {
                     requireNodeName(command.value);
-                    edit.change = GroupEdit{uniqueName(world, parent, command.value)};
+                    edit.change = GroupEdit{uniqueName(world, parent, command.value), std::nullopt};
                 }
                 else if (command.type == ToolCommandType::DuplicateNode)
                 {
@@ -929,9 +970,13 @@ namespace gts::tools
                             requiredBranch(world, root, newParent))
                             throw std::runtime_error("Choose a parent in the current document");
                     }
+                    if (std::ranges::equal(edit.path, destination | std::views::take(edit.path.size())))
+                        throw std::runtime_error("Cannot move an object into its own branch");
+                    if (transform::findAttachment(world, newParent, node.name) != INVALID_ENTITY)
+                        throw std::runtime_error("A sibling already uses this name");
                     destination.push_back(node.name);
                     const auto         matrix = glm::inverse(transform::resolvedWorldMatrix(world, newParent)) *
-                                                transform::resolvedWorldMatrix(world, state.selectedEntity);
+                                                transform::resolvedWorldMatrix(world, target);
                     TransformComponent local;
                     if (!transform::decomposeMatrixToTransform(matrix, local))
                         throw std::runtime_error("Cannot invert the new parent transform");
@@ -1270,6 +1315,12 @@ namespace gts::tools
         view.hasDocument    = root != INVALID_ENTITY;
         if (!details || view.isolated)
         {
+            inspector.additions(view.additions);
+            if (view.additions.empty())
+            {
+                inspector.refreshChoices(projectResources() / "assets");
+                inspector.additions(view.additions);
+            }
             tree.fillView(world, revealed, targets, view);
             for (auto& row : view.objects)
             {

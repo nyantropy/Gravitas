@@ -36,7 +36,8 @@ namespace gts::tools
     };
     struct GroupEdit
     {
-        std::string name;
+        std::string                name;
+        std::optional<scene::Node> sibling;
     };
     struct SubtreeEdit
     {

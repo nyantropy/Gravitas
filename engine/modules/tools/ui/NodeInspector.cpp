@@ -179,10 +179,46 @@ namespace gts::tools
         }
     }
 
+    void NodeInspector::additions(std::vector<gts::ui::UiDropdownOption>& options) const
+    {
+        options = choices;
+        if (options.empty())
+            return;
+        options.front() = {0, "+ Add object"};
+        options.push_back({static_cast<uint32_t>(options.size()), "Group"});
+        options.push_back({static_cast<uint32_t>(options.size()), "Terrain"});
+        for (uint32_t i = 0; i < browser.assets().size(); ++i)
+        {
+            const auto& asset = browser.assets()[i];
+            if (asset.valid && !asset.sceneFile && asset.error.empty())
+                options.push_back({static_cast<uint32_t>(choices.size() + 2 + i),
+                                   (asset.prefab ? "Prefab / " : "Model / ") + asset.displayName});
+        }
+    }
+
     scene::Node NodeInspector::createAttachment(std::size_t option) const
     {
         scene::Node attachment;
-        if (option == 1)
+        if (option >= choices.size() + 2)
+        {
+            const auto& asset = browser.assets().at(option - choices.size() - 2);
+            attachment.name   = asset.displayName;
+            if (asset.prefab)
+                attachment.source = scene::PrefabReference{asset.prefab->id, asset.prefab};
+            else
+            {
+                attachment.source.emplace<scene::Visual>().modelId = asset.manifest.id;
+                attachment.local.scale                             = asset.manifest.scale;
+            }
+        }
+        else if (option == choices.size())
+            attachment.name = "Group";
+        else if (option == choices.size() + 1)
+        {
+            attachment.name = "Terrain";
+            attachment.source.emplace<scene::Terrain>();
+        }
+        else if (option == 1)
         {
             attachment.name   = "light";
             attachment.source = PointLightComponent{};
