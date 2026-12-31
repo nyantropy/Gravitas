@@ -3487,6 +3487,11 @@ Use resource-relative PNG or JPEG files under `textures/materials/<role>/`
 or empty strings. Surface maps use UV0. Metallic uses B and roughness G.
 A horizontal sRGB ramp enables toon lighting. Keep inactive controls at their
 defaults. Unlit uses only base color and its texture.
+Run `assetc cook-material <resources> <source> <output resources>` to
+write a version 2 cooked material at `materialProduct(output, id)`.
+Stage its JSON and import maps with `--texture-role` matching their role
+directory. Ramps use sRGB and clamp to edge. Texture references resolve
+relative to the cooked material and keep their own build dependencies.
 Material IDs are unique across folders. Assign materials to model slots.
 `CompositionLibrary::placement` accepts models and prefabs only.
 

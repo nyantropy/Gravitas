@@ -40,6 +40,7 @@ namespace gts::rendering
         case TextureCookRole::Emissive:
         case TextureCookRole::UiColor:
         case TextureCookRole::ParticleColor:
+        case TextureCookRole::ToonRamp:
             return TextureColorSpace::SRgb;
         case TextureCookRole::MetallicRoughness:
         case TextureCookRole::Normal:
@@ -71,6 +72,8 @@ namespace gts::rendering
             return "font-atlas";
         case TextureCookRole::ParticleColor:
             return "particle";
+        case TextureCookRole::ToonRamp:
+            return "ramp";
         case TextureCookRole::Data:
             return "data";
         }
@@ -79,7 +82,9 @@ namespace gts::rendering
 
     bool parseTextureCookRole(const std::string& value, TextureCookRole& role)
     {
-        if (value == "base-color" || value == "basecolor" || value == "srgb")
+        if (value == "ramp")
+            role = TextureCookRole::ToonRamp;
+        else if (value == "base-color" || value == "basecolor" || value == "srgb")
             role = TextureCookRole::BaseColor;
         else if (value == "metallic-roughness" || value == "metallicroughness")
             role = TextureCookRole::MetallicRoughness;
@@ -106,7 +111,11 @@ namespace gts::rendering
     {
         TextureSamplerDesc sampler;
         sampler.mipmapMode = generateMipmaps ? TextureMipmapMode::Linear : TextureMipmapMode::Nearest;
-        if (role == TextureCookRole::FontAtlas)
+        if (role == TextureCookRole::ToonRamp)
+        {
+            sampler.addressU = sampler.addressV = sampler.addressW = TextureAddressMode::ClampToEdge;
+        }
+        else if (role == TextureCookRole::FontAtlas)
         {
             sampler.minFilter     = TextureFilter::Nearest;
             sampler.magFilter     = TextureFilter::Nearest;

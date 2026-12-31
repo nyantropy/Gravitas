@@ -2,6 +2,7 @@
 
 #include <stdexcept>
 #include "GtsJsonParser.h"
+#include "RuntimeAssetPolicy.h"
 
 namespace gts::assets
 {
@@ -54,6 +55,41 @@ namespace gts::assets
         }
         if ((unlit && emission != defaults.emission) || (ramp.empty() && rimColor != defaults.rimColor))
             throw std::runtime_error(id + ": emission requires lit shading and rim color requires a ramp");
+    }
+    rendering::MaterialAssetData MaterialResource::cook(const std::filesystem::path& resources) const
+    {
+        validate(resources);
+        rendering::MaterialAssetData output;
+        output.id                 = rendering::stableAssetIdFromLogicalPath("material:" + id);
+        output.debugName          = displayName;
+        output.shaderFamily       = unlit ? MaterialShaderFamily::Unlit : MaterialShaderFamily::StandardSurface;
+        output.baseColor          = glm::vec4(baseColor, 1);
+        output.emissiveFactor     = emission;
+        output.emissiveStrength   = emissionStrength;
+        output.metallic           = metallic;
+        output.roughness          = roughness;
+        output.normalScale        = normalScale;
+        output.rimColor           = rimColor;
+        output.rimPower           = rimPower;
+        output.bandOffset         = bandOffset;
+        output.highlightThreshold = highlightThreshold;
+        output.highlightSoftness  = highlightSoftness;
+        output.highlightStrength  = highlightStrength;
+
+        const auto bind = [&](const std::string& path, rendering::AssetReference& reference)
+        {
+            if (path.empty())
+                return;
+            reference = rendering::AssetReference::fromLogicalPath(
+                ("../" + expectedCookedTextureAssetPath(path).generic_string()));
+            output.dependencies.push_back(reference);
+        };
+        bind(baseTexture, output.baseColorTexture);
+        bind(normalTexture, output.normalTexture);
+        bind(emissionTexture, output.emissiveTexture);
+        bind(metallicRoughnessTexture, output.metallicRoughnessTexture);
+        bind(ramp, output.ramp);
+        return output;
     }
     void MaterialResource::save(const std::filesystem::path& path, const std::filesystem::path& resources) const
     {

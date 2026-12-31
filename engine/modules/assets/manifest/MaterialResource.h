@@ -3,34 +3,36 @@
 #include <filesystem>
 #include <string>
 #include "GlmConfig.h"
+#include "AssetTypes.h"
 
 namespace gts::assets
 {
     struct MaterialResource
     {
-        std::string id;
-        std::string displayName;
-        bool        unlit = false;
-        glm::vec3   baseColor{1};
-        float       roughness   = 1;
-        float       metallic    = 0;
-        float       normalScale = 1;
-        glm::vec3   emission{};
-        float       emissionStrength = 1;
-        std::string baseTexture;
-        std::string normalTexture;
-        std::string metallicRoughnessTexture;
-        std::string emissionTexture;
-        std::string ramp;
-        glm::vec3   rimColor{};
-        float       rimPower           = 4;
-        float       bandOffset         = 0;
-        float       highlightThreshold = .97f;
-        float       highlightSoftness  = .015f;
-        float       highlightStrength  = 0;
-        void        validate(const std::filesystem::path& resources) const;
-        void        save(const std::filesystem::path& path, const std::filesystem::path& resources) const;
-        bool        operator==(const MaterialResource&) const = default;
+        std::string                  id;
+        std::string                  displayName;
+        bool                         unlit = false;
+        glm::vec3                    baseColor{1};
+        float                        roughness   = 1;
+        float                        metallic    = 0;
+        float                        normalScale = 1;
+        glm::vec3                    emission{};
+        float                        emissionStrength = 1;
+        std::string                  baseTexture;
+        std::string                  normalTexture;
+        std::string                  metallicRoughnessTexture;
+        std::string                  emissionTexture;
+        std::string                  ramp;
+        glm::vec3                    rimColor{};
+        float                        rimPower           = 4;
+        float                        bandOffset         = 0;
+        float                        highlightThreshold = .97f;
+        float                        highlightSoftness  = .015f;
+        float                        highlightStrength  = 0;
+        rendering::MaterialAssetData cook(const std::filesystem::path& resources) const;
+        void                         validate(const std::filesystem::path& resources) const;
+        void save(const std::filesystem::path& path, const std::filesystem::path& resources) const;
+        bool operator==(const MaterialResource&) const = default;
     };
 
     struct SurfaceParameter

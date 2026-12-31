@@ -20,8 +20,16 @@ namespace gts::rendering
             textureBinding(asset.ambientOcclusionTexture, TextureColorSpace::Linear, baseDirectory);
         instance.emissiveTexture = textureBinding(asset.emissiveTexture, TextureColorSpace::SRgb, baseDirectory);
         instance.metallic        = asset.metallic;
-        instance.roughness       = asset.roughness;
-        instance.normalScale     = asset.normalScale;
+        instance.toon.ramp       = textureBinding(asset.ramp, TextureColorSpace::SRgb, baseDirectory);
+        instance.toon.rimColor   = asset.rimColor;
+        instance.toon.rimPower   = asset.rimPower;
+        instance.toon.bandOffset = asset.bandOffset;
+        instance.toon.highlightThreshold = asset.highlightThreshold;
+        instance.toon.highlightSoftness  = asset.highlightSoftness;
+        instance.toon.highlightStrength  = asset.highlightStrength;
+
+        instance.roughness                = asset.roughness;
+        instance.normalScale              = asset.normalScale;
         instance.ambientOcclusionStrength = asset.ambientOcclusionStrength;
         instance.emissiveFactor           = asset.emissiveFactor;
         instance.emissiveStrength         = asset.emissiveStrength;

@@ -77,7 +77,8 @@ namespace gts::rendering
         UiColor           = 6,
         FontAtlas         = 7,
         ParticleColor     = 8,
-        Data              = 9
+        Data              = 9,
+        ToonRamp          = 10
     };
 
     struct TextureMipData
@@ -151,11 +152,14 @@ namespace gts::rendering
         glm::vec3 emissiveFactor   = {0.0f, 0.0f, 0.0f};
         float     emissiveStrength = 1.0f;
 
-        AssetReference              baseColorTexture;
-        AssetReference              metallicRoughnessTexture;
-        AssetReference              normalTexture;
-        AssetReference              ambientOcclusionTexture;
-        AssetReference              emissiveTexture;
+        AssetReference baseColorTexture;
+        AssetReference metallicRoughnessTexture;
+        AssetReference normalTexture;
+        AssetReference ambientOcclusionTexture;
+        AssetReference emissiveTexture;
+        AssetReference ramp;
+        glm::vec3      rimColor{};
+        float rimPower = 4, bandOffset = 0, highlightThreshold = .97f, highlightSoftness = .015f, highlightStrength = 0;
         std::vector<AssetReference> dependencies;
 
         MaterialRenderState renderState{};

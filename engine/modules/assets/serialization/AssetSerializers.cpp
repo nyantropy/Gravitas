@@ -309,6 +309,13 @@ namespace gts::rendering
         writer.writeReference(asset.normalTexture);
         writer.writeReference(asset.ambientOcclusionTexture);
         writer.writeReference(asset.emissiveTexture);
+        writer.writeReference(asset.ramp);
+        writeVec3(writer, asset.rimColor);
+        writer.writeFloat(asset.rimPower);
+        writer.writeFloat(asset.bandOffset);
+        writer.writeFloat(asset.highlightThreshold);
+        writer.writeFloat(asset.highlightSoftness);
+        writer.writeFloat(asset.highlightStrength);
 
         const size_t payloadSize     = writer.position() - payloadBegin;
         const size_t dependencyBegin = writer.position();
@@ -344,7 +351,10 @@ namespace gts::rendering
             !reader.readU8(depthWrite) || !reader.readU32(blendMode) || !reader.readU8(vertexColorOnly) ||
             !reader.readReference(next.baseColorTexture) || !reader.readReference(next.metallicRoughnessTexture) ||
             !reader.readReference(next.normalTexture) || !reader.readReference(next.ambientOcclusionTexture) ||
-            !reader.readReference(next.emissiveTexture))
+            !reader.readReference(next.emissiveTexture) || !reader.readReference(next.ramp) ||
+            !readVec3(reader, next.rimColor) || !reader.readFloat(next.rimPower) ||
+            !reader.readFloat(next.bandOffset) || !reader.readFloat(next.highlightThreshold) ||
+            !reader.readFloat(next.highlightSoftness) || !reader.readFloat(next.highlightStrength))
         {
             setError(error, "Cooked material payload is truncated");
             return false;

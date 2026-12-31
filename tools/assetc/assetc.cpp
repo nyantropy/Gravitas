@@ -13,6 +13,9 @@
 #include <vector>
 
 #include "AssetCooker.h"
+#include "MaterialResource.h"
+#include "AssetSerializers.h"
+#include "RuntimeAssetPolicy.h"
 #include "AssetManifest.h"
 #include "SceneComposition.h"
 #include "AssetTypes.h"
@@ -142,6 +145,24 @@ namespace
 
 int main(int argc, char** argv)
 {
+    if (argc == 5 && std::string_view(argv[1]) == "cook-material")
+    {
+        try
+        {
+            const auto surface = gts::assets::loadMaterial(argv[3], argv[2]);
+            const auto path    = gts::assets::materialProduct(argv[4], surface.id);
+            fs::create_directories(path.parent_path());
+            std::string error;
+            if (!gts::rendering::MaterialAssetSerializer::writeFile(surface.cook(argv[2]), path, &error))
+                throw std::runtime_error(error);
+            return 0;
+        }
+        catch (const std::exception& error)
+        {
+            std::cerr << "assetc: " << error.what() << '\n';
+            return 1;
+        }
+    }
     if (argc == 3 && std::string_view(argv[1]) == "validate-project")
     {
         try
