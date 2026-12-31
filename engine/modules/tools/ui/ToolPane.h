@@ -96,6 +96,7 @@ namespace gts::tools
 
     struct ToolShellView
     {
+        bool                               editingEffect   = false;
         ToolWorkspace                      activeWorkspace = ToolWorkspace::World;
         std::vector<ToolSelectableRowData> documents;
         std::optional<ToolCommandType>     shortcut;

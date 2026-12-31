@@ -72,7 +72,8 @@ namespace gts::tools
 
         DirectoryListing                   runtimeEffects{".json"};
         std::vector<ToolSelectableRowData> effectRows;
-        bool                               initialEffectPending = true;
+        bool                               editingEffect        = false;
+        bool                               initialEffectPending = false;
 
         float                                        listingRefreshSeconds = 0.0f;
         AssetBrowserSession                          assetSession;

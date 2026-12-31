@@ -26,7 +26,6 @@ namespace gts::tools
         bool gizmosEnabled = true;
 
         std::string scene;
-        std::string particleEffect;
         std::string assetKey;
 
         bool   hasSelectedEmitter = false;

@@ -19,22 +19,15 @@ namespace gts::tools
 {
     bool ToolStartupOptions::hasAnyToolState() const
     {
-        return hasVisible || hasWorkspace || !particleEffect.empty() || !assetKey.empty() || hasVisualEvaluation ||
-               hasDebugDraw || hasGizmos || hasSelectedEmitter || hasSelectedModule;
+        return hasVisible || hasWorkspace || !assetKey.empty() || hasVisualEvaluation || hasDebugDraw || hasGizmos ||
+               hasSelectedEmitter || hasSelectedModule;
     }
 
     namespace
     {
         constexpr std::array toolWorkspaceNames{gts::EnumName{ToolWorkspace::World, "world"},
-                                                gts::EnumName{ToolWorkspace::Particles, "particles"},
                                                 gts::EnumName{ToolWorkspace::Assets, "assets"},
-                                                gts::EnumName{ToolWorkspace::Dialogue, "dialogue"},
-                                                gts::EnumName{ToolWorkspace::World, "world_viewer"},
-                                                gts::EnumName{ToolWorkspace::World, "viewer"},
-                                                gts::EnumName{ToolWorkspace::Particles, "particle"},
-                                                gts::EnumName{ToolWorkspace::Particles, "particle_editor"},
-                                                gts::EnumName{ToolWorkspace::Assets, "asset"},
-                                                gts::EnumName{ToolWorkspace::Assets, "asset_browser"}};
+                                                gts::EnumName{ToolWorkspace::Dialogue, "dialogue"}};
 
     } // namespace
 
@@ -134,10 +127,42 @@ namespace gts::tools
             }
             if (const auto scene = tools->findString("scene"))
                 preset.tools.scene = *scene;
-            if (const auto particleEffect = tools->findString("particleEffect"))
-                preset.tools.particleEffect = *particleEffect;
-            if (const auto assetKey = tools->findString("assetKey"))
-                preset.tools.assetKey = *assetKey;
+            if (tools->find("particleEffect"))
+            {
+                if (outError)
+                    *outError = "Use assetKey particle:<relative file.json> in Assets";
+                return false;
+            }
+            if (tools->find("assetKey"))
+            {
+                const auto     key       = tools->findString("assetKey").value_or("");
+                const auto     delimiter = key.find(':');
+                const auto     id        = key.substr(delimiter + 1);
+                const fs::path file(id);
+                const bool     effect = key.starts_with("particle:");
+                const bool     path   = effect || key.starts_with("scene:");
+                if ((preset.tools.hasWorkspace && preset.tools.workspace != ToolWorkspace::Assets) ||
+                    id.find_first_not_of(" \t\n\r") == std::string::npos ||
+                    (!path && !key.starts_with("model:") && !key.starts_with("prefab:")) ||
+                    (path && !(effect && id == "*") &&
+                     (file.is_absolute() || file.has_root_name() || id.find_first_of(":\\") != std::string::npos ||
+                      file.lexically_normal().generic_string() != id || *file.begin() == ".." ||
+                      file.extension() != ".json")))
+                {
+                    if (outError)
+                        *outError = "Expected an Assets document key (model:id, prefab:id, scene:file.json or "
+                                    "particle:file.json)";
+                    return false;
+                }
+                preset.tools.assetKey = key;
+            }
+            if ((tools->find("selectedEmitter") || tools->find("selectedModule")) &&
+                !preset.tools.assetKey.starts_with("particle:"))
+            {
+                if (outError)
+                    *outError = "Emitter and module selection require a particle assetKey";
+                return false;
+            }
             if (const auto selectedEmitter = tools->findUInt64("selectedEmitter");
                 selectedEmitter && *selectedEmitter <= std::numeric_limits<size_t>::max())
             {

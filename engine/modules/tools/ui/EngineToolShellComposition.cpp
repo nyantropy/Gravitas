@@ -172,6 +172,12 @@ namespace gts::tools
         for (const auto& pane : panes)
             descriptors.push_back(pane->descriptor());
 
+        if (view.editingEffect)
+            for (auto& pane : descriptors)
+            {
+                pane.visibleInAssets       = pane.visibleInParticles;
+                pane.preferredSizeInAssets = pane.preferredSizeInParticles;
+            }
         descriptors     = applyToolWorkspacePaneRoles(descriptors, view.activeWorkspace);
         resolvedLayouts = resolveToolPaneLayouts(descriptors, view.activeWorkspace, toolDockLayoutBoundsFromView(view));
     }

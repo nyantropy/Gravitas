@@ -21,7 +21,7 @@ namespace gts::tools
 {
     void EngineToolShellSystem::fillPropertySections(ToolShellView& view) const
     {
-        if (activeWorkspace == ToolWorkspace::Assets)
+        if (activeWorkspace == ToolWorkspace::Assets && !view.editingEffect)
         {
             const AssetDocument* asset = assetSession.selected();
             if (!asset)

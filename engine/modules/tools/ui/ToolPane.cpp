@@ -14,8 +14,6 @@ namespace gts::tools
         {
         case ToolWorkspace::World:
             return descriptor.visibleInWorld;
-        case ToolWorkspace::Particles:
-            return descriptor.visibleInParticles;
         case ToolWorkspace::Assets:
             return descriptor.visibleInAssets;
         case ToolWorkspace::Dialogue:

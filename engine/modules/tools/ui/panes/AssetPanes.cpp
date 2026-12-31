@@ -71,7 +71,8 @@ namespace gts::tools
         if (assets.consumeRowPressed(rowIndex) && rowIndex < view.assets.size())
         {
             ToolCommand command;
-            command.type  = ToolCommandType::SelectAsset;
+            command.type  = view.assets[rowIndex].secondary == "Effect" ? ToolCommandType::OpenParticleEffect
+                                                                        : ToolCommandType::SelectAsset;
             command.value = view.assets[rowIndex].id;
             commands.push(std::move(command));
         }

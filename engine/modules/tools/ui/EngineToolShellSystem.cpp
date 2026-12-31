@@ -55,6 +55,7 @@ namespace gts::tools
         EngineToolShellSystem next(preview, std::move(dialogueSession));
         next.pendingReload        = std::move(pendingReload);
         next.activeWorkspace      = activeWorkspace;
+        next.editingEffect        = editingEffect;
         next.initialEffectPending = initialEffectPending;
         next.particleSession      = std::move(particleSession);
         next.inactiveEffects      = std::move(inactiveEffects);
@@ -156,20 +157,20 @@ namespace gts::tools
             listingRefreshSeconds -= ctx.time->unscaledDeltaTime;
         if (refresh && listingRefreshSeconds <= 0.0f)
         {
-            if (browseAssets || activeWorkspace == ToolWorkspace::Particles)
+            if (browseAssets)
                 assetSession.refresh({GtsPaths::getProjectRoot() / "resources/assets",
                                       "resources/assets",
                                       "../resources/assets",
                                       "../../resources/assets"},
-                                     activeWorkspace == ToolWorkspace::Assets);
+                                     activeWorkspace == ToolWorkspace::Assets && !editingEffect);
             if (activeWorkspace == ToolWorkspace::Dialogue)
                 dialogueSession.refresh();
-            else if (!browseAssets)
+            else
                 refreshEffectRows(ctx.world);
             listingRefreshSeconds = 1.0f;
         }
 
-        if (activeWorkspace == ToolWorkspace::Particles)
+        if (activeWorkspace == ToolWorkspace::Assets && editingEffect)
         {
             if (initialEffectPending && !effectRows.empty())
             {
@@ -182,8 +183,9 @@ namespace gts::tools
 
         const bool    worldActive = activeWorkspace == ToolWorkspace::World;
         ToolShellView view;
-        const auto&   dispatch = ui.dispatchResult();
-        const auto    capture  = inputCapture.update(ctx, dispatch, worldActive);
+        view.editingEffect   = activeWorkspace == ToolWorkspace::Assets && editingEffect;
+        const auto& dispatch = ui.dispatchResult();
+        const auto  capture  = inputCapture.update(ctx, dispatch, worldActive);
         if (worldActive)
         {
             if (!dispatch.modalActive && !dispatch.primaryDown && !dispatch.dragActive &&
@@ -217,21 +219,22 @@ namespace gts::tools
         if (activeWorkspace != ToolWorkspace::Dialogue)
         {
             auto& settings            = debugdraw::ensureSettings(ctx.world);
-            view.debugGuidesAvailable = settings.enabled && activeWorkspace != ToolWorkspace::Particles;
+            view.debugGuidesAvailable = settings.enabled && !view.editingEffect;
             view.overlays             = settings.overlays;
             view.colliderFilter = worldActive
                                       ? settings.colliderFilter(ctx.world, state.selectedEntity)
                                       : debugdraw::ColliderFilter{settings.assetColliders, settings.assetColliders};
 
             auto& highlight = settings.colliderHighlight;
-            if (activeWorkspace == ToolWorkspace::Assets)
+            if (activeWorkspace == ToolWorkspace::Assets && !editingEffect)
             {
                 if (auto* doc = assetSession.selected(); doc && highlight.manifest != doc->manifestPath)
                     highlight = {doc->collider, INVALID_ENTITY, doc->manifestPath};
             }
             if (highlight.shape != 0)
             {
-                const auto* asset       = activeWorkspace == ToolWorkspace::Assets ? assetSession.selected() : nullptr;
+                const auto* asset =
+                    activeWorkspace == ToolWorkspace::Assets && !editingEffect ? assetSession.selected() : nullptr;
                 const auto  entity      = state.selectedEntity;
                 const bool  validAsset  = view.colliderFilter.solids && asset && asset->valid &&
                                           highlight.manifest == asset->manifestPath &&
@@ -267,10 +270,11 @@ namespace gts::tools
             }
         }
         // Read the timeline and texture from the same frame as the preview pose.
-        previewCoordinator.publish(ctx,
-                                   activeWorkspace == ToolWorkspace::Assets ? assetSession.selected() : nullptr,
-                                   capture,
-                                   activeWorkspace == ToolWorkspace::Particles ? &particleSession : nullptr);
+        previewCoordinator.publish(
+            ctx,
+            activeWorkspace == ToolWorkspace::Assets && !editingEffect ? assetSession.selected() : nullptr,
+            capture,
+            activeWorkspace == ToolWorkspace::Assets && editingEffect ? &particleSession : nullptr);
         fillView(ctx, state, view);
         if (ctx.input && activeWorkspace != ToolWorkspace::Dialogue && !dispatch.modalActive && !dispatch.dragActive &&
             !dispatch.primaryDown && !dispatch.textInputConsumed && !ui.hasTextInputFocus())
@@ -281,14 +285,16 @@ namespace gts::tools
             else if (ctx.input->isPressed(RedoAction))
                 view.shortcut = ToolCommandType::Redo;
             else if (ctx.input->isPressed(SaveAction))
-                view.shortcut = worldActive                                   ? ToolCommandType::SaveDocument
-                                : activeWorkspace == ToolWorkspace::Particles ? ToolCommandType::SaveParticleEffect
-                                                                              : ToolCommandType::SaveAsset;
+                view.shortcut = worldActive ? ToolCommandType::SaveDocument
+                                : activeWorkspace == ToolWorkspace::Assets && editingEffect
+                                    ? ToolCommandType::SaveParticleEffect
+                                    : ToolCommandType::SaveAsset;
             else if (ctx.input->isPressed(NewAction))
                 view.shortcut = ToolCommandType::NewParticleEffect;
             else if (!worldActive && ctx.input->isPressed(SaveAsAction))
-                view.shortcut = activeWorkspace == ToolWorkspace::Particles ? ToolCommandType::SaveParticleEffectAs
-                                                                            : ToolCommandType::SaveModelAs;
+                view.shortcut = activeWorkspace == ToolWorkspace::Assets && editingEffect
+                                    ? ToolCommandType::SaveParticleEffectAs
+                                    : ToolCommandType::SaveModelAs;
             else if (!worldActive && ctx.input->isPressed(CloseAction))
                 view.shortcut = ToolCommandType::CloseDocument;
             else if (!worldActive && ctx.input->isPressed(NextAction))
@@ -320,43 +326,32 @@ namespace gts::tools
     std::string EngineToolShellSystem::applyStartupOptions(const ToolStartupOptions& options)
     {
         std::string status;
-        bool        previewNeedsReset = false;
-        listingRefreshSeconds         = 0.0f;
-
+        listingRefreshSeconds = 0;
         if (options.hasWorkspace)
             activeWorkspace = options.workspace;
-
-        if (!options.particleEffect.empty())
-        {
-            initialEffectPending = false;
-            if (!options.hasWorkspace)
-                activeWorkspace = ToolWorkspace::Particles;
-            if (focusEffect(options.particleEffect, status))
-                previewNeedsReset = true;
-        }
-
-        if (options.hasSelectedEmitter)
-        {
-            particleSession.selectEmitter(options.selectedEmitter);
-            previewNeedsReset = true;
-        }
-
-        if (options.hasSelectedModule)
-        {
-            particleSession.selectModule(options.selectedModule);
-            previewNeedsReset = true;
-        }
-
         if (!options.assetKey.empty())
         {
-            assetSession.select(options.assetKey);
-            if (!options.hasWorkspace)
-                activeWorkspace = ToolWorkspace::Assets;
+            activeWorkspace = ToolWorkspace::Assets;
+            editingEffect   = options.assetKey.starts_with("particle:");
+            if (!editingEffect)
+                assetSession.select(options.assetKey);
+            else
+            {
+                initialEffectPending = options.assetKey == "particle:*";
+                if (!initialEffectPending)
+                {
+                    const auto path = ParticleEditorSession::projectDirectory() / options.assetKey.substr(9);
+                    if (focusEffect(path.generic_string(), status))
+                    {
+                        if (options.hasSelectedEmitter)
+                            particleSession.selectEmitter(options.selectedEmitter);
+                        if (options.hasSelectedModule)
+                            particleSession.selectModule(options.selectedModule);
+                        previewCoordinator.resetParticlePreview();
+                    }
+                }
+            }
         }
-
-        if (previewNeedsReset)
-            previewCoordinator.resetParticlePreview();
-
         return status;
     }
 

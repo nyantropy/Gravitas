@@ -44,9 +44,6 @@ namespace gts::tools
             case ToolWorkspace::World:
                 workspaceSize = descriptor.preferredSizeInWorld;
                 break;
-            case ToolWorkspace::Particles:
-                workspaceSize = descriptor.preferredSizeInParticles;
-                break;
             case ToolWorkspace::Assets:
                 workspaceSize = descriptor.preferredSizeInAssets;
                 break;

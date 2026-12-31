@@ -94,8 +94,8 @@ namespace gts::tools
                 worldEditor.placeAsset(ctx, state, *asset);
         }
 
-        const auto previous       = activeWorkspace;
-        auto*      inspectedAsset = previous == ToolWorkspace::Assets ? assetSession.selected() : nullptr;
+        const auto previous  = activeWorkspace;
+        auto* inspectedAsset = previous == ToolWorkspace::Assets && !editingEffect ? assetSession.selected() : nullptr;
         for (const ToolCommand& command : shell->consumeCommands())
         {
             worldEditor.finishStroke(ctx.world);
@@ -162,7 +162,7 @@ namespace gts::tools
                 break;
 
             case ToolCommandType::CloseDocument:
-                if (previous == ToolWorkspace::Particles)
+                if (previous == ToolWorkspace::Assets && editingEffect)
                 {
                     if (command.boolValue && !particleSession.save(state.status))
                         break;
@@ -192,7 +192,7 @@ namespace gts::tools
             case ToolCommandType::EditCollider:
             case ToolCommandType::Undo:
             case ToolCommandType::Redo:
-                if (previous == ToolWorkspace::Particles)
+                if (previous == ToolWorkspace::Assets && editingEffect)
                 {
                     if (particleSession.undo(command.type == ToolCommandType::Redo))
                         previewCoordinator.resetParticlePreview();
@@ -303,7 +303,8 @@ namespace gts::tools
             case ToolCommandType::OpenParticleEffect:
                 if (focusEffect(command.value, state.status))
                 {
-                    activeWorkspace = ToolWorkspace::Particles;
+                    activeWorkspace = ToolWorkspace::Assets;
+                    editingEffect   = true;
                     previewCoordinator.resetParticlePreview();
                 }
                 break;
@@ -313,6 +314,7 @@ namespace gts::tools
                 break;
 
             case ToolCommandType::SelectAsset:
+                editingEffect = false;
                 assetSession.select(command.value);
                 activeWorkspace = ToolWorkspace::Assets;
                 previewCoordinator.resetAssetPreview();
@@ -339,7 +341,8 @@ namespace gts::tools
                 auto       next = copy ? particleSession : ParticleEditorSession{};
                 if (next.create(command.value, copy, state.status))
                 {
-                    activeWorkspace = ToolWorkspace::Particles;
+                    activeWorkspace = ToolWorkspace::Assets;
+                    editingEffect   = true;
                     activateEffect(std::move(next));
                     listingRefreshSeconds = 0.0f;
                     previewCoordinator.resetParticlePreview();

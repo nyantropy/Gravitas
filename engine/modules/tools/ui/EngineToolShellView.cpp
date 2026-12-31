@@ -71,21 +71,21 @@ namespace gts::tools
         if (activeWorkspace != ToolWorkspace::World)
         {
             for (const auto& [key, doc] : assetSession.openDocuments())
-                view.documents.push_back({key,
-                                          doc.displayName,
-                                          activeWorkspace == ToolWorkspace::Assets && &doc == assetSession.selected(),
-                                          "",
-                                          doc.history.dirty()});
+                view.documents.push_back(
+                    {key,
+                     doc.displayName,
+                     activeWorkspace == ToolWorkspace::Assets && !view.editingEffect && &doc == assetSession.selected(),
+                     "",
+                     doc.history.dirty()});
             if (particleSession.hasAsset())
             {
                 const auto add = [&](const ParticleEditorSession& effect)
                 {
-                    view.documents.push_back(
-                        {effect.path(),
-                         effect.title(),
-                         activeWorkspace == ToolWorkspace::Particles && &effect == &particleSession,
-                         "particle",
-                         effect.isDirty()});
+                    view.documents.push_back({effect.path(),
+                                              effect.title(),
+                                              view.editingEffect && &effect == &particleSession,
+                                              "particle",
+                                              effect.isDirty()});
                 };
                 for (const auto& [path, effect] : inactiveEffects)
                     add(effect);
@@ -112,7 +112,7 @@ namespace gts::tools
                 }
             }
         }
-        else if (activeWorkspace == ToolWorkspace::Assets)
+        else if (activeWorkspace == ToolWorkspace::Assets && !view.editingEffect)
             fillAssetRows(view);
         else
         {
@@ -125,8 +125,9 @@ namespace gts::tools
         if (activeWorkspace != ToolWorkspace::World)
             fillPropertySections(view);
 
-        const auto* asset = activeWorkspace == ToolWorkspace::Assets ? assetSession.selected() : nullptr;
-        const bool  canInspect =
+        const auto* asset =
+            activeWorkspace == ToolWorkspace::Assets && !view.editingEffect ? assetSession.selected() : nullptr;
+        const bool canInspect =
             asset ? asset->valid && !asset->prefab : view.details && view.colliderSource != ColliderSource::ReadOnly;
         if (!view.debugGuidesAvailable || (!view.colliderFilter.solids && !view.colliderFilter.triggers) || !canInspect)
             return;
@@ -179,6 +180,9 @@ namespace gts::tools
         }
         if (view.activeWorkspace == ToolWorkspace::World)
             return;
+        for (const auto& [key, file] : assetSession.files())
+            if (key.starts_with("particle:") && toolui::matchesSearch(key, view.assetSearch))
+                view.assets.push_back({file.generic_string(), file.stem().string(), false, "Effect"});
         view.prefabSelected = asset && asset->prefab;
         view.assetTitle     = asset ? asset->displayName : "None";
         if (!asset)
@@ -322,8 +326,8 @@ namespace gts::tools
                   effectPaths.end(),
                   [&](const auto& left, const auto& right)
                   {
-                      const bool local = left.starts_with(runtime);
-                      return local == right.starts_with(runtime) ? left < right : local;
+                      const bool local = left.starts_with(project);
+                      return local == right.starts_with(project) ? left < right : local;
                   });
         effectPaths.erase(std::unique(effectPaths.begin(), effectPaths.end()), effectPaths.end());
 

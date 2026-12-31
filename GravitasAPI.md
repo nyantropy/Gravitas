@@ -1133,8 +1133,8 @@ input each frame. Workspace requests are internal. Scene code reads the resolved
 `RenderingControllerContext::sceneViewport`. The runtime's `RenderViewportFrame`
 supplies the output rectangle for
 camera aspect, picking, the default UI surface and final composition. The backend
-maps that rectangle to the internal render target. In Assets and Particles
-the rectangle belongs to the active preview. Assets, Particles and Dialogue
+maps that rectangle to the internal render target. In Assets
+the rectangle belongs to the active preview. Assets and Dialogue
 suspend scene execution and hide game rendering and UI. Tool workspace state
 determines execution before fixed ticks and again after workspace changes
 before controllers. Viewport visibility alone does not pause a scene.
@@ -3807,17 +3807,19 @@ engine command-line parser. Maintained example presets live in
 [presets/tooling](presets/tooling). These presets keep the host's initial scene
 and use workspace discovery. Keep presets that target a specific scene, model
 or effect in the application. A preset has optional `tools` and `screenshots`
-objects. Tools fields include visible, workspace (world/particles/assets/dialogue), scene,
-visualEvaluation, debugDraw, gizmos, particleEffect, assetKey and selected
+objects. Tools fields include visible, workspace (world/assets/dialogue), scene,
+visualEvaluation, debugDraw, gizmos, assetKey and selected
 emitter/module. Screenshot fields are enabled, afterSeconds, intervalSeconds,
 count, directory and exitAfterCapture. The default workspace is **World**.
-An explicit workspace takes priority. Without one, a preset targeting a
-particle effect opens Particles and a manifest opens Assets. Opening the
+Use an Assets target such as `model:<id>`, `prefab:<id>` or
+`particle:folder/effect.json` relative to the project particles directory.
+`particle:*` discovers an effect without a project-specific path.
+A target implies Assets and conflicts with any other explicit workspace.
+Only effects accept emitter and module selections. Opening the
 tools with **F6** always starts on World, including after closing another tab.
 
 The editor keeps the loaded scene in memory across workspace changes.
-Only **World** runs the host scene while the editor is open. **Assets**,
-**Particles** and **Dialogue** suspend scene ticks, controllers and cloth
+Only **World** runs the host scene while the editor is open. **Assets** and **Dialogue** suspend scene ticks, controllers and cloth
 and hide the scene viewport. Asset and particle previews keep their own
 updates. Returning to World resumes the scene without replaying missed ticks.
 Click a tab
@@ -4123,7 +4125,7 @@ field generates a unique name. New attachments start at the top center of
 a visual's local bounds or at the origin of a group.
 Select a child in **Objects** to move it, remove its subtree or edit
 its settings in **Details**. Effect controls change that instance
-only. Edit the file itself in **Particles**.
+only. Edit the file itself in **Assets**.
 
 Enter a name using ASCII letters, digits, hyphens or underscores in
 **Objects**. For a new document **Save** uses this as the ID and writes
@@ -4291,17 +4293,17 @@ Playing backwards from zero starts at the end, and playing forwards from
 the end starts at zero. Hover or focus a button for its tooltip. Use
 **Left/Right** to move between buttons and **Enter** to activate one.
 
-Navigating a preview in **Assets** or **Particles** leaves the World
+Navigating a preview in **Assets** leaves the World
 camera and scene selection unchanged.
 
-Particles checks for effects on entry and about once a second while active.
+Assets checks for effects on entry and about once a second while active.
 It opens the first listed effect on initial discovery unless an effect is
-already open or the application requested a specific `particleEffect`.
+already open or the application requested a specific `assetKey`.
 An explicit open failure remains visible.
 **New effect** and **Save as** update the list immediately. Discovery leaves
 the open effect in memory. Use **Reload** to read external edits to that file.
 
-In Particles, select an effect and emitter on the left. Choose the
+In an effect document, select an effect and emitter on the left. Choose the
 **Module** dropdown in the right inspector above its parameters.
 Each list and the inspector scroll independently. The wheel over the
 preview zooms the camera. **Pause** and **Play** control playback.
@@ -4310,7 +4312,7 @@ against the capacity of enabled emitters with valid programs.
 
 Changing scenes keeps the open particle file, unsaved edits, selected
 emitter and module, and playback settings. The new scene starts a fresh
-preview from the in-memory effect when you return to Particles. A scene
+preview from the in-memory effect when you return to Assets. A scene
 change never saves or reloads the file.
 
 **New effect** creates a project JSON file with one default emitter.

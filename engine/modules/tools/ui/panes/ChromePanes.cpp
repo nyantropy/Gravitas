@@ -217,8 +217,9 @@ namespace gts::tools
         if (buttons.consumePressed(5))
             activate(context,
                      view,
-                     view.activeWorkspace == ToolWorkspace::Assets ? ToolCommandType::SaveModelAs
-                                                                   : ToolCommandType::SaveParticleEffectAs);
+                     view.activeWorkspace == ToolWorkspace::Assets && !view.editingEffect
+                         ? ToolCommandType::SaveModelAs
+                         : ToolCommandType::SaveParticleEffectAs);
         if (buttons.consumePressed(6))
             activate(context, view, ToolCommandType::CloseDocument);
     }
@@ -308,8 +309,8 @@ namespace gts::tools
         updateRoot(context, layout, visible);
         const std::string activeScene =
             view.activeSceneName.empty() ? "none" : toolui::compact(view.activeSceneName, 48);
-        const bool particleWorkspace = view.activeWorkspace == ToolWorkspace::Particles;
-        const bool assets            = view.activeWorkspace == ToolWorkspace::Assets;
+        const bool particleWorkspace = view.editingEffect;
+        const bool assets            = view.activeWorkspace == ToolWorkspace::Assets && !view.editingEffect;
         const bool assetEditing = assets && !view.prefabSelected &&
                                   (view.documentDirty || view.canUndo || view.canRedo || view.colliderFilter.solids);
         sceneCaption.setText(context, particleWorkspace ? "Effect" : assets ? "Asset" : "Scene");
@@ -439,7 +440,7 @@ namespace gts::tools
 
         actions.onEvent(context, event);
 
-        const bool assets = view.activeWorkspace == ToolWorkspace::Assets;
+        const bool assets = view.activeWorkspace == ToolWorkspace::Assets && !view.editingEffect;
         if (actions.consumePressed(0))
             commands.push(assets ? ToolCommandType::SaveAsset : ToolCommandType::SaveParticleEffect);
         if (actions.consumePressed(1))
@@ -512,7 +513,7 @@ namespace gts::tools
                                bool                      visible)
     {
         updateRoot(context, layout, visible);
-        const bool showInfo = visible && view.activeWorkspace == ToolWorkspace::Particles && view.particleLoaded;
+        const bool showInfo = visible && view.editingEffect && view.particleLoaded;
         particleInfo.setVisible(context, showInfo);
         if (showInfo)
         {

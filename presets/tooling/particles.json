@@ -1,7 +1,8 @@
 {
   "tools": {
     "visible": true,
-    "workspace": "particles"
+    "workspace": "assets",
+    "assetKey": "particle:*"
   },
   "screenshots": {
     "enabled": true,
