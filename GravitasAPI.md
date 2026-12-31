@@ -3479,6 +3479,14 @@ draw snapshots. Children retain their own visibility.
 Place version 1 JSON files under `resources/materials/`. Each has a stable
 `id` and a nonblank `displayName`. Use `AssetCatalog::material(id)` for the
 definition and `resolve({AssetKind::Material, id})` for its source location.
+Use `MaterialResource::save(path, resources)` and `loadMaterial(path, resources)`.
+Version 1 requires `shader` (lit or unlit), linear RGB `baseColor`, `emission`
+and `rimColor` in [0,1], and every field in `surfaceParameters` and
+`surfaceTextures`. The latter describe limits and usage directories.
+Use resource-relative PNG or JPEG files under `textures/materials/<role>/`
+or empty strings. Surface maps use UV0. Metallic uses B and roughness G.
+A horizontal sRGB ramp enables toon lighting. Keep inactive controls at their
+defaults. Unlit uses only base color and its texture.
 Material IDs are unique across folders. Assign materials to model slots.
 `CompositionLibrary::placement` accepts models and prefabs only.
 
