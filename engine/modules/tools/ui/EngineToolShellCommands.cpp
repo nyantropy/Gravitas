@@ -248,8 +248,8 @@ namespace gts::tools
                     if (command.boolValue && !particleSession.save(state.status))
                         break;
                     returnFromEffect(ctx, state, command.boolValue);
-                    particleSession      = {};
-                    initialEffectPending = false;
+                    particleSession = {};
+                    initialEffectSelection.reset();
                 }
                 else if (inspectedAsset && inspectedAsset == assetSession.selected())
                 {

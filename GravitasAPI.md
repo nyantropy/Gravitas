@@ -3351,7 +3351,7 @@ rendering are excluded.
 
 #### Authored colliders
 
-Version 2 asset manifests and version 6 scene or prefab nodes use the same
+Version 3 asset manifests and version 6 scene or prefab nodes use the same
 optional `colliders` array. The following object shows a solid counter with
 a trigger in front of it. Add the field to the manifest or to a node.
 
@@ -3534,7 +3534,7 @@ extraction or unpacking that would move markers across scopes. Undo restores
 the original IDs. A nested setpiece never contributes its roles to a parent.
 
 Select the prefab root to choose a definition marker. Add a location from
-**Project → Markers** or **+ Add object**, or choose **Marker → Role** on
+**Project → Marks** or **+ Add object**, or choose **Marker → Role** on
 a compatible object. Dragging a location onto the viewport asks the host for
 a snapped pose. Yellow arrows indicate local +Z. Host guides show the shape
 of the placement. Use integer and choice fields to edit values. A reference
@@ -3563,9 +3563,9 @@ const Entity arch = gts::transform::findAttachment(ctx.world, root, "Arch");
 ```
 
 Construct a `CompositionLibrary` with the resources directory (default
-`resources`). Its `catalog()` indexes models and prefabs. `prefab(id)` loads
+`resources`). Its `catalog()` indexes models, materials and prefabs. `prefab(id)` loads
 a linked definition.
-Use `validateProject()` to check scenes, prefabs and mesh emitter references
+Use `validateProject()` to check scenes, prefabs, material assignments and mesh emitter references
 and get the direct authored users of each typed key. `load` checks IDs, appearances
 and effect files without creating entities. `save(path)` checks the document with the same reader before replacing
 the file. Both validate explicit [colliders](#authored-colliders) under their
@@ -3887,8 +3887,9 @@ objects. Tools fields include visible, workspace (world/assets/dialogue), scene,
 visualEvaluation, debugDraw, gizmos, assetKey and selected
 emitter/module. Screenshot fields are enabled, afterSeconds, intervalSeconds,
 count, directory and exitAfterCapture. The default workspace is **World**.
-Use an Assets target such as `model:<id>`, `prefab:<id>` or
-`particle:folder/effect.json` relative to the project particles directory.
+Use `model:<id>`, `material:<id>` or `prefab:<id>` for a catalogue entry.
+Use `scene:folder/room.json` or `particle:folder/effect.json` for files
+relative to the project scenes or particles directory respectively.
 `particle:*` discovers an effect without a project-specific path.
 A target implies Assets and conflicts with any other explicit workspace.
 Only effects accept emitter and module selections. Opening the
@@ -4293,24 +4294,30 @@ place, restoring its saved version if edits were discarded. Destroying
 the anchor ends the edit session and removes the assembly. Save before
 unloading or regenerating the scene.
 
-In **Assets**, scroll the list with the wheel or move focus with
-**Up/Down**. The first model in path order supplies the initial preview.
-Click a row or press **Enter** to select it. An application preset's
-`assetKey` (for example `model:arch`, `material:Stone` or `prefab:Gate`) selects the matching entry after discovery, including
-entries outside the initial viewport. Assets discovers models and all project prefabs
-on entry and about once a second while active. Changes to file names, sizes or
-modification times refresh the catalogue and preserve unsaved model drafts.
-Resolve project validation errors before placing assets.
+In **Project**, scroll with the wheel. Choose **All**, **Model**, **Prefab**,
+**FX**, **Marks** or **Mat** to filter by kind. Markers are available in
+World and in composition documents. Use `scene:` to find authored scenes.
+**Search project** matches names, typed keys and resource paths without
+regard to ASCII case. **Enter** finishes text entry and **Esc** cancels
+it. Filtering or selecting a row leaves the open draft and Save target
+unchanged. Double-click or use **Open** to edit the selected resource.
 
-Choose **All**, **Models**, **Prefabs** or **FX** to filter by kind. Use `model:` or `prefab:` to match a kind and ID.
+Assets discovers project files on entry and refreshes the catalogue about
+once a second while active. A preset's `assetKey` can open a document
+outside the visible rows. Changes to file names, sizes or modification times
+refresh discovery and preserve open drafts. Resolve project validation
+errors before placing assets.
 
-In the document strip, **+** opens Create and **Save as** copies a model or effect under a new identity. Page with the arrows. The **x** closes the active tab. An asterisk means unsaved edits. Use **Ctrl+N**, **Ctrl+S**, **Ctrl+Shift+S**, **Ctrl+W**, **Ctrl+Tab**, **Ctrl+Z** and **Ctrl+Y** for new, save, save as, close, next tab, undo and redo. Text entry and dialogs take priority.
+In the Assets document strip, **+** opens Create and **Save as** copies the
+active document under a new identity. Page with the arrows. The **x** closes
+the active tab. An asterisk means unsaved edits. Use **Ctrl+N**, **Ctrl+S**,
+**Ctrl+Shift+S**, **Ctrl+W**, **Ctrl+Tab**, **Ctrl+Z** and **Ctrl+Y** for
+new, save, save as, close, next tab, undo and redo. Text entry and dialogs
+take priority. World uses **Ctrl+S** to save the active composition. Its first
+save prompts for a destination.
 
-**Search project** filters by display name, typed key or path relative
-to `resources/assets` for models or `resources` for prefabs, ignoring ASCII case. Filtering leaves the open draft, inspector and Save target unchanged. The filter survives
-tab changes. **Enter** finishes editing and **Esc** undoes the current edit.
-
-**Used by (authored)** lists direct authored references in compositions and mesh effects.
+**Used by (authored)** lists direct references from compositions, model
+appearances and mesh effects.
 Game-selected IDs are outside this list. **Edit in World** opens a prefab's
 shared definition. Save or discard edits to a different World definition first.
 In Assets, open the prefab or scene directly to edit it in isolation. Use the
@@ -4389,14 +4396,12 @@ the end starts at zero. Hover or focus a button for its tooltip. Use
 Navigating a preview in **Assets** leaves the World
 camera and scene selection unchanged.
 
-Assets checks for effects on entry and about once a second while active.
-It opens the first listed effect on initial discovery unless an effect is
-already open or the application requested a specific `assetKey`.
-An explicit open failure remains visible.
-**New effect** and **Save as** update the list immediately. Discovery leaves
-the open effect in memory. Use **Reload** to read external edits to that file.
+Use **Project → FX** to find effects. A preset with `particle:*` opens the
+first discovered effect. A specific target reports an error if it cannot
+open. Discovery preserves the current draft. Use **Reload** to read
+external edits to that file.
 
-In an effect document, select an effect and emitter on the left. Choose the
+In an effect document, select an emitter on the left. Choose the
 **Module** dropdown in the right inspector above its parameters.
 Each list and the inspector scroll independently. The wheel over the
 preview zooms the camera. **Pause** and **Play** control playback.

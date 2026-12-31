@@ -57,15 +57,15 @@ namespace gts::tools
         // Only owned editor values can cross worlds. Rebuild the preview from the in-memory effect.
         dialogueSession.previewCanvasSize.reset();
         EngineToolShellSystem next(preview, std::move(dialogueSession), *markerCatalog);
-        next.pendingReload        = std::move(pendingReload);
-        next.projectOpen          = projectOpen;
-        next.activeWorkspace      = activeWorkspace;
-        next.editingEffect        = editingEffect;
-        next.initialEffectPending = initialEffectPending;
-        next.particleSession      = std::move(particleSession);
-        next.inactiveEffects      = std::move(inactiveEffects);
-        next.assetSession         = std::move(assetSession);
-        *this                     = std::move(next);
+        next.pendingReload          = std::move(pendingReload);
+        next.projectOpen            = projectOpen;
+        next.activeWorkspace        = activeWorkspace;
+        next.editingEffect          = editingEffect;
+        next.initialEffectSelection = initialEffectSelection;
+        next.particleSession        = std::move(particleSession);
+        next.inactiveEffects        = std::move(inactiveEffects);
+        next.assetSession           = std::move(assetSession);
+        *this                       = std::move(next);
     }
 
     bool EngineToolShellSystem::updateDialoguePreview(UiSystem& ui, float dt)
@@ -177,11 +177,15 @@ namespace gts::tools
 
         if (activeWorkspace == ToolWorkspace::Assets && editingEffect)
         {
-            if (initialEffectPending && !effectRows.empty())
+            if (initialEffectSelection && (particleSession.hasAsset() || !effectRows.empty()))
             {
-                initialEffectPending = false;
-                if (!particleSession.hasAsset())
-                    focusEffect(effectRows.front().id, state.status);
+                if (particleSession.hasAsset() || focusEffect(effectRows.front().id, state.status))
+                {
+                    particleSession.selectEmitter(initialEffectSelection->emitter);
+                    particleSession.selectModule(initialEffectSelection->module);
+                    previewCoordinator.resetParticlePreview();
+                }
+                initialEffectSelection.reset();
             }
             particleSession.clampSelection();
         }
@@ -407,18 +411,13 @@ namespace gts::tools
                 assetSession.select(options.assetKey);
             else
             {
-                initialEffectPending = options.assetKey == "particle:*";
-                if (!initialEffectPending)
+                initialEffectSelection = EffectSelection{options.hasSelectedEmitter ? options.selectedEmitter : 0,
+                                                         options.hasSelectedModule ? options.selectedModule : 0};
+                if (options.assetKey != "particle:*")
                 {
                     const auto path = ParticleEditorSession::projectDirectory() / options.assetKey.substr(9);
-                    if (focusEffect(path.generic_string(), status))
-                    {
-                        if (options.hasSelectedEmitter)
-                            particleSession.selectEmitter(options.selectedEmitter);
-                        if (options.hasSelectedModule)
-                            particleSession.selectModule(options.selectedModule);
-                        previewCoordinator.resetParticlePreview();
-                    }
+                    if (!focusEffect(path.generic_string(), status))
+                        initialEffectSelection.reset();
                 }
             }
         }
