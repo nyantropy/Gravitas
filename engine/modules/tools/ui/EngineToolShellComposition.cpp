@@ -9,6 +9,7 @@
 #include "ToolTheme.h"
 #include "ToolWorkspaceLayout.h"
 #include "UiComposition.h"
+#include "UiSurfaceMetrics.h"
 #include "UiWidget.h"
 
 namespace gts::tools
@@ -19,7 +20,7 @@ namespace gts::tools
         panes.emplace_back(std::make_unique<WorkspaceTabsPane>());
         panes.emplace_back(std::make_unique<DocumentTabsPane>(commands));
         panes.emplace_back(std::make_unique<ToolToolbarPane>());
-        panes.emplace_back(std::make_unique<SceneBrowserPane>());
+        panes.emplace_back(std::make_unique<ObjectBrowserPane>());
         panes.emplace_back(std::make_unique<AssetBrowserPane>());
         panes.emplace_back(std::make_unique<EffectHierarchyPane>());
         panes.emplace_back(std::make_unique<PreviewPane>());
@@ -68,6 +69,18 @@ namespace gts::tools
             pane->build(
                 widgetContext, context.root, &font, resolved == nullptr ? gts::ui::fillLayout() : resolved->layout);
         }
+        const ToolDockSettings defaults;
+        splitters[LeftDock].build(widgetContext,
+                                  context.root,
+                                  {UiDockEdge::Left, "Left pane width", static_cast<float>(defaults.pixels[LeftDock])});
+        splitters[RightDock].build(
+            widgetContext,
+            context.root,
+            {UiDockEdge::Right, "Inspector width", static_cast<float>(defaults.pixels[RightDock])});
+        splitters[ProjectDock].build(
+            widgetContext,
+            context.root,
+            {UiDockEdge::Bottom, "Project height", static_cast<float>(defaults.pixels[ProjectDock])});
     }
 
     void EngineToolShellComposition::update(UiCompositionContext& context)
@@ -123,9 +136,9 @@ namespace gts::tools
         toolbarChrome.setVisible(widgetContext, true);
         statusChrome.setVisible(widgetContext, view.bottomBarHeight > 0.0f);
         if (view.shortcut &&
-            (*view.shortcut == ToolCommandType::Undo || *view.shortcut == ToolCommandType::Redo ||
-             *view.shortcut == ToolCommandType::SaveAsset || *view.shortcut == ToolCommandType::SaveDocument ||
-             *view.shortcut == ToolCommandType::SaveParticleEffect))
+            (*view.shortcut == ToolCommandType::ToggleViewport || *view.shortcut == ToolCommandType::Undo ||
+             *view.shortcut == ToolCommandType::Redo || *view.shortcut == ToolCommandType::SaveAsset ||
+             *view.shortcut == ToolCommandType::SaveDocument || *view.shortcut == ToolCommandType::SaveParticleEffect))
             commands.push(*view.shortcut);
         resolvePaneLayouts();
         for (auto& pane : panes)
@@ -136,11 +149,38 @@ namespace gts::tools
                          resolved == nullptr ? gts::ui::fillLayout() : resolved->layout,
                          resolved != nullptr && resolved->visible);
         }
+        const auto&      metrics = widgetContext.document.surfaceMetrics();
+        const float      dx      = metrics.normalizedWidth(5);
+        const float      dy      = metrics.normalizedHeight(5);
+        const std::array handles{
+            toolui::rect(view.viewportX - dx, view.viewportY, dx, view.viewportHeight),
+            toolui::rect(view.viewportX + view.viewportWidth, view.viewportY, dx, view.viewportHeight),
+            toolui::rect(0, view.viewportY + view.viewportHeight, 1, dy)};
+        for (size_t i = 0; i < splitters.size(); ++i)
+        {
+            const auto& dock    = view.docks[i];
+            const bool  visible = dock.pixels > 0 && (i != ProjectDock || view.projectOpen);
+            splitters[i].sync(widgetContext, handles[i], visible, dock.pixels, dock.minimum, dock.maximum);
+        }
     }
 
     void EngineToolShellComposition::onEvent(UiCompositionContext& context, UiEvent& event)
     {
         gts::ui::UiWidgetContext widgetContext(context);
+        for (size_t i = 0; i < splitters.size(); ++i)
+        {
+            splitters[i].onEvent(widgetContext, event);
+            if (const auto change = splitters[i].consumeChange())
+            {
+                ToolCommand resize(ToolCommandType::ResizePane);
+                resize.index      = i;
+                resize.floatValue = change->pixels;
+                resize.boolValue  = change->finished;
+                commands.push(std::move(resize));
+            }
+            if (event.consumed)
+                return;
+        }
         for (auto& pane : panes)
         {
             const ResolvedPaneLayout* resolved = resolvedLayoutFor(pane->descriptor().id);
@@ -155,6 +195,8 @@ namespace gts::tools
         for (auto& pane : panes)
             pane->destroy(widgetContext);
 
+        for (auto& splitter : splitters)
+            splitter.destroy(widgetContext);
         context.ui.removeNode(context.surface, markerLayer);
         markers.clear();
         statusChrome.destroy(widgetContext);
@@ -170,15 +212,9 @@ namespace gts::tools
         for (const auto& pane : panes)
             descriptors.push_back(pane->descriptor());
 
-        for (auto& pane : descriptors)
-            if (pane.id == ToolPaneId::AssetBrowser)
-                pane.preferredSize = !view.projectOpen                                               ? .058f
-                                     : view.activeWorkspace == ToolWorkspace::World || view.isolated ? .42f
-                                     : view.editingEffect                                            ? .62f
-                                                                                                     : 1.f;
         if (view.isolated)
             for (auto& pane : descriptors)
-                if (pane.id == ToolPaneId::SceneBrowser)
+                if (pane.id == ToolPaneId::ObjectBrowser)
                     pane.visibleInAssets = true;
         if (view.editingEffect)
             for (auto& pane : descriptors)
@@ -186,6 +222,11 @@ namespace gts::tools
                 pane.visibleInAssets       = pane.visibleInParticles;
                 pane.preferredSizeInAssets = pane.preferredSizeInParticles;
             }
+        if (view.maximized)
+            for (auto& pane : descriptors)
+                if (pane.dockArea == ToolDockArea::Left || pane.dockArea == ToolDockArea::Right ||
+                    pane.dockArea == ToolDockArea::Bottom)
+                    pane.visibleInAssets = pane.visibleInWorld = false;
         descriptors     = applyToolWorkspacePaneRoles(descriptors, view.activeWorkspace);
         resolvedLayouts = resolveToolPaneLayouts(descriptors, view.activeWorkspace, toolDockLayoutBoundsFromView(view));
     }

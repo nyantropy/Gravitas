@@ -41,7 +41,6 @@ namespace gts::tools
         ObjectTreeBookmark                        tree;
         std::optional<ToolCameraPose>             camera;
         bool                                      sceneFile = false;
-        bool                                      objects   = false;
         bool                                      anchored  = false;
     };
 
@@ -126,7 +125,6 @@ namespace gts::tools
         Entity                                 strokeEntity = INVALID_ENTITY;
         std::optional<glm::vec2>               lastStamp;
         NodeInspector                          inspector;
-        bool                                   details = false;
         std::string                            attachmentName;
         std::vector<gts::ui::UiDropdownOption> parentChoices;
 
@@ -139,7 +137,6 @@ namespace gts::tools
         std::vector<Entity>                         liveTargets;
 
         WorldObjectTree tree;
-        bool            hierarchy      = false;
         Entity          revealed       = INVALID_ENTITY;
         float           refreshSeconds = 0;
     };

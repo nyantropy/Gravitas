@@ -2238,10 +2238,23 @@ sample without reporting it twice. Cancel reports the value from the start
 of the drag so the owner can restore it.
 
 Focused `UiNavigationRole::Slider` nodes receive `UiEventType::NavigationAdjust`
-for **Left/Right**. The widget commits one step per adjustment.
+for **Left/Right** by default. Set `UiNavigationNodeDesc::verticalAdjustment`
+to use **Up/Down** instead. The widget commits one step per adjustment.
 Use `gts::ui::stepValue(value, step, stepCount)` from the same header for
 matching buttons. It applies a signed number of steps in decimal units,
 preserving an off-grid starting value. The caller clamps the result.
+
+Build a [`gts::ui::UiSplitterWidget`](engine/modules/rendering/core/ui/UiSplitterWidget.h)
+for an interactive pane boundary. Pass a `UiSplitterDesc` with the pane's
+dock edge, accessible name and default extent in pixels. Use Left or Right
+for a width and Top or Bottom for a height. Fill is invalid. The parent
+owns the pane sizes and positions the handle with
+`sync(context, layout, visible, pixels, minimum, maximum)`. Forward events to
+`onEvent` and apply `consumeChange()` results to the pane. Each reports the
+clamped extent in pixels. Dragging uses pointer capture. Cancellation restores
+the starting extent. Double-click restores the default. Arrow keys move the
+focused divider eight pixels along its axis. Persist the size when `finished`
+is true.
 
 For an RGBA preview, build a [`gts::ui::UiColorSwatchWidget`](engine/modules/rendering/core/ui/UiColorSwatchWidget.h)
 with `build(context, parent, layout)`. Give it approximately six times
@@ -4031,9 +4044,26 @@ and skips rendering the World viewport. Returning to the graph resumes
 the scene. Use normal scene playtesting for in-world visuals, game UI
 styling, conditions, state changes and interaction screens.
 
-World lists all registered scenes and highlights the loaded one. Use the
-wheel over the list, or focus the tools with **Tab** and move with
-**Up/Down**. Click a scene or press **Enter** to load it. The tool shell
+In **World**, the **Scene** dropdown in the toolbar shows the current host
+scene. Open it to choose another registered scene. **Reload** restarts the
+current one. A scene change prompts before discarding a dirty World draft.
+**Objects** stays on the left. Selecting an object in the hierarchy or viewport
+updates **Details** on the right. The active document and its save button
+appear above the hierarchy. An asterisk marks unsaved edits.
+
+Drag the dividers to resize either side or the bottom **Project** browser.
+Double-click a divider to reset it, or focus it and use the arrow keys.
+Click **Project** to collapse or reopen it. **F11** toggles the expanded
+viewport in World and Assets while retaining the toolbar. Isolated prefab
+and scene editors share the same arrangement. **Dialogue** keeps its own layout.
+
+Set `config.tools.layoutPath` to a host-selected local file to remember
+sizes and Project visibility across launches. An empty path keeps settings
+in memory. Version 1 JSON stores positive pixel sizes in `left`, `right`
+and `project`, plus `open` for the Project pane. Window limits apply to the
+displayed sizes. Temporary viewport expansion is session-local.
+
+The tool shell
 reserves **Up/Down** for navigation while it has keyboard focus. Clicking
 the viewport returns keyboard control to the camera. When a click changes
 focus, **Up/Down** routing switches on release so the click or drag can
@@ -4149,7 +4179,6 @@ relinks only the selected placement. **Unpack** changes the link into a group
 with the same transform and one level of editable contents. Nested links stay
 linked. A definition that owns markers must keep its scope. **Save as** copies
 the active document with a new ID and leaves existing references intact.
-The **Scenes** tab lists registered host scenes.
 
 Use **Ctrl+click** to toggle objects and **Shift+click** to select a hierarchy
 range. Both work in the viewport and hierarchy. A selected branch counts once,
@@ -4161,7 +4190,7 @@ selection center or active object pivot in the common parent's coordinates.
 restores the original branches and selection and keeps the new file.
 Save the parent separately to persist the replacement. Changes to a saved
 child refresh dependent previews while keeping parent drafts and history.
-Use **Reload Scene** to rebuild game-owned placements. To rebind an in-memory
+Use **Reload** to rebuild game-owned placements. To rebind an in-memory
 draft against a current catalogue, call `CompositionLibrary::resolveReferences`
 on a copy and accept it after validation. External edits to dirty sources
 require resolving the conflict before publishing.
@@ -4187,8 +4216,8 @@ under a group or back to **Root**. This preserves the world pose and rejects
 duplicate sibling names, cycles and transforms that require shear. Edit
 local position, rotation in degrees and nonzero scale in **Details**.
 
-The collapsible **Project** panel on the left is shared by World and Assets.
-Choose a folder or search. Click a row to select it. Double-click or use **Open**
+The collapsible **Project** panel spans the bottom of World and Assets.
+Choose a folder or search. Click a tile to select it. Double-click or use **Open**
 to edit it. In World drag a model or prefab thumbnail over a surface to
 preview its placement. A prefab drag shows model geometry and bounds.
 Release to create the linked instance, including its lights and effects. Escape
@@ -4211,7 +4240,7 @@ Edits to other live scene entities stay in that scene. **Save** records
 only the active composition. World records completed
 editor changes in its document. Transient simulation changes are excluded.
 
-Select an authored visual and open **Details**. Choose **Visual** to replace
+Select an authored visual. In **Details**, choose **Visual** to replace
 its asset while retaining the part name, local transform, tint override,
 collider override and named children. Inherited shapes follow the new asset.
 The replacement gets a new entity identity. Undo and redo also replace the entity.
@@ -4237,7 +4266,7 @@ save keeps the draft. Opening another placement in World or changing host
 scenes prompts before discarding unsaved edits. Choose **Cancel** to
 keep editing or **Discard** to proceed.
 
-**Reload Scene** restarts the current host scene. World prompts before
+**Reload** restarts the current host scene. World prompts before
 discarding unsaved edits. It reads the saved document and its linked
 definitions from the project, then restores the camera, open document,
 expanded branches and surviving selection by attachment name. A successful
@@ -4299,8 +4328,9 @@ In **Project**, scroll with the wheel. Choose **All**, **Model**, **Prefab**,
 World and in composition documents. Use `scene:` to find authored scenes.
 **Search project** matches names, typed keys and resource paths without
 regard to ASCII case. **Enter** finishes text entry and **Esc** cancels
-it. Filtering or selecting a row leaves the open draft and Save target
+it. Filtering or selecting a tile leaves the open draft and Save target
 unchanged. Double-click or use **Open** to edit the selected resource.
+For marker types, **Add** or a double-click adds the marker in the active composition.
 
 Assets discovers project files on entry and refreshes the catalogue about
 once a second while active. A preset's `assetKey` can open a document
@@ -4326,7 +4356,7 @@ to orbit, middle drag to pan, and the wheel to zoom. Drop a resource onto
 a surface or the floor grid. For a selected model, **Create → Prefab → From model**
 places it at the origin with its authored scale and selected variant.
 Both views use the same draft, revision and undo history. World links update
-on returning to the active placement. Use **Reload Scene** to rebuild gameplay.
+on returning to the active placement. Use **Reload** to rebuild gameplay.
 The camera frames transformed model and terrain bounds.
 
 Drag the model to orbit and scroll over the preview to zoom. The

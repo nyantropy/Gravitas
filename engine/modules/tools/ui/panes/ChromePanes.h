@@ -4,6 +4,7 @@
 #include <string>
 
 #include "OverlayMenu.h"
+#include "UiDropdownWidget.h"
 #include "ToolCommandDialog.h"
 #include "ToolPaneBase.h"
 #include "ToolStringUtils.h"
@@ -90,19 +91,21 @@ namespace gts::tools
         void destroy(gts::ui::UiWidgetContext& context) override;
 
         private:
-        gts::ui::UiStackWidget  sceneGroup;
-        gts::ui::UiLabelWidget  sceneCaption;
-        gts::ui::UiLabelWidget  sceneLabel;
-        gts::ui::UiLabelWidget  workspaceInfo;
-        gts::ui::UiPanelWidget  actionGroup;
-        gts::ui::UiButtonWidget reloadScene;
-        ToolCommandDialog       confirmReload;
-        ToolToolbarRow          actions;
-        ToolToolbarRow          worldActions;
-        gts::ui::UiButtonWidget place;
-        gts::ui::UiButtonWidget editPrefab;
-        OverlayMenu             overlays;
-        gts::ui::UiButtonWidget colliderGuides;
+        gts::ui::UiStackWidget    sceneGroup;
+        gts::ui::UiLabelWidget    sceneCaption;
+        gts::ui::UiLabelWidget    sceneLabel;
+        gts::ui::UiDropdownWidget scenes;
+        gts::ui::UiLabelWidget    workspaceInfo;
+        gts::ui::UiPanelWidget    actionGroup;
+        gts::ui::UiButtonWidget   reloadScene;
+        gts::ui::UiButtonWidget   viewport;
+        ToolCommandDialog         confirmReload;
+        ToolToolbarRow            actions;
+        ToolToolbarRow            worldActions;
+        gts::ui::UiButtonWidget   place;
+        gts::ui::UiButtonWidget   editPrefab;
+        OverlayMenu               overlays;
+        gts::ui::UiButtonWidget   colliderGuides;
     };
 
     class StatusBarPane final : public ToolPaneBase

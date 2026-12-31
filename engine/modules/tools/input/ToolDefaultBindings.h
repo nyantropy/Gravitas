@@ -12,6 +12,7 @@ namespace gts::input::defaults::tools
     inline constexpr const char* DeleteAction          = "engine.tools.delete";
     inline constexpr const char* ContextMenuAction     = "engine.tools.context_menu";
     inline constexpr const char* KeyboardMenuAction    = "engine.tools.keyboard_menu";
+    inline constexpr const char* MaximizeAction        = "engine.tools.maximize";
     inline constexpr const char* NewAction             = "engine.tools.new";
     inline constexpr const char* SaveAction            = "engine.tools.save";
     inline constexpr const char* SaveAsAction          = "engine.tools.save_as";

@@ -8,12 +8,6 @@ namespace gts::tools
 {
     namespace
     {
-        float sidePaneHeight(const ToolDockLayoutBounds& bounds)
-        {
-            const float statusTop = std::max(bounds.centerY, 1.0f - bounds.statusBarHeight);
-            return std::max(0.0f, statusTop - bounds.centerY);
-        }
-
         std::vector<size_t> collectVisibleArea(const std::vector<PaneDescriptor>&     descriptors,
                                                const std::vector<ResolvedPaneLayout>& resolved,
                                                ToolDockArea                           area)
@@ -159,26 +153,23 @@ namespace gts::tools
                            resolved,
                            workspace,
                            ToolDockArea::Left,
-                           {0.0f, bounds.centerY, std::clamp(bounds.leftWidth, 0.0f, 0.45f), sidePaneHeight(bounds)});
+                           {0.0f, bounds.centerY, bounds.leftWidth, bounds.centerHeight});
         resolveOverlayArea(descriptors,
                            resolved,
                            workspace,
                            ToolDockArea::Center,
                            {bounds.centerX, bounds.centerY, bounds.centerWidth, bounds.centerHeight});
-        resolveStackedArea(descriptors,
-                           resolved,
-                           workspace,
-                           ToolDockArea::Right,
-                           {std::max(0.0f, 1.0f - std::clamp(bounds.rightWidth, 0.0f, 0.45f)),
-                            bounds.centerY,
-                            std::clamp(bounds.rightWidth, 0.0f, 0.45f),
-                            sidePaneHeight(bounds)});
-        resolveOverlayArea(
+        resolveStackedArea(
             descriptors,
             resolved,
             workspace,
-            ToolDockArea::Bottom,
-            {bounds.centerX, bounds.centerY + bounds.centerHeight, bounds.centerWidth, bounds.bottomHeight});
+            ToolDockArea::Right,
+            {std::max(0.0f, 1.0f - bounds.rightWidth), bounds.centerY, bounds.rightWidth, bounds.centerHeight});
+        resolveOverlayArea(descriptors,
+                           resolved,
+                           workspace,
+                           ToolDockArea::Bottom,
+                           {0, bounds.centerY + bounds.centerHeight, 1, bounds.bottomHeight});
         resolveOverlayArea(descriptors,
                            resolved,
                            workspace,

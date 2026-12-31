@@ -4,6 +4,7 @@
 #include <optional>
 #include <memory>
 #include "MarkerToolCatalog.h"
+#include "EngineToolWorkspaceComponent.h"
 #include <string>
 #include <vector>
 
@@ -23,7 +24,7 @@ namespace gts::tools
         WorkspaceTabs,
         DocumentTabs,
         ToolToolbar,
-        SceneBrowser,
+        ObjectBrowser,
         AssetBrowser,
         Dialogue,
         EffectHierarchy,
@@ -136,8 +137,8 @@ namespace gts::tools
         ColliderSource                         colliderSource = ColliderSource::Volume;
         std::string                            status;
         std::vector<ToolSelectableRowData>     scenes;
-        bool                                   hierarchy        = false;
-        bool                                   details          = false;
+        std::array<DockRange, DockCount>       docks{};
+        bool                                   maximized        = false;
         bool                                   editingScene     = false;
         UiHandle                               objectMenuTarget = UI_INVALID_HANDLE;
         UiVec2                                 objectMenuPosition{};

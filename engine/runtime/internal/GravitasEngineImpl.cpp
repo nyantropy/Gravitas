@@ -114,7 +114,8 @@ GravitasEngine::Impl::Impl(EngineConfig config)
                                             {gts::execution::rendererExecutionInputs(), rendererInstaller},
                                             engineConfig.tools.dialogueDirectory,
                                             engineConfig.tools.dialogueCatalog,
-                                            engineConfig.tools.markerCatalog});
+                                            engineConfig.tools.markerCatalog,
+                                            engineConfig.tools.layoutPath});
         installEngineModule(*toolRuntime);
     }
 }

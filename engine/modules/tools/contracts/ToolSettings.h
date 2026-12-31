@@ -18,4 +18,5 @@ struct ToolSettings
     std::filesystem::path           dialogueDirectory;
     gts::tools::DialogueToolCatalog dialogueCatalog;
     gts::tools::MarkerToolCatalog   markerCatalog;
+    std::filesystem::path           layoutPath;
 };

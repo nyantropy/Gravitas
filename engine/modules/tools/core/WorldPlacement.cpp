@@ -201,7 +201,7 @@ namespace gts::tools
         const bool      downward = std::exchange(drop, false);
         CompositionEdit edit;
         const auto*     node = findNode(world, entity, &edit.path);
-        if (!details || state.selectedEntity != entity || !node)
+        if (state.selectedEntity != entity || !node)
         {
             placing = INVALID_ENTITY;
             return;

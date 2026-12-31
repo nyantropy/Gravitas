@@ -1,5 +1,5 @@
 #include "AssetPanes.h"
-#include "ToolStringUtils.h"
+#include "UiSurfaceMetrics.h"
 #include <string>
 #include <set>
 #include <algorithm>
@@ -8,8 +8,13 @@
 
 namespace gts::tools
 {
+    namespace
+    {
+        constexpr std::array filters{"", "model:", "prefab:", "particle:", "marker:", "material:"};
+    }
+
     AssetBrowserPane::AssetBrowserPane()
-        : ToolPaneBase({ToolPaneId::AssetBrowser, ToolDockArea::Left, "Project", true, true, true})
+        : ToolPaneBase({ToolPaneId::AssetBrowser, ToolDockArea::Bottom, "Project", true, true, true})
     {
     }
 
@@ -23,27 +28,30 @@ namespace gts::tools
         auto column       = gts::ui::fillLayout();
         column.layoutMode = UiLayoutMode::Dock;
         context.ui.setLayout(context.surface, content(), column);
-        auto header = dockRow(context, content(), UiDockEdge::Top, 38);
-        toggle.build(context, header, button("", toolui::rect(.01f, .03f, .38f, .93f), ToolTheme::buttonTextScale));
+        const auto header = dockRow(context, content(), UiDockEdge::Top, 42);
+        toggle.build(context, header, button("", toolui::rect(.005f, .17f, .09f, .76f), ToolTheme::buttonTextScale));
         create.build(
-            context, header, button("Create", toolui::rect(.40f, .03f, .31f, .93f), ToolTheme::buttonTextScale));
-        open.build(context, header, button("Open", toolui::rect(.72f, .03f, .27f, .93f), ToolTheme::buttonTextScale));
+            context, header, button("Create", toolui::rect(.1f, .17f, .072f, .76f), ToolTheme::buttonTextScale));
+        open.build(context, header, button("Open", toolui::rect(.177f, .17f, .06f, .76f), ToolTheme::buttonTextScale));
+        search.build(context, header, font, "Search project", toolui::rect(.248f, .14f, .22f, .82f));
+        for (size_t i = 0; i < kinds.size(); ++i)
+            kinds[i].build(context,
+                           header,
+                           button("", toolui::rect(.479f + i * .054f, .17f, .052f, .76f), ToolTheme::smallTextScale));
+        folders.build(context, header, toolDropdown(font, "Folder", toolui::rect(.811f, .17f, .183f, .76f)));
         body        = context.ui.createNode(context.surface, UiNodeType::Container, content());
         column.dock = UiDockEdge::Fill;
         context.ui.setLayout(context.surface, body, column);
-        search.build(context, body, font, "Search project");
-        auto row = dockRow(context, body, UiDockEdge::Top, 34);
-        for (size_t i = 0; i < kinds.size(); ++i)
-            kinds[i].build(
-                context, row, button("", toolui::rect(i / 6.f + .003f, .03f, .161f, .94f), ToolTheme::smallTextScale));
-        auto location = dockRow(context, body, UiDockEdge::Top, 36);
-        folders.build(context, location, toolDropdown(font, "Folder", toolui::rect(.01f, .03f, .98f, .94f)));
-        ToolListSectionDesc list;
-        list.title              = "Resources";
-        list.stackLayout        = {};
-        list.headerHeightPixels = 27;
-        list.rowHeightPixels    = 38;
-        assets.build(context, body, font, list);
+        const auto caption = dockRow(context, body, UiDockEdge::Top, 25);
+        info.build(context,
+                   caption,
+                   label("", toolui::rect(.009f, 0, .98f, 1), ToolTheme::mutedText, ToolTheme::smallTextScale));
+        gts::ui::UiScrollViewDesc viewport;
+        viewport.wheelStepPixels = 115;
+        viewport.indicatorColor  = ToolTheme::focus;
+        scroll.build(context, body, viewport);
+        grid = context.ui.createNode(context.surface, UiNodeType::Container, scroll.root());
+        gts::ui::setWidgetState(context, grid, true, true, false);
     }
 
     void AssetBrowserPane::update(gts::ui::UiWidgetContext& context,
@@ -64,18 +72,21 @@ namespace gts::tools
 
         gts::ui::setWidgetState(context, body, view.projectOpen, view.projectOpen, false);
         syncToolButton(context, toggle, true, view.projectOpen ? "-  Project" : "+  Project", true, view.projectOpen);
-        syncToolButton(context, open, view.projectOpen, "Open", false, false);
-        if (!view.projectOpen)
-            return;
-        search.sync(context, view.assetSearch);
+
+        search.sync(context, view.assetSearch, view.projectOpen);
+        gts::ui::setWidgetState(context, folders.root(), view.projectOpen, view.projectOpen, view.projectOpen);
         constexpr std::array labels{"All", "Model", "Prefab", "FX", "Marks", "Mat"};
-        constexpr std::array keys{"", "model:", "prefab:", "particle:", "marker:", "material:"};
+
         for (size_t i = 0; i < kinds.size(); ++i)
-            syncToolButton(context, kinds[i], true, labels[i], true, view.assetSearch == keys[i]);
+            syncToolButton(context, kinds[i], view.projectOpen, labels[i], true, view.assetSearch == filters[i]);
+        if (!view.projectOpen)
+        {
+            syncToolButton(context, open, false, "Open", false, false);
+            return;
+        }
         std::set<std::string> paths;
         rows.clear();
-        std::string usage;
-        bool        canOpen = false;
+        const ToolSelectableRowData* selection = nullptr;
         for (const auto& entry : view.assets)
         {
             if (!entry.folder.empty())
@@ -85,10 +96,7 @@ namespace gts::tools
             auto& row    = rows.emplace_back(entry);
             row.selected = entry.id == selected;
             if (row.selected)
-            {
-                canOpen = true;
-                usage   = row.usage;
-            }
+                selection = &entry;
         }
         options         = {{0, "All folders"}};
         uint32_t choice = 0;
@@ -104,8 +112,96 @@ namespace gts::tools
         if (!folder.empty() && folder != "Markers" && !folder.starts_with("Runtime"))
             options.insert(options.begin() + 1, {UINT32_MAX, "+ Create or import here"});
         folders.sync(context, options, choice);
-        syncToolButton(context, open, true, "Open", canOpen, false);
-        assets.sync(context, rows, usage.empty() ? "Resources" : toolui::compact(usage, 29));
+        const bool marker = selection && selection->id.starts_with("marker:");
+        syncToolButton(context, open, true, marker ? "Add" : "Open", selection != nullptr, false);
+        std::string hint;
+        if (rows.empty())
+            hint = "No results. Try clearing search or choosing All folders.";
+        else if (selection)
+        {
+            hint = selection->primary + "   /   " + selection->secondary;
+            if (selection->placeable)
+                hint += selection->id.starts_with("material:") ? "   |   Drag onto the model to assign"
+                                                               : "   |   Drag into the viewport to place";
+            if (!selection->usage.empty())
+                hint += "   |   " + selection->usage;
+        }
+        else
+        {
+            hint = std::to_string(rows.size()) + (rows.size() == 1 ? " resource" : " resources");
+            if (view.activeWorkspace == ToolWorkspace::World || view.isolated)
+                hint += "    |    Drag models and prefabs into the viewport";
+            hint += "    |    Double-click to open";
+        }
+        info.setText(context, hint);
+
+        const auto& metrics = context.document.surfaceMetrics();
+        auto        cells   = toolui::rect(.005f, 0, .985f, 1);
+        cells.layoutMode    = UiLayoutMode::Grid;
+        cells.gridColumns   = std::max(1, metrics.pixelWidth() / 144);
+        cells.gridRows      = std::max(1, (static_cast<int>(rows.size()) + cells.gridColumns - 1) / cells.gridColumns);
+        cells.gridColumnGap = metrics.normalizedWidth(6);
+        cells.gridRowGap    = metrics.normalizedHeight(6);
+        cells.constraints.preferredHeight = {UiLayoutUnit::Pixels, 115.f * cells.gridRows};
+        context.ui.setLayout(context.surface, grid, cells);
+        const auto key = rows.empty() ? std::string{} : rows.front().id;
+        if (firstKey != key)
+        {
+            scroll.setContentOffset(context, {});
+            firstKey = key;
+        }
+        while (tiles.size() > rows.size())
+        {
+            tiles.back().button.destroy(context);
+            tiles.pop_back();
+        }
+        for (size_t i = 0; i < rows.size(); ++i)
+        {
+            const auto& row  = rows[i];
+            auto        item = gts::ui::fillLayout();
+            item.gridColumn  = static_cast<int>(i) % cells.gridColumns;
+            item.gridRow     = static_cast<int>(i) / cells.gridColumns;
+            if (i == tiles.size())
+            {
+                auto& tile        = tiles.emplace_back();
+                auto  desc        = toolButton(font, "", item, ToolTheme::smallTextScale, UiHorizontalAlign::Center);
+                desc.semanticRole = UiSemanticRole::ListItem;
+                desc.labelLayout  = toolui::rect(.025f, .69f, .95f, .30f);
+                tile.button.build(context, grid, desc);
+                tile.thumbnail.build(context, tile.button.root(), image(toolui::rect(.04f, .035f, .92f, .65f)));
+                tile.icon.build(context, tile.button.root(), toolui::rect(.32f, .11f, .36f, .5f));
+            }
+            auto& tile = tiles[i];
+            context.ui.setLayout(context.surface, tile.button.root(), item);
+            syncToolButton(
+                context, tile.button, true, row.primary, true, row.selected, ToolButtonStyle::Action, row.warning);
+            const bool preview = !row.thumbnail.empty();
+            tile.thumbnail.setVisible(context, preview);
+            gts::ui::setWidgetState(context, tile.icon.root(), !preview, false, false);
+            if (preview)
+            {
+                UiImageData picture;
+                picture.imageAsset = row.thumbnail;
+                picture.fitInside  = true;
+                context.ui.setPayload(context.surface, tile.thumbnail.root(), picture);
+            }
+            else if (row.kind == ObjectKind::Effect)
+                tile.icon.sync(context, "objects/effect", ToolTheme::curveViolet);
+            else if (row.id.starts_with("marker:"))
+                tile.icon.sync(context, "objects/light", ToolTheme::curveYellow);
+            else if (row.id.starts_with("prefab:"))
+                tile.icon.sync(context, "objects/prefab", ToolTheme::focus);
+            else if (row.id.starts_with("scene:"))
+                tile.icon.sync(context, "objects/terrain", ToolTheme::curveGreen);
+            else
+                tile.icon.sync(context, "objects/cube", ToolTheme::icon);
+            UiDragSourceDesc drag;
+            drag.enabled       = row.placeable;
+            drag.allowDrop     = false;
+            drag.payload.type  = "world.asset";
+            drag.payload.label = row.id;
+            context.ui.registerDragSource(context.surface, tile.button.root(), drag);
+        }
     }
 
     void AssetBrowserPane::onEvent(gts::ui::UiWidgetContext& context,
@@ -145,23 +241,30 @@ namespace gts::tools
             kinds[i].onEvent(context, event);
             if (kinds[i].consumePressed())
             {
-                ToolCommand          filter(ToolCommandType::FilterAssets);
-                constexpr std::array keys{"", "model:", "prefab:", "particle:", "marker:", "material:"};
-                filter.value = keys[i];
+                ToolCommand filter(ToolCommandType::FilterAssets);
+
+                filter.value = filters[i];
                 folder.clear();
                 commands.push(std::move(filter));
             }
         }
         open.onEvent(context, event);
-        assets.onEvent(context, event);
-        bool   launch = open.consumePressed();
-        size_t index  = 0;
-        if (assets.consumeRowPressed(index) && index < rows.size())
+        scroll.onEvent(context, event);
+        bool launch = open.consumePressed();
+        for (size_t i = 0; i < tiles.size(); ++i)
         {
-            const auto now = std::chrono::steady_clock::now();
-            launch         = selected == rows[index].id && now - lastClick < std::chrono::milliseconds(400);
-            selected       = rows[index].id;
-            lastClick      = now;
+            auto& button = tiles[i].button;
+            if (!button.contains(event))
+                continue;
+            button.onEvent(context, event);
+            if (button.consumePressed())
+            {
+                const auto now = std::chrono::steady_clock::now();
+                launch         = selected == rows[i].id && now - lastClick < std::chrono::milliseconds(400);
+                selected       = rows[i].id;
+                lastClick      = now;
+            }
+            break;
         }
         if (!launch)
             return;
@@ -191,7 +294,9 @@ namespace gts::tools
         folders.destroy(context);
         open.destroy(context);
         toggle.destroy(context);
-        assets.destroy(context);
+        tiles.clear();
+        scroll.destroy(context);
+        info.destroy(context);
         search.destroy(context);
         destroyRoot(context);
     }

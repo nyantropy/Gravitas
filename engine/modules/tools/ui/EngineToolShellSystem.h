@@ -1,5 +1,7 @@
 #pragma once
 #include <cstddef>
+#include <filesystem>
+#include "EngineToolWorkspaceComponent.h"
 #include <cstdint>
 #include <limits>
 #include <map>
@@ -36,7 +38,8 @@ namespace gts::tools
         public:
         EngineToolShellSystem(const ToolPreviewInputs& preview,
                               DialogueEditorSession    dialogue,
-                              MarkerToolCatalog        markers);
+                              MarkerToolCatalog        markers,
+                              std::filesystem::path    layoutPath);
 
         void resetScene(const ToolPreviewInputs& preview);
 
@@ -65,16 +68,19 @@ namespace gts::tools
         bool                                   fontReady = false;
         std::optional<CreatePurpose>           requestCreate;
         std::vector<gts::ui::UiDropdownOption> pivotChoices;
-        void            returnFromEffect(const EcsControllerContext&, EngineToolStateComponent&, bool saved);
-        bool            projectOpen               = true;
-        bool            pendingAssetPlacement     = false;
-        bool            shellActive               = false;
-        uint64_t        lastVisibilityToggleFrame = std::numeric_limits<uint64_t>::max();
-        UiSurfaceId     previewSurface            = UI_INVALID_SURFACE;
-        UiCompositionId previewControls           = UI_INVALID_COMPOSITION;
-        UiSurfaceId     shellSurface              = UI_INVALID_SURFACE;
-        UiCompositionId shellComposition          = UI_INVALID_COMPOSITION;
-        ToolWorkspace   activeWorkspace           = ToolWorkspace::World;
+        void                  returnFromEffect(const EcsControllerContext&, EngineToolStateComponent&, bool saved);
+        std::filesystem::path layoutPath;
+        ToolDockSettings      dockSettings;
+        bool                  layoutLoaded              = false;
+        bool                  maximized                 = false;
+        bool                  pendingAssetPlacement     = false;
+        bool                  shellActive               = false;
+        uint64_t              lastVisibilityToggleFrame = std::numeric_limits<uint64_t>::max();
+        UiSurfaceId           previewSurface            = UI_INVALID_SURFACE;
+        UiCompositionId       previewControls           = UI_INVALID_COMPOSITION;
+        UiSurfaceId           shellSurface              = UI_INVALID_SURFACE;
+        UiCompositionId       shellComposition          = UI_INVALID_COMPOSITION;
+        ToolWorkspace         activeWorkspace           = ToolWorkspace::World;
 
         DirectoryListing                   runtimeEffects{".json"};
         std::vector<ToolSelectableRowData> effectRows;

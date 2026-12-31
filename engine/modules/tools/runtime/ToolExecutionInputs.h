@@ -23,5 +23,6 @@ namespace gts::tools
         std::filesystem::path         dialogueDirectory;
         DialogueToolCatalog           dialogueCatalog;
         gts::tools::MarkerToolCatalog markerCatalog;
+        std::filesystem::path         layoutPath;
     };
 } // namespace gts::tools

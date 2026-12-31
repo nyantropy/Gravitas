@@ -54,28 +54,29 @@ struct UiNavigationNodeDesc
     UiNavigationRole                                    role      = UiNavigationRole::Generic;
     uint32_t                                            scope     = 0;
     std::string                                         group;
-    int                                                 tabIndex         = UI_NAVIGATION_AUTO_TAB_INDEX;
-    bool                                                wrapNavigation   = false;
-    bool                                                activateOnSubmit = true;
-    std::array<UiHandle, UI_NAVIGATION_DIRECTION_COUNT> neighbors        = {UI_INVALID_HANDLE,
-                                                                            UI_INVALID_HANDLE,
-                                                                            UI_INVALID_HANDLE,
-                                                                            UI_INVALID_HANDLE,
-                                                                            UI_INVALID_HANDLE,
-                                                                            UI_INVALID_HANDLE,
-                                                                            UI_INVALID_HANDLE};
+    int                                                 tabIndex           = UI_NAVIGATION_AUTO_TAB_INDEX;
+    bool                                                wrapNavigation     = false;
+    bool                                                activateOnSubmit   = true;
+    bool                                                verticalAdjustment = false;
+    std::array<UiHandle, UI_NAVIGATION_DIRECTION_COUNT> neighbors          = {UI_INVALID_HANDLE,
+                                                                              UI_INVALID_HANDLE,
+                                                                              UI_INVALID_HANDLE,
+                                                                              UI_INVALID_HANDLE,
+                                                                              UI_INVALID_HANDLE,
+                                                                              UI_INVALID_HANDLE,
+                                                                              UI_INVALID_HANDLE};
 };
 
 struct UiNavigationMoveResult
 {
-    bool                  requested = false;
-    bool                  moved     = false;
-    bool                  blocked   = false;
-    bool                  wrapped   = false;
-    UiNavigationDirection direction = UiNavigationDirection::None;
-    UiInputDeviceId       deviceId  = UI_PRIMARY_INPUT_DEVICE;
-    UiHandle              from      = UI_INVALID_HANDLE;
-    UiHandle              to        = UI_INVALID_HANDLE;
+    bool                  requested       = false;
+    bool                  moved           = false;
+    bool                  blocked         = false;
+    bool                  wrapped         = false;
+    UiNavigationDirection direction       = UiNavigationDirection::None;
+    UiInputDeviceId       deviceId        = UI_PRIMARY_INPUT_DEVICE;
+    UiHandle              from            = UI_INVALID_HANDLE;
+    UiHandle              to              = UI_INVALID_HANDLE;
     bool                  adjustRequested = false;
 };
 

@@ -43,10 +43,9 @@ namespace gts::tools
         const auto entity  = state.selectedEntity;
         if (!capture.primaryDown || capture.primaryReleased || entity != strokeEntity)
             finishStroke(world);
-        if (!showSlopes || !details)
+        if (!showSlopes)
             slopes.reset();
-        if (!details || (!showSlopes && brush.tool == scene::TerrainTool::Off) ||
-            !world.hasAny<ActiveCameraViewStateComponent>())
+        if ((!showSlopes && brush.tool == scene::TerrainTool::Off) || !world.hasAny<ActiveCameraViewStateComponent>())
             return;
         auto* node  = findNode(world, entity);
         auto* patch = node ? std::get_if<scene::Terrain>(&node->source) : nullptr;
@@ -63,7 +62,7 @@ namespace gts::tools
             const auto& surface = std::get<physics::TriangleMesh>(shape.geometry);
             if (!slopes || slopes->surface != surface || slopes->transform != matrix)
             {
-                slopes = SlopeOverlay{surface, matrix, {}};
+                slopes            = SlopeOverlay{surface, matrix, {}};
                 const auto& mesh  = world.getComponent<DynamicMeshComponent>(entity);
                 const float limit = std::cos(KinematicWalkerComponent{}.maxSlope);
                 const auto  point = [&](size_t i)

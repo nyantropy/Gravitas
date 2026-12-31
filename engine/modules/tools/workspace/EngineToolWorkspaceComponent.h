@@ -1,12 +1,39 @@
 #pragma once
 #include "ToolWorkspace.h"
+#include <array>
+#include <cstddef>
+#include <filesystem>
 class ECSWorld;
 class UiSurfaceMetrics;
 namespace gts::tools
 {
+    enum ToolDockIndex : size_t
+    {
+        LeftDock,
+        RightDock,
+        ProjectDock,
+        DockCount
+    };
+    struct ToolDockSettings
+    {
+        std::array<int, DockCount> pixels{300, 360, 214};
+        bool                       projectOpen = true;
+
+        void load(const std::filesystem::path& path);
+        void save(const std::filesystem::path& path) const;
+    };
+
+    struct DockRange
+    {
+        int pixels  = 0;
+        int minimum = 0;
+        int maximum = 0;
+    };
+
     struct EngineToolWorkspaceComponent
     {
-        bool runsScene() const;
+        bool                             runsScene() const;
+        std::array<DockRange, DockCount> docks{};
 
         bool          isolated        = false;
         bool          active          = false;
@@ -28,5 +55,8 @@ namespace gts::tools
     void publishEngineToolWorkspace(ECSWorld&               world,
                                     const UiSurfaceMetrics& metrics,
                                     bool                    active,
-                                    ToolWorkspace           activeWorkspace);
+                                    ToolWorkspace           activeWorkspace,
+                                    const ToolDockSettings& settings,
+                                    bool                    leftPane,
+                                    bool                    maximized);
 } // namespace gts::tools

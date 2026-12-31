@@ -130,14 +130,19 @@ UiNavigationMoveResult UiNavigationGraph::move(UiDocument&           document,
 
     UiHandle                target      = UI_INVALID_HANDLE;
     const UiNavigationNode* currentNode = findNode(current);
-    if (currentNode && currentNode->desc.role == UiNavigationRole::Slider &&
-        (direction == UiNavigationDirection::Left || direction == UiNavigationDirection::Right))
+    if (currentNode && currentNode->desc.role == UiNavigationRole::Slider)
     {
-        result.adjustRequested = true;
-        result.to              = current;
-        return result;
+        const bool adjust = currentNode->desc.verticalAdjustment
+                                ? direction == UiNavigationDirection::Up || direction == UiNavigationDirection::Down
+                                : direction == UiNavigationDirection::Left || direction == UiNavigationDirection::Right;
+        if (adjust)
+        {
+            result.adjustRequested = true;
+            result.to              = current;
+            return result;
+        }
     }
-    const std::size_t       index       = uiNavigationDirectionIndex(direction);
+    const std::size_t index = uiNavigationDirectionIndex(direction);
     if (currentNode != nullptr && index < UI_NAVIGATION_DIRECTION_COUNT)
     {
         const UiHandle          neighbor     = currentNode->desc.neighbors[index];

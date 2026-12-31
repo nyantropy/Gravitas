@@ -110,7 +110,9 @@ namespace gts::tools
                 }
             }
         }
-        view.projectOpen = projectOpen;
+        view.docks       = workspace.docks;
+        view.maximized   = workspace.bottomDockHeight == 0;
+        view.projectOpen = dockSettings.projectOpen;
         fillAssetRows(view);
         if (view.editingEffect)
         {
@@ -128,7 +130,7 @@ namespace gts::tools
         const auto* asset =
             activeWorkspace == ToolWorkspace::Assets && !view.editingEffect ? assetSession.selected() : nullptr;
         const bool canInspect = asset ? asset->valid && !asset->prefab && !asset->surface
-                                      : view.details && view.colliderSource != ColliderSource::ReadOnly;
+                                      : view.canInspect && view.colliderSource != ColliderSource::ReadOnly;
         if (!view.debugGuidesAvailable || (!view.colliderFilter.solids && !view.colliderFilter.triggers) || !canInspect)
             return;
 

@@ -249,11 +249,12 @@ namespace gts::tools
     {
         buildRoot(context, parent, font, layout, transparent(), false);
         gts::ui::UiStackDesc stack;
-        stack.layout = toolui::rect(0, 0, 0.40f, 1);
-        stack.axis   = UiLayoutAxis::Horizontal;
+        stack.layout                = toolui::rect(0, 0, 0.40f, 1);
+        stack.axis                  = UiLayoutAxis::Horizontal;
+        stack.layout.stackGapPixels = 5;
         sceneGroup.build(context, content(), stack);
         auto captionLayout                       = gts::ui::fillLayout();
-        captionLayout.constraints.preferredWidth = {UiLayoutUnit::Pixels, 74.0f};
+        captionLayout.constraints.preferredWidth = {UiLayoutUnit::Pixels, 56.0f};
         sceneCaption.build(
             context,
             sceneGroup.root(),
@@ -262,11 +263,14 @@ namespace gts::tools
         nameLayout.constraints.grow = 1.0f;
         sceneLabel.build(context, sceneGroup.root(), label("", nameLayout, ToolTheme::text, ToolTheme::bodyTextScale));
 
+        nameLayout.constraints.preferredHeight   = {UiLayoutUnit::Percent, .72f};
+        nameLayout.constraints.verticalAlignment = UiLayoutAlignment::Center;
+        scenes.build(context, sceneGroup.root(), toolDropdown(font, "Choose scene", nameLayout));
         auto reloadLayout                          = toolui::rect(0, 0.15f, 1, 0.70f);
-        reloadLayout.constraints.preferredWidth    = {UiLayoutUnit::Pixels, 122.0f};
+        reloadLayout.constraints.preferredWidth    = {UiLayoutUnit::Pixels, 82.0f};
         reloadLayout.constraints.preferredHeight   = {UiLayoutUnit::Percent, 0.70f};
         reloadLayout.constraints.verticalAlignment = UiLayoutAlignment::Center;
-        reloadScene.build(context, sceneGroup.root(), button("Reload Scene", reloadLayout, ToolTheme::buttonTextScale));
+        reloadScene.build(context, sceneGroup.root(), button("Reload", reloadLayout, ToolTheme::buttonTextScale));
 
         auto actionLayout                            = toolui::rect(0.40f, 0, 0.40f, 1);
         actionLayout.constraints.preferredWidth      = {UiLayoutUnit::Pixels, 400.0f};
@@ -289,8 +293,10 @@ namespace gts::tools
         actions.build(context, actionGroup.content(), font, slots, ToolTheme::buttonTextScale);
         std::array<ToolToolbarButtonSlot, 6> worldSlots;
         for (size_t i = 0; i < worldSlots.size(); ++i)
-            worldSlots[i].layout = toolui::rect(0.27f + 0.073f * static_cast<float>(i), 0.15f, 0.067f, 0.70f);
+            worldSlots[i].layout = toolui::rect(0.309f + 0.066f * static_cast<float>(i), 0.15f, 0.061f, 0.70f);
         worldActions.build(context, content(), font, worldSlots);
+        viewport.build(
+            context, content(), button("", toolui::rect(.711f, .15f, .102f, .7f), ToolTheme::smallTextScale));
         place.build(context,
                     content(),
                     button("Add to World", toolui::rect(0.82f, 0.15f, 0.165f, 0.70f), ToolTheme::buttonTextScale));
@@ -313,16 +319,26 @@ namespace gts::tools
                                  bool                      visible)
     {
         updateRoot(context, layout, visible);
-        const std::string activeScene =
-            view.activeSceneName.empty() ? "none" : toolui::compact(view.activeSceneName, 48);
+        const bool                             world = visible && view.activeWorkspace == ToolWorkspace::World;
+        std::vector<gts::ui::UiDropdownOption> options;
+        uint32_t                               active = 0;
+        for (const auto& scene : view.scenes)
+        {
+            const auto index = static_cast<uint32_t>(options.size() + 1);
+            options.push_back({index, scene.primary});
+            if (scene.selected)
+                active = index;
+        }
+        scenes.sync(context, options, active);
+        gts::ui::setWidgetState(context, scenes.root(), world, world && !options.empty(), world);
         const bool particleWorkspace = view.editingEffect;
         const bool assets            = view.activeWorkspace == ToolWorkspace::Assets && !view.editingEffect;
         const bool assetEditing = assets && !view.prefabSelected &&
                                   (view.documentDirty || view.canUndo || view.canRedo || view.colliderFilter.solids);
         sceneCaption.setText(context, particleWorkspace ? "Effect" : assets ? "Asset" : "Scene");
-        sceneLabel.setText(context, particleWorkspace ? view.particleTitle : assets ? view.assetTitle : activeScene);
+        sceneLabel.setText(context, particleWorkspace ? view.particleTitle : view.assetTitle);
         auto groupLayout        = context.document.findNode(sceneGroup.root())->layout;
-        groupLayout.anchorMax.x = particleWorkspace ? 0.40f : assetEditing ? 0.30f : assets ? 0.38f : 0.26f;
+        groupLayout.anchorMax.x = particleWorkspace ? .4f : assets && !view.isolated && !assetEditing ? .38f : .30f;
         context.ui.setLayout(context.surface, sceneGroup.root(), groupLayout);
         workspaceInfo.setVisible(
             context,
@@ -353,7 +369,7 @@ namespace gts::tools
         context.ui.setLayout(context.surface, actionGroup.root(), actionLayout);
         actionGroup.setVisible(context, showActions);
         sceneCaption.setVisible(context, visible);
-        sceneLabel.setVisible(context, visible);
+        sceneLabel.setVisible(context, visible && !world);
         if (assetEditing)
         {
             actions.sync(context, 0, showActions, "Save", view.documentDirty && !view.assetMissing, false);
@@ -376,9 +392,9 @@ namespace gts::tools
         syncToolButton(context, editPrefab, visible && assets && view.prefabSelected, "Edit in World", true, false);
         syncToolButton(
             context, place, visible && assets && !view.surfaceSelected, "Add to World", view.canPlace, false);
-        const bool world   = visible && view.activeWorkspace == ToolWorkspace::World;
         const bool editing = world || (visible && view.isolated);
-        syncToolButton(context, reloadScene, world, "Reload Scene", !view.activeSceneName.empty(), false);
+        syncToolButton(context, viewport, world, view.maximized ? "Restore  F11" : "Focus  F11", true, view.maximized);
+        syncToolButton(context, reloadScene, world, "Reload", !view.activeSceneName.empty(), false);
         if (visible)
             confirmReload.sync(context);
         else
@@ -405,6 +421,34 @@ namespace gts::tools
     {
         if (confirmReload.onEvent(context, event, commands))
             return;
+        if (view.activeWorkspace == ToolWorkspace::World)
+        {
+            scenes.onEvent(context, event);
+            if (const auto choice = scenes.consumeSelection(); choice && *choice && *choice <= view.scenes.size())
+            {
+                const auto& scene = view.scenes[*choice - 1];
+                if (!scene.selected)
+                {
+                    ToolCommand load(ToolCommandType::LoadScene);
+                    load.value = scene.id;
+                    if (view.documentDirty)
+                        confirmReload.open(
+                            context,
+                            font,
+                            std::move(load),
+                            {"Change scene?", "Discard unsaved edits and open " + scene.primary + "?", "", "Discard"});
+                    else
+                        commands.push(std::move(load));
+                }
+                return;
+            }
+        }
+        viewport.onEvent(context, event);
+        if (viewport.consumePressed())
+        {
+            commands.push(ToolCommandType::ToggleViewport);
+            return;
+        }
         reloadScene.onEvent(context, event);
         if (reloadScene.consumePressed())
         {
@@ -477,8 +521,10 @@ namespace gts::tools
     {
         confirmReload.close(context);
         reloadScene.destroy(context);
+        viewport.destroy(context);
         sceneCaption.destroy(context);
         sceneLabel.destroy(context);
+        scenes.destroy(context);
         workspaceInfo.destroy(context);
         actions.destroy(context);
         overlays.destroy(context);

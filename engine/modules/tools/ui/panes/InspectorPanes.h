@@ -30,6 +30,11 @@ namespace gts::tools
         void destroy(gts::ui::UiWidgetContext& context) override;
 
         private:
-        ToolPropertyInspector inspector;
+        UiHandle                   heading = UI_INVALID_HANDLE;
+        gts::ui::UiLabelWidget     title;
+        gts::ui::UiLabelWidget     empty;
+        UiHandle                   attachmentRow = UI_INVALID_HANDLE;
+        gts::ui::UiTextFieldWidget attachmentName;
+        ToolPropertyInspector      inspector;
     };
 } // namespace gts::tools

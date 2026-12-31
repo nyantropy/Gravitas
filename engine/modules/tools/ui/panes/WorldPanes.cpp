@@ -13,15 +13,15 @@ namespace gts::tools
             "Discard unsaved changes?", "Choose Cancel to keep editing.", "", "Discard"};
     } // namespace
 
-    SceneBrowserPane::SceneBrowserPane()
-        : ToolPaneBase({ToolPaneId::SceneBrowser, ToolDockArea::Left, "Scenes", true, false, false})
+    ObjectBrowserPane::ObjectBrowserPane()
+        : ToolPaneBase({ToolPaneId::ObjectBrowser, ToolDockArea::Left, "Objects", true, false, false})
     {
     }
 
-    void SceneBrowserPane::build(gts::ui::UiWidgetContext& context,
-                                 UiHandle                  parent,
-                                 BitmapFont*               font,
-                                 const UiLayoutSpec&       layout)
+    void ObjectBrowserPane::build(gts::ui::UiWidgetContext& context,
+                                  UiHandle                  parent,
+                                  BitmapFont*               font,
+                                  const UiLayoutSpec&       layout)
     {
         buildRoot(context, parent, font, layout, ToolTheme::paneBackground, true);
 
@@ -29,23 +29,21 @@ namespace gts::tools
         auto                column = desc.stackLayout;
         column.layoutMode          = UiLayoutMode::Dock;
         context.ui.setLayout(context.surface, content(), column);
-        const auto row = dockRow(context, content(), UiDockEdge::Top, 48);
-        tabs.build(context,
-                   row,
-                   font,
-                   std::array<ToolToolbarButtonSlot, 3>{{{"Scenes", toolui::rect(0, 0.16f, 0.28f, 0.72f)},
-                                                         {"Objects", toolui::rect(0.30f, 0.16f, 0.38f, 0.72f)},
-                                                         {"Details", toolui::rect(0.70f, 0.16f, 0.30f, 0.72f)}}});
-        search.build(context, content(), font, "Search name or category");
-        actionRow = dockRow(context, content(), UiDockEdge::Top, 42);
-        nodeActions.build(context, actionRow, toolDropdown(font, "Add", toolui::rect(.01f, .05f, .52f, .90f)));
-        extract.build(
-            context, actionRow, button("Save prefab", toolui::rect(.55f, .05f, .44f, .90f), ToolTheme::smallTextScale));
-        document = dockRow(context, content(), UiDockEdge::Bottom, 44);
+        document = dockRow(context, content(), UiDockEdge::Top, 38);
+        frame.build(
+            context, document, button("Frame", toolui::rect(.01f, .06f, .30f, .88f), ToolTheme::smallTextScale));
         scope.build(context,
                     document,
                     label("", toolui::rect(.01f, .06f, .64f, .88f), ToolTheme::text, ToolTheme::smallTextScale));
         save.build(context, document, button("Save", toolui::rect(.66f, .06f, .33f, .88f), ToolTheme::bodyTextScale));
+        UiLayoutSpec filter;
+        filter.dock                        = UiDockEdge::Top;
+        filter.constraints.preferredHeight = {UiLayoutUnit::Pixels, 44};
+        search.build(context, content(), font, "Search objects", filter);
+        const auto actionRow = dockRow(context, content(), UiDockEdge::Top, 42);
+        nodeActions.build(context, actionRow, toolDropdown(font, "Add", toolui::rect(.01f, .05f, .52f, .90f)));
+        extract.build(
+            context, actionRow, button("Save prefab", toolui::rect(.55f, .05f, .44f, .90f), ToolTheme::smallTextScale));
         pager = dockRow(context, content(), UiDockEdge::Bottom, 46);
         pageButtons.build(context,
                           pager,
@@ -61,95 +59,60 @@ namespace gts::tools
                          UiHorizontalAlign::Center));
         desc.stackLayout        = gts::ui::fillLayout();
         desc.headerHeightPixels = 34.0f;
-        attachmentRow           = dockRow(context, content(), UiDockEdge::Top, 46);
-        auto attachment =
-            button("Attachment name (optional)", toolui::rect(0, 0.1f, 1, 0.8f), ToolTheme::bodyTextScale);
-        attachment.accessibilityName = "Attachment name";
-        attachmentName.build(context, attachmentRow, attachment);
-        listPanel   = context.ui.createNode(context.surface, UiNodeType::Container, content());
-        detailPanel = context.ui.createNode(context.surface, UiNodeType::Container, content());
-        list.build(context, listPanel, font, desc);
-        inspector.build(context, detailPanel, gts::ui::fillLayout());
+        desc.stackLayout.dock   = UiDockEdge::Fill;
+        list.build(context, content(), font, desc);
     }
 
-    void SceneBrowserPane::update(gts::ui::UiWidgetContext& context,
-                                  const ToolShellView&      view,
-                                  const UiLayoutSpec&       layout,
-                                  bool                      visible)
+    void ObjectBrowserPane::update(gts::ui::UiWidgetContext& context,
+                                   const ToolShellView&      view,
+                                   const UiLayoutSpec&       layout,
+                                   bool                      visible)
     {
         updateRoot(context, layout, visible);
-        const bool showActions = visible && view.hierarchy && !view.details;
-        if (!showActions || view.confirmLoad)
+        if (!visible || view.confirmLoad)
             menu.close(context);
         if (!visible)
+        {
             dialog.close(context);
-        if (!visible)
             return;
+        }
 
         if (view.confirmLoad)
             dialog.open(context, font, *view.confirmLoad, discardChanges);
         if (view.renameDocument)
             dialog.open(context, font, *view.renameDocument, renameDocument);
         dialog.sync(context);
-        const bool tree = view.hierarchy;
-        tabs.sync(context, 0, true, view.isolated ? "Frame" : "Scenes", true, !tree);
-        tabs.sync(context, 1, true, view.documentDirty ? "Objects *" : "Objects", true, tree && !view.details);
-        tabs.sync(context,
-                  2,
-                  true,
-                  view.isolated ? "Save" : "Details",
-                  view.isolated ? view.documentDirty : view.canInspect,
-                  view.details);
-        search.sync(context, view.hierarchySearch, showActions);
-        gts::ui::setWidgetState(context, actionRow, showActions, showActions, false);
-        if (showActions)
+        search.sync(context, view.hierarchySearch, true);
+        nodeActions.sync(context, view.additions, 0);
+        syncToolButton(context, extract, true, "Save prefab", view.canExtract, false);
+        if (view.objectMenuTarget != UI_INVALID_HANDLE)
         {
-            nodeActions.sync(context, view.additions, 0);
-            syncToolButton(context, extract, true, "Save prefab", view.canExtract, false);
-            if (view.objectMenuTarget != UI_INVALID_HANDLE)
-            {
-                const auto row = list.rowAt(context.document, view.objectMenuTarget);
-                if (row && *row < view.objects.size())
-                    menu.open(context, font, view.objectMenuPosition, view.objects[*row]);
-            }
-            menu.sync(context, view.objects);
+            const auto row = list.rowAt(context.document, view.objectMenuTarget);
+            if (row && *row < view.objects.size())
+                menu.open(context, font, view.objectMenuPosition, view.objects[*row]);
         }
-        gts::ui::setWidgetState(context, listPanel, !view.details, !view.details, false);
-        gts::ui::setWidgetState(context, detailPanel, view.details, view.details, false);
-        gts::ui::setWidgetState(
-            context, attachmentRow, view.canAttach && !view.isolated, view.canAttach && !view.isolated, false);
-        if (view.canAttach)
-        {
-            attachmentName.sync(context, view.attachmentName);
-            styleToolField(context, attachmentName);
-        }
-        gts::ui::setWidgetState(context, document, tree && !view.isolated, tree && !view.isolated, false);
-        gts::ui::setWidgetState(context, pager, tree && !view.details && view.pages > 1, tree, false);
-        if (tree)
-        {
-            pageButtons.sync(context, 0, true, "Prev", view.page > 0, false);
-            pageButtons.sync(context, 1, true, "Next", view.page + 1 < view.pages, false);
-            page.setText(context, std::to_string(view.page + 1) + " / " + std::to_string(view.pages));
-            scope.setText(context,
-                          view.documentName.empty()
-                              ? "World selection"
-                              : (view.editingScene ? "Scene / " : "Prefab / ") + view.documentName);
-            syncToolButton(
-                context, save, true, view.documentName.empty() ? "Save as" : "Save", view.hasDocument, false);
-        }
-        if (view.details)
-            inspector.sync(context, font, view.propertySections);
-        else
-            list.sync(context,
-                      tree ? view.objects : view.scenes,
-                      tree ? "Scene objects" : "Registered scenes",
-                      tree ? view.objectCount : view.scenes.size());
+        menu.sync(context, view.objects);
+        gts::ui::setWidgetState(context, pager, view.pages > 1, view.pages > 1, false);
+        pageButtons.sync(context, 0, true, "Prev", view.page > 0, false);
+        pageButtons.sync(context, 1, true, "Next", view.page + 1 < view.pages, false);
+        page.setText(context, std::to_string(view.page + 1) + " / " + std::to_string(view.pages));
+        gts::ui::setWidgetState(context, document, view.hasDocument, view.hasDocument, false);
+        std::string name = view.documentName.empty() ? "Untitled" : view.documentName;
+        if (!view.isolated)
+            name = "World / " + name;
+        if (view.documentDirty)
+            name += " *";
+        scope.setVisible(context, !view.isolated);
+        scope.setText(context, name);
+        syncToolButton(context, frame, view.isolated, "Frame", true, false);
+        syncToolButton(context, save, true, view.documentName.empty() ? "Save as" : "Save", view.hasDocument, false);
+        list.sync(context, view.objects, "Objects", view.objectCount);
     }
 
-    void SceneBrowserPane::onEvent(gts::ui::UiWidgetContext& context,
-                                   UiEvent&                  event,
-                                   ToolCommandQueue&         commands,
-                                   const ToolShellView&      view)
+    void ObjectBrowserPane::onEvent(gts::ui::UiWidgetContext& context,
+                                    UiEvent&                  event,
+                                    ToolCommandQueue&         commands,
+                                    const ToolShellView&      view)
     {
         if (dialog.onEvent(context, event, commands))
             return;
@@ -184,110 +147,63 @@ namespace gts::tools
                 commands.push(std::move(action));
             return;
         }
-        tabs.onEvent(context, event);
-        for (size_t i = 0; i < 3; ++i)
+        frame.onEvent(context, event);
+        if (frame.consumePressed())
+            commands.push(ToolCommandType::FrameSelection);
+        search.onEvent(context, event, commands, ToolCommandType::FilterHierarchy);
+        extract.onEvent(context, event);
+        if (extract.consumePressed())
         {
-            if (tabs.consumePressed(i))
-            {
-                if (view.isolated)
-                {
-                    if (i == 0)
-                        commands.push(ToolCommandType::FrameSelection);
-                    if (i == 2)
-                        commands.push(ToolCommandType::SaveDocument);
-                    return;
-                }
-                ToolCommand command(ToolCommandType::ShowHierarchy);
-                command.index = i;
-                commands.push(std::move(command));
-                return;
-            }
-        }
-        if (view.hierarchy)
-        {
-            search.onEvent(context, event, commands, ToolCommandType::FilterHierarchy);
-            extract.onEvent(context, event);
-            if (extract.consumePressed())
-            {
-                ToolCommand request(ToolCommandType::RequestCreate);
-                request.target.purpose = CreatePurpose::Extract;
-                commands.push(std::move(request));
-                return;
-            }
-            nodeActions.onEvent(context, event);
-            if (const auto option = nodeActions.consumeSelection(); option && *option)
-            {
-                ToolCommand add(ToolCommandType::AddNode);
-                if (*option >= 1000000)
-                {
-                    add.type      = ToolCommandType::EditMarker;
-                    add.value     = "add";
-                    add.target.id = view.markerCatalog->types.at(*option - 1000000).id;
-                }
-                add.uintValue = *option;
-                commands.push(std::move(add));
-                return;
-            }
-            if (event.type == UiEventType::DragDrop && event.dragPayload.type == "hierarchy.node")
-            {
-                if (const auto row = list.rowAt(context.document, event.dragTarget); row && *row < view.objects.size())
-                {
-                    ToolCommand move(ToolCommandType::ReparentNode);
-                    move.boolValue = true;
-                    move.index     = event.dragPayload.id;
-                    move.uintValue = view.objects[*row].entity.id;
-                    commands.push(std::move(move));
-                }
-                return;
-            }
-            pageButtons.onEvent(context, event);
-            const bool previous = pageButtons.consumePressed(0);
-            if (previous || pageButtons.consumePressed(1))
-            {
-                ToolCommand command(ToolCommandType::HierarchyPage);
-                command.index = previous ? view.page - 1 : view.page + 1;
-                commands.push(std::move(command));
-                return;
-            }
-            save.onEvent(context, event);
-            if (save.consumePressed())
-                commands.push(ToolCommandType::SaveDocument);
-        }
-
-        if (view.details)
-        {
-            if (view.canAttach)
-            {
-                attachmentName.onEvent(context, event);
-                if (attachmentName.consumeTextChanged())
-                {
-                    ToolCommand command(ToolCommandType::NameAttachment);
-                    command.value = attachmentName.text();
-                    commands.push(std::move(command));
-                }
-            }
-            inspector.onEvent(context, event, commands);
+            ToolCommand request(ToolCommandType::RequestCreate);
+            request.target.purpose = CreatePurpose::Extract;
+            commands.push(std::move(request));
             return;
         }
-
+        nodeActions.onEvent(context, event);
+        if (const auto option = nodeActions.consumeSelection(); option && *option)
+        {
+            ToolCommand add(ToolCommandType::AddNode);
+            if (*option >= 1000000)
+            {
+                add.type      = ToolCommandType::EditMarker;
+                add.value     = "add";
+                add.target.id = view.markerCatalog->types.at(*option - 1000000).id;
+            }
+            add.uintValue = *option;
+            commands.push(std::move(add));
+            return;
+        }
+        if (event.type == UiEventType::DragDrop && event.dragPayload.type == "hierarchy.node")
+        {
+            if (const auto row = list.rowAt(context.document, event.dragTarget); row && *row < view.objects.size())
+            {
+                ToolCommand move(ToolCommandType::ReparentNode);
+                move.boolValue = true;
+                move.index     = event.dragPayload.id;
+                move.uintValue = view.objects[*row].entity.id;
+                commands.push(std::move(move));
+            }
+            return;
+        }
+        pageButtons.onEvent(context, event);
+        const bool previous = pageButtons.consumePressed(0);
+        if (previous || pageButtons.consumePressed(1))
+        {
+            ToolCommand command(ToolCommandType::HierarchyPage);
+            command.index = previous ? view.page - 1 : view.page + 1;
+            commands.push(std::move(command));
+            return;
+        }
+        save.onEvent(context, event);
+        if (save.consumePressed())
+            commands.push(ToolCommandType::SaveDocument);
         list.onEvent(context, event);
         size_t      row    = 0;
-        const auto& rows   = view.hierarchy ? view.objects : view.scenes;
+        const auto& rows   = view.objects;
         const bool  toggle = list.consumeToggle(row);
         if ((!toggle && !list.consumeRowPressed(row)) || row >= rows.size())
             return;
         const auto& item = rows[row];
-        if (!view.hierarchy)
-        {
-            if (!item.selected)
-            {
-                ToolCommand command(ToolCommandType::LoadScene);
-                command.value = item.id;
-                changeDocument(std::move(command));
-            }
-            return;
-        }
-
         if (!item.prefab.empty() && (toggle ? !item.expanded && view.hierarchySearch.empty() : item.depth > 0))
         {
             ToolCommand command(ToolCommandType::LoadDocument);
@@ -304,13 +220,11 @@ namespace gts::tools
         commands.push(std::move(command));
     }
 
-    void SceneBrowserPane::destroy(gts::ui::UiWidgetContext& context)
+    void ObjectBrowserPane::destroy(gts::ui::UiWidgetContext& context)
     {
-        tabs.destroy(context);
+        frame.destroy(context);
         search.destroy(context);
         list.destroy(context);
-        inspector.destroy(context);
-        attachmentName.destroy(context);
         pageButtons.destroy(context);
         page.destroy(context);
         dialog.close(context);

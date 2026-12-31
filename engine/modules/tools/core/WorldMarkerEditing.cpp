@@ -245,7 +245,7 @@ namespace gts::tools
             }
             drawMarker(world, transform::resolvedWorldMatrix(world, entity));
         }
-        if (!details || (!selected && revealed != root) || types.empty())
+        if (!view.canInspect || (!selected && revealed != root) || types.empty())
             return;
         if (selected && !(std::holds_alternative<std::monostate>(selected->source) ||
                           std::holds_alternative<scene::Visual>(selected->source) ||

@@ -197,8 +197,6 @@ namespace gts::tools
         liveTargets.clear();
         root                 = replacement;
         sceneAnchor          = anchor;
-        hierarchy            = true;
-        details              = false;
         revealed             = INVALID_ENTITY;
         const auto selection = tree.restore(world, root, draft->bookmark);
         if (!draft->bookmark.selection && draft->bookmark.expanded.empty())
@@ -526,8 +524,6 @@ namespace gts::tools
                                    const assets::AssetManifestBounds* bounds,
                                    std::optional<glm::vec3>           point)
     {
-        hierarchy   = true;
-        details     = false;
         auto& world = ctx.world;
         if (const auto* link = std::get_if<scene::PrefabReference>(&node.source); link && !draft->sceneFile)
         {
@@ -608,7 +604,6 @@ namespace gts::tools
         auto&       world = ctx.world;
         WorldReload reload;
         reload.sceneName = *ctx.activeSceneName;
-        reload.objects   = hierarchy;
         reload.sceneFile = draft->sceneFile;
         reload.anchored  = sceneAnchor != INVALID_ENTITY;
         if (selection != INVALID_ENTITY && selection != root &&
@@ -667,7 +662,6 @@ namespace gts::tools
         auto& world = ctx.world;
         if (reload.camera)
             world.createSingleton<EngineToolCameraStateComponent>().resume = reload.camera;
-        hierarchy        = reload.objects;
         draft->sceneFile = reload.sceneFile;
         editCatalog.reset();
         if (reload.document)
@@ -770,7 +764,6 @@ namespace gts::tools
             NodePath path;
             findNode(world, state.selectedEntity, &path);
             replaceDocument(ctx, state, draft->content, path);
-            details = false;
         }
         catch (const std::exception& error)
         {
@@ -787,16 +780,6 @@ namespace gts::tools
         {
             switch (command.type)
             {
-            case ToolCommandType::ShowHierarchy:
-                hierarchy = command.index != 0;
-                details   = command.index == 2;
-                if (details)
-                {
-                    editCatalog.reset();
-                }
-                refreshSeconds = 0;
-                revealed       = INVALID_ENTITY;
-                break;
             case ToolCommandType::SelectEntity:
             {
                 const Entity entity{command.uintValue};
@@ -1343,10 +1326,8 @@ namespace gts::tools
                 draft->path     = path;
                 draft->fileName = draft->openedName = name;
                 select(state, target, "Loaded " + path.filename().string());
-                hierarchy = true;
                 tree.openDocument(replacement, true);
                 sceneAnchor = nextAnchor;
-                details     = false;
                 revealed    = INVALID_ENTITY;
                 attachmentName.clear();
                 root = replacement;
@@ -1368,34 +1349,28 @@ namespace gts::tools
 
     const scene::Node* WorldEditorSession::updateHierarchy(const EcsControllerContext& ctx, Entity selection)
     {
-        auto&       world           = ctx.world;
-        const auto* selected        = findNode(world, selection);
-        details                     = details && world.hasComponent<TransformComponent>(selection);
-        const bool changedSelection = selection != revealed;
-        revealed                    = selection;
-        if (!hierarchy)
-            return selected;
-        if (details)
+        auto&       world            = ctx.world;
+        const auto* selected         = findNode(world, selection);
+        const bool  changedSelection = selection != revealed;
+        revealed                     = selection;
+        if (selected && (changedSelection || parentChoices.empty()))
         {
-            if (selected && (changedSelection || parentChoices.empty()))
+            parentChoices          = {{root.id, "Root"}};
+            const auto listParents = [&](const auto& self, Entity owner, const std::string& prefix) -> void
             {
-                parentChoices          = {{root.id, "Root"}};
-                const auto listParents = [&](const auto& self, Entity owner, const std::string& prefix) -> void
+                if (!world.hasComponent<HierarchyComponent>(owner))
+                    return;
+                for (const Entity child : world.getComponent<HierarchyComponent>(owner).children)
                 {
-                    if (!world.hasComponent<HierarchyComponent>(owner))
-                        return;
-                    for (const Entity child : world.getComponent<HierarchyComponent>(owner).children)
-                    {
-                        if (child == selection || isLinkedPrefab(world, child) ||
-                            !world.hasComponent<scene::CompositionNodeComponent>(child))
-                            continue;
-                        const auto label = prefix + world.getComponent<HierarchyComponent>(child).ownedAttachmentName;
-                        parentChoices.push_back({child.id, label});
-                        self(self, child, label + " / ");
-                    }
-                };
-                listParents(listParents, root, "");
-            }
+                    if (child == selection || isLinkedPrefab(world, child) ||
+                        !world.hasComponent<scene::CompositionNodeComponent>(child))
+                        continue;
+                    const auto label = prefix + world.getComponent<HierarchyComponent>(child).ownedAttachmentName;
+                    parentChoices.push_back({child.id, label});
+                    self(self, child, label + " / ");
+                }
+            };
+            listParents(listParents, root, "");
         }
 
         refreshSeconds -= ctx.time ? ctx.time->unscaledDeltaTime : 0.0f;
@@ -1445,8 +1420,6 @@ namespace gts::tools
             rename.uintValue = root.id;
             rename.value     = draft->content.name;
         }
-        if (view.isolated)
-            details = true;
         const auto* selected = updateHierarchy(ctx, state.selectedEntity);
         draft->selectedRoots.clear();
         for (auto entity : state.selection)
@@ -1469,34 +1442,27 @@ namespace gts::tools
         view.canUndo       = draft->history.pending(false) != nullptr;
         view.canRedo       = draft->history.pending(true) != nullptr;
         view.canInspect    = world.hasComponent<TransformComponent>(revealed);
-        view.details       = details && !view.isolated;
-        view.hierarchy     = hierarchy;
         view.editingScene  = draft->sceneFile;
         view.documentDirty = draft->dirty();
-        if (!hierarchy)
-            return;
 
         const auto targets = proxyTargets(world);
         view.documentName  = draft->fileName;
         view.hasDocument   = root != INVALID_ENTITY;
-        if (!details || view.isolated)
-        {
-            inspector.additions(view.additions);
+        inspector.additions(view.additions);
 
-            tree.fillView(world, revealed, targets, view);
-            for (auto& row : view.objects)
+        tree.fillView(world, revealed, targets, view);
+        for (auto& row : view.objects)
+        {
+            if (std::ranges::find(state.selection, row.entity) != state.selection.end())
+                row.selected = true;
+            if (row.entity != INVALID_ENTITY && (row.entity == root || (row.depth == 0 && !row.prefab.empty())))
             {
-                if (std::ranges::find(state.selection, row.entity) != state.selection.end())
-                    row.selected = true;
-                if (row.entity != INVALID_ENTITY && (row.entity == root || (row.depth == 0 && !row.prefab.empty())))
-                {
-                    row.documentRoot = true;
-                    row.nodeName     = entityDisplayName(world, row.entity);
-                }
-                else if (const auto* node = findNode(world, row.entity))
-                {
-                    row.nodeName = node->name;
-                }
+                row.documentRoot = true;
+                row.nodeName     = entityDisplayName(world, row.entity);
+            }
+            else if (const auto* node = findNode(world, row.entity))
+            {
+                row.nodeName = node->name;
             }
         }
         describeMarkers(ctx, view, selected);
@@ -1511,7 +1477,7 @@ namespace gts::tools
                                                               entityDisplayName(world, entity)));
             return;
         }
-        if (details)
+        if (view.canInspect)
         {
             const auto describeRuntime = [&](ToolPropertySection& info)
             {

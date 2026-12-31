@@ -3,6 +3,9 @@
 #include "ToolPaneBase.h"
 #include "CreateResourceDialog.h"
 #include <array>
+#include <string>
+#include <vector>
+#include "UiIconWidget.h"
 #include <chrono>
 
 namespace gts::tools
@@ -43,6 +46,16 @@ namespace gts::tools
         std::chrono::steady_clock::time_point  lastClick;
         UiHandle                               body = UI_INVALID_HANDLE;
         ToolSearchField                        search;
-        ToolListSection                        assets;
+        struct Tile
+        {
+            gts::ui::UiButtonWidget button;
+            gts::ui::UiImageWidget  thumbnail;
+            gts::ui::UiIconWidget   icon;
+        };
+        std::vector<Tile>           tiles;
+        gts::ui::UiLabelWidget      info;
+        gts::ui::UiScrollViewWidget scroll;
+        UiHandle                    grid = UI_INVALID_HANDLE;
+        std::string                 firstKey;
     };
 } // namespace gts::tools

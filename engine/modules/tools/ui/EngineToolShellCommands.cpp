@@ -150,6 +150,7 @@ namespace gts::tools
             {
             case ToolCommandType::SetWorkspace:
                 activeWorkspace = command.workspace;
+                maximized       = false;
                 if (activeWorkspace == ToolWorkspace::World && previous != ToolWorkspace::World)
                 {
                     const auto doc = worldEditor.currentDocument();
@@ -171,9 +172,27 @@ namespace gts::tools
                 state.status.clear();
                 break;
 
+            case ToolCommandType::ToggleViewport:
+                maximized = !maximized;
+                break;
+            case ToolCommandType::ResizePane:
             case ToolCommandType::ToggleProject:
-                projectOpen           = !projectOpen;
-                listingRefreshSeconds = 0;
+                if (command.type == ToolCommandType::ToggleProject)
+                    dockSettings.projectOpen = !dockSettings.projectOpen;
+                else
+                {
+                    dockSettings.pixels.at(command.index) = static_cast<int>(command.floatValue);
+                    if (!command.boolValue)
+                        break;
+                }
+                try
+                {
+                    dockSettings.save(layoutPath);
+                }
+                catch (const std::exception& error)
+                {
+                    state.status = "Cannot save layout: " + std::string(error.what());
+                }
                 break;
 
             case ToolCommandType::EditPrefab:
@@ -215,7 +234,6 @@ namespace gts::tools
             case ToolCommandType::NameAttachment:
             case ToolCommandType::EditSource:
             case ToolCommandType::SetColliderSource:
-            case ToolCommandType::ShowHierarchy:
             case ToolCommandType::SelectEntity:
             case ToolCommandType::ToggleObject:
             case ToolCommandType::FilterHierarchy:

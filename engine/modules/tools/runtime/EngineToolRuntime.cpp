@@ -35,7 +35,8 @@ namespace gts::tools
               shellSystem(
                   execution.preview,
                   DialogueEditorSession(std::move(execution.dialogueDirectory), std::move(execution.dialogueCatalog)),
-                  std::move(execution.markerCatalog))
+                  std::move(execution.markerCatalog),
+                  std::move(execution.layoutPath))
         {
         }
 

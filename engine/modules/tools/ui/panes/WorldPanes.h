@@ -6,14 +6,13 @@
 #include "ToolCommandDialog.h"
 #include "ToolPaneBase.h"
 #include "UiDropdownWidget.h"
-#include "ToolPropertyInspector.h"
 
 namespace gts::tools
 {
-    class SceneBrowserPane final : public ToolPaneBase
+    class ObjectBrowserPane final : public ToolPaneBase
     {
         public:
-        SceneBrowserPane();
+        ObjectBrowserPane();
 
         void build(gts::ui::UiWidgetContext& context,
                    UiHandle                  parent,
@@ -33,25 +32,19 @@ namespace gts::tools
         void destroy(gts::ui::UiWidgetContext& context) override;
 
         private:
-        ToolToolbarRow             tabs;
-        ToolSearchField            search;
-        UiHandle                   actionRow = UI_INVALID_HANDLE;
-        gts::ui::UiDropdownWidget  nodeActions;
-        gts::ui::UiButtonWidget    extract;
-        ToolCommandDialog          dialog;
-        ObjectMenu                 menu;
-        UiHandle                   listPanel = UI_INVALID_HANDLE;
-        ToolListSection            list;
-        UiHandle                   detailPanel   = UI_INVALID_HANDLE;
-        UiHandle                   attachmentRow = UI_INVALID_HANDLE;
-        gts::ui::UiTextFieldWidget attachmentName;
-        ToolPropertyInspector      inspector;
-        UiHandle                   pager = UI_INVALID_HANDLE;
-        ToolToolbarRow             pageButtons;
-        gts::ui::UiLabelWidget     page;
-        UiHandle                   document = UI_INVALID_HANDLE;
-        gts::ui::UiLabelWidget     scope;
-        gts::ui::UiButtonWidget    save;
+        UiHandle                  document = UI_INVALID_HANDLE;
+        gts::ui::UiButtonWidget   frame;
+        ToolSearchField           search;
+        gts::ui::UiDropdownWidget nodeActions;
+        gts::ui::UiButtonWidget   extract;
+        ToolCommandDialog         dialog;
+        ObjectMenu                menu;
+        ToolListSection           list;
+        UiHandle                  pager = UI_INVALID_HANDLE;
+        ToolToolbarRow            pageButtons;
+        gts::ui::UiLabelWidget    page;
+        gts::ui::UiLabelWidget    scope;
+        gts::ui::UiButtonWidget   save;
     };
 
 } // namespace gts::tools

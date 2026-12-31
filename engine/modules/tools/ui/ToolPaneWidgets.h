@@ -61,7 +61,11 @@ namespace gts::tools
     class ToolSearchField
     {
         public:
-        void build(gts::ui::UiWidgetContext& context, UiHandle parent, BitmapFont* font, const std::string& prompt);
+        void build(gts::ui::UiWidgetContext& context,
+                   UiHandle                  parent,
+                   BitmapFont*               font,
+                   const std::string&        prompt,
+                   const UiLayoutSpec&       layout);
         void sync(gts::ui::UiWidgetContext& context, const std::string& value, bool visible = true);
         void
         onEvent(gts::ui::UiWidgetContext& context, UiEvent& event, ToolCommandQueue& commands, ToolCommandType type);
@@ -94,7 +98,6 @@ namespace gts::tools
         void destroy(gts::ui::UiWidgetContext& context);
 
         private:
-        gts::ui::UiImageWidget            thumbnail;
         gts::ui::UiButtonWidget           row;
         gts::ui::UiDisclosureButtonWidget disclosure;
         gts::ui::UiIconWidget             icon;

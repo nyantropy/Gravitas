@@ -46,8 +46,9 @@ namespace gts::tools
 {
     EngineToolShellSystem::EngineToolShellSystem(const ToolPreviewInputs& preview,
                                                  DialogueEditorSession    dialogue,
-                                                 MarkerToolCatalog        markers)
-        : dialogueSession(std::move(dialogue)),
+                                                 MarkerToolCatalog        markers,
+                                                 std::filesystem::path    path)
+        : layoutPath(std::move(path)), dialogueSession(std::move(dialogue)),
           markerCatalog(std::make_shared<const MarkerToolCatalog>(std::move(markers))), previewCoordinator(preview)
     {
     }
@@ -56,9 +57,10 @@ namespace gts::tools
     {
         // Only owned editor values can cross worlds. Rebuild the preview from the in-memory effect.
         dialogueSession.previewCanvasSize.reset();
-        EngineToolShellSystem next(preview, std::move(dialogueSession), *markerCatalog);
+        EngineToolShellSystem next(preview, std::move(dialogueSession), *markerCatalog, std::move(layoutPath));
         next.pendingReload          = std::move(pendingReload);
-        next.projectOpen            = projectOpen;
+        next.dockSettings           = dockSettings;
+        next.layoutLoaded           = layoutLoaded;
         next.activeWorkspace        = activeWorkspace;
         next.editingEffect          = editingEffect;
         next.initialEffectSelection = initialEffectSelection;
@@ -270,7 +272,7 @@ namespace gts::tools
                 const auto* collider    = worldActive && ctx.world.hasComponent<ColliderComponent>(entity)
                                               ? &ctx.world.getComponent<ColliderComponent>(entity)
                                               : nullptr;
-                const bool  validEntity = view.details && view.colliderSource != ColliderSource::ReadOnly &&
+                const bool  validEntity = view.canInspect && view.colliderSource != ColliderSource::ReadOnly &&
                                           highlight.entity == entity && collider &&
                                           highlight.shape <= collider->shapes.size() &&
                                           view.colliderFilter.shows(collider->shapes[highlight.shape - 1]);
@@ -278,12 +280,12 @@ namespace gts::tools
                     highlight = {};
             }
         }
-        if (projectOpen && dispatch.dragging && !dispatch.dragCancelled && !dispatch.modalActive &&
+        if (dockSettings.projectOpen && dispatch.dragging && !dispatch.dragCancelled && !dispatch.modalActive &&
             dispatch.dragPayload.type == "world.asset" && dispatch.dragPayload.label.starts_with("marker:"))
             view.draggingMarker = dispatch.dragPayload.label.substr(7);
         std::optional<AssetDocument> placement;
         const AssetDocument*         dragging = nullptr;
-        if (projectOpen && dispatch.dragging && !dispatch.dragCancelled && !dispatch.modalActive &&
+        if (dockSettings.projectOpen && dispatch.dragging && !dispatch.dragCancelled && !dispatch.modalActive &&
             dispatch.dragPayload.type == "world.asset")
         {
             const auto& key  = dispatch.dragPayload.label;
@@ -348,7 +350,9 @@ namespace gts::tools
             !dispatch.primaryDown && !dispatch.textInputConsumed && !ui.hasTextInputFocus())
         {
             using namespace gts::input::defaults::tools;
-            if (ctx.input->isPressed(UndoAction))
+            if (ctx.input->isPressed(MaximizeAction))
+                view.shortcut = ToolCommandType::ToggleViewport;
+            else if (ctx.input->isPressed(UndoAction))
                 view.shortcut = ToolCommandType::Undo;
             else if (ctx.input->isPressed(RedoAction))
                 view.shortcut = ToolCommandType::Redo;
@@ -358,7 +362,7 @@ namespace gts::tools
                                     ? ToolCommandType::SaveParticleEffect
                                     : ToolCommandType::SaveAsset;
             else if (ctx.input->isPressed(NewAction))
-                view.shortcut = ToolCommandType::RequestCreate;
+                requestCreate = CreatePurpose::Standalone;
             else if (!worldActive && ctx.input->isPressed(SaveAsAction))
                 view.shortcut = activeWorkspace == ToolWorkspace::Assets && editingEffect
                                     ? ToolCommandType::SaveParticleEffectAs
@@ -368,7 +372,9 @@ namespace gts::tools
             else if (!worldActive && ctx.input->isPressed(NextAction))
                 view.shortcut = ToolCommandType::SelectAsset;
         }
-        if (const auto purpose = std::exchange(requestCreate, std::nullopt))
+        if (requestCreate && view.maximized)
+            maximized = false;
+        else if (const auto purpose = std::exchange(requestCreate, std::nullopt))
         {
             view.shortcut      = ToolCommandType::RequestCreate;
             view.createPurpose = *purpose;
@@ -432,6 +438,7 @@ namespace gts::tools
         {
             lastVisibilityToggleFrame = frame;
             state.visible             = !state.visible;
+            maximized                 = false;
             state.status.clear();
             if (state.visible)
             {
@@ -479,13 +486,34 @@ namespace gts::tools
             shellComposition = UI_INVALID_COMPOSITION;
             shellActive      = false;
         }
+        if (state.visible && !layoutLoaded)
+        {
+            layoutLoaded = true;
+            try
+            {
+                dockSettings.load(layoutPath);
+            }
+            catch (const std::exception& error)
+            {
+                state.status = "Cannot load layout: " + std::string(error.what());
+            }
+        }
         publishWorkspace(ctx, state.visible);
     }
 
     void EngineToolShellSystem::publishWorkspace(const EcsControllerContext& ctx, bool active)
     {
         const auto& window = gts::rendering::controllerContext(ctx).window;
-        publishEngineToolWorkspace(ctx.world, UiSurfaceMetrics(window.width, window.height), active, activeWorkspace);
+        const auto* asset =
+            active && activeWorkspace == ToolWorkspace::Assets && !editingEffect ? assetSession.selected() : nullptr;
+        const bool left = activeWorkspace == ToolWorkspace::World || editingEffect || (asset && asset->composition);
+        publishEngineToolWorkspace(ctx.world,
+                                   UiSurfaceMetrics(window.width, window.height),
+                                   active,
+                                   activeWorkspace,
+                                   dockSettings,
+                                   left,
+                                   maximized);
     }
 
 } // namespace gts::tools

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+#include "UiSplitterWidget.h"
 #include <memory>
 #include <utility>
 #include <vector>
@@ -32,11 +34,12 @@ namespace gts::tools
         void destroy(UiCompositionContext& context) override;
 
         private:
-        BitmapFont&                            font;
-        ToolShellView                          view;
-        ToolCommandQueue                       commands;
-        std::vector<std::unique_ptr<ToolPane>> panes;
-        std::vector<ResolvedPaneLayout>        resolvedLayouts;
+        BitmapFont&                                      font;
+        ToolShellView                                    view;
+        std::array<gts::ui::UiSplitterWidget, DockCount> splitters;
+        ToolCommandQueue                                 commands;
+        std::vector<std::unique_ptr<ToolPane>>           panes;
+        std::vector<ResolvedPaneLayout>                  resolvedLayouts;
 
         struct MarkerWidget
         {
@@ -46,9 +49,9 @@ namespace gts::tools
 
         UiHandle                  markerLayer = UI_INVALID_HANDLE;
         std::vector<MarkerWidget> markers;
-        gts::ui::UiPanelWidget topChrome;
-        gts::ui::UiPanelWidget toolbarChrome;
-        gts::ui::UiPanelWidget statusChrome;
+        gts::ui::UiPanelWidget    topChrome;
+        gts::ui::UiPanelWidget    toolbarChrome;
+        gts::ui::UiPanelWidget    statusChrome;
 
         void resolvePaneLayouts();
 
