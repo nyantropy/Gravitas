@@ -37,6 +37,7 @@ namespace gts::tools
         ToolSearchField            search;
         UiHandle                   actionRow = UI_INVALID_HANDLE;
         gts::ui::UiDropdownWidget  nodeActions;
+        gts::ui::UiButtonWidget    extract;
         ToolCommandDialog          dialog;
         ObjectMenu                 menu;
         UiHandle                   listPanel = UI_INVALID_HANDLE;

@@ -57,8 +57,9 @@ namespace gts::tools
     };
     struct DocumentEdit
     {
-        scene::Composition before, after;
-        NodePath           previous, selection;
+        scene::Composition    before, after;
+        NodePath              previous, selection;
+        std::vector<NodePath> previousRoots{};
     };
     struct CompositionEdit
     {

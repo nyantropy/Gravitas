@@ -75,6 +75,7 @@ namespace gts::tools
         void updateView(const EcsControllerContext& ctx, EngineToolStateComponent& state, ToolShellView& view);
 
         private:
+        void saveSelection(const EcsControllerContext&, EngineToolStateComponent&, const ToolCommand&);
         void editMarker(const EcsControllerContext&,
                         EngineToolStateComponent&,
                         const ToolCommand&,

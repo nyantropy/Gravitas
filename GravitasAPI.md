@@ -4113,6 +4113,12 @@ Use **Ctrl+click** to toggle objects and **Shift+click** to select a hierarchy
 range. Both work in the viewport and hierarchy. A selected branch counts once,
 including all its descendants. Click empty viewport space to clear the selection.
 
+Choose **Save prefab** beside **Add object**. Preview the bottom center,
+selection center or active object pivot in the common parent's coordinates.
+**Replace** inserts one link. Turn it off to create only the file. Undo
+restores the original branches and selection and keeps the new file.
+Save the parent separately to persist the replacement.
+
 Right-click an authored child in **Objects** or press **Shift+F10** on its row to
 **Rename**, **Duplicate**, **Group** or **Remove** it. **Rename placement**
 changes only that instance's name in the scene. **Rename prefab** on a

@@ -11,9 +11,10 @@ namespace gts::tools
         public:
         void open(gts::ui::UiWidgetContext&,
                   BitmapFont*,
-                  const std::string& folder,
-                  bool               offerModel,
-                  CreatePurpose      purpose = CreatePurpose::Standalone);
+                  const std::string&                            folder,
+                  bool                                          offerModel,
+                  CreatePurpose                                 purpose,
+                  const std::vector<gts::ui::UiDropdownOption>& pivots);
         void sync(gts::ui::UiWidgetContext&);
         bool onEvent(gts::ui::UiWidgetContext&, UiEvent&, ToolCommandQueue&);
         void close(gts::ui::UiWidgetContext&);
@@ -27,6 +28,8 @@ namespace gts::tools
         gts::ui::UiTextFieldWidget             name, id;
         gts::ui::UiLabelWidget                 path;
         gts::ui::UiButtonWidget                accept, cancel, fromModel;
+        std::vector<gts::ui::UiDropdownOption> pivots;
+        uint32_t                               pivot    = 0;
         bool                                   useModel = false;
         bool                                   customId = false;
         bool                                   valid    = false;

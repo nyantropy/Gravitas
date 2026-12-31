@@ -1,4 +1,7 @@
 #include "EngineToolShellSystem.h"
+#include "PrefabSelection.h"
+#include <sstream>
+#include <iomanip>
 #include "RenderingControllerContext.h"
 #include "UiControllerContext.h"
 #include <algorithm>
@@ -195,6 +198,7 @@ namespace gts::tools
                 }
                 break;
 
+            case ToolCommandType::SaveSelection:
             case ToolCommandType::AttachEffect:
             case ToolCommandType::EditMarker:
             case ToolCommandType::AddNode:
@@ -224,7 +228,7 @@ namespace gts::tools
                 if (inspectedAsset && inspectedAsset->composition)
                 {
                     stageCommands.push_back(command);
-                    if (command.type == ToolCommandType::SaveDocument)
+                    if (command.type == ToolCommandType::SaveDocument || command.type == ToolCommandType::SaveSelection)
                         listingRefreshSeconds = 0;
                 }
                 else
@@ -413,7 +417,37 @@ namespace gts::tools
                 break;
 
             case ToolCommandType::RequestCreate:
-                requestCreate = CreatePurpose::Standalone;
+                if (command.target.purpose == CreatePurpose::Extract)
+                {
+                    try
+                    {
+                        const auto parent =
+                            inspectedAsset ? inspectedAsset->composition : worldEditor.currentDocument();
+                        if (!parent)
+                            throw std::runtime_error("Select objects first");
+                        PrefabSelection selected(*parent,
+                                                 assets::AssetCatalog(GtsPaths::getProjectRoot() / "resources"));
+                        pivotChoices.clear();
+                        constexpr const char* labels[] = {"Bottom center", "Selection center", "Active object"};
+                        for (uint32_t i = selected.marker ? 2 : 0; i < 3; ++i)
+                        {
+                            const auto         p = selected.pivots[i];
+                            std::ostringstream text;
+                            text << labels[i] << "   (" << std::fixed << std::setprecision(2) << p.x << ", " << p.y
+                                 << ", " << p.z << ")";
+                            pivotChoices.push_back({i, text.str()});
+                        }
+                    }
+                    catch (const std::exception& error)
+                    {
+                        if (inspectedAsset)
+                            inspectedAsset->editStatus = error.what();
+                        else
+                            state.status = error.what();
+                        break;
+                    }
+                }
+                requestCreate = command.target.purpose;
                 break;
             case ToolCommandType::CreateResource:
             case ToolCommandType::SaveParticleEffectAs:

@@ -38,7 +38,9 @@ namespace gts::tools
                                                          {"Details", toolui::rect(0.70f, 0.16f, 0.30f, 0.72f)}}});
         search.build(context, content(), font, "Search name or category");
         actionRow = dockRow(context, content(), UiDockEdge::Top, 42);
-        nodeActions.build(context, actionRow, toolDropdown(font, "Add", toolui::rect(.01f, .05f, .98f, .90f)));
+        nodeActions.build(context, actionRow, toolDropdown(font, "Add", toolui::rect(.01f, .05f, .52f, .90f)));
+        extract.build(
+            context, actionRow, button("Save prefab", toolui::rect(.55f, .05f, .44f, .90f), ToolTheme::smallTextScale));
         document = dockRow(context, content(), UiDockEdge::Bottom, 128);
         modes.build(context,
                     document,
@@ -114,6 +116,7 @@ namespace gts::tools
         if (showActions)
         {
             nodeActions.sync(context, view.additions, 0);
+            syncToolButton(context, extract, true, "Save prefab", view.canExtract, false);
             if (view.objectMenuTarget != UI_INVALID_HANDLE)
             {
                 const auto row = list.rowAt(context.document, view.objectMenuTarget);
@@ -215,6 +218,14 @@ namespace gts::tools
         if (view.hierarchy)
         {
             search.onEvent(context, event, commands, ToolCommandType::FilterHierarchy);
+            extract.onEvent(context, event);
+            if (extract.consumePressed())
+            {
+                ToolCommand request(ToolCommandType::RequestCreate);
+                request.target.purpose = CreatePurpose::Extract;
+                commands.push(std::move(request));
+                return;
+            }
             nodeActions.onEvent(context, event);
             if (const auto option = nodeActions.consumeSelection(); option && *option)
             {
@@ -332,6 +343,7 @@ namespace gts::tools
         dialog.close(context);
         modes.destroy(context);
         nodeActions.destroy(context);
+        extract.destroy(context);
         menu.close(context);
         newDocument.destroy(context);
         name.destroy(context);

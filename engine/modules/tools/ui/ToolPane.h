@@ -99,8 +99,10 @@ namespace gts::tools
 
     struct ToolShellView
     {
-        bool                                     additive = false;
-        bool                                     range    = false;
+        std::vector<gts::ui::UiDropdownOption>   pivots;
+        bool                                     canExtract = false;
+        bool                                     additive   = false;
+        bool                                     range      = false;
         std::shared_ptr<const MarkerToolCatalog> markerCatalog;
         std::string                              draggingMarker;
         CreatePurpose                            createPurpose   = CreatePurpose::Standalone;

@@ -18,11 +18,12 @@ namespace gts::tools
             {0, "Prefab"}, {1, "Scene"}, {2, "Particle effect"}, {3, "New folder"}};
     } // namespace
 
-    void CreateResourceDialog::open(gts::ui::UiWidgetContext& context,
-                                    BitmapFont*               font,
-                                    const std::string&        folder,
-                                    bool                      offerModel,
-                                    CreatePurpose             purpose)
+    void CreateResourceDialog::open(gts::ui::UiWidgetContext&                     context,
+                                    BitmapFont*                                   font,
+                                    const std::string&                            folder,
+                                    bool                                          offerModel,
+                                    CreatePurpose                                 purpose,
+                                    const std::vector<gts::ui::UiDropdownOption>& preview)
     {
         if (modal != UI_INVALID_MODAL)
             return;
@@ -42,8 +43,15 @@ namespace gts::tools
             target.folder = "particles";
         }
         customId = false;
-        useModel = false;
-        overlay  = context.ui.createNode(context.surface, UiNodeType::Rect, context.compositionRoot);
+        pivots   = preview;
+        pivot    = pivots.empty() ? 0 : pivots.front().value;
+        useModel = purpose == CreatePurpose::Extract;
+        if (useModel)
+        {
+            target.type   = ResourceType::Prefab;
+            target.folder = "prefabs";
+        }
+        overlay = context.ui.createNode(context.surface, UiNodeType::Rect, context.compositionRoot);
         context.ui.setLayout(context.surface, overlay, gts::ui::fillLayout());
         toolui::setRectPayload(context.ui, context.surface, overlay, {0, 0, 0, 0.48f});
         gts::ui::setWidgetState(context, overlay, true, true, true);
@@ -61,7 +69,7 @@ namespace gts::tools
         title.build(context,
                     panel,
                     toolLabel(font,
-                              "Create in Project",
+                              purpose == CreatePurpose::Extract ? "Save selection as prefab" : "Create in Project",
                               toolui::rect(.05f, .015f, .9f, .11f),
                               ToolTheme::text,
                               ToolTheme::headerTextScale));
@@ -82,7 +90,7 @@ namespace gts::tools
         accept.build(context,
                      panel,
                      toolButton(font, "Create", toolui::rect(.7f, .84f, .25f, .11f), ToolTheme::buttonTextScale));
-        if (offerModel)
+        if (offerModel || purpose == CreatePurpose::Extract)
             fromModel.build(
                 context,
                 panel,
@@ -124,7 +132,9 @@ namespace gts::tools
             std::ranges::find(choices, target.folder.generic_string(), &gts::ui::UiDropdownOption::label);
         const auto index = choice == choices.end() ? 0 : choice->value;
         target.folder    = choices[index].label;
-        if (target.purpose == CreatePurpose::Standalone)
+        if (target.purpose == CreatePurpose::Extract)
+            kind.sync(context, pivots, pivot);
+        else if (target.purpose == CreatePurpose::Standalone)
             kind.sync(context, kinds, type);
         else
             kind.sync(context, std::vector<gts::ui::UiDropdownOption>{kinds.at(type)}, type);
@@ -144,7 +154,12 @@ namespace gts::tools
             valid = false;
         }
         if (fromModel.valid())
-            syncToolButton(context, fromModel, target.type == ResourceType::Prefab, "From model", true, useModel);
+            syncToolButton(context,
+                           fromModel,
+                           target.type == ResourceType::Prefab,
+                           target.purpose == CreatePurpose::Extract ? "Replace" : "From model",
+                           true,
+                           useModel);
         syncToolButton(context, accept, true, "Create", valid, valid);
         syncToolButton(context, cancel, true, "Cancel", true, false);
     }
@@ -169,7 +184,10 @@ namespace gts::tools
         cancel.onEvent(context, event);
         if (auto selected = kind.consumeSelection())
         {
-            target.type = static_cast<ResourceType>(*selected);
+            if (target.purpose == CreatePurpose::Extract)
+                pivot = *selected;
+            else
+                target.type = static_cast<ResourceType>(*selected);
             choices.clear();
         }
         if (auto selected = folders.consumeSelection(); selected && *selected < choices.size())
@@ -193,7 +211,9 @@ namespace gts::tools
             close(context);
         else if (accept.consumePressed() && valid)
         {
-            ToolCommand command(ToolCommandType::CreateResource);
+            ToolCommand command(target.purpose == CreatePurpose::Extract ? ToolCommandType::SaveSelection
+                                                                         : ToolCommandType::CreateResource);
+            command.index     = pivot;
             command.target    = target;
             command.boolValue = useModel && target.type == ResourceType::Prefab;
             commands.push(std::move(command));

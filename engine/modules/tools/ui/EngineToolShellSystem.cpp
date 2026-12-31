@@ -348,6 +348,7 @@ namespace gts::tools
         {
             view.shortcut      = ToolCommandType::RequestCreate;
             view.createPurpose = *purpose;
+            view.pivots        = std::move(pivotChoices);
         }
         shell->setView(std::move(view));
         ui.updateComposition(shellComposition);

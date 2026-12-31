@@ -131,6 +131,7 @@ namespace gts::tools
         StepAssetPreview,
         SeekAssetPreview,
         RequestCreate,
+        SaveSelection,
         CreateResource,
         SaveParticleEffectAs,
         SaveParticleEffect,
@@ -149,7 +150,8 @@ namespace gts::tools
     enum class CreatePurpose
     {
         Standalone,
-        AttachEffect
+        AttachEffect,
+        Extract
     };
     enum class ResourceType
     {

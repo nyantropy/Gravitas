@@ -1,5 +1,6 @@
 #include "VisualAsset.h"
 #include "WorldEditorSession.h"
+#include "PrefabSelection.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -325,6 +326,14 @@ namespace gts::tools
                             state,
                             forward ? replacement->after : replacement->before,
                             forward ? replacement->selection : replacement->previous);
+            if (!forward)
+                for (const auto& path : replacement->previousRoots)
+                {
+                    Entity item = root;
+                    for (const auto& name : path)
+                        item = transform::findAttachment(world, item, name);
+                    state.selection.push_back(item);
+                }
             return;
         }
         if (const auto* name = std::get_if<NameEdit>(&edit.change))
@@ -881,6 +890,9 @@ namespace gts::tools
             case ToolCommandType::EditMarker:
                 editMarker(ctx, state, command);
                 break;
+            case ToolCommandType::SaveSelection:
+                saveSelection(ctx, state, command);
+                break;
             case ToolCommandType::AttachEffect:
             case ToolCommandType::AddNode:
             {
@@ -1139,16 +1151,10 @@ namespace gts::tools
                     if (transform::findAttachment(world, newParent, node.name) != INVALID_ENTITY)
                         throw std::runtime_error("A sibling already uses this name");
                     destination.push_back(node.name);
-                    const auto         matrix = glm::inverse(transform::resolvedWorldMatrix(world, newParent)) *
-                                                transform::resolvedWorldMatrix(world, target);
-                    TransformComponent local;
-                    if (!transform::decomposeMatrixToTransform(matrix, local))
-                        throw std::runtime_error("Cannot invert the new parent transform");
-                    const auto rebuilt = local.getModelMatrix();
-                    for (int i = 0; i < 3; ++i)
-                        if (!glm::all(glm::lessThanEqual(glm::abs(rebuilt[i] - matrix[i]), glm::vec4(0.0001f))))
-                            throw std::runtime_error("Reparenting would shear the object");
-                    edit.change = RelocationEdit{std::move(destination), {node.local, local}};
+                    const auto matrix = glm::inverse(transform::resolvedWorldMatrix(world, newParent)) *
+                                        transform::resolvedWorldMatrix(world, target);
+                    const auto local  = localPose(matrix);
+                    edit.change       = RelocationEdit{std::move(destination), {node.local, local}};
                 }
                 else if (command.value == "editor.hide")
                 {
@@ -1481,6 +1487,7 @@ namespace gts::tools
             view.gizmos       = gizmo.enabled;
             view.snap         = gizmo.snapEnabled;
         }
+        view.canExtract    = selected != nullptr;
         view.canUndo       = draft->history.pending(false) != nullptr;
         view.canRedo       = draft->history.pending(true) != nullptr;
         view.canInspect    = world.hasComponent<TransformComponent>(revealed);
