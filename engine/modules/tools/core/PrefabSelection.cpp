@@ -135,7 +135,9 @@ namespace gts::tools
             }
             else
             {
-                link.local.position = selected.pivots.at(command.index);
+                if (command.index >= selected.pivots.size())
+                    throw std::runtime_error("Choose a pivot for the prefab");
+                link.local.position = selected.pivots[command.index];
                 for (auto& child : definition.children)
                     child.local.position -= link.local.position;
             }

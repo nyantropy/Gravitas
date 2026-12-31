@@ -324,15 +324,14 @@ namespace gts::tools
         auto groupLayout        = context.document.findNode(sceneGroup.root())->layout;
         groupLayout.anchorMax.x = particleWorkspace ? 0.40f : assetEditing ? 0.30f : assets ? 0.38f : 0.26f;
         context.ui.setLayout(context.surface, sceneGroup.root(), groupLayout);
-        workspaceInfo.setVisible(context,
-                                 visible &&
-                                     ((assets && !view.prefabSelected && !assetEditing && !view.assets.empty()) ||
-                                      (particleWorkspace && view.particleLoaded)));
+        workspaceInfo.setVisible(
+            context,
+            visible && ((assets && !view.prefabSelected && !assetEditing && view.previewMessage.empty()) ||
+                        (particleWorkspace && view.particleLoaded)));
         if (assets)
         {
             context.ui.setLayout(context.surface, workspaceInfo.root(), toolui::rect(0.39f, 0, 0.31f, 1));
-            workspaceInfo.setText(
-                context, view.previewMessage.empty() ? "Drag to orbit   |   Scroll to zoom" : "Preview unavailable");
+            workspaceInfo.setText(context, "Drag to orbit   |   Scroll to zoom");
         }
         else if (particleWorkspace)
         {

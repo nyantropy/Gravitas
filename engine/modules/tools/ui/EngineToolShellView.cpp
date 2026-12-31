@@ -237,7 +237,7 @@ namespace gts::tools
             return;
         }
         if (!asset)
-            view.previewMessage = assets.empty() ? "No models or prefabs found" : "No matching assets";
+            view.previewMessage = "Open a resource in Project or choose Create";
         else if (!asset->valid)
             view.previewMessage = asset->error;
         else

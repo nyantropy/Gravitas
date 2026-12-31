@@ -106,7 +106,9 @@ namespace gts::assets
         AssetManifest readManifest(const std::filesystem::path& path, const GtsJsonValue& root)
         {
             AssetManifest parsed;
-            parsed.version     = root.requireInt32("version", {3, 3});
+            parsed.version = root.requireInt32("version");
+            if (parsed.version != 3)
+                throw std::invalid_argument("Unsupported model manifest version, expected 3");
             parsed.id          = root.requireNonBlankString("id");
             parsed.displayName = root.requireString("displayName");
             if (parsed.displayName.empty())
