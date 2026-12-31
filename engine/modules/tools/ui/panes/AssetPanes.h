@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 #include "UiIconWidget.h"
+#include "UiContextMenuWidget.h"
 #include "UiDisclosureButtonWidget.h"
 #include <chrono>
 
@@ -34,6 +35,8 @@ namespace gts::tools
         void destroy(gts::ui::UiWidgetContext& context) override;
 
         private:
+        void                                   showCreationMenu(gts::ui::UiWidgetContext& context);
+        gts::ui::UiContextMenuWidget           creationMenu;
         CreateResourceDialog                   dialog;
         gts::ui::UiButtonWidget                create;
         std::array<gts::ui::UiButtonWidget, 6> kinds;

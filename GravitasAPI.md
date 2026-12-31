@@ -2961,7 +2961,7 @@ const auto count = document.int32Or("count", 1, {.minimum = 1});
 `resolveAppearance(parts, appearances, variant)` returns one `PartStyle` per input range.
 Defaults start visible with combined color. Each layer applies its optional color
 source to all parts, then named material colors and node/material visibility.
-Defaults and variants may include `"assignments": [{"slot":"Sculpt","materialId":"Stone"}]`.
+Defaults and variants may include `"assignments": [{"slot":"Sculpt","materialId":"6cd0e614-d1bc-47e1-ae8a-4bfc8a049e66"}]`.
 In **Materials & meshes**, select a variant and a slot. **Surface** assigns
 a saved material. Dragging a material onto the model preview assigns it to the selected slot. **New surface → New** opens a child document. Its first
 save returns to the model with one undoable assignment. **Edit** opens the
@@ -3524,7 +3524,7 @@ draw snapshots. Children retain their own visibility.
 Place version 2 JSON files under `resources/materials/`. Each has a stable
 `id` and a nonblank `displayName`. Use `AssetCatalog::material(id)` for the
 definition and `resolve({AssetKind::Material, id})` for its source location.
-Choose **Create → Material** in Project or open `material:<id>` in Assets.
+Choose **+ → Material** in Project or open `material:<id>` in Assets.
 Preview the draft on a sphere, plane, cube or model. The Inspector lists
 authored users. Save writes the definition and its staged surface, while
 Save as creates a separate ID. Rebuild to stage sources for game launches.
@@ -3654,7 +3654,7 @@ For example, this child places a copy of the gate at the south exit.
 
 ```json
 {
-  "name": "South exit", "type": "prefab", "prefabId": "Gate",
+  "name": "South exit", "type": "prefab", "prefabId": "36f0ef3d-6128-44a7-9995-9d914e8d919a",
   "local": { "position": [0, 0, 4], "rotation": [0, 0, 0], "scale": [1, 1, 1] }
 }
 ```
@@ -4380,7 +4380,7 @@ shared definition. Save or discard edits to a different World definition first.
 In Assets, open the prefab directly to edit it in isolation. Use the
 left hierarchy and right Inspector, **Frame** to center selection, right drag
 to orbit, middle drag to pan, and the wheel to zoom. Drop a resource onto
-a surface or the floor grid. For a selected model, **Create → Prefab → From model**
+a surface or the floor grid. For a selected model, **+ → Prefab → From model**
 places it at the origin with its authored scale and selected variant.
 Both views use the same draft, revision and undo history. World links update
 on returning to the active placement. Use **Reload** to rebuild gameplay.
@@ -4470,10 +4470,10 @@ emitter and module, and playback settings. The new scene starts a fresh
 preview from the in-memory effect when you return to Assets. A scene
 change never saves or reloads the file.
 
-Use **Project → Create**, the document **+** or **Ctrl+N** to start a prefab,
+Use the green **+** in Project, the document **+** or **Ctrl+N** to start a prefab,
 material or particle effect. Choose a display name and folder. Check the
 derived destination before creating. New documents stay in memory until
-saved. **New folder** creates the directory immediately. A new effect starts
+saved. **Folder** creates the directory immediately. A new effect starts
 with one emitter. **Save as** copies an effect including unsaved edits.
 **Save** checks the project revision before publication. For a runtime copy use **Save as** to create an editable project effect. **Reload**
 discards unsaved edits. Switching effects preserves each draft, undo history, camera and emitter selection.
@@ -4482,7 +4482,9 @@ Choose **Import model** or **Import texture** in the same menu or use
 **Create or import here** in the selected folder. Browse from the project
 directory, using **Parent folder** for files elsewhere. The importer copies
 a self-contained GLB into a model category, measures its bounds and stages
-the cooked package. For PNG and JPEG select a texture usage folder.
+the cooked package. For PNG and JPEG select the usage separately from the destination.
+Use **Texture import → Replace** with a matching extension to retain the
+texture UUID and settings. Restart to refresh cached previews.
 Open a saved model and use **Manifest → Replace** to reimport a GLB.
 This preserves the ID, assignments, cloth, colliders and variants. Keep
 exported slot and animation names. Restart to refresh cached geometry.

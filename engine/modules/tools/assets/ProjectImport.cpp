@@ -27,12 +27,17 @@ namespace gts::tools
             throw std::runtime_error("Run the editor from a separate build directory");
         const bool model   = target.type == ResourceType::Model;
         const bool replace = target.purpose == CreatePurpose::Reimport;
-        if (replace && (!model || !previous || !previous->editable || !previous->canPlace() || previous->prefab ||
-                        previous->revision != sourceRevision(previous->manifestPath)))
-            throw std::runtime_error("Open a saved, current project model before reimport");
-        const auto destination = replace ? fs::path(previous->manifestPath).parent_path() : target.destination();
-        const auto relative    = destination.lexically_relative(root);
-        const auto staged      = runtime / relative;
+        if (replace &&
+            (!previous || !previous->editable || previous->dirty() || previous->prefab || previous->surface ||
+             model == previous->texture.has_value() || previous->revision != sourceRevision(previous->manifestPath)))
+            throw std::runtime_error("Open a saved, current project asset before reimport");
+        const auto destination = !replace ? target.destination()
+                                 : model  ? fs::path(previous->manifestPath).parent_path()
+                                          : fs::path(previous->manifestPath).replace_extension();
+        if (replace && !model && target.source.extension() != destination.extension())
+            throw std::runtime_error("Choose an image with the same extension as the original");
+        const auto relative = destination.lexically_relative(root);
+        const auto staged   = runtime / relative;
         if (relative.empty() || relative.begin()->string() == ".." ||
             fs::weakly_canonical(destination) != destination || fs::weakly_canonical(staged) != staged)
             throw std::runtime_error("Choose a project destination without symbolic links");
@@ -47,10 +52,10 @@ namespace gts::tools
         const auto work = runtime.parent_path() / ".project-import";
         if (!fs::create_directory(work))
             throw std::runtime_error("Another import is pending at " + work.string());
-        const auto output      = work / "resources" / relative;
-        const auto package     = model ? output : output.parent_path();
-        const auto manifest    = package / "asset.json";
-        const auto textureRole = target.folder.filename().string();
+        const auto output   = work / "resources" / relative;
+        const auto package  = model ? output : output.parent_path();
+        const auto manifest = package / "asset.json";
+
         struct Product
         {
             fs::path input, destination, backup;
@@ -137,26 +142,34 @@ namespace gts::tools
             {
                 rendering::AssetCookerOptions options;
                 options.outputDirectory = package;
+                const auto& textureRole = replace ? previous->texture->role : target.textureRole;
+                options.generateTextureMipmaps =
+                    replace ? previous->texture->mipmaps : (textureRole != "ui" && textureRole != "font-atlas");
                 if (!rendering::parseTextureCookRole(textureRole, options.textureRole))
                     throw std::runtime_error("Select a texture usage");
                 fs::copy_file(target.source, output);
                 result              = rendering::AssetCooker::cookSourceAsset(output, options);
                 const auto metadata = work / "image.meta";
-                GtsJsonParser::replaceFile(metadata,
-                                           GtsJsonValue::Object{{"version", 1},
-                                                                {"id", target.id},
-                                                                {"displayName", target.name},
-                                                                {"role", textureRole},
-                                                                {"mipmaps", true}});
-                fs::copy_file(metadata, work / "staged.meta");
-                products.push_back({metadata, destination.string() + ".meta", {}});
-                products.push_back({work / "staged.meta", staged.string() + ".meta", {}});
+                if (replace)
+                    fs::copy_file(previous->manifestPath, metadata);
+                else
+                {
+                    GtsJsonParser::replaceFile(metadata,
+                                               GtsJsonValue::Object{{"version", 1},
+                                                                    {"id", target.id},
+                                                                    {"displayName", target.name},
+                                                                    {"role", textureRole},
+                                                                    {"mipmaps", options.generateTextureMipmaps}});
+                    fs::copy_file(metadata, work / "source.meta");
+                    products.push_back({work / "source.meta", destination.string() + ".meta", {}});
+                }
+                products.push_back({metadata, staged.string() + ".meta", work / "old.meta"});
                 fs::copy_file(output, work / "image");
-                products.push_back({work / "image", destination, {}});
-                products.push_back({output, staged, {}});
+                products.push_back({work / "image", destination, work / "old-source"});
+                products.push_back({output, staged, work / "old-staged"});
                 products.push_back({assets::expectedCookedTextureAssetPath(output),
                                     assets::expectedCookedTextureAssetPath(staged),
-                                    {}});
+                                    work / "old.gtex"});
             }
             for (const auto& diagnostic : result.diagnostics)
                 if (diagnostic.severity == rendering::AssetDiagnosticSeverity::Error)

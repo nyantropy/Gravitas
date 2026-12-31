@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <filesystem>
+#include <set>
 #include <cstdint>
 #include <string>
 #include <utility>
@@ -179,7 +180,8 @@ namespace gts::tools
         std::filesystem::path folder;
         CreatePurpose         purpose = CreatePurpose::Standalone;
         std::filesystem::path source;
-        std::filesystem::path destination() const;
+        std::string           textureRole = "base-color";
+        std::filesystem::path destination(const std::set<std::filesystem::path>& reserved = {}) const;
     };
 
     struct ToolCommand

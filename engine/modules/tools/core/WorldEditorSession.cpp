@@ -1495,8 +1495,9 @@ namespace gts::tools
                     info.properties.push_back(readOnlyProperty(
                         "source",
                         "Prefab",
-                        source.empty() ? "Unsaved"
-                                       : catalog().resolve({assets::AssetKind::Prefab, source}).displayName));
+                        source.empty()     ? "Unsaved"
+                        : revealed == root ? draft->content.name
+                                           : catalog().resolve({assets::AssetKind::Prefab, source}).displayName));
                 }
                 else if (link != INVALID_ENTITY)
                     info.properties.push_back(readOnlyProperty("link", "Linked to", entityDisplayName(world, link)));

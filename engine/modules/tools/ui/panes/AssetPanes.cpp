@@ -34,8 +34,9 @@ namespace gts::tools
         arrow.layout.constraints.horizontalAlignment = UiLayoutAlignment::Start;
         arrow.accessibilityName                      = "Project browser";
         toggle.build(context, header, arrow, gts::ui::UiDisclosureStyle::BottomPane);
-        create.build(
-            context, header, button("Create", toolui::rect(.045f, .17f, .072f, .76f), ToolTheme::buttonTextScale));
+        auto add              = button("+", toolui::rect(.045f, .17f, .044f, .76f), ToolTheme::headerTextScale);
+        add.accessibilityName = "Create or import";
+        create.build(context, header, add);
         open.build(context, header, button("Open", toolui::rect(.122f, .17f, .06f, .76f), ToolTheme::buttonTextScale));
         search.build(context, header, font, "Search project", toolui::rect(.193f, .14f, .275f, .82f));
         for (size_t i = 0; i < kinds.size(); ++i)
@@ -58,6 +59,40 @@ namespace gts::tools
         gts::ui::setWidgetState(context, grid, true, true, false);
     }
 
+    void AssetBrowserPane::showCreationMenu(gts::ui::UiWidgetContext& context)
+    {
+        static const std::array<gts::ui::UiContextMenuItem, 6> choices{
+            {{static_cast<uint32_t>(ResourceType::Prefab),
+              "Prefab",
+              true,
+              false,
+              "objects/prefab",
+              ToolTheme::addAction},
+             {static_cast<uint32_t>(ResourceType::Material), "Material", true, false, "", ToolTheme::addAction},
+             {static_cast<uint32_t>(ResourceType::Effect),
+              "Particle Effect",
+              true,
+              false,
+              "objects/effect",
+              ToolTheme::addAction},
+             {static_cast<uint32_t>(ResourceType::Folder),
+              "Folder",
+              true,
+              false,
+              "objects/folder",
+              ToolTheme::addAction},
+             {static_cast<uint32_t>(ResourceType::Model),
+              "Import Model",
+              true,
+              true,
+              "objects/cube",
+              ToolTheme::addAction},
+             {static_cast<uint32_t>(ResourceType::Texture), "Import Texture", true, false, "", ToolTheme::addAction}}};
+        const auto bounds = context.document.findNode(create.root())->computedLayout.bounds;
+        creationMenu.open(
+            context, {bounds.x, bounds.y + bounds.height}, "Create or import", choices, toolMenuStyle(font));
+    }
+
     void AssetBrowserPane::update(gts::ui::UiWidgetContext& context,
                                   const ToolShellView&      view,
                                   const UiLayoutSpec&       layout,
@@ -66,13 +101,26 @@ namespace gts::tools
         updateRoot(context, layout, visible);
         if (!visible)
         {
+            creationMenu.destroy(context);
             dialog.close(context);
             return;
         }
         if (view.shortcut == ToolCommandType::RequestCreate)
-            dialog.open(context, font, folder, view.canPlace && !view.prefabSelected, view.createPurpose, view.pivots);
+        {
+            if (view.createPurpose == CreatePurpose::Standalone)
+                showCreationMenu(context);
+            else
+                dialog.open(context,
+                            font,
+                            folder,
+                            false,
+                            view.createPurpose,
+                            view.pivots,
+                            view.textureSelected ? ResourceType::Texture : ResourceType::Model);
+        }
+        creationMenu.sync(context);
         dialog.sync(context);
-        syncToolButton(context, create, true, "Create", true, false);
+        syncToolButton(context, create, true, "+", true, false, ToolButtonStyle::Add);
 
         gts::ui::setWidgetState(context, body, view.projectOpen, view.projectOpen, false);
         syncToolButton(context, toggle, true, "", true, false, ToolButtonStyle::Row);
@@ -218,10 +266,23 @@ namespace gts::tools
     {
         if (dialog.onEvent(context, event, commands))
             return;
+        if (creationMenu.valid())
+        {
+            creationMenu.onEvent(context, event);
+            if (const auto action = creationMenu.consumeAction())
+                dialog.open(context,
+                            font,
+                            folder,
+                            view.canPlace && !view.prefabSelected,
+                            CreatePurpose::Standalone,
+                            {},
+                            static_cast<ResourceType>(*action));
+            return;
+        }
         create.onEvent(context, event);
         if (create.consumePressed())
         {
-            dialog.open(context, font, folder, view.canPlace && !view.prefabSelected, view.createPurpose, view.pivots);
+            showCreationMenu(context);
             return;
         }
         toggle.onEvent(context, event);
@@ -234,8 +295,7 @@ namespace gts::tools
         {
             if (*choice == UINT32_MAX)
             {
-                dialog.open(
-                    context, font, folder, view.canPlace && !view.prefabSelected, view.createPurpose, view.pivots);
+                showCreationMenu(context);
                 return;
             }
             const auto item = std::ranges::find(options, *choice, &gts::ui::UiDropdownOption::value);
@@ -296,6 +356,7 @@ namespace gts::tools
     {
         for (auto& kind : kinds)
             kind.destroy(context);
+        creationMenu.destroy(context);
         dialog.close(context);
         create.destroy(context);
         folders.destroy(context);

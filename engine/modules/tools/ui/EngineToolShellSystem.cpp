@@ -372,7 +372,7 @@ namespace gts::tools
                                     : ToolCommandType::SaveAsset;
             else if (ctx.input->isPressed(NewAction))
                 requestCreate = CreatePurpose::Standalone;
-            else if (!worldActive && ctx.input->isPressed(SaveAsAction))
+            else if (!worldActive && !view.textureSelected && ctx.input->isPressed(SaveAsAction))
                 view.shortcut = activeWorkspace == ToolWorkspace::Assets && editingEffect
                                     ? ToolCommandType::SaveParticleEffectAs
                                     : ToolCommandType::SaveModelAs;

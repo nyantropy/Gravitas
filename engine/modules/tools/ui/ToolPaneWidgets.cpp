@@ -210,6 +210,17 @@ namespace gts::tools
         widget.sync(context, text, {visible, enabled, active}, toolButtonStyle(style, warning));
     }
 
+    gts::ui::UiContextMenuStyle toolMenuStyle(BitmapFont* font)
+    {
+        UiRectData panel;
+        panel.color           = ToolTheme::viewportOverlay;
+        panel.borderColor     = ToolTheme::border;
+        panel.borderThickness = ToolTheme::panelBorderWidth;
+        panel.cornerRadius    = ToolTheme::overlayRadius;
+        panel.usePixelMetrics = true;
+        return {panel, toolButtonStyle(ToolButtonStyle::MenuItem), font, ToolTheme::bodyTextScale};
+    }
+
     UiHandle dockRow(gts::ui::UiWidgetContext& context, UiHandle parent, UiDockEdge edge, float height)
     {
         const auto   row = context.ui.createNode(context.surface, UiNodeType::Container, parent);

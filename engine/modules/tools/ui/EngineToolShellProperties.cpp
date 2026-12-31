@@ -53,6 +53,7 @@ namespace gts::tools
                 role.id            = "role";
                 role.displayName   = "Usage";
                 role.kind          = ToolPropertyKind::Enum;
+                role.enabled       = asset->users.empty();
                 role.command.type  = ToolCommandType::EditTexture;
                 role.command.value = role.id;
                 for (uint32_t i = 0; i < assets::textureRoles.size(); ++i)
@@ -69,6 +70,18 @@ namespace gts::tools
                 mipmaps.uintValue     = current.mipmaps;
                 mipmaps.command.type  = ToolCommandType::EditTexture;
                 mipmaps.command.value = mipmaps.id;
+
+                if (asset->editable)
+                {
+                    auto& replace                  = section.properties.emplace_back();
+                    replace.id                     = "texture.reimport";
+                    replace.displayName            = "Image source";
+                    replace.kind                   = ToolPropertyKind::Action;
+                    replace.textValue              = "Replace";
+                    replace.command.type           = ToolCommandType::RequestCreate;
+                    replace.command.target.purpose = CreatePurpose::Reimport;
+                    replace.enabled                = !asset->dirty() && !asset->sourceMissing;
+                }
                 return;
             }
             if (asset->surface)
@@ -78,7 +91,7 @@ namespace gts::tools
                 main.title        = "Material";
                 main.collapseKey  = "material";
                 main.labelWidth   = .37f;
-                main.properties.push_back(readOnlyProperty("surface.id", "ID", value.id));
+
                 ToolPropertyDescriptor selector;
                 selector.id           = "surface.shape";
                 selector.displayName  = "Preview on";
@@ -305,7 +318,6 @@ namespace gts::tools
                 return;
             }
 
-            manifest.properties.push_back(readOnlyProperty("asset.id", "ID", asset->manifest.id));
             if (asset->editable)
             {
                 auto& reimport                  = manifest.properties.emplace_back();

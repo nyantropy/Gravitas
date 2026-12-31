@@ -12,6 +12,7 @@
 #include "UiDisclosureButtonWidget.h"
 #include "UiDropdownWidget.h"
 #include "UiIconWidget.h"
+#include "UiContextMenuWidget.h"
 #include "UiTextFieldWidget.h"
 #include "UiWidget.h"
 
@@ -61,6 +62,7 @@ namespace gts::tools
                         ToolButtonStyle           style   = ToolButtonStyle::Action,
                         bool                      warning = false);
 
+    gts::ui::UiContextMenuStyle toolMenuStyle(BitmapFont* font);
     UiHandle dockRow(gts::ui::UiWidgetContext& context, UiHandle parent, UiDockEdge edge, float height);
 
     class ToolSearchField

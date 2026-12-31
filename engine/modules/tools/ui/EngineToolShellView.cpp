@@ -244,7 +244,7 @@ namespace gts::tools
             return;
         }
         if (!asset)
-            view.previewMessage = "Open a resource in Project or choose Create";
+            view.previewMessage = "Double-click an asset or use + to create one";
         else if (!asset->valid)
             view.previewMessage = asset->error;
         else if (!asset->texture)

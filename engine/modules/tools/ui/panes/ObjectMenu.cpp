@@ -49,18 +49,12 @@ namespace gts::tools
                                                                 true,
                                                                 "common/remove",
                                                                 ToolTheme::deleteAction}}};
-        UiRectData                                      panel;
-        panel.color           = ToolTheme::viewportOverlay;
-        panel.borderColor     = ToolTheme::border;
-        panel.borderThickness = ToolTheme::panelBorderWidth;
-        panel.cornerRadius    = ToolTheme::overlayRadius;
-        panel.usePixelMetrics = true;
         popup.open(context,
                    position,
                    name,
                    row.documentRoot ? std::span<const gts::ui::UiContextMenuItem>(definition)
                                     : std::span<const gts::ui::UiContextMenuItem>(items),
-                   {panel, toolButtonStyle(ToolButtonStyle::MenuItem), font, ToolTheme::bodyTextScale});
+                   toolMenuStyle(font));
     }
 
     void ObjectMenu::sync(gts::ui::UiWidgetContext& context, std::span<const ToolSelectableRowData> rows)

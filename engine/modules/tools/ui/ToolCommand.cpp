@@ -1,6 +1,4 @@
 #include "ToolCommand.h"
-#include "MaterialResource.h"
-#include "RuntimeAssetPolicy.h"
 #include "GtsPaths.h"
 #include <algorithm>
 #include <stdexcept>
@@ -13,7 +11,7 @@
 
 namespace gts::tools
 {
-    std::filesystem::path ResourceTarget::destination() const
+    std::filesystem::path ResourceTarget::destination(const std::set<std::filesystem::path>& reserved) const
     {
         namespace fs = std::filesystem;
         if (name.find_first_not_of(" \t\n\r") == std::string::npos)
@@ -48,24 +46,27 @@ namespace gts::tools
         }
         else if (texture)
         {
-            bool allowed = false;
-            for (auto& t : assets::surfaceTextures)
-                if (folder == fs::path("textures/materials") / t.role)
-                    allowed = true;
-            if (!allowed)
-                throw std::invalid_argument("Select a material texture usage");
-            if (fs::is_directory(root / folder))
-                for (auto& f : fs::directory_iterator(root / folder))
-                    if (assets::expectedCookedTextureAssetPath(f.path()) ==
-                        assets::expectedCookedTextureAssetPath(destination))
-                        throw std::invalid_argument("Choose a different image ID");
+            if (*folder.begin() != "textures")
+                throw std::invalid_argument("Select a texture folder");
         }
-        else if ((*folder.begin() != "prefabs" && *folder.begin() != "particles" && *folder.begin() != "materials") ||
-                 (type == ResourceType::Material && *folder.begin() != "materials") ||
+        else if ((*folder.begin() != "prefabs" && *folder.begin() != "particles" && *folder.begin() != "materials" &&
+                  *folder.begin() != "textures") ||
+                 (type == ResourceType::Material && *folder.begin() != "materials" && *folder.begin() != "textures") ||
                  (type == ResourceType::Effect && *folder.begin() != "particles") ||
                  (type == ResourceType::Prefab && *folder.begin() != "prefabs"))
             throw std::invalid_argument("Choose a project folder for this resource");
-        for (int i = 2; fs::exists(fs::symlink_status(destination)); ++i)
+        const auto occupied = [&]
+        {
+            if (reserved.contains(destination) || fs::exists(fs::symlink_status(destination)))
+                return true;
+            if (!texture)
+                return false;
+            for (const auto extension : {".png", ".jpg", ".jpeg"})
+                if (fs::exists(fs::path(destination).replace_extension(extension)))
+                    return true;
+            return false;
+        };
+        for (int i = 2; occupied(); ++i)
             destination = root / folder / (stem + "_" + std::to_string(i) + suffix);
         return destination;
     }

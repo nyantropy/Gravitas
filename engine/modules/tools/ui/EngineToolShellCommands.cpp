@@ -3,6 +3,7 @@
 #include "ProjectImport.h"
 #include "NodeInspector.h"
 #include <sstream>
+#include <set>
 #include <iomanip>
 #include "RenderingControllerContext.h"
 #include "UiControllerContext.h"
@@ -535,34 +536,30 @@ namespace gts::tools
                         {
                             const auto root    = GtsPaths::getProjectRoot() / "resources";
                             const bool replace = target.purpose == CreatePurpose::Reimport;
-                            if (target.type == ResourceType::Model)
-                            {
-                                const auto id = replace && inspectedAsset ? inspectedAsset->manifest.id : target.id;
-                                importResource(target, inspectedAsset);
-                                if (replace)
-                                    assetSession.close();
-                                assetSession.refresh({root / "assets"}, false, markerCatalog.get());
-                                assetSession.select("model:" + id);
-                                activeWorkspace = ToolWorkspace::Assets;
-                                editingEffect   = false;
-                                previewCoordinator.resetAssetPreview(true);
-                                if (auto* doc = assetSession.selected())
-                                    doc->editStatus = replace ? "Source replaced. Restart to refresh cached geometry."
-                                                              : "Imported " + target.name;
-                            }
-                            else
-                            {
-                                const auto relative = target.destination().lexically_relative(root);
-                                importResource(target, nullptr);
-
-                                state.status = "Imported " + relative.generic_string();
-                                if (inspectedAsset)
-                                    inspectedAsset->editStatus = state.status;
-                            }
+                            const bool model   = target.type == ResourceType::Model;
+                            const auto key = replace && inspectedAsset ? inspectedAsset->key()
+                                                                       : (model ? "model:" : "texture:") + target.id;
+                            importResource(target, inspectedAsset);
+                            if (replace)
+                                assetSession.close();
+                            assetSession.refresh({root / "assets"}, false, markerCatalog.get());
+                            assetSession.select(key);
+                            activeWorkspace = ToolWorkspace::Assets;
+                            editingEffect   = false;
+                            previewCoordinator.resetAssetPreview(true);
+                            if (auto* doc = assetSession.selected())
+                                doc->editStatus = replace ? "Source replaced. Restart to refresh cached previews."
+                                                          : "Imported " + target.name;
                             listingRefreshSeconds = 0;
                             break;
                         }
-                        const auto path = target.destination();
+                        std::set<std::filesystem::path> reserved;
+                        for (const auto& [key, doc] : assetSession.openDocuments())
+                            reserved.emplace(doc.manifestPath);
+                        for (const auto& [key, effect] : inactiveEffects)
+                            reserved.emplace(effect.path());
+                        reserved.emplace(particleSession.path());
+                        const auto path = target.destination(reserved);
                         if (target.purpose == CreatePurpose::SaveWorld)
                         {
                             auto current       = worldEditor.currentDocument();
@@ -645,12 +642,6 @@ namespace gts::tools
                             previewCoordinator.resetAssetPreview();
                             break;
                         }
-                        if (particleSession.path() == path || std::ranges::any_of(inactiveEffects,
-                                                                                  [&](const auto& item)
-                                                                                  {
-                                                                                      return item.second.path() == path;
-                                                                                  }))
-                            throw std::runtime_error("Effect already open at " + path.string());
                         next.create(path, target.name, target.id);
                         if (target.purpose == CreatePurpose::AttachEffect)
                         {

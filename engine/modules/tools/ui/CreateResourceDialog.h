@@ -14,7 +14,8 @@ namespace gts::tools
                   const std::string&                            folder,
                   bool                                          offerModel,
                   CreatePurpose                                 purpose,
-                  const std::vector<gts::ui::UiDropdownOption>& pivots);
+                  const std::vector<gts::ui::UiDropdownOption>& pivots,
+                  ResourceType                                  type);
         void sync(gts::ui::UiWidgetContext&);
         bool onEvent(gts::ui::UiWidgetContext&, UiEvent&, ToolCommandQueue&);
         void close(gts::ui::UiWidgetContext&);
