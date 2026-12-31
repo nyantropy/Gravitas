@@ -12,7 +12,8 @@
 
 namespace gts::rendering
 {
-    TextureCookInput modelThumbnail(const GtsModelAsset& model, std::optional<uint32_t> collisionMesh)
+    TextureCookInput
+    modelThumbnail(const GtsModelAsset& model, std::optional<uint32_t> collisionMesh, AssetBounds& bounds)
     {
         // Fit all visual instances into a common orthographic view of the authored pose.
         struct Part
@@ -23,6 +24,7 @@ namespace gts::rendering
         std::vector<Part> parts;
         glm::vec3         low(std::numeric_limits<float>::max());
         glm::vec3         high(-low);
+        const auto        camera  = glm::lookAtRH(glm::vec3(1, .72f, 1.65f), glm::vec3(0), glm::vec3(0, 1, 0));
         const auto        project = [&](const auto& self, uint32_t index, const glm::mat4& parent) -> void
         {
             const auto& node = model.nodes[index];
@@ -38,16 +40,20 @@ namespace gts::rendering
                 auto& part = parts.emplace_back(primitive, std::vector<glm::vec3>{});
                 for (const auto vertex : primitive.positions())
                 {
-                    const glm::vec3 point(pose * glm::vec4(vertex, 1));
+                    const auto      world = pose * glm::vec4(vertex, 1);
+                    const glm::vec3 position(world);
+                    bounds.min   = bounds.valid ? glm::min(bounds.min, position) : position;
+                    bounds.max   = bounds.valid ? glm::max(bounds.max, position) : position;
+                    bounds.valid = true;
+                    const glm::vec3 point(camera * world);
                     low  = glm::min(low, point);
                     high = glm::max(high, point);
                     part.points.push_back(point);
                 }
             }
         };
-        const auto camera = glm::lookAtRH(glm::vec3(1, .72f, 1.65f), glm::vec3(0), glm::vec3(0, 1, 0));
         for (const auto root : model.rootNodes)
-            project(project, root, camera);
+            project(project, root, glm::mat4(1));
 
         constexpr int    size = 160;
         TextureCookInput image;

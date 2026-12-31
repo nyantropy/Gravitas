@@ -3765,6 +3765,9 @@ The collection cook sets `GtsModelCookerOptions::generateThumbnail` to
 produce a small UI texture of the authored mesh in its rest pose. Resolve
 it with `gts::assets::expectedCookedThumbnailPath(sourcePath)`. The preview
 omits collision proxies and approximates the base material under fixed light.
+With thumbnails enabled, `AssetCookResult::visualBounds` measures visible
+triangles before preview projection. Set `GtsModelImportRequest::requireEmbeddedResources`
+for glTF imports that must reject external buffer and image URIs.
 
 Use `assetc cook-assets <assets-directory> --validate-only` to check the
 whole collection before scheduling individual asset directories for cooking.
@@ -4296,7 +4299,7 @@ unloading or regenerating the scene.
 In **Assets**, scroll the list with the wheel or move focus with
 **Up/Down**. The first model in path order supplies the initial preview.
 Click a row or press **Enter** to select it. An application preset's
-`assetKey` (for example `model:arch` or `prefab:Gate`) selects the matching entry after discovery, including
+`assetKey` (for example `model:arch`, `material:Stone` or `prefab:Gate`) selects the matching entry after discovery, including
 entries outside the initial viewport. Assets discovers models and all project prefabs
 on entry and about once a second while active. Changes to file names, sizes or
 modification times refresh the catalogue and preserve unsaved model drafts.
@@ -4409,12 +4412,22 @@ preview from the in-memory effect when you return to Assets. A scene
 change never saves or reloads the file.
 
 Use **Project → Create**, the document **+** or **Ctrl+N** to start a prefab,
-scene or particle effect. Choose a display name, ID and folder. Check the
+scene, material or particle effect. Choose a display name, ID and folder. Check the
 derived destination before creating. New documents stay in memory until
 saved. **New folder** creates the directory immediately. A new effect starts
 with one emitter. **Save as** copies an effect including unsaved edits.
 **Save** checks the project revision before publication. For a runtime copy use **Save as** to create an editable project effect. **Reload**
 discards unsaved edits. Switching effects preserves each draft, undo history, camera and emitter selection.
+
+Choose **Import model** or **Import texture** in the same menu or use
+**Create or import here** in the selected folder. Browse from the project
+directory, using **Parent folder** for files elsewhere. The importer copies
+a self-contained GLB into a model category, measures its bounds and stages
+the cooked package. For PNG and JPEG select a texture usage folder.
+Open a saved model and use **Manifest → Replace** to reimport a GLB.
+This preserves the ID, assignments, cloth, colliders and variants. Keep
+exported slot and animation names. Restart to refresh cached geometry.
+Use a working directory separate from the source checkout for staging.
 
 **Add** and **Duplicate** create a separately editable emitter with a
 new ID. **Rename** preserves the ID. **Remove** asks for confirmation

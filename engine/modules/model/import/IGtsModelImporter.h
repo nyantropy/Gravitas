@@ -6,6 +6,7 @@
 struct GtsModelImportRequest
 {
     std::filesystem::path sourcePath;
+    bool                  requireEmbeddedResources = false;
 };
 
 class GtsModelImportResult;

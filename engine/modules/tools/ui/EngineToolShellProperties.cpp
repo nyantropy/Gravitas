@@ -276,8 +276,19 @@ namespace gts::tools
             }
 
             manifest.properties.push_back(readOnlyProperty("asset.id", "ID", asset->manifest.id));
+            if (asset->editable)
+            {
+                auto& reimport                  = manifest.properties.emplace_back();
+                reimport.id                     = "asset.reimport";
+                reimport.displayName            = "Model source";
+                reimport.kind                   = ToolPropertyKind::Action;
+                reimport.textValue              = "Replace";
+                reimport.command.type           = ToolCommandType::RequestCreate;
+                reimport.command.target.purpose = CreatePurpose::Reimport;
+                reimport.enabled                = asset->canPlace();
+                reimport.tooltip                = "Reimport a self-contained GLB and keep this model ID";
+            }
             view.propertySections.push_back(std::move(manifest));
-
             ToolPropertySection files;
             files.title       = "Files";
             files.collapseKey = "asset.files";

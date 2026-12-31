@@ -68,6 +68,18 @@ namespace gts::tools
         return composition ? composition->dirty() : (surface && !revision) || history.dirty();
     }
 
+    void AssetBrowserSession::registerTexture(const std::filesystem::path& relative)
+    {
+        for (auto& [key, doc] : documents)
+            if (doc.surface)
+                for (auto& t : assets::surfaceTextures)
+                    if (relative.parent_path().filename() == t.role)
+                    {
+                        auto& choices = doc.textures.at(t.key);
+                        choices.push_back(relative.generic_string());
+                        std::ranges::sort(choices);
+                    }
+    }
     void AssetBrowserSession::finishSurface(const std::string& id, bool saved)
     {
         for (auto& [key, doc] : documents)

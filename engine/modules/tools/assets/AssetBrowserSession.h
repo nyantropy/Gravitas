@@ -125,6 +125,7 @@ namespace gts::tools
         void                             setFilter(std::string query);
 
         const std::map<std::string, AssetDocument>& openDocuments() const;
+        void                                        registerTexture(const std::filesystem::path& relative);
         void                                        finishSurface(const std::string& id, bool saved);
         void createSurface(const std::filesystem::path& path, assets::MaterialResource surface, bool copy);
         void openComposition(std::shared_ptr<CompositionDocument> document);

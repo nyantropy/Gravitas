@@ -498,7 +498,8 @@ namespace gts::rendering
                 }
                 catch (const std::invalid_argument& error)
                 {
-                    addCookDiagnostic(result, AssetDiagnosticSeverity::Error, "ASSET_APPEARANCE", error.what(), sourcePath);
+                    addCookDiagnostic(
+                        result, AssetDiagnosticSeverity::Error, "ASSET_APPEARANCE", error.what(), sourcePath);
                     result.outputs.clear();
                     return result;
                 }
@@ -525,8 +526,8 @@ namespace gts::rendering
             TextureCookerOptions settings;
             settings.role    = TextureCookRole::UiColor;
             settings.sampler = defaultSamplerForTextureCookRole(settings.role, settings.generateMipmaps);
-            auto cooked =
-                TextureCooker::cookTexture(modelThumbnail(model, collisionMesh), reference.id, settings, sourcePath);
+            auto cooked      = TextureCooker::cookTexture(
+                modelThumbnail(model, collisionMesh, result.visualBounds), reference.id, settings, sourcePath);
             result.diagnostics.insert(result.diagnostics.end(), cooked.diagnostics.begin(), cooked.diagnostics.end());
             if (cooked.hasErrors())
             {

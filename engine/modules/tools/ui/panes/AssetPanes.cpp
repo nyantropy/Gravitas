@@ -101,6 +101,8 @@ namespace gts::tools
                 choice = index;
             options.push_back({index, path});
         }
+        if (!folder.empty() && folder != "Markers" && !folder.starts_with("Runtime"))
+            options.insert(options.begin() + 1, {UINT32_MAX, "+ Create or import here"});
         folders.sync(context, options, choice);
         syncToolButton(context, open, true, "Open", canOpen, false);
         assets.sync(context, rows, usage.empty() ? "Resources" : toolui::compact(usage, 29));
@@ -125,8 +127,18 @@ namespace gts::tools
         if (!view.projectOpen)
             return;
         folders.onEvent(context, event);
-        if (const auto choice = folders.consumeSelection(); choice && *choice < options.size())
-            folder = *choice ? options[*choice].label : "";
+        if (const auto choice = folders.consumeSelection())
+        {
+            if (*choice == UINT32_MAX)
+            {
+                dialog.open(
+                    context, font, folder, view.canPlace && !view.prefabSelected, view.createPurpose, view.pivots);
+                return;
+            }
+            const auto item = std::ranges::find(options, *choice, &gts::ui::UiDropdownOption::value);
+            if (item != options.end())
+                folder = *choice ? item->label : "";
+        }
         search.onEvent(context, event, commands, ToolCommandType::FilterAssets);
         for (size_t i = 0; i < kinds.size(); ++i)
         {

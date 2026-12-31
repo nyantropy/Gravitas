@@ -64,5 +64,7 @@ namespace gts::gltf
         float           readFloatComponent(const Accessor& accessor, size_t element, size_t component) const;
     };
 
-    SourceDocument readGltfSource(const std::filesystem::path& path, std::vector<GtsModelDiagnostic>& diagnostics);
+    SourceDocument readGltfSource(const std::filesystem::path&     path,
+                                  std::vector<GtsModelDiagnostic>& diagnostics,
+                                  bool                             requireEmbeddedResources);
 } // namespace gts::gltf

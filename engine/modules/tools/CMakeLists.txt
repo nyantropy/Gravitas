@@ -28,6 +28,7 @@ target_include_directories(gravitas_tools PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/runtime"
 )
 
+target_link_libraries(gravitas_tools PRIVATE gravitas_model_cooking gravitas_gltf_importer)
 target_link_libraries(gravitas_tools PUBLIC
     gravitas_asset_manifest
     gravitas_tool_contracts

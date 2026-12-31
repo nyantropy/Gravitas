@@ -1,4 +1,6 @@
 #include "ToolCommand.h"
+#include "MaterialResource.h"
+#include "RuntimeAssetPolicy.h"
 #include "GtsPaths.h"
 #include "SceneComposition.h"
 #include <stdexcept>
@@ -16,16 +18,49 @@ namespace gts::tools
         namespace fs = std::filesystem;
         if (!scene::validCompositionName(id) || name.find_first_not_of(" \t\n\r") == std::string::npos)
             throw std::invalid_argument("Enter a name and a valid ID (letters, digits, - or _)");
-        const auto root        = fs::weakly_canonical(GtsPaths::getProjectRoot() / "resources");
-        const auto destination = root / folder / (type == ResourceType::Folder ? id : id + ".json");
+        const auto root    = fs::weakly_canonical(GtsPaths::getProjectRoot() / "resources");
+        const auto ext     = source.extension().string();
+        const bool model   = type == ResourceType::Model;
+        const bool texture = type == ResourceType::Texture;
+        if ((model || texture) && !fs::is_regular_file(source))
+            throw std::invalid_argument("Select a source file");
+        if (model && ext != ".glb")
+            throw std::invalid_argument("Choose a self-contained .glb");
+        if (texture && ext != ".png" && ext != ".jpg" && ext != ".jpeg")
+            throw std::invalid_argument("Choose a PNG or JPEG");
+        const auto destination =
+            root / folder / (type == ResourceType::Folder || model ? id : id + (texture ? ext : ".json"));
         if (folder.empty() || folder.is_absolute() || folder.lexically_normal() != folder || *folder.begin() == ".." ||
-            fs::weakly_canonical(destination) != destination ||
-            (*folder.begin() != "prefabs" && *folder.begin() != "scenes" && *folder.begin() != "particles" &&
-             *folder.begin() != "materials") ||
-            (type == ResourceType::Material && *folder.begin() != "materials") ||
-            (type == ResourceType::Effect && *folder.begin() != "particles") ||
-            (type == ResourceType::Prefab && *folder.begin() != "prefabs") ||
-            (type == ResourceType::Scene && *folder.begin() != "scenes"))
+            fs::weakly_canonical(destination) != destination)
+            throw std::invalid_argument("Choose a project folder");
+        if (model)
+        {
+            if (*folder.begin() != "assets" || folder == "assets")
+                throw std::invalid_argument("Select a model category");
+            for (auto parent = folder; !parent.empty(); parent = parent.parent_path())
+                if (fs::exists(root / parent / "asset.json"))
+                    throw std::invalid_argument("Models cannot be nested in another model");
+        }
+        else if (texture)
+        {
+            bool allowed = false;
+            for (auto& t : assets::surfaceTextures)
+                if (folder == fs::path("textures/materials") / t.role)
+                    allowed = true;
+            if (!allowed)
+                throw std::invalid_argument("Select a material texture usage");
+            if (fs::is_directory(root / folder))
+                for (auto& f : fs::directory_iterator(root / folder))
+                    if (assets::expectedCookedTextureAssetPath(f.path()) ==
+                        assets::expectedCookedTextureAssetPath(destination))
+                        throw std::invalid_argument("Choose a different image ID");
+        }
+        else if ((*folder.begin() != "prefabs" && *folder.begin() != "scenes" && *folder.begin() != "particles" &&
+                  *folder.begin() != "materials") ||
+                 (type == ResourceType::Material && *folder.begin() != "materials") ||
+                 (type == ResourceType::Effect && *folder.begin() != "particles") ||
+                 (type == ResourceType::Prefab && *folder.begin() != "prefabs") ||
+                 (type == ResourceType::Scene && *folder.begin() != "scenes"))
             throw std::invalid_argument("Choose a project folder for this resource");
         if (fs::exists(fs::symlink_status(destination)))
             throw std::runtime_error("Already exists: " + destination.lexically_relative(root).generic_string());

@@ -160,7 +160,8 @@ namespace gts::tools
         CopyPrefab,
         CopyScene,
         CopyMaterial,
-        AssignMaterial
+        AssignMaterial,
+        Reimport
     };
     enum class ResourceType
     {
@@ -168,7 +169,9 @@ namespace gts::tools
         Scene,
         Effect,
         Material,
-        Folder
+        Folder,
+        Model,
+        Texture
     };
     struct ResourceTarget
     {
@@ -177,6 +180,7 @@ namespace gts::tools
         std::string           id;
         std::filesystem::path folder;
         CreatePurpose         purpose = CreatePurpose::Standalone;
+        std::filesystem::path source;
         std::filesystem::path destination() const;
     };
 

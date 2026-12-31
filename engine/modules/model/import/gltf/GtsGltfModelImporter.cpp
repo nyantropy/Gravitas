@@ -54,7 +54,7 @@ GtsModelImportResult GtsGltfModelImporter::importAsset(const GtsModelImportReque
     std::vector<GtsModelDiagnostic> diagnostics;
     try
     {
-        const auto  data = gts::gltf::readGltfSource(request.sourcePath, diagnostics);
+        const auto  data = gts::gltf::readGltfSource(request.sourcePath, diagnostics, request.requireEmbeddedResources);
         const auto& root = data.root;
 
         const std::string     supported = "KHR_materials_emissive_strength";
@@ -187,7 +187,7 @@ GtsModelImportResult GtsGltfModelImporter::importAsset(const GtsModelImportReque
         std::vector<gts::rendering::TextureSamplerDesc> sampling(samplers.size());
         for (size_t i = 0; i < samplers.size(); ++i)
         {
-            const auto loc = "samplers[" + std::to_string(i) + "]";
+            const auto  loc    = "samplers[" + std::to_string(i) + "]";
             const auto& source = samplers[i];
             requireObject(source, loc);
             auto&      sampler = sampling[i];
@@ -348,7 +348,7 @@ GtsModelImportResult GtsGltfModelImporter::importAsset(const GtsModelImportReque
                 GtsModelPrimitive primitive;
                 const auto   positionIndex = readUnsignedInteger(*attributes->find("POSITION"), ploc + ".POSITION");
                 const size_t count         = data.requireAccessor(positionIndex).count;
-                const auto vertexAccessor = [&](const GtsJsonValue& index, const std::string& field) -> const Accessor&
+                const auto vertexAccessor  = [&](const GtsJsonValue& index, const std::string& field) -> const Accessor&
                 {
                     const auto& accessor = data.requireAccessor(readUnsignedInteger(index, field));
                     if (accessor.count != count)
@@ -364,7 +364,7 @@ GtsModelImportResult GtsGltfModelImporter::importAsset(const GtsModelImportReque
                 std::map<GtsVertexSemantic, std::set<uint32_t>> sets;
                 for (const auto& [name, index] : attributes->asObject())
                 {
-                    const auto        aloc = ploc + ".attributes." + name;
+                    const auto aloc = ploc + ".attributes." + name;
                     if (name == "_CLOTH_ID" || name == "_CLOTH_PIN" || name == "_CLOTH_INFLUENCE")
                     {
                         const auto& accessor = vertexAccessor(index, aloc);
@@ -589,10 +589,10 @@ GtsModelImportResult GtsGltfModelImporter::importAsset(const GtsModelImportReque
                     primitive.materialIndex = defaultMaterial;
                 }
 
-        const auto&                            sourceNodes = readArray(data.root.find("nodes"), "nodes");
-        std::vector<uint32_t>                  parents(sourceNodes.size(), 0);
-        std::vector<uint32_t>                  nodeSkins(sourceNodes.size(), UINT32_MAX);
-        std::vector<GtsAnimationNode>          animationNodes(sourceNodes.size());
+        const auto&                   sourceNodes = readArray(data.root.find("nodes"), "nodes");
+        std::vector<uint32_t>         parents(sourceNodes.size(), 0);
+        std::vector<uint32_t>         nodeSkins(sourceNodes.size(), UINT32_MAX);
+        std::vector<GtsAnimationNode> animationNodes(sourceNodes.size());
         for (size_t i = 0; i < sourceNodes.size(); ++i)
         {
             const auto  loc   = "nodes[" + std::to_string(i) + "]";
@@ -741,8 +741,8 @@ GtsModelImportResult GtsGltfModelImporter::importAsset(const GtsModelImportReque
                                    "GLTF_SCENE_LIBRARY",
                                    "No scenes; preserving all node trees as a model library",
                                    "nodes"});
-        const auto                active = reachable(roots);
-        auto extracted = importHierarchiesAndSkins(data, model, animationNodes, nodeSkins, active, diagnostics);
+        const auto active    = reachable(roots);
+        auto       extracted = importHierarchiesAndSkins(data, model, animationNodes, nodeSkins, active, diagnostics);
         std::vector<uint32_t>     mapping(model.nodes.size(), UINT32_MAX);
         std::vector<GtsModelNode> selected;
         for (uint32_t i = 0; i < model.nodes.size(); ++i)

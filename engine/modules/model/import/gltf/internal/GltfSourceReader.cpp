@@ -267,7 +267,9 @@ namespace gts::gltf
         return static_cast<float>(value);
     }
 
-    SourceDocument readGltfSource(const std::filesystem::path& path, std::vector<GtsModelDiagnostic>& diagnostics)
+    SourceDocument readGltfSource(const std::filesystem::path&     path,
+                                  std::vector<GtsModelDiagnostic>& diagnostics,
+                                  bool                             requireEmbeddedResources)
     {
         SourceDocument data;
         data.directory = std::filesystem::absolute(path).parent_path();
@@ -342,6 +344,14 @@ namespace gts::gltf
         if (!GtsJsonParser::parse(json, data.root, &error))
             throwDecodeError("GLTF_JSON_INVALID", error, path.string());
         requireObject(data.root, "root");
+        if (requireEmbeddedResources)
+        {
+            for (const auto key : {"buffers", "images"})
+                for (auto& part : readArray(data.root.find(key), key))
+                    if (part.find("uri") && !part.requireString("uri").starts_with("data:"))
+                        throwDecodeError(
+                            "GLTF_EXTERNAL", "Export a self-contained GLB with embedded buffers and images", key);
+        }
         const auto* asset = data.root.find("asset");
         if (!asset)
             throwDecodeError("GLTF_VERSION", "Missing asset metadata", "asset");

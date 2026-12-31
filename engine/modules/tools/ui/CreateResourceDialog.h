@@ -23,7 +23,10 @@ namespace gts::tools
         UiModalId                              modal   = UI_INVALID_MODAL;
         UiHandle                               overlay = UI_INVALID_HANDLE;
         ResourceTarget                         target;
-        gts::ui::UiDropdownWidget              kind, folders;
+        gts::ui::UiDropdownWidget              kind, folders, files;
+        std::filesystem::path                  sourceFolder;
+        std::vector<std::filesystem::path>     paths;
+        std::vector<gts::ui::UiDropdownOption> sources;
         std::vector<gts::ui::UiDropdownOption> choices;
         gts::ui::UiTextFieldWidget             name, id;
         gts::ui::UiLabelWidget                 path;

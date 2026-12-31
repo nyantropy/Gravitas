@@ -1,5 +1,6 @@
 #include "EngineToolShellSystem.h"
 #include "PrefabSelection.h"
+#include "ProjectImport.h"
 #include <sstream>
 #include <iomanip>
 #include "RenderingControllerContext.h"
@@ -478,7 +479,38 @@ namespace gts::tools
                     else
                     {
                         const auto& target = command.target;
-                        const auto  path   = target.destination();
+                        if (target.type == ResourceType::Model || target.type == ResourceType::Texture)
+                        {
+                            const auto root    = GtsPaths::getProjectRoot() / "resources";
+                            const bool replace = target.purpose == CreatePurpose::Reimport;
+                            if (target.type == ResourceType::Model)
+                            {
+                                const auto id = replace && inspectedAsset ? inspectedAsset->manifest.id : target.id;
+                                importResource(target, inspectedAsset);
+                                if (replace)
+                                    assetSession.close();
+                                assetSession.refresh({root / "assets"}, false, markerCatalog.get());
+                                assetSession.select("model:" + id);
+                                activeWorkspace = ToolWorkspace::Assets;
+                                editingEffect   = false;
+                                previewCoordinator.resetAssetPreview(true);
+                                if (auto* doc = assetSession.selected())
+                                    doc->editStatus = replace ? "Source replaced. Restart to refresh cached geometry."
+                                                              : "Imported " + id;
+                            }
+                            else
+                            {
+                                const auto relative = target.destination().lexically_relative(root);
+                                importResource(target, nullptr);
+                                assetSession.registerTexture(relative);
+                                state.status = "Imported " + relative.generic_string();
+                                if (inspectedAsset)
+                                    inspectedAsset->editStatus = state.status;
+                            }
+                            listingRefreshSeconds = 0;
+                            break;
+                        }
+                        const auto path = target.destination();
                         if (target.type == ResourceType::Folder)
                         {
                             if (!std::filesystem::create_directories(path))
@@ -574,6 +606,8 @@ namespace gts::tools
                 catch (const std::exception& failure)
                 {
                     state.status = failure.what();
+                    if (auto* active = assetSession.selected())
+                        active->editStatus = state.status;
                 }
                 break;
             }

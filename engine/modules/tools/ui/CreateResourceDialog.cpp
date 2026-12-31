@@ -2,6 +2,7 @@
 #include "ToolCommand.h"
 #include "GtsKey.h"
 #include "GtsPaths.h"
+#include "MaterialResource.h"
 #include "UiModalManager.h"
 #include "ToolTheme.h"
 #include <algorithm>
@@ -14,8 +15,13 @@ namespace gts::tools
     namespace
     {
         constexpr std::array                         roots{"prefabs", "scenes", "particles", "materials"};
-        const std::vector<gts::ui::UiDropdownOption> kinds{
-            {0, "Prefab"}, {1, "Scene"}, {2, "Particle effect"}, {3, "Material"}, {4, "New folder"}};
+        const std::vector<gts::ui::UiDropdownOption> kinds{{0, "Prefab"},
+                                                           {1, "Scene"},
+                                                           {2, "Particle effect"},
+                                                           {3, "Material"},
+                                                           {4, "New folder"},
+                                                           {5, "Import model (.glb)"},
+                                                           {6, "Import texture (.png / .jpg)"}};
     } // namespace
 
     void CreateResourceDialog::open(gts::ui::UiWidgetContext&                     context,
@@ -36,7 +42,15 @@ namespace gts::tools
                     target.folder = requested;
                     target.type   = static_cast<ResourceType>(i);
                 }
+        sourceFolder = GtsPaths::getProjectRoot();
+        if (!requested.empty() && *requested.begin() == "assets")
+        {
+            target.type   = ResourceType::Model;
+            target.folder = requested;
+        }
         target.purpose = purpose;
+        if (purpose == CreatePurpose::Reimport)
+            target.type = ResourceType::Model;
         if (purpose == CreatePurpose::AttachEffect)
         {
             target.type   = ResourceType::Effect;
@@ -70,7 +84,7 @@ namespace gts::tools
         box.constraints.horizontalAlignment = UiLayoutAlignment::Center;
         box.constraints.verticalAlignment   = UiLayoutAlignment::Center;
         box.constraints.preferredWidth      = {UiLayoutUnit::Pixels, 540};
-        box.constraints.preferredHeight     = {UiLayoutUnit::Pixels, 390};
+        box.constraints.preferredHeight     = {UiLayoutUnit::Pixels, 442};
         context.ui.setLayout(context.surface, panel, box);
         toolui::setSurfacePayload(context.ui, context.surface, panel, toolui::SurfaceRole::Overlay);
         gts::ui::setWidgetState(context, panel, true, true, true);
@@ -79,19 +93,21 @@ namespace gts::tools
         title.build(context,
                     panel,
                     toolLabel(font,
-                              purpose == CreatePurpose::Unique    ? "Make placement unique"
+                              purpose == CreatePurpose::Reimport  ? "Replace model source and remeasure"
+                              : purpose == CreatePurpose::Unique  ? "Make placement unique"
                               : purpose == CreatePurpose::Extract ? "Save selection as prefab"
                                                                   : "Create in Project",
                               toolui::rect(.05f, .015f, .9f, .11f),
                               ToolTheme::text,
                               ToolTheme::headerTextScale));
-        kind.build(context, panel, toolDropdown(font, "Type", toolui::rect(.05f, .13f, .90f, .11f)));
+        kind.build(context, panel, toolDropdown(font, "Type", toolui::rect(.05f, .12f, .90f, .09f)));
+        files.build(context, panel, toolDropdown(font, "Source file", toolui::rect(.05f, .23f, .90f, .09f)));
         name.build(context,
                    panel,
-                   toolButton(font, "Display name", toolui::rect(.05f, .27f, .90f, .11f), ToolTheme::bodyTextScale));
+                   toolButton(font, "Display name", toolui::rect(.05f, .34f, .90f, .09f), ToolTheme::bodyTextScale));
         id.build(
-            context, panel, toolButton(font, "ID", toolui::rect(.05f, .41f, .90f, .11f), ToolTheme::bodyTextScale));
-        folders.build(context, panel, toolDropdown(font, "Folder", toolui::rect(.05f, .55f, .90f, .11f)));
+            context, panel, toolButton(font, "ID", toolui::rect(.05f, .45f, .90f, .09f), ToolTheme::bodyTextScale));
+        folders.build(context, panel, toolDropdown(font, "Folder", toolui::rect(.05f, .56f, .90f, .09f)));
         path.build(
             context,
             panel,
@@ -112,16 +128,73 @@ namespace gts::tools
         dialog.initialFocus    = name.root();
         dialog.dismissOnCancel = false;
         modal                  = context.ui.pushModal(context.surface, dialog);
-        name.beginEditing(context);
+        if (target.type != ResourceType::Model)
+            name.beginEditing(context);
     }
 
     void CreateResourceDialog::sync(gts::ui::UiWidgetContext& context)
     {
         if (modal == UI_INVALID_MODAL)
             return;
-        namespace fs    = std::filesystem;
-        const auto root = GtsPaths::getProjectRoot() / "resources";
-        const auto type = static_cast<uint32_t>(target.type);
+        namespace fs         = std::filesystem;
+        const auto root      = GtsPaths::getProjectRoot() / "resources";
+        const auto type      = static_cast<uint32_t>(target.type);
+        const bool model     = target.type == ResourceType::Model;
+        const bool importing = model || target.type == ResourceType::Texture;
+        const bool reimport  = target.purpose == CreatePurpose::Reimport;
+        if (importing && sources.empty())
+        {
+            paths   = {sourceFolder, sourceFolder.parent_path()};
+            sources = {{0, "Browse " + sourceFolder.filename().string() + "..."}, {1, "..   Parent folder"}};
+            std::error_code        error;
+            fs::directory_iterator it(sourceFolder, error);
+            while (!error && it != fs::directory_iterator{})
+            {
+                const auto file = it->path();
+                const auto ext  = file.extension();
+                if ((it->is_directory(error) && !file.filename().string().starts_with(".")) ||
+                    (it->is_regular_file(error) &&
+                     (model ? ext == ".glb" : ext == ".png" || ext == ".jpg" || ext == ".jpeg")))
+                    paths.push_back(file);
+                it.increment(error);
+            }
+            std::sort(paths.begin() + 2, paths.end());
+            for (size_t i = 2; i < paths.size(); ++i)
+                sources.push_back({static_cast<uint32_t>(i),
+                                   paths[i].filename().string() + (fs::is_directory(paths[i], error) ? "/" : "")});
+        }
+        if (importing)
+        {
+            const auto selected = std::ranges::find(paths, target.source);
+            files.sync(context, sources, selected == paths.end() ? 0 : static_cast<uint32_t>(selected - paths.begin()));
+        }
+        gts::ui::setWidgetState(context, files.root(), importing, importing, importing);
+        for (auto control : {folders.root(), name.root(), id.root()})
+            gts::ui::setWidgetState(context, control, !reimport, !reimport, !reimport);
+        if (choices.empty() && target.type == ResourceType::Texture)
+        {
+            for (auto& t : assets::surfaceTextures)
+                choices.push_back({static_cast<uint32_t>(choices.size()), std::string("textures/materials/") + t.role});
+        }
+        if (choices.empty() && model)
+        {
+            std::error_code                  error;
+            fs::recursive_directory_iterator it(root / "assets", error);
+            while (!error && it != fs::recursive_directory_iterator{})
+            {
+                if (it->is_directory(error) && !it->is_symlink(error))
+                {
+                    if (fs::exists(it->path() / "asset.json"))
+                        it.disable_recursion_pending();
+                    else
+                        choices.push_back({static_cast<uint32_t>(choices.size()),
+                                           it->path().lexically_relative(root).generic_string()});
+                }
+                it.increment(error);
+            }
+            if (choices.empty())
+                choices.push_back({0, "assets/models"});
+        }
         if (choices.empty())
         {
             for (size_t i = 0; i < roots.size(); ++i)
@@ -157,7 +230,11 @@ namespace gts::tools
         styleToolField(context, id);
         try
         {
-            path.setText(context, target.destination().lexically_relative(root).generic_string());
+            if (importing && target.source.empty())
+                throw std::runtime_error("Choose a source in " + sourceFolder.string());
+            path.setText(context,
+                         reimport ? "Reimport into the selected model, keeping its ID"
+                                  : target.destination().lexically_relative(root).generic_string());
             valid = true;
         }
         catch (const std::exception& failure)
@@ -172,7 +249,7 @@ namespace gts::tools
                            target.purpose == CreatePurpose::Extract ? "Replace" : "From model",
                            true,
                            useModel);
-        syncToolButton(context, accept, true, "Create", valid, valid);
+        syncToolButton(context, accept, true, reimport ? "Reimport" : importing ? "Import" : "Create", valid, valid);
         syncToolButton(context, cancel, true, "Cancel", true, false);
     }
 
@@ -188,6 +265,32 @@ namespace gts::tools
             if (fromModel.consumePressed())
                 useModel = !useModel;
         }
+        if (target.type == ResourceType::Model || target.type == ResourceType::Texture)
+        {
+            files.onEvent(context, event);
+            if (auto selection = files.consumeSelection(); selection && *selection && *selection < paths.size())
+            {
+                const auto&     file = paths[*selection];
+                std::error_code error;
+                if (std::filesystem::is_directory(file, error))
+                {
+                    sourceFolder = file;
+                    sources.clear();
+                    target.source.clear();
+                }
+                else
+                {
+                    target.source = file;
+                    target.name   = file.stem().string();
+                    target.id     = target.name;
+                    for (auto& c : target.id)
+                        if (std::string_view("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")
+                                .find(c) == std::string_view::npos)
+                            c = '_';
+                    customId = false;
+                }
+            }
+        }
         kind.onEvent(context, event);
         folders.onEvent(context, event);
         name.onEvent(context, event);
@@ -201,6 +304,8 @@ namespace gts::tools
             else
                 target.type = static_cast<ResourceType>(*selected);
             choices.clear();
+            sources.clear();
+            target.source.clear();
         }
         if (auto selected = folders.consumeSelection(); selected && *selected < choices.size())
             target.folder = choices[*selected].label;
@@ -240,6 +345,9 @@ namespace gts::tools
         if (modal == UI_INVALID_MODAL)
             return;
         context.ui.popModal(context.surface, modal);
+        files.destroy(context);
+        sources.clear();
+        paths.clear();
         kind.destroy(context);
         folders.destroy(context);
         choices.clear();

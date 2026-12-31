@@ -8,5 +8,6 @@ struct GtsModelAsset;
 
 namespace gts::rendering
 {
-    TextureCookInput modelThumbnail(const GtsModelAsset& model, std::optional<uint32_t> collisionMesh);
+    TextureCookInput
+    modelThumbnail(const GtsModelAsset& model, std::optional<uint32_t> collisionMesh, AssetBounds& bounds);
 }

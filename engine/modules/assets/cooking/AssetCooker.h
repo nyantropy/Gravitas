@@ -39,6 +39,7 @@ namespace gts::rendering
         std::vector<TextureAssetData>  textures;
         std::vector<CookedAssetOutput> outputs;
         std::vector<AssetDiagnostic>   diagnostics;
+        AssetBounds                    visualBounds;
 
         bool hasErrors() const;
 
