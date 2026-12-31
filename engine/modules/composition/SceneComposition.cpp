@@ -106,7 +106,10 @@ namespace gts::scene
                     for (const auto& child : node.children)
                         instantiateNode(child, context, entity, catalog);
                 const auto* link = std::get_if<PrefabReference>(&node.source);
-                world.addComponent(entity, CompositionNodeComponent{kind, link ? link->id : std::string{}});
+                world.addComponent(entity,
+                                   CompositionNodeComponent{kind,
+                                                            link ? link->id : std::string{},
+                                                            node.marker ? node.marker->id : std::string{}});
             }
             catch (...)
             {
@@ -117,6 +120,26 @@ namespace gts::scene
         }
 
     } // namespace
+
+    Entity findMarker(const ECSWorld& world, Entity placement, std::string_view id)
+    {
+        if (id.empty() || !world.hasComponent<HierarchyComponent>(placement))
+            return INVALID_ENTITY;
+        for (const auto child : world.getComponent<HierarchyComponent>(placement).children)
+        {
+            if (!world.hasComponent<CompositionNodeComponent>(child))
+                continue;
+            const auto& node = world.getComponent<CompositionNodeComponent>(child);
+            if (node.markerId == id)
+                return child;
+            if (node.kind == CompositionNodeComponent::Kind::Prefab)
+                continue;
+            const auto found = findMarker(world, child, id);
+            if (found != INVALID_ENTITY)
+                return found;
+        }
+        return INVALID_ENTITY;
+    }
 
     void Node::preload(const EcsControllerContext& context, const assets::AssetCatalog& catalog) const
     {

@@ -67,6 +67,14 @@ namespace gts::scene
 
     using NodeSource = std::variant<std::monostate, Visual, PointLightComponent, Effect, PrefabReference, Terrain>;
 
+    struct Marker
+    {
+        std::string                        id;
+        std::string                        type;
+        std::map<std::string, std::string> values;
+        bool                               operator==(const Marker&) const = default;
+    };
+
     struct CompositionNodeComponent
     {
         enum class Kind
@@ -81,15 +89,17 @@ namespace gts::scene
 
         Kind        kind;
         std::string prefabId{};
+        std::string markerId{};
     };
 
     struct Node
     {
-        std::string        name;
-        TransformComponent local;
-        NodeSource         source;
-        std::vector<Node>  children;
-        ColliderOverride   colliders;
+        std::string           name;
+        TransformComponent    local;
+        NodeSource            source;
+        std::vector<Node>     children;
+        ColliderOverride      colliders;
+        std::optional<Marker> marker{};
 
         void preload(const EcsControllerContext& context, const assets::AssetCatalog& catalog) const;
         void validateColliders(const std::vector<physics::ColliderShape>& shapes) const;
@@ -99,12 +109,25 @@ namespace gts::scene
         instantiate(const EcsControllerContext& context, Entity parent, const assets::AssetCatalog& catalog) const;
     };
 
+    struct ResolvedMarker
+    {
+        const Node& node;
+        glm::mat4   pose;
+    };
+
+    Entity findMarker(const ECSWorld& world, Entity placement, std::string_view id);
+
     struct Composition
     {
         std::string        name = "Untitled";
         TransformComponent placement;
         std::vector<Node>  children;
         std::string        id;
+
+        std::optional<Marker>       marker{};
+        std::vector<ResolvedMarker> markers(const glm::mat4& placementMatrix) const;
+        std::string                 nextMarkerId(std::string_view type) const;
+        void                        renewMarkerIds(Node& duplicate) const;
 
         assets::AssetManifestBounds visualBounds(const assets::AssetCatalog& catalog) const;
         bool                        references(std::string_view prefabId) const;

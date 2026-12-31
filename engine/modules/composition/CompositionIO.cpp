@@ -262,6 +262,78 @@ namespace gts::scene
             throw std::invalid_argument("Expected one RGB color in [0,1] per terrain sample");
     }
 
+    std::vector<ResolvedMarker> Composition::markers(const glm::mat4& placementMatrix) const
+    {
+        std::vector<ResolvedMarker>     result;
+        std::unordered_set<std::string> ids;
+        const auto                      check = [&](const Marker& value)
+        {
+            if (!validCompositionName(value.id) || !validCompositionName(value.type) || !ids.insert(value.id).second)
+                throw std::runtime_error(name + ": invalid or duplicate marker " + value.id + " (" + value.type + ")");
+            for (const auto& [key, field] : value.values)
+                if (!validCompositionName(key) || field.empty())
+                    throw std::runtime_error(value.id + ": invalid marker field " + key);
+        };
+        if (marker)
+            check(*marker);
+        const auto visit = [&](const auto& self, const std::vector<Node>& branch, const glm::mat4& parent) -> void
+        {
+            for (const auto& node : branch)
+            {
+                const auto matrix = parent * node.local.getModelMatrix();
+                if (node.marker)
+                {
+                    check(*node.marker);
+                    result.push_back({node, matrix});
+                }
+                self(self, node.children, matrix);
+            }
+        };
+        visit(visit, children, placementMatrix);
+        return result;
+    }
+
+    std::string Composition::nextMarkerId(std::string_view type) const
+    {
+        const auto existing = markers(glm::mat4(1));
+        for (size_t n = 1;; ++n)
+        {
+            auto candidate = std::string(type) + "_" + std::to_string(n);
+            if ((!marker || marker->id != candidate) && std::ranges::none_of(existing,
+                                                                             [&](const auto& entry)
+                                                                             {
+                                                                                 return entry.node.marker->id ==
+                                                                                        candidate;
+                                                                             }))
+                return candidate;
+        }
+    }
+
+    void Composition::renewMarkerIds(Node& duplicate) const
+    {
+        std::unordered_set<std::string> used;
+        if (marker)
+            used.insert(marker->id);
+        for (const auto& entry : markers(glm::mat4(1)))
+            used.insert(entry.node.marker->id);
+        const auto renew = [&](const auto& self, Node& node) -> void
+        {
+            if (node.marker)
+                for (size_t n = 1;; ++n)
+                {
+                    auto id = node.marker->type + "_" + std::to_string(n);
+                    if (used.insert(id).second)
+                    {
+                        node.marker->id = std::move(id);
+                        break;
+                    }
+                }
+            for (auto& child : node.children)
+                self(self, child);
+        };
+        renew(renew, duplicate);
+    }
+
     bool validCompositionName(std::string_view name)
     {
         constexpr auto allowed = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-";

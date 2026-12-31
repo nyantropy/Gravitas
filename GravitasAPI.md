@@ -3484,6 +3484,14 @@ snap a position, supply guide boxes or validate a composition by throwing a
 diagnostic. These functions receive borrowed values for the call. Keep gameplay
 and scene handlers in the application. No host code is needed by the cooker.
 
+`scene::Composition::marker` describes the definition. A `Node::marker` attaches
+a type, stable local ID and string fields to a node. `composition.markers(matrix)`
+returns borrowed nodes with poses in the supplied placement frame. Use identity
+for definition space or the actual placement matrix for a world instance. The
+result excludes nested definitions. Resolve a live entity with
+`scene::findMarker(world, placement, id)` after each replacement. The same
+local ID in two placements identifies two different objects.
+
 
 Run `assetc validate-project resources` to validate the complete collection
 before staging. Individual packages still use `cook-assets`.

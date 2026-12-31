@@ -462,7 +462,9 @@ namespace gts::tools
                 }
                 replaceChild(world, parent, node->name, replacement);
                 world.addComponent(replacement,
-                                   scene::CompositionNodeComponent{scene::CompositionNodeComponent::Kind::Visual});
+                                   scene::CompositionNodeComponent{scene::CompositionNodeComponent::Kind::Visual,
+                                                                   {},
+                                                                   node->marker ? node->marker->id : std::string{}});
                 entity = replacement;
             }
             else if (visual->unlit != previous.unlit || visual->appearance != previous.appearance)
@@ -943,7 +945,8 @@ namespace gts::tools
                 }
                 else if (command.type == ToolCommandType::DuplicateNode)
                 {
-                    auto copy         = node;
+                    auto copy = node;
+                    draft->content.renewMarkerIds(copy);
                     copy.name         = uniqueName(world, parent, node.name);
                     edit.siblingIndex = siblings.size();
                     edit.change       = SubtreeEdit{std::move(copy), true};
