@@ -10,8 +10,20 @@ namespace gts::tools
 {
     namespace
     {
-        constexpr std::array filters{"", "model:", "prefab:", "particle:", "marker:", "material:"};
-    }
+        struct ProjectFilter
+        {
+            const char* prefix;
+            const char* label;
+            const char* icon;
+        };
+        constexpr std::array filters{ProjectFilter{"", "All assets", "objects/grid"},
+                                     ProjectFilter{"model:", "Models", "objects/cube"},
+                                     ProjectFilter{"prefab:", "Prefabs", "objects/prefab"},
+                                     ProjectFilter{"particle:", "Particle effects", "objects/effect"},
+                                     ProjectFilter{"marker:", "Markers", "objects/marker"},
+                                     ProjectFilter{"material:", "Materials", "objects/material"},
+                                     ProjectFilter{"texture:", "Textures", "objects/texture"}};
+    } // namespace
 
     AssetBrowserPane::AssetBrowserPane()
         : ToolPaneBase({ToolPaneId::AssetBrowser, ToolDockArea::Bottom, "Project", true, true, true})
@@ -39,10 +51,14 @@ namespace gts::tools
         create.build(context, header, add);
         open.build(context, header, button("Open", toolui::rect(.122f, .17f, .06f, .76f), ToolTheme::buttonTextScale));
         search.build(context, header, font, "Search project", toolui::rect(.193f, .14f, .275f, .82f));
+        static_assert(filters.size() == std::tuple_size_v<decltype(kinds)>);
         for (size_t i = 0; i < kinds.size(); ++i)
             kinds[i].build(context,
                            header,
-                           button("", toolui::rect(.479f + i * .054f, .17f, .052f, .76f), ToolTheme::smallTextScale));
+                           font,
+                           toolui::rect(.48f + i * .041f, .17f, .038f, .76f),
+                           filters[i].label,
+                           filters[i].icon);
         folders.build(context, header, toolDropdown(font, "Folder", toolui::rect(.811f, .17f, .183f, .76f)));
         body        = context.ui.createNode(context.surface, UiNodeType::Container, content());
         column.dock = UiDockEdge::Fill;
@@ -61,33 +77,42 @@ namespace gts::tools
 
     void AssetBrowserPane::showCreationMenu(gts::ui::UiWidgetContext& context)
     {
-        static const std::array<gts::ui::UiContextMenuItem, 6> choices{
-            {{static_cast<uint32_t>(ResourceType::Prefab),
-              "Prefab",
-              true,
-              false,
-              "objects/prefab",
-              ToolTheme::addAction},
-             {static_cast<uint32_t>(ResourceType::Material), "Material", true, false, "", ToolTheme::addAction},
-             {static_cast<uint32_t>(ResourceType::Effect),
-              "Particle Effect",
-              true,
-              false,
-              "objects/effect",
-              ToolTheme::addAction},
-             {static_cast<uint32_t>(ResourceType::Folder),
-              "Folder",
-              true,
-              false,
-              "objects/folder",
-              ToolTheme::addAction},
-             {static_cast<uint32_t>(ResourceType::Model),
-              "Import Model",
-              true,
-              true,
-              "objects/cube",
-              ToolTheme::addAction},
-             {static_cast<uint32_t>(ResourceType::Texture), "Import Texture", true, false, "", ToolTheme::addAction}}};
+        static const std::array<gts::ui::UiContextMenuItem, 6> choices{{{static_cast<uint32_t>(ResourceType::Prefab),
+                                                                         "Prefab",
+                                                                         true,
+                                                                         false,
+                                                                         "objects/prefab",
+                                                                         ToolTheme::addAction},
+                                                                        {static_cast<uint32_t>(ResourceType::Material),
+                                                                         "Material",
+                                                                         true,
+                                                                         false,
+                                                                         "objects/material",
+                                                                         ToolTheme::addAction},
+                                                                        {static_cast<uint32_t>(ResourceType::Effect),
+                                                                         "Particle Effect",
+                                                                         true,
+                                                                         false,
+                                                                         "objects/effect",
+                                                                         ToolTheme::addAction},
+                                                                        {static_cast<uint32_t>(ResourceType::Folder),
+                                                                         "Folder",
+                                                                         true,
+                                                                         false,
+                                                                         "objects/folder",
+                                                                         ToolTheme::addAction},
+                                                                        {static_cast<uint32_t>(ResourceType::Model),
+                                                                         "Import Model",
+                                                                         true,
+                                                                         true,
+                                                                         "objects/cube",
+                                                                         ToolTheme::addAction},
+                                                                        {static_cast<uint32_t>(ResourceType::Texture),
+                                                                         "Import Texture",
+                                                                         true,
+                                                                         false,
+                                                                         "objects/texture",
+                                                                         ToolTheme::addAction}}};
         const auto bounds = context.document.findNode(create.root())->computedLayout.bounds;
         creationMenu.open(
             context, {bounds.x, bounds.y + bounds.height}, "Create or import", choices, toolMenuStyle(font));
@@ -128,10 +153,8 @@ namespace gts::tools
 
         search.sync(context, view.assetSearch, view.projectOpen);
         gts::ui::setWidgetState(context, folders.root(), view.projectOpen, view.projectOpen, view.projectOpen);
-        constexpr std::array labels{"All", "Model", "Prefab", "FX", "Marks", "Mat"};
-
         for (size_t i = 0; i < kinds.size(); ++i)
-            syncToolButton(context, kinds[i], view.projectOpen, labels[i], true, view.assetSearch == filters[i]);
+            kinds[i].sync(context, view.projectOpen, i == activeFilter);
         if (!view.projectOpen)
         {
             syncToolButton(context, open, false, "Open", false, false);
@@ -144,7 +167,7 @@ namespace gts::tools
         {
             if (!entry.folder.empty())
                 paths.insert(entry.folder);
-            if (!folder.empty() && entry.folder != folder)
+            if (!entry.id.starts_with(filters[activeFilter].prefix) || (!folder.empty() && entry.folder != folder))
                 continue;
             auto& row    = rows.emplace_back(entry);
             row.selected = entry.id == selected;
@@ -174,8 +197,9 @@ namespace gts::tools
         {
             hint = selection->primary + "   /   " + selection->secondary;
             if (!selection->dragKey.empty())
-                hint += selection->id.starts_with("material:") ? "   |   Drag onto the model to assign"
-                                                               : "   |   Drag into the viewport to place";
+                hint += selection->id.starts_with("texture:")    ? "   |   Drag onto a matching texture field"
+                        : selection->id.starts_with("material:") ? "   |   Drag onto the model to assign"
+                                                                 : "   |   Drag into the viewport to place";
             if (!selection->usage.empty())
                 hint += "   |   " + selection->usage;
         }
@@ -242,18 +266,23 @@ namespace gts::tools
                 picture.fitInside  = true;
                 context.ui.setPayload(context.surface, tile.thumbnail.root(), picture);
             }
-            else if (row.kind == ObjectKind::Effect)
-                tile.icon.sync(context, "objects/effect", ToolTheme::curveViolet);
-            else if (row.id.starts_with("marker:"))
-                tile.icon.sync(context, "objects/light", ToolTheme::curveYellow);
-            else if (row.id.starts_with("prefab:"))
-                tile.icon.sync(context, "objects/prefab", ToolTheme::focus);
             else
-                tile.icon.sync(context, "objects/cube", ToolTheme::icon);
+            {
+                const auto type = std::ranges::find_if(filters,
+                                                       [&](const ProjectFilter& filter)
+                                                       {
+                                                           return *filter.prefix && row.id.starts_with(filter.prefix);
+                                                       });
+                const auto tint = row.kind == ObjectKind::Effect  ? ToolTheme::curveViolet
+                                  : row.id.starts_with("marker:") ? ToolTheme::curveYellow
+                                  : row.id.starts_with("prefab:") ? ToolTheme::focus
+                                                                  : ToolTheme::icon;
+                tile.icon.sync(context, type == filters.end() ? "objects/cube" : type->icon, tint);
+            }
             UiDragSourceDesc drag;
             drag.enabled       = !row.dragKey.empty();
-            drag.allowDrop     = false;
-            drag.payload.type  = "world.asset";
+            drag.allowDrop     = row.dragKey.starts_with("texture:");
+            drag.payload.type  = drag.allowDrop ? "project.texture" : "world.asset";
             drag.payload.label = row.dragKey;
             context.ui.registerDragSource(context.surface, tile.button.root(), drag);
         }
@@ -305,14 +334,11 @@ namespace gts::tools
         search.onEvent(context, event, commands, ToolCommandType::FilterAssets);
         for (size_t i = 0; i < kinds.size(); ++i)
         {
-            kinds[i].onEvent(context, event);
-            if (kinds[i].consumePressed())
+            kinds[i].button.onEvent(context, event);
+            if (kinds[i].button.consumePressed())
             {
-                ToolCommand filter(ToolCommandType::FilterAssets);
-
-                filter.value = filters[i];
-                folder.clear();
-                commands.push(std::move(filter));
+                activeFilter = i;
+                firstKey.clear();
             }
         }
         open.onEvent(context, event);

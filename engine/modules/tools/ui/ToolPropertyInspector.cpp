@@ -70,6 +70,19 @@ namespace gts::tools
                                toolDropdown(font, caption, toolui::rect(fieldStart, 0.08f, 0.98f - fieldStart, 0.84f)));
             }
             dropdown.sync(context, property.enumValues, property.uintValue);
+            if (!property.textureChoices.empty())
+            {
+                UiDropTargetDesc drop;
+                drop.acceptedPayloadTypes = {"project.texture"};
+                drop.canDrop =
+                    [choices = property.textureChoices](const UiNode&, const UiDragPayload& payload, float, float)
+                {
+                    return choices.contains(payload.label);
+                };
+                context.ui.registerDropTarget(context.surface, dropdown.root(), drop);
+            }
+            else
+                context.ui.unregisterDropTarget(context.surface, dropdown.root());
         }
         else if (dropdown.valid())
             dropdown.destroy(context);
@@ -201,6 +214,15 @@ namespace gts::tools
 
         if (dropdown.valid())
         {
+            if (event.type == UiEventType::DragDrop && event.target == dropdown.root() &&
+                event.dragPayload.type == "project.texture")
+            {
+                const auto choice = property.textureChoices.find(event.dragPayload.label);
+                if (choice != property.textureChoices.end())
+                    commitUnsigned(commands, choice->second);
+                event.consume();
+                return;
+            }
             dropdown.onEvent(context, event);
             if (const auto selected = dropdown.consumeSelection())
                 commitUnsigned(commands, *selected);

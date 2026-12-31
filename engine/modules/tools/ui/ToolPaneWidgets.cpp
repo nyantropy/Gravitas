@@ -10,6 +10,7 @@
 #include "EngineToolUiHelpers.h"
 #include "ToolTheme.h"
 #include "UiWidget.h"
+#include "UiSurfaceMetrics.h"
 
 namespace gts::tools
 {
@@ -232,6 +233,57 @@ namespace gts::tools
         return row;
     }
 
+    void ToolIconButton::build(gts::ui::UiWidgetContext& context,
+                               UiHandle                  parent,
+                               BitmapFont*               font,
+                               const UiLayoutSpec&       layout,
+                               const std::string&        label,
+                               const std::string&        icon)
+    {
+        caption = label;
+        symbol  = icon;
+        gts::ui::UiPanelDesc panel;
+        panel.styleClass.clear();
+        tooltip.build(context, context.ui.floatingRoot(context.surface), panel);
+        toolui::setSurfacePayload(context.ui, context.surface, tooltip.root(), toolui::SurfaceRole::Overlay);
+        gts::ui::UiLabelWidget title;
+        title.build(context,
+                    tooltip.content(),
+                    toolLabel(font,
+                              label,
+                              gts::ui::fillLayout(),
+                              ToolTheme::text,
+                              ToolTheme::bodyTextScale,
+                              UiHorizontalAlign::Center));
+        auto desc              = toolButton(font, label, layout, ToolTheme::buttonTextScale);
+        desc.accessibilityName = label;
+        desc.tooltip           = tooltip.root();
+        button.build(context, parent, desc);
+        auto bounds                            = gts::ui::fillLayout();
+        bounds.constraints.preferredWidth      = {UiLayoutUnit::Pixels, 20};
+        bounds.constraints.preferredHeight     = {UiLayoutUnit::Pixels, 20};
+        bounds.constraints.horizontalAlignment = UiLayoutAlignment::Center;
+        bounds.constraints.verticalAlignment   = UiLayoutAlignment::Center;
+        image.build(context, button.root(), bounds);
+    }
+
+    void ToolIconButton::sync(gts::ui::UiWidgetContext& context, bool visible, bool selected)
+    {
+        const auto& metrics = context.document.surfaceMetrics();
+        context.ui.syncTooltip(
+            context.surface, tooltip.root(), {metrics.normalizedWidth(150), metrics.normalizedHeight(30)});
+        syncToolButton(context, button, visible, caption, true, selected);
+        gts::ui::setWidgetState(context, button.label(), false, false, false);
+        const auto& text = *context.document.findNode(button.label());
+        image.sync(context, symbol, context.document.resolveTextData(text, context.ui.theme(context.surface)).color);
+    }
+
+    void ToolIconButton::destroy(gts::ui::UiWidgetContext& context)
+    {
+        tooltip.destroy(context);
+        button.destroy(context);
+    }
+
     void ToolSearchField::build(gts::ui::UiWidgetContext& context,
                                 UiHandle                  parent,
                                 BitmapFont*               font,
@@ -246,8 +298,9 @@ namespace gts::tools
         auto desc                            = toolButton(font, prompt, layout, ToolTheme::bodyTextScale);
         desc.accessibilityName               = prompt;
         field.build(context, row, desc);
-        layout.anchorMin.x = 0.78f;
-        clear.build(context, row, toolButton(font, "Clear", layout, ToolTheme::buttonTextScale));
+        layout.constraints.preferredWidth      = {UiLayoutUnit::Pixels, 28};
+        layout.constraints.horizontalAlignment = UiLayoutAlignment::End;
+        clear.build(context, row, font, layout, "Clear search", "common/clear");
     }
 
     void ToolSearchField::sync(gts::ui::UiWidgetContext& context, const std::string& value, bool visible)
@@ -256,11 +309,11 @@ namespace gts::tools
         if (!visible)
             return;
         auto layout        = context.document.findNode(field.root())->layout;
-        layout.anchorMax.x = value.empty() ? 1.0f : 0.75f;
+        layout.offsetMax.x = value.empty() ? 0.f : -context.document.surfaceMetrics().normalizedWidth(29);
         context.ui.setLayout(context.surface, field.root(), layout);
         field.sync(context, value);
         styleToolField(context, field);
-        syncToolButton(context, clear, !value.empty(), "Clear", true, false);
+        clear.sync(context, !value.empty());
     }
 
     void ToolSearchField::onEvent(gts::ui::UiWidgetContext& context,
@@ -276,8 +329,8 @@ namespace gts::tools
             commands.push(std::move(command));
             return;
         }
-        clear.onEvent(context, event);
-        if (clear.consumePressed())
+        clear.button.onEvent(context, event);
+        if (clear.button.consumePressed())
             commands.push(type);
     }
 

@@ -65,6 +65,26 @@ namespace gts::tools
     gts::ui::UiContextMenuStyle toolMenuStyle(BitmapFont* font);
     UiHandle dockRow(gts::ui::UiWidgetContext& context, UiHandle parent, UiDockEdge edge, float height);
 
+    class ToolIconButton
+    {
+        public:
+        void                    build(gts::ui::UiWidgetContext& context,
+                                      UiHandle                  parent,
+                                      BitmapFont*               font,
+                                      const UiLayoutSpec&       layout,
+                                      const std::string&        label,
+                                      const std::string&        icon);
+        void                    sync(gts::ui::UiWidgetContext& context, bool visible, bool selected = false);
+        void                    destroy(gts::ui::UiWidgetContext& context);
+        gts::ui::UiButtonWidget button;
+
+        private:
+        gts::ui::UiPanelWidget tooltip;
+        gts::ui::UiIconWidget  image;
+        std::string            caption;
+        std::string            symbol;
+    };
+
     class ToolSearchField
     {
         public:
@@ -81,7 +101,7 @@ namespace gts::tools
         private:
         UiHandle                   row = UI_INVALID_HANDLE;
         gts::ui::UiTextFieldWidget field;
-        gts::ui::UiButtonWidget    clear;
+        ToolIconButton             clear;
     };
 
     class ToolSelectableRow

@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "ToolCommand.h"
+#include <map>
 #include "ToolCommandDialog.h"
 #include "UiDropdownWidget.h"
 #include "UiTypes.h"
@@ -54,22 +55,23 @@ namespace gts::tools
         int32_t     intValue   = 0;
         uint32_t    uintValue  = 0;
 
-        float    minFloat  = 0.0f;
-        float    maxFloat  = 1.0f;
-        float    floatStep = 0.1f;
-        bool     showSlider = false;
-        TimelinePlayback playback = TimelinePlayback::Paused;
+        float                           minFloat   = 0.0f;
+        float                           maxFloat   = 1.0f;
+        float                           floatStep  = 0.1f;
+        bool                            showSlider = false;
+        TimelinePlayback                playback   = TimelinePlayback::Paused;
         std::optional<ToolColorChannel> colorChannel;
-        int32_t  minInt    = 0;
-        int32_t  maxInt    = 100;
-        int32_t  intStep   = 1;
-        uint32_t minUInt   = 0;
-        uint32_t maxUInt   = 100;
-        uint32_t uintStep  = 1;
+        int32_t                         minInt   = 0;
+        int32_t                         maxInt   = 100;
+        int32_t                         intStep  = 1;
+        uint32_t                        minUInt  = 0;
+        uint32_t                        maxUInt  = 100;
+        uint32_t                        uintStep = 1;
 
         std::vector<gts::ui::UiDropdownOption> enumValues;
-        ToolCommand                        command;
-        std::optional<ToolCommandDialogDesc> dialog;
+        std::map<std::string, uint32_t>        textureChoices;
+        ToolCommand                            command;
+        std::optional<ToolCommandDialogDesc>   dialog;
     };
 
     struct ToolPropertySection

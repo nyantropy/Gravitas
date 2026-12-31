@@ -183,7 +183,12 @@ namespace gts::tools
                               : std::filesystem::path("assets") /
                                     std::filesystem::path(entry.resourcePath).parent_path().parent_path())
                              .generic_string();
-            if (!entry.texture && entry.valid && entry.error.empty() && (entry.surface ? canAssign : canPlace))
+            const bool canDropTexture =
+                view.activeWorkspace == ToolWorkspace::Assets && (view.editingEffect || (asset && asset->surface));
+            if (entry.valid && entry.error.empty() &&
+                (entry.texture   ? canDropTexture
+                 : entry.surface ? canAssign
+                                 : canPlace))
                 row.dragKey = row.id;
             row.usage   = entry.users.empty() ? "No authored users"
                                               : std::to_string(entry.users.size()) + " users / " + entry.users.front();

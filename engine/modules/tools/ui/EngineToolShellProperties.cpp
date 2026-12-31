@@ -124,6 +124,8 @@ namespace gts::tools
                     for (auto& path : asset->textures.at(t.key))
                     {
                         const auto index = static_cast<uint32_t>(map.enumValues.size());
+                        if (!path.empty())
+                            map.textureChoices.emplace("texture:" + path, index);
                         if (path == value.*t.value)
                             map.uintValue = index;
                         map.enumValues.push_back(
@@ -525,6 +527,7 @@ namespace gts::tools
                 for (uint32_t i = 0; i < entries.size(); ++i)
                     if (const auto& image = entries[i].texture; image && assets::supportsParticleTexture(image->role))
                     {
+                        selector.textureChoices.emplace(entries[i].key(), i + 1);
                         selector.enumValues.push_back({i + 1, entries[i].displayName});
                         if (parameter.stringValue == image->id)
                             selector.uintValue = i + 1;

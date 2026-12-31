@@ -3569,7 +3569,7 @@ extraction or unpacking that would move markers across scopes. Undo restores
 the original IDs. A nested setpiece never contributes its roles to a parent.
 
 Select the prefab root to choose a definition marker. Add a location from
-**Project → Marks** or **+ Add object**, or choose **Marker → Role** on
+**Project → Markers** or **+ Add object**, or choose **Marker → Role** on
 a compatible object. Dragging a location onto the viewport asks the host for
 a snapped pose. Yellow arrows indicate local +Z. Host guides show the shape
 of the placement. Use integer and choice fields to edit values. A reference
@@ -4350,8 +4350,10 @@ place, restoring its saved version if edits were discarded. Destroying
 the anchor ends the edit session and removes the assembly. Save before
 unloading or regenerating the scene.
 
-In **Project**, scroll with the wheel. Choose **All**, **Model**, **Prefab**,
-**FX**, **Marks** or **Mat** to filter by kind. Markers are available in
+In **Project**, scroll with the wheel. Use the icons to filter by kind.
+Hover or focus for the full label. Clearing search leaves the selected kind
+and folder in place. Drag a texture onto a compatible material or particle
+texture dropdown, or choose its name in the list. Markers are available in
 World and in composition documents.
 **Search project** matches names, typed keys and resource paths without
 regard to ASCII case. **Enter** finishes text entry and **Esc** cancels
@@ -4453,7 +4455,7 @@ the end starts at zero. Hover or focus a button for its tooltip. Use
 Navigating a preview in **Assets** leaves the World
 camera and scene selection unchanged.
 
-Use **Project → FX** to find effects. A preset with `particle:*` opens the
+Use **Project → Particle effects** to find effects. A preset with `particle:*` opens the
 first discovered effect. A specific target reports an error if it cannot
 open. Discovery preserves the current draft. Use **Reload** to read
 external edits to that file.

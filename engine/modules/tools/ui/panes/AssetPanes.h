@@ -39,7 +39,8 @@ namespace gts::tools
         gts::ui::UiContextMenuWidget           creationMenu;
         CreateResourceDialog                   dialog;
         gts::ui::UiButtonWidget                create;
-        std::array<gts::ui::UiButtonWidget, 6> kinds;
+        std::array<ToolIconButton, 7>          kinds;
+        size_t                                 activeFilter = 0;
         gts::ui::UiDisclosureButtonWidget      toggle;
         gts::ui::UiButtonWidget                open;
         gts::ui::UiDropdownWidget              folders;
