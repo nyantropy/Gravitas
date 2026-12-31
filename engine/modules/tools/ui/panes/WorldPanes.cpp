@@ -44,8 +44,7 @@ namespace gts::tools
             font,
             std::array<ToolToolbarButtonSlot, 2>{{{"+ Group", toolui::rect(0, 0.08f, 0.48f, 0.8f)},
                                                   {"+ Terrain", toolui::rect(0.52f, 0.08f, 0.48f, 0.8f)}}});
-        placementRow = dockRow(context, content(), UiDockEdge::Top, 42);
-        document     = dockRow(context, content(), UiDockEdge::Bottom, 128);
+        document = dockRow(context, content(), UiDockEdge::Bottom, 128);
         modes.build(context,
                     document,
                     font,
@@ -98,9 +97,6 @@ namespace gts::tools
             menu.close(context);
         if (!visible)
             dialog.close(context);
-        const bool canPlace = showActions && view.prefabChoices.size() > 1;
-        if (!canPlace && placement.valid())
-            placement.destroy(context);
         if (!visible)
             return;
 
@@ -126,14 +122,6 @@ namespace gts::tools
                     menu.open(context, font, view.objectMenuPosition, view.objects[*row]);
             }
             menu.sync(context, view.objects);
-        }
-        gts::ui::setWidgetState(context, placementRow, canPlace, canPlace, false);
-        if (canPlace)
-        {
-            if (!placement.valid())
-                placement.build(
-                    context, placementRow, toolDropdown(font, "Place prefab", toolui::rect(0, 0.08f, 1, 0.8f)));
-            placement.sync(context, view.prefabChoices, 0);
         }
         gts::ui::setWidgetState(context, listPanel, !view.details, !view.details, false);
         gts::ui::setWidgetState(context, detailPanel, view.details, view.details, false);
@@ -229,17 +217,6 @@ namespace gts::tools
             }
             if (nodeActions.consumePressed(1))
                 commands.push(ToolCommandType::CreateTerrain);
-            if (placement.valid())
-            {
-                placement.onEvent(context, event);
-                if (const auto choice = placement.consumeSelection();
-                    choice && *choice && *choice < view.prefabChoices.size())
-                {
-                    ToolCommand command(ToolCommandType::PlacePrefab);
-                    command.value = view.prefabChoices[*choice].label;
-                    commands.push(std::move(command));
-                }
-            }
             modes.onEvent(context, event);
             if ((modes.consumePressed(0) && view.editingScene) || (modes.consumePressed(1) && !view.editingScene))
                 changeDocument(ToolCommandType::SwitchDocument);
@@ -327,8 +304,6 @@ namespace gts::tools
         pageButtons.destroy(context);
         page.destroy(context);
         dialog.close(context);
-        if (placement.valid())
-            placement.destroy(context);
         modes.destroy(context);
         nodeActions.destroy(context);
         menu.close(context);

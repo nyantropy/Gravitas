@@ -94,7 +94,8 @@ namespace gts::tools
         void destroy(gts::ui::UiWidgetContext& context);
 
         private:
-        gts::ui::UiButtonWidget row;
+        gts::ui::UiImageWidget            thumbnail;
+        gts::ui::UiButtonWidget           row;
         gts::ui::UiDisclosureButtonWidget disclosure;
         gts::ui::UiIconWidget             icon;
         BitmapFont*                       font = nullptr;
@@ -103,11 +104,11 @@ namespace gts::tools
     struct ToolListSectionDesc
     {
         std::string  title;
-        UiLayoutSpec   stackLayout  = toolui::rect(0.050f, 0.0f, 0.900f, 1.0f);
-        float          headerHeightPixels = 52.0f;
-        float          rowHeightPixels    = 34.0f;
-        float          headerScale  = ToolTheme::headerTextScale;
-        float          rowTextScale = ToolTheme::bodyTextScale;
+        UiLayoutSpec stackLayout        = toolui::rect(0.050f, 0.0f, 0.900f, 1.0f);
+        float        headerHeightPixels = 52.0f;
+        float        rowHeightPixels    = 34.0f;
+        float        headerScale        = ToolTheme::headerTextScale;
+        float        rowTextScale       = ToolTheme::bodyTextScale;
     };
 
     class ToolListSection
@@ -115,15 +116,15 @@ namespace gts::tools
         public:
         void
         build(gts::ui::UiWidgetContext& context, UiHandle parent, BitmapFont* font, const ToolListSectionDesc& desc);
-        void sync(gts::ui::UiWidgetContext&                 context,
-                  const std::vector<ToolSelectableRowData>& rowData,
-                  const std::string&                        title = {},
-                  std::optional<size_t>                     total = {});
-        void onEvent(gts::ui::UiWidgetContext& context, UiEvent& event);
+        void                  sync(gts::ui::UiWidgetContext&                 context,
+                                   const std::vector<ToolSelectableRowData>& rowData,
+                                   const std::string&                        title = {},
+                                   std::optional<size_t>                     total = {});
+        void                  onEvent(gts::ui::UiWidgetContext& context, UiEvent& event);
         std::optional<size_t> rowAt(const UiDocument& document, UiHandle target) const;
-        bool consumeRowPressed(size_t& index);
-        bool consumeToggle(size_t& index);
-        void destroy(gts::ui::UiWidgetContext& context);
+        bool                  consumeRowPressed(size_t& index);
+        bool                  consumeToggle(size_t& index);
+        void                  destroy(gts::ui::UiWidgetContext& context);
 
         private:
         UiHandle                       section  = UI_INVALID_HANDLE;

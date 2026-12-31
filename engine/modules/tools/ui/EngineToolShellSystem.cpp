@@ -54,6 +54,7 @@ namespace gts::tools
         dialogueSession.previewCanvasSize.reset();
         EngineToolShellSystem next(preview, std::move(dialogueSession));
         next.pendingReload        = std::move(pendingReload);
+        next.projectOpen          = projectOpen;
         next.activeWorkspace      = activeWorkspace;
         next.editingEffect        = editingEffect;
         next.initialEffectPending = initialEffectPending;
@@ -151,8 +152,8 @@ namespace gts::tools
         }
 
         const bool browseAssets =
-            activeWorkspace == ToolWorkspace::Assets || (activeWorkspace == ToolWorkspace::World && drawerOpen);
-        const bool refresh = activeWorkspace != ToolWorkspace::World || drawerOpen;
+            activeWorkspace == ToolWorkspace::Assets || (activeWorkspace == ToolWorkspace::World && projectOpen);
+        const bool refresh = activeWorkspace != ToolWorkspace::World || projectOpen;
         if (refresh && ctx.time)
             listingRefreshSeconds -= ctx.time->unscaledDeltaTime;
         if (refresh && listingRefreshSeconds <= 0.0f)
@@ -255,7 +256,7 @@ namespace gts::tools
             if (view.debugGuidesAvailable)
                 view.markers = projectWorldMarkers(ctx, view.overlays, state.selectedEntity);
             const AssetDocument* dragging = nullptr;
-            if (drawerOpen && dispatch.dragging && !dispatch.dragCancelled && !dispatch.modalActive &&
+            if (projectOpen && dispatch.dragging && !dispatch.dragCancelled && !dispatch.modalActive &&
                 dispatch.dragPayload.type == "world.asset")
             {
                 auto* found = assetSession.document(dispatch.dragPayload.label);

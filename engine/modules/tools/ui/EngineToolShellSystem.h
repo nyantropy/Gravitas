@@ -60,7 +60,7 @@ namespace gts::tools
 
         BitmapFont      font;
         bool            fontReady                 = false;
-        bool            drawerOpen                = false;
+        bool            projectOpen               = true;
         bool            pendingAssetPlacement     = false;
         bool            shellActive               = false;
         uint64_t        lastVisibilityToggleFrame = std::numeric_limits<uint64_t>::max();

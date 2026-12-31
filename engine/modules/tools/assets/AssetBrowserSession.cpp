@@ -24,6 +24,8 @@ namespace gts::tools
         return valid ? "model:" + manifest.id : manifestPath;
     }
 
+    AssetDocument::AssetDocument(const ProjectAsset& saved) : ProjectAsset(saved) {}
+
     bool AssetDocument::canPlace() const
     {
         return valid && error.empty() && !sourceMissing && !history.dirty();

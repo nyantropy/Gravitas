@@ -59,6 +59,7 @@ namespace gts::tools
 
     struct AssetDocument : ProjectAsset
     {
+        explicit AssetDocument(const ProjectAsset& saved);
         PreviewPose                pose;
         EngineToolOrbitCameraState camera;
         uint32_t                   collider = 0;

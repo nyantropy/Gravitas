@@ -16,14 +16,7 @@ namespace gts::tools
         float           width;
     };
 
-    static bool isFileAction(ToolCommandType command)
-    {
-        return command == ToolCommandType::NewParticleEffect || command == ToolCommandType::SaveParticleEffectAs;
-    }
-
     static constexpr std::array particleActions = {
-        ParticleAction{ToolCommandType::NewParticleEffect, "New effect", "New effect", 0.0f, 0.49f},
-        ParticleAction{ToolCommandType::SaveParticleEffectAs, "Save as", "Save effect as", 0.51f, 0.49f},
         ParticleAction{ToolCommandType::AddEmitter, "Add", "Add emitter", 0.0f, 0.16f},
         ParticleAction{ToolCommandType::DuplicateEmitter, "Duplicate", "Duplicate emitter", 0.175f, 0.29f},
         ParticleAction{ToolCommandType::RenameEmitter, "Rename", "Rename emitter", 0.48f, 0.25f},
@@ -48,10 +41,9 @@ namespace gts::tools
         section.headerHeightPixels = 36.0f;
         section.rowHeightPixels    = 30.0f;
 
-        for (const bool files : {true, false})
         {
             const UiHandle group  = context.ui.createNode(context.surface, UiNodeType::Container, content());
-            auto           column = toolui::rect(0.05f, files ? 0.0f : 0.59f, 0.92f, files ? 0.59f : 0.41f);
+            auto           column = toolui::rect(0.05f, 0, 0.92f, 1);
             column.layoutMode     = UiLayoutMode::Dock;
             context.ui.setLayout(context.surface, group, column);
             gts::ui::setWidgetState(context, group, true, true, false);
@@ -65,15 +57,13 @@ namespace gts::tools
             for (size_t i = 0; i < actions.size(); ++i)
             {
                 const auto& action = particleActions[i];
-                if (isFileAction(action.command) != files)
-                    continue;
-                auto desc = button(
+                auto        desc   = button(
                     action.label, toolui::rect(action.start, 0.22f, action.width, 0.68f), ToolTheme::buttonTextScale);
                 desc.accessibilityName = action.title;
                 actions[i].build(context, row, desc);
             }
-            section.title = files ? "Effects" : "Emitters";
-            (files ? effects : emitters).build(context, group, font, section);
+            section.title = "Emitters";
+            emitters.build(context, group, font, section);
         }
     }
 
@@ -89,15 +79,12 @@ namespace gts::tools
             return;
         }
 
-        effects.sync(context, view.effects);
         emitters.sync(context, view.emitters);
         for (size_t i = 0; i < actions.size(); ++i)
         {
             const auto& action  = particleActions[i];
             bool        enabled = view.particleLoaded;
-            if (action.command == ToolCommandType::NewParticleEffect)
-                enabled = true;
-            else if (action.command == ToolCommandType::RemoveEmitter)
+            if (action.command == ToolCommandType::RemoveEmitter)
                 enabled = view.emitters.size() > 1;
             syncToolButton(context, actions[i], true, action.label, enabled, false);
         }
@@ -112,18 +99,9 @@ namespace gts::tools
         if (event.consumed || event.phase != UiEventPhase::Target || dialog.onEvent(context, event, commands))
             return;
 
-        effects.onEvent(context, event);
         emitters.onEvent(context, event);
 
         size_t rowIndex = 0;
-        if (effects.consumeRowPressed(rowIndex) && rowIndex < view.effects.size() && !view.effects[rowIndex].selected)
-        {
-            ToolCommand command;
-            command.type  = ToolCommandType::OpenParticleEffect;
-            command.value = view.effects[rowIndex].id;
-            commands.push(std::move(command));
-        }
-
         if (emitters.consumeRowPressed(rowIndex) && rowIndex < view.emitters.size())
         {
             ToolCommand command;
@@ -140,24 +118,15 @@ namespace gts::tools
 
             const auto& action = particleActions[i];
             ToolCommand pending(action.command);
-            const auto  confirmText = action.command == ToolCommandType::NewParticleEffect ? "Create" : action.label;
-            const bool  remove      = action.command == ToolCommandType::RemoveEmitter;
-            const bool  file        = isFileAction(action.command);
-            const auto  selected    = std::ranges::find(view.emitters, true, &ToolSelectableRowData::selected);
-            if (action.command == ToolCommandType::SaveParticleEffectAs)
-                pending.value = toolui::stemName(view.particlePath) + "_copy";
-            else if (selected != view.emitters.end() && action.command == ToolCommandType::RenameEmitter)
+            const bool  remove   = action.command == ToolCommandType::RemoveEmitter;
+            const auto  selected = std::ranges::find(view.emitters, true, &ToolSelectableRowData::selected);
+            if (selected != view.emitters.end() && action.command == ToolCommandType::RenameEmitter)
                 pending.value = selected->primary;
             else if (selected != view.emitters.end() && action.command == ToolCommandType::DuplicateEmitter)
                 pending.value = selected->primary + " copy";
 
-            ToolCommandDialogDesc desc{action.title, "Emitter name", "Emitter name", confirmText};
-            if (file)
-            {
-                desc.prompt = "Project file   /   resources/particles/*.json";
-                desc.field  = "File name";
-            }
-            else if (remove)
+            ToolCommandDialogDesc desc{action.title, "Emitter name", "Emitter name", action.label};
+            if (remove)
             {
                 if (selected != view.emitters.end())
                     desc.prompt = selected->primary;
@@ -170,7 +139,6 @@ namespace gts::tools
 
     void EffectHierarchyPane::destroy(gts::ui::UiWidgetContext& context)
     {
-        effects.destroy(context);
         emitters.destroy(context);
         dialog.close(context);
         for (auto& action : actions)

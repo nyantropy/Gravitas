@@ -2,6 +2,7 @@
 
 #include "ToolPaneBase.h"
 #include <array>
+#include <chrono>
 
 namespace gts::tools
 {
@@ -28,7 +29,16 @@ namespace gts::tools
         void destroy(gts::ui::UiWidgetContext& context) override;
 
         private:
-        std::array<gts::ui::UiButtonWidget, 3> kinds;
+        std::array<gts::ui::UiButtonWidget, 4> kinds;
+        gts::ui::UiButtonWidget                toggle;
+        gts::ui::UiButtonWidget                open;
+        gts::ui::UiDropdownWidget              folders;
+        std::vector<gts::ui::UiDropdownOption> options;
+        std::vector<ToolSelectableRowData>     rows;
+        std::string                            folder;
+        std::string                            selected;
+        std::chrono::steady_clock::time_point  lastClick;
+        UiHandle                               body = UI_INVALID_HANDLE;
         ToolSearchField                        search;
         ToolListSection                        assets;
     };

@@ -725,7 +725,6 @@ namespace gts::tools
                 break;
             case ToolCommandType::CreateTerrain:
             case ToolCommandType::CreateGroup:
-            case ToolCommandType::PlacePrefab:
             {
                 scene::Node node;
                 node.name = command.value;
@@ -733,16 +732,6 @@ namespace gts::tools
                 {
                     node.name = "Terrain";
                     node.source.emplace<scene::Terrain>();
-                }
-                else if (command.type == ToolCommandType::PlacePrefab)
-                {
-                    auto library      = std::make_shared<scene::CompositionLibrary>(projectResources());
-                    node              = library->placement({assets::AssetKind::Prefab, command.value});
-                    const auto& link  = std::get<scene::PrefabReference>(node.source);
-                    editCatalog       = std::shared_ptr<const assets::AssetCatalog>(library, &library->catalog());
-                    const auto bounds = link.definition->visualBounds(*editCatalog);
-                    place(ctx, state, std::move(node), &bounds);
-                    break;
                 }
                 place(ctx, state, std::move(node));
                 details = command.type == ToolCommandType::CreateTerrain;
@@ -1185,32 +1174,6 @@ namespace gts::tools
         refreshSeconds -= ctx.time ? ctx.time->unscaledDeltaTime : 0.0f;
         if (refreshSeconds <= 0 || changedSelection || tree.hasExpiredRows(world))
         {
-            {
-                const auto directory = GtsPaths::getProjectRoot() / "resources/prefabs";
-                if (definitions.refresh({directory}))
-                {
-                    prefabChoices = {{0, "Place prefab..."}};
-                    try
-                    {
-                        const assets::AssetCatalog catalog(projectResources());
-                        for (const auto& [key, file] : catalog.entries())
-                            if (key.kind == assets::AssetKind::Prefab)
-                                prefabChoices.push_back({0, key.id});
-                    }
-                    catch (const std::exception& error)
-                    {
-                        world.getSingleton<EngineToolStateComponent>().status = error.what();
-                    }
-                    std::sort(prefabChoices.begin() + 1,
-                              prefabChoices.end(),
-                              [](const auto& a, const auto& b)
-                              {
-                                  return a.label < b.label;
-                              });
-                    for (uint32_t i = 1; i < prefabChoices.size(); ++i)
-                        prefabChoices[i].value = i;
-                }
-            }
             tree.refresh(world, root, selection, changedSelection);
             refreshSeconds = 0.5f;
         }
@@ -1371,7 +1334,6 @@ namespace gts::tools
             return;
         }
 
-        view.prefabChoices = prefabChoices;
         tree.fillView(world, revealed, targets, view);
         for (auto& row : view.objects)
         {

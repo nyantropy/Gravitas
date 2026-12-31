@@ -29,9 +29,8 @@ namespace gts::tools
         void destroy(gts::ui::UiWidgetContext& context) override;
 
         private:
-        ToolListSection                        effects;
         ToolListSection                        emitters;
-        std::array<gts::ui::UiButtonWidget, 6> actions;
+        std::array<gts::ui::UiButtonWidget, 4> actions;
 
         ToolCommandDialog dialog;
     };

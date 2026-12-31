@@ -9,7 +9,6 @@
 #include <vector>
 
 #include "AssetManifest.h"
-#include "DirectoryListing.h"
 #include "EditHistory.h"
 #include "EngineToolCameraStateComponent.h"
 #include "Entity.h"
@@ -50,19 +49,19 @@ namespace gts::tools
         public:
         WorldReload requestReload(const EcsControllerContext& ctx, Entity selection) const;
         void        reopen(const EcsControllerContext& ctx, EngineToolStateComponent& state, const WorldReload& reload);
-        void updatePlacement(const EcsControllerContext& ctx, EngineToolStateComponent& state);
-        void updateBrush(ECSWorld& world, EngineToolStateComponent& state);
-        void leaveWorld(ECSWorld& world);
-        void finishStroke(ECSWorld& world);
-        void syncScene(ECSWorld& world, EngineToolStateComponent& state);
+        void        updatePlacement(const EcsControllerContext& ctx, EngineToolStateComponent& state);
+        void        updateBrush(ECSWorld& world, EngineToolStateComponent& state);
+        void        leaveWorld(ECSWorld& world);
+        void        finishStroke(ECSWorld& world);
+        void        syncScene(ECSWorld& world, EngineToolStateComponent& state);
         void execute(const EcsControllerContext& ctx, const ToolCommand& command, EngineToolStateComponent& state);
         void placeAsset(const EcsControllerContext& ctx,
                         EngineToolStateComponent&   state,
-                        const AssetDocument&    asset,
+                        const AssetDocument&        asset,
                         std::optional<glm::vec3>    point = std::nullopt);
         void updateAssetDrag(const EcsControllerContext& ctx,
                              EngineToolStateComponent&   state,
-                             const AssetDocument*    asset,
+                             const AssetDocument*        asset,
                              bool                        released);
         void restoreLayout(const EcsControllerContext& ctx, EngineToolStateComponent& state);
         void updateView(const EcsControllerContext& ctx, EngineToolStateComponent& state, ToolShellView& view);
@@ -112,13 +111,13 @@ namespace gts::tools
             NodePath path;
             Entity   liveTarget = INVALID_ENTITY;
             std::variant<TransformEdit, SourceEdit, ColliderEdit, SubtreeEdit, GroupEdit, NameEdit, RelocationEdit>
-                                                                                               change;
-            std::size_t                                                                        siblingIndex = 0;
+                        change;
+            std::size_t siblingIndex = 0;
         };
 
         const scene::Node* updateHierarchy(const EcsControllerContext& ctx, Entity selection);
-        scene::Node* findNode(const ECSWorld& world, Entity entity, NodePath* path = nullptr);
-        void         record(Edit edit);
+        scene::Node*       findNode(const ECSWorld& world, Entity entity, NodePath* path = nullptr);
+        void               record(Edit edit);
         void               place(const EcsControllerContext&        ctx,
                                  EngineToolStateComponent&          state,
                                  scene::Node                        node,
@@ -143,9 +142,9 @@ namespace gts::tools
         bool                                   showSlopes = false;
         std::vector<Entity>                    hidden;
         Entity                                 assetPreview = INVALID_ENTITY;
-        Entity                                 placing    = INVALID_ENTITY;
-        bool                                   alignSlope = false;
-        bool                                   drop       = false;
+        Entity                                 placing      = INVALID_ENTITY;
+        bool                                   alignSlope   = false;
+        bool                                   drop         = false;
         scene::TerrainBrush                    brush;
         std::optional<Edit>                    stroke;
         Entity                                 strokeEntity = INVALID_ENTITY;
@@ -155,24 +154,22 @@ namespace gts::tools
         std::string                            attachmentName;
         std::vector<gts::ui::UiDropdownOption> parentChoices;
 
-        Entity                                 sceneAnchor = INVALID_ENTITY;
-        Entity                                 root        = INVALID_ENTITY;
-        scene::Composition                     document;
+        Entity                                      sceneAnchor = INVALID_ENTITY;
+        Entity                                      root        = INVALID_ENTITY;
+        scene::Composition                          document;
         std::shared_ptr<const assets::AssetCatalog> editCatalog;
-        const assets::AssetCatalog& catalog();
-        bool                                   renameAfterLoad  = false;
-        bool                                   editingScene = false;
-        bool                                   creatingDocument = false;
-        DirectoryListing                       definitions{".json"};
-        std::vector<gts::ui::UiDropdownOption> prefabChoices;
-        std::string                            fileName;
-        std::string                            openedName;
-        std::optional<SourceRevision>          openedRevision;
-        EditHistory<Edit>                      history;
+        const assets::AssetCatalog&                 catalog();
+        bool                                        renameAfterLoad  = false;
+        bool                                        editingScene     = false;
+        bool                                        creatingDocument = false;
+        std::string                                 fileName;
+        std::string                                 openedName;
+        std::optional<SourceRevision>               openedRevision;
+        EditHistory<Edit>                           history;
 
-        WorldObjectTree     tree;
-        bool                hierarchy      = false;
-        Entity              revealed       = INVALID_ENTITY;
-        float               refreshSeconds = 0;
+        WorldObjectTree tree;
+        bool            hierarchy      = false;
+        Entity          revealed       = INVALID_ENTITY;
+        float           refreshSeconds = 0;
     };
 } // namespace gts::tools

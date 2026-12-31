@@ -110,8 +110,8 @@ namespace gts::tools
                 state.status.clear();
                 break;
 
-            case ToolCommandType::ToggleAssetDrawer:
-                drawerOpen            = !drawerOpen;
+            case ToolCommandType::ToggleProject:
+                projectOpen           = !projectOpen;
                 listingRefreshSeconds = 0;
                 break;
 
@@ -141,7 +141,6 @@ namespace gts::tools
             case ToolCommandType::RenameNode:
             case ToolCommandType::ReparentNode:
             case ToolCommandType::SetLocalTransform:
-            case ToolCommandType::PlacePrefab:
             case ToolCommandType::SwitchDocument:
             case ToolCommandType::NameAttachment:
             case ToolCommandType::EditSource:

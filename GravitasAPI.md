@@ -4063,7 +4063,7 @@ completed drags, hierarchy changes, attachments and property edits, up to 128 ed
 
 Choose **Prefab** to author a reusable definition or **Scene** to assemble
 a room. Both use the same [composition](#scene-composition). In either mode,
-choose **Place prefab** to insert a linked placement from the project.
+drag a prefab from **Project** to insert a linked placement.
 Picking any of its meshes selects the placement. **Details** shows the
 referenced definition. Expand a linked placement to inspect its contents
 read-only. To change the contents for all instances, save
@@ -4087,16 +4087,16 @@ under a group or back to **Root**. This preserves the world pose and rejects
 duplicate sibling names, cycles and transforms that require shear. Edit
 local position, rotation in degrees and nonzero scale in **Details**.
 
-In **World**, choose **Show assets** at the bottom of the viewport.
-Search or page through the thumbnails, then drag one over a surface to
+The collapsible **Project** panel on the left is shared by World and Assets.
+Choose a folder or search. Click a row to select it. Double-click or use **Open**
+to edit it. In World drag a model or prefab thumbnail over a surface to
 preview its placement. A prefab drag shows model geometry and bounds.
 Release to create the linked instance, including its lights and effects. Escape
 or releasing over UI or empty space cancels the drag. Before opening or
 creating a document, dropping onto a scene prefab opens its definition
-for editing. **Hide assets**
-closes the drawer. Save or revert asset edits in **Assets** before placement.
+for editing. Save or revert asset edits in **Assets** before placement.
 
-Both the drawer and **Assets → Add to World** keep the selected variant
+Both Project and **Assets → Add to World** keep the selected variant
 and exclude the temporary preview color. The World visual inspector
 changes **Variant** in place.
 Scene and prefab files store its exact name, omitting the field for the default.
@@ -4214,12 +4214,11 @@ on entry and about once a second while active. Changes to file names, sizes or
 modification times refresh the catalogue and preserve unsaved model drafts.
 Resolve project validation errors before placing assets.
 
-Choose **All**, **Models** or **Prefabs** to filter by kind. The World drawer
-shares the search. Use `model:` or `prefab:` to match a kind and ID.
+Choose **All**, **Models**, **Prefabs** or **FX** to filter by kind. Use `model:` or `prefab:` to match a kind and ID.
 
 In the document strip, **+** starts an effect and **Save as** copies a model or effect under a new identity. Page with the arrows. The **x** closes the active tab. An asterisk means unsaved edits. Use **Ctrl+N**, **Ctrl+S**, **Ctrl+Shift+S**, **Ctrl+W**, **Ctrl+Tab**, **Ctrl+Z** and **Ctrl+Y** for new, save, save as, close, next tab, undo and redo. Text entry and dialogs take priority.
 
-**Search assets** filters by display name, typed key or path relative
+**Search project** filters by display name, typed key or path relative
 to `resources/assets` for models or `resources` for prefabs, ignoring ASCII case. Filtering leaves the open draft, inspector and Save target unchanged. The filter survives
 tab changes. **Enter** finishes editing and **Esc** undoes the current edit.
 

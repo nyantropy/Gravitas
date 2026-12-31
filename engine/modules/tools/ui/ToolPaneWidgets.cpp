@@ -215,9 +215,9 @@ namespace gts::tools
                                   float                     fontSizePixels)
     {
         font              = inFont;
-        auto desc        = toolButton(font, "--", layout, fontSizePixels, UiHorizontalAlign::Left);
+        auto desc         = toolButton(font, "--", layout, fontSizePixels, UiHorizontalAlign::Left);
         desc.semanticRole = UiSemanticRole::ListItem;
-        desc.labelLayout = toolui::rect(0.03f, 0.0f, 0.94f, 1.0f);
+        desc.labelLayout  = toolui::rect(0.03f, 0.0f, 0.94f, 1.0f);
         if (layout.constraints.preferredHeight.unit == UiLayoutUnit::Content)
         {
             desc.labelLayout.constraints.preferredHeight   = {UiLayoutUnit::Content, 0.0f};
@@ -229,6 +229,38 @@ namespace gts::tools
 
     void ToolSelectableRow::sync(gts::ui::UiWidgetContext& context, const ToolSelectableRowData& data)
     {
+        if (data.placeable || !data.folder.empty())
+        {
+            auto item                  = context.document.findNode(row.root())->layout;
+            item.constraints.maxHeight = {UiLayoutUnit::Pixels, 54.f};
+            context.ui.setLayout(context.surface, row.root(), item);
+            UiDragSourceDesc drag;
+            drag.enabled       = data.placeable;
+            drag.allowDrop     = false;
+            drag.payload.type  = "world.asset";
+            drag.payload.label = data.id;
+            context.ui.registerDragSource(context.surface, row.root(), drag);
+            auto layout        = context.document.findNode(row.label())->layout;
+            layout.anchorMin.x = data.thumbnail.empty() ? .03f : .17f;
+            context.ui.setLayout(context.surface, row.label(), layout);
+            if (!data.thumbnail.empty())
+            {
+                if (!thumbnail.valid())
+                {
+                    gts::ui::UiImageDesc image;
+                    image.layout                       = toolui::rect(.01f, .03f, .14f, .94f);
+                    image.layout.constraints.maxHeight = {UiLayoutUnit::Pixels, 36.f};
+                    image.layout.constraints.maxWidth  = {UiLayoutUnit::Pixels, 36.f};
+                    thumbnail.build(context, row.root(), image);
+                }
+                UiImageData picture;
+                picture.imageAsset = data.thumbnail;
+                picture.fitInside  = true;
+                context.ui.setPayload(context.surface, thumbnail.root(), picture);
+            }
+            if (thumbnail.valid())
+                thumbnail.setVisible(context, !data.thumbnail.empty());
+        }
         if (data.kind != ObjectKind::None)
         {
             const float indent                  = 0.06f * static_cast<float>(std::min<size_t>(data.depth, 6));
@@ -336,6 +368,10 @@ namespace gts::tools
 
     void ToolSelectableRow::destroy(gts::ui::UiWidgetContext& context)
     {
+        if (thumbnail.valid())
+            thumbnail.destroy(context);
+        if (icon.valid())
+            icon.destroy(context);
         if (disclosure.valid())
             disclosure.destroy(context);
         row.destroy(context);

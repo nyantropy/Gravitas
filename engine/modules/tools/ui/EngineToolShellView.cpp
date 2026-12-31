@@ -99,9 +99,6 @@ namespace gts::tools
 
         if (activeWorkspace == ToolWorkspace::World)
         {
-            view.drawerOpen = drawerOpen;
-            if (drawerOpen)
-                fillAssetRows(view);
             if (ctx.registeredScenes)
             {
                 view.scenes.reserve(ctx.registeredScenes->size());
@@ -112,9 +109,9 @@ namespace gts::tools
                 }
             }
         }
-        else if (activeWorkspace == ToolWorkspace::Assets && !view.editingEffect)
-            fillAssetRows(view);
-        else
+        view.projectOpen = projectOpen;
+        fillAssetRows(view);
+        if (view.editingEffect)
         {
             fillParticleRows(view);
             if (!view.particleLoaded)
@@ -170,19 +167,38 @@ namespace gts::tools
                 continue;
             auto& row     = view.assets.emplace_back();
             row.id        = entry.key();
-            row.selected  = asset && entry.key() == asset->key();
-            row.warning   = !entry.valid || !entry.error.empty();
-            row.primary   = entry.displayName;
+            row.folder    = (entry.prefab ? std::filesystem::path(entry.resourcePath).parent_path()
+                                          : std::filesystem::path("assets") /
+                                                std::filesystem::path(entry.resourcePath).parent_path().parent_path())
+                                .generic_string();
+            row.placeable = entry.valid && entry.error.empty();
+            row.usage   = entry.users.empty() ? "No authored users"
+                                              : std::to_string(entry.users.size()) + " users / " + entry.users.front();
+            row.warning = !entry.valid || !entry.error.empty();
+            row.primary = entry.displayName;
             row.secondary = entry.prefab ? "Prefab" : "Model";
             row.thumbnail = entry.thumbnail;
             if (!entry.valid)
                 row.secondary = "Invalid";
         }
-        if (view.activeWorkspace == ToolWorkspace::World)
+        for (const auto& effect : effectRows)
+        {
+            if (!toolui::matchesSearch("particle:" + effect.primary, view.assetSearch))
+                continue;
+            const auto path = std::filesystem::path(effect.primary);
+            auto&      row  = view.assets.emplace_back();
+            row.id          = effect.id;
+            row.primary     = path.filename().string();
+            row.kind        = ObjectKind::Effect;
+            row.secondary   = effect.primary.starts_with("Runtime/") ? "Runtime FX" : "Effect";
+            row.folder = (effect.primary.starts_with("Project/")
+                              ? std::filesystem::path("particles") / path.parent_path().lexically_relative("Project")
+                              : path.parent_path())
+                             .lexically_normal()
+                             .generic_string();
+        }
+        if (view.activeWorkspace == ToolWorkspace::World || view.editingEffect)
             return;
-        for (const auto& [key, file] : assetSession.files())
-            if (key.starts_with("particle:") && toolui::matchesSearch(key, view.assetSearch))
-                view.assets.push_back({file.generic_string(), file.stem().string(), false, "Effect"});
         view.prefabSelected = asset && asset->prefab;
         view.assetTitle     = asset ? asset->displayName : "None";
         if (!asset)
@@ -221,14 +237,6 @@ namespace gts::tools
         view.particlePath     = particleSession.path();
         view.particleTitle    = particleSession.title();
         view.previewTimeScale = particleSession.timeScale();
-
-        view.effects = effectRows;
-        for (auto& row : view.effects)
-        {
-            row.selected = row.id == particleSession.path();
-            if (row.selected)
-                view.particlePath = row.primary + ".json";
-        }
 
         if (!view.particleLoaded)
             return;
