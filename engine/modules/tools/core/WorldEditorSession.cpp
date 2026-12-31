@@ -491,7 +491,7 @@ namespace gts::tools
             }
             if (first)
             {
-                if (!fileName.empty())
+                if (document.id.empty() && !fileName.empty())
                     document.name = fileName;
                 document.placement.position = position;
                 root                        = spawnDocument(ctx, document, INVALID_ENTITY, editingScene, catalog());
@@ -982,6 +982,24 @@ namespace gts::tools
                 record(std::move(edit));
                 break;
             }
+            case ToolCommandType::CreateResource:
+            {
+                if (history.dirty() || creatingDocument)
+                    throw std::runtime_error("Save or close the active composition first");
+                const auto& target = command.target;
+                auto        path   = target.destination();
+                if (target.type == ResourceType::Prefab &&
+                    assets::AssetCatalog(projectResources()).entries().contains({assets::AssetKind::Prefab, target.id}))
+                    throw std::runtime_error("Prefab ID already exists: " + target.id);
+                execute(ctx, ToolCommandType::NewDocument, state);
+                editingScene  = target.type == ResourceType::Scene;
+                destination   = std::move(path);
+                hierarchy     = true;
+                fileName      = target.id;
+                document.id   = target.id;
+                document.name = target.name;
+                break;
+            }
             case ToolCommandType::NameDocument:
                 fileName = command.value;
                 break;
@@ -1005,7 +1023,8 @@ namespace gts::tools
                 scene::CompositionLibrary library(resources);
                 const bool                saving = command.type == ToolCommandType::SaveDocument;
                 const auto                key    = assets::AssetKey{assets::AssetKind::Prefab, name};
-                const auto path = sceneFile || create || (saving && !library.catalog().entries().contains(key))
+                const auto path = !fromTree && !fromBrowser && !create && !destination.empty() ? destination
+                                  : sceneFile || create || (saving && !library.catalog().entries().contains(key))
                                       ? resources / (sceneFile ? "scenes" : "prefabs") / (name + ".json")
                                       : library.catalog().resolve(key).path;
                 if (command.type == ToolCommandType::SaveDocument)
@@ -1023,9 +1042,10 @@ namespace gts::tools
                     if (!sceneFile && saved.references(saved.id))
                         throw std::runtime_error("Circular prefab link: " + saved.id);
                     saved.save(save.stagingPath());
-                    openedRevision = save.publish();
-                    document.id    = saved.id;
-                    state.status   = "Saved " + path.filename().string();
+                    openedRevision   = save.publish();
+                    document.id      = saved.id;
+                    creatingDocument = false;
+                    state.status     = "Saved " + path.filename().string();
                 }
                 else
                 {
@@ -1093,6 +1113,7 @@ namespace gts::tools
                         world.destroyEntity(root);
 
                     renameAfterLoad  = fromTree && command.boolValue;
+                    destination      = create ? std::filesystem::path{} : path;
                     creatingDocument = create;
                     if (create)
                     {
@@ -1221,7 +1242,7 @@ namespace gts::tools
         view.details       = details;
         view.hierarchy     = hierarchy;
         view.editingScene  = editingScene;
-        view.documentDirty = history.dirty();
+        view.documentDirty = history.dirty() || creatingDocument;
         if (!hierarchy)
             return;
 

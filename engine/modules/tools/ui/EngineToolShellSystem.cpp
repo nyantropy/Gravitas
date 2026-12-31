@@ -291,7 +291,7 @@ namespace gts::tools
                                     ? ToolCommandType::SaveParticleEffect
                                     : ToolCommandType::SaveAsset;
             else if (ctx.input->isPressed(NewAction))
-                view.shortcut = ToolCommandType::NewParticleEffect;
+                view.shortcut = ToolCommandType::RequestCreate;
             else if (!worldActive && ctx.input->isPressed(SaveAsAction))
                 view.shortcut = activeWorkspace == ToolWorkspace::Assets && editingEffect
                                     ? ToolCommandType::SaveParticleEffectAs
@@ -301,6 +301,8 @@ namespace gts::tools
             else if (!worldActive && ctx.input->isPressed(NextAction))
                 view.shortcut = ToolCommandType::SelectAsset;
         }
+        if (std::exchange(requestCreate, false))
+            view.shortcut = ToolCommandType::RequestCreate;
         shell->setView(std::move(view));
         ui.updateComposition(shellComposition);
 

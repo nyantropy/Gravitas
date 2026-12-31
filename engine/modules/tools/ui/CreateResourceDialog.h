@@ -1,0 +1,29 @@
+#pragma once
+#include "ToolPaneWidgets.h"
+#include "UiDropdownWidget.h"
+#include "UiInteraction.h"
+#include <vector>
+
+namespace gts::tools
+{
+    class CreateResourceDialog
+    {
+        public:
+        void open(gts::ui::UiWidgetContext&, BitmapFont*, const std::string& folder);
+        void sync(gts::ui::UiWidgetContext&);
+        bool onEvent(gts::ui::UiWidgetContext&, UiEvent&, ToolCommandQueue&);
+        void close(gts::ui::UiWidgetContext&);
+
+        private:
+        UiModalId                              modal   = UI_INVALID_MODAL;
+        UiHandle                               overlay = UI_INVALID_HANDLE;
+        ResourceTarget                         target;
+        gts::ui::UiDropdownWidget              kind, folders;
+        std::vector<gts::ui::UiDropdownOption> choices;
+        gts::ui::UiTextFieldWidget             name, id;
+        gts::ui::UiLabelWidget                 path;
+        gts::ui::UiButtonWidget                accept, cancel;
+        bool                                   customId = false;
+        bool                                   valid    = false;
+    };
+} // namespace gts::tools

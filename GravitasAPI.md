@@ -4216,7 +4216,7 @@ Resolve project validation errors before placing assets.
 
 Choose **All**, **Models**, **Prefabs** or **FX** to filter by kind. Use `model:` or `prefab:` to match a kind and ID.
 
-In the document strip, **+** starts an effect and **Save as** copies a model or effect under a new identity. Page with the arrows. The **x** closes the active tab. An asterisk means unsaved edits. Use **Ctrl+N**, **Ctrl+S**, **Ctrl+Shift+S**, **Ctrl+W**, **Ctrl+Tab**, **Ctrl+Z** and **Ctrl+Y** for new, save, save as, close, next tab, undo and redo. Text entry and dialogs take priority.
+In the document strip, **+** opens Create and **Save as** copies a model or effect under a new identity. Page with the arrows. The **x** closes the active tab. An asterisk means unsaved edits. Use **Ctrl+N**, **Ctrl+S**, **Ctrl+Shift+S**, **Ctrl+W**, **Ctrl+Tab**, **Ctrl+Z** and **Ctrl+Y** for new, save, save as, close, next tab, undo and redo. Text entry and dialogs take priority.
 
 **Search project** filters by display name, typed key or path relative
 to `resources/assets` for models or `resources` for prefabs, ignoring ASCII case. Filtering leaves the open draft, inspector and Save target unchanged. The filter survives
@@ -4314,12 +4314,12 @@ emitter and module, and playback settings. The new scene starts a fresh
 preview from the in-memory effect when you return to Assets. A scene
 change never saves or reloads the file.
 
-**New effect** creates a project JSON file with one default emitter.
-**Save as** copies the current effect including unsaved edits. Both
-write immediately under the project root's `resources/particles`
-directory and reject existing names. Enter a filename with letters,
-digits, spaces, underscores or hyphens and an optional `.json` suffix.
-Project entries have a **Project/** prefix. **Save** checks the project revision before publication. For a runtime copy use **Save as** to create an editable project effect. **Reload**
+Use **Project → Create**, the document **+** or **Ctrl+N** to start a prefab,
+scene or particle effect. Choose a display name, ID and folder. Check the
+derived destination before creating. New documents stay in memory until
+saved. **New folder** creates the directory immediately. A new effect starts
+with one emitter. **Save as** copies an effect including unsaved edits.
+**Save** checks the project revision before publication. For a runtime copy use **Save as** to create an editable project effect. **Reload**
 discards unsaved edits. Switching effects preserves each draft, undo history, camera and emitter selection.
 
 **Add** and **Duplicate** create a separately editable emitter with a

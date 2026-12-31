@@ -162,6 +162,7 @@ namespace gts::tools
         bool                                        renameAfterLoad  = false;
         bool                                        editingScene     = false;
         bool                                        creatingDocument = false;
+        std::filesystem::path                       destination;
         std::string                                 fileName;
         std::string                                 openedName;
         std::optional<SourceRevision>               openedRevision;

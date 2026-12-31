@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <filesystem>
 #include <cstdint>
 #include <string>
 #include <utility>
@@ -127,7 +128,8 @@ namespace gts::tools
         ToggleAssetPlayback,
         StepAssetPreview,
         SeekAssetPreview,
-        NewParticleEffect,
+        RequestCreate,
+        CreateResource,
         SaveParticleEffectAs,
         SaveParticleEffect,
         ReloadParticleEffect,
@@ -140,6 +142,22 @@ namespace gts::tools
         SelectEmitter,
         SelectModule,
         EditProperty
+    };
+
+    enum class ResourceType
+    {
+        Prefab,
+        Scene,
+        Effect,
+        Folder
+    };
+    struct ResourceTarget
+    {
+        ResourceType          type = ResourceType::Prefab;
+        std::string           name;
+        std::string           id;
+        std::filesystem::path folder;
+        std::filesystem::path destination() const;
     };
 
     struct ToolCommand
@@ -159,6 +177,7 @@ namespace gts::tools
         uint32_t        uintValue  = 0;
         float           floatValue = 0.0f;
         ColliderChange  collider{};
+        ResourceTarget  target;
     };
 
     class ToolCommandQueue

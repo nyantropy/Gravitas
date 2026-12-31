@@ -126,9 +126,7 @@ namespace gts::tools
     {
         const auto& docs   = view.documents;
         const auto  active = std::ranges::find(docs, true, &ToolSelectableRowData::selected);
-        if (action == ToolCommandType::NewParticleEffect)
-            dialog.open(context, font, action, {"New particle effect", "Project effect name", "Effect name", "Create"});
-        else if (action == ToolCommandType::SelectAsset && !docs.empty())
+        if (action == ToolCommandType::SelectAsset && !docs.empty())
             focus(active == docs.end() || std::next(active) == docs.end() ? docs.front() : *std::next(active));
         else if (active != docs.end())
         {
@@ -206,7 +204,7 @@ namespace gts::tools
             return;
         buttons.onEvent(context, event);
         if (buttons.consumePressed(0))
-            activate(context, view, ToolCommandType::NewParticleEffect);
+            queue.push(ToolCommandType::RequestCreate);
         if (buttons.consumePressed(1) && first >= 2)
             first -= 2;
         for (size_t i = 0; i < 2; ++i)

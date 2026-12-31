@@ -24,8 +24,10 @@ namespace gts::tools
         column.layoutMode = UiLayoutMode::Dock;
         context.ui.setLayout(context.surface, content(), column);
         auto header = dockRow(context, content(), UiDockEdge::Top, 38);
-        toggle.build(context, header, button("", toolui::rect(.01f, .03f, .62f, .93f), ToolTheme::buttonTextScale));
-        open.build(context, header, button("Open", toolui::rect(.65f, .03f, .34f, .93f), ToolTheme::buttonTextScale));
+        toggle.build(context, header, button("", toolui::rect(.01f, .03f, .38f, .93f), ToolTheme::buttonTextScale));
+        create.build(
+            context, header, button("Create", toolui::rect(.40f, .03f, .31f, .93f), ToolTheme::buttonTextScale));
+        open.build(context, header, button("Open", toolui::rect(.72f, .03f, .27f, .93f), ToolTheme::buttonTextScale));
         body        = context.ui.createNode(context.surface, UiNodeType::Container, content());
         column.dock = UiDockEdge::Fill;
         context.ui.setLayout(context.surface, body, column);
@@ -51,7 +53,14 @@ namespace gts::tools
     {
         updateRoot(context, layout, visible);
         if (!visible)
+        {
+            dialog.close(context);
             return;
+        }
+        if (view.shortcut == ToolCommandType::RequestCreate)
+            dialog.open(context, font, folder);
+        dialog.sync(context);
+        syncToolButton(context, create, true, "Create", true, false);
 
         gts::ui::setWidgetState(context, body, view.projectOpen, view.projectOpen, false);
         syncToolButton(context, toggle, true, view.projectOpen ? "-  Project" : "+  Project", true, view.projectOpen);
@@ -102,6 +111,14 @@ namespace gts::tools
                                    ToolCommandQueue&         commands,
                                    const ToolShellView&      view)
     {
+        if (dialog.onEvent(context, event, commands))
+            return;
+        create.onEvent(context, event);
+        if (create.consumePressed())
+        {
+            dialog.open(context, font, folder);
+            return;
+        }
         toggle.onEvent(context, event);
         if (toggle.consumePressed())
             commands.push(ToolCommandType::ToggleProject);
@@ -149,6 +166,8 @@ namespace gts::tools
     {
         for (auto& kind : kinds)
             kind.destroy(context);
+        dialog.close(context);
+        create.destroy(context);
         folders.destroy(context);
         open.destroy(context);
         toggle.destroy(context);

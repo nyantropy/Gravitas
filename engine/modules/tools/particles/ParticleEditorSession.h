@@ -41,7 +41,8 @@ namespace gts::tools
 
         static std::filesystem::path projectDirectory();
 
-        bool create(std::string name, bool copyCurrent, std::string& status);
+        void create(const std::filesystem::path& path, const std::string& name);
+        bool saveAs(std::string name, std::string& status);
 
         bool editable() const;
         bool save(std::string& status);

@@ -333,22 +333,55 @@ namespace gts::tools
                     previewCoordinator.applyAssetCommand(ctx.world, assetSession.selected(), command);
                 break;
 
-            case ToolCommandType::NewParticleEffect:
+            case ToolCommandType::RequestCreate:
+                requestCreate = true;
+                break;
+            case ToolCommandType::CreateResource:
             case ToolCommandType::SaveParticleEffectAs:
             {
-                const bool copy = command.type == ToolCommandType::SaveParticleEffectAs;
-                auto       next = copy ? particleSession : ParticleEditorSession{};
-                if (next.create(command.value, copy, state.status))
+                try
                 {
+                    ParticleEditorSession next;
+                    if (command.type == ToolCommandType::SaveParticleEffectAs)
+                    {
+                        next = particleSession;
+                        if (!next.saveAs(command.value, state.status))
+                            break;
+                    }
+                    else
+                    {
+                        const auto& target = command.target;
+                        const auto  path   = target.destination();
+                        if (target.type == ResourceType::Folder)
+                        {
+                            if (!std::filesystem::create_directories(path))
+                                throw std::runtime_error("Folder already exists");
+                            state.status = "Created " + path.generic_string();
+                            break;
+                        }
+                        if (target.type != ResourceType::Effect)
+                        {
+                            activeWorkspace = ToolWorkspace::World;
+                            worldEditor.execute(ctx, command, state);
+                            break;
+                        }
+                        if (particleSession.path() == path || inactiveEffects.contains(path.generic_string()))
+                            throw std::runtime_error("Effect already open at " + path.string());
+                        next.create(path, target.name);
+                        state.status = "New effect. Save to publish.";
+                    }
                     activeWorkspace = ToolWorkspace::Assets;
                     editingEffect   = true;
                     activateEffect(std::move(next));
-                    listingRefreshSeconds = 0.0f;
+                    listingRefreshSeconds = 0;
                     previewCoordinator.resetParticlePreview();
+                }
+                catch (const std::exception& failure)
+                {
+                    state.status = failure.what();
                 }
                 break;
             }
-
             case ToolCommandType::SaveParticleEffect:
                 particleSession.save(state.status);
                 break;

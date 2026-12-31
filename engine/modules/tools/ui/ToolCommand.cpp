@@ -1,4 +1,7 @@
 #include "ToolCommand.h"
+#include "GtsPaths.h"
+#include "SceneComposition.h"
+#include <stdexcept>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -8,6 +11,25 @@
 
 namespace gts::tools
 {
+    std::filesystem::path ResourceTarget::destination() const
+    {
+        namespace fs = std::filesystem;
+        if (!scene::validCompositionName(id) || name.find_first_not_of(" \t\n\r") == std::string::npos)
+            throw std::invalid_argument("Enter a name and a valid ID (letters, digits, - or _)");
+        const auto root        = fs::weakly_canonical(GtsPaths::getProjectRoot() / "resources");
+        const auto destination = root / folder / (type == ResourceType::Folder ? id : id + ".json");
+        if (folder.empty() || folder.is_absolute() || folder.lexically_normal() != folder || *folder.begin() == ".." ||
+            fs::weakly_canonical(destination) != destination ||
+            (*folder.begin() != "prefabs" && *folder.begin() != "scenes" && *folder.begin() != "particles") ||
+            (type == ResourceType::Effect && *folder.begin() != "particles") ||
+            (type == ResourceType::Prefab && *folder.begin() != "prefabs") ||
+            (type == ResourceType::Scene && *folder.begin() != "scenes"))
+            throw std::invalid_argument("Choose a project folder for this resource");
+        if (fs::exists(fs::symlink_status(destination)))
+            throw std::runtime_error("Already exists: " + destination.lexically_relative(root).generic_string());
+        return destination;
+    }
+
     ToolCommand::ToolCommand(ToolCommandType inType) : type(inType) {}
 
     ToolCommand::ToolCommand(ToolCommandType inType, ToolWorkspace inWorkspace) : type(inType), workspace(inWorkspace)

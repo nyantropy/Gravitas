@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ToolPaneBase.h"
+#include "CreateResourceDialog.h"
 #include <array>
 #include <chrono>
 
@@ -29,6 +30,8 @@ namespace gts::tools
         void destroy(gts::ui::UiWidgetContext& context) override;
 
         private:
+        CreateResourceDialog                   dialog;
+        gts::ui::UiButtonWidget                create;
         std::array<gts::ui::UiButtonWidget, 4> kinds;
         gts::ui::UiButtonWidget                toggle;
         gts::ui::UiButtonWidget                open;

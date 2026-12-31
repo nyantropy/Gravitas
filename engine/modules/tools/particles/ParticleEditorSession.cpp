@@ -25,7 +25,7 @@ namespace gts::tools
 
     bool ParticleEditorSession::isDirty() const
     {
-        return history.dirty();
+        return loaded && (!revision || history.dirty());
     }
 
     bool ParticleEditorSession::canUndo(bool redo) const
@@ -116,9 +116,19 @@ namespace gts::tools
         return GtsPaths::getProjectRoot() / "resources/particles";
     }
 
-    bool ParticleEditorSession::create(std::string name, bool copyCurrent, std::string& status)
+    void ParticleEditorSession::create(const std::filesystem::path& path, const std::string& name)
     {
-        if (copyCurrent && !loaded)
+        currentAsset.metadata.name = name;
+        auto& emitter              = currentAsset.emitters.emplace_back();
+        emitter.modules            = gts::particles::buildModulesFromEmitterDescriptor({});
+        compileNewEmitter(emitter);
+        currentPath = path.generic_string();
+        loaded      = true;
+    }
+
+    bool ParticleEditorSession::saveAs(std::string name, std::string& status)
+    {
+        if (!loaded)
         {
             status = "NO PARTICLE EFFECT SELECTED";
             return false;
@@ -142,25 +152,11 @@ namespace gts::tools
             return false;
         }
 
-        ParticleEffectAsset asset;
-        if (copyCurrent)
-            asset = currentAsset;
-        else
-        {
-            auto& emitter   = asset.emitters.emplace_back();
-            emitter.modules = gts::particles::buildModulesFromEmitterDescriptor({});
-            compileNewEmitter(emitter);
-        }
-        asset.metadata.name = name;
-        history             = {};
-        if (!writeAsset(path.generic_string(), std::move(asset), status))
+        auto copy          = currentAsset;
+        copy.metadata.name = name;
+        if (!writeAsset(path.generic_string(), std::move(copy), status))
             return false;
-
-        if (!copyCurrent)
-        {
-            selectEmitter(0);
-            playbackPaused = false;
-        }
+        history = {};
         return true;
     }
 

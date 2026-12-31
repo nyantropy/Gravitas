@@ -231,7 +231,7 @@ namespace gts::tools
             }
             newDocument.onEvent(context, event);
             if (newDocument.consumePressed())
-                changeDocument(ToolCommandType::NewDocument);
+                commands.push(ToolCommandType::RequestCreate);
             name.onEvent(context, event);
             if (name.consumeTextChanged())
             {

@@ -60,6 +60,7 @@ namespace gts::tools
 
         BitmapFont      font;
         bool            fontReady                 = false;
+        bool            requestCreate             = false;
         bool            projectOpen               = true;
         bool            pendingAssetPlacement     = false;
         bool            shellActive               = false;
