@@ -4105,9 +4105,13 @@ a room. Both use the same [composition](#scene-composition). In either mode,
 drag a prefab from **Project** to insert a linked placement.
 Picking any of its meshes selects the placement. **Details** shows the
 referenced definition. Expand a linked placement to inspect its contents
-read-only. To change the contents for all instances, save
-the scene, switch to **Prefab**, load and edit that definition, then save
-it and reopen the scene. The **Scenes** tab lists registered host scenes.
+read-only. Use **Edit prefab** to open the shared source in Assets. The Inspector
+shows its direct authored users. **Make unique** writes a new definition and
+relinks only the selected placement. **Unpack** changes the link into a group
+with the same transform and one level of editable contents. Nested links stay
+linked. A definition that owns markers must keep its scope. **Save as** copies
+the active document with a new ID and leaves existing references intact.
+The **Scenes** tab lists registered host scenes.
 
 Use **Ctrl+click** to toggle objects and **Shift+click** to select a hierarchy
 range. Both work in the viewport and hierarchy. A selected branch counts once,

@@ -145,10 +145,32 @@ namespace gts::tools
         {
             section.title = "Linked placement";
             fields.push_back(readOnlyProperty("prefab", "Prefab", prefab->id));
+            for (const auto& asset : browser.assets())
+                if (asset.key() == "prefab:" + prefab->id)
+                {
+                    fields.push_back(readOnlyProperty("source", "Source", asset.resourcePath));
+                    for (const auto& user : asset.users)
+                        fields.push_back(readOnlyProperty("uses." + user, "Used by", user));
+                }
+            const auto action =
+                [&](const std::string& id, const std::string& label, ToolCommandType type) -> ToolCommand&
+            {
+                auto& item        = fields.emplace_back();
+                item.kind         = ToolPropertyKind::Action;
+                item.id           = id;
+                item.displayName  = label;
+                item.textValue    = id == "edit" ? "Open" : id == "unique" ? "Copy" : "Unpack";
+                item.command.type = type;
+                return item.command;
+            };
+            action("edit", "Edit prefab", ToolCommandType::SelectAsset).value              = "prefab:" + prefab->id;
+            action("unique", "Make unique", ToolCommandType::RequestCreate).target.purpose = CreatePurpose::Unique;
+            action("unpack", "Expand one level", ToolCommandType::Unpack);
         }
         for (auto i = first; i < sections.size(); ++i)
             for (auto& field : sections[i].properties)
-                field.command.type = ToolCommandType::EditSource;
+                if (field.kind != ToolPropertyKind::Action)
+                    field.command.type = ToolCommandType::EditSource;
 
         describeTransform(node.local, sections, true);
     }

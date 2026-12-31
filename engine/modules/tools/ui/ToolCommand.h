@@ -132,6 +132,7 @@ namespace gts::tools
         SeekAssetPreview,
         RequestCreate,
         SaveSelection,
+        Unpack,
         CreateResource,
         SaveParticleEffectAs,
         SaveParticleEffect,
@@ -151,7 +152,10 @@ namespace gts::tools
     {
         Standalone,
         AttachEffect,
-        Extract
+        Extract,
+        Unique,
+        CopyPrefab,
+        CopyScene
     };
     enum class ResourceType
     {

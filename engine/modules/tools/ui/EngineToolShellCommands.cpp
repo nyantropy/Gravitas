@@ -198,6 +198,7 @@ namespace gts::tools
                 }
                 break;
 
+            case ToolCommandType::Unpack:
             case ToolCommandType::SaveSelection:
             case ToolCommandType::AttachEffect:
             case ToolCommandType::EditMarker:
@@ -484,6 +485,16 @@ namespace gts::tools
                                                        .entries()
                                                        .contains({assets::AssetKind::Prefab, target.id}))
                                 throw std::runtime_error("Prefab ID already exists: " + target.id);
+                            if (target.purpose == CreatePurpose::CopyScene ||
+                                target.purpose == CreatePurpose::CopyPrefab)
+                            {
+                                if (!inspectedAsset || !inspectedAsset->composition)
+                                    throw std::runtime_error("Open a definition first");
+                                doc->content      = inspectedAsset->composition->content;
+                                doc->content.id   = target.id;
+                                doc->content.name = target.name;
+                                doc->save(*markerCatalog);
+                            }
                             if (command.boolValue)
                             {
                                 if (!inspectedAsset || inspectedAsset->composition || !inspectedAsset->canPlace())

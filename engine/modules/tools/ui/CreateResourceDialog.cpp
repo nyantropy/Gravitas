@@ -46,10 +46,15 @@ namespace gts::tools
         pivots   = preview;
         pivot    = pivots.empty() ? 0 : pivots.front().value;
         useModel = purpose == CreatePurpose::Extract;
-        if (useModel)
+        if (useModel || purpose == CreatePurpose::Unique || purpose == CreatePurpose::CopyPrefab)
         {
             target.type   = ResourceType::Prefab;
             target.folder = "prefabs";
+        }
+        if (purpose == CreatePurpose::CopyScene)
+        {
+            target.type   = ResourceType::Scene;
+            target.folder = "scenes";
         }
         overlay = context.ui.createNode(context.surface, UiNodeType::Rect, context.compositionRoot);
         context.ui.setLayout(context.surface, overlay, gts::ui::fillLayout());
@@ -69,7 +74,9 @@ namespace gts::tools
         title.build(context,
                     panel,
                     toolLabel(font,
-                              purpose == CreatePurpose::Extract ? "Save selection as prefab" : "Create in Project",
+                              purpose == CreatePurpose::Unique    ? "Make placement unique"
+                              : purpose == CreatePurpose::Extract ? "Save selection as prefab"
+                                                                  : "Create in Project",
                               toolui::rect(.05f, .015f, .9f, .11f),
                               ToolTheme::text,
                               ToolTheme::headerTextScale));
@@ -211,8 +218,9 @@ namespace gts::tools
             close(context);
         else if (accept.consumePressed() && valid)
         {
-            ToolCommand command(target.purpose == CreatePurpose::Extract ? ToolCommandType::SaveSelection
-                                                                         : ToolCommandType::CreateResource);
+            ToolCommand command(target.purpose == CreatePurpose::Extract || target.purpose == CreatePurpose::Unique
+                                    ? ToolCommandType::SaveSelection
+                                    : ToolCommandType::CreateResource);
             command.index     = pivot;
             command.target    = target;
             command.boolValue = useModel && target.type == ResourceType::Prefab;

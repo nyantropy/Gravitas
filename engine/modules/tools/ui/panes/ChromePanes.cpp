@@ -144,6 +144,12 @@ namespace gts::tools
                 else
                     queue.push(action);
             }
+            else if (action == ToolCommandType::SaveModelAs && view.isolated)
+            {
+                ToolCommand create(ToolCommandType::RequestCreate);
+                create.target.purpose = view.editingScene ? CreatePurpose::CopyScene : CreatePurpose::CopyPrefab;
+                queue.push(std::move(create));
+            }
             else if (action == ToolCommandType::SaveModelAs && !view.prefabSelected)
                 dialog.open(context,
                             font,
@@ -188,7 +194,7 @@ namespace gts::tools
                          row && row->selected);
         }
         buttons.sync(context, 4, true, ">", first + 2 < docs.size(), false);
-        buttons.sync(context, 5, true, "Save as", active != docs.end() && !view.prefabSelected, false);
+        buttons.sync(context, 5, true, "Save as", active != docs.end(), false);
         buttons.sync(context, 6, true, "x", active != docs.end(), false);
         if (view.shortcut)
             activate(context, view, *view.shortcut);

@@ -88,60 +88,96 @@ namespace gts::tools
                                            const ToolCommand&          command)
     {
         const auto&               target = command.target;
-        const auto                path   = target.destination();
+        const bool                unique = target.purpose == CreatePurpose::Unique;
+        const bool                unpack = command.type == ToolCommandType::Unpack;
         scene::CompositionLibrary library(GtsPaths::getProjectRoot() / "resources");
-        if (target.id == draft->fileName ||
-            library.catalog().entries().contains({assets::AssetKind::Prefab, target.id}))
-            throw std::runtime_error("Choose a new prefab ID");
-        PrefabSelection selected(*draft, library.catalog());
-        auto&           definition = selected.definition;
-        definition.name            = target.name;
-        definition.id              = target.id;
-        if (definition.references(target.id) || (!draft->sceneFile && definition.references(draft->content.id)))
-            throw std::runtime_error("Circular prefab references are not allowed");
-        scene::Node link;
-        link.name = target.name;
-        if (selected.marker)
+        PrefabSelection           selected(*draft, library.catalog());
+        auto&                     definition = selected.definition;
+        scene::Node               link;
+        DocumentEdit edit{draft->content, draft->content, draft->selection, selected.parent, draft->selectedRoots};
+        if (unique || unpack)
         {
-            if (command.index != 2)
-                throw std::runtime_error("Use the object pivot to preserve the marker");
-            link.local                        = definition.children.front().local;
-            definition.children.front().local = {};
-            link.marker                       = selected.marker;
+            if (selected.paths.size() != 1)
+                throw std::runtime_error("Select one linked placement");
+            link                  = definition.children.front();
+            link.marker           = selected.marker;
+            const auto* reference = std::get_if<scene::PrefabReference>(&link.source);
+            if (!reference)
+                throw std::runtime_error("Select a linked placement");
+            definition = *reference->definition;
+            if (unpack)
+            {
+                if (definition.marker || !definition.markers(glm::mat4(1)).empty())
+                    throw std::runtime_error("Unpacking would move markers outside their definition");
+                auto& siblings = branchAt(edit.after, selected.parent);
+                auto& group    = *std::ranges::find(siblings, link.name, &scene::Node::name);
+                group.source   = std::monostate{};
+                group.children = std::move(definition.children);
+                edit.selection.push_back(link.name);
+                CompositionDocument::validate(edit.after, *markerCatalog);
+                CompositionEdit action;
+                action.change = std::move(edit);
+                apply(ctx, action, true, state);
+                record(std::move(action));
+                return;
+            }
         }
         else
         {
-            link.local.position = selected.pivots.at(command.index);
-            for (auto& child : definition.children)
-                child.local.position -= link.local.position;
+            link.name = target.name;
+            if (selected.marker)
+            {
+                if (command.index != 2)
+                    throw std::runtime_error("Use the object pivot to preserve the marker");
+                link.local                        = definition.children.front().local;
+                definition.children.front().local = {};
+                link.marker                       = selected.marker;
+            }
+            else
+            {
+                link.local.position = selected.pivots.at(command.index);
+                for (auto& child : definition.children)
+                    child.local.position -= link.local.position;
+            }
         }
+        const auto path = target.destination();
+        if (target.id == draft->fileName ||
+            library.catalog().entries().contains({assets::AssetKind::Prefab, target.id}))
+            throw std::runtime_error("Choose a new prefab ID");
+        definition.name = target.name;
+        definition.id   = target.id;
+        if (definition.references(target.id) || (!draft->sceneFile && definition.references(draft->content.id)))
+            throw std::runtime_error("Circular prefab references are not allowed");
         CompositionDocument::validate(definition, *markerCatalog);
         PendingSave save(path, std::nullopt);
         definition.save(save.stagingPath());
         auto resolved = library.load(save.stagingPath());
-        if (!command.boolValue)
+        if (!unique && !command.boolValue)
         {
             save.publish();
             state.status = "Created " + target.name;
             return;
         }
         link.source = scene::PrefabReference{target.id, std::move(resolved)};
-        DocumentEdit edit{draft->content, draft->content, draft->selection, selected.parent, draft->selectedRoots};
-        for (auto path : selected.paths)
-        {
-            const auto name = path.back();
-            path.pop_back();
-            auto&      siblings = branchAt(edit.after, path);
-            const auto found    = std::ranges::find(siblings, name, &scene::Node::name);
-            if (found == siblings.end())
-                throw std::runtime_error("Selection changed");
-            siblings.erase(found);
-        }
+        if (!unique)
+            for (auto path : selected.paths)
+            {
+                const auto name = path.back();
+                path.pop_back();
+                auto&      siblings = branchAt(edit.after, path);
+                const auto found    = std::ranges::find(siblings, name, &scene::Node::name);
+                if (found == siblings.end())
+                    throw std::runtime_error("Selection changed");
+                siblings.erase(found);
+            }
         auto& siblings = branchAt(edit.after, selected.parent);
-        if (std::ranges::find(siblings, link.name, &scene::Node::name) != siblings.end())
+        if (!unique && std::ranges::find(siblings, link.name, &scene::Node::name) != siblings.end())
             throw std::runtime_error("Duplicate placement name " + link.name);
         edit.selection.push_back(link.name);
-        siblings.push_back(std::move(link));
+        if (unique)
+            *std::ranges::find(siblings, link.name, &scene::Node::name) = std::move(link);
+        else
+            siblings.push_back(std::move(link));
         CompositionDocument::validate(edit.after, *markerCatalog);
         CompositionEdit action;
         action.change = std::move(edit);

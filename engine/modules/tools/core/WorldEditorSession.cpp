@@ -890,6 +890,7 @@ namespace gts::tools
             case ToolCommandType::EditMarker:
                 editMarker(ctx, state, command);
                 break;
+            case ToolCommandType::Unpack:
             case ToolCommandType::SaveSelection:
                 saveSelection(ctx, state, command);
                 break;
@@ -1585,11 +1586,14 @@ namespace gts::tools
                     view.colliderSource =
                         selected->colliders->empty() ? ColliderSource::Disabled : ColliderSource::Override;
             }
-            view.canAttach       = (std::holds_alternative<scene::Visual>(selected->source) ||
-                                    std::holds_alternative<std::monostate>(selected->source));
-            view.attachmentName  = attachmentName;
-            auto& hierarchy      = view.propertySections.emplace_back();
-            hierarchy.title      = "Object";
+            view.canAttach      = (std::holds_alternative<scene::Visual>(selected->source) ||
+                                   std::holds_alternative<std::monostate>(selected->source));
+            view.attachmentName = attachmentName;
+            auto& hierarchy     = view.propertySections.emplace_back();
+            hierarchy.title     = draft->content.name;
+            for (const auto& item : draft->selection)
+                hierarchy.title += " / " + item;
+            hierarchy.properties.push_back(readOnlyProperty("scope", "Save edits", draft->fileName));
             hierarchy.labelWidth = 0.30f;
             {
                 auto& parent        = hierarchy.properties.emplace_back();
