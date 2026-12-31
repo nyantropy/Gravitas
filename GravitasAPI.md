@@ -1,5 +1,7 @@
 # Gravitas API
 
+Use [`gts::Uuid`](engine/core/types/Uuid.h) from `gravitas_core` for persistent identity. `Uuid::generate()` returns a new random UUIDv4 string. `Uuid::valid(text)` accepts canonical lowercase UUIDv4 with the RFC variant. Generate once during creation and persist the result.
+
 Gravitas is a C++20 engine exposing scenes, ECS state, events and feature-specific
 capabilities. Applications own their rules and content. They describe what to
 present, submit typed requests and inspect supported results; the engine owns
