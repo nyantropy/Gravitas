@@ -3505,6 +3505,8 @@ a compatible object. Dragging a location onto the viewport asks the host for
 a snapped pose. Yellow arrows indicate local +Z. Host guides show the shape
 of the placement. Use integer and choice fields to edit values. A reference
 field stores its target's local ID and defaults to the first suitable marker.
+Deleting that branch selects the root for reassignment and proposes another
+matching target when available. Undo restores the previous reference.
 
 
 Run `assetc validate-project resources` to validate the complete collection

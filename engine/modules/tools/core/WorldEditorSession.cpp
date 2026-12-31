@@ -983,7 +983,44 @@ namespace gts::tools
                 const auto& siblings = parent == root ? draft->content.children : findNode(world, parent)->children;
                 edit.siblingIndex    = static_cast<std::size_t>(&node - siblings.data());
                 if (command.type == ToolCommandType::RemoveNode)
-                    edit.change = SubtreeEdit{node, false};
+                {
+                    if (draft->content.marker)
+                    {
+                        DocumentEdit removal{draft->content, draft->content, edit.path, {}};
+                        auto*        branch = &removal.after.children;
+                        for (size_t i = 0; i + 1 < edit.path.size(); ++i)
+                            branch = &std::ranges::find(*branch, edit.path[i], &scene::Node::name)->children;
+                        branch->erase(branch->begin() + edit.siblingIndex);
+                        auto&      marker    = *removal.after.marker;
+                        const auto remaining = removal.after.markers(glm::mat4(1));
+                        for (const auto& type : markerCatalog->types)
+                        {
+                            if (type.id != marker.type)
+                                continue;
+                            for (const auto& field : type.fields)
+                            {
+                                if (field.referenceType.empty())
+                                    continue;
+                                auto&      value   = marker.values.at(field.key);
+                                const auto matches = [&](const auto& entry)
+                                {
+                                    return entry.node.marker->type == field.referenceType;
+                                };
+                                if (std::ranges::any_of(remaining,
+                                                        [&](const auto& entry)
+                                                        {
+                                                            return matches(entry) && entry.node.marker->id == value;
+                                                        }))
+                                    continue;
+                                const auto replacement = std::ranges::find_if(remaining, matches);
+                                value = replacement == remaining.end() ? "" : replacement->node.marker->id;
+                            }
+                        }
+                        edit.change = std::move(removal);
+                    }
+                    else
+                        edit.change = SubtreeEdit{node, false};
+                }
                 else if (command.type == ToolCommandType::GroupNode)
                 {
                     requireNodeName(command.value);
