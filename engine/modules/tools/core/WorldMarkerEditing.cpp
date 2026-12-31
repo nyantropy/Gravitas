@@ -9,6 +9,7 @@
 #include "EngineToolSelectionHelpers.h"
 #include "EngineToolStateComponent.h"
 #include "ToolPane.h"
+#include "ToolEntityLabelComponent.h"
 #include "ToolPropertyTypes.h"
 #include "TransformHierarchyHelpers.h"
 #include "TransformMatrixHelpers.h"
@@ -214,6 +215,34 @@ namespace gts::tools
             if (std::holds_alternative<std::monostate>(entry.node.source) &&
                 !world.hasComponent<BoundsComponent>(entity))
                 world.addComponent(entity, BoundsComponent{{-.2f, 0, -.2f}, {.2f, .4f, .2f}});
+            const auto type = std::ranges::find(types, entry.node.marker->type, &MarkerType::id);
+            if (view.isolated && type != types.end() && !type->previewModel.empty())
+            {
+                const auto previewName = "@preview:" + entry.node.marker->id;
+                if (transform::findAttachment(world, entity, previewName) == INVALID_ENTITY)
+                {
+                    try
+                    {
+                        const auto&        model = catalog().model(type->previewModel);
+                        TransformComponent pose;
+                        pose.position = type->previewOffset;
+                        pose.scale    = model.scale;
+                        scene::Visual visual;
+                        visual.modelId = type->previewModel;
+                        const auto child =
+                            visual.instantiate(ctx, pose, catalog(), std::vector<physics::ColliderShape>{}, entity);
+                        world.addComponent(child, ToolEntityLabelComponent{type->label, "Tools", false});
+                        transform::attachOwnedChild(world, child, entity, previewName);
+                        auto& bounds = world.getComponent<BoundsComponent>(entity);
+                        bounds.min   = pose.position + pose.scale * model.bounds.min;
+                        bounds.max   = pose.position + pose.scale * model.bounds.max;
+                    }
+                    catch (const std::exception& error)
+                    {
+                        world.getSingleton<EngineToolStateComponent>().status = error.what();
+                    }
+                }
+            }
             drawMarker(world, transform::resolvedWorldMatrix(world, entity));
         }
         if (!details || (!selected && revealed != root) || types.empty())
