@@ -68,6 +68,30 @@ namespace gts::tools
         return composition ? composition->dirty() : (surface && !revision) || history.dirty();
     }
 
+    void AssetBrowserSession::finishSurface(const std::string& id, bool saved)
+    {
+        for (auto& [key, doc] : documents)
+        {
+            auto target = doc.pendingAssignments.extract(id);
+            if (!target)
+                continue;
+            select(key);
+            if (saved)
+            {
+                const auto& binding = target.mapped();
+                if (doc.selectedAppearance().name != binding.variant || doc.material != binding.slot)
+                {
+                    doc.editStatus = "Material saved. Slot or variant changed, choose the material to assign it.";
+                    return;
+                }
+                doc.catalog = std::make_shared<assets::AssetCatalog>(doc.catalog->resources());
+                ToolCommand assign(ToolCommandType::AssignSurface);
+                assign.value = id;
+                doc.applyCommand(assign, doc.collider, binding.parts);
+            }
+            return;
+        }
+    }
     void
     AssetBrowserSession::createSurface(const std::filesystem::path& path, assets::MaterialResource surface, bool copy)
     {
@@ -276,6 +300,16 @@ namespace gts::tools
                 return selection;
             if (!error.empty())
                 throw std::runtime_error(error);
+            const assets::AssetCatalog project(catalog->resources());
+            const auto                 check = [&](const assets::Appearance& look)
+            {
+                for (const auto& [slot, id] : look.assignments)
+                    if (!id.empty())
+                        project.material(id);
+            };
+            check(appearances().defaults);
+            for (auto& look : appearances().variants)
+                check(look);
             const fs::path sourcePath(manifestPath);
             PendingSave    save(sourcePath, revision);
             save.checkSource();
@@ -404,6 +438,33 @@ namespace gts::tools
         case ToolCommandType::SetAppearanceColor:
             current.colorSource = source;
             break;
+        case ToolCommandType::AssignSurface:
+        {
+            if (material >= parts.size())
+                return selection;
+            const auto& slot = parts[material].material;
+            if (command.uintValue == 1)
+                current.assignments.erase(slot);
+            else if (command.uintValue == 2)
+                current.assignments[slot] = "";
+            else
+            {
+                std::string id = command.value;
+                if (command.uintValue >= 3)
+                {
+                    uint32_t index = 3;
+                    for (auto& [key, file] : catalog->entries())
+                        if (key.kind == assets::AssetKind::Material && index++ == command.uintValue)
+                        {
+                            id = key.id;
+                            break;
+                        }
+                }
+                catalog->material(id);
+                current.assignments[slot] = id;
+            }
+            break;
+        }
         case ToolCommandType::SetMaterialColor:
         {
             if (material >= parts.size())

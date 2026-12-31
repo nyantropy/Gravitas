@@ -70,7 +70,7 @@ namespace gts::tools
               layer.colorSource,
               asset.variant ? "Inherit" : "Default (combined)");
 
-        auto& material = selector("asset.material", "Material", ToolCommandType::SelectMaterial, asset.material);
+        auto& material = selector("asset.material", "Slot", ToolCommandType::SelectMaterial, asset.material);
         std::set<std::string> seen;
         for (uint32_t i = 0; i < playback.parts.size(); ++i)
         {
@@ -82,6 +82,51 @@ namespace gts::tools
         const auto  override = std::ranges::find(layer.materials, target.material, &assets::MaterialColor::material);
         if (!target.material.empty())
         {
+            auto& assigned        = selector("asset.assignment", "Surface", ToolCommandType::AssignSurface, 1);
+            assigned.enabled      = asset.editable;
+            const auto  it        = layer.assignments.find(target.material);
+            const auto& effective = playback.styles[asset.material].materialId;
+            const auto  inherited = asset.appearances().defaults.assignments.find(target.material);
+            if (asset.variant)
+                assigned.enumValues.push_back(
+                    {1,
+                     inherited == asset.appearances().defaults.assignments.end() || inherited->second.empty()
+                         ? "Inherit exported"
+                         : "Inherit " + inherited->second});
+            assigned.enumValues.push_back({2, "Exported material"});
+            if (it != layer.assignments.end() ? it->second.empty() : !asset.variant)
+                assigned.uintValue = 2;
+            uint32_t next = 3;
+            for (auto& [key, file] : asset.catalog->entries())
+                if (key.kind == assets::AssetKind::Material)
+                {
+                    assigned.enumValues.push_back({next, file.displayName + " (" + key.id + ")"});
+                    if (it != layer.assignments.end() && it->second == key.id)
+                        assigned.uintValue = next;
+                    ++next;
+                }
+            assigned.tooltip = "Change just this slot in the selected variant";
+            if (asset.editable && target.uv0)
+            {
+                auto& create                  = rows.emplace_back();
+                create.id                     = "asset.newMaterial";
+                create.kind                   = ToolPropertyKind::Action;
+                create.displayName            = "New surface";
+                create.textValue              = "New";
+                create.command.type           = ToolCommandType::RequestCreate;
+                create.command.target.purpose = CreatePurpose::AssignMaterial;
+            }
+            if (!effective.empty())
+            {
+                auto& edit         = rows.emplace_back();
+                edit.id            = "asset.sharedMaterial";
+                edit.kind          = ToolPropertyKind::Action;
+                edit.displayName   = "Shared";
+                edit.textValue     = "Edit";
+                edit.tooltip       = "Editing this definition affects every user";
+                edit.command.type  = ToolCommandType::SelectAsset;
+                edit.command.value = "material:" + effective;
+            }
             color("asset.material.color",
                   "Color",
                   ToolCommandType::SetMaterialColor,

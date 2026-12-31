@@ -2939,6 +2939,10 @@ const auto count = document.int32Or("count", 1, {.minimum = 1});
 Defaults start visible with combined color. Each layer applies its optional color
 source to all parts, then named material colors and node/material visibility.
 Defaults and variants may include `"assignments": [{"slot":"Sculpt","materialId":"Stone"}]`.
+In **Materials & meshes**, select a variant and a slot. **Surface** assigns
+a saved material. **Create new material** opens a child document. Its first
+save returns to the model with one undoable assignment. **Edit** opens the
+shared definition for all users. Save the model separately to publish its slots.
 Use a unique exported material name on a UV0 mesh. Omit a slot to inherit,
 or set its ID to the empty string to restore the exported surface. Shared
 materials resolve through `MaterialRuntime::sharedMaterial` in the current

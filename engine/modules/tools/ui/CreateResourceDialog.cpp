@@ -42,7 +42,7 @@ namespace gts::tools
             target.type   = ResourceType::Effect;
             target.folder = "particles";
         }
-        if (purpose == CreatePurpose::CopyMaterial)
+        if (purpose == CreatePurpose::CopyMaterial || purpose == CreatePurpose::AssignMaterial)
         {
             target.type   = ResourceType::Material;
             target.folder = "materials";

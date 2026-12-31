@@ -94,7 +94,14 @@ namespace gts::tools
         const assets::AssetAppearances&            appearances() const;
         const assets::Appearance&                  selectedAppearance() const;
 
-        const assets::MaterialResource&                 currentSurface() const;
+        const assets::MaterialResource& currentSurface() const;
+        struct AssignmentTarget
+        {
+            std::string                         variant;
+            uint32_t                            slot;
+            std::vector<assets::AppearancePart> parts;
+        };
+        std::map<std::string, AssignmentTarget>         pendingAssignments;
         std::vector<std::string>                        previewModels;
         uint32_t                                        previewShape = 0;
         std::map<std::string, std::vector<std::string>> textures;
@@ -118,6 +125,7 @@ namespace gts::tools
         void                             setFilter(std::string query);
 
         const std::map<std::string, AssetDocument>& openDocuments() const;
+        void                                        finishSurface(const std::string& id, bool saved);
         void createSurface(const std::filesystem::path& path, assets::MaterialResource surface, bool copy);
         void openComposition(std::shared_ptr<CompositionDocument> document);
         void close();

@@ -259,13 +259,17 @@ namespace gts::tools
                             previewCoordinator.resetAssetPreview(true);
                         if (!command.boolValue || !inspectedAsset->dirty())
                         {
+                            const auto id = inspectedAsset->surface ? inspectedAsset->surface->id : "";
                             assetSession.close();
                             inspectedAsset = nullptr;
+                            if (!id.empty())
+                                assetSession.finishSurface(id, command.boolValue);
                         }
                     }
                     catch (const std::exception& failure)
                     {
-                        inspectedAsset->editStatus = failure.what();
+                        if (auto* active = assetSession.selected())
+                            active->editStatus = failure.what();
                     }
                 }
                 break;
@@ -297,6 +301,7 @@ namespace gts::tools
             case ToolCommandType::RenameAppearance:
             case ToolCommandType::DeleteAppearance:
             case ToolCommandType::SetAppearanceColor:
+            case ToolCommandType::AssignSurface:
             case ToolCommandType::EditSurface:
             case ToolCommandType::PreviewSurface:
             case ToolCommandType::SetMaterialColor:
@@ -324,6 +329,8 @@ namespace gts::tools
                         previewCoordinator.resetAssetPreview(command.type == ToolCommandType::SaveAsset);
                     asset.collider = selection;
                     highlight      = {selection, INVALID_ENTITY, asset.manifestPath};
+                    if (asset.surface && command.type == ToolCommandType::SaveAsset && !asset.dirty())
+                        assetSession.finishSurface(asset.surface->id, true);
                 }
                 catch (const std::exception& error)
                 {
@@ -488,6 +495,14 @@ namespace gts::tools
                             surface.id          = target.id;
                             surface.displayName = target.name;
                             assetSession.createSurface(path, std::move(surface), copy);
+                            if (target.purpose == CreatePurpose::AssignMaterial && inspectedAsset)
+                            {
+                                const auto parts = previewCoordinator.assetPlayback(inspectedAsset).parts;
+                                inspectedAsset->pendingAssignments[target.id] = {
+                                    inspectedAsset->selectedAppearance().name,
+                                    inspectedAsset->material,
+                                    {parts.begin(), parts.end()}};
+                            }
                             activeWorkspace       = ToolWorkspace::Assets;
                             editingEffect         = false;
                             listingRefreshSeconds = 0;

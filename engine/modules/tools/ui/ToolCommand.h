@@ -70,6 +70,7 @@ namespace gts::tools
         EditCollider,
         SetColliderSource,
         CloseDocument,
+        AssignSurface,
         EditSurface,
         PreviewSurface,
         SaveModelAs,
@@ -158,7 +159,8 @@ namespace gts::tools
         Unique,
         CopyPrefab,
         CopyScene,
-        CopyMaterial
+        CopyMaterial,
+        AssignMaterial
     };
     enum class ResourceType
     {
