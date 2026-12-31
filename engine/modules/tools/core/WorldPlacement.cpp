@@ -1,4 +1,5 @@
 #include "WorldEditorSession.h"
+#include "EngineToolWorkspaceComponent.h"
 #include <exception>
 #include <optional>
 #include <stdexcept>
@@ -73,8 +74,16 @@ namespace gts::tools
         const auto& camera = world.getSingleton<ActiveCameraViewStateComponent>();
         const auto  ray =
             camera.valid ? buildToolPickRay(camera, capture.viewportPointerX, capture.viewportPointerY) : std::nullopt;
-        const auto hit = ray ? pickToolEntity(world, *ray, root, assetPreview) : std::nullopt;
-        if (!hit)
+        const auto               hit = ray ? pickToolEntity(world, *ray, root, assetPreview) : std::nullopt;
+        std::optional<glm::vec3> grid;
+        if (!hit && ray && ray->direction.y < -.0001f && world.hasAny<EngineToolWorkspaceComponent>() &&
+            world.getSingleton<EngineToolWorkspaceComponent>().isolated)
+        {
+            const float distance = -ray->origin.y / ray->direction.y;
+            if (distance > 0)
+                grid = ray->origin + ray->direction * distance;
+        }
+        if (!hit && !grid)
         {
             clearAssetPreview(world);
             if (released)
@@ -82,12 +91,12 @@ namespace gts::tools
             return;
         }
 
-        const auto point = ray->origin + ray->direction * hit->distance;
+        const auto point = grid ? *grid : ray->origin + ray->direction * hit->distance;
         if (released)
         {
             clearAssetPreview(world);
             // Dropping on a closed placement opens its definition only when no document is active.
-            if (root == INVALID_ENTITY && !draft->creating && draft->fileName.empty())
+            if (hit && root == INVALID_ENTITY && !draft->creating && draft->fileName.empty())
             {
                 for (auto item = hit->selection; item != INVALID_ENTITY; item = parentOf(world, item))
                 {

@@ -106,9 +106,14 @@ namespace gts::tools
             dialog.open(context, font, *view.renameDocument, renameDocument);
         dialog.sync(context);
         const bool tree = view.hierarchy;
-        tabs.sync(context, 0, true, "Scenes", true, !tree);
+        tabs.sync(context, 0, true, view.isolated ? "Frame" : "Scenes", true, !tree);
         tabs.sync(context, 1, true, view.documentDirty ? "Objects *" : "Objects", true, tree && !view.details);
-        tabs.sync(context, 2, true, "Details", view.canInspect, view.details);
+        tabs.sync(context,
+                  2,
+                  true,
+                  view.isolated ? "Save" : "Details",
+                  view.isolated ? view.documentDirty : view.canInspect,
+                  view.details);
         search.sync(context, view.hierarchySearch, showActions);
         gts::ui::setWidgetState(context, actionRow, showActions, showActions, false);
         if (showActions)
@@ -125,21 +130,22 @@ namespace gts::tools
         }
         gts::ui::setWidgetState(context, listPanel, !view.details, !view.details, false);
         gts::ui::setWidgetState(context, detailPanel, view.details, view.details, false);
-        gts::ui::setWidgetState(context, attachmentRow, view.canAttach, view.canAttach, false);
+        gts::ui::setWidgetState(
+            context, attachmentRow, view.canAttach && !view.isolated, view.canAttach && !view.isolated, false);
         if (view.canAttach)
         {
             attachmentName.sync(context, view.attachmentName);
             styleToolField(context, attachmentName);
         }
-        gts::ui::setWidgetState(context, document, tree, tree, false);
+        gts::ui::setWidgetState(context, document, tree && !view.isolated, tree && !view.isolated, false);
         gts::ui::setWidgetState(context, pager, tree && !view.details && view.pages > 1, tree, false);
         if (tree)
         {
             pageButtons.sync(context, 0, true, "Prev", view.page > 0, false);
             pageButtons.sync(context, 1, true, "Next", view.page + 1 < view.pages, false);
             page.setText(context, std::to_string(view.page + 1) + " / " + std::to_string(view.pages));
-            modes.sync(context, 0, true, "Prefab", true, !view.editingScene);
-            modes.sync(context, 1, true, "Scene", true, view.editingScene);
+            modes.sync(context, 0, true, "Prefab", !view.isolated, !view.editingScene);
+            modes.sync(context, 1, true, "Scene", !view.isolated, view.editingScene);
             name.sync(context, view.documentName);
             styleToolField(context, name);
             syncToolButton(context, newDocument, true, "New", true, false);
@@ -198,6 +204,14 @@ namespace gts::tools
         {
             if (tabs.consumePressed(i))
             {
+                if (view.isolated)
+                {
+                    if (i == 0)
+                        commands.push(ToolCommandType::FrameSelection);
+                    if (i == 2)
+                        commands.push(ToolCommandType::SaveDocument);
+                    return;
+                }
                 ToolCommand command(ToolCommandType::ShowHierarchy);
                 command.index = i;
                 commands.push(std::move(command));

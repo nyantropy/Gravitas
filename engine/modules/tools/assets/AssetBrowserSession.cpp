@@ -19,16 +19,55 @@ namespace gts::tools
 {
     std::string ProjectAsset::key() const
     {
+        if (sceneFile)
+            return "scene:" + resourcePath.substr(7);
         if (prefab)
             return "prefab:" + prefab->id;
         return valid ? "model:" + manifest.id : manifestPath;
     }
 
-    AssetDocument::AssetDocument(const ProjectAsset& saved) : ProjectAsset(saved) {}
+    AssetDocument::AssetDocument(const ProjectAsset& saved) : ProjectAsset(saved)
+    {
+        if (prefab)
+        {
+            composition            = std::make_shared<CompositionDocument>();
+            composition->sceneFile = sceneFile;
+            composition->path      = manifestPath;
+            composition->content   = *prefab;
+            composition->revision  = revision;
+            composition->fileName = composition->openedName = prefab->id;
+        }
+    }
+
+    bool AssetDocument::dirty() const
+    {
+        return composition ? composition->dirty() : history.dirty();
+    }
+
+    void AssetBrowserSession::openComposition(std::shared_ptr<CompositionDocument> doc)
+    {
+        const auto   root = GtsPaths::getProjectRoot() / "resources";
+        ProjectAsset item;
+        item.sceneFile    = doc->sceneFile;
+        item.manifestPath = doc->path.generic_string();
+        item.resourcePath = doc->path.lexically_relative(root).generic_string();
+        item.displayName  = doc->content.name;
+        item.prefab       = std::make_shared<scene::Composition>(doc->content);
+        item.catalog      = std::make_shared<assets::AssetCatalog>(root);
+        item.prefabBounds = doc->content.visualBounds(*item.catalog);
+        item.valid = item.editable = true;
+        const auto key             = item.key();
+        auto [it, added]           = documents.try_emplace(key, item);
+        if (!added && it->second.composition != doc && doc->creating)
+            throw std::runtime_error("A document is already open for " + key);
+        if (added || !it->second.dirty())
+            it->second.composition = std::move(doc);
+        select(key);
+    }
 
     bool AssetDocument::canPlace() const
     {
-        return valid && error.empty() && !sourceMissing && !history.dirty();
+        return valid && !sceneFile && error.empty() && !sourceMissing && !dirty();
     }
 
     const AssetDocument::Draft* AssetDocument::draft() const
@@ -354,9 +393,10 @@ namespace gts::tools
         {
             const auto relative = file.lexically_relative(root);
             const bool model    = *relative.begin() == "assets" && file.filename() == "asset.json";
-            if (!model && *relative.begin() != "prefabs")
+            if (!model && *relative.begin() != "scenes" && *relative.begin() != "prefabs")
                 continue;
             auto& entry        = entries.emplace_back();
+            entry.sceneFile    = *relative.begin() == "scenes";
             entry.manifestPath = file.generic_string();
             entry.resourcePath = model ? file.lexically_relative(models).generic_string() : relative.generic_string();
             entry.displayName  = model ? file.parent_path().filename().string() : file.stem().string();
@@ -378,6 +418,8 @@ namespace gts::tools
                 }
                 else
                 {
+                    entry.revision     = sourceRevision(file);
+                    entry.editable     = models == projectAssets;
                     entry.prefab       = library->load(file);
                     entry.prefabBounds = entry.prefab->visualBounds(library->catalog());
                     entry.displayName  = entry.prefab->name;
@@ -400,6 +442,21 @@ namespace gts::tools
         {
             const auto saved  = std::ranges::find(entries, key, &ProjectAsset::key);
             doc.sourceMissing = saved == entries.end() || saved->manifestPath != doc.manifestPath;
+            if (doc.composition)
+            {
+                if (doc.composition->creating)
+                    doc.sourceMissing = false;
+                if (saved != entries.end())
+                {
+                    doc.catalog      = saved->catalog;
+                    doc.users        = saved->users;
+                    doc.error        = saved->error;
+                    doc.prefab       = saved->prefab;
+                    doc.prefabBounds = saved->prefabBounds;
+                    doc.displayName  = doc.composition->content.name;
+                }
+                continue;
+            }
             if (doc.sourceMissing)
                 continue;
             doc.users   = saved->users;
@@ -407,7 +464,7 @@ namespace gts::tools
             doc.catalog = saved->catalog;
             if (!doc.history.dirty())
                 doc.revision = saved->revision;
-            if (!doc.history.dirty() && (doc.prefab || doc.manifest != saved->manifest || !doc.valid))
+            if (!doc.history.dirty() && (doc.manifest != saved->manifest || !doc.valid))
             {
                 doc = AssetDocument{*saved};
             }

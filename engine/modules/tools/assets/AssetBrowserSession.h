@@ -5,6 +5,7 @@
 #include "DirectoryListing.h"
 #include "ColliderShape.h"
 #include "EditHistory.h"
+#include "CompositionDocument.h"
 #include "SourceFile.h"
 #include <cstddef>
 #include <cstdint>
@@ -21,6 +22,7 @@ namespace gts::tools
 
     struct ProjectAsset
     {
+        bool                                        sceneFile = false;
         std::optional<SourceRevision>               revision;
         bool                                        editable = false;
         std::shared_ptr<const scene::Composition>   prefab;
@@ -59,6 +61,8 @@ namespace gts::tools
 
     struct AssetDocument : ProjectAsset
     {
+        std::shared_ptr<CompositionDocument> composition;
+        bool                                 dirty() const;
         explicit AssetDocument(const ProjectAsset& saved);
         PreviewPose                pose;
         EngineToolOrbitCameraState camera;
@@ -106,6 +110,7 @@ namespace gts::tools
         void                             setFilter(std::string query);
 
         const std::map<std::string, AssetDocument>& openDocuments() const;
+        void                                        openComposition(std::shared_ptr<CompositionDocument> document);
         void                                        close();
         void                                        select(const std::string& key);
 

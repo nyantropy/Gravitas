@@ -18,7 +18,10 @@ namespace gts::tools
             {0, "Prefab"}, {1, "Scene"}, {2, "Particle effect"}, {3, "New folder"}};
     } // namespace
 
-    void CreateResourceDialog::open(gts::ui::UiWidgetContext& context, BitmapFont* font, const std::string& folder)
+    void CreateResourceDialog::open(gts::ui::UiWidgetContext& context,
+                                    BitmapFont*               font,
+                                    const std::string&        folder,
+                                    bool                      offerModel)
     {
         if (modal != UI_INVALID_MODAL)
             return;
@@ -32,6 +35,7 @@ namespace gts::tools
                     target.type   = static_cast<ResourceType>(i);
                 }
         customId = false;
+        useModel = false;
         overlay  = context.ui.createNode(context.surface, UiNodeType::Rect, context.compositionRoot);
         context.ui.setLayout(context.surface, overlay, gts::ui::fillLayout());
         toolui::setRectPayload(context.ui, context.surface, overlay, {0, 0, 0, 0.48f});
@@ -71,6 +75,11 @@ namespace gts::tools
         accept.build(context,
                      panel,
                      toolButton(font, "Create", toolui::rect(.7f, .84f, .25f, .11f), ToolTheme::buttonTextScale));
+        if (offerModel)
+            fromModel.build(
+                context,
+                panel,
+                toolButton(font, "From model", toolui::rect(.05f, .84f, .30f, .11f), ToolTheme::buttonTextScale));
         UiModalDesc dialog;
         dialog.owner           = overlay;
         dialog.initialFocus    = name.root();
@@ -124,6 +133,8 @@ namespace gts::tools
             path.setText(context, failure.what());
             valid = false;
         }
+        if (fromModel.valid())
+            syncToolButton(context, fromModel, target.type == ResourceType::Prefab, "From model", true, useModel);
         syncToolButton(context, accept, true, "Create", valid, valid);
         syncToolButton(context, cancel, true, "Cancel", true, false);
     }
@@ -134,6 +145,12 @@ namespace gts::tools
             return false;
         if (event.consumed || event.phase != UiEventPhase::Target)
             return true;
+        if (fromModel.valid())
+        {
+            fromModel.onEvent(context, event);
+            if (fromModel.consumePressed())
+                useModel = !useModel;
+        }
         kind.onEvent(context, event);
         folders.onEvent(context, event);
         name.onEvent(context, event);
@@ -167,7 +184,8 @@ namespace gts::tools
         else if (accept.consumePressed() && valid)
         {
             ToolCommand command(ToolCommandType::CreateResource);
-            command.target = target;
+            command.target    = target;
+            command.boolValue = useModel && target.type == ResourceType::Prefab;
             commands.push(std::move(command));
             close(context);
         }
@@ -185,6 +203,8 @@ namespace gts::tools
         name.destroy(context);
         id.destroy(context);
         path.destroy(context);
+        if (fromModel.valid())
+            fromModel.destroy(context);
         accept.destroy(context);
         cancel.destroy(context);
         context.ui.removeNode(context.surface, overlay);

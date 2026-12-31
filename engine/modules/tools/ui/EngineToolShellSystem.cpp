@@ -251,18 +251,30 @@ namespace gts::tools
                     highlight = {};
             }
         }
+        std::optional<AssetDocument> placement;
+        const AssetDocument*         dragging = nullptr;
+        if (projectOpen && dispatch.dragging && !dispatch.dragCancelled && !dispatch.modalActive &&
+            dispatch.dragPayload.type == "world.asset")
+        {
+            const auto& key  = dispatch.dragPayload.label;
+            const auto& open = assetSession.openDocuments();
+            if (const auto found = open.find(key); found != open.end())
+            {
+                if (found->second.canPlace())
+                    dragging = &found->second;
+            }
+            else
+            {
+                const auto& entries = assetSession.assets();
+                const auto  saved   = std::ranges::find(entries, key, &ProjectAsset::key);
+                if (saved != entries.end() && saved->valid && saved->error.empty())
+                    dragging = &placement.emplace(*saved);
+            }
+        }
         if (worldActive)
         {
             if (view.debugGuidesAvailable)
                 view.markers = projectWorldMarkers(ctx, view.overlays, state.selectedEntity);
-            const AssetDocument* dragging = nullptr;
-            if (projectOpen && dispatch.dragging && !dispatch.dragCancelled && !dispatch.modalActive &&
-                dispatch.dragPayload.type == "world.asset")
-            {
-                auto* found = assetSession.document(dispatch.dragPayload.label);
-                if (found && found->canPlace())
-                    dragging = found;
-            }
             worldEditor.updateAssetDrag(ctx, state, dragging, dispatch.primaryReleased);
             if (!dragging)
             {
@@ -270,12 +282,19 @@ namespace gts::tools
                 worldEditor.updateBrush(ctx.world, state);
             }
         }
+        const auto* active =
+            activeWorkspace == ToolWorkspace::Assets && !editingEffect ? assetSession.selected() : nullptr;
+        view.isolated = active && active->composition;
         // Read the timeline and texture from the same frame as the preview pose.
         previewCoordinator.publish(
             ctx,
             activeWorkspace == ToolWorkspace::Assets && !editingEffect ? assetSession.selected() : nullptr,
             capture,
-            activeWorkspace == ToolWorkspace::Assets && editingEffect ? &particleSession : nullptr);
+            activeWorkspace == ToolWorkspace::Assets && editingEffect ? &particleSession : nullptr,
+            view,
+            dragging,
+            stageCommands);
+        stageCommands.clear();
         fillView(ctx, state, view);
         if (ctx.input && activeWorkspace != ToolWorkspace::Dialogue && !dispatch.modalActive && !dispatch.dragActive &&
             !dispatch.primaryDown && !dispatch.textInputConsumed && !ui.hasTextInputFocus())
@@ -286,7 +305,7 @@ namespace gts::tools
             else if (ctx.input->isPressed(RedoAction))
                 view.shortcut = ToolCommandType::Redo;
             else if (ctx.input->isPressed(SaveAction))
-                view.shortcut = worldActive ? ToolCommandType::SaveDocument
+                view.shortcut = worldActive || view.isolated ? ToolCommandType::SaveDocument
                                 : activeWorkspace == ToolWorkspace::Assets && editingEffect
                                     ? ToolCommandType::SaveParticleEffect
                                     : ToolCommandType::SaveAsset;

@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 #include "AssetBrowserSession.h"
+#include "GtsPaths.h"
 #include "AssetPreviewWorld.h"
 #include "DebugDrawSettingsComponent.h"
 #include "ECSControllerSystem.h"
@@ -104,7 +105,21 @@ namespace gts::tools
             case ToolCommandType::SetWorkspace:
                 activeWorkspace = command.workspace;
                 if (activeWorkspace == ToolWorkspace::World && previous != ToolWorkspace::World)
+                {
+                    if (inspectedAsset && inspectedAsset->composition &&
+                        inspectedAsset->composition == worldEditor.currentDocument())
+                        worldEditor.restoreLayout(ctx, state);
                     worldEditor.syncScene(ctx.world, state);
+                }
+                if (activeWorkspace == ToolWorkspace::Assets && previous == ToolWorkspace::World)
+                {
+                    const auto doc = worldEditor.currentDocument();
+                    if (!doc->path.empty() && doc->dirty())
+                    {
+                        assetSession.openComposition(doc);
+                        editingEffect = false;
+                    }
+                }
                 if (activeWorkspace == ToolWorkspace::Assets)
                     previewCoordinator.resetAssetPreview();
                 state.status.clear();
@@ -118,11 +133,18 @@ namespace gts::tools
             case ToolCommandType::EditPrefab:
                 if (inspectedAsset && inspectedAsset->prefab)
                 {
-                    activeWorkspace = ToolWorkspace::World;
-                    worldEditor.syncScene(ctx.world, state);
-                    ToolCommand edit(ToolCommandType::EditPrefab);
-                    edit.value = inspectedAsset->prefab->id;
-                    worldEditor.execute(ctx, edit, state);
+                    try
+                    {
+                        const auto live = worldEditor.currentDocument();
+                        if (live->dirty() && live != inspectedAsset->composition)
+                            throw std::runtime_error("Save the current World document before editing another in place");
+                        worldEditor.mount(ctx, state, inspectedAsset->composition, true);
+                        activeWorkspace = ToolWorkspace::World;
+                    }
+                    catch (const std::exception& failure)
+                    {
+                        inspectedAsset->editStatus = failure.what();
+                    }
                 }
                 break;
             case ToolCommandType::PlaceAsset:
@@ -150,6 +172,7 @@ namespace gts::tools
             case ToolCommandType::ToggleObject:
             case ToolCommandType::FilterHierarchy:
             case ToolCommandType::HierarchyPage:
+            case ToolCommandType::FrameSelection:
             case ToolCommandType::SetGizmoMode:
             case ToolCommandType::ToggleSnap:
             case ToolCommandType::NewDocument:
@@ -157,7 +180,14 @@ namespace gts::tools
             case ToolCommandType::RemoveNode:
             case ToolCommandType::SaveDocument:
             case ToolCommandType::LoadDocument:
-                worldEditor.execute(ctx, command, state);
+                if (inspectedAsset && inspectedAsset->composition)
+                {
+                    stageCommands.push_back(command);
+                    if (command.type == ToolCommandType::SaveDocument)
+                        listingRefreshSeconds = 0;
+                }
+                else
+                    worldEditor.execute(ctx, command, state);
                 break;
 
             case ToolCommandType::CloseDocument:
@@ -172,11 +202,13 @@ namespace gts::tools
                 {
                     try
                     {
-                        if (command.boolValue)
+                        if (inspectedAsset->composition && command.boolValue)
+                            inspectedAsset->composition->save();
+                        else if (command.boolValue)
                             inspectedAsset->applyCommand(ToolCommandType::SaveAsset,
                                                          inspectedAsset->collider,
                                                          previewCoordinator.assetPlayback(inspectedAsset).parts);
-                        if (!command.boolValue || !inspectedAsset->history.dirty())
+                        if (!command.boolValue || !inspectedAsset->dirty())
                         {
                             assetSession.close();
                             inspectedAsset = nullptr;
@@ -191,6 +223,11 @@ namespace gts::tools
             case ToolCommandType::EditCollider:
             case ToolCommandType::Undo:
             case ToolCommandType::Redo:
+                if (inspectedAsset && inspectedAsset->composition)
+                {
+                    stageCommands.push_back(command);
+                    break;
+                }
                 if (previous == ToolWorkspace::Assets && editingEffect)
                 {
                     if (particleSession.undo(command.type == ToolCommandType::Redo))
@@ -361,8 +398,32 @@ namespace gts::tools
                         }
                         if (target.type != ResourceType::Effect)
                         {
-                            activeWorkspace = ToolWorkspace::World;
-                            worldEditor.execute(ctx, command, state);
+                            auto doc        = std::make_shared<CompositionDocument>();
+                            doc->content.id = doc->fileName = target.id;
+                            doc->content.name               = target.name;
+                            doc->sceneFile                  = target.type == ResourceType::Scene;
+                            doc->path                       = path;
+                            doc->creating                   = true;
+                            if (!doc->sceneFile && assets::AssetCatalog(GtsPaths::getProjectRoot() / "resources")
+                                                       .entries()
+                                                       .contains({assets::AssetKind::Prefab, target.id}))
+                                throw std::runtime_error("Prefab ID already exists: " + target.id);
+                            if (command.boolValue)
+                            {
+                                if (!inspectedAsset || inspectedAsset->composition || !inspectedAsset->canPlace())
+                                    throw std::runtime_error("Open and save a model before using From model");
+                                auto& node        = doc->content.children.emplace_back();
+                                node.name         = inspectedAsset->displayName;
+                                node.local.scale  = inspectedAsset->manifest.scale;
+                                auto& visual      = node.source.emplace<scene::Visual>();
+                                visual.modelId    = inspectedAsset->manifest.id;
+                                visual.appearance = inspectedAsset->selectedAppearance().name;
+                            }
+                            assetSession.openComposition(std::move(doc));
+                            activeWorkspace       = ToolWorkspace::Assets;
+                            editingEffect         = false;
+                            listingRefreshSeconds = 0;
+                            previewCoordinator.resetAssetPreview();
                             break;
                         }
                         if (particleSession.path() == path || inactiveEffects.contains(path.generic_string()))

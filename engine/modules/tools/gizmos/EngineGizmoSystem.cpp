@@ -133,8 +133,9 @@ namespace gts::tools
                                 std::holds_alternative<physics::TriangleMesh>(shape->geometry);
         if (ctx.world.hasComponent<rendering::HiddenVisualComponent>(selected) || capture.worldConsumed || meshScale ||
             !toolState.visible || !gizmo.enabled || !camera.valid ||
-            workspace.activeWorkspace != ToolWorkspace::World || !isValidToolEntity(selected) ||
-            isToolInternalEntity(ctx.world, selected) || linkedPrefabParent(ctx.world, selected) != INVALID_ENTITY ||
+            (!workspace.isolated && workspace.activeWorkspace != ToolWorkspace::World) ||
+            !isValidToolEntity(selected) || isToolInternalEntity(ctx.world, selected) ||
+            linkedPrefabParent(ctx.world, selected) != INVALID_ENTITY ||
             !ctx.world.hasComponent<TransformComponent>(selected) ||
             !ctx.world.hasComponent<WorldTransformComponent>(selected))
         {
@@ -293,9 +294,9 @@ namespace gts::tools
     {
         if (overlay == UI_INVALID_MOUNT)
             overlay = ui.createMount({.name = "Transform handles", .attachment = {}});
-        const auto root = ui.mountRoot(overlay);
+        const auto root   = ui.mountRoot(overlay);
         auto       layout = gts::ui::fillLayout();
-        layout.clipMode = UiClipMode::ClipChildren;
+        layout.clipMode   = UiClipMode::ClipChildren;
         ui.setLayout(root, layout);
 
         // Project the handles closer along the same sight lines so the selected mesh
@@ -343,12 +344,12 @@ namespace gts::tools
                                                 const glm::mat4&                 worldMatrix,
                                                 const EngineToolPickRay&         ray)
     {
-        const auto      axes          = axisDirections(gizmo, worldMatrix);
-        const glm::vec3 origin        = gts::transform::worldPositionFromMatrix(worldMatrix);
-        const float     threshold     = gizmo.handleLength * 0.085f;
+        const auto      axes      = axisDirections(gizmo, worldMatrix);
+        const glm::vec3 origin    = gts::transform::worldPositionFromMatrix(worldMatrix);
+        const float     threshold = gizmo.handleLength * 0.085f;
 
-        EngineGizmoAxis                          bestAxis     = EngineGizmoAxis::None;
-        float                                    bestDistance = std::numeric_limits<float>::max();
+        EngineGizmoAxis bestAxis     = EngineGizmoAxis::None;
+        float           bestDistance = std::numeric_limits<float>::max();
 
         for (size_t i = 0; i < axes.size(); ++i)
         {
@@ -371,10 +372,10 @@ namespace gts::tools
         return bestAxis;
     }
 
-    void EngineGizmoSystem::beginDrag(EngineGizmoStateComponent&       gizmo,
-                                      const glm::mat4&                 worldMatrix,
-                                      const EngineToolPickRay&         ray,
-                                      Entity                           entity)
+    void EngineGizmoSystem::beginDrag(EngineGizmoStateComponent& gizmo,
+                                      const glm::mat4&           worldMatrix,
+                                      const EngineToolPickRay&   ray,
+                                      Entity                     entity)
     {
         const glm::vec3 axis   = axisDirection(gizmo, worldMatrix, gizmo.hoveredAxis);
         const glm::vec3 origin = gts::transform::worldPositionFromMatrix(worldMatrix);

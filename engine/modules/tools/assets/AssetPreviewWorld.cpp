@@ -1,3 +1,13 @@
+#include "EngineToolStateComponent.h"
+#include "BoundsComponent.h"
+#include "TransformHierarchyHelpers.h"
+#include "EngineToolInputCaptureComponent.h"
+#include "EngineToolWorkspaceComponent.h"
+#include "EngineGizmoStateComponent.h"
+#include "EngineToolSelectionHighlightSystem.h"
+#include "DebugDrawSettingsComponent.h"
+#include "ToolPane.h"
+#include "WorldMarkers.h"
 #include "ToolPreviewSceneSetup.h"
 #include "AssetColliders.h"
 #include "AssetPreviewWorld.h"
@@ -75,6 +85,11 @@ namespace gts::tools
         gts::rendering::installRendererParticleSceneFeature(world, inputs.execution);
         installed = true;
 
+        world.createSingleton<EngineToolStateComponent>().visible = true;
+        world.createSingleton<EngineToolInputCaptureComponent>();
+        world.createSingleton<EngineToolWorkspaceComponent>();
+        world.createSingleton<EngineGizmoStateComponent>();
+        debugdraw::ensureSettings(world);
         createCamera();
         {
             const Entity gridEntity = world.createEntity();
@@ -169,11 +184,18 @@ namespace gts::tools
         clothPositions.clear();
         clothTargets.clear();
         clothDirty = false;
+        if (staging)
+            stage.leaveWorld(world);
         if (entityAlive(assetEntity))
             world.destroyEntity(assetEntity);
         assetEntity = INVALID_ENTITY;
         currentManifestPath.clear();
-        currentPrefab.reset();
+        if (staging)
+        {
+            stage   = WorldEditorSession{};
+            picker  = EngineToolWorldPickerSystem{};
+            staging = false;
+        }
         currentManifest = {};
         parts.clear();
         styles.clear();
@@ -195,20 +217,79 @@ namespace gts::tools
                manifest.baseAtGround == currentManifest.baseAtGround;
     }
 
-    void AssetPreviewWorld::syncPrefab(const EcsControllerContext& ctx, const AssetDocument& entry)
+    void AssetPreviewWorld::updateStage(const EcsControllerContext&            ctx,
+                                        AssetDocument&                         entry,
+                                        const EngineToolInputCaptureComponent& capture,
+                                        ToolShellView&                         view,
+                                        const AssetDocument*                   dragging,
+                                        std::span<const ToolCommand>           commands)
     {
-        if (!installed || entry.prefab == currentPrefab)
-            return;
-        clearAsset();
-        EcsControllerContext preview{.world = world, .frameData = ctx.frameData};
-        gts::rendering::controllerContext(preview).resources = inputs.renderer.resources;
-        currentManifest.bounds                               = entry.prefabBounds;
-        scene::Node link;
-        link.name           = entry.displayName;
-        link.source         = scene::PrefabReference{entry.prefab->id, entry.prefab};
-        link.local.position = framedBounds(currentManifest).offset;
-        assetEntity         = link.instantiate(preview, INVALID_ENTITY, *entry.catalog);
-        currentPrefab       = entry.prefab;
+        EcsControllerContext preview{.world = world, .input = ctx.input, .time = ctx.time, .frameData = ctx.frameData};
+        rendering::controllerContext(preview).resources       = inputs.renderer.resources;
+        auto& state                                           = world.getSingleton<EngineToolStateComponent>();
+        auto& workspace                                       = world.getSingleton<EngineToolWorkspaceComponent>();
+        workspace                                             = ctx.world.getSingleton<EngineToolWorkspaceComponent>();
+        workspace.isolated                                    = true;
+        world.getSingleton<EngineToolInputCaptureComponent>() = capture;
+        auto& settings                                        = debugdraw::ensureSettings(world);
+        settings.enabled                                      = view.debugGuidesAvailable;
+        settings.overlays                                     = view.overlays;
+        if (!staging || entry.composition != stage.currentDocument())
+        {
+            clearAsset();
+            state                                           = {};
+            state.visible                                   = true;
+            world.getSingleton<EngineGizmoStateComponent>() = {};
+            if (ctx.world.hasAny<EngineGizmoStateComponent>())
+                world.getSingleton<EngineGizmoStateComponent>().enabled =
+                    ctx.world.getSingleton<EngineGizmoStateComponent>().enabled;
+            currentManifest.bounds = entry.prefabBounds;
+            stage.mount(preview, state, entry.composition, false);
+            assetEntity = state.editingRoot;
+            staging     = true;
+        }
+        stage.syncScene(world, state);
+        for (const auto& command : commands)
+        {
+            stage.finishStroke(world);
+            if (command.type == ToolCommandType::FrameSelection)
+            {
+                auto&      camera   = entry.composition->camera;
+                const auto selected = state.selectedEntity;
+                if (selected == assetEntity || !world.hasComponent<TransformComponent>(selected))
+                    camera = {};
+                else
+                {
+                    const auto matrix = transform::resolvedWorldMatrix(world, selected);
+                    camera.target     = glm::vec3(matrix[3]);
+                    camera.distance   = 2;
+                    if (world.hasComponent<BoundsComponent>(selected))
+                    {
+                        const auto& bounds = world.getComponent<BoundsComponent>(selected);
+                        camera.target      = glm::vec3(matrix * glm::vec4((bounds.min + bounds.max) * .5f, 1));
+                        camera.distance =
+                            std::max(.25f, 1.3f * glm::length(glm::mat3(matrix) * (bounds.max - bounds.min)));
+                    }
+                }
+            }
+            else
+                stage.execute(preview, command, state);
+        }
+        stage.syncScene(world, state);
+        assetEntity       = state.editingRoot;
+        entry.composition = stage.currentDocument();
+        stage.updateAssetDrag(preview, state, dragging, capture.primaryReleased);
+        if (!dragging)
+        {
+            stage.updatePlacement(preview, state);
+            stage.updateBrush(world, state);
+        }
+        gizmos.update(preview);
+        picker.update(preview);
+        EngineToolSelectionHighlightSystem{}.update(preview);
+        stage.updateView(preview, state, view);
+        view.status  = state.status;
+        view.markers = projectWorldMarkers(preview, view.overlays, state.selectedEntity);
     }
 
     void AssetPreviewWorld::syncAsset(const EcsControllerContext&  context,
@@ -402,9 +483,14 @@ namespace gts::tools
         if (!entityAlive(cameraEntity))
             createCamera();
 
-        const FramedBounds bounds   = framedBounds(currentManifest);
-        const float        distance = std::max(currentManifest.preview.cameraDistance, bounds.radius * 2.35f + 0.35f);
-        const glm::vec3    viewDirection = glm::normalize(glm::vec3(0.88f, 0.42f, 1.08f));
+        auto bounds = framedBounds(currentManifest);
+        if (staging)
+        {
+            bounds.center -= bounds.offset;
+            bounds.radius = std::max(1.25f, bounds.radius);
+        }
+        const float     distance      = std::max(currentManifest.preview.cameraDistance, bounds.radius * 2.35f + 0.35f);
+        const glm::vec3 viewDirection = glm::normalize(glm::vec3(0.88f, 0.42f, 1.08f));
 
         if (!cameraState.initialized)
         {
@@ -416,12 +502,12 @@ namespace gts::tools
         }
         else
         {
-            cameraState.minDistance = std::max(0.08f, bounds.radius * 0.28f);
+            cameraState.minDistance = staging ? .08f : std::max(0.08f, bounds.radius * .28f);
             cameraState.maxDistance = std::max(20.0f, bounds.radius * 12.0f + 4.0f);
             cameraState.distance = glm::clamp(cameraState.distance, cameraState.minDistance, cameraState.maxDistance);
         }
 
-        applyOrbitCameraInput(cameraState, inputCapture, true);
+        applyOrbitCameraInput(cameraState, inputCapture, !staging);
 
         gts::transform::setLocalPosition(world, cameraEntity, orbitCameraPosition(cameraState));
 
@@ -524,7 +610,7 @@ namespace gts::tools
         world.updateControllers(previewCtx);
 
         auto data = extractPreview(world, renderPipeline, viewport);
-        if (currentPrefab)
+        if (staging)
             data.particleData = gts::rendering::particleFrame(world);
         if (!inspectCloth || clothView != ClothView::Isolate)
             data.modelFrame = renderPipeline.extractModels(world, inputs.renderer.resources);

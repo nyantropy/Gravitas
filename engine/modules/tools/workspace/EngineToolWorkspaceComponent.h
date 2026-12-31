@@ -8,7 +8,8 @@ namespace gts::tools
     {
         bool runsScene() const;
 
-        bool active = false;
+        bool          isolated        = false;
+        bool          active          = false;
         ToolWorkspace activeWorkspace = ToolWorkspace::World;
 
         float topBarHeight          = 0.0f;

@@ -79,6 +79,7 @@ namespace gts::tools
         float                                        listingRefreshSeconds = 0.0f;
         AssetBrowserSession                          assetSession;
         DialogueEditorSession                        dialogueSession;
+        std::vector<ToolCommand>                     stageCommands;
         WorldEditorSession                           worldEditor;
         std::optional<WorldReload>                   pendingReload;
         ParticleEditorSession                        particleSession;

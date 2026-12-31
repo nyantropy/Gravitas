@@ -64,7 +64,8 @@ namespace gts::tools
         view.viewportWidth         = workspace.viewportWidth;
         view.viewportHeight        = workspace.viewportHeight;
         view.activeSceneName       = ctx.activeSceneName == nullptr ? "" : *ctx.activeSceneName;
-        view.status                = state.status;
+        if (!view.isolated)
+            view.status = state.status;
         if (activeWorkspace == ToolWorkspace::Dialogue)
             return;
         view.previewTexture = previewCoordinator.texture();
@@ -76,7 +77,7 @@ namespace gts::tools
                      doc.displayName,
                      activeWorkspace == ToolWorkspace::Assets && !view.editingEffect && &doc == assetSession.selected(),
                      "",
-                     doc.history.dirty()});
+                     doc.dirty()});
             if (particleSession.hasAsset())
             {
                 const auto add = [&](const ParticleEditorSession& effect)
@@ -119,6 +120,8 @@ namespace gts::tools
             fillPreviewSummary(ctx, view);
         }
 
+        if (view.isolated)
+            return;
         if (activeWorkspace != ToolWorkspace::World)
             fillPropertySections(view);
 
@@ -171,12 +174,12 @@ namespace gts::tools
                                           : std::filesystem::path("assets") /
                                                 std::filesystem::path(entry.resourcePath).parent_path().parent_path())
                                 .generic_string();
-            row.placeable = entry.valid && entry.error.empty();
+            row.placeable = !entry.sceneFile && entry.valid && entry.error.empty();
             row.usage   = entry.users.empty() ? "No authored users"
                                               : std::to_string(entry.users.size()) + " users / " + entry.users.front();
             row.warning = !entry.valid || !entry.error.empty();
             row.primary = entry.displayName;
-            row.secondary = entry.prefab ? "Prefab" : "Model";
+            row.secondary = entry.sceneFile ? "Scene" : entry.prefab ? "Prefab" : "Model";
             row.thumbnail = entry.thumbnail;
             if (!entry.valid)
                 row.secondary = "Invalid";
@@ -201,6 +204,16 @@ namespace gts::tools
             return;
         view.prefabSelected = asset && asset->prefab;
         view.assetTitle     = asset ? asset->displayName : "None";
+        if (view.isolated)
+        {
+            view.assetTitle = asset->composition->content.name;
+            view.canPlace   = asset->canPlace();
+            if (!asset->editStatus.empty())
+                view.status = asset->editStatus;
+            view.assetMissing   = asset->sourceMissing;
+            view.previewMessage = previewCoordinator.assetError(asset->manifestPath);
+            return;
+        }
         if (!asset)
             view.previewMessage = assets.empty() ? "No models or prefabs found" : "No matching assets";
         else if (!asset->valid)

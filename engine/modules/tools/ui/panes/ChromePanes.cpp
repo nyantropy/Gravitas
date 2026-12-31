@@ -288,7 +288,7 @@ namespace gts::tools
                     button("Add to World", toolui::rect(0.82f, 0.15f, 0.165f, 0.70f), ToolTheme::buttonTextScale));
         editPrefab.build(context,
                          content(),
-                         button("Edit in World", toolui::rect(.644f, .15f, .165f, .7f), ToolTheme::buttonTextScale));
+                         button("Edit in World", toolui::rect(.707f, .15f, .11f, .7f), ToolTheme::buttonTextScale));
         colliderGuides.build(context,
                              content(),
                              button("Colliders", toolui::rect(0.71f, 0.15f, 0.10f, 0.70f), ToolTheme::buttonTextScale));
@@ -368,7 +368,8 @@ namespace gts::tools
         }
         syncToolButton(context, editPrefab, visible && assets && view.prefabSelected, "Edit in World", true, false);
         syncToolButton(context, place, visible && assets, "Add to World", view.canPlace, false);
-        const bool world = visible && view.activeWorkspace == ToolWorkspace::World;
+        const bool world   = visible && view.activeWorkspace == ToolWorkspace::World;
+        const bool editing = world || (visible && view.isolated);
         syncToolButton(context, reloadScene, world, "Reload Scene", !view.activeSceneName.empty(), false);
         if (visible)
             confirmReload.sync(context);
@@ -376,10 +377,10 @@ namespace gts::tools
             confirmReload.close(context);
         constexpr std::array modes{"Move", "Rotate", "Scale"};
         for (size_t i = 0; i < modes.size(); ++i)
-            worldActions.sync(context, i, world, modes[i], view.gizmos, static_cast<size_t>(view.gizmoMode) == i);
-        worldActions.sync(context, 3, world, "Snap", view.gizmos, view.snap);
-        worldActions.sync(context, 4, world, "Undo", view.canUndo, false);
-        worldActions.sync(context, 5, world, "Redo", view.canRedo, false);
+            worldActions.sync(context, i, editing, modes[i], view.gizmos, static_cast<size_t>(view.gizmoMode) == i);
+        worldActions.sync(context, 3, editing, "Snap", view.gizmos, view.snap);
+        worldActions.sync(context, 4, editing, "Undo", view.canUndo, false);
+        worldActions.sync(context, 5, editing, "Redo", view.canRedo, false);
         overlays.update(context, world && view.debugGuidesAvailable, view.overlays);
         syncToolButton(context,
                        colliderGuides,

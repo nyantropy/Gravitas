@@ -9,7 +9,7 @@ namespace gts::tools
     class CreateResourceDialog
     {
         public:
-        void open(gts::ui::UiWidgetContext&, BitmapFont*, const std::string& folder);
+        void open(gts::ui::UiWidgetContext&, BitmapFont*, const std::string& folder, bool offerModel);
         void sync(gts::ui::UiWidgetContext&);
         bool onEvent(gts::ui::UiWidgetContext&, UiEvent&, ToolCommandQueue&);
         void close(gts::ui::UiWidgetContext&);
@@ -22,7 +22,8 @@ namespace gts::tools
         std::vector<gts::ui::UiDropdownOption> choices;
         gts::ui::UiTextFieldWidget             name, id;
         gts::ui::UiLabelWidget                 path;
-        gts::ui::UiButtonWidget                accept, cancel;
+        gts::ui::UiButtonWidget                accept, cancel, fromModel;
+        bool                                   useModel = false;
         bool                                   customId = false;
         bool                                   valid    = false;
     };

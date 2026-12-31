@@ -207,13 +207,14 @@ namespace gts::tools
         draft = std::move(next);
         draft->history.forgetTransient();
         liveTargets.clear();
-        root        = replacement;
-        sceneAnchor = anchor;
-        hierarchy   = true;
-        details     = false;
-        revealed    = INVALID_ENTITY;
-        tree.openDocument(root, false);
+        root                 = replacement;
+        sceneAnchor          = anchor;
+        hierarchy            = true;
+        details              = false;
+        revealed             = INVALID_ENTITY;
         const auto selection = tree.restore(world, root, draft->bookmark);
+        if (!draft->bookmark.selection && draft->bookmark.expanded.empty())
+            tree.openDocument(root, false);
         select(state, selection == INVALID_ENTITY ? root : selection, draft->content.name);
         state.editingRoot = root;
         refreshSeconds    = 0;
@@ -1022,48 +1023,26 @@ namespace gts::tools
                 record(std::move(edit));
                 break;
             }
-            case ToolCommandType::CreateResource:
-            {
-                if (draft->history.dirty() || draft->creating)
-                    throw std::runtime_error("Save or close the active composition first");
-                const auto& target = command.target;
-                auto        path   = target.destination();
-                if (target.type == ResourceType::Prefab &&
-                    assets::AssetCatalog(projectResources()).entries().contains({assets::AssetKind::Prefab, target.id}))
-                    throw std::runtime_error("Prefab ID already exists: " + target.id);
-                execute(ctx, ToolCommandType::NewDocument, state);
-                draft->sceneFile    = target.type == ResourceType::Scene;
-                draft->path         = std::move(path);
-                hierarchy           = true;
-                draft->fileName     = target.id;
-                draft->content.id   = target.id;
-                draft->content.name = target.name;
-                break;
-            }
             case ToolCommandType::NameDocument:
                 draft->fileName = command.value;
                 break;
             case ToolCommandType::SwitchDocument:
             case ToolCommandType::NewDocument:
             case ToolCommandType::SaveDocument:
-            case ToolCommandType::EditPrefab:
             case ToolCommandType::LoadDocument:
             {
-                const bool fromBrowser = command.type == ToolCommandType::EditPrefab;
-                if (fromBrowser && draft->history.dirty())
-                    throw std::runtime_error("Save or discard your World edits before opening a prefab");
                 const bool switching = command.type == ToolCommandType::SwitchDocument;
                 const bool create    = switching || command.type == ToolCommandType::NewDocument;
                 const bool fromTree  = command.type == ToolCommandType::LoadDocument && !command.value.empty();
-                const auto name      = fromTree || fromBrowser ? command.value : draft->fileName;
-                const bool sceneFile = draft->sceneFile && !fromTree && !fromBrowser;
+                const auto name      = fromTree ? command.value : draft->fileName;
+                const bool sceneFile = draft->sceneFile && !fromTree;
                 if (!create && !scene::validCompositionName(name))
                     throw std::runtime_error("Use letters, numbers, - or _ in the file name");
                 const auto                resources = GtsPaths::getProjectRoot() / "resources";
                 scene::CompositionLibrary library(resources);
                 const bool                saving = command.type == ToolCommandType::SaveDocument;
                 const auto                key    = assets::AssetKey{assets::AssetKind::Prefab, name};
-                const auto path = !fromTree && !fromBrowser && !create && !draft->path.empty() ? draft->path
+                const auto path = !fromTree && !create && !draft->path.empty() ? draft->path
                                   : sceneFile || create || (saving && !library.catalog().entries().contains(key))
                                       ? resources / (sceneFile ? "scenes" : "prefabs") / (name + ".json")
                                       : library.catalog().resolve(key).path;
@@ -1166,7 +1145,7 @@ namespace gts::tools
                         draft->sceneFile = sceneFile;
                         select(state, target, "Loaded " + path.filename().string());
                     }
-                    if (fromTree || fromBrowser)
+                    if (fromTree)
                         hierarchy = true;
                     tree.openDocument(replacement, fromTree);
                     sceneAnchor = nextAnchor;
@@ -1205,6 +1184,8 @@ namespace gts::tools
             return selected;
         if (details)
         {
+            if (changedSelection)
+                inspector.refreshChoices(projectResources() / "assets");
             if (selected && (changedSelection || parentChoices.empty()))
             {
                 parentChoices          = {{root.id, "Root"}};
@@ -1224,7 +1205,6 @@ namespace gts::tools
                 };
                 listParents(listParents, root, "");
             }
-            return selected;
         }
 
         refreshSeconds -= ctx.time ? ctx.time->unscaledDeltaTime : 0.0f;
@@ -1263,6 +1243,8 @@ namespace gts::tools
             rename.uintValue = root.id;
             rename.value     = draft->content.name;
         }
+        if (view.isolated)
+            details = true;
         const auto* selected = updateHierarchy(ctx, state.selectedEntity);
         if (world.hasAny<EngineGizmoStateComponent>())
         {
@@ -1274,7 +1256,7 @@ namespace gts::tools
         view.canUndo       = draft->history.pending(false) != nullptr;
         view.canRedo       = draft->history.pending(true) != nullptr;
         view.canInspect    = world.hasComponent<TransformComponent>(revealed);
-        view.details       = details;
+        view.details       = details && !view.isolated;
         view.hierarchy     = hierarchy;
         view.editingScene  = draft->sceneFile;
         view.documentDirty = draft->dirty();
@@ -1286,6 +1268,23 @@ namespace gts::tools
         const bool bound    = required || targets.contains(revealed.id);
         view.documentName   = draft->fileName;
         view.hasDocument    = root != INVALID_ENTITY;
+        if (!details || view.isolated)
+        {
+            tree.fillView(world, revealed, targets, view);
+            for (auto& row : view.objects)
+            {
+                if (row.entity != INVALID_ENTITY && (row.entity == root || (row.depth == 0 && !row.prefab.empty())))
+                {
+                    row.documentRoot = true;
+                    row.nodeName     = entityDisplayName(world, row.entity);
+                }
+                else if (const auto* node = findNode(world, row.entity))
+                {
+                    row.nodeName = node->name;
+                    row.bound    = targets.contains(row.entity.id) || requiredBranch(world, root, row.entity);
+                }
+            }
+        }
         if (details)
         {
             const auto describeRuntime = [&](ToolPropertySection& info)
@@ -1388,21 +1387,6 @@ namespace gts::tools
             info.title = "Runtime";
             describeRuntime(info);
             return;
-        }
-
-        tree.fillView(world, revealed, targets, view);
-        for (auto& row : view.objects)
-        {
-            if (row.entity != INVALID_ENTITY && (row.entity == root || (row.depth == 0 && !row.prefab.empty())))
-            {
-                row.documentRoot = true;
-                row.nodeName     = entityDisplayName(world, row.entity);
-            }
-            else if (const auto* node = findNode(world, row.entity))
-            {
-                row.nodeName = node->name;
-                row.bound    = targets.contains(row.entity.id) || requiredBranch(world, root, row.entity);
-            }
         }
     }
 } // namespace gts::tools

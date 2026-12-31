@@ -172,10 +172,14 @@ namespace gts::tools
 
         for (auto& pane : descriptors)
             if (pane.id == ToolPaneId::AssetBrowser)
-                pane.preferredSize = !view.projectOpen                              ? .058f
-                                     : view.activeWorkspace == ToolWorkspace::World ? .42f
-                                     : view.editingEffect                           ? .62f
-                                                                                    : 1.f;
+                pane.preferredSize = !view.projectOpen                                               ? .058f
+                                     : view.activeWorkspace == ToolWorkspace::World || view.isolated ? .42f
+                                     : view.editingEffect                                            ? .62f
+                                                                                                     : 1.f;
+        if (view.isolated)
+            for (auto& pane : descriptors)
+                if (pane.id == ToolPaneId::SceneBrowser)
+                    pane.visibleInAssets = true;
         if (view.editingEffect)
             for (auto& pane : descriptors)
             {

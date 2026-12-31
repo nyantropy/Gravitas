@@ -4224,8 +4224,14 @@ tab changes. **Enter** finishes editing and **Esc** undoes the current edit.
 
 **Used by (authored)** lists direct authored references in compositions and mesh effects.
 Game-selected IDs are outside this list. **Edit in World** opens a prefab's
-shared definition. Save or discard pending World edits before opening it.
-Prefab previews render their linked hierarchy, particles and lights in an isolated world.
+shared definition. Save or discard edits to a different World definition first.
+In Assets, open the prefab or scene directly to edit it in isolation. Use the
+left hierarchy and right Inspector, **Frame** to center selection, right drag
+to orbit, middle drag to pan, and the wheel to zoom. Drop a resource onto
+a surface or the floor grid. For a selected model, **Create → Prefab → From model**
+places it at the origin with its authored scale and selected variant.
+Both views use the same draft, revision and undo history. World links update
+on returning to the active placement. Use **Reload Scene** to rebuild gameplay.
 The camera frames transformed model and terrain bounds.
 
 Drag the model to orbit and scroll over the preview to zoom. The

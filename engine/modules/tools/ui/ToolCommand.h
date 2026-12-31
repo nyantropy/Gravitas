@@ -92,6 +92,7 @@ namespace gts::tools
         ToggleObject,
         FilterHierarchy,
         HierarchyPage,
+        FrameSelection,
         SetGizmoMode,
         ToggleSnap,
         Undo,

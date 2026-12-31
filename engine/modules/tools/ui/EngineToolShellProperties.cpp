@@ -41,42 +41,6 @@ namespace gts::tools
                 }
                 view.propertySections.push_back(std::move(users));
             }
-            if (asset->prefab)
-            {
-                ToolPropertySection hierarchy;
-                hierarchy.title       = "Prefab";
-                hierarchy.collapseKey = "asset.prefab";
-                hierarchy.properties.push_back(readOnlyProperty("prefab.id", "ID", asset->prefab->id));
-                hierarchy.properties.push_back(readOnlyProperty("prefab.file", "File", asset->resourcePath));
-                const auto describe =
-                    [&](const auto& self, const std::vector<scene::Node>& nodes, unsigned depth) -> void
-                {
-                    for (const auto& node : nodes)
-                    {
-                        const auto* link = std::get_if<scene::PrefabReference>(&node.source);
-                        std::string type = "Group";
-                        if (link)
-                            type = "Prefab / " + link->id;
-                        else if (const auto* visual = std::get_if<scene::Visual>(&node.source))
-                            type = "Model / " + visual->modelId;
-                        else if (const auto* effect = std::get_if<scene::Effect>(&node.source))
-                            type = effect->path;
-                        else if (std::holds_alternative<PointLightComponent>(node.source))
-                            type = "Point light";
-                        else if (std::holds_alternative<scene::Terrain>(node.source))
-                            type = "Terrain";
-                        hierarchy.properties.push_back(
-                            readOnlyProperty("node." + std::to_string(hierarchy.properties.size()),
-                                             std::string(depth * 2, ' ') + node.name,
-                                             type));
-                        self(self, link ? link->definition->children : node.children, depth + 1);
-                    }
-                };
-                describe(describe, asset->prefab->children, 0);
-                view.propertySections.push_back(std::move(hierarchy));
-                return;
-            }
-
             constexpr float assetLabelWidth = 0.21f;
             const auto      playback        = previewCoordinator.assetPlayback(asset);
             if (!playback.clips.empty())

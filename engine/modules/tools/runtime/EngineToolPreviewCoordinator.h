@@ -1,4 +1,5 @@
 #pragma once
+#include <span>
 #include "ResourceTypes.h"
 #include <memory>
 #include <string>
@@ -9,6 +10,7 @@ namespace gts::tools
     struct EngineToolInputCaptureComponent;
     struct ToolPreviewInputs;
     struct ToolCommand;
+    struct ToolShellView;
     struct AssetDocument;
     struct AssetPreviewPlayback;
     class AssetPreviewWorld;
@@ -33,7 +35,10 @@ namespace gts::tools
         void publish(const EcsControllerContext&            ctx,
                      AssetDocument*                         asset,
                      const EngineToolInputCaptureComponent& inputCapture,
-                     ParticleEditorSession*                 effect);
+                     ParticleEditorSession*                 effect,
+                     ToolShellView&                         view,
+                     const AssetDocument*                   dragging,
+                     std::span<const ToolCommand>           commands);
 
         private:
         void syncParticle(const ParticleEditorSession& session);

@@ -1,5 +1,9 @@
 #pragma once
 #include "ToolExecutionInputs.h"
+#include "EngineGizmoSystem.h"
+#include "EngineToolWorldPickerSystem.h"
+#include "WorldEditorSession.h"
+#include "ToolCommand.h"
 #include "GlmConfig.h"
 #include "AssetManifest.h"
 #include <memory>
@@ -90,7 +94,12 @@ namespace gts::tools
         void clearAsset();
 
         bool matches(const std::string& manifestPath, const assets::AssetManifest& manifest) const;
-        void syncPrefab(const EcsControllerContext& ctx, const AssetDocument& entry);
+        void updateStage(const EcsControllerContext&            ctx,
+                         AssetDocument&                         entry,
+                         const EngineToolInputCaptureComponent& capture,
+                         ToolShellView&                         view,
+                         const AssetDocument*                   dragging,
+                         std::span<const ToolCommand>           commands);
         void syncAsset(const EcsControllerContext&  context,
                        const std::string&           manifestPath,
                        const assets::AssetManifest& manifest);
@@ -129,7 +138,10 @@ namespace gts::tools
         std::optional<assets::MaterialColorSource> colorPreview;
         assets::AssetManifest                      currentManifest;
         std::vector<physics::ColliderShape>        previewColliders;
-        std::shared_ptr<const scene::Composition>  currentPrefab;
+        WorldEditorSession                         stage;
+        EngineGizmoSystem                          gizmos;
+        EngineToolWorldPickerSystem                picker;
+        bool                                       staging = false;
         std::string                                currentManifestPath;
         bool                                       installed = false;
         uint64_t                                   frame     = 0;

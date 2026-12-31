@@ -98,6 +98,7 @@ namespace gts::tools
 
     struct ToolShellView
     {
+        bool                               isolated        = false;
         bool                               editingEffect   = false;
         ToolWorkspace                      activeWorkspace = ToolWorkspace::World;
         std::vector<ToolSelectableRowData> documents;

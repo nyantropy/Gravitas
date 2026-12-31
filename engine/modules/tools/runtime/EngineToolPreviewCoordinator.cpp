@@ -170,7 +170,10 @@ namespace gts::tools
     void EngineToolPreviewCoordinator::publish(const EcsControllerContext&            ctx,
                                                AssetDocument*                         asset,
                                                const EngineToolInputCaptureComponent& inputCapture,
-                                               ParticleEditorSession*                 effect)
+                                               ParticleEditorSession*                 effect,
+                                               ToolShellView&                         view,
+                                               const AssetDocument*                   dragging,
+                                               std::span<const ToolCommand>           commands)
     {
         if (asset && asset->valid)
         {
@@ -206,8 +209,8 @@ namespace gts::tools
             try
             {
                 assetPreviewWorld->ensure(ctx);
-                if (asset->prefab)
-                    assetPreviewWorld->syncPrefab(ctx, *asset);
+                if (asset->composition)
+                    assetPreviewWorld->updateStage(ctx, *asset, inputCapture, view, dragging, commands);
                 else
                 {
                     const bool restore = !assetPreviewWorld->matches(asset->manifestPath, asset->manifest);
@@ -244,8 +247,13 @@ namespace gts::tools
                 if (settings.enabled && settings.assetColliders)
                     shapes = asset->colliders();
                 const auto selected = highlight.manifest == asset->manifestPath ? highlight.shape : 0;
-                data                = assetPreviewWorld->buildFrame(
-                    asset->camera, deltaSeconds, viewport, shapes, selected, jobs, inputCapture);
+                data = assetPreviewWorld->buildFrame(asset->composition ? asset->composition->camera : asset->camera,
+                                                     deltaSeconds,
+                                                     viewport,
+                                                     shapes,
+                                                     selected,
+                                                     jobs,
+                                                     inputCapture);
                 if (!asset->prefab)
                 {
                     const auto playback = assetPreviewWorld->playback();
