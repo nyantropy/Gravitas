@@ -2,6 +2,8 @@
 
 #include <cstdint>
 #include <optional>
+#include <memory>
+#include "MarkerToolCatalog.h"
 #include <string>
 #include <vector>
 
@@ -98,13 +100,14 @@ namespace gts::tools
 
     struct ToolShellView
     {
-        bool                               isolated        = false;
-        bool                               editingEffect   = false;
-        ToolWorkspace                      activeWorkspace = ToolWorkspace::World;
-        std::vector<ToolSelectableRowData> documents;
-        std::optional<ToolCommandType>     shortcut;
-        std::optional<ToolCommand>         confirmLoad;
-        std::optional<ToolCommand>         renameDocument;
+        std::shared_ptr<const MarkerToolCatalog> markerCatalog;
+        bool                                     isolated        = false;
+        bool                                     editingEffect   = false;
+        ToolWorkspace                            activeWorkspace = ToolWorkspace::World;
+        std::vector<ToolSelectableRowData>       documents;
+        std::optional<ToolCommandType>           shortcut;
+        std::optional<ToolCommand>               confirmLoad;
+        std::optional<ToolCommand>               renameDocument;
 
         float topBarHeight          = 0.032f;
         float viewportToolbarHeight = 0.030f;

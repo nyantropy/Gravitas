@@ -48,12 +48,13 @@ namespace gts::tools
     class WorldEditorSession
     {
         public:
-        std::shared_ptr<CompositionDocument> currentDocument() const;
-        void                                 mount(const EcsControllerContext&          ctx,
-                                                   EngineToolStateComponent&            state,
-                                                   std::shared_ptr<CompositionDocument> next,
-                                                   bool                                 anchored);
-        WorldReload                          requestReload(const EcsControllerContext& ctx, Entity selection) const;
+        std::shared_ptr<const MarkerToolCatalog> markerCatalog;
+        std::shared_ptr<CompositionDocument>     currentDocument() const;
+        void                                     mount(const EcsControllerContext&          ctx,
+                                                       EngineToolStateComponent&            state,
+                                                       std::shared_ptr<CompositionDocument> next,
+                                                       bool                                 anchored);
+        WorldReload                              requestReload(const EcsControllerContext& ctx, Entity selection) const;
         void reopen(const EcsControllerContext& ctx, EngineToolStateComponent& state, const WorldReload& reload);
         void updatePlacement(const EcsControllerContext& ctx, EngineToolStateComponent& state);
         void updateBrush(ECSWorld& world, EngineToolStateComponent& state);

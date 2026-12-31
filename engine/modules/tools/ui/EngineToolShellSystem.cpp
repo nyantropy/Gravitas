@@ -46,7 +46,8 @@ namespace gts::tools
     EngineToolShellSystem::EngineToolShellSystem(const ToolPreviewInputs& preview,
                                                  DialogueEditorSession    dialogue,
                                                  MarkerToolCatalog        markers)
-        : dialogueSession(std::move(dialogue)), markerCatalog(std::move(markers)), previewCoordinator(preview)
+        : dialogueSession(std::move(dialogue)),
+          markerCatalog(std::make_shared<const MarkerToolCatalog>(std::move(markers))), previewCoordinator(preview)
     {
     }
 
@@ -54,7 +55,7 @@ namespace gts::tools
     {
         // Only owned editor values can cross worlds. Rebuild the preview from the in-memory effect.
         dialogueSession.previewCanvasSize.reset();
-        EngineToolShellSystem next(preview, std::move(dialogueSession), std::move(markerCatalog));
+        EngineToolShellSystem next(preview, std::move(dialogueSession), *markerCatalog);
         next.pendingReload        = std::move(pendingReload);
         next.projectOpen          = projectOpen;
         next.activeWorkspace      = activeWorkspace;
@@ -186,11 +187,13 @@ namespace gts::tools
 
         const bool    worldActive = activeWorkspace == ToolWorkspace::World;
         ToolShellView view;
-        view.editingEffect      = activeWorkspace == ToolWorkspace::Assets && editingEffect;
-        const auto& dispatch    = ui.dispatchResult();
-        const auto  capture     = inputCapture.update(ctx, dispatch, worldActive);
-        const bool  stageActive = activeWorkspace == ToolWorkspace::Assets && !editingEffect &&
-                                  assetSession.selected() && assetSession.selected()->composition;
+        view.markerCatalog        = markerCatalog;
+        worldEditor.markerCatalog = markerCatalog;
+        view.editingEffect        = activeWorkspace == ToolWorkspace::Assets && editingEffect;
+        const auto& dispatch      = ui.dispatchResult();
+        const auto  capture       = inputCapture.update(ctx, dispatch, worldActive);
+        const bool  stageActive   = activeWorkspace == ToolWorkspace::Assets && !editingEffect &&
+                                    assetSession.selected() && assetSession.selected()->composition;
         if (worldActive || stageActive)
         {
             if (!dispatch.modalActive && !dispatch.primaryDown && !dispatch.dragActive &&

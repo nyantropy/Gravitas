@@ -1,6 +1,8 @@
 #include "CompositionDocument.h"
 #include "GtsPaths.h"
 #include <stdexcept>
+#include <algorithm>
+#include <charconv>
 
 namespace gts::tools
 {
@@ -9,7 +11,75 @@ namespace gts::tools
         return creating || history.dirty();
     }
 
-    void CompositionDocument::save()
+    MarkerTarget CompositionDocument::target(const scene::Node* node)
+    {
+        if (!node)
+            return MarkerTarget::Definition;
+        if (std::holds_alternative<scene::PrefabReference>(node->source))
+            return MarkerTarget::Prefab;
+        if (std::holds_alternative<scene::Visual>(node->source))
+            return MarkerTarget::Model;
+        if (std::holds_alternative<std::monostate>(node->source))
+            return MarkerTarget::Group;
+        throw std::runtime_error(node->name + ": this object cannot carry a marker");
+    }
+
+    void CompositionDocument::validate(const scene::Composition& content, const MarkerToolCatalog& catalog)
+    {
+        const auto markers = content.markers(glm::mat4(1));
+        const auto check   = [&](const scene::Marker& marker, const scene::Node* node)
+        {
+            const auto type = std::ranges::find(catalog.types, marker.type, &MarkerType::id);
+            if (type == catalog.types.end())
+                throw std::runtime_error("Unknown marker type " + marker.type);
+            const auto location = (node ? node->name : content.name) + " / " + type->label;
+            if (std::ranges::find(type->targets, target(node)) == type->targets.end())
+                throw std::runtime_error(location + ": unsupported marker target");
+            if (marker.values.size() != type->fields.size())
+                throw std::runtime_error(location + ": unexpected fields");
+            for (const auto& field : type->fields)
+            {
+                const auto entry = marker.values.find(field.key);
+                if (entry == marker.values.end())
+                    throw std::runtime_error(location + ": missing " + field.label);
+                const auto& value = entry->second;
+                if (!field.referenceType.empty())
+                {
+                    if (std::ranges::none_of(markers,
+                                             [&](const auto& candidate)
+                                             {
+                                                 const auto& other = *candidate.node.marker;
+                                                 return other.id == value && other.type == field.referenceType;
+                                             }))
+                        throw std::runtime_error(location + ": choose a local " + field.label);
+                }
+                else if (!field.choices.empty())
+                {
+                    if (std::ranges::find(field.choices, value) == field.choices.end())
+                        throw std::runtime_error(location + ": invalid " + field.label + " " + value);
+                }
+                else
+                {
+                    int        number = 0;
+                    const auto end    = value.data() + value.size();
+                    const auto result = std::from_chars(value.data(), end, number);
+                    if (result.ec != std::errc{} || result.ptr != end || number < field.minimum ||
+                        number > field.maximum)
+                        throw std::runtime_error(location + ": " + field.label + " must be " +
+                                                 std::to_string(field.minimum) + " to " +
+                                                 std::to_string(field.maximum));
+                }
+            }
+        };
+        if (content.marker)
+            check(*content.marker, nullptr);
+        for (const auto& entry : markers)
+            check(*entry.node.marker, &entry.node);
+        if (catalog.validate)
+            catalog.validate(content);
+    }
+
+    void CompositionDocument::save(const MarkerToolCatalog& markers)
     {
         if (!scene::validCompositionName(fileName) || path.empty())
             throw std::runtime_error("Choose a project name before saving");
@@ -24,6 +94,7 @@ namespace gts::tools
         PendingSave save(path, revision);
         auto        saved = content;
         saved.id          = fileName;
+        validate(saved, markers);
         saved.save(save.stagingPath());
         revision   = save.publish();
         content.id = fileName;

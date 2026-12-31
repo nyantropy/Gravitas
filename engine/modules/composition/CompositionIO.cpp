@@ -271,7 +271,7 @@ namespace gts::scene
             if (!validCompositionName(value.id) || !validCompositionName(value.type) || !ids.insert(value.id).second)
                 throw std::runtime_error(name + ": invalid or duplicate marker " + value.id + " (" + value.type + ")");
             for (const auto& [key, field] : value.values)
-                if (!validCompositionName(key) || field.empty())
+                if (!validCompositionName(key))
                     throw std::runtime_error(value.id + ": invalid marker field " + key);
         };
         if (marker)

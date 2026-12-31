@@ -6,6 +6,7 @@
 #include <variant>
 #include <vector>
 #include "EditHistory.h"
+#include "MarkerToolCatalog.h"
 #include "EngineToolViewportCameraControl.h"
 #include "SceneComposition.h"
 #include "SourceFile.h"
@@ -74,6 +75,8 @@ namespace gts::tools
         EngineToolOrbitCameraState    camera;
         EditHistory<CompositionEdit>  history;
         bool                          dirty() const;
-        void                          save();
+        void                          save(const MarkerToolCatalog& catalog);
+        static void                   validate(const scene::Composition& content, const MarkerToolCatalog& catalog);
+        static MarkerTarget           target(const scene::Node* node);
     };
 } // namespace gts::tools

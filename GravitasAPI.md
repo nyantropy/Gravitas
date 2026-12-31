@@ -3492,6 +3492,13 @@ result excludes nested definitions. Resolve a live entity with
 `scene::findMarker(world, placement, id)` after each replacement. The same
 local ID in two placements identifies two different objects.
 
+Groups never establish marker scopes. A marker on a link belongs to the outer
+document. Duplicating the link gives the outer marker a fresh ID. Duplicating
+its source preserves the source's local IDs in a separate scope. When extracting
+one marked visual, keep its marker and its pose on the new placement. Refuse
+extraction or unpacking that would move markers across scopes. Undo restores
+the original IDs. A nested setpiece never contributes its roles to a parent.
+
 
 Run `assetc validate-project resources` to validate the complete collection
 before staging. Individual packages still use `cook-assets`.

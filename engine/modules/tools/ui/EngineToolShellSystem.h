@@ -82,7 +82,7 @@ namespace gts::tools
         float                                        listingRefreshSeconds = 0.0f;
         AssetBrowserSession                          assetSession;
         DialogueEditorSession                        dialogueSession;
-        MarkerToolCatalog                            markerCatalog;
+        std::shared_ptr<const MarkerToolCatalog>     markerCatalog;
         std::vector<ToolCommand>                     stageCommands;
         WorldEditorSession                           worldEditor;
         std::optional<WorldReload>                   pendingReload;

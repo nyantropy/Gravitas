@@ -238,7 +238,9 @@ namespace gts::tools
     {
         if (sceneAnchor != INVALID_ENTITY && transform::findAttachment(world, sceneAnchor, draft->openedName) != root)
         {
+            auto markers          = std::move(markerCatalog);
             *this                 = WorldEditorSession{};
+            markerCatalog         = std::move(markers);
             state.selectedEntity  = INVALID_ENTITY;
             state.selectionSource = EngineToolSelectionSource::None;
             state.status          = "Scene placement unloaded";
@@ -1102,7 +1104,7 @@ namespace gts::tools
                         throw std::runtime_error("Use Save as to create a different ID");
                     if (draft->path.empty())
                         draft->path = path;
-                    draft->save();
+                    draft->save(*markerCatalog);
                     state.status = "Saved " + path.filename().string();
                 }
                 else

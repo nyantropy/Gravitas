@@ -248,6 +248,7 @@ namespace gts::tools
             assetEntity = state.editingRoot;
             staging     = true;
         }
+        stage.markerCatalog = view.markerCatalog;
         stage.syncScene(world, state);
         for (const auto& command : commands)
         {
@@ -275,6 +276,7 @@ namespace gts::tools
             else
                 stage.execute(preview, command, state);
         }
+        stage.markerCatalog = view.markerCatalog;
         stage.syncScene(world, state);
         assetEntity       = state.editingRoot;
         entry.composition = stage.currentDocument();

@@ -202,7 +202,7 @@ namespace gts::tools
                     try
                     {
                         if (inspectedAsset->composition && command.boolValue)
-                            inspectedAsset->composition->save();
+                            inspectedAsset->composition->save(*markerCatalog);
                         else if (command.boolValue)
                             inspectedAsset->applyCommand(ToolCommandType::SaveAsset,
                                                          inspectedAsset->collider,
