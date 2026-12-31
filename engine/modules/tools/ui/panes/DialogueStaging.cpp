@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cstdint>
-#include <filesystem>
 #include <string>
 
 #include "ToolPaneWidgets.h"
@@ -99,9 +98,9 @@ namespace gts::tools
         number(characterRows, frequency, "Rate (Hz)");
 
         for (const auto& image : catalog.images)
-            paths.push_back(image.id);
+            imageIds.push_back(image.id);
         backgrounds.push_back({0, "Solid black"});
-        for (std::uint32_t i = 0; i < paths.size(); ++i)
+        for (std::uint32_t i = 0; i < imageIds.size(); ++i)
         {
             const auto& label = catalog.images[i].displayName;
             images.push_back({i, label});
@@ -164,17 +163,11 @@ namespace gts::tools
             options.push_back({i, "Stage " + std::to_string(i)});
         stage.sync(context, options, cue.stage);
         syncToolButton(context, copyStage, true, "Copy stage", true, false, ToolButtonStyle::Add);
-        syncToolButton(context,
-                       removeStage,
-                       true,
-                       "Delete stage",
-                       cue.stage != 0 && uses == 1,
-                       false,
-                       ToolButtonStyle::Action,
-                       true);
+        syncToolButton(
+            context, removeStage, true, "Delete stage", cue.stage != 0 && uses == 1, false, ToolButtonStyle::Delete);
         const auto imageIndex = [&](const std::string& path)
         {
-            return static_cast<std::uint32_t>(std::ranges::find(paths, path) - paths.begin());
+            return static_cast<std::uint32_t>(std::ranges::find(imageIds, path) - imageIds.begin());
         };
         background.sync(context, backgrounds, layout.background.empty() ? 0 : imageIndex(layout.background) + 1);
         syncToolButton(context,
@@ -190,8 +183,11 @@ namespace gts::tools
         selected = std::min(selected, portraits.size() - 1);
         options.clear();
         for (std::uint32_t i = 0; i < portraits.size(); ++i)
+        {
+            const auto index = imageIndex(portraits[i].image);
             options.push_back(
-                {i, std::to_string(i + 1) + "  " + std::filesystem::path(portraits[i].image).stem().string()});
+                {i, std::to_string(i + 1) + "  " + (index < images.size() ? images[index].label : "Missing image")});
+        }
         character.sync(context, options, selected);
         target.sync(context, options, cue.portrait);
         const auto& portrait = portraits[selected];
@@ -270,13 +266,13 @@ namespace gts::tools
         else if (const auto index = background.consumeSelection())
         {
             draft.checkpoint();
-            layout.background = *index ? paths.at(*index - 1) : "";
+            layout.background = *index ? imageIds.at(*index - 1) : "";
         }
         else if (add.consumePressed())
         {
             draft.checkpoint();
             selected = portraits.size();
-            portraits.push_back({paths.front()});
+            portraits.push_back({imageIds.front()});
         }
         else if (remove.consumePressed())
         {
@@ -299,7 +295,7 @@ namespace gts::tools
         else if (const auto index = image.consumeSelection())
         {
             draft.checkpoint();
-            portraits.at(selected).image = paths.at(*index);
+            portraits.at(selected).image = imageIds.at(*index);
         }
         else if (const auto index = target.consumeSelection())
         {

@@ -69,6 +69,7 @@ namespace gts::tools
                                    bool                      visible)
     {
         updateRoot(context, layout, visible);
+        search.sync(context, view.hierarchySearch, visible);
         if (!visible || view.confirmLoad)
             menu.close(context);
         if (!visible)
@@ -82,7 +83,6 @@ namespace gts::tools
         if (view.renameDocument)
             dialog.open(context, font, *view.renameDocument, renameDocument);
         dialog.sync(context);
-        search.sync(context, view.hierarchySearch, true);
         nodeActions.sync(context, view.additions, 0);
         syncToolButton(context, extract, true, "Save prefab", view.canExtract, false, ToolButtonStyle::Add);
         if (view.contextMenuTarget != UI_INVALID_HANDLE)

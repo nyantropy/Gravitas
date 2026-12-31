@@ -243,6 +243,7 @@ namespace gts::tools
         caption = label;
         symbol  = icon;
         gts::ui::UiPanelDesc panel;
+        panel.visible = false;
         panel.styleClass.clear();
         tooltip.build(context, context.ui.floatingRoot(context.surface), panel);
         toolui::setSurfacePayload(context.ui, context.surface, tooltip.root(), toolui::SurfaceRole::Overlay);
@@ -306,6 +307,7 @@ namespace gts::tools
     void ToolSearchField::sync(gts::ui::UiWidgetContext& context, const std::string& value, bool visible)
     {
         gts::ui::setWidgetState(context, row, visible, visible, false);
+        clear.sync(context, visible && !value.empty());
         if (!visible)
             return;
         auto layout        = context.document.findNode(field.root())->layout;
@@ -313,7 +315,6 @@ namespace gts::tools
         context.ui.setLayout(context.surface, field.root(), layout);
         field.sync(context, value);
         styleToolField(context, field);
-        clear.sync(context, !value.empty());
     }
 
     void ToolSearchField::onEvent(gts::ui::UiWidgetContext& context,

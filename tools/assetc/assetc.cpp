@@ -168,9 +168,14 @@ int main(int argc, char** argv)
     {
         try
         {
-            gts::scene::CompositionLibrary project(argv[2]);
+            const fs::path root(argv[2]);
+            if (!fs::is_directory(root))
+                throw std::runtime_error("Missing resources directory: " + root.string());
+            gts::scene::CompositionLibrary project(root);
             project.validateProject();
-            return cookAssets(fs::path(argv[2]) / "assets", true);
+            if (!fs::exists(root / "assets") && !project.catalog().entries().empty())
+                return 0;
+            return cookAssets(root / "assets", true);
         }
         catch (const std::exception& error)
         {

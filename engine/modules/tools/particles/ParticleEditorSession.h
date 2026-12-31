@@ -44,6 +44,7 @@ namespace gts::tools
         void create(const std::filesystem::path& path, const std::string& name, const std::string& id);
         bool saveAs(std::string name, std::string& status);
 
+        void followProjectFile(const std::filesystem::path& file);
         bool editable() const;
         bool save(std::string& status);
 

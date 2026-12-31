@@ -581,14 +581,13 @@ namespace gts::tools
         const bool changed       = listing.refresh({models, root / "prefabs", root / "particles", root / "materials"});
         const bool imagesChanged = metadata.refresh({root / "textures", root / "pictures", root / "fonts"});
         decltype(revisions) next;
-        for (const auto& file : metadata.files())
-            next.emplace(file, std::pair{fs::last_write_time(file), fs::file_size(file)});
-        for (const auto& file : listing.files())
-        {
-            std::error_code error;
-            const auto      time = fs::last_write_time(file, error);
-            next.emplace(file, std::pair{time, fs::file_size(file, error)});
-        }
+        for (const auto* collection : {&metadata, &listing})
+            for (const auto& file : collection->files())
+            {
+                std::error_code error;
+                const auto      time = fs::last_write_time(file, error);
+                next.emplace(file, std::pair{time, fs::file_size(file, error)});
+            }
         if (!changed && !imagesChanged && next == revisions)
             return;
         next.swap(revisions);
@@ -735,7 +734,17 @@ namespace gts::tools
         for (auto& [key, doc] : documents)
         {
             const auto saved  = std::ranges::find(entries, key, &ProjectAsset::key);
-            doc.sourceMissing = saved == entries.end() || saved->manifestPath != doc.manifestPath;
+            doc.sourceMissing = saved == entries.end();
+            if (!doc.sourceMissing)
+            {
+                doc.manifestPath   = saved->manifestPath;
+                doc.resourcePath   = saved->resourcePath;
+                doc.thumbnail      = saved->thumbnail;
+                doc.thumbnailSpace = saved->thumbnailSpace;
+                doc.displayName    = saved->displayName;
+                if (doc.composition)
+                    doc.composition->path = saved->manifestPath;
+            }
             if (doc.surface && index->catalog)
             {
                 doc.catalog = index->catalog;

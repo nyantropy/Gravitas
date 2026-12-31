@@ -17,8 +17,9 @@ namespace gts::assets
     AssetCatalog::AssetCatalog(const std::filesystem::path& resources) : root(resources)
     {
         namespace fs = std::filesystem;
-        std::map<std::string, fs::path> identities;
-        const auto                      add = [&](AssetKind kind, const std::string& id, AssetLocation location)
+        std::map<std::string, fs::path>    identities;
+        std::map<std::string, std::string> atlases;
+        const auto                         add = [&](AssetKind kind, const std::string& id, AssetLocation location)
         {
             if (!Uuid::valid(id))
                 throw std::runtime_error(location.path.string() + ": invalid asset UUID " + id);
@@ -55,22 +56,27 @@ namespace gts::assets
                     {
                         if (ext == ".meta" && !fs::is_regular_file(fs::path(path).replace_extension()))
                             throw std::runtime_error("Orphaned asset metadata");
-                        if (ext != ".png" && ext != ".jpg" && ext != ".jpeg" && ext != ".font")
+                        if (category == "fonts" && (ext == ".font" || path.filename().string().ends_with(".font.json")))
+                        {
+                            const auto font = GtsJsonParser::loadFile(path);
+                            if (font.requireInt32("version") != 2)
+                                throw std::runtime_error("Expected font version 2");
+                            const auto id = font.requireNonBlankString("id");
+                            add(AssetKind::Font, id, {path, font.requireNonBlankString("displayName")});
+                            atlases.emplace(id, font.requireNonBlankString("atlasId"));
+                            continue;
+                        }
+                        if (ext != ".png" && ext != ".jpg" && ext != ".jpeg")
                             continue;
                         const auto json = GtsJsonParser::loadFile(path.string() + ".meta");
                         if (json.requireInt32("version") != 1)
                             throw std::runtime_error("Expected asset metadata version 1");
-                        const auto id   = json.requireNonBlankString("id");
-                        const auto name = json.requireNonBlankString("displayName");
-                        if (ext == ".font")
-                            add(AssetKind::Font, id, {path, name});
-                        else
-                        {
-                            const auto& role = json.requireNonBlankString("role");
-                            if (std::ranges::find(textureRoles, role) == textureRoles.end())
-                                throw std::runtime_error("Invalid texture role: " + role);
-                            add(AssetKind::Texture, id, {path, name, role, json.requireBool("mipmaps")});
-                        }
+                        const auto& role = json.requireNonBlankString("role");
+                        if (std::ranges::find(textureRoles, role) == textureRoles.end())
+                            throw std::runtime_error("Invalid texture role: " + role);
+                        add(AssetKind::Texture,
+                            json.requireNonBlankString("id"),
+                            {path, json.requireNonBlankString("displayName"), role, json.requireBool("mipmaps")});
                     }
                     else if (category == "assets")
                     {
@@ -115,6 +121,9 @@ namespace gts::assets
                 }
             }
         }
+        for (const auto& [id, atlas] : atlases)
+            if (resolve({AssetKind::Texture, atlas}).textureRole != "font-atlas")
+                throw std::runtime_error("Expected a font atlas for " + resolve({AssetKind::Font, id}).displayName);
     }
 
     const std::filesystem::path& AssetCatalog::resources() const

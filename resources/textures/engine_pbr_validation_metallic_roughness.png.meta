@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "id": "03d21c9f-b29d-46b5-8ac5-d98001fb2a85",
+  "displayName": "Engine Pbr Validation Metallic Roughness",
+  "role": "metallic-roughness",
+  "mipmaps": true
+}

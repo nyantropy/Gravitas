@@ -26,7 +26,7 @@ namespace gts::tools
         ui::UiDropdownWidget              mode, overrideMode, stage, background, character, image, target;
         ui::UiNumberFieldWidget           x, y, width, height, fade, appear, shake, amplitude, frequency;
         std::vector<UiHandle>             interactiveRows, stageRows, characterRows;
-        std::vector<std::string>          paths;
+        std::vector<std::string>          imageIds;
         std::vector<ui::UiDropdownOption> images, backgrounds;
         std::size_t                       selected = 0;
     };

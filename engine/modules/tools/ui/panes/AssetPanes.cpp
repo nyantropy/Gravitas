@@ -125,6 +125,9 @@ namespace gts::tools
                                   bool                      visible)
     {
         updateRoot(context, layout, visible);
+        search.sync(context, view.assetSearch, visible && view.projectOpen);
+        for (size_t i = 0; i < kinds.size(); ++i)
+            kinds[i].sync(context, visible && view.projectOpen, i == activeFilter);
         if (!visible)
         {
             creationMenu.destroy(context);
@@ -153,10 +156,7 @@ namespace gts::tools
         syncToolButton(context, toggle, true, "", true, false, ToolButtonStyle::Row);
         toggle.sync(context, view.projectOpen);
 
-        search.sync(context, view.assetSearch, view.projectOpen);
         gts::ui::setWidgetState(context, folders.root(), view.projectOpen, view.projectOpen, view.projectOpen);
-        for (size_t i = 0; i < kinds.size(); ++i)
-            kinds[i].sync(context, view.projectOpen, i == activeFilter);
         if (!view.projectOpen)
         {
             tileMenu.destroy(context);
@@ -217,6 +217,8 @@ namespace gts::tools
         else if (selection)
         {
             hint = selection->primary + "   /   " + selection->secondary;
+            if (!selection->folder.empty())
+                hint += "   /   " + selection->folder;
             if (!selection->dragKey.empty())
                 hint += selection->id.starts_with("texture:")    ? "   |   Drag onto a matching texture field"
                         : selection->id.starts_with("material:") ? "   |   Drag onto the model to assign"

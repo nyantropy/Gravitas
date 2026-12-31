@@ -426,7 +426,7 @@ namespace gts::scene
                         if (!id.empty())
                         {
                             const auto where =
-                                key.id + " / " + (look.name.empty() ? "Defaults" : look.name) + " / " + slot;
+                                file.displayName + " / " + (look.name.empty() ? "Defaults" : look.name) + " / " + slot;
                             if (!assetsById.entries().contains({assets::AssetKind::Material, id}))
                                 throw std::runtime_error(where + ": unknown material ID " + id);
                             users[{assets::AssetKind::Material, id}].push_back(where);
@@ -442,6 +442,11 @@ namespace gts::scene
             throw std::runtime_error("Unsupported scenes directory. Author hierarchies as prefabs.");
         for (const auto& [key, file] : assetsById.entries())
         {
+            if (key.kind == assets::AssetKind::Font)
+            {
+                const auto font = GtsJsonParser::loadFile(file.path);
+                users[{assets::AssetKind::Texture, font.requireNonBlankString("atlasId")}].push_back(file.displayName);
+            }
             if (key.kind == assets::AssetKind::Material)
                 for (const auto& field : assets::surfaceTextures)
                 {

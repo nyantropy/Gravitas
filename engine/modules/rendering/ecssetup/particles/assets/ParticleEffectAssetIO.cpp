@@ -424,7 +424,7 @@ namespace gts::particles
             if (!Uuid::valid(loaded.id))
                 throw std::invalid_argument("Invalid effect UUID: " + loaded.id);
             const auto& metadata        = root.requireObject("metadata");
-            loaded.metadata.name        = metadata.requireString("name");
+            loaded.metadata.name        = metadata.requireNonBlankString("name");
             loaded.metadata.description = metadata.requireString("description");
             loaded.metadata.author      = metadata.requireString("author");
             const auto& preview         = root.requireObject("preview");
@@ -468,7 +468,7 @@ namespace gts::particles
     {
         try
         {
-            if (!Uuid::valid(asset.id))
+            if (!Uuid::valid(asset.id) || asset.metadata.name.find_first_not_of(" \t\r\n") == std::string::npos)
                 return false;
             validateEmitterSettings(asset);
             for (const auto& emitter : asset.emitters)

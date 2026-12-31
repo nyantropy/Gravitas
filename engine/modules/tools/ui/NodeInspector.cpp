@@ -142,7 +142,7 @@ namespace gts::tools
         else if (const auto* prefab = std::get_if<scene::PrefabReference>(&node.source))
         {
             section.title = "Linked placement";
-            fields.push_back(readOnlyProperty("prefab", "Prefab", prefab->id));
+            fields.push_back(readOnlyProperty("prefab", "Prefab", prefab->definition->name));
             for (const auto& asset : project->entries)
                 if (asset.key() == "prefab:" + prefab->id)
                 {

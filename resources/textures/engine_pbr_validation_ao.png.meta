@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "id": "61399e76-2604-4f88-aab6-37e430846c53",
+  "displayName": "Engine Pbr Validation Ao",
+  "role": "ambient-occlusion",
+  "mipmaps": true
+}

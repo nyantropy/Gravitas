@@ -151,6 +151,12 @@ namespace gts::tools
         return true;
     }
 
+    void ParticleEditorSession::followProjectFile(const std::filesystem::path& file)
+    {
+        if (revision && currentPath != file && editable())
+            currentPath = file.generic_string();
+    }
+
     bool ParticleEditorSession::editable() const
     {
         const auto relative = std::filesystem::path(currentPath).lexically_relative(projectDirectory());
@@ -175,9 +181,6 @@ namespace gts::tools
 
     bool ParticleEditorSession::writeAsset(std::string path, ParticleEffectAsset saveAsset, std::string& status)
     {
-        if (saveAsset.metadata.name.empty())
-            saveAsset.metadata.name = std::filesystem::path(path).stem().string();
-
         try
         {
             const auto target = std::filesystem::weakly_canonical(path).generic_string();
@@ -461,9 +464,7 @@ namespace gts::tools
     {
         if (!loaded)
             return "No Effect";
-        if (!currentAsset.metadata.name.empty())
-            return toolui::compact(currentAsset.metadata.name, 36);
-        return toolui::compact(toolui::stemName(currentPath), 36);
+        return toolui::compact(currentAsset.metadata.name, 36);
     }
 
     void ParticleEditorSession::compileNewEmitter(ParticleEffectEmitter& emitter)

@@ -29,16 +29,6 @@ namespace gts::tools::toolui
         return name.empty() ? path : name;
     }
 
-    std::string stemName(const std::string& path)
-    {
-        if (path.empty())
-            return {};
-
-        std::filesystem::path fsPath(path);
-        const std::string     name = fsPath.stem().string();
-        return name.empty() ? fileName(path) : name;
-    }
-
     std::string compact(const std::string& text, size_t maxChars)
     {
         if (text.size() <= maxChars || maxChars < 8)

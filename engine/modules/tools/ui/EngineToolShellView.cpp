@@ -367,12 +367,16 @@ namespace gts::tools
         for (const auto& [key, file] : assetSession.files())
         {
             const auto& location = index->catalog->resolve({assets::AssetKind::Particle, key.substr(9)});
-            auto&       row      = effectRows.emplace_back();
-            row.id               = key;
-            row.kind             = ObjectKind::Effect;
-            row.primary          = location.displayName;
-            row.folder           = file.parent_path().lexically_relative(index->catalog->resources()).generic_string();
-            row.secondary        = "Effect";
+            if (particleSession.hasAsset() && key == "particle:" + particleSession.asset().id)
+                particleSession.followProjectFile(file);
+            else if (auto tab = inactiveEffects.find(key); tab != inactiveEffects.end())
+                tab->second.followProjectFile(file);
+            auto& row     = effectRows.emplace_back();
+            row.id        = key;
+            row.kind      = ObjectKind::Effect;
+            row.primary   = location.displayName;
+            row.folder    = file.parent_path().lexically_relative(index->catalog->resources()).generic_string();
+            row.secondary = "Effect";
         }
         std::vector<std::string> effectPaths;
         runtimeEffects.refresh({"resources/particles"});

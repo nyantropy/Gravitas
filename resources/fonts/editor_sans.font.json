@@ -1,5 +1,8 @@
 {
-  "atlas": "editor_sans.png",
+  "version": 2,
+  "id": "e81b0032-82f8-4fbd-b9cd-ed8dfe861a36",
+  "displayName": "Editor Sans",
+  "atlasId": "26b40a51-544c-40de-bf35-0cbc95663584",
   "atlasWidth": 512,
   "atlasHeight": 192,
   "cellWidth": 32,

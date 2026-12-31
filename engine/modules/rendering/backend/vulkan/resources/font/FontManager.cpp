@@ -27,11 +27,8 @@ font_id_type FontManager::loadFont(const std::string& path)
     if (!gts::fonts::loadFontAsset(key, asset))
         return 0;
 
-    const std::filesystem::path atlas(asset.atlasPath);
-    const std::string           atlasPath =
-        (atlas.is_absolute() ? atlas : std::filesystem::path(key).parent_path() / atlas).lexically_normal().string();
     const texture_id_type atlasTexture =
-        textureManager.loadTexture(atlasPath, asset.pixelSampling, false, TextureColorSpace::Linear);
+        textureManager.loadTexture(asset.atlasPath, asset.pixelSampling, false, TextureColorSpace::Linear);
     if (atlasTexture == 0)
         return 0;
 

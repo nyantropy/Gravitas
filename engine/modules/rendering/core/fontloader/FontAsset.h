@@ -13,7 +13,10 @@ struct FontGlyphMetrics
 
 struct FontAsset
 {
-    std::string                                atlasPath;
+    std::string                                id;
+    std::string                                displayName;
+    std::string                                atlasId;
+    std::string                                atlasPath; // Resolved from the catalogue on load.
     uint32_t                                   atlasWidth  = 0;
     uint32_t                                   atlasHeight = 0;
     uint32_t                                   cellWidth   = 0;

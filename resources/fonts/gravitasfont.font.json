@@ -1,5 +1,8 @@
 {
-  "atlas": "gravitasfont.png",
+  "version": 2,
+  "id": "39a96c6b-7ac9-4f9c-b974-68f8739131c8",
+  "displayName": "Gravitas",
+  "atlasId": "ee1c4883-4a5e-4ec5-bd16-473c9b70d8f9",
   "atlasWidth": 128,
   "atlasHeight": 192,
   "cellWidth": 16,

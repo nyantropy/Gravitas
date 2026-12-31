@@ -1,5 +1,8 @@
 {
-  "atlas": "open_sans_ui.png",
+  "version": 2,
+  "id": "2ad9a1d7-590c-4a99-840b-755978c96869",
+  "displayName": "Open Sans UI",
+  "atlasId": "3c1f529d-b8e6-4d69-bf3c-c3e992d98e9e",
   "atlasWidth": 320,
   "atlasHeight": 96,
   "cellWidth": 20,

@@ -2999,8 +2999,10 @@ IDs, gameplay keys and filenames inside a model package retain their own scope.
 Standalone PNG and JPEG files under `textures/`, `pictures/` and `fonts/`
 have an adjacent file such as `spray.png.meta`. Store `version` 1, `id`,
 `displayName`, a `role` from `assets::textureRoles` and boolean `mipmaps`.
-Font descriptors use `.font.meta` with the first three fields. Move the pair
-together. Embedded model images stay in the model. Rebuild after changing
+Move each image and its metadata together. A font descriptor under
+`fonts/` uses version 2 with `id`, `displayName` and the texture UUID
+`atlasId`. The loader resolves `FontAsset::atlasPath` from that catalogue.
+Use the `font-atlas` role for the image. Embedded model images stay in the model. Rebuild after changing
 import settings. Set `UiImageData::colorSpace` for a linear image preview.
 
 Use model IDs for placements and mesh emitters. For direct file access the
@@ -3579,7 +3581,8 @@ matching target when available. Undo restores the previous reference.
 
 
 Run `assetc validate-project resources` to validate the complete collection
-before staging. Individual packages still use `cook-assets`.
+before staging. Collections of fonts or images can omit the model directory.
+Individual model packages still use `cook-assets`.
 
 The CPU target `gravitas_composition_io` owns document loading and saving.
 Use `gravitas_composition` for instantiation in a rendering world.

@@ -1,4 +1,7 @@
 #include "FontAssetIO.h"
+#include <filesystem>
+#include "AssetCatalog.h"
+#include "Uuid.h"
 
 #include <stdexcept>
 #include <utility>
@@ -48,7 +51,12 @@ namespace gts::fonts
         if (!root.isObject())
             return false;
         FontAsset  parsed;
-        const auto atlas       = root.findString("atlas");
+        const auto id    = root.findString("id");
+        const auto name  = root.findString("displayName");
+        const auto atlas = root.findString("atlasId");
+        if (root.findInt32("version") != 2 || !id || !Uuid::valid(*id) || !name ||
+            name->find_first_not_of(" \t\r\n") == std::string::npos || !atlas || !Uuid::valid(*atlas))
+            return false;
         const auto order       = root.findString("charOrder");
         const auto atlasWidth  = root.findUInt32("atlasWidth");
         const auto atlasHeight = root.findUInt32("atlasHeight");
@@ -56,9 +64,11 @@ namespace gts::fonts
         const auto cellHeight  = root.findUInt32("cellHeight");
         const auto columns     = root.findUInt32("columns");
         const auto lineHeight  = root.findFloat("lineHeight");
-        if (!atlas || !order || !atlasWidth || !atlasHeight || !cellWidth || !cellHeight || !columns || !lineHeight)
+        if (!order || !atlasWidth || !atlasHeight || !cellWidth || !cellHeight || !columns || !lineHeight)
             return false;
-        parsed.atlasPath     = *atlas;
+        parsed.id            = *id;
+        parsed.displayName   = *name;
+        parsed.atlasId       = *atlas;
         parsed.charOrder     = *order;
         parsed.atlasWidth    = *atlasWidth;
         parsed.atlasHeight   = *atlasHeight;
@@ -84,13 +94,26 @@ namespace gts::fonts
         if (parsed.atlasWidth == 0 || parsed.atlasHeight == 0 || parsed.cellWidth == 0 || parsed.cellHeight == 0 ||
             parsed.columns == 0 || parsed.charOrder.empty())
             return false;
-        asset = std::move(parsed);
+        auto directory = std::filesystem::absolute(path).parent_path();
+        while (directory.has_relative_path() && directory.filename() != "fonts")
+            directory = directory.parent_path();
+        if (directory.filename() != "fonts")
+            return false;
+        const gts::assets::AssetCatalog catalog(directory.parent_path());
+        parsed.atlasPath = catalog.resolve({gts::assets::AssetKind::Texture, parsed.atlasId}).path.generic_string();
+        asset            = std::move(parsed);
         return true;
     }
 
     bool saveFontAsset(const std::string& path, const FontAsset& asset)
     {
-        GtsJsonValue::Object object{{"atlas", asset.atlasPath},
+        if (!Uuid::valid(asset.id) || !Uuid::valid(asset.atlasId) ||
+            asset.displayName.find_first_not_of(" \t\r\n") == std::string::npos)
+            return false;
+        GtsJsonValue::Object object{{"version", 2},
+                                    {"id", asset.id},
+                                    {"displayName", asset.displayName},
+                                    {"atlasId", asset.atlasId},
                                     {"atlasWidth", asset.atlasWidth},
                                     {"atlasHeight", asset.atlasHeight},
                                     {"cellWidth", asset.cellWidth},
