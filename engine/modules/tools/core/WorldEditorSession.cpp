@@ -125,6 +125,7 @@ namespace gts::tools
 
         void select(EngineToolStateComponent& state, Entity entity, std::string message)
         {
+            state.selection.clear();
             state.selectedEntity  = entity;
             state.selectionSource = EngineToolSelectionSource::Hierarchy;
             state.status          = std::move(message);
@@ -203,7 +204,17 @@ namespace gts::tools
             tree.openDocument(root, false);
         select(state, selection == INVALID_ENTITY ? root : selection, draft->content.name);
         state.editingRoot = root;
-        refreshSeconds    = 0;
+        for (const auto& path : draft->selectedRoots)
+        {
+            auto entity = root;
+            for (const auto& part : path)
+                entity = transform::findAttachment(world, entity, part);
+            if (entity != INVALID_ENTITY)
+                state.selection.push_back(entity);
+        }
+        if (!state.selection.empty())
+            state.selectedEntity = state.selection.back();
+        refreshSeconds = 0;
     }
 
     void WorldEditorSession::leaveWorld(ECSWorld& world)
@@ -758,7 +769,55 @@ namespace gts::tools
                 const Entity entity{command.uintValue};
                 if (world.hasComponent<TransformComponent>(entity) && entitySelectable(world, entity) &&
                     !isToolInternalEntity(world, entity))
-                    select(state, entity, entityDisplayName(world, entity));
+                {
+                    if (!command.boolValue && !command.index)
+                    {
+                        select(state, entity, entityDisplayName(world, entity));
+                        break;
+                    }
+                    if (!findNode(world, entity))
+                        throw std::runtime_error("Select authored objects in one document");
+                    auto selection = state.selection;
+                    if (selection.empty() && findNode(world, state.selectedEntity))
+                        selection.push_back(state.selectedEntity);
+                    const auto contains = [&](Entity ancestor, Entity child)
+                    {
+                        for (auto current = child; current != INVALID_ENTITY; current = parentOf(world, current))
+                            if (current == ancestor)
+                                return true;
+                        return false;
+                    };
+                    if (command.boolValue && std::ranges::find(selection, entity) != selection.end())
+                        std::erase(selection, entity);
+                    else
+                    {
+                        const auto range =
+                            command.index ? tree.range(state.selectedEntity, entity) : std::vector<Entity>{entity};
+                        if (command.index)
+                            selection.clear();
+                        for (auto item : range)
+                        {
+                            if (!findNode(world, item))
+                                continue;
+                            if (std::ranges::any_of(selection,
+                                                    [&](Entity parent)
+                                                    {
+                                                        return contains(parent, item);
+                                                    }))
+                                continue;
+                            std::erase_if(selection,
+                                          [&](Entity child)
+                                          {
+                                              return contains(item, child);
+                                          });
+                            selection.push_back(item);
+                        }
+                    }
+                    state.selection       = std::move(selection);
+                    state.selectedEntity  = state.selection.empty() ? INVALID_ENTITY : state.selection.back();
+                    state.status          = std::to_string(state.selection.size()) + " selected";
+                    state.selectionSource = EngineToolSelectionSource::Hierarchy;
+                }
                 break;
             }
             case ToolCommandType::ToggleObject:
@@ -1371,7 +1430,15 @@ namespace gts::tools
                                         EngineToolStateComponent&   state,
                                         ToolShellView&              view)
     {
-        auto&        world  = ctx.world;
+        auto& world = ctx.world;
+        if (const Entity picked = std::exchange(state.extendPick, INVALID_ENTITY); picked != INVALID_ENTITY)
+        {
+            ToolCommand command(ToolCommandType::SelectEntity);
+            command.uintValue = picked.id;
+            command.boolValue = !view.range;
+            command.index     = view.range ? 1 : 0;
+            execute(ctx, command, state);
+        }
         const Entity picked = std::exchange(state.pickedPlacementChild, INVALID_ENTITY);
         if (picked != INVALID_ENTITY)
         {
@@ -1397,6 +1464,13 @@ namespace gts::tools
         if (view.isolated)
             details = true;
         const auto* selected = updateHierarchy(ctx, state.selectedEntity);
+        draft->selectedRoots.clear();
+        for (auto entity : state.selection)
+        {
+            NodePath path;
+            if (findNode(world, entity, &path))
+                draft->selectedRoots.push_back(std::move(path));
+        }
         draft->selection.clear();
         if (selected)
             findNode(world, state.selectedEntity, &draft->selection);
@@ -1431,6 +1505,8 @@ namespace gts::tools
             tree.fillView(world, revealed, targets, view);
             for (auto& row : view.objects)
             {
+                if (std::ranges::find(state.selection, row.entity) != state.selection.end())
+                    row.selected = true;
                 if (row.entity != INVALID_ENTITY && (row.entity == root || (row.depth == 0 && !row.prefab.empty())))
                 {
                     row.documentRoot = true;
@@ -1443,6 +1519,17 @@ namespace gts::tools
             }
         }
         describeMarkers(ctx, view, selected);
+        if (state.selection.size() > 1)
+        {
+            view.propertySections.clear();
+            auto& summary = view.propertySections.emplace_back();
+            summary.title = std::to_string(state.selection.size()) + " selected objects";
+            for (const auto entity : state.selection)
+                summary.properties.push_back(readOnlyProperty("selected." + std::to_string(entity.id),
+                                                              entity == state.selectedEntity ? "Active" : "Object",
+                                                              entityDisplayName(world, entity)));
+            return;
+        }
         if (details)
         {
             const auto describeRuntime = [&](ToolPropertySection& info)

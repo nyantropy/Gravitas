@@ -132,6 +132,8 @@ namespace gts::tools
         if (!view.debugGuidesAvailable || (!view.colliderFilter.solids && !view.colliderFilter.triggers) || !canInspect)
             return;
 
+        if (!asset && state.selection.size() > 1)
+            return;
         std::span<const physics::ColliderShape> shapes;
         if (asset)
         {

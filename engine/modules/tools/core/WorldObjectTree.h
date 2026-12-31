@@ -26,17 +26,18 @@ namespace gts::tools
     class WorldObjectTree
     {
         public:
-        ObjectTreeBookmark bookmark(const ECSWorld& world, Entity root, Entity selection) const;
-        Entity             restore(const ECSWorld& world, Entity root, const ObjectTreeBookmark& bookmark);
-        void filter(const std::string& query);
-        void toggle(Entity entity);
-        void openDocument(Entity root, bool keepSearch);
-        void refresh(ECSWorld& world, Entity root, Entity selection, bool reveal);
-        void fillView(const ECSWorld&                     world,
-                      Entity                              selection,
-                      const std::unordered_set<EntityId>& represented,
-                      ToolShellView&                      view) const;
-        bool hasExpiredRows(const ECSWorld& world) const;
+        ObjectTreeBookmark  bookmark(const ECSWorld& world, Entity root, Entity selection) const;
+        Entity              restore(const ECSWorld& world, Entity root, const ObjectTreeBookmark& bookmark);
+        void                filter(const std::string& query);
+        void                toggle(Entity entity);
+        void                openDocument(Entity root, bool keepSearch);
+        void                refresh(ECSWorld& world, Entity root, Entity selection, bool reveal);
+        void                fillView(const ECSWorld&                     world,
+                                     Entity                              selection,
+                                     const std::unordered_set<EntityId>& represented,
+                                     ToolShellView&                      view) const;
+        std::vector<Entity> range(Entity first, Entity last) const;
+        bool                hasExpiredRows(const ECSWorld& world) const;
 
         std::size_t page = 0;
 

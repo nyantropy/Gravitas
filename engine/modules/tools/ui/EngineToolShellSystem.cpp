@@ -187,7 +187,12 @@ namespace gts::tools
 
         const bool    worldActive = activeWorkspace == ToolWorkspace::World;
         ToolShellView view;
-        view.markerCatalog        = markerCatalog;
+        view.markerCatalog = markerCatalog;
+        if (ctx.input)
+        {
+            view.additive = ctx.input->isHeld(gts::input::defaults::tools::ExtendSelectionAction);
+            view.range    = ctx.input->isHeld(gts::input::defaults::tools::RangeSelectionAction);
+        }
         worldEditor.markerCatalog = markerCatalog;
         view.editingEffect        = activeWorkspace == ToolWorkspace::Assets && editingEffect;
         const auto& dispatch      = ui.dispatchResult();

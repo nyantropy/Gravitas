@@ -87,6 +87,7 @@ namespace gts::tools
         std::string                     openedName;
         ObjectTreeBookmark              bookmark;
         NodePath                        selection;
+        std::vector<NodePath>           selectedRoots;
         std::map<std::string, NodePath> effectTargets;
         void                            redirectTargets(const NodePath& from, const std::optional<NodePath>& to);
         EngineToolOrbitCameraState      camera;

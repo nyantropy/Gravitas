@@ -1,5 +1,6 @@
 #include "EngineToolWorldPickerSystem.h"
 #include "ActiveCameraViewStateComponent.h"
+#include "../input/ToolDefaultBindings.h"
 #include <optional>
 #include "BoundsComponent.h"
 #include "ECSControllerSystem.h"
@@ -90,8 +91,21 @@ namespace gts::tools
         cachedViewProjMatrix      = camera.viewProjMatrix;
         cacheValid                = capture.marker == INVALID_ENTITY;
 
+        if (capture.primaryPressed && !hit)
+        {
+            state.selection.clear();
+            state.selectedEntity  = INVALID_ENTITY;
+            state.selectionSource = EngineToolSelectionSource::None;
+        }
         if (capture.primaryPressed && hit)
         {
+            using namespace gts::input::defaults::tools;
+            if (ctx.input && (ctx.input->isHeld(ExtendSelectionAction) || ctx.input->isHeld(RangeSelectionAction)))
+            {
+                state.extendPick = hit->selection;
+                return;
+            }
+            state.selection.clear();
             // Let the document owner resolve this pick against the replacement hierarchy.
             const auto placement = parentOf(ctx.world, hit->selection);
             if (placement != state.editingRoot &&

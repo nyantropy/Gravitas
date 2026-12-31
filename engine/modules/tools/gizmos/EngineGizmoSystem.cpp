@@ -101,7 +101,7 @@ namespace gts::tools
         EngineToolInputCaptureComponent&      capture   = ctx.world.getSingleton<EngineToolInputCaptureComponent>();
         const ActiveCameraViewStateComponent& camera    = ctx.world.getSingleton<ActiveCameraViewStateComponent>();
 
-        const auto              selected  = toolState.selectedEntity;
+        const auto              selected  = toolState.selection.size() > 1 ? INVALID_ENTITY : toolState.selectedEntity;
         physics::ColliderShape* shape     = nullptr;
         uint32_t                selection = 0;
         if (isValidToolEntity(selected) && ctx.world.hasAny<debugdraw::DebugDrawSettingsComponent>())

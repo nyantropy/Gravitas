@@ -195,6 +195,7 @@ namespace gts::tools
                 }
                 break;
 
+            case ToolCommandType::AttachEffect:
             case ToolCommandType::EditMarker:
             case ToolCommandType::AddNode:
             case ToolCommandType::GroupNode:

@@ -8,6 +8,30 @@ namespace gts::input::defaults::tools
     void install(InputBindingRegistry& registry)
     {
         const InputBinding bindings[]{
+            InputBinding{ExtendSelectionAction,
+                         InputTrigger{InputTrigger::Type::Key, static_cast<int>(GtsKey::LeftCtrl)},
+                         ActivationMode::Held,
+                         Context,
+                         PausePolicy::AlwaysActive,
+                         false},
+            InputBinding{ExtendSelectionAction,
+                         InputTrigger{InputTrigger::Type::Key, static_cast<int>(GtsKey::RightCtrl)},
+                         ActivationMode::Held,
+                         Context,
+                         PausePolicy::AlwaysActive,
+                         false},
+            InputBinding{RangeSelectionAction,
+                         InputTrigger{InputTrigger::Type::Key, static_cast<int>(GtsKey::LeftShift)},
+                         ActivationMode::Held,
+                         Context,
+                         PausePolicy::AlwaysActive,
+                         false},
+            InputBinding{RangeSelectionAction,
+                         InputTrigger{InputTrigger::Type::Key, static_cast<int>(GtsKey::RightShift)},
+                         ActivationMode::Held,
+                         Context,
+                         PausePolicy::AlwaysActive,
+                         false},
             InputBinding{NewAction,
                          InputTrigger{InputTrigger::Type::Key, static_cast<int>(GtsKey::N), ModifierFlags::Ctrl},
                          ActivationMode::Pressed,
@@ -142,11 +166,12 @@ namespace gts::input::defaults::tools
         registry.bindDefaults(bindings);
 
         // Reserve the primary button above game bindings while keeping one UI pointer stream.
-        registry.bind(ui::PrimaryAction,
-                      InputTrigger{InputTrigger::Type::MouseButton, 0},
-                      ActivationMode::Held,
-                      Context,
-                      PausePolicy::AlwaysActive);
+        for (const auto modifiers : {ModifierFlags::None, ModifierFlags::Ctrl, ModifierFlags::Shift})
+            registry.bind(ui::PrimaryAction,
+                          InputTrigger{InputTrigger::Type::MouseButton, 0, modifiers},
+                          ActivationMode::Held,
+                          Context,
+                          PausePolicy::AlwaysActive);
 
         // While a tool control has focus, reserve the pitch keys for UI navigation.
         registry.bind("engine.ui_nav_up",

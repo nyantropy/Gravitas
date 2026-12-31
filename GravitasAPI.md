@@ -4109,6 +4109,10 @@ read-only. To change the contents for all instances, save
 the scene, switch to **Prefab**, load and edit that definition, then save
 it and reopen the scene. The **Scenes** tab lists registered host scenes.
 
+Use **Ctrl+click** to toggle objects and **Shift+click** to select a hierarchy
+range. Both work in the viewport and hierarchy. A selected branch counts once,
+including all its descendants. Click empty viewport space to clear the selection.
+
 Right-click an authored child in **Objects** or press **Shift+F10** on its row to
 **Rename**, **Duplicate**, **Group** or **Remove** it. **Rename placement**
 changes only that instance's name in the scene. **Rename prefab** on a

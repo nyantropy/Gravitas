@@ -315,6 +315,8 @@ namespace gts::tools
         const bool  expand = toggle || item.kind == ObjectKind::Generated;
         ToolCommand command(expand ? ToolCommandType::ToggleObject : ToolCommandType::SelectEntity);
         command.uintValue = item.entity.id;
+        command.boolValue = view.additive;
+        command.index     = view.range ? 1 : 0;
         commands.push(std::move(command));
     }
 

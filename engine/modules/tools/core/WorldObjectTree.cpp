@@ -239,6 +239,22 @@ namespace gts::tools
         page = std::min(page, pageCount() - 1);
     }
 
+    std::vector<Entity> WorldObjectTree::range(Entity first, Entity last) const
+    {
+        auto begin = std::ranges::find(rows, first, &Row::entity);
+        auto end   = std::ranges::find(rows, last, &Row::entity);
+        if (begin == rows.end() || end == rows.end())
+            return {last};
+        if (begin > end)
+            std::swap(begin, end);
+        std::vector<Entity> result;
+        for (auto it = begin; it <= end; ++it)
+            if (it->entity != last)
+                result.push_back(it->entity);
+        result.push_back(last);
+        return result;
+    }
+
     void WorldObjectTree::fillView(const ECSWorld&                     world,
                                    Entity                              selection,
                                    const std::unordered_set<EntityId>& represented,
