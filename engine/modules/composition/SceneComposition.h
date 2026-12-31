@@ -143,6 +143,7 @@ namespace gts::scene
         Node                               placement(const assets::AssetKey& key);
         using References = std::map<assets::AssetKey, std::vector<std::string>>;
         References                         validateProject();
+        void                               resolveReferences(Composition& content);
         std::shared_ptr<const Composition> load(const std::filesystem::path& path);
 
         private:

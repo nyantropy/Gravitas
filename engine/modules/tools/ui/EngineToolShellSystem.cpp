@@ -166,7 +166,8 @@ namespace gts::tools
                                       "resources/assets",
                                       "../resources/assets",
                                       "../../resources/assets"},
-                                     activeWorkspace == ToolWorkspace::Assets && !editingEffect);
+                                     activeWorkspace == ToolWorkspace::Assets && !editingEffect,
+                                     markerCatalog.get());
             if (activeWorkspace == ToolWorkspace::Dialogue)
                 dialogueSession.refresh();
             else

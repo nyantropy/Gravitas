@@ -458,6 +458,38 @@ namespace gts::scene
         return users;
     }
 
+    void CompositionLibrary::resolveReferences(Composition& content)
+    {
+        const auto resolve = [&](const auto& self, std::vector<Node>& nodes) -> void
+        {
+            for (auto& node : nodes)
+            {
+                try
+                {
+                    if (auto* link = std::get_if<PrefabReference>(&node.source))
+                        link->definition = prefab(link->id);
+                    if (const auto* visual = std::get_if<Visual>(&node.source))
+                    {
+                        const auto& variants = assetsById.model(visual->modelId).appearances.variants;
+                        if (!visual->appearance.empty() &&
+                            std::ranges::find(variants, visual->appearance, &assets::Appearance::name) ==
+                                variants.end())
+                            throw std::runtime_error("Unknown appearance: " + visual->appearance);
+                    }
+                    if (const auto* effect = std::get_if<Effect>(&node.source))
+                        if (!std::filesystem::is_regular_file(root / "particles" / effect->path))
+                            throw std::runtime_error("Missing particle effect: " + effect->path);
+                    self(self, node.children);
+                }
+                catch (const std::exception& error)
+                {
+                    throw std::runtime_error(node.name + ": " + error.what());
+                }
+            }
+        };
+        resolve(resolve, content.children);
+    }
+
     std::shared_ptr<const Composition> CompositionLibrary::load(const std::filesystem::path& path)
     {
         const auto source            = std::filesystem::absolute(path).lexically_normal();
@@ -471,35 +503,8 @@ namespace gts::scene
 
         try
         {
-            auto       document = std::make_shared<Composition>(readComposition(GtsJsonParser::loadFile(source)));
-            const auto resolve  = [&](const auto& self, std::vector<Node>& nodes) -> void
-            {
-                for (auto& node : nodes)
-                {
-                    try
-                    {
-                        if (auto* link = std::get_if<PrefabReference>(&node.source))
-                            link->definition = prefab(link->id);
-                        if (const auto* visual = std::get_if<Visual>(&node.source))
-                        {
-                            const auto& variants = assetsById.model(visual->modelId).appearances.variants;
-                            if (!visual->appearance.empty() &&
-                                std::ranges::find(variants, visual->appearance, &assets::Appearance::name) ==
-                                    variants.end())
-                                throw std::runtime_error("Unknown appearance: " + visual->appearance);
-                        }
-                        if (const auto* effect = std::get_if<Effect>(&node.source))
-                            if (!std::filesystem::is_regular_file(root / "particles" / effect->path))
-                                throw std::runtime_error("Missing particle effect: " + effect->path);
-                        self(self, node.children);
-                    }
-                    catch (const std::exception& error)
-                    {
-                        throw std::runtime_error(node.name + ": " + error.what());
-                    }
-                }
-            };
-            resolve(resolve, document->children);
+            auto document = std::make_shared<Composition>(readComposition(GtsJsonParser::loadFile(source)));
+            resolveReferences(*document);
             entry->second = document;
             return document;
         }

@@ -4121,7 +4121,12 @@ Choose **Save prefab** beside **Add object**. Preview the bottom center,
 selection center or active object pivot in the common parent's coordinates.
 **Replace** inserts one link. Turn it off to create only the file. Undo
 restores the original branches and selection and keeps the new file.
-Save the parent separately to persist the replacement.
+Save the parent separately to persist the replacement. Changes to a saved
+child refresh dependent previews while keeping parent drafts and history.
+Use **Reload Scene** to rebuild game-owned placements. To rebind an in-memory
+draft against a current catalogue, call `CompositionLibrary::resolveReferences`
+on a copy and accept it after validation. External edits to dirty sources
+require resolving the conflict before publishing.
 
 Right-click an authored child in **Objects** or press **Shift+F10** on its row to
 **Rename**, **Duplicate**, **Group** or **Remove** it. **Rename placement**

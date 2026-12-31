@@ -224,6 +224,10 @@ namespace gts::tools
             view.canPlace   = asset->canPlace();
             if (!asset->editStatus.empty())
                 view.status = asset->editStatus;
+            if (!asset->error.empty())
+                view.status = asset->error;
+            if (asset->sourceMissing)
+                view.status = "Definition missing. Save as a copy or close the tab";
             view.assetMissing   = asset->sourceMissing;
             view.previewMessage = previewCoordinator.assetError(asset->manifestPath);
             return;

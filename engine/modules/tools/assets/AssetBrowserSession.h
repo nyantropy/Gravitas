@@ -102,7 +102,9 @@ namespace gts::tools
     class AssetBrowserSession
     {
         public:
-        void refresh(const std::vector<std::filesystem::path>& roots, bool chooseDefault = true);
+        void                             refresh(const std::vector<std::filesystem::path>& roots,
+                                                 bool                                      chooseDefault = true,
+                                                 const MarkerToolCatalog*                  markers       = nullptr);
         const std::vector<ProjectAsset>& assets() const;
         const AssetDocument*             selected() const;
         AssetDocument*                   selected();

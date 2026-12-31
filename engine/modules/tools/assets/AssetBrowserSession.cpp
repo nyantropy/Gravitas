@@ -317,7 +317,9 @@ namespace gts::tools
         return selected;
     }
 
-    void AssetBrowserSession::refresh(const std::vector<std::filesystem::path>& roots, bool chooseDefault)
+    void AssetBrowserSession::refresh(const std::vector<std::filesystem::path>& roots,
+                                      bool                                      chooseDefault,
+                                      const MarkerToolCatalog*                  markers)
     {
         namespace fs     = std::filesystem;
         const auto first = std::ranges::find_if(roots,
@@ -339,7 +341,13 @@ namespace gts::tools
         }
         if (!changed && next == revisions)
             return;
-        revisions = std::move(next);
+        next.swap(revisions);
+        const auto modified = [&](const fs::path& path)
+        {
+            const auto old     = next.find(path);
+            const auto current = revisions.find(path);
+            return old == next.end() || current == revisions.end() || old->second != current->second;
+        };
 
         const auto projectAssets = fs::weakly_canonical(GtsPaths::getProjectRoot() / "resources/assets");
         std::shared_ptr<scene::CompositionLibrary> library;
@@ -444,8 +452,66 @@ namespace gts::tools
             doc.sourceMissing = saved == entries.end() || saved->manifestPath != doc.manifestPath;
             if (doc.composition)
             {
-                if (doc.composition->creating)
+                auto& draft = *doc.composition;
+                if (draft.creating)
                     doc.sourceMissing = false;
+                if (!library || doc.sourceMissing)
+                    continue;
+                try
+                {
+                    if (saved != entries.end() && saved->revision != draft.revision && !draft.creating)
+                    {
+                        if (draft.dirty())
+                        {
+                            doc.error = "Source changed. Save as a copy or discard and reopen";
+                            continue;
+                        }
+                        if (!saved->valid)
+                            throw std::runtime_error(saved->error);
+                        if (markers)
+                            CompositionDocument::validate(*saved->prefab, *markers);
+                        draft.content        = *saved->prefab;
+                        draft.revision       = saved->revision;
+                        draft.history        = {};
+                        draft.refreshPreview = true;
+                    }
+                    const auto changedDependency = [&](const auto& self, const std::vector<scene::Node>& nodes) -> bool
+                    {
+                        for (const auto& node : nodes)
+                        {
+                            if (const auto* link = std::get_if<scene::PrefabReference>(&node.source))
+                            {
+                                if (modified(library->catalog().resolve({assets::AssetKind::Prefab, link->id}).path) ||
+                                    self(self, link->definition->children))
+                                    return true;
+                            }
+                            if (const auto* visual = std::get_if<scene::Visual>(&node.source))
+                                if (modified(
+                                        library->catalog().resolve({assets::AssetKind::Model, visual->modelId}).path))
+                                    return true;
+                            if (const auto* effect = std::get_if<scene::Effect>(&node.source))
+                                if (modified(root / "particles" / effect->path))
+                                    return true;
+                            if (self(self, node.children))
+                                return true;
+                        }
+                        return false;
+                    };
+                    if (changedDependency(changedDependency, draft.content.children))
+                    {
+                        auto updated = draft.content;
+                        library->resolveReferences(updated);
+                        if (!draft.sceneFile && updated.references(draft.fileName))
+                            throw std::runtime_error("Circular prefab link");
+                        draft.content        = std::move(updated);
+                        draft.refreshPreview = true;
+                    }
+                }
+                catch (const std::exception& failure)
+                {
+                    doc.error = failure.what();
+                    continue;
+                }
                 if (saved != entries.end())
                 {
                     doc.catalog      = saved->catalog;

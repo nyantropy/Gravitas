@@ -102,21 +102,22 @@ namespace gts::tools
     {
         if (!scene::validCompositionName(fileName) || path.empty())
             throw std::runtime_error("Choose a project name before saving");
-        if (!sceneFile && content.references(fileName))
-            throw std::runtime_error("Circular prefab link: " + fileName);
+        scene::CompositionLibrary library(GtsPaths::getProjectRoot() / "resources");
         if (!sceneFile && !revision)
         {
-            const assets::AssetCatalog catalog(GtsPaths::getProjectRoot() / "resources");
-            if (catalog.entries().contains({assets::AssetKind::Prefab, fileName}))
+            if (library.catalog().entries().contains({assets::AssetKind::Prefab, fileName}))
                 throw std::runtime_error("Prefab ID already exists: " + fileName);
         }
         PendingSave save(path, revision);
         auto        saved = content;
         saved.id          = fileName;
+        library.resolveReferences(saved);
+        if (!sceneFile && saved.references(fileName))
+            throw std::runtime_error("Circular prefab link: " + fileName);
         validate(saved, markers);
         saved.save(save.stagingPath());
         revision   = save.publish();
-        content.id = fileName;
+        content    = std::move(saved);
         openedName = fileName;
         creating   = false;
         history.markSaved();

@@ -234,7 +234,7 @@ namespace gts::tools
         auto& settings                                        = debugdraw::ensureSettings(world);
         settings.enabled                                      = view.debugGuidesAvailable;
         settings.overlays                                     = view.overlays;
-        if (!staging || entry.composition != stage.currentDocument())
+        if (!staging || entry.composition != stage.currentDocument() || entry.composition->refreshPreview)
         {
             clearAsset();
             state                                           = {};
@@ -245,8 +245,9 @@ namespace gts::tools
                     ctx.world.getSingleton<EngineGizmoStateComponent>().enabled;
             currentManifest.bounds = entry.prefabBounds;
             stage.mount(preview, state, entry.composition, false);
-            assetEntity = state.editingRoot;
-            staging     = true;
+            entry.composition->refreshPreview = false;
+            assetEntity                       = state.editingRoot;
+            staging                           = true;
         }
         stage.markerCatalog = view.markerCatalog;
         stage.syncScene(world, state);
