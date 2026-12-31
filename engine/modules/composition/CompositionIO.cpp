@@ -417,7 +417,26 @@ namespace gts::scene
             }
         };
         for (const auto& [key, file] : assetsById.entries())
-            if (key.kind == assets::AssetKind::Prefab)
+            if (key.kind == assets::AssetKind::Model)
+            {
+                const auto& looks  = assetsById.model(key.id).appearances;
+                const auto  record = [&](const assets::Appearance& look)
+                {
+                    for (const auto& [slot, id] : look.assignments)
+                        if (!id.empty())
+                        {
+                            const auto where =
+                                key.id + " / " + (look.name.empty() ? "Defaults" : look.name) + " / " + slot;
+                            if (!assetsById.entries().contains({assets::AssetKind::Material, id}))
+                                throw std::runtime_error(where + ": unknown material ID " + id);
+                            users[{assets::AssetKind::Material, id}].push_back(where);
+                        }
+                };
+                record(looks.defaults);
+                for (const auto& variant : looks.variants)
+                    record(variant);
+            }
+            else if (key.kind == assets::AssetKind::Prefab)
                 inspect(inspect, file.path.lexically_relative(root).generic_string(), prefab(key.id)->children);
         if (std::filesystem::exists(root / "scenes"))
             for (const auto& file : std::filesystem::recursive_directory_iterator(root / "scenes"))

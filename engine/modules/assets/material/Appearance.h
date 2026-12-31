@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <map>
 #include <span>
 #include <string>
 #include <vector>
@@ -39,6 +40,7 @@ namespace gts::assets
         std::optional<MaterialColorSource> colorSource;
         std::vector<MaterialColor>         materials;
         std::vector<PartVisibility>        parts;
+        std::map<std::string, std::string> assignments;
 
         bool operator==(const Appearance&) const = default;
     };
@@ -70,7 +72,8 @@ namespace gts::assets
         MaterialColorSource source  = MaterialColorSource::Combined;
         bool                visible = true;
 
-        bool operator==(const PartStyle&) const = default;
+        std::string materialId;
+        bool        operator==(const PartStyle&) const = default;
     };
 
     void validateAppearances(std::span<const AppearancePart> parts, const AssetAppearances& appearances);

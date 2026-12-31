@@ -100,6 +100,18 @@ namespace gts::rendering
         meshGpu.submeshMaterials.reserve(submeshes->size());
         for (const SubmeshAssetData& submesh : *submeshes)
         {
+            if (!mesh.partStyles.empty())
+            {
+                const auto& id = mesh.partStyles[meshGpu.submeshMaterials.size()].materialId;
+                if (!id.empty())
+                {
+                    auto&      runtime = materialRuntime(world);
+                    const auto handle  = runtime.sharedMaterial(id, mesh.unlit);
+                    MaterialRuntimeAccess::synchronizeGpuState(runtime, handle, &resources);
+                    meshGpu.submeshMaterials.push_back(handle);
+                    continue;
+                }
+            }
             const std::string materialPath = resolveSubmeshMaterialPath(mesh.meshPath, submesh.material);
             if (materialPath.empty())
             {
@@ -171,6 +183,7 @@ namespace gts::rendering
                 {
                     if (!mesh.partStyles.empty() && mesh.partStyles.size() != current.submeshMaterials.size())
                         throw std::invalid_argument("Appearance range count mismatch for " + mesh.meshPath);
+                    loadStaticMeshBinding(world, *resources, mesh, current);
                     bound.partStyles = mesh.partStyles;
                     markMeshRepresentationDirty(world, entity);
                     queueRenderObjectRefresh(world, entity);

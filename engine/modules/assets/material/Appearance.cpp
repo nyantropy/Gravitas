@@ -46,6 +46,22 @@ namespace gts::assets
                 if (!match)
                     throw std::invalid_argument("Unknown material '" + color.material + "'");
             }
+            for (const auto& [slot, id] : appearance.assignments)
+            {
+                const AppearancePart* match = nullptr;
+                for (size_t i = 0; i < parts.size(); ++i)
+                    if (parts[i].material == slot)
+                    {
+                        if (match && match->materialId != parts[i].materialId)
+                            throw std::invalid_argument("Ambiguous material '" + slot + "'");
+                        if (!id.empty() && !parts[i].uv0)
+                            throw std::invalid_argument(slot + " requires UV0 for a shared material");
+                        styles[i].materialId = id;
+                        match                = &parts[i];
+                    }
+                if (!match)
+                    throw std::invalid_argument("Unknown material '" + slot + "'");
+            }
             for (const auto& part : appearance.parts)
             {
                 const AppearancePart* match = nullptr;
@@ -74,7 +90,8 @@ namespace gts::assets
             const auto& part = parts[i];
             if (styles[i].source == MaterialColorSource::VertexColor && !part.vertexColor)
                 throw std::invalid_argument(part.node + " / " + part.material + " requires COLOR_0");
-            if (styles[i].source == MaterialColorSource::Texture && (!part.texture || !part.uv0))
+            if (styles[i].source == MaterialColorSource::Texture &&
+                ((!part.texture && styles[i].materialId.empty()) || !part.uv0))
                 throw std::invalid_argument(part.node + " / " + part.material +
                                             " requires a base color texture and UV0");
         }

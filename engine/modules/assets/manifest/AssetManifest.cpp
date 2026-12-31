@@ -32,13 +32,26 @@ namespace gts::assets
             Appearance result;
             if (named)
             {
-                value.requireOnlyKeys({"name", "colorSource", "materials", "parts"});
+                value.requireOnlyKeys({"name", "colorSource", "materials", "parts", "assignments"});
                 result.name = value.requireNonBlankString("name");
             }
             else
-                value.requireOnlyKeys({"colorSource", "materials", "parts"});
+                value.requireOnlyKeys({"colorSource", "materials", "parts", "assignments"});
             if (value.find("colorSource"))
                 result.colorSource = readSource(value.requireString("colorSource"));
+            if (value.find("assignments"))
+                for (const auto& entry : value.requireArray("assignments"))
+                {
+                    entry.requireOnlyKeys({"slot", "materialId"});
+                    const auto& slot = entry.requireNonBlankString("slot");
+                    const auto& id   = entry.requireString("materialId");
+                    if (!id.empty() &&
+                        id.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") !=
+                            std::string::npos)
+                        throw std::invalid_argument("Invalid material ID: " + id);
+                    if (!result.assignments.emplace(slot, id).second)
+                        throw std::invalid_argument("Duplicate assignment to " + slot);
+                }
             std::set<std::string> materials;
             if (value.find("materials"))
                 for (const auto& entry : value.requireArray("materials"))
@@ -70,6 +83,11 @@ namespace gts::assets
                 result.set("name", appearance.name);
             if (appearance.colorSource)
                 result.set("colorSource", colorNames.at(static_cast<size_t>(*appearance.colorSource)));
+            GtsJsonValue::Array assignments;
+            for (const auto& [slot, id] : appearance.assignments)
+                assignments.emplace_back(GtsJsonValue::Object{{"slot", slot}, {"materialId", id}});
+            if (!assignments.empty())
+                result.set("assignments", std::move(assignments));
             GtsJsonValue::Array materials;
             for (const auto& color : appearance.materials)
                 materials.emplace_back(GtsJsonValue::Object{
@@ -88,7 +106,7 @@ namespace gts::assets
         AssetManifest readManifest(const std::filesystem::path& path, const GtsJsonValue& root)
         {
             AssetManifest parsed;
-            parsed.version     = root.requireInt32("version", {2, 2});
+            parsed.version     = root.requireInt32("version", {3, 3});
             parsed.id          = root.requireNonBlankString("id");
             parsed.displayName = root.requireString("displayName");
             if (parsed.displayName.empty())

@@ -1,4 +1,6 @@
 #include "MaterialRuntime.h"
+#include "MaterialAssetRealization.h"
+#include "RuntimeAssetPolicy.h"
 
 #include <algorithm>
 #include <cmath>
@@ -17,6 +19,19 @@ namespace gts::rendering
         std::uint32_t                                                nextHandle = 1;
     };
 
+    MaterialInstanceHandle MaterialRuntime::sharedMaterial(const std::string& id, bool unlit)
+    {
+        auto& handle = sharedMaterials[{id, unlit}];
+        if (!isInstanceAlive(handle))
+        {
+            std::string error;
+            const auto  path = assets::materialProduct("resources", id);
+            handle           = MaterialAssetRealization::loadIntoRuntime(path, *this, glm::vec4(1), unlit, &error);
+            if (!handle.valid())
+                throw std::runtime_error("Cannot realize " + path.string() + ": " + error);
+        }
+        return handle;
+    }
     MaterialRuntime::MaterialRuntime()
         : lifetime(std::make_shared<const int>(0)), gpuCache(std::make_unique<GpuCache>())
     {
@@ -153,7 +168,7 @@ namespace gts::rendering
             return false;
 
         const auto previousVersion = slot->instance.version;
-        slot->instance = next;
+        slot->instance             = next;
         commitInstance(handle, slot->instance, previousVersion);
         return true;
     }
@@ -173,7 +188,8 @@ namespace gts::rendering
         return true;
     }
 
-    void MaterialRuntime::commitInstance(MaterialInstanceHandle handle, MaterialInstance& instance, uint64_t previousVersion)
+    void
+    MaterialRuntime::commitInstance(MaterialInstanceHandle handle, MaterialInstance& instance, uint64_t previousVersion)
     {
         if (getDefinition(instance.definition) == nullptr)
             instance.definition = defaultDefinitionHandle;

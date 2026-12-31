@@ -2938,6 +2938,11 @@ const auto count = document.int32Or("count", 1, {.minimum = 1});
 `resolveAppearance(parts, appearances, variant)` returns one `PartStyle` per input range.
 Defaults start visible with combined color. Each layer applies its optional color
 source to all parts, then named material colors and node/material visibility.
+Defaults and variants may include `"assignments": [{"slot":"Sculpt","materialId":"Stone"}]`.
+Use a unique exported material name on a UV0 mesh. Omit a slot to inherit,
+or set its ID to the empty string to restore the exported surface. Shared
+materials resolve through `MaterialRuntime::sharedMaterial` in the current
+world. Explicit model instance overrides retain precedence.
 A named variant applies after the defaults. An empty name selects defaults.
 Unknown selections or missing required inputs throw `std::invalid_argument`.
 Catalogue entries carry local node and material identities to distinguish
@@ -2965,12 +2970,12 @@ errors include the path and leave the previous output intact. For a known
 manifest, `gts::assets::pathRelativeToResourceAssets(path)` returns its
 location relative to the assets directory.
 
-Each version 2 manifest names one adjacent source file. For example, an
+Each version 3 manifest names one adjacent source file. For example, an
 asset folder containing `arch.glb` can use this `asset.json`.
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "id": "stone_arch",
   "displayName": "Stone Arch",
   "sourceModel": "arch.glb",
@@ -3113,7 +3118,7 @@ playback and owned children survive the change.
 
 #### Cloth surfaces
 
-A version 2 manifest can bind a low-resolution simulation mesh to a visible
+A version 3 manifest can bind a low-resolution simulation mesh to a visible
 garment. Both GLB nodes must be named uniquely, each must own a separate
 mesh, and both must use the same skin. For example, add this field to a
 skinned model manifest.

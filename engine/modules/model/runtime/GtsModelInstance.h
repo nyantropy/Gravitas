@@ -64,15 +64,15 @@ class GtsModelInstance
     void                                    sampleClothTargets(uint32_t garment, std::span<glm::vec3> positions) const;
     void setClothSurface(uint32_t garment, std::span<const glm::vec3> targets, std::span<const glm::vec3> positions);
     void clearClothSurface(uint32_t garment);
-    std::optional<GtsModelMaterialSlot>    materialSlot(uint32_t occurrenceIndex, uint32_t primitiveIndex) const;
-    [[nodiscard]] GtsModelInstanceStatus   setMaterialOverride(MaterialInstanceHandle   material,
-                                                               std::weak_ptr<const int> runtimeScope);
-    [[nodiscard]] GtsModelInstanceStatus   setMaterialOverride(GtsModelMaterialSlot     slot,
-                                                               MaterialInstanceHandle   material,
-                                                               std::weak_ptr<const int> runtimeScope);
-    void                                   clearMaterialOverride();
-    void                                   clearMaterialOverride(GtsModelMaterialSlot slot);
-    void                                   clearMaterialOverrides();
+    std::optional<GtsModelMaterialSlot>  materialSlot(uint32_t occurrenceIndex, uint32_t primitiveIndex) const;
+    [[nodiscard]] GtsModelInstanceStatus setMaterialOverride(MaterialInstanceHandle   material,
+                                                             std::weak_ptr<const int> runtimeScope);
+    [[nodiscard]] GtsModelInstanceStatus setMaterialOverride(GtsModelMaterialSlot     slot,
+                                                             MaterialInstanceHandle   material,
+                                                             std::weak_ptr<const int> runtimeScope);
+    void                                 clearMaterialOverride();
+    void                                 clearMaterialOverride(GtsModelMaterialSlot slot);
+    void                                 clearMaterialOverrides();
 
     [[nodiscard]] GtsModelInstanceStatus
     play(uint32_t use, GtsModelClipReference reference, GtsPlaybackOptions options = {});
@@ -120,7 +120,8 @@ class GtsModelInstance
     GtsModelInstanceStatus
     failure(const std::string& code, const std::string& message, std::optional<uint32_t> use = {}) const;
 
-    std::vector<gts::assets::PartStyle> partStyles;
+    std::vector<gts::assets::PartStyle>              partStyles;
+    std::vector<MaterialInstanceHandle>              assignedMaterials;
     GtsModelHandle                                   resource;
     std::shared_ptr<const GtsRealizedModel>          realized;
     std::shared_ptr<const GtsRealizedModelMaterials> materialSet;
@@ -128,5 +129,5 @@ class GtsModelInstance
     std::vector<SlotOverride>                        slotOverrides;
     std::vector<GtsAnimationOccurrence>              occurrences; // Sized once; updates preserve occurrence addresses.
     std::vector<std::shared_ptr<const GtsClothDeformation>> clothSurfaces;
-    std::shared_ptr<const int>                       lifetime;
+    std::shared_ptr<const int>                              lifetime;
 };

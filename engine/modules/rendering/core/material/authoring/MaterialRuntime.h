@@ -6,6 +6,7 @@
 #include <memory>
 #include <string>
 #include <unordered_set>
+#include <map>
 #include <vector>
 
 #include "MaterialTypes.h"
@@ -40,6 +41,7 @@ namespace gts::rendering
 
         MaterialInstanceHandle createInstance(const MaterialInstance& instance);
 
+        MaterialInstanceHandle sharedMaterial(const std::string& id, bool unlit = false);
         MaterialInstanceHandle cloneInstance(MaterialInstanceHandle source);
 
         bool destroyInstance(MaterialInstanceHandle handle);
@@ -73,7 +75,8 @@ namespace gts::rendering
 
         bool materialNeedsGpuSync(MaterialInstanceHandle requestedHandle) const;
 
-        std::shared_ptr<const int> lifetime;
+        std::map<std::pair<std::string, bool>, MaterialInstanceHandle> sharedMaterials;
+        std::shared_ptr<const int>                                     lifetime;
         MaterialGpuState describeInstance(MaterialInstanceHandle handle, const MaterialTextureIds& textureIDs) const;
 
         struct DefinitionSlot
@@ -107,7 +110,7 @@ namespace gts::rendering
 
         MaterialInstanceHandle createInstanceInternal(MaterialInstance instance, bool builtIn);
 
-        void commitInstance(MaterialInstanceHandle handle, MaterialInstance& instance, uint64_t previousVersion);
+        void        commitInstance(MaterialInstanceHandle handle, MaterialInstance& instance, uint64_t previousVersion);
         static void sanitizeMaterialInstance(MaterialInstance& instance);
 
         const DefinitionSlot* findDefinitionSlot(MaterialDefinitionHandle handle) const;

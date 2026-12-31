@@ -39,7 +39,13 @@ GtsModelInstance::setAppearance(const gts::assets::AssetAppearances&            
 {
     if (realized->parts.empty())
         throw std::invalid_argument("Appearance selection requires authored model parts");
-    partStyles = gts::assets::resolveAppearance(realized->parts, appearances, variant, preview);
+    auto styles = gts::assets::resolveAppearance(realized->parts, appearances, variant, preview);
+    std::vector<MaterialInstanceHandle> assigned(styles.size());
+    for (size_t i = 0; i < styles.size(); ++i)
+        if (!styles[i].materialId.empty())
+            assigned[i] = materialSet->sharedMaterial(styles[i].materialId);
+    assignedMaterials = std::move(assigned);
+    partStyles        = std::move(styles);
     return partStyles;
 }
 
@@ -262,6 +268,9 @@ MaterialInstanceHandle GtsModelInstance::materialFor(uint32_t occurrenceIndex, u
             return entry.replacement.material;
     if (materialOverride)
         return materialOverride->material;
+    const auto part = realized->occurrences[occurrenceIndex].firstPart + primitiveIndex;
+    if (part < partStyles.size() && !partStyles[part].materialId.empty())
+        return assignedMaterials[part];
     return materialSet->materialFor(*realized, geometryIndex, primitiveIndex);
 }
 
@@ -450,8 +459,8 @@ GtsModelInstanceStatus GtsModelInstance::stop(uint32_t use)
     next.clip.reset();
     next.blend.reset();
     next.clipBinding.reset();
-    next.state             = {};
-    next.state.pose        = *pose.pose();
+    next.state      = {};
+    next.state.pose = *pose.pose();
     return commitPose(std::move(next));
 }
 

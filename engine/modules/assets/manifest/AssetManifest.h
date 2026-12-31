@@ -36,7 +36,7 @@ namespace gts::assets
 
     struct AssetManifest
     {
-        int                                 version = 2;
+        int                                 version = 3;
         std::string                         id;
         std::string                         displayName;
         std::string                         sourceModelPath;
@@ -64,7 +64,7 @@ namespace gts::assets
                                  const AssetAppearances&                 appearances,
                                  std::span<const AppearancePart>         parts,
                                  const AssetManifest&                    expected);
-    AssetManifest saveAssetColliders(const std::filesystem::path& path,
+    AssetManifest saveAssetColliders(const std::filesystem::path&            path,
                                      std::span<const physics::ColliderShape> shapes,
-                                     const AssetManifest* expected = nullptr);
+                                     const AssetManifest*                    expected = nullptr);
 } // namespace gts::assets

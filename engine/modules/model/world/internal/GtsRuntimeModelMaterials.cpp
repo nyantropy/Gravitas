@@ -1,6 +1,13 @@
 #include "GtsRuntimeModelMaterials.h"
 #include "MaterialRuntime.h"
+#include <stdexcept>
 
+MaterialInstanceHandle GtsRuntimeModelMaterials::sharedMaterial(const std::string& id) const
+{
+    if (lifetime.expired())
+        throw std::runtime_error("Expired material runtime");
+    return runtime->sharedMaterial(id);
+}
 bool GtsRuntimeModelMaterials::valid() const
 {
     if (lifetime.expired())
