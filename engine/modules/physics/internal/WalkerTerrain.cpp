@@ -29,10 +29,10 @@ namespace gts::physics
             throw std::invalid_argument("Walking requires a nonnegative step height and a slope in [0, pi/2)");
     }
 
-    std::optional<CapsuleSweepHit> WalkerTerrain::sweep(const glm::dvec3& position, const glm::dvec3& displacement)
+    std::optional<SweepHit> WalkerTerrain::sweep(const glm::dvec3& position, const glm::dvec3& displacement)
     {
         moving.center = position + offset;
-        return physics.sweepCapsule(moving, displacement, entity);
+        return physics.sweep(moving, displacement, entity);
     }
 
     GroundContact WalkerTerrain::ground(const glm::dvec3& position, double reach)
@@ -66,7 +66,7 @@ namespace gts::physics
     std::optional<glm::dvec3> WalkerTerrain::step(const glm::dvec3&        position,
                                                   const glm::dvec3&        forward,
                                                   double                   supportHeight,
-                                                  const CapsuleSweepHit&   obstacle,
+                                                  const SweepHit&   obstacle,
                                                   std::vector<glm::dvec3>& path)
     {
         // A cap contacting the top edge gives the exact lift needed under

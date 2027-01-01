@@ -10,9 +10,9 @@ namespace gts::physics
 {
     struct MeshPlacement;
 
-    struct CapsuleSweep
+    struct ShapeSweep
     {
-        CapsuleSweep(const ResolvedColliderShape& capsule, const glm::dvec3& displacement);
+        ShapeSweep(const ResolvedColliderShape& shape, const glm::dvec3& displacement);
 
         // A successful test replaces the current best contact and shortens the remaining search.
         bool test(const ResolvedColliderShape& obstacle);

@@ -9,7 +9,7 @@
 #include <utility>
 #include <variant>
 
-#include "CapsuleSweep.h"
+#include "ShapeSweep.h"
 #include "ClosestPoints.h"
 #include "ColliderContact.h"
 #include "MeshTriangle.h"
@@ -120,7 +120,7 @@ namespace gts::physics
         return result;
     }
 
-    bool MeshPlacement::sweep(CapsuleSweep& query) const
+    bool MeshPlacement::sweep(ShapeSweep& query) const
     {
         const auto& segment = std::get<RoundedSegment>(query.start.geometry);
 

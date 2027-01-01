@@ -5,7 +5,7 @@
 #include <optional>
 #include <vector>
 
-#include "CapsuleSweepHit.h"
+#include "SweepHit.h"
 #include "CollisionEvent.h"
 #include "Entity.h"
 #include "GlmConfig.h"
@@ -20,14 +20,13 @@ class PhysicsWorld final : public IGtsPhysicsModule
 {
     public:
     const std::vector<CollisionEvent>&           getCollisions() const override;
-    std::optional<gts::physics::CapsuleSweepHit> sweepCapsule(const gts::physics::ColliderShape& capsule,
-                                                              const glm::mat4&                   world,
-                                                              const glm::dvec3&                  displacement,
-                                                              Entity                             ignore) const override;
+    std::optional<gts::physics::SweepHit>        sweep(const gts::physics::ColliderShape& shape,
+                                                       const glm::mat4&                   world,
+                                                       const glm::dvec3&                  displacement,
+                                                       Entity                             ignore) const override;
 
-    std::optional<gts::physics::CapsuleSweepHit> sweepCapsule(const gts::physics::ResolvedColliderShape& capsule,
-                                                              const glm::dvec3&                          displacement,
-                                                              Entity                                     ignore) const;
+    std::optional<gts::physics::SweepHit>
+    sweep(const gts::physics::ResolvedColliderShape& shape, const glm::dvec3& displacement, Entity ignore) const;
 
     CollisionEvent contacts(std::size_t first, std::size_t second) const;
 

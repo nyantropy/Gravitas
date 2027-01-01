@@ -92,7 +92,7 @@ GPU state, resource caches or engine command consumers.
 | CPU model pose/playback and skin palettes | `gravitas_model_animation`, `gravitas_skin_palette` | `GtsAnimationPoseEvaluation.h`, `GtsAnimationPoseValidation.h`, `GtsAnimationPlayback.h`, `GtsSkinPaletteEvaluation.h` |
 | Collider authoring and placement | `gravitas_physics_contracts` | `ColliderShape.h`, `ColliderJson.h`, `ColliderComponent.h`, `PhysicsBodyComponent.h` |
 | Point contact with a horizontal plane | `gravitas_physics_contracts` | `GroundPlane.h` |
-| Contact observations and scene capsule sweeps | `gravitas_physics_contracts` | `IGtsPhysicsModule.h`, `CollisionEvent.h`, `CapsuleSweepHit.h`, `ScenePhysics.h` |
+| Contact observations and scene shape sweeps | `gravitas_physics_contracts` | `IGtsPhysicsModule.h`, `CollisionEvent.h`, `SweepHit.h`, `ScenePhysics.h` |
 | Kinematic walking | `gravitas_physics_contracts` for component values, `gravitas_physics` for simulation | `KinematicWalkerComponent.h` |
 | [Directed trigger crossings](#directed-trigger-crossings) | `gravitas_physics` | `TriggerCrossing.h` |
 | Closest points and penetration between two shapes | `gravitas_physics` | `ColliderContact.h` |
@@ -1775,7 +1775,7 @@ installation is guarded until scene reset.
 optional borrowed `IGtsPhysicsModule*`; `requireScenePhysics` returns a borrow or
 throws `std::logic_error`. Const-scene overloads return const access. Lookup does
 not install or own physics. Applications use const access to read
-`getCollisions()` or [sweep a capsule](#capsule-sweeps). The contracts
+`getCollisions()` or [sweep a sphere or capsule](#shape-sweeps). The contracts
 target compiles scene/context access and remains available without the physics
 implementation. The concrete world, simulation system, scene binding and profiling
 state are private; install the feature instead of including their headers.
@@ -1867,10 +1867,10 @@ even when the shapes are apart. Invalid placements throw `std::invalid_argument`
   `penetrationDepth()` is zero for touching or separated shapes. Where several
   directions or point pairs are equally valid, the query returns one of them.
 
-### Capsule sweeps
+### Shape sweeps
 
-Call [`physics.sweepCapsule(capsule, world, displacement, ignore)`](engine/modules/physics/contracts/IGtsPhysicsModule.h)
-on the scene's physics module. Pass a `ColliderShape` containing a `Capsule`,
+Call [`physics.sweep(shape, world, displacement, ignore)`](engine/modules/physics/contracts/IGtsPhysicsModule.h)
+on the scene's physics module. Pass a `ColliderShape` containing a `Sphere` or `Capsule`,
 its starting entity world matrix and a finite world-space translation
 (`glm::dvec3`). Orientation and scale stay fixed. Pass the moving entity as
 `ignore` to skip its whole body. The default `INVALID_ENTITY` skips none.
@@ -1881,10 +1881,10 @@ tick or after failed shape collection the scene has no queryable bodies.
 The query leaves transforms and collision events unchanged.
 
 The result is `std::nullopt` for a clear path or a moving trigger. Solid
-capsules ignore triggers and test boxes, spheres, capsules and individual
-mesh triangles. The earliest [`CapsuleSweepHit`](engine/modules/physics/contracts/CapsuleSweepHit.h)
+moving shapes ignore triggers and test boxes, spheres, capsules and individual
+mesh triangles. The earliest [`SweepHit`](engine/modules/physics/contracts/SweepHit.h)
 identifies the obstacle by `entity` and zero-based `shapeIndex`. Its
-`fraction` lies in [0, 1], including an impact at the endpoint. The capsule
+`fraction` lies in [0, 1], including an impact at the endpoint. The shape
 travels `fraction * displacement` to reach the world-space contact `point`
 on the obstacle. The unit `normal` points out of the obstacle.
 
@@ -1892,7 +1892,7 @@ An initial overlap returns fraction zero and positive `penetrationDepth`,
 even for zero or outward motion. The deepest initial contact wins. Physics
 treats penetration within float roundoff as touching. A touching start
 blocks only inward motion and has zero depth. Tangential motion is clear.
-Invalid capsule geometry, placement or displacement throws `std::invalid_argument`.
+Unsupported moving shapes, invalid geometry, placement or displacement throw `std::invalid_argument`.
 Failure to converge within the iteration limit throws `std::runtime_error`.
 
 ### Kinematic walking
@@ -1928,7 +1928,7 @@ and in the air. Physics maintains `fallSpeed` in metres per second and
 clears it on walkable ground. Preserve it between ticks. Reset it to zero
 when placing a walker that should start from rest.
 
-Each tick uses [capsule sweeps](#capsule-sweeps) to recover from penetration,
+Each tick uses [capsule sweeps](#shape-sweeps) to recover from penetration,
 advance to the first solid impact and slide the remaining displacement along
 the surface. Physics stops at the sixth sliding impact. It allows up to
 eight penetration corrections each for the starting and final poses.

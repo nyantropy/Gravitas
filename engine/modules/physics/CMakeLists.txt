@@ -17,7 +17,7 @@ target_link_libraries(gravitas_cloth PUBLIC gravitas_model_contracts
 
 add_library(gravitas_physics STATIC
     diagnostics/PhysicsDiagnostics.cpp
-    internal/CapsuleSweep.cpp
+    internal/ShapeSweep.cpp
     internal/ClosestPoints.cpp
     internal/KinematicWalking.cpp
     internal/MeshPlacement.cpp

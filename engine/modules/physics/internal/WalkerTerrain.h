@@ -3,7 +3,7 @@
 #include <optional>
 #include <vector>
 
-#include "CapsuleSweepHit.h"
+#include "SweepHit.h"
 #include "Entity.h"
 #include "GlmConfig.h"
 #include "KinematicWalkerComponent.h"
@@ -30,13 +30,13 @@ namespace gts::physics
                       const glm::vec3&                origin,
                       const KinematicWalkerComponent& motion);
 
-        std::optional<CapsuleSweepHit> sweep(const glm::dvec3& position, const glm::dvec3& displacement);
-        GroundContact                  ground(const glm::dvec3& position, double reach = 0.0);
-        std::optional<glm::dvec3>      step(const glm::dvec3&        position,
-                                            const glm::dvec3&        forward,
-                                            double                   supportHeight,
-                                            const CapsuleSweepHit&   obstacle,
-                                            std::vector<glm::dvec3>& path);
+        std::optional<SweepHit>   sweep(const glm::dvec3& position, const glm::dvec3& displacement);
+        GroundContact             ground(const glm::dvec3& position, double reach = 0.0);
+        std::optional<glm::dvec3> step(const glm::dvec3&        position,
+                                       const glm::dvec3&        forward,
+                                       double                   supportHeight,
+                                       const SweepHit&          obstacle,
+                                       std::vector<glm::dvec3>& path);
 
         bool         withinStep(double from, double to) const;
         bool         hasTread(const glm::dvec3& point);

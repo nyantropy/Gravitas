@@ -1,4 +1,4 @@
-#include "CapsuleSweep.h"
+#include "ShapeSweep.h"
 
 #include <algorithm>
 #include <cmath>
@@ -12,8 +12,8 @@
 
 namespace gts::physics
 {
-    CapsuleSweep::CapsuleSweep(const ResolvedColliderShape& capsule, const glm::dvec3& displacement)
-        : start(capsule), displacement(displacement), length(glm::length(displacement)),
+    ShapeSweep::ShapeSweep(const ResolvedColliderShape& shape, const glm::dvec3& displacement)
+        : start(shape), displacement(displacement), length(glm::length(displacement)),
           positionScale(glm::length(start.center) + glm::length(start.halfBounds))
     {
         if (!std::isfinite(length))
@@ -23,7 +23,7 @@ namespace gts::physics
         penetrationTolerance = (ContactScale - 1.0) * (glm::length(segment.halfAxis) + segment.radius);
     }
 
-    template <class Obstacle> bool CapsuleSweep::advance(const Obstacle& obstacle)
+    template <class Obstacle> bool ShapeSweep::advance(const Obstacle& obstacle)
     {
         const auto&   segment       = std::get<RoundedSegment>(start.geometry);
         auto          moving        = start;
@@ -75,7 +75,7 @@ namespace gts::physics
 
     // A resting capsule can be a float rounding error inside a supporting
     // plane. Crossing a coplanar edge must not turn that into a wall.
-    bool CapsuleSweep::staysOutside(const glm::dvec3& center, const glm::dvec3& axis, double halfExtent) const
+    bool ShapeSweep::staysOutside(const glm::dvec3& center, const glm::dvec3& axis, double halfExtent) const
     {
         const auto&  segment  = std::get<RoundedSegment>(start.geometry);
         const double distance = glm::dot(start.center - center, axis);
@@ -85,7 +85,7 @@ namespace gts::physics
                (distance < 0.0 ? -speed : speed) >= -DirectionTolerance * length;
     }
 
-    bool CapsuleSweep::test(const ResolvedColliderShape& obstacle)
+    bool ShapeSweep::test(const ResolvedColliderShape& obstacle)
     {
         if (obstacle.role == ColliderRole::Trigger)
             return false;
@@ -100,7 +100,7 @@ namespace gts::physics
         return advance(obstacle);
     }
 
-    bool CapsuleSweep::testTriangle(const MeshPlacement& mesh, const glm::uvec3& indices)
+    bool ShapeSweep::testTriangle(const MeshPlacement& mesh, const glm::uvec3& indices)
     {
         const MeshTriangle triangle(mesh, indices);
         return !staysOutside(triangle.vertices[0], triangle.normal, 0.0) && advance(triangle);

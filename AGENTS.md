@@ -52,6 +52,11 @@ and important decisions visible at a glance, close to the data they govern.
 
 ### Responsibility and data flow
 
+- Group code by feature within its owning module. Keep a feature's components,
+  simulation, presentation and integration together in its directory where
+  their dependencies allow. Use local subdirectories or separate targets to
+  preserve public and private boundaries and headless builds. Keep code that
+  belongs to another capability in that capability's module.
 - Give each class, module and subsystem one clear responsibility. Shared code
   depends only on lower-level primitives and its own domain concepts. Keep
   higher-level policy with the caller that owns it.

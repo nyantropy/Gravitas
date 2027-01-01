@@ -3,7 +3,7 @@
 #include <optional>
 #include <vector>
 
-#include "CapsuleSweepHit.h"
+#include "SweepHit.h"
 #include "Entity.h"
 #include "GlmConfig.h"
 
@@ -21,9 +21,8 @@ class IGtsPhysicsModule
 
     virtual const std::vector<CollisionEvent>& getCollisions() const = 0;
 
-    [[nodiscard]] virtual std::optional<gts::physics::CapsuleSweepHit>
-    sweepCapsule(const gts::physics::ColliderShape& capsule,
-                 const glm::mat4&                   world,
-                 const glm::dvec3&                  displacement,
-                 Entity                             ignore = INVALID_ENTITY) const = 0;
+    [[nodiscard]] virtual std::optional<gts::physics::SweepHit> sweep(const gts::physics::ColliderShape& shape,
+                                                                      const glm::mat4&                   world,
+                                                                      const glm::dvec3&                  displacement,
+                                                                      Entity ignore = INVALID_ENTITY) const = 0;
 };

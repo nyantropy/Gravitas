@@ -7,7 +7,7 @@
 
 namespace gts::physics
 {
-    struct CapsuleSweepHit
+    struct SweepHit
     {
         Entity      entity;
         std::size_t shapeIndex;
