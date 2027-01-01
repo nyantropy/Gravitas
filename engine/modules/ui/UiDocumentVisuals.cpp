@@ -9,6 +9,21 @@
 
 #include "UiNodeQueries.h"
 
+namespace
+{
+    UiRect circleBounds(const UiNode& node, const UiSurfaceMetrics& metrics)
+    {
+        const auto bounds = node.computedLayout.bounds;
+        if (!std::get<UiCircleData>(node.payload).fitInside)
+            return bounds;
+
+        const float diameter = std::min(bounds.width * metrics.pixelWidth(), bounds.height * metrics.pixelHeight());
+        const float width    = metrics.normalizedWidth(diameter);
+        const float height   = metrics.normalizedHeight(diameter);
+        return {bounds.x + (bounds.width - width) * 0.5f, bounds.y + (bounds.height - height) * 0.5f, width, height};
+    }
+} // namespace
+
 void UiDocument::rebuildVisualList(const UiTheme* theme)
 {
     visualList.primitives.clear();
@@ -60,13 +75,12 @@ UiHandle UiDocument::hitTestRecursive(UiHandle handle, float x, float y, bool pa
     bool hit = gts::ui::detail::containsUiPoint(node.computedLayout.bounds, x, y);
     if (node.type == UiNodeType::Circle)
     {
-        const UiRect& rect   = node.computedLayout.bounds;
-        const float   radius = std::min(rect.width, rect.height) * 0.5f;
-        if (radius <= 0.0f)
+        const auto rect = circleBounds(node, metrics);
+        if (rect.width <= 0.0f || rect.height <= 0.0f)
             return UI_INVALID_HANDLE;
-        const float dx = x - (rect.x + rect.width * 0.5f);
-        const float dy = y - (rect.y + rect.height * 0.5f);
-        hit            = dx * dx + dy * dy <= radius * radius;
+        const float dx = (x - rect.x) / rect.width - 0.5f;
+        const float dy = (y - rect.y) / rect.height - 0.5f;
+        hit = dx * dx + dy * dy <= 0.25f;
     }
     if (node.state.interactable && hit)
         return handle;
@@ -387,12 +401,24 @@ void UiDocument::rebuildVisualRecursive(UiHandle       handle,
 
     case UiNodeType::Circle:
     {
-        const auto& data = std::get<UiCircleData>(node.payload);
+        const auto& data   = std::get<UiCircleData>(node.payload);
+        const auto  style  = resolveComputedStyle(node, theme);
+        auto        stroke = data.stroke;
+        if (style.hasBorderColor)
+            stroke.color = style.borderColor;
+        if (style.hasBorderWidth)
+            stroke.widthPixels = style.borderWidth;
+        if (style.hasOpacity)
+        {
+            stroke.color.a *= style.opacity;
+            stroke.trackColor.a *= style.opacity;
+        }
         visualList.primitives.push_back(UiCirclePrimitive{node.handle,
-                                                          node.computedLayout.bounds,
+                                                          circleBounds(node, metrics),
                                                           effectiveClip,
                                                           resolveFillColor(node, theme, data.color),
-                                                          data.segments});
+                                                          data.segments,
+                                                          stroke});
         break;
     }
     }

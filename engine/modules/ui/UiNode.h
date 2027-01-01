@@ -97,8 +97,10 @@ struct UiLineData
 
 struct UiCircleData
 {
-    UiColor color    = {1.0f, 1.0f, 1.0f, 1.0f};
-    int     segments = 32;
+    UiColor        color     = {1.0f, 1.0f, 1.0f, 1.0f};
+    int            segments  = 32;
+    bool           fitInside = false;
+    UiCircleStroke stroke{};
 
     bool operator==(const UiCircleData&) const = default;
 };

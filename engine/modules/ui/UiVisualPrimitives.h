@@ -75,11 +75,12 @@ struct UiLinePrimitive
 
 struct UiCirclePrimitive
 {
-    UiHandle source = UI_INVALID_HANDLE;
-    UiRect   bounds;
-    UiRect   clipRect;
-    UiColor  color;
-    int      segments = 32;
+    UiHandle       source = UI_INVALID_HANDLE;
+    UiRect         bounds;
+    UiRect         clipRect;
+    UiColor        color;
+    int            segments = 32;
+    UiCircleStroke stroke{};
 };
 
 using UiVisualPrimitive = std::variant<UiRectPrimitive,

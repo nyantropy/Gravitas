@@ -379,36 +379,65 @@ namespace
 
     void emitClippedCircle(UiCommandBuffer& buffer, const UiCirclePrimitive& value, const UiSurfaceMetrics& metrics)
     {
-        const UiRect clippedBounds = intersectRect(value.bounds, value.clipRect);
-        if (isEmptyRect(clippedBounds))
+        const auto& bounds = value.bounds;
+        const auto& clip   = value.clipRect;
+        if (isEmptyRect(intersectRect(bounds, clip)))
             return;
-
-        if (value.bounds.width <= 0.0f || value.bounds.height <= 0.0f)
-            return;
+        const bool needsClip = bounds.x < clip.x || bounds.y < clip.y || bounds.x + bounds.width > clip.x + clip.width ||
+                               bounds.y + bounds.height > clip.y + clip.height;
 
         constexpr float TwoPi    = 6.28318530717958647692f;
-        const float     centerX  = value.bounds.x + value.bounds.width * 0.5f;
-        const float     centerY  = value.bounds.y + value.bounds.height * 0.5f;
-        const float     radiusX  = value.bounds.width * 0.5f;
-        const float     radiusY  = value.bounds.height * 0.5f;
         const int       segments = std::clamp(value.segments, 12, 96);
+
+        const glm::vec2 radius{bounds.width * 0.5f, bounds.height * 0.5f};
+        const glm::vec2 center = glm::vec2{bounds.x, bounds.y} + radius;
+        const auto      direction = [](float angle)
+        {
+            return glm::vec2{std::sin(angle), -std::cos(angle)};
+        };
 
         std::vector<glm::vec2> points;
         points.reserve(static_cast<size_t>(segments));
-        for (int i = 0; i < segments; ++i)
+        if (value.color.a > 0.0f)
         {
-            const float angle = TwoPi * static_cast<float>(i) / static_cast<float>(segments);
-            points.push_back({centerX + std::cos(angle) * radiusX, centerY + std::sin(angle) * radiusY});
+            for (int i = 0; i < segments; ++i)
+                points.push_back(center + radius * direction(TwoPi * i / segments));
+            if (needsClip)
+                points = clipPolygonToRect(std::move(points), clip);
+            buffer.addColoredPolygon(points, toGlm(value.color));
         }
 
-        std::vector<glm::vec2> clipped = clipPolygonToRect(std::move(points), value.clipRect);
-        if (clipped.size() < 3)
+        const auto& stroke = value.stroke;
+        if (stroke.widthPixels <= 0.0f)
             return;
 
-        for (glm::vec2& point : clipped)
-            point = snapPointToPixels(point, metrics);
-
-        buffer.addColoredPolygon(clipped, toGlm(value.color));
+        const glm::vec2 inset{metrics.normalizedWidth(stroke.widthPixels),
+                              metrics.normalizedHeight(stroke.widthPixels)};
+        const auto      inner = glm::max(radius - inset, glm::vec2(0));
+        const float     sweep = stroke.clockwise ? TwoPi : -TwoPi;
+        // A ring is concave. Clip each convex strip separately and split exactly at the progress boundary.
+        const auto arc = [&](float start, float end, UiColor color)
+        {
+            if (color.a <= 0.0f || end <= start)
+                return;
+            const int count    = static_cast<int>(std::ceil((end - start) * segments));
+            auto      previous = direction(start * sweep);
+            for (int i = 1; i <= count; ++i)
+            {
+                const auto next = direction(std::lerp(start, end, static_cast<float>(i) / count) * sweep);
+                points          = {center + previous * radius,
+                                   center + next * radius,
+                                   center + next * inner,
+                                   center + previous * inner};
+                if (needsClip)
+                    points = clipPolygonToRect(std::move(points), clip);
+                buffer.addColoredPolygon(points, toGlm(color));
+                previous = next;
+            }
+        };
+        const float fraction = std::clamp(stroke.fraction, 0.0f, 1.0f);
+        arc(0, fraction, stroke.color);
+        arc(fraction, 1, stroke.trackColor);
     }
 
     std::vector<glm::vec2> roundedRectPoints(const UiRect& bounds, float cornerRadius, glm::vec2 unit)

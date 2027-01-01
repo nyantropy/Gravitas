@@ -2075,6 +2075,30 @@ menu items also publish the active choice as selected for accessibility.
 Use `setSelected(context, selected)` to report selection independently
 of appearance, including on buttons styled through `UiTheme`.
 
+Set `UiButtonDesc::circular` to center a circular face inside the button's
+layout. The shorter side in surface pixels sets the diameter. Only the disk
+accepts pointer hits. A solid fill and the pixel border follow the same
+circle, including the keyboard focus border. Corner radius applies to
+rectangular buttons. Child content still uses the layout rectangle. Inset
+transparent icons to fit the face. The button does not mask child images.
+
+Use `gts::ui::UiRadialProgressWidget` from
+[`UiWidget.h`](engine/modules/rendering/core/ui/UiWidget.h) for a passive
+progress ring. Call `build(context, parent, desc)` with a
+`gts::ui::UiRadialProgressDesc`. Set `layout`, `widthPixels`, `trackColor`,
+`fillColor` and `accessibilityName`. The ring fits the shorter side and
+extends inward. The fill starts at twelve o'clock and advances clockwise
+unless `clockwise` is false. Both the initial `value` and subsequent
+`setValue(context, fraction)` clamp to the range 0–1. Zero shows only the
+track. One shows a full ring. Use `setVisible` and `destroy` as for other
+retained widgets.
+
+For custom visuals, `UiCircleData::fitInside` uses that same disk geometry.
+Its default is false and fills the bounds as an ellipse. Hit testing follows
+the rendered ellipse. The optional `stroke` uses `UiCircleStroke` with
+`widthPixels`, `color`, `trackColor`, `fraction` and `clockwise`.
+A zero width omits the stroke.
+
 For a boolean choice, use [`gts::ui::UiCheckboxWidget`](engine/modules/rendering/core/ui/UiCheckboxWidget.h).
 Call `build(context, parent, buttonDesc, checked)`. The box and its label
 share a single focus target. Forward events through `onEvent` and toggle

@@ -244,11 +244,13 @@ namespace gts::ui
         buttonDesc = desc;
         pressed    = false;
 
-        rootHandle = context.ui.createNode(context.surface, UiNodeType::Rect, parent);
+        const auto shape = desc.circular ? UiNodeType::Circle : UiNodeType::Rect;
+        rootHandle       = context.ui.createNode(context.surface, shape, parent);
         context.ui.setLayout(context.surface, rootHandle, desc.layout);
         if (!desc.styleClass.empty())
             context.ui.setStyleClass(context.surface, rootHandle, desc.styleClass);
-        context.ui.setPayload(context.surface, rootHandle, UiRectData{});
+        if (desc.circular)
+            context.ui.setPayload(context.surface, rootHandle, UiCircleData{.segments = 64, .fitInside = true});
         if (buttonDesc.focusable && rootHandle != UI_INVALID_HANDLE)
         {
 
@@ -343,13 +345,27 @@ namespace gts::ui
                 colors.fill = style.focusBackdrop;
         }
 
-        UiRectData face;
-        face.usePixelMetrics = true;
-        face.color           = colors.fill;
-        face.borderColor     = colors.border;
-        face.borderThickness = focused ? style.focusWidth : style.borderWidth;
-        face.cornerRadius    = style.cornerRadius;
-        context.ui.setPayload(context.surface, rootHandle, face);
+        const float width = focused ? style.focusWidth : style.borderWidth;
+        if (buttonDesc.circular)
+        {
+            UiCircleData face;
+            face.fitInside          = true;
+            face.segments           = 64;
+            face.color              = colors.fill;
+            face.stroke.color       = colors.border;
+            face.stroke.widthPixels = width;
+            context.ui.setPayload(context.surface, rootHandle, face);
+        }
+        else
+        {
+            UiRectData face;
+            face.usePixelMetrics = true;
+            face.color           = colors.fill;
+            face.borderColor     = colors.border;
+            face.borderThickness = width;
+            face.cornerRadius    = style.cornerRadius;
+            context.ui.setPayload(context.surface, rootHandle, face);
+        }
 
         const bool colorChanged = buttonDesc.textColor != colors.text;
         buttonDesc.textColor    = colors.text;
@@ -531,7 +547,15 @@ namespace gts::ui
             return;
 
         const UiPanelSkin& skin = resolvePanelSkin(*buttonDesc.panelStateSkin, node->state);
-        if (skin.type == UiPanelSkinType::SolidColor)
+        if (skin.type != UiPanelSkinType::SolidColor)
+            return;
+        if (buttonDesc.circular)
+        {
+            auto face = std::get<UiCircleData>(node->payload);
+            face.color = skin.color;
+            context.ui.setPayload(context.surface, rootHandle, face);
+        }
+        else
             context.ui.setPayload(context.surface, rootHandle, UiRectData{skin.color});
     }
 
@@ -743,6 +767,50 @@ namespace gts::ui
             context.ui.setPayload(context.surface, rootHandle, container);
             event.consume();
         }
+    }
+
+    void UiRadialProgressWidget::build(UiWidgetContext& context, UiHandle parent, const UiRadialProgressDesc& desc)
+    {
+        rootHandle = context.ui.createNode(context.surface, UiNodeType::Circle, parent);
+        context.ui.setLayout(context.surface, rootHandle, desc.layout);
+        setVisible(context, desc.visible);
+
+        UiCircleData ring;
+        ring.fitInside = true;
+        ring.segments  = 96;
+        ring.color     = {0, 0, 0, 0};
+        ring.stroke    = {
+            desc.fillColor, desc.trackColor, desc.widthPixels, std::clamp(desc.value, 0.0f, 1.0f), desc.clockwise};
+        context.ui.setPayload(context.surface, rootHandle, ring);
+
+        UiSemanticDesc semantic;
+        semantic.role       = UiSemanticRole::ProgressBar;
+        semantic.name       = desc.accessibilityName;
+        semantic.ownerMount = context.mount;
+        semantic.hasRange   = true;
+        semantic.rangeValue = ring.stroke.fraction;
+        semantic.value      = std::to_string(ring.stroke.fraction);
+        context.ui.setSemantics(context.surface, rootHandle, semantic);
+    }
+
+    void UiRadialProgressWidget::setVisible(UiWidgetContext& context, bool visible)
+    {
+        setWidgetState(context, rootHandle, visible, false, false);
+    }
+
+    void UiRadialProgressWidget::setValue(UiWidgetContext& context, float value)
+    {
+        const auto* node = context.document.findNode(rootHandle);
+        if (!node)
+            return;
+        auto ring = std::get<UiCircleData>(node->payload);
+        value     = std::clamp(value, 0.0f, 1.0f);
+        if (ring.stroke.fraction == value)
+            return;
+        ring.stroke.fraction = value;
+        context.ui.setPayload(context.surface, rootHandle, ring);
+        context.ui.accessibilityManager(context.surface)
+            ->applyBindingValue(context.document, rootHandle, UiBindableProperty::Progress, UiBindingValue{value});
     }
 
     void UiProgressBarWidget::build(UiWidgetContext& context, UiHandle parent, const UiProgressBarDesc& desc)

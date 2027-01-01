@@ -167,8 +167,9 @@ namespace gts::ui
         std::optional<UiDropTargetDesc>      dropTarget;
         std::optional<UiStyleTransitionDesc> stateAnimation;
         std::function<void()>                onPressed;
-        UiHandle                             tooltip = UI_INVALID_HANDLE;
+        UiHandle                             tooltip        = UI_INVALID_HANDLE;
         float                                fontSizePixels = 0.0f;
+        bool                                 circular       = false;
     };
 
     struct UiButtonColors
@@ -343,6 +344,26 @@ namespace gts::ui
 
         private:
         float wheelStepPixels = 0.0f;
+    };
+
+    struct UiRadialProgressDesc
+    {
+        UiLayoutSpec layout;
+        UiColor      trackColor{0, 0, 0, 0.4f};
+        UiColor      fillColor;
+        float        widthPixels = 3;
+        float        value       = 0;
+        bool         clockwise   = true;
+        bool         visible     = true;
+        std::string  accessibilityName;
+    };
+
+    class UiRadialProgressWidget : public UiWidget
+    {
+        public:
+        void build(UiWidgetContext& context, UiHandle parent, const UiRadialProgressDesc& desc);
+        void setVisible(UiWidgetContext& context, bool visible);
+        void setValue(UiWidgetContext& context, float value);
     };
 
     struct UiProgressBarDesc

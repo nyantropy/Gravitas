@@ -23,6 +23,17 @@ struct UiColor
     bool operator==(const UiColor&) const = default;
 };
 
+struct UiCircleStroke
+{
+    UiColor color;
+    UiColor trackColor{0, 0, 0, 0};
+    float widthPixels = 0;
+    float fraction = 1;
+    bool clockwise = true;
+
+    bool operator==(const UiCircleStroke&) const = default;
+};
+
 struct UiRect
 {
     float x      = 0.0f;
