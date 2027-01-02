@@ -3598,6 +3598,19 @@ camera entity. Pass increasing world Y limits or an empty optional to clear
 them. `activeHeightClip` returns the current camera's effective limits.
 Clipping leaves entity visibility, lighting, shadow casters and physics intact.
 
+#### Grid gestures
+
+In `ViewportEditing.h`, `grid` describes the selected plane's editable
+rectangle. The origin is the minimum cell corner in plane UV metres.
+Indices start at zero, increasing along U and V. Bounds are half-open.
+Each operation has a stable key, a gesture and an optional bounded integer
+parameter. `paint` receives ordered unique cells and explicit endpoints.
+A null output requests a preview only. On commit the output is a private
+copy of the draft. Modify the copy and return `changed` only for an accepted
+nonempty edit. Return guide lines in definition space and a short diagnostic.
+Rejection leaves the original and its history unchanged. No grid data is
+stored by the engine outside the host's ordinary composition edits.
+
 #### Scene composition
 
 Supply `config.tools.markerCatalog` (`MarkerToolCatalog.h`) at startup. Each
