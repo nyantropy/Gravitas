@@ -3846,6 +3846,10 @@ Saving preserves the reference. Each instantiation borrows the supplied AssetCat
 
 On resolved definitions, `spatialBounds(catalog, placementMatrix)` returns
 world-axis boxes for each model, terrain, water surface and active collider.
+Terrain uses the same surface for rendering and collision. It contributes one
+box with `collider == true` when colliders are included. A visual-only query
+returns that same box with `collider == false`. Flat surfaces can have zero
+extent along an axis. Water contributes only visual bounds.
 Node references borrow the resolved composition. Links replace the definition's
 placement. Explicit collider lists replace model defaults, including empty lists.
 Primitive boxes enclose the transformed local bounds. Mesh bounds require the

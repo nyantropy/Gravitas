@@ -613,7 +613,7 @@ namespace gts::scene
                         box.min                  = {-terrain->size.x / 2, bottom, -terrain->size.y / 2};
                         box.max                  = {terrain->size.x / 2, top, terrain->size.y / 2};
                     }
-                    result.push_back({node, box.transformed(matrix), false});
+                    result.push_back({node, box.transformed(matrix), includeColliders && terrain != nullptr});
                 }
                 if (includeColliders && (node.colliders || model))
                 {
