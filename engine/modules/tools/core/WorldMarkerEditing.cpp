@@ -10,6 +10,7 @@
 #include "EngineToolStateComponent.h"
 #include "ToolPane.h"
 #include "ToolEntityLabelComponent.h"
+#include "ToolInternalComponent.h"
 #include "ToolPropertyTypes.h"
 #include "TransformHierarchyHelpers.h"
 #include "TransformMatrixHelpers.h"
@@ -276,6 +277,7 @@ namespace gts::tools
                         visual.modelId = type->previewModel;
                         const auto child =
                             visual.instantiate(ctx, pose, catalog(), std::vector<physics::ColliderShape>{}, entity);
+                        world.addComponent(child, ToolInternalComponent{});
                         world.addComponent(child, ToolEntityLabelComponent{type->label, "Tools", false});
                         transform::attachOwnedChild(world, child, entity, previewName);
                         auto& bounds = world.getComponent<BoundsComponent>(entity);

@@ -4,6 +4,7 @@
 #include "HierarchyComponent.h"
 #include "SceneComposition.h"
 #include "ToolEntityLabelComponent.h"
+#include "ToolInternalComponent.h"
 #include "ToolPrefabAnchorComponent.h"
 #include "TransformHierarchyHelpers.h"
 
@@ -132,7 +133,6 @@ namespace gts::tools
         if (world.hasComponent<gts::debugdraw::DebugDrawRenderableComponent>(entity))
             return true;
 
-        return world.hasComponent<ToolEntityLabelComponent>(entity) &&
-               world.getComponent<ToolEntityLabelComponent>(entity).category == "Tools";
+        return world.hasComponent<ToolInternalComponent>(entity);
     }
 } // namespace gts::tools

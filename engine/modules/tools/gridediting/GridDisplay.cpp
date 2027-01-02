@@ -2,6 +2,7 @@
 #include "ECSWorld.h"
 #include "TransformComponent.h"
 #include "ToolEntityLabelComponent.h"
+#include "ToolInternalComponent.h"
 #include "DynamicMeshComponent.h"
 #include "MaterialReferenceHelpers.h"
 #include "BoundsComponent.h"
@@ -80,6 +81,7 @@ namespace gts::tools
                                                               std::move(mesh),
                                                               bounds,
                                                               rendering::sharedSurfaceMaterialReference(world, style),
+                                                              ToolInternalComponent{},
                                                               ToolEntityLabelComponent{"Grid", "Tools", false});
                 continue;
             }

@@ -1,6 +1,7 @@
 #include "ProceduralPreview.h"
 #include "ProceduralPart.h"
 #include "ToolEntityLabelComponent.h"
+#include "ToolInternalComponent.h"
 #include "BoundsComponent.h"
 #include "DynamicMeshComponent.h"
 #include "MaterialReferenceHelpers.h"
@@ -91,6 +92,7 @@ namespace gts::tools
                                                                bounds,
                                                                ProceduralPreviewComponent{},
                                                                material,
+                                                               ToolInternalComponent{},
                                                                ToolEntityLabelComponent{part.key, "Tools", false});
                     meshes.emplace(part.key, entity);
                     transform::attachToParent(world, entity, root);

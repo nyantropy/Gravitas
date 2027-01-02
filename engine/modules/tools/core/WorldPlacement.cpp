@@ -14,6 +14,7 @@
 #include "BoundsComponent.h"
 #include "EngineToolSelectionHelpers.h"
 #include "ToolEntityLabelComponent.h"
+#include "ToolInternalComponent.h"
 #include "ToolPrefabAnchorComponent.h"
 #include "ToolCommand.h"
 #include "TransformDirtyHelpers.h"
@@ -325,7 +326,7 @@ namespace gts::tools
             if (asset->prefab)
             {
                 // A drag is a visual guide. Only the drop creates colliders, emitters and lights.
-                assetPreview    = world.createEntityWith(pose);
+                assetPreview    = world.createEntityWith(pose, ToolInternalComponent{});
                 const auto show = [&](const auto& self, Entity parent, const std::vector<scene::Node>& nodes) -> void
                 {
                     for (const auto& node : nodes)
@@ -337,6 +338,7 @@ namespace gts::tools
                         const Entity part = visual
                                                 ? visual->prepare(ctx, *asset->catalog).instantiate(world, node.local)
                                                 : world.createEntityWith(node.local);
+                        world.addComponent(part, ToolInternalComponent{});
                         transform::attachOwnedChild(world, part, parent, node.name);
                         self(self, part, link ? link->definition->children : node.children);
                     }
@@ -348,6 +350,7 @@ namespace gts::tools
                 ctx, manifest, {.55f, .9f, 1.f, 1.f}, false, asset->selectedAppearance().name);
             visual.preload(ctx);
             assetPreview = visual.instantiate(world, pose);
+            world.addComponent(assetPreview, ToolInternalComponent{});
             world.addComponent(assetPreview, ToolEntityLabelComponent{"Placement preview", "Tools", false});
         }
         catch (const std::exception& error)

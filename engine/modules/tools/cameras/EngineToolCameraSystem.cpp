@@ -11,6 +11,7 @@
 #include "EngineToolViewportCameraControl.h"
 #include "RendererCameraSceneFeature.h"
 #include "ToolEntityLabelComponent.h"
+#include "ToolInternalComponent.h"
 #include "TransformComponent.h"
 #include "TransformDirtyHelpers.h"
 #include "TransformHierarchyHelpers.h"
@@ -39,6 +40,7 @@ namespace gts::tools
         world.addComponent(entity, TransformComponent{});
         world.addComponent(entity, camera);
         world.addComponent(entity, CameraControlOverrideComponent{});
+        world.addComponent(entity, ToolInternalComponent{});
         world.addComponent(entity, label);
         return entity;
     }

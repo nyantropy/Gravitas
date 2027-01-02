@@ -288,28 +288,51 @@ namespace gts::tools
             if (object.anchor != INVALID_ENTITY)
                 row.prefab = world.getComponent<ToolPrefabAnchorComponent>(object.anchor).name;
 
-            const auto category = entityCategory(world, entity);
-            if ((!row.prefab.empty() && row.depth == 0) || category == "Prefab")
+            using Node = scene::CompositionNodeComponent;
+            using Kind = Node::Kind;
+            if (object.anchor != INVALID_ENTITY && row.depth == 0)
                 row.kind = ObjectKind::Prefab;
-            else if (represented.contains(entity.id))
-                row.kind = ObjectKind::Actor;
-            else if (category == "Water Surface")
-                row.kind = ObjectKind::WaterSurface;
-            else if (category == "Watercourse")
-                row.kind = ObjectKind::Watercourse;
-            else if (category == "Waterfall")
-                row.kind = ObjectKind::Waterfall;
-            else if (category == "Terrain")
-                row.kind = ObjectKind::Terrain;
+            else if (world.hasComponent<Node>(entity))
+            {
+                switch (world.getComponent<Node>(entity).kind)
+                {
+                case Kind::Group:
+                    row.kind = ObjectKind::Group;
+                    break;
+                case Kind::Visual:
+                    row.kind = ObjectKind::Mesh;
+                    break;
+                case Kind::Light:
+                    row.kind = ObjectKind::Light;
+                    break;
+                case Kind::Effect:
+                    row.kind = ObjectKind::Effect;
+                    break;
+                case Kind::Terrain:
+                    row.kind = ObjectKind::Terrain;
+                    break;
+                case Kind::WaterSurface:
+                    row.kind = ObjectKind::WaterSurface;
+                    break;
+                case Kind::Watercourse:
+                    row.kind = ObjectKind::Watercourse;
+                    break;
+                case Kind::Waterfall:
+                    row.kind = ObjectKind::Waterfall;
+                    break;
+                case Kind::Prefab:
+                    row.kind = ObjectKind::Prefab;
+                    break;
+                }
+            }
             else if (world.hasComponent<PointLightComponent>(entity))
                 row.kind = ObjectKind::Light;
-            else if (category == "Effect")
-                row.kind = ObjectKind::Effect;
-            else if (category == "Group" || category == "Scene" ||
-                     (object.expandable && !world.hasComponent<BoundsComponent>(entity)))
+            else if (object.expandable && !world.hasComponent<BoundsComponent>(entity))
                 row.kind = ObjectKind::Group;
             else
                 row.kind = ObjectKind::Mesh;
+            if (row.kind != ObjectKind::Prefab && represented.contains(entity.id))
+                row.kind = ObjectKind::Actor;
         }
     }
 } // namespace gts::tools
