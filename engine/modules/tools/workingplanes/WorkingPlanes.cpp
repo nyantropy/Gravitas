@@ -5,6 +5,30 @@
 #include <unordered_set>
 namespace gts::tools
 {
+    std::optional<glm::vec2> WorkingPlanes::coordinates(const EngineToolPickRay& ray) const
+    {
+        const auto              inverse = glm::inverse(frame);
+        const EngineToolPickRay local{glm::vec3(inverse * glm::vec4(ray.origin, 1)),
+                                      glm::vec3(inverse * glm::vec4(ray.direction, 0))};
+        const auto              position = intersectRayPlane(local, {}, {0, 1, 0});
+        if (!position)
+            return std::nullopt;
+        return glm::vec2(position->x, position->z);
+    }
+    glm::vec3 WorkingPlanes::point(glm::vec2 uv) const
+    {
+        return glm::vec3(frame * glm::vec4(uv.x, 0, uv.y, 1));
+    }
+    std::optional<EngineToolHit> WorkingPlanes::hit(const EngineToolPickRay& ray) const
+    {
+        const auto uv = coordinates(ray);
+        if (!uv)
+            return std::nullopt;
+        return EngineToolHit{INVALID_ENTITY,
+                             INVALID_ENTITY,
+                             glm::distance(point(*uv), ray.origin),
+                             glm::normalize(glm::cross(glm::vec3(frame[2]), glm::vec3(frame[0])))};
+    }
     const WorkingPlane* WorkingPlanes::active() const
     {
         const auto found = std::ranges::find(choices, selected, &WorkingPlane::key);
