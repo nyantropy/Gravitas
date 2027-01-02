@@ -8,6 +8,7 @@
 #include <variant>
 #include <vector>
 
+#include "WorkingPlanes.h"
 #include "AssetManifest.h"
 #include "CompositionDocument.h"
 #include "EngineToolCameraStateComponent.h"
@@ -128,6 +129,7 @@ namespace gts::tools
         std::optional<CompositionEdit>         stroke;
         Entity                                 strokeEntity = INVALID_ENTITY;
         std::optional<glm::vec2>               lastStamp;
+        WorkingPlanes                          planes;
         NodeInspector                          inspector;
         std::string                            attachmentName;
         std::vector<gts::ui::UiDropdownOption> parentChoices;

@@ -62,7 +62,21 @@ namespace gts::tools
                                                    EngineToolStateComponent&   state,
                                                    const AssetDrag&            drag)
     {
-        auto&       world = ctx.world;
+        auto& world = ctx.world;
+        if (root != INVALID_ENTITY && markerCatalog)
+        {
+            try
+            {
+                planes.refresh(markerCatalog->viewport, draft->content, transform::resolvedWorldMatrix(world, root));
+            }
+            catch (const std::exception& e)
+            {
+                planes       = {};
+                state.status = e.what();
+            }
+        }
+        else
+            planes = {};
         const auto* asset = drag.asset;
         if (!asset && drag.markerType.empty() && drag.effectId.empty() && !drag.pointLight)
         {

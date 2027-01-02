@@ -3577,6 +3577,11 @@ use definition-local coordinates. Both World and the isolated prefab stage
 use the owning composition draft. Host callbacks borrow their arguments only
 for the call and must never retain tool, scene or preview state.
 
+`ViewportEditing::planes` supplies ordered `WorkingPlane` entries. Use unique
+nonblank keys, labels, a centre, perpendicular unit axes U and V, positive
+half extents and optional lower and upper local Y values in metres.
+The editor also offers a horizontal plane with a manual height.
+
 #### Scene composition
 
 Supply `config.tools.markerCatalog` (`MarkerToolCatalog.h`) at startup. Each
