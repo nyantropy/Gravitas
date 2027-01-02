@@ -75,6 +75,8 @@ namespace gts::tools
         Terrain,
         Light,
         Effect,
+        Grid,
+        GridElement,
         Generated
     };
 

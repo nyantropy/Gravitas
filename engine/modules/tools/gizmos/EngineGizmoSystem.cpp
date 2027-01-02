@@ -133,7 +133,7 @@ namespace gts::tools
         const bool  meshScale = shape && gizmo.mode == EngineGizmoMode::Scale &&
                                 std::holds_alternative<physics::TriangleMesh>(shape->geometry);
         if (ctx.world.hasComponent<rendering::HiddenVisualComponent>(selected) || capture.worldConsumed || meshScale ||
-            !toolState.visible || !gizmo.enabled || !camera.valid ||
+            !toolState.visible || !gizmo.enabled || !camera.valid || selected == toolState.gridSelection ||
             (!workspace.isolated && workspace.activeWorkspace != ToolWorkspace::World) ||
             !isValidToolEntity(selected) || isToolInternalEntity(ctx.world, selected) ||
             linkedPrefabParent(ctx.world, selected) != INVALID_ENTITY ||

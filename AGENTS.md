@@ -234,7 +234,8 @@ VN API; do not add game action names, assets or settings-file policy to the engi
 
 ## Build and verification
 
-From the engine repository root, using a compatible existing build tree:
+For ordinary build verification, run from the engine repository root using a
+compatible existing build tree.
 
 ```sh
 cmake -S . -B build_release -DCMAKE_BUILD_TYPE=Release
@@ -253,6 +254,17 @@ inspect screenshots for visible changes. Keep genuine capability dependency
 conditions (for example tools requiring physics/rendering) in CMake. Reduced builds
 expose available leaf targets; the full facade still requires its complete composition.
 Do not recreate the removed CTest, benchmark or source-scanning suites unless requested.
+
+Always use **Debug** builds for profiling and performance comparisons, including
+the consuming application. Never use Release timings to assess performance.
+Do not change CMake compiler flags to improve performance. Keep the compiler
+settings identical across runs. Verify the active configuration before measuring.
+For a separate standalone Debug build, run from the engine repository root.
+
+```sh
+cmake -S . -B build/debug -DCMAKE_BUILD_TYPE=Debug
+cmake --build build/debug --parallel
+```
 
 For documentation-only changes validate links, public signatures, targets,
 examples and command working directories, then `git diff --check`. Build/run for

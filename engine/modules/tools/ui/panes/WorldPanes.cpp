@@ -218,7 +218,13 @@ namespace gts::tools
             changeDocument(std::move(command));
             return;
         }
-        const bool  expand = toggle || item.kind == ObjectKind::Generated;
+        const bool expand = toggle || item.kind == ObjectKind::Generated;
+        if (!expand && item.kind == ObjectKind::Grid && item.expandable && !item.expanded)
+        {
+            ToolCommand open(ToolCommandType::ToggleObject);
+            open.uintValue = item.entity.id;
+            commands.push(std::move(open));
+        }
         ToolCommand command(expand ? ToolCommandType::ToggleObject : ToolCommandType::SelectEntity);
         command.uintValue = item.entity.id;
         command.boolValue = view.additive;

@@ -89,6 +89,7 @@ namespace gts::tools
                         EngineToolStateComponent&,
                         const ToolCommand&,
                         std::optional<glm::vec3> position = std::nullopt);
+        const MarkerType* gridType(const scene::Node* node) const;
         void describeMarkers(const EcsControllerContext&, ToolShellView&, const scene::Node*);
         void snapMarker(const ECSWorld&, Entity, const scene::Marker&, TransformComponent&) const;
         void resetViewportForDocument(const std::string& definitionId);
@@ -143,6 +144,7 @@ namespace gts::tools
         Entity                                 strokeEntity = INVALID_ENTITY;
         std::optional<glm::vec2>               lastStamp;
         GridEditor                             gridEditor;
+        std::string                            gridFocus;
         ViewportSlice                          slice;
         WorkingPlanes                          planes;
         NodeInspector                          inspector;

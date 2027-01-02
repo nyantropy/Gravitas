@@ -168,6 +168,15 @@ namespace gts::tools
         record(std::move(action));
     }
 
+    const MarkerType* WorldEditorSession::gridType(const scene::Node* node) const
+    {
+        if (!markerCatalog || !node || !node->marker)
+            return nullptr;
+        const auto& types = markerCatalog->types;
+        const auto  type  = std::ranges::find(types, node->marker->type, &MarkerType::id);
+        return type != types.end() && type->gridPlane ? &*type : nullptr;
+    }
+
     void WorldEditorSession::describeMarkers(const EcsControllerContext& ctx,
                                              ToolShellView&              view,
                                              const scene::Node*          selected)
@@ -177,8 +186,9 @@ namespace gts::tools
         const auto& types   = markerCatalog->types;
         const auto& content = draft->content;
         if (!view.additions.empty())
-            for (uint32_t i = 0; i < types.size(); ++i)
-                view.additions.insert(view.additions.begin() + 1 + i, {1000000 + i, types[i].label});
+            for (uint32_t i = types.size(); i-- > 0;)
+                if (!types[i].gridPlane)
+                    view.additions.insert(view.additions.begin() + 1, {1000000 + i, types[i].label});
         auto&      world = ctx.world;
         const auto frame = transform::resolvedWorldMatrix(world, root);
         // Validation and guides depend on the draft. Placement and cuts can change every frame.
@@ -217,6 +227,8 @@ namespace gts::tools
         const auto limits = slice.interval();
         for (const auto& guide : markerPreview->guides)
         {
+            if (!gridFocus.empty() && (guide.gridPlane.empty() || guide.gridPlane != planes.selected))
+                continue;
             const auto  pose   = frame * guide.pose;
             const float radius = .5f * glm::dot(glm::abs(glm::vec3(pose[0].y, pose[1].y, pose[2].y)), guide.size);
             if (pose[3].y + radius < limits.x || pose[3].y - radius > limits.y)
@@ -228,6 +240,8 @@ namespace gts::tools
                                                             : debugdraw::DebugDrawColor::Cyan,
                               .012f);
         }
+        if (!gridFocus.empty())
+            return;
         // Find authored markers once before attaching preview children. A separate tree
         // search per marker is expensive in large compositions with many editable cells.
         std::vector<std::pair<Entity, const scene::Node*>> markers;
@@ -242,6 +256,8 @@ namespace gts::tools
             });
         for (const auto& [entity, node] : markers)
         {
+            if (gridType(node))
+                continue;
             if (std::holds_alternative<std::monostate>(node->source) && !world.hasComponent<BoundsComponent>(entity))
                 world.addComponent(entity, BoundsComponent{{-.2f, 0, -.2f}, {.2f, .4f, .2f}});
             const auto type = std::ranges::find(types, node->marker->type, &MarkerType::id);
@@ -293,7 +309,7 @@ namespace gts::tools
         selector.enumValues   = {{0, "None"}};
         for (uint32_t i = 0; i < types.size(); ++i)
         {
-            if (!accepts(types[i], CompositionDocument::target(selected)))
+            if (types[i].gridPlane || !accepts(types[i], CompositionDocument::target(selected)))
                 continue;
             selector.enumValues.push_back({i + 1, types[i].label});
             if (marker && types[i].id == marker->type)

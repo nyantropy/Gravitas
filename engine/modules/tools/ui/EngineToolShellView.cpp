@@ -212,7 +212,7 @@ namespace gts::tools
         if (canPlace)
             for (const auto& type : markerCatalog->types)
             {
-                if (!toolui::matchesSearch("marker:" + type.label, view.assetSearch))
+                if (type.gridPlane || !toolui::matchesSearch("marker:" + type.label, view.assetSearch))
                     continue;
                 auto& row     = view.assets.emplace_back();
                 row.id        = "marker:" + type.id;

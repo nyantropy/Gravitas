@@ -188,6 +188,7 @@ namespace gts::tools
             gridEditor.cancel();
             return;
         }
+        gridFocus.clear();
         gridEditor = {};
         planes     = {};
         slice      = {};
@@ -988,7 +989,8 @@ namespace gts::tools
                 const auto      target = state.selectedEntity;
                 CompositionEdit edit;
                 const auto*     owner = findNode(world, target, &edit.path);
-                if (std::holds_alternative<scene::Terrain>(node.source) || target == INVALID_ENTITY || target == root)
+                if (std::holds_alternative<scene::Terrain>(node.source) || target == INVALID_ENTITY || target == root ||
+                    gridType(owner))
                 {
                     place(ctx,
                           state,
@@ -1136,6 +1138,8 @@ namespace gts::tools
                 const auto*     selected = findNode(world, target, &edit.path);
                 if (!selected)
                     throw std::runtime_error("Generated objects and linked internals are read-only");
+                if (gridType(selected))
+                    throw std::runtime_error("Use the grid brush to edit this selection");
                 const Entity parent   = parentOf(world, target);
                 const auto&  node     = *selected;
                 const auto&  siblings = parent == root ? draft->content.children : findNode(world, parent)->children;
@@ -1210,7 +1214,8 @@ namespace gts::tools
                     if (newParent != root)
                     {
                         const auto* parentNode = findNode(world, newParent, &destination);
-                        if (!parentNode || std::holds_alternative<scene::PrefabReference>(parentNode->source))
+                        if (!parentNode || gridType(parentNode) ||
+                            std::holds_alternative<scene::PrefabReference>(parentNode->source))
                             throw std::runtime_error("Choose a parent in the current document");
                     }
                     if (std::ranges::equal(edit.path, destination | std::views::take(edit.path.size())))
@@ -1414,7 +1419,24 @@ namespace gts::tools
         const auto* selected         = findNode(world, selection);
         const bool  changedSelection = selection != revealed;
         revealed                     = selection;
-        if (selected && (changedSelection || parentChoices.empty()))
+        if (changedSelection)
+        {
+            if (const auto* type = gridType(selected))
+            {
+                // Replacing a draft after a stroke changes entity IDs, but keeps the active plane.
+                if (gridFocus != selected->marker->id)
+                {
+                    planes.selected = type->gridPlane(*selected->marker);
+                    gridFocus       = selected->marker->id;
+                }
+            }
+            else if (!gridFocus.empty())
+            {
+                gridFocus.clear();
+                gridEditor = {};
+            }
+        }
+        if (selected && gridFocus.empty() && (changedSelection || parentChoices.empty()))
         {
             parentChoices          = {{root.id, "Root"}};
             const auto listParents = [&](const auto& self, Entity owner, const std::string& prefix) -> void
@@ -1424,6 +1446,7 @@ namespace gts::tools
                 for (const Entity child : world.getComponent<HierarchyComponent>(owner).children)
                 {
                     if (child == selection || isLinkedPrefab(world, child) ||
+                        (owner == root && gridType(findNode(world, child))) ||
                         !world.hasComponent<scene::CompositionNodeComponent>(child))
                         continue;
                     const auto label = prefix + world.getComponent<HierarchyComponent>(child).ownedAttachmentName;
@@ -1482,6 +1505,7 @@ namespace gts::tools
             rename.value     = draft->content.name;
         }
         const auto* selected = updateHierarchy(ctx, state.selectedEntity);
+        state.gridSelection  = gridFocus.empty() ? INVALID_ENTITY : state.selectedEntity;
         draft->selectedRoots.clear();
         for (auto entity : state.selection)
         {
@@ -1499,7 +1523,7 @@ namespace gts::tools
             view.gizmos       = gizmo.enabled;
             view.snap         = gizmo.snapEnabled;
         }
-        view.canExtract    = selected != nullptr;
+        view.canExtract    = selected != nullptr && gridFocus.empty();
         view.canUndo       = draft->history.pending(false) != nullptr;
         view.canRedo       = draft->history.pending(true) != nullptr;
         view.canInspect    = world.hasComponent<TransformComponent>(revealed);
@@ -1522,7 +1546,10 @@ namespace gts::tools
             }
             else if (const auto* node = findNode(world, row.entity))
             {
-                row.nodeName = node->name;
+                if (gridType(node))
+                    row.kind = row.depth == 1 ? ObjectKind::Grid : ObjectKind::GridElement;
+                else
+                    row.nodeName = node->name;
             }
         }
         if (root != INVALID_ENTITY)
@@ -1532,6 +1559,8 @@ namespace gts::tools
         if (root != INVALID_ENTITY)
             slice.describe(view);
         describeMarkers(ctx, view, selected);
+        if (!gridFocus.empty() && state.selection.size() <= 1)
+            return;
         if (state.selection.size() > 1)
         {
             view.propertySections.clear();

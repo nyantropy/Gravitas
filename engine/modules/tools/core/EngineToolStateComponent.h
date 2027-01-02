@@ -23,6 +23,7 @@ namespace gts::tools
         std::vector<Entity>       selection;
         Entity                    extendPick{INVALID_ENTITY};
         Entity                    editingRoot{INVALID_ENTITY};
+        Entity                    gridSelection{INVALID_ENTITY};
         Entity                    pickedPlacementChild{INVALID_ENTITY};
         Entity                    hoveredEntity{std::numeric_limits<EntityId>::max()};
         EngineToolSelectionSource selectionSource = EngineToolSelectionSource::None;

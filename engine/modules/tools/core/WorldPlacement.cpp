@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "SliceRay.h"
 #include "EngineToolCameraStateComponent.h"
 #include "WorldEditorSession.h"
@@ -110,6 +111,16 @@ namespace gts::tools
                     const auto result = markerCatalog->viewport.paint(draft->content, *request, &change.after);
                     if (result.changed)
                     {
+                        // A brush may split or remove the selected patch. Keep its nearest surviving parent.
+                        const auto* children = &change.after.children;
+                        for (const auto& part : change.previous)
+                        {
+                            const auto node = std::ranges::find(*children, part, &scene::Node::name);
+                            if (node == children->end())
+                                break;
+                            change.selection.push_back(part);
+                            children = &node->children;
+                        }
                         CompositionEdit action;
                         action.change = std::move(change);
                         apply(ctx, action, true, state);

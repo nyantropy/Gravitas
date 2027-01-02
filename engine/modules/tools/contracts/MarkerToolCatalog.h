@@ -41,14 +41,16 @@ namespace gts::tools
         std::vector<MarkerField>  fields{};
         std::string               previewModel{};
         glm::vec3                 previewOffset{};
+        std::string (*gridPlane)(const scene::Marker&) = nullptr;
     };
 
     // Poses and guides are relative to the owning definition. Hosts never receive a preview world.
     struct MarkerGuide
     {
-        glm::mat4 pose{1};
-        glm::vec3 size{};
-        glm::vec3 color{1};
+        glm::mat4   pose{1};
+        glm::vec3   size{};
+        glm::vec3   color{1};
+        std::string gridPlane{};
     };
 
     struct MarkerToolCatalog

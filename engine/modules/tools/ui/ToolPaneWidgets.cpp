@@ -398,6 +398,12 @@ namespace gts::tools
             case ObjectKind::Actor:
                 icon.sync(context, "objects/actor", ToolTheme::curveViolet);
                 break;
+            case ObjectKind::Grid:
+                icon.sync(context, "objects/grid", ToolTheme::curveGreen);
+                break;
+            case ObjectKind::GridElement:
+                icon.sync(context, data.expandable ? "objects/generated" : "objects/grid", ToolTheme::iconMuted);
+                break;
             case ObjectKind::Group:
                 icon.sync(context, "objects/folder", ToolTheme::curveYellow);
                 break;

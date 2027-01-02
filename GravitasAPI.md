@@ -3611,6 +3611,16 @@ nonempty edit. Return guide lines in definition space and a short diagnostic.
 Rejection leaves the original and its history unchanged. No grid data is
 stored by the engine outside the host's ordinary composition edits.
 
+Set `MarkerType::gridPlane` for groups or patches maintained by a grid brush.
+The callback receives a borrowed marker and returns its working plane key.
+In World and the isolated prefab stage, these rows use a grid icon. Selecting
+one activates its plane and shows the plane, brush and slice controls. Set
+`MarkerGuide::gridPlane` to the corresponding key to show a guide during
+grid selection. Other guides and location arrows are hidden while focused.
+Grid marker types are omitted from manual placement and role menus.
+The host owns the hierarchy and writes new patches into it. A stroke
+keeps the selected path or its nearest surviving ancestor.
+
 #### Scene composition
 
 Supply `config.tools.markerCatalog` (`MarkerToolCatalog.h`) at startup. Each
