@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
+#include <stdexcept>
+#include <string_view>
 #include <utility>
 
 namespace gts::assets
@@ -117,18 +119,21 @@ namespace gts::assets
 
     RuntimeSourceAssetPolicy runtimeSourceAssetPolicy()
     {
+        const char* value = std::getenv("GTS_RUNTIME_ASSET_POLICY");
+        if (value)
+        {
+            const std::string_view policy(value);
+            if (policy == "strict")
+                return RuntimeSourceAssetPolicy::CookedOnly;
+            if (policy != "development")
+                throw std::invalid_argument("Invalid GTS_RUNTIME_ASSET_POLICY '" + std::string(policy) +
+                                            "' (expected strict or development)");
+        }
 #if defined(GTS_SHIPPING_BUILD) || defined(GTS_DISABLE_RUNTIME_SOURCE_ASSET_FALLBACK)
+        if (value)
+            throw std::invalid_argument("GTS_RUNTIME_ASSET_POLICY=development requires source fallback support");
         return RuntimeSourceAssetPolicy::CookedOnly;
 #else
-        const char* rawPolicy = std::getenv("GTS_RUNTIME_ASSET_POLICY");
-        if (rawPolicy == nullptr)
-            return RuntimeSourceAssetPolicy::DevelopmentFallback;
-
-        const std::string policy = lowercase(rawPolicy);
-
-        if (policy == "strict" || policy == "shipping" || policy == "cooked-only" || policy == "cooked_only")
-            return RuntimeSourceAssetPolicy::CookedOnly;
-
         return RuntimeSourceAssetPolicy::DevelopmentFallback;
 #endif
     }

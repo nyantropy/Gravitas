@@ -3999,9 +3999,11 @@ diagnostics go to standard error, output records to standard output, and success
 returns 0. Existing option ordering and importer/extension selection remain
 unchanged. The tool does not depend on the complete runtime or a graphics backend.
 
-Development loading permits source fallback where supported and reports its path.
-`GTS_RUNTIME_ASSET_POLICY=strict`, shipping policy or disabled source fallback
-requires compatible cooked content. Low-level direct mesh fallback is narrower
+Set `GTS_RUNTIME_ASSET_POLICY` to `strict` to require compatible cooked
+content or `development` to permit supported source fallback with diagnostics.
+Unset uses the build default. Shipping and cooked-only builds reject explicit
+development mode. Empty and unknown values fail startup.
+Low-level direct mesh fallback is narrower
 than complete-model source loading; use the model API for source glTF/GLB.
 Define `GTS_SHIPPING_BUILD` or `GTS_DISABLE_RUNTIME_SOURCE_ASSET_FALLBACK` when
 building `gravitas_cooked_assets` to enforce cooked-only policy at compile time;

@@ -1,9 +1,14 @@
 #include "GravitasEngine.h"
+#include "RuntimeAssetPolicy.h"
 #include "internal/GravitasEngineImpl.h"
 #include <memory>
 #include <utility>
 
-GravitasEngine::GravitasEngine(EngineConfig config) : impl(std::make_unique<Impl>(std::move(config))) {}
+GravitasEngine::GravitasEngine(EngineConfig config)
+{
+    gts::assets::runtimeSourceAssetPolicy();
+    impl = std::make_unique<Impl>(std::move(config));
+}
 
 GravitasEngine::~GravitasEngine() = default;
 
