@@ -70,7 +70,7 @@ namespace gts::tools
         void reopen(const EcsControllerContext& ctx, EngineToolStateComponent& state, const WorldReload& reload);
         void leaveWorld(ECSWorld& world);
         void finishStroke(ECSWorld& world);
-        void syncScene(ECSWorld& world, EngineToolStateComponent& state);
+        void syncScene(const EcsControllerContext& ctx, EngineToolStateComponent& state);
         void execute(const EcsControllerContext& ctx, const ToolCommand& command, EngineToolStateComponent& state);
         void placeAsset(const EcsControllerContext& ctx,
                         EngineToolStateComponent&   state,
@@ -104,7 +104,6 @@ namespace gts::tools
         const scene::Node* updateHierarchy(const EcsControllerContext& ctx, Entity selection);
         scene::Node*       findNode(const ECSWorld& world, Entity entity, NodePath* path = nullptr);
         void               record(CompositionEdit edit);
-        void               rescaleWater(ECSWorld& world, Entity entity, const scene::Node* node);
         void               place(const EcsControllerContext&        ctx,
                                  EngineToolStateComponent&          state,
                                  scene::Node                        node,

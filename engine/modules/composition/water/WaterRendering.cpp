@@ -1,4 +1,7 @@
 #include "Water.h"
+#include "SceneComposition.h"
+#include <limits>
+#include <stdexcept>
 #include "BoundsComponent.h"
 #include "DynamicMeshComponent.h"
 #include "ECSWorld.h"
@@ -36,12 +39,69 @@ namespace gts::scene
         const auto      frame = transform::resolvedWorldMatrix(world, entity);
         const glm::vec3 scale{
             glm::length(glm::vec3(frame[0])), glm::length(glm::vec3(frame[1])), glm::length(glm::vec3(frame[2]))};
-        const auto*   fall    = std::get_if<Waterfall>(&shape);
+        WaterGeometry prepared;
         const bool    rebuild = !previous || shape != previous->shape;
-        WaterGeometry geometryData;
         if (rebuild)
-            geometryData = geometry(scale);
+            prepared = geometry(scale);
+        realize(world, entity, catalog, scale, rebuild ? &prepared : nullptr, previous);
+    }
 
+    void Composition::rescaleWater(ECSWorld&                   world,
+                                   Entity                      entity,
+                                   const Node*                 node,
+                                   const glm::mat4&            proposedWorld,
+                                   const assets::AssetCatalog& catalog) const
+    {
+        struct Change
+        {
+            Entity        entity;
+            const Water&  water;
+            glm::vec3     scale;
+            WaterGeometry geometry;
+        };
+        std::vector<Change> changes;
+        const auto collect = [&](const auto& self, Entity current, const Node* source, const glm::mat4& pose) -> void
+        {
+            if (current == INVALID_ENTITY)
+                throw std::runtime_error("Missing composition attachment during transform");
+            if (const auto* water = source ? std::get_if<Water>(&source->source) : nullptr)
+            {
+                const auto before = transform::resolvedWorldMatrix(world, current);
+                glm::vec3  scale, original;
+                for (int i = 0; i < 3; ++i)
+                {
+                    scale[i]    = glm::length(glm::vec3(pose[i]));
+                    original[i] = glm::length(glm::vec3(before[i]));
+                }
+                // A world-preserving reparent round-trips through float matrix decomposition.
+                constexpr float roundoff = 8 * std::numeric_limits<float>::epsilon();
+                if (glm::any(glm::greaterThan(glm::abs(scale - original), roundoff * original)))
+                {
+                    water->validate(catalog);
+                    changes.push_back({current, *water, scale, water->geometry(scale)});
+                }
+            }
+            const auto* link  = source ? std::get_if<PrefabReference>(&source->source) : nullptr;
+            const auto& nodes = link ? link->definition->children : source ? source->children : children;
+            for (const auto& child : nodes)
+                self(self,
+                     transform::findAttachment(world, current, child.name),
+                     &child,
+                     pose * child.local.getModelMatrix());
+        };
+        collect(collect, entity, node, proposedWorld);
+        for (auto& change : changes)
+            change.water.realize(world, change.entity, catalog, change.scale, &change.geometry, nullptr);
+    }
+
+    void Water::realize(ECSWorld&                   world,
+                        Entity                      entity,
+                        const assets::AssetCatalog& catalog,
+                        glm::vec3                   scale,
+                        WaterGeometry*              geometryData,
+                        const Water*                previous) const
+    {
+        const auto*                          fall = std::get_if<Waterfall>(&shape);
         rendering::SurfaceMaterialDescriptor style;
         style.shaderFamily = MaterialShaderFamily::Water;
         style.texturePath  = catalog.resolve({assets::AssetKind::Texture, appearance.textureId}).path.generic_string();
@@ -49,9 +109,9 @@ namespace gts::scene
         style.water        = appearance.shading;
         style.baseColor    = appearance.tint;
         world.addComponent(entity, rendering::sharedSurfaceMaterialReference(world, style));
-        if (rebuild)
+        if (geometryData)
         {
-            publish(world, entity, std::move(geometryData.surface), geometryData.bounds);
+            publish(world, entity, std::move(geometryData->surface), geometryData->bounds);
             world.addComponent(entity, WaterVisualComponent{entity});
         }
         else if (previous->appearance.shading.displacement != style.water.displacement)
@@ -81,12 +141,12 @@ namespace gts::scene
                 transform::attachOwnedChild(world, child, entity, "@foam");
             }
             world.addComponent(child, rendering::sharedSurfaceMaterialReference(world, style));
-            if (rebuild)
-                publish(world, child, std::move(geometryData.fan), geometryData.bounds);
+            if (geometryData)
+                publish(world, child, std::move(geometryData->fan), geometryData->bounds);
         }
         else if (fan != INVALID_ENTITY)
             world.destroyEntity(fan);
-        if (!rebuild)
+        if (!geometryData)
             return;
         const auto old = transform::findAttachment(world, entity, "@spray");
         if (old != INVALID_ENTITY)

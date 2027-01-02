@@ -262,7 +262,7 @@ namespace gts::tools
             staging                           = true;
         }
         stage.markerCatalog = view.markerCatalog;
-        stage.syncScene(world, state);
+        stage.syncScene(preview, state);
         for (const auto& command : commands)
         {
             stage.finishStroke(world);
@@ -289,7 +289,7 @@ namespace gts::tools
             else
                 stage.execute(preview, command, state);
         }
-        stage.syncScene(world, state);
+        stage.syncScene(preview, state);
         assetEntity       = state.editingRoot;
         entry.composition = stage.currentDocument();
         stage.updateViewportEditing(preview, state, dragging);

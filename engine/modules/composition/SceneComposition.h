@@ -144,6 +144,11 @@ namespace gts::scene
                                                   const glm::mat4&            placementMatrix,
                                                   bool                        includeColliders = true) const;
         assets::AssetManifestBounds visualBounds(const assets::AssetCatalog& catalog) const;
+        void                        rescaleWater(ECSWorld&                   world,
+                                                 Entity                      entity,
+                                                 const Node*                 node,
+                                                 const glm::mat4&            proposedWorld,
+                                                 const assets::AssetCatalog& catalog) const;
         bool                        references(std::string_view prefabId) const;
         void                        save(const std::filesystem::path& path) const;
         Entity instantiate(const EcsControllerContext& context, const assets::AssetCatalog& catalog) const;

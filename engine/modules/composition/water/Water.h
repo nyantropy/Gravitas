@@ -89,6 +89,13 @@ namespace gts::scene
                                                                  const Water*                previous = nullptr) const;
 
         private:
+        friend struct Composition;
+        void realize(ECSWorld&                   world,
+                     Entity                      entity,
+                     const assets::AssetCatalog& catalog,
+                     glm::vec3                   scale,
+                     WaterGeometry*              geometryData,
+                     const Water*                previous) const;
         void validateAppearance() const;
     };
 } // namespace gts::scene

@@ -1369,6 +1369,10 @@ Pass the previous water value on source edits to reuse geometry for material
 changes. The entity owns its foam and spray. Water creates no collision.
 `WaterVisualComponent::owner` identifies the source entity on both
 pickable meshes. Reapply after a scale change without a previous value.
+For a subtree, call `Composition::rescaleWater(world, entity, node, proposedWorld, catalog)`
+before committing a validated transform. Use a null node for the composition
+root. It prepares all changed meshes before publishing them, including linked
+children. A preserved world scale leaves existing geometry intact.
 
 In World and Assets use **+ Add object → Water**. New shapes use the
 first normal texture in the catalogue. Choose **Flow texture** in

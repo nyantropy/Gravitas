@@ -142,7 +142,7 @@ namespace gts::tools
             }
         }
         if (activeWorkspace == ToolWorkspace::World)
-            worldEditor.syncScene(ctx.world, state);
+            worldEditor.syncScene(ctx, state);
         auto& ui    = *gts::ui::controllerContext(ctx).ui;
         auto* shell = dynamic_cast<EngineToolShellComposition*>(ui.findComposition(shellComposition));
         if (!shell)
@@ -177,7 +177,7 @@ namespace gts::tools
                     const auto doc = worldEditor.currentDocument();
                     if (!doc->path.empty())
                         worldEditor.restoreLayout(ctx, state);
-                    worldEditor.syncScene(ctx.world, state);
+                    worldEditor.syncScene(ctx, state);
                 }
                 if (activeWorkspace == ToolWorkspace::Assets && previous == ToolWorkspace::World)
                 {

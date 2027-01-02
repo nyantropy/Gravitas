@@ -143,17 +143,6 @@ namespace gts::tools
         return *editCatalog;
     }
 
-    void WorldEditorSession::rescaleWater(ECSWorld& world, Entity entity, const scene::Node* node)
-    {
-        if (node)
-            if (const auto* water = std::get_if<scene::Water>(&node->source))
-                water->apply(world, entity, catalog());
-        const auto* link     = node ? std::get_if<scene::PrefabReference>(&node->source) : nullptr;
-        const auto& children = link ? link->definition->children : node ? node->children : draft->content.children;
-        for (const auto& child : children)
-            rescaleWater(world, transform::findAttachment(world, entity, child.name), &child);
-    }
-
     scene::Node* WorldEditorSession::findNode(const ECSWorld& world, Entity entity, NodePath* path)
     {
         if (root == INVALID_ENTITY || entity == root || !world.hasComponent<HierarchyComponent>(entity))
@@ -271,8 +260,9 @@ namespace gts::tools
         hidden.clear();
     }
 
-    void WorldEditorSession::syncScene(ECSWorld& world, EngineToolStateComponent& state)
+    void WorldEditorSession::syncScene(const EcsControllerContext& ctx, EngineToolStateComponent& state)
     {
+        auto& world = ctx.world;
         if (sceneAnchor != INVALID_ENTITY && transform::findAttachment(world, sceneAnchor, draft->openedId) != root)
         {
             gridDisplay.clear(world);
@@ -333,39 +323,28 @@ namespace gts::tools
         if (unchanged(after))
             return;
 
-        const auto completed = after;
-        if (before.scale != completed.scale)
-        {
-            const auto* selected = findNode(world, entity);
-            if (selected || entity == root)
-            {
-                try
-                {
-                    rescaleWater(world, entity, selected);
-                }
-                catch (const std::exception& error)
-                {
-                    world.getComponent<TransformComponent>(entity) = before;
-                    transform::markDirty(world, entity);
-                    rescaleWater(world, entity, selected);
-                    state.status = error.what();
-                    return;
-                }
-            }
-        }
+        // The gizmo shows a tentative pose during the drag. Commit from the last accepted pose.
         CompositionEdit edit;
-        edit.change = TransformEdit{before, completed};
-        if (entity == root)
-            draft->content.placement = completed;
-        else if (auto* node = findNode(world, entity, &edit.path))
-            node->local = completed;
-        else
+        edit.change = TransformEdit{before, after};
+        after = before;
+        transform::markDirty(world, entity);
+        if (entity != root && !findNode(world, entity, &edit.path))
         {
             edit.path.clear();
             edit.liveTarget = liveTargets.size();
             liveTargets.push_back(entity);
         }
-
+        try
+        {
+            apply(ctx, edit, true, state);
+        }
+        catch (const std::exception& error)
+        {
+            if (edit.liveTarget)
+                liveTargets.pop_back();
+            state.status = error.what();
+            return;
+        }
         state.status =
             entityDisplayName(world, entity) + (!edit.liveTarget ? "  |  Document changed" : "  |  Live edit");
         record(std::move(edit));
@@ -510,6 +489,14 @@ namespace gts::tools
             const auto&  destination = relocation && forward ? relocation->destination : edit.path;
             const Entity newParent   = relocation ? parentFor(destination) : parentOf(world, entity);
             physics::validateColliderHierarchy(world, entity, newParent, pose);
+            if (node || entity == root)
+            {
+                auto proposed = pose.getModelMatrix();
+                if (newParent != INVALID_ENTITY)
+                    proposed = transform::resolvedWorldMatrix(world, newParent) * proposed;
+                if (glm::mat3(proposed) != glm::mat3(transform::resolvedWorldMatrix(world, entity)))
+                    draft->content.rescaleWater(world, entity, node, proposed, catalog());
+            }
             if (relocation)
             {
                 const auto& name     = destination.back();
@@ -530,25 +517,10 @@ namespace gts::tools
             }
 
             auto&      target   = world.getComponent<TransformComponent>(entity);
-            const auto previous = target;
             target.position     = pose.position;
             target.rotation     = pose.rotation;
             target.scale        = pose.scale;
             transform::markDirty(world, entity);
-            if ((node || entity == root) && !relocation && previous.scale != pose.scale)
-            {
-                try
-                {
-                    rescaleWater(world, entity, node);
-                }
-                catch (...)
-                {
-                    world.getComponent<TransformComponent>(entity) = previous;
-                    transform::markDirty(world, entity);
-                    rescaleWater(world, entity, node);
-                    throw;
-                }
-            }
             if (node)
                 node->local = pose;
             else if (entity == root)
