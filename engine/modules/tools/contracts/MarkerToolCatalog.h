@@ -3,6 +3,7 @@
 #include <optional>
 #include <string>
 #include <vector>
+#include "ViewportEditing.h"
 #include "GlmConfig.h"
 
 namespace gts::scene
@@ -53,6 +54,7 @@ namespace gts::tools
     struct MarkerToolCatalog
     {
         std::vector<MarkerType> types;
+        ViewportEditing viewport;
         std::optional<glm::mat4> (*snap)(const scene::Composition&, const scene::Marker&, glm::vec3) = nullptr;
         std::vector<MarkerGuide> (*guides)(const scene::Composition&)                                = nullptr;
         void (*validate)(const scene::Composition&)                                                  = nullptr;

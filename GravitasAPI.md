@@ -3569,6 +3569,14 @@ relative to the cooked material and keep their own build dependencies.
 Material IDs are unique across folders. Assign materials to model slots.
 `CompositionLibrary::placement` accepts models and prefabs only.
 
+#### Viewport editing
+
+The host registers optional viewport descriptions through
+`config.tools.markerCatalog.viewport` in `MarkerToolCatalog.h`. Descriptions
+use definition-local coordinates. Both World and the isolated prefab stage
+use the owning composition draft. Host callbacks borrow their arguments only
+for the call and must never retain tool, scene or preview state.
+
 #### Scene composition
 
 Supply `config.tools.markerCatalog` (`MarkerToolCatalog.h`) at startup. Each

@@ -14,6 +14,9 @@ gravitas_enable_warnings(gravitas_tools)
 add_library(gravitas_tools_runtime_access INTERFACE)
 target_include_directories(gravitas_tools_runtime_access INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/runtime")
 target_include_directories(gravitas_tools PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/workingplanes"
+    "${CMAKE_CURRENT_SOURCE_DIR}/viewportslicing"
+    "${CMAKE_CURRENT_SOURCE_DIR}/gridediting"
     "${CMAKE_CURRENT_SOURCE_DIR}/input"
     "${CMAKE_CURRENT_SOURCE_DIR}/core"
     "${CMAKE_CURRENT_SOURCE_DIR}/ui"
