@@ -98,16 +98,15 @@ namespace gts::tools
         const auto& camera = world.getSingleton<ActiveCameraViewStateComponent>();
         const auto  ray =
             camera.valid ? buildToolPickRay(camera, capture.viewportPointerX, capture.viewportPointerY) : std::nullopt;
-        const auto               hit = ray ? pickToolEntity(world, *ray, root, assetPreview) : std::nullopt;
-        std::optional<glm::vec3> grid;
-        if (!hit && ray && ray->direction.y < -.0001f && world.hasAny<EngineToolWorkspaceComponent>() &&
-            world.getSingleton<EngineToolWorkspaceComponent>().isolated)
+        std::optional<EngineToolHit> hit;
+        if (ray)
         {
-            const float distance = -ray->origin.y / ray->direction.y;
-            if (distance > 0)
-                grid = ray->origin + ray->direction * distance;
+            hit = planes.active() ? planes.hit(*ray) : pickToolEntity(world, *ray, root, assetPreview);
+            if (!hit && !planes.active() && ray->direction.y < 0 && world.hasAny<EngineToolWorkspaceComponent>() &&
+                world.getSingleton<EngineToolWorkspaceComponent>().isolated)
+                hit = WorkingPlanes{}.hit(*ray);
         }
-        if (!hit && !grid)
+        if (!hit)
         {
             clearAssetPreview(world);
             if (released)
@@ -115,7 +114,7 @@ namespace gts::tools
             return;
         }
 
-        const auto point = grid ? *grid : ray->origin + ray->direction * hit->distance;
+        const auto point = ray->origin + ray->direction * hit->distance;
         if (!drag.markerType.empty())
         {
             try
@@ -135,7 +134,8 @@ namespace gts::tools
         {
             clearAssetPreview(world);
             // Dropping on a closed placement opens its definition only when no document is active.
-            if (hit && root == INVALID_ENTITY && !draft->creating && draft->definitionId.empty())
+            if (hit->selection != INVALID_ENTITY && root == INVALID_ENTITY && !draft->creating &&
+                draft->definitionId.empty())
             {
                 for (auto item = hit->selection; item != INVALID_ENTITY; item = parentOf(world, item))
                 {
@@ -274,7 +274,8 @@ namespace gts::tools
         }
         if (!ray)
             return;
-        const auto surface = pickToolEntity(world, *ray, root, entity);
+        const auto surface =
+            planes.active() && !downward ? planes.hit(*ray) : pickToolEntity(world, *ray, root, entity);
         if (!surface)
         {
             if (downward || capture.primaryPressed)
