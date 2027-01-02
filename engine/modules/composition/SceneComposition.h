@@ -65,7 +65,8 @@ namespace gts::scene
         std::shared_ptr<const Composition> definition;
     };
 
-    using NodeSource = std::variant<std::monostate, Visual, PointLightComponent, Effect, PrefabReference, Terrain, Water>;
+    using NodeSource =
+        std::variant<std::monostate, Visual, PointLightComponent, Effect, PrefabReference, Terrain, Water>;
 
     struct Marker
     {
@@ -112,6 +113,13 @@ namespace gts::scene
         instantiate(const EcsControllerContext& context, Entity parent, const assets::AssetCatalog& catalog) const;
     };
 
+    struct SpatialBounds
+    {
+        const Node&                 node;
+        assets::AssetManifestBounds bounds;
+        bool                        collider;
+    };
+
     struct ResolvedMarker
     {
         const Node& node;
@@ -132,6 +140,9 @@ namespace gts::scene
         std::string                 nextMarkerId(std::string_view type) const;
         void                        renewMarkerIds(Node& duplicate) const;
 
+        std::vector<SpatialBounds>  spatialBounds(const assets::AssetCatalog& catalog,
+                                                  const glm::mat4&            placementMatrix,
+                                                  bool                        includeColliders = true) const;
         assets::AssetManifestBounds visualBounds(const assets::AssetCatalog& catalog) const;
         bool                        references(std::string_view prefabId) const;
         void                        save(const std::filesystem::path& path) const;

@@ -3828,7 +3828,14 @@ fresh library to read edits. To create a link in code use
 `PrefabReference{"Gate", library.prefab("Gate")}`.
 Saving preserves the reference. Each instantiation borrows the supplied AssetCatalog and creates independent entities and colliders.
 
-On resolved definitions, `visualBounds(catalog)` includes nested model and terrain
+On resolved definitions, `spatialBounds(catalog, placementMatrix)` returns
+world-axis boxes for each model, terrain, water surface and active collider.
+Node references borrow the resolved composition. Links replace the definition's
+placement. Explicit collider lists replace model defaults, including empty lists.
+Primitive boxes enclose the transformed local bounds. Mesh bounds require the
+catalogue's cooked collision mesh. Pass false as the third argument for visuals
+alone. Use `AssetManifestBounds::transformed(matrix)` for a transformed box.
+`visualBounds(catalog)` aggregates nested model, water and terrain
 bounds in root-local space, with the origin for an empty assembly. Use
 `references(prefabId)` to check direct and nested links before placement.
 Use `library.placement({gts::assets::AssetKind::Prefab, "Gate"})` or a model

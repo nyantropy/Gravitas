@@ -16,6 +16,16 @@
 
 namespace gts::assets
 {
+    AssetManifestBounds AssetManifestBounds::transformed(const glm::mat4& matrix) const
+    {
+        const auto middle = glm::vec3(matrix * glm::vec4((min + max) * 0.5f, 1));
+        const auto half   = (max - min) * 0.5f;
+        const auto extent = glm::abs(glm::vec3(matrix[0])) * half.x +
+                            glm::abs(glm::vec3(matrix[1])) * half.y +
+                            glm::abs(glm::vec3(matrix[2])) * half.z;
+        return {middle - extent, middle + extent};
+    }
+
     namespace
     {
         constexpr std::array colorNames{"combined", "solid", "vertex_color", "texture"};

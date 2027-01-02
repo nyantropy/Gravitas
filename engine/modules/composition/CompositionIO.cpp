@@ -1,6 +1,7 @@
 #include "Uuid.h"
 #include "water/WaterIO.h"
 #include "SceneComposition.h"
+#include "AssetColliders.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -310,9 +311,9 @@ namespace gts::scene
 
     std::vector<ResolvedMarker> Composition::markers(const glm::mat4& placementMatrix) const
     {
-        std::vector<ResolvedMarker>     result;
+        std::vector<ResolvedMarker>          result;
         std::unordered_set<std::string_view> ids;
-        const auto                      check = [&](const Marker& value)
+        const auto                           check = [&](const Marker& value)
         {
             if (!validCompositionName(value.id) || !validCompositionName(value.type) || !ids.insert(value.id).second)
                 throw std::runtime_error(name + ": invalid or duplicate marker " + value.id + " (" + value.type + ")");
@@ -580,11 +581,12 @@ namespace gts::scene
         }
     }
 
-    assets::AssetManifestBounds Composition::visualBounds(const assets::AssetCatalog& catalog) const
+    std::vector<SpatialBounds> Composition::spatialBounds(const assets::AssetCatalog& catalog,
+                                                          const glm::mat4&            placementMatrix,
+                                                          bool                        includeColliders) const
     {
-        glm::vec3  low(std::numeric_limits<float>::max());
-        glm::vec3  high(std::numeric_limits<float>::lowest());
-        const auto include =
+        std::vector<SpatialBounds> result;
+        const auto                 include =
             [&](const auto& self, const std::vector<scene::Node>& nodes, const glm::mat4& parent) -> void
         {
             for (const auto& node : nodes)
@@ -593,11 +595,12 @@ namespace gts::scene
                 const auto* visual  = std::get_if<scene::Visual>(&node.source);
                 const auto* terrain = std::get_if<scene::Terrain>(&node.source);
                 const auto* water   = std::get_if<Water>(&node.source);
+                const auto* model   = visual ? &catalog.model(visual->modelId) : nullptr;
                 if (visual || terrain || water)
                 {
                     assets::AssetManifestBounds box;
                     if (visual)
-                        box = catalog.model(visual->modelId).bounds;
+                        box = model->bounds;
                     else if (water)
                         box = water
                                   ->geometry({glm::length(glm::vec3(matrix[0])),
@@ -610,21 +613,45 @@ namespace gts::scene
                         box.min                  = {-terrain->size.x / 2, bottom, -terrain->size.y / 2};
                         box.max                  = {terrain->size.x / 2, top, terrain->size.y / 2};
                     }
-                    const auto middle = glm::vec3(matrix * glm::vec4((box.min + box.max) * 0.5f, 1));
-                    const auto half   = (box.max - box.min) * 0.5f;
-                    const auto extent = glm::abs(glm::vec3(matrix[0])) * half.x +
-                                        glm::abs(glm::vec3(matrix[1])) * half.y +
-                                        glm::abs(glm::vec3(matrix[2])) * half.z;
-                    low               = glm::min(low, middle - extent);
-                    high              = glm::max(high, middle + extent);
+                    result.push_back({node, box.transformed(matrix), false});
+                }
+                if (includeColliders && (node.colliders || model))
+                {
+                    if (node.colliders)
+                        node.validateColliders(*node.colliders);
+                    for (const auto& shape : node.colliders ? *node.colliders : model->colliders)
+                    {
+                        shape.validatePlacement(matrix);
+                        const auto                  pose = matrix * shape.localBoundsTransform().getModelMatrix();
+                        assets::AssetManifestBounds box;
+                        if (std::holds_alternative<physics::TriangleMesh>(shape.geometry))
+                            box = assets::collisionMeshBounds(*model, catalog.resources());
+                        result.push_back({node, box.transformed(pose), true});
+                    }
                 }
                 if (const auto* link = std::get_if<scene::PrefabReference>(&node.source))
+                {
+                    if (!link->definition || link->definition->id != link->id)
+                        throw std::invalid_argument("Unresolved prefab: " + link->id);
                     self(self, link->definition->children, matrix);
+                }
                 else
                     self(self, node.children, matrix);
             }
         };
-        include(include, children, glm::mat4(1));
+        include(include, children, placementMatrix);
+        return result;
+    }
+
+    assets::AssetManifestBounds Composition::visualBounds(const assets::AssetCatalog& catalog) const
+    {
+        glm::vec3 low(std::numeric_limits<float>::max());
+        glm::vec3 high(std::numeric_limits<float>::lowest());
+        for (const auto& entry : spatialBounds(catalog, glm::mat4(1), false))
+        {
+            low  = glm::min(low, entry.bounds.min);
+            high = glm::max(high, entry.bounds.max);
+        }
         if (low.x <= high.x)
             return {low, high};
         return {glm::vec3(0), glm::vec3(0)};

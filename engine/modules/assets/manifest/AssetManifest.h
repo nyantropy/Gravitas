@@ -31,6 +31,7 @@ namespace gts::assets
         glm::vec3 min{-0.5f};
         glm::vec3 max{0.5f};
 
+        AssetManifestBounds transformed(const glm::mat4& matrix) const;
         bool operator==(const AssetManifestBounds&) const = default;
     };
 
