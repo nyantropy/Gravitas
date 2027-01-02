@@ -191,6 +191,8 @@ namespace gts::tools
             replaceChild(world, anchor, next->definitionId, replacement);
         if (sceneAnchor == INVALID_ENTITY && world.hasComponent<TransformComponent>(root))
             world.destroyEntity(root);
+        if (next->definitionId != draft->definitionId)
+            planes = {};
         draft = std::move(next);
         draft->history.forgetTransient();
         liveTargets.clear();
@@ -622,6 +624,8 @@ namespace gts::tools
         scene::CompositionLibrary library(projectResources());
         if (!draft->openedId.empty())
         {
+            reload.planeKey    = planes.selected;
+            reload.planeHeight = planes.manualHeight;
             reload.file        = draft->openedId;
             reload.destination = draft->path;
             const auto path    = library.catalog().resolve({assets::AssetKind::Prefab, draft->openedId}).path;
@@ -671,6 +675,8 @@ namespace gts::tools
             draft->path         = reload.destination;
             draft->openedId     = reload.file;
             draft->definitionId = reload.file;
+            planes.selected     = reload.planeKey;
+            planes.manualHeight = reload.planeHeight;
             draft->revision     = reload.revision;
             draft->history.markSaved();
         }

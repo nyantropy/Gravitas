@@ -11,6 +11,7 @@
 #include "TransformDirtyHelpers.h"
 #include "TransformComponent.h"
 #include "CameraDescriptionComponent.h"
+#include "BoundsComponent.h"
 #include "DebugDrawPrimitives.h"
 #include "ECSWorld.h"
 namespace gts::tools

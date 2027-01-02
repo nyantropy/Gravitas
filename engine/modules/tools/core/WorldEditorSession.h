@@ -41,6 +41,8 @@ namespace gts::tools
 
     struct WorldReload
     {
+        std::string                               planeKey;
+        float                                     planeHeight = 0;
         std::string                               sceneName;
         std::string                               selectedPlacement;
         std::filesystem::path                     destination;
