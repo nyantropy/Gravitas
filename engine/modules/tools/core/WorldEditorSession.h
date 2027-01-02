@@ -91,6 +91,7 @@ namespace gts::tools
                         std::optional<glm::vec3> position = std::nullopt);
         void describeMarkers(const EcsControllerContext&, ToolShellView&, const scene::Node*);
         void snapMarker(const ECSWorld&, Entity, const scene::Marker&, TransformComponent&) const;
+        void resetViewportForDocument(const std::string& definitionId);
         void replaceDocument(const EcsControllerContext&,
                              EngineToolStateComponent&,
                              const scene::Composition&,

@@ -179,6 +179,18 @@ namespace gts::tools
         return draft;
     }
 
+    void WorldEditorSession::resetViewportForDocument(const std::string& definitionId)
+    {
+        if (definitionId == draft->definitionId)
+        {
+            gridEditor.cancel();
+            return;
+        }
+        gridEditor = {};
+        planes     = {};
+        slice      = {};
+    }
+
     void WorldEditorSession::mount(const EcsControllerContext&          ctx,
                                    EngineToolStateComponent&            state,
                                    std::shared_ptr<CompositionDocument> next,
@@ -193,12 +205,7 @@ namespace gts::tools
             replaceChild(world, anchor, next->definitionId, replacement);
         if (sceneAnchor == INVALID_ENTITY && world.hasComponent<TransformComponent>(root))
             world.destroyEntity(root);
-        if (next->definitionId != draft->definitionId)
-        {
-            planes = {};
-            slice  = {};
-        }
-        gridEditor.cancel();
+        resetViewportForDocument(next->definitionId);
         draft = std::move(next);
         draft->history.forgetTransient();
         liveTargets.clear();
@@ -1368,6 +1375,7 @@ namespace gts::tools
                 if (root != INVALID_ENTITY && sceneAnchor == INVALID_ENTITY)
                     world.destroyEntity(root);
 
+                resetViewportForDocument(name);
                 draft = std::make_shared<CompositionDocument>();
                 liveTargets.clear();
                 renameAfterLoad     = command.boolValue;
