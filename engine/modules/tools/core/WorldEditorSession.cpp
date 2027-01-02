@@ -1,3 +1,4 @@
+#include "EngineToolWorkspaceComponent.h"
 #include "VisualAsset.h"
 #include "WorldEditorSession.h"
 #include "PrefabSelection.h"
@@ -192,7 +193,10 @@ namespace gts::tools
         if (sceneAnchor == INVALID_ENTITY && world.hasComponent<TransformComponent>(root))
             world.destroyEntity(root);
         if (next->definitionId != draft->definitionId)
+        {
             planes = {};
+            slice  = {};
+        }
         draft = std::move(next);
         draft->history.forgetTransient();
         liveTargets.clear();
@@ -219,6 +223,8 @@ namespace gts::tools
 
     void WorldEditorSession::leaveWorld(ECSWorld& world)
     {
+        slice = {};
+        slice.publish(world);
         finishStroke(world);
         if (world.hasAny<EngineToolStateComponent>())
             draft->bookmark = tree.bookmark(world, root, world.getSingleton<EngineToolStateComponent>().selectedEntity);

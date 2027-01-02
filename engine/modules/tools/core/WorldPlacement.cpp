@@ -1,5 +1,4 @@
 #include "SliceRay.h"
-#include "clipping/HeightClip.h"
 #include "EngineToolCameraStateComponent.h"
 #include "WorldEditorSession.h"
 #include "NodeInspector.h"
@@ -82,20 +81,9 @@ namespace gts::tools
             planes = {};
         const auto* asset = drag.asset;
         slice.update(planes);
-        if (world.hasAny<ActiveCameraViewStateComponent>())
-        {
-            const auto& view     = world.getSingleton<ActiveCameraViewStateComponent>();
-            const bool  isolated = world.hasAny<EngineToolWorkspaceComponent>() &&
-                                   world.getSingleton<EngineToolWorkspaceComponent>().isolated;
-            if (view.valid && (isolated || (world.hasAny<EngineToolCameraStateComponent>() &&
-                                            world.getSingleton<EngineToolCameraStateComponent>().toolCameraEntity ==
-                                                view.activeCamera)))
-                rendering::setHeightClip(world,
-                                         view.activeCamera,
-                                         root != INVALID_ENTITY && (slice.lower || slice.upper)
-                                             ? std::optional{slice.interval()}
-                                             : std::nullopt);
-        }
+        if (root == INVALID_ENTITY)
+            slice = {};
+        slice.publish(world);
         if (!asset && drag.markerType.empty() && drag.effectId.empty() && !drag.pointLight)
         {
             clearAssetPreview(world);

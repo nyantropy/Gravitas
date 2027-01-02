@@ -3,8 +3,29 @@
 #include "ToolPane.h"
 #include "ToolPropertyTypes.h"
 #include <stdexcept>
+#include "ActiveCameraViewStateComponent.h"
+#include "EngineToolWorkspaceComponent.h"
+#include "EngineToolCameraStateComponent.h"
+#include "CameraDescriptionComponent.h"
+#include "ECSWorld.h"
+#include "clipping/HeightClip.h"
 namespace gts::tools
 {
+    void ViewportSlice::publish(ECSWorld& world) const
+    {
+        if (world.hasAny<ActiveCameraViewStateComponent>())
+        {
+            const auto& view     = world.getSingleton<ActiveCameraViewStateComponent>();
+            const bool  isolated = world.hasAny<EngineToolWorkspaceComponent>() &&
+                                   world.getSingleton<EngineToolWorkspaceComponent>().isolated;
+            if (view.valid && world.hasComponent<CameraDescriptionComponent>(view.activeCamera) &&
+                (isolated ||
+                 (world.hasAny<EngineToolCameraStateComponent>() &&
+                  world.getSingleton<EngineToolCameraStateComponent>().toolCameraEntity == view.activeCamera)))
+                rendering::setHeightClip(
+                    world, view.activeCamera, (lower || upper) ? std::optional{interval()} : std::nullopt);
+        }
+    }
     void ViewportSlice::command(const ToolCommand& input)
     {
         auto next = *this;

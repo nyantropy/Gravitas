@@ -1,6 +1,7 @@
 #pragma once
 #include "GlmConfig.h"
 #include <optional>
+class ECSWorld;
 namespace gts::tools
 {
     struct ToolCommand;
@@ -13,6 +14,7 @@ namespace gts::tools
         void      command(const ToolCommand& input);
         void      describe(ToolShellView& view) const;
         void      update(const WorkingPlanes& planes);
+        void      publish(ECSWorld& world) const;
         glm::vec2 interval() const;
     };
 } // namespace gts::tools
