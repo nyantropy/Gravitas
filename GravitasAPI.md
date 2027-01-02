@@ -1347,6 +1347,23 @@ uses the single-sided surface default.
 
 ### Water surfaces
 
+Use [`water/Water.h`](engine/modules/composition/water/Water.h) for cosmetic
+water. `gts::scene::Water` owns its `WaterAppearance` and one shape.
+`PaintedWater::fill` fills a bounded XZ mask. `paint(cell, radius, erase)`
+changes a disk in cell units and merges horizontal runs. A `Watercourse`
+flows from first point to last and uses full bank widths. A `Waterfall`
+has independent local lip and landing, a unit XZ width direction and
+positive endpoint widths. Landing Y must be lower. Set fan and spray to
+zero for an open drop. An optional particle ID supplies spray.
+
+The CPU target `gravitas_composition_io` provides `Water::geometry` for
+local indexed meshes and bounds. Pass the positive lengths of the placement
+basis vectors for metre-based sampling. Invalid shapes throw.
+`validate(catalog)` checks appearance and references. In a rendering world
+call `apply(world, entity, catalog)` on a transformed entity after parenting.
+Pass the previous water value on source edits to reuse geometry for material
+changes. The entity owns its foam and spray. Water creates no collision.
+
 For a rigid mesh, author a `SurfaceMaterialDescriptor` with
 `MaterialShaderFamily::Water`. Use a repeating linear tangent-space normal map
 with wave height in alpha. Cook it with `--texture-role normal`. Supply UVs,

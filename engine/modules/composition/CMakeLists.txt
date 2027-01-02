@@ -1,14 +1,14 @@
-add_library(gravitas_composition_io STATIC CompositionIO.cpp)
+add_library(gravitas_composition_io STATIC CompositionIO.cpp water/Water.cpp)
 target_compile_features(gravitas_composition_io PUBLIC cxx_std_20)
 gravitas_enable_warnings(gravitas_composition_io)
 target_include_directories(gravitas_composition_io PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(gravitas_composition_io PUBLIC gravitas_transform gravitas_rendering_contracts gravitas_asset_manifest)
+target_link_libraries(gravitas_composition_io PUBLIC gravitas_transform gravitas_asset_contracts gravitas_rendering_contracts gravitas_asset_manifest)
 
 if(NOT GTS_ENABLE_RENDERING)
     return()
 endif()
 
-add_library(gravitas_composition STATIC SceneComposition.cpp Terrain.cpp)
+add_library(gravitas_composition STATIC SceneComposition.cpp Terrain.cpp water/WaterRendering.cpp)
 target_compile_features(gravitas_composition PUBLIC cxx_std_20)
 gravitas_enable_warnings(gravitas_composition)
 target_include_directories(gravitas_composition PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")

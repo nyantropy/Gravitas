@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "GlmConfig.h"
+#include "WaterSurface.h"
 #include "TextureColorSpace.h"
 #include "AssetMaterialTypes.h"
 #include "ResourceTypes.h"
@@ -135,19 +136,6 @@ struct ToonShading
     float                  highlightThreshold = 0.97f;
     float                  highlightSoftness  = 0.015f;
     float                  highlightStrength  = 0.0f;
-};
-
-struct WaterSurface
-{
-    glm::vec2 flowVelocity{0.0f};
-    float     displacement = 0.0f;
-    float     turbulence   = 0.2f;
-    glm::vec3 deepColor{0.01f, 0.08f, 0.12f};
-    float     absorption = 1.0f;
-    float     refraction = 0.012f;
-    float     foam       = 0.0f;
-
-    bool operator==(const WaterSurface&) const = default;
 };
 
 struct MaterialGpuParameters
