@@ -92,8 +92,14 @@ void InputBindingRegistry::unbind(const std::string& action, const InputTrigger&
     clearSimulationEdges();
 }
 
+void InputBindingRegistry::allowModifiersWhileHeld(const std::string& action, const std::string& heldAction)
+{
+    modifierRoutes[action] = heldAction;
+}
+
 void InputBindingRegistry::unbindAll(const std::string& action)
 {
+    modifierRoutes.erase(action);
     std::erase_if(bindings,
                   [&](const InputBinding& binding)
                   {
@@ -120,6 +126,7 @@ void InputBindingRegistry::rebind(const std::string&  action,
 
 void InputBindingRegistry::loadBindings(const std::vector<InputBinding>& newBindings)
 {
+    modifierRoutes.clear();
     bindings = newBindings;
     rebuildActionIndex();
     clearSimulationEdges();
@@ -132,6 +139,7 @@ std::vector<InputBinding> InputBindingRegistry::exportBindings() const
 
 void InputBindingRegistry::clearAllBindings()
 {
+    modifierRoutes.clear();
     bindings.clear();
     bindingsByAction.clear();
     clearActionRuntimeState();
@@ -349,11 +357,23 @@ void InputBindingRegistry::update(const InputSnapshot&              rawInput,
         std::vector<const InputBinding*> candidates;
         const std::string*               owner = nullptr;
         std::vector<std::string>         conflicts;
+
+        void add(const InputBinding& binding)
+        {
+            candidates.push_back(&binding);
+            if (binding.passthrough)
+                return;
+            if (!owner)
+                owner = &binding.action;
+            else if (*owner != binding.action)
+                conflicts.push_back(binding.action);
+        }
     };
 
     const auto processContext = [&](const std::string& context)
     {
         std::unordered_map<ConsumedInput, TriggerGroup, ConsumedInputHash> groups;
+        std::vector<const InputBinding*>                                   routed;
         for (const auto& binding : bindings)
         {
             if (binding.context != context)
@@ -364,8 +384,7 @@ void InputBindingRegistry::update(const InputSnapshot&              rawInput,
             if (binding.trigger.type == InputTrigger::Type::Key)
                 effectiveModifiers =
                     effectiveModifiers & ~modifierFlagForKey(static_cast<GtsKey>(binding.trigger.code));
-            if (effectiveModifiers != binding.trigger.modifiers)
-                continue;
+
             if (!isTriggerActive(rawInput, binding.trigger, ActivationMode::Held) &&
                 !isTriggerActive(rawInput, binding.trigger, ActivationMode::Pressed) &&
                 !isTriggerActive(rawInput, binding.trigger, ActivationMode::Released))
@@ -383,14 +402,40 @@ void InputBindingRegistry::update(const InputSnapshot&              rawInput,
             if (consumed.contains(consumedInput))
                 continue;
 
-            auto& group = groups[consumedInput];
-            group.candidates.push_back(&binding);
-            if (binding.passthrough)
+            if (effectiveModifiers != binding.trigger.modifiers)
+            {
+                if (modifierRoutes.contains(binding.action) &&
+                    (effectiveModifiers & binding.trigger.modifiers) == binding.trigger.modifiers)
+                {
+                    auto chord = binding.trigger;
+                    chord.modifiers = effectiveModifiers;
+                    if (!getActionForTrigger(chord, context))
+                        routed.push_back(&binding);
+                }
                 continue;
-            if (!group.owner)
-                group.owner = &binding.action;
-            else if (*group.owner != binding.action)
-                group.conflicts.push_back(binding.action);
+            }
+
+            groups[consumedInput].add(binding);
+        }
+
+        // Only an exact, routed hold can supply modifiers in this context.
+        // Resolve all exceptions before inserting any, so they cannot activate each other.
+        std::erase_if(routed,
+                      [&](const InputBinding* binding)
+                      {
+                          const auto& held = modifierRoutes.at(binding->action);
+                          for (const auto& [physical, group] : groups)
+                              for (const auto* candidate : group.candidates)
+                                  if (candidate->action == held && candidate->mode == ActivationMode::Held &&
+                                      (candidate->passthrough || group.conflicts.empty()) &&
+                                      isTriggerActive(rawInput, candidate->trigger, ActivationMode::Held))
+                                      return false;
+                          return true;
+                      });
+        for (const auto* binding : routed)
+        {
+            const auto& trigger = binding->trigger;
+            groups[{trigger.type, trigger.code, trigger.axisIndex, trigger.axisDirection}].add(*binding);
         }
 
         for (auto& [physicalInput, group] : groups)

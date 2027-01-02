@@ -30,6 +30,7 @@ class InputBindingRegistry
 
     void unbind(const std::string& action, const InputTrigger& trigger);
     void unbindAll(const std::string& action);
+    void allowModifiersWhileHeld(const std::string& action, const std::string& heldAction);
     void rebind(const std::string& action, const InputTrigger& oldTrigger, const InputTrigger& newTrigger);
 
     void                      loadBindings(const std::vector<InputBinding>& bindings);
@@ -145,6 +146,7 @@ class InputBindingRegistry
         size_t operator()(const ConsumedInput& input) const;
     };
 
+    std::unordered_map<std::string, std::string>          modifierRoutes;
     std::vector<InputBinding>                            bindings;
     std::vector<RoutingConflict>                         routingConflicts;
     std::vector<std::string>                             activeContexts;

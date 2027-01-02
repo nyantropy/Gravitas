@@ -502,6 +502,12 @@ to the registry update, which clears the request. The GLFW window disables the
 cursor during capture and keeps virtual motion out of absolute UI coordinates.
 Focus loss or a poll without a request restores normal cursor mode.
 
+Use `allowModifiersWhileHeld(action, heldAction)` to allow extra modifiers
+only while an exact Held binding for the second action routes in the same
+context. Explicit chords in the context or global bindings take precedence.
+The rule adds no triggers and is outside serialized bindings. Unbinding all
+triggers for the receiving action, clearing or replacing bindings removes it.
+
 Contexts route newest-first, then global. Passthrough bindings observe without
 reserving input. Exclusive bindings reserve against lower contexts; distinct
 exclusive sibling actions claiming the same input are suppressed and reported.
