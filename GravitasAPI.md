@@ -2532,9 +2532,12 @@ UI frame services remain optional current-call borrows.
 
 UI handlers translate semantic application events/requests into frontend state;
 domain systems do not mutate concrete retained state. For an immediate
-dialogue-to-merchant handoff, the application's handler reports acceptance in the
-same call and preserves session identity. The engine provides presentation and
-interaction mechanics, not merchant/inventory/story business rules.
+handoff to an external interaction, the application reports acceptance in the
+same call and keeps session identity. Set the singleton
+`gts::vn::InteractionFrontendSessionComponent` active to use the interaction
+slot. Supply `speakerName` and `feedbackText` or leave feedback empty for a
+stage alone. A custom `VNExternalPresentationComponent` is optional. Clear
+the components you supplied when the interaction closes.
 
 [IUiResourceProvider](engine/modules/rendering/contracts/ui-resources/IUiResourceProvider.h)
 offers texture/clamped/pixel requests, dimensions and font acquisition/metadata.

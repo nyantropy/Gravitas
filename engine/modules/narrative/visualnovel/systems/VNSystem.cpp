@@ -190,7 +190,7 @@ namespace gts::vn
     bool VNSystem::interactionSessionActive(ECSWorld& world)
     {
         return world.hasAny<InteractionFrontendSessionComponent>() &&
-               world.getSingleton<InteractionFrontendSessionComponent>().isInteractionViewActive();
+               world.getSingleton<InteractionFrontendSessionComponent>().active;
     }
 
     void VNSystem::updateInteractionPresentation(const EcsControllerContext& ctx)

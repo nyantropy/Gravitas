@@ -14,7 +14,6 @@ if(GTS_ENABLE_RENDERING)
         ui/internal/VNDialogueUi.cpp
         ui/VNPresentationProfile.cpp
         ui/VNDialogueView.cpp
-        components/InteractionFrontendSessionComponent.cpp
         components/VNExternalPresentationComponent.cpp
     )
     target_compile_features(gravitas_vn_frontend PUBLIC cxx_std_20)
