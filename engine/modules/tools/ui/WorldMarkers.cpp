@@ -1,3 +1,4 @@
+#include "SliceRay.h"
 #include "WorldMarkers.h"
 
 #include <algorithm>
@@ -38,6 +39,8 @@ namespace gts::tools
         {
             if (!entitySelectable(world, entity) || isToolInternalEntity(world, entity) ||
                 world.hasComponent<rendering::HiddenVisualComponent>(entity))
+                return;
+            if (!insideSlice(world, transform.matrix[3].y))
                 return;
             const auto clip = camera.viewProjMatrix * transform.matrix[3];
             if (clip.w <= 0 || clip.z < 0 || clip.z > clip.w || std::abs(clip.x) > clip.w || std::abs(clip.y) > clip.w)

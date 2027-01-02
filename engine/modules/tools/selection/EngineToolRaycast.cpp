@@ -1,3 +1,4 @@
+#include "SliceRay.h"
 #include "EngineToolRaycast.h"
 #include <algorithm>
 #include <cmath>
@@ -86,11 +87,14 @@ namespace gts::tools
     std::optional<EngineToolHit>
     pickToolEntity(ECSWorld& world, const EngineToolPickRay& ray, Entity preferredRoot, Entity exclude)
     {
+        const auto range = visibleDistances(world, ray);
+        if (!range)
+            return std::nullopt;
         std::optional<EngineToolHit> hit;
         bool                         inDocument = false;
         const auto consider = [&](Entity entity, std::optional<float> distance, bool volume, glm::vec3 normal)
         {
-            if (!distance || *distance < 0.0001f)
+            if (!distance || *distance < 0.0001f || *distance < range->x || *distance > range->y)
                 return;
             const auto target = resolveToolPick(world, entity, preferredRoot, exclude);
             if (!target)
@@ -156,10 +160,13 @@ namespace gts::tools
                 {
                     if (std::holds_alternative<physics::TriangleMesh>(shape.geometry))
                     {
-                        const auto surface = physics::raycastTriangleMesh(
-                            shape, transform.matrix, ray.origin, ray.direction, std::numeric_limits<float>::max());
+                        const auto surface = physics::raycastTriangleMesh(shape,
+                                                                          transform.matrix,
+                                                                          ray.origin + range->x * ray.direction,
+                                                                          ray.direction,
+                                                                          range->y - range->x);
                         if (surface)
-                            consider(entity, surface->distance, false, surface->normal);
+                            consider(entity, range->x + surface->distance, false, surface->normal);
                     }
                     else if (guides && !world.hasComponent<BoundsComponent>(entity) &&
                              settings->colliderFilter(world, entity).shows(shape))

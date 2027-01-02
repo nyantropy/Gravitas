@@ -1,3 +1,4 @@
+#include "SliceRay.h"
 #include "EngineGizmoSystem.h"
 #include <algorithm>
 #include <array>
@@ -144,6 +145,12 @@ namespace gts::tools
             return;
         }
 
+        if (!insideSlice(ctx.world, ctx.world.getComponent<WorldTransformComponent>(selected).matrix[3].y))
+        {
+            clearDrag(gizmo);
+            hideGizmo(*ui);
+            return;
+        }
         auto       worldMatrix  = ctx.world.getComponent<WorldTransformComponent>(selected).matrix;
         const auto boundsCenter = [&](Entity entity)
         {

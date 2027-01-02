@@ -1,3 +1,4 @@
+#include "SliceRay.h"
 #include "WorldEditorSession.h"
 #include "DynamicMeshComponent.h"
 
@@ -100,8 +101,11 @@ namespace gts::tools
         const auto ray = buildToolPickRay(camera, capture.viewportPointerX, capture.viewportPointerY);
         if (!ray)
             return;
-        const auto hit =
-            physics::raycastTriangleMesh(shape, matrix, ray->origin, ray->direction, std::numeric_limits<float>::max());
+        const auto range = visibleDistances(world, *ray);
+        if (!range)
+            return;
+        const auto hit = physics::raycastTriangleMesh(
+            shape, matrix, ray->origin + range->x * ray->direction, ray->direction, range->y - range->x);
         if (!hit)
         {
             lastStamp.reset();

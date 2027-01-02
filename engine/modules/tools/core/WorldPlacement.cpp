@@ -1,3 +1,4 @@
+#include "SliceRay.h"
 #include "clipping/HeightClip.h"
 #include "EngineToolCameraStateComponent.h"
 #include "WorldEditorSession.h"
@@ -123,7 +124,7 @@ namespace gts::tools
                 world.getSingleton<EngineToolWorkspaceComponent>().isolated)
                 hit = WorkingPlanes{}.hit(*ray);
         }
-        if (!hit)
+        if (!hit || !insideSlice(world, ray->origin.y + ray->direction.y * hit->distance))
         {
             clearAssetPreview(world);
             if (released)
@@ -293,7 +294,7 @@ namespace gts::tools
             return;
         const auto surface =
             planes.active() && !downward ? planes.hit(*ray) : pickToolEntity(world, *ray, root, entity);
-        if (!surface)
+        if (!surface || !insideSlice(world, ray->origin.y + ray->direction.y * surface->distance))
         {
             if (downward || capture.primaryPressed)
                 state.status = "No surface found";

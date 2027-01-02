@@ -1,3 +1,4 @@
+#include "clipping/HeightClip.h"
 #include "EngineToolWorldPickerSystem.h"
 #include "ActiveCameraViewStateComponent.h"
 #include "../input/ToolDefaultBindings.h"
@@ -53,7 +54,9 @@ namespace gts::tools
 
         const bool pointerChanged =
             !cacheValid || capture.viewportPointerX != cachedPointerX || capture.viewportPointerY != cachedPointerY;
-        const bool cameraChanged = !cacheValid || camera.viewProjMatrix != cachedViewProjMatrix;
+        const auto limits = rendering::activeHeightClip(ctx.world);
+        const bool cameraChanged =
+            !cacheValid || limits != cachedLimits || camera.viewProjMatrix != cachedViewProjMatrix;
         const bool shouldPick =
             pointerChanged || cameraChanged || capture.primaryPressed || capture.marker != INVALID_ENTITY;
 
@@ -88,6 +91,7 @@ namespace gts::tools
         cachedHoveredEntity       = pickedEntity;
         cachedPointerX            = capture.viewportPointerX;
         cachedPointerY            = capture.viewportPointerY;
+        cachedLimits              = limits;
         cachedViewProjMatrix      = camera.viewProjMatrix;
         cacheValid                = capture.marker == INVALID_ENTITY;
 

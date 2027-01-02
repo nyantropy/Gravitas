@@ -11,6 +11,7 @@ namespace gts::tools
         void update(const EcsControllerContext& ctx) override;
 
         private:
+        glm::vec2 cachedLimits{};
         bool      cacheValid           = false;
         float     cachedPointerX       = 0.0f;
         float     cachedPointerY       = 0.0f;
