@@ -91,6 +91,13 @@ namespace gts::scene
                 }
                 if (parent != INVALID_ENTITY)
                     transform::attachOwnedChild(world, entity, parent, node.name);
+                if (const auto* water = std::get_if<Water>(&node.source))
+                {
+                    kind = std::holds_alternative<PaintedWater>(water->shape)  ? Kind::WaterSurface
+                           : std::holds_alternative<Watercourse>(water->shape) ? Kind::Watercourse
+                                                                               : Kind::Waterfall;
+                    water->apply(world, entity, catalog);
+                }
                 if (const auto* prefab = std::get_if<PrefabReference>(&node.source))
                 {
                     kind = Kind::Prefab;
@@ -145,6 +152,17 @@ namespace gts::scene
     {
         if (const auto* visual = std::get_if<Visual>(&source))
             visual->prepare(context, catalog).preload(context);
+        if (const auto* water = std::get_if<Water>(&source))
+        {
+            water->validate(catalog);
+            const auto* fall = std::get_if<Waterfall>(&water->shape);
+            if (fall && !fall->sprayId.empty())
+            {
+                ParticleEffectComponent spray{
+                    catalog.resolve({assets::AssetKind::Particle, fall->sprayId}).path.generic_string()};
+                spray.preload(context.world);
+            }
+        }
         if (const auto* effect = std::get_if<Effect>(&source))
         {
             ParticleEffectComponent particle{

@@ -62,6 +62,10 @@ namespace gts::scene
         float       spray                              = 1;
         bool        operator==(const Waterfall&) const = default;
     };
+    struct WaterVisualComponent
+    {
+        Entity owner;
+    };
     struct WaterMesh
     {
         std::vector<GtsStaticVertex> vertices;
@@ -77,10 +81,14 @@ namespace gts::scene
         std::variant<PaintedWater, Watercourse, Waterfall> shape;
         WaterAppearance                                    appearance;
         void                                               validate(const assets::AssetCatalog& catalog) const;
+        glm::vec3                                          displacementBounds(glm::vec3 scale) const;
         WaterGeometry                                      geometry(glm::vec3 scale = glm::vec3(1)) const;
         void                                               apply(ECSWorld&                   world,
                                                                  Entity                      entity,
                                                                  const assets::AssetCatalog& catalog,
                                                                  const Water*                previous = nullptr) const;
+
+        private:
+        void validateAppearance() const;
     };
 } // namespace gts::scene

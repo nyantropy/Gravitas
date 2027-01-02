@@ -119,6 +119,35 @@ namespace gts::tools
         if (!asset && drag.markerType.empty() && drag.effectId.empty() && !drag.pointLight)
         {
             clearAssetPreview(world);
+            auto& waterEditor = inspector.waterEditor;
+            if (root != INVALID_ENTITY && state.selectedEntity != INVALID_ENTITY)
+            {
+                auto* node   = findNode(world, state.selectedEntity);
+                auto* source = node ? std::get_if<scene::Water>(&node->source) : nullptr;
+                if (source)
+                {
+                    try
+                    {
+                        auto next = waterEditor.gesture(world, state.selectedEntity, *source, catalog(), planes);
+                        if (next)
+                        {
+                            CompositionEdit edit;
+                            findNode(world, state.selectedEntity, &edit.path);
+                            edit.change = SourceEdit{*source, *next};
+                            *source     = std::move(*next);
+                            record(std::move(edit));
+                            state.status = "Updated " + node->name;
+                        }
+                    }
+                    catch (const std::exception& e)
+                    {
+                        waterEditor.cancel(world, catalog());
+                        state.status = e.what();
+                    }
+                    if (waterEditor.tool != WaterEditor::Tool::Off)
+                        return;
+                }
+            }
             if (root != INVALID_ENTITY && markerCatalog && (!gridFocus.empty() || gridEditor.painting()))
             {
                 try
@@ -176,6 +205,8 @@ namespace gts::tools
             updateBrush(world, state);
             return;
         }
+        if (editCatalog)
+            inspector.waterEditor.cancel(world, *editCatalog);
         gridEditor.invalidate();
         gridDisplay.clear(world);
         auto& capture         = world.getSingleton<EngineToolInputCaptureComponent>();

@@ -162,6 +162,9 @@ draw and tools; reduced configurations expose available leaf APIs instead.
   Submission, saved preference and applied result remain separate.
 - Tools use public labels/visibility/camera handoff. Selection/gizmos/previews
   remain private. Read-only diagnostics never determine application mechanics.
+- Keep water shapes, validation and geometry in composition's CPU library.
+  Share realization between runtime and editors. Keep gestures in tools and
+  leave traversal, placement rules and any surrounding scenery to the host.
 
 VN playback belongs to `gravitas_vn_runtime`, which links core and remains usable
 without rendering/UI. `gravitas_vn_frontend` owns concrete VN widgets, compositions,

@@ -140,6 +140,17 @@ namespace gts::tools
         return *editCatalog;
     }
 
+    void WorldEditorSession::rescaleWater(ECSWorld& world, Entity entity, const scene::Node* node)
+    {
+        if (node)
+            if (const auto* water = std::get_if<scene::Water>(&node->source))
+                water->apply(world, entity, catalog());
+        const auto* link     = node ? std::get_if<scene::PrefabReference>(&node->source) : nullptr;
+        const auto& children = link ? link->definition->children : node ? node->children : draft->content.children;
+        for (const auto& child : children)
+            rescaleWater(world, transform::findAttachment(world, entity, child.name), &child);
+    }
+
     scene::Node* WorldEditorSession::findNode(const ECSWorld& world, Entity entity, NodePath* path)
     {
         if (root == INVALID_ENTITY || entity == root || !world.hasComponent<HierarchyComponent>(entity))
@@ -235,6 +246,9 @@ namespace gts::tools
 
     void WorldEditorSession::leaveWorld(ECSWorld& world)
     {
+        if (editCatalog)
+            inspector.waterEditor.cancel(world, *editCatalog);
+        inspector.waterEditor = {};
         gridDisplay.clear(world);
         procedural.clear(world);
         gridEditor = {};
@@ -314,12 +328,32 @@ namespace gts::tools
         if (unchanged(after))
             return;
 
+        const auto completed = after;
+        if (before.scale != completed.scale)
+        {
+            const auto* selected = findNode(world, entity);
+            if (selected || entity == root)
+            {
+                try
+                {
+                    rescaleWater(world, entity, selected);
+                }
+                catch (const std::exception& error)
+                {
+                    world.getComponent<TransformComponent>(entity) = before;
+                    transform::markDirty(world, entity);
+                    rescaleWater(world, entity, selected);
+                    state.status = error.what();
+                    return;
+                }
+            }
+        }
         CompositionEdit edit;
-        edit.change = TransformEdit{before, after};
+        edit.change = TransformEdit{before, completed};
         if (entity == root)
-            draft->content.placement = after;
+            draft->content.placement = completed;
         else if (auto* node = findNode(world, entity, &edit.path))
-            node->local = after;
+            node->local = completed;
         else
         {
             edit.path.clear();
@@ -489,15 +523,30 @@ namespace gts::tools
                 }
             }
 
-            auto& target = world.getComponent<TransformComponent>(entity);
+            auto&      target   = world.getComponent<TransformComponent>(entity);
+            const auto previous = target;
+            target.position     = pose.position;
+            target.rotation     = pose.rotation;
+            target.scale        = pose.scale;
+            transform::markDirty(world, entity);
+            if ((node || entity == root) && !relocation && previous.scale != pose.scale)
+            {
+                try
+                {
+                    rescaleWater(world, entity, node);
+                }
+                catch (...)
+                {
+                    world.getComponent<TransformComponent>(entity) = previous;
+                    transform::markDirty(world, entity);
+                    rescaleWater(world, entity, node);
+                    throw;
+                }
+            }
             if (node)
                 node->local = pose;
             else if (entity == root)
                 draft->content.placement = pose;
-            target.position = pose.position;
-            target.rotation = pose.rotation;
-            target.scale    = pose.scale;
-            transform::markDirty(world, entity);
             select(state, entity, entityDisplayName(world, entity));
             return;
         }
@@ -536,6 +585,8 @@ namespace gts::tools
             else
                 rendering::setVisualTint(world, entity, glm::vec4(visual->tint, 1));
         }
+        else if (const auto* water = std::get_if<scene::Water>(&source))
+            water->apply(world, entity, catalog(), std::get_if<scene::Water>(&node->source));
         else if (const auto* terrain = std::get_if<scene::Terrain>(&source))
             terrain->apply(world, entity, parent);
         else if (const auto* light = std::get_if<PointLightComponent>(&source))
@@ -855,6 +906,8 @@ namespace gts::tools
         try
         {
             gridEditor.cancel();
+            if (editCatalog)
+                inspector.waterEditor.cancel(world, *editCatalog);
             switch (command.type)
             {
             case ToolCommandType::SelectEntity:
@@ -978,8 +1031,9 @@ namespace gts::tools
                     gridEditor.command(command);
                     if (gridEditor.painting())
                     {
-                        placing    = INVALID_ENTITY;
-                        brush.tool = scene::TerrainTool::Off;
+                        inspector.waterEditor.tool = WaterEditor::Tool::Off;
+                        placing                    = INVALID_ENTITY;
+                        brush.tool                 = scene::TerrainTool::Off;
                     }
                 }
                 else if (command.value == "slice.frame")
@@ -1200,7 +1254,7 @@ namespace gts::tools
                 edit.siblingIndex     = static_cast<std::size_t>(&node - siblings.data());
                 if (command.type == ToolCommandType::RemoveNode)
                 {
-                    if (draft->content.marker)
+                    if (draft->content.marker && !std::holds_alternative<scene::Water>(node.source))
                     {
                         DocumentEdit removal{draft->content, draft->content, edit.path, {}};
                         auto*        branch = &removal.after.children;
@@ -1312,6 +1366,16 @@ namespace gts::tools
                     state.status = placing == INVALID_ENTITY
                                        ? "Placement off"
                                        : "Click the surface to place  |  Toggle Place off to cancel";
+                    break;
+                }
+                else if (std::holds_alternative<scene::Water>(node.source) && inspector.waterEditor.configure(command))
+                {
+                    if (inspector.waterEditor.tool != WaterEditor::Tool::Off)
+                    {
+                        gridEditor = {};
+                        brush.tool = scene::TerrainTool::Off;
+                        placing    = INVALID_ENTITY;
+                    }
                     break;
                 }
                 else if (command.value.starts_with("brush."))
@@ -1475,6 +1539,9 @@ namespace gts::tools
         revealed                     = selection;
         if (changedSelection)
         {
+            if (editCatalog)
+                inspector.waterEditor.cancel(world, *editCatalog);
+            inspector.waterEditor = {};
             if (const auto* type = gridType(selected))
             {
                 // Replacing a draft after a stroke changes entity IDs, but keeps the active plane.
@@ -1668,7 +1735,8 @@ namespace gts::tools
                     world.getComponent<TransformComponent>(revealed), view.propertySections, revealed == root);
                 return;
             }
-            if (std::holds_alternative<scene::Terrain>(selected->source))
+            if (std::holds_alternative<scene::Water>(selected->source) ||
+                std::holds_alternative<scene::Terrain>(selected->source))
                 view.colliderSource = ColliderSource::ReadOnly;
             else if (std::holds_alternative<scene::Visual>(selected->source))
             {

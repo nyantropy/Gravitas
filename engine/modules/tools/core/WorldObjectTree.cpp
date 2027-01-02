@@ -293,6 +293,12 @@ namespace gts::tools
                 row.kind = ObjectKind::Prefab;
             else if (represented.contains(entity.id))
                 row.kind = ObjectKind::Actor;
+            else if (category == "Water Surface")
+                row.kind = ObjectKind::WaterSurface;
+            else if (category == "Watercourse")
+                row.kind = ObjectKind::Watercourse;
+            else if (category == "Waterfall")
+                row.kind = ObjectKind::Waterfall;
             else if (category == "Terrain")
                 row.kind = ObjectKind::Terrain;
             else if (world.hasComponent<PointLightComponent>(entity))

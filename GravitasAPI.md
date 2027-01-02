@@ -1363,6 +1363,34 @@ basis vectors for metre-based sampling. Invalid shapes throw.
 call `apply(world, entity, catalog)` on a transformed entity after parenting.
 Pass the previous water value on source edits to reuse geometry for material
 changes. The entity owns its foam and spray. Water creates no collision.
+`WaterVisualComponent::owner` identifies the source entity on both
+pickable meshes. Reapply after a scale change without a previous value.
+
+In World and Assets use **+ Add object → Water**. Choose **Viewport**
+in Details. **Paint** and **Erase** use the local waterline and a radius
+in cells. Enlarge the mask to extend it, or use **Fill mask** to fill
+its current extent. **Draw stream** replaces the path in one drag.
+Use **Point** to move a bank pair, edit its width, insert or delete.
+**Reverse flow** reverses the order including widths. For a falling
+sheet use **Lip to landing**, then move either end. Pick a working plane
+or visible geometry. On a level plane the initial drag retains the drop.
+Local XYZ fields allow endpoints in open space. Escape cancels the stroke.
+Switch to **Select** for ordinary transform and object selection.
+
+All three node types require an `appearance` object with a normal texture
+`textureId`, RGB `tint` and `deepColor`, and scalar `opacity`, `flowU`, `flowV`,
+`displacement`, `turbulence`, `absorption`, `refraction` and `foam`.
+The shape fields below are local to the node. Save source values only.
+
+* `waterSurface` uses `originX/Z`, `spacingX/Z`, `cellsX/Z` (one field per
+  axis), `uvScale`, `swapUV` and `runs`. Each occupied run is a zero-based
+  [row, column, length] triple. Merge adjacent runs and sort by row then
+  column. Use 1–1024 cells per axis and at most 262144 cells total.
+* `watercourse` uses a `points` array with at least two entries, each
+  containing a three-component `position` and positive `width`.
+* `waterfall` uses XYZ `lip` and `landing`, `directionX`, `directionZ`,
+  `width`, `landingWidth`, `arc`, `breakup`, `fan`, `spray` and optional
+  particle effect UUID `sprayId`.
 
 For a rigid mesh, author a `SurfaceMaterialDescriptor` with
 `MaterialShaderFamily::Water`. Use a repeating linear tangent-space normal map
@@ -3430,7 +3458,7 @@ rendering are excluded.
 
 #### Authored colliders
 
-Version 4 asset manifests and version 7 prefab nodes use the same
+Version 4 asset manifests and version 8 prefab nodes use the same
 optional `colliders` array. The following object shows a solid counter with
 a trigger in front of it. Add the field to the manifest or to a node.
 
@@ -3646,7 +3674,7 @@ Grid marker types are omitted from manual placement and role menus.
 The host owns the hierarchy and writes new patches into it. A stroke
 keeps the selected path or its nearest surviving ancestor.
 Return a nonempty `GridFeedback::branch` only when the change is confined
-to that existing named subtree. The editors then replace just that branch
+to the children of that existing named group. The editors replace just those children
 on commit and history traversal.
 
 #### Procedural previews
@@ -3728,11 +3756,11 @@ and effect files without creating entities. `save(path)` checks the document wit
 the file. Both validate explicit [colliders](#authored-colliders) under their
 ancestors. Instantiation validates inherited shapes and linked placements with
 their actual transforms. Supply an existing parent directory. File and validation
-errors throw. Both operations use version 7 JSON exclusively.
+errors throw. Both operations use version 8 JSON exclusively.
 
 ```json
 {
-  "version": 7, "id": "36f0ef3d-6128-44a7-9995-9d914e8d919a",
+  "version": 8, "id": "36f0ef3d-6128-44a7-9995-9d914e8d919a",
   "name": "Gate",
   "placement": { "position": [0, 0, 0], "rotation": [0, 0, 0], "scale": [1, 1, 1] },
   "children": [
@@ -3766,6 +3794,7 @@ and nonzero scale. The node's `source` selects its contents.
 | JSON type | C++ source | Fields and behavior |
 |---|---|---|
 | `group` | `std::monostate` | A transform for grouping or for a named location. The host interprets markers. |
+| `waterSurface`, `watercourse`, `waterfall` | `Water` | [Cosmetic water](#water-surfaces) with a shared appearance. No colliders or endpoint dependencies. |
 | `visual` | `gts::scene::Visual` | A `modelId` selects a manifest. Optional `appearance` selects a named manifest variant. Use either `tint` or `unlitTint` for RGB values in [0, 1]. The default is white with manifest shading. |
 | `terrain` | [`gts::scene::Terrain`](#terrain) | `width`, `depth`, `cellsX`, `cellsZ` and row-major `heights`. Terrain owns its collision. Explicit `colliders` are rejected. The collider follows the surface and has no separate editing controls. |
 | `pointLight` | `PointLightComponent` | RGB `color` and optional `range`, `intensity`, `falloff`, `enabled`, `priority` and `castsShadows`. Light range and intensity are independent of parent scale. |
@@ -3806,7 +3835,7 @@ links start at identity. A linked node exposes its ID in `CompositionNodeCompone
 `ctx.world`. `Node::instantiate(ctx, parent, catalog)` adds one named
 subtree. Descendants follow [owned child lifetime](#named-attachments-and-lifetime).
 Each instantiated node carries a `gts::scene::CompositionNodeComponent`.
-Its `kind` identifies a group, visual, light, effect, prefab placement or terrain
+Its `kind` identifies a group, visual, light, effect, prefab placement, terrain or water shape
 even when the authoring document is closed. The composition root is separate.
 Destroying the root removes its descendants. On failure each operation
 removes its partial hierarchy and throws. The same names can occur under

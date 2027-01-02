@@ -86,6 +86,13 @@ namespace gts::scene
     {
         const auto& location = catalog.resolve({assets::AssetKind::Texture, appearance.textureId});
         require(location.textureRole == "normal", "Water requires a normal texture with height in alpha");
+        if (const auto* fall = std::get_if<Waterfall>(&shape); fall && !fall->sprayId.empty())
+            catalog.resolve({assets::AssetKind::Particle, fall->sprayId});
+        validateAppearance();
+    }
+
+    void Water::validateAppearance() const
+    {
         const auto& a = appearance.shading;
         require(glm::all(glm::greaterThanEqual(appearance.tint, glm::vec4(0))) &&
                     glm::all(glm::lessThanEqual(appearance.tint, glm::vec4(1))) &&
@@ -95,19 +102,28 @@ namespace gts::scene
                     a.turbulence >= 0 && a.turbulence <= 1 && a.foam >= 0 && a.foam <= 1 && a.refraction >= 0 &&
                     a.refraction <= .1f && a.absorption >= 0 && std::isfinite(a.absorption),
                 "Invalid water appearance");
-        if (const auto* fall = std::get_if<Waterfall>(&shape); fall && !fall->sprayId.empty())
-            catalog.resolve({assets::AssetKind::Particle, fall->sprayId});
     }
 
+    glm::vec3 Water::displacementBounds(glm::vec3 scale) const
+    {
+        float margin = appearance.shading.displacement;
+        // A painted surface has unit vertex coverage and its waves move only along the local normal.
+        if (std::holds_alternative<PaintedWater>(shape))
+            return {0, margin / scale.y, 0};
+        if (const auto* fall = std::get_if<Waterfall>(&shape))
+            margin =
+                std::max(margin, .085f * fall->fan * std::min((fall->lip.y - fall->landing.y) * scale.y / 6.f, 1.f));
+        return margin / scale;
+    }
     WaterGeometry Water::geometry(glm::vec3 scale) const
     {
         require(glm::all(glm::greaterThan(scale, glm::vec3(.00001f))) &&
                     glm::all(glm::lessThanEqual(scale, glm::vec3(10000))),
                 "Invalid water scale");
+        validateAppearance();
         WaterGeometry   result;
         auto&           mesh = result.surface;
         const glm::vec2 planar{scale.x, scale.z};
-        float           margin = appearance.shading.displacement;
         if (const auto* mask = std::get_if<PaintedWater>(&shape))
         {
             checkMask(*mask);
@@ -244,7 +260,9 @@ namespace gts::scene
                     const float corrugation = std::min(strength, width) * (.17f * tongue + .07f * ripple);
                     const float light       = .93f - .14f * tongue + .08f * ripple + .38f * spray;
                     const auto  point =
-                        center + back * fall.breakup * (corrugation * (1 + 2 * t) + edge * edge * .41f * strength) +
+                        center +
+                        back * fall.breakup *
+                            (corrugation * (1 + 2 * t) + edge * edge * .41f * std::min(strength, width)) +
                         side *
                             ((u - .5f) * glm::mix(width, endWidth, spray) +
                              fall.breakup * std::min(strength, .8f * width) * .31f * std::sin(8 * t + phase + u * 3));
@@ -259,8 +277,7 @@ namespace gts::scene
             // A shallow fan rolls out from the foot of each cascade.
             if (fall.fan > 0)
             {
-                const float size   = strength * fall.fan;
-                margin             = std::max(margin, .085f * size);
+                const float   size = strength * fall.fan;
                 constexpr int rows = 8;
                 for (int col = 0; col <= columns; ++col)
                 {
@@ -292,8 +309,8 @@ namespace gts::scene
                 bounds.min = glm::min(bounds.min, vertex.pos);
                 bounds.max = glm::max(bounds.max, vertex.pos);
             }
-        bounds.min -= margin / scale;
-        bounds.max += margin / scale;
+        bounds.min -= displacementBounds(scale);
+        bounds.max += displacementBounds(scale);
         return result;
     }
 } // namespace gts::scene

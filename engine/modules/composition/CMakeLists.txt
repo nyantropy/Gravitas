@@ -1,4 +1,4 @@
-add_library(gravitas_composition_io STATIC CompositionIO.cpp water/Water.cpp)
+add_library(gravitas_composition_io STATIC CompositionIO.cpp water/Water.cpp water/WaterIO.cpp)
 target_compile_features(gravitas_composition_io PUBLIC cxx_std_20)
 gravitas_enable_warnings(gravitas_composition_io)
 target_include_directories(gravitas_composition_io PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")

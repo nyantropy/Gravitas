@@ -1,4 +1,7 @@
 #include "SliceRay.h"
+#include "water/Water.h"
+#include "DynamicMeshComponent.h"
+#include <gtx/intersect.hpp>
 #include "EngineToolRaycast.h"
 #include <algorithm>
 #include <cmath>
@@ -135,6 +138,29 @@ namespace gts::tools
                 const auto distance = boundsEntry(inverse, bounds);
                 if (!distance)
                     return;
+                if (world.hasComponent<scene::WaterVisualComponent>(entity))
+                {
+                    const auto owner = world.getComponent<scene::WaterVisualComponent>(entity).owner;
+                    if (owner == exclude)
+                        return;
+                    const auto& mesh = world.getComponent<DynamicMeshComponent>(entity);
+                    const auto  eye  = glm::vec3(inverse * glm::vec4(ray.origin, 1));
+                    const auto  dir  = glm::vec3(inverse * glm::vec4(ray.direction, 0));
+                    for (size_t i = 0; i < mesh.indices.size(); i += 3)
+                    {
+                        const auto a = mesh.vertices[mesh.indices[i]].pos;
+                        const auto b = mesh.vertices[mesh.indices[i + 1]].pos;
+                        const auto c = mesh.vertices[mesh.indices[i + 2]].pos;
+                        glm::vec2  uv;
+                        float      t;
+                        if (glm::intersectRayTriangle(eye, dir, a, b, c, uv, t))
+                            consider(owner,
+                                     t,
+                                     false,
+                                     glm::normalize(glm::transpose(glm::mat3(inverse)) * glm::cross(b - a, c - a)));
+                    }
+                    return;
+                }
                 const glm::vec3 local(inverse *
                                       glm::vec4(ray.origin + ray.direction * static_cast<float>(*distance), 1));
                 const auto      offsets = local - (bounds.min + bounds.max) * 0.5f;

@@ -50,11 +50,14 @@ namespace gts::scene
         style.baseColor    = appearance.tint;
         world.addComponent(entity, rendering::sharedSurfaceMaterialReference(world, style));
         if (rebuild)
+        {
             publish(world, entity, std::move(geometryData.surface), geometryData.bounds);
+            world.addComponent(entity, WaterVisualComponent{entity});
+        }
         else if (previous->appearance.shading.displacement != style.water.displacement)
         {
             auto&      bounds    = world.getComponent<BoundsComponent>(entity);
-            const auto expansion = (style.water.displacement - previous->appearance.shading.displacement) / scale;
+            const auto expansion = displacementBounds(scale) - previous->displacementBounds(scale);
             bounds.min -= expansion;
             bounds.max += expansion;
         }
@@ -74,7 +77,7 @@ namespace gts::scene
             Entity child         = fan;
             if (child == INVALID_ENTITY)
             {
-                child = world.createEntityWith(TransformComponent{});
+                child = world.createEntityWith(TransformComponent{}, WaterVisualComponent{entity});
                 transform::attachOwnedChild(world, child, entity, "@foam");
             }
             world.addComponent(child, rendering::sharedSurfaceMaterialReference(world, style));

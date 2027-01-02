@@ -15,6 +15,7 @@
 #include "PointLightComponent.h"
 #include "TransformComponent.h"
 #include "Terrain.h"
+#include "water/Water.h"
 namespace gts::rendering
 {
     class VisualAsset;
@@ -64,7 +65,7 @@ namespace gts::scene
         std::shared_ptr<const Composition> definition;
     };
 
-    using NodeSource = std::variant<std::monostate, Visual, PointLightComponent, Effect, PrefabReference, Terrain>;
+    using NodeSource = std::variant<std::monostate, Visual, PointLightComponent, Effect, PrefabReference, Terrain, Water>;
 
     struct Marker
     {
@@ -83,7 +84,10 @@ namespace gts::scene
             Light,
             Effect,
             Prefab,
-            Terrain
+            Terrain,
+            WaterSurface,
+            Watercourse,
+            Waterfall
         };
 
         Kind        kind;

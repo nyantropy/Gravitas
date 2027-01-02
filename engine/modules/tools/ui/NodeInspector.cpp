@@ -93,6 +93,8 @@ namespace gts::tools
             fields.push_back(boolProperty("unlit", "Unlit", part->unlit));
             addColor(sections, part->tint);
         }
+        else if (const auto* water = std::get_if<scene::Water>(&node.source))
+            waterEditor.describe(*water, *project->catalog, sections);
         else if (const auto* terrain = std::get_if<scene::Terrain>(&node.source))
         {
             section.title    = "Terrain  /  " + node.name;
@@ -207,11 +209,13 @@ namespace gts::tools
         options.front() = {0, "+ Add object"};
         options.push_back({static_cast<uint32_t>(options.size()), "Group"});
         options.push_back({static_cast<uint32_t>(options.size()), "Terrain"});
+        for (const auto label : {"Water / Water Surface", "Water / Watercourse", "Water / Waterfall"})
+            options.push_back({static_cast<uint32_t>(options.size()), label});
         for (uint32_t i = 0; i < project->entries.size(); ++i)
         {
             const auto& asset = project->entries[i];
             if (asset.valid && !asset.texture && !asset.surface && asset.error.empty())
-                options.push_back({static_cast<uint32_t>(choices.size() + 2 + i),
+                options.push_back({static_cast<uint32_t>(choices.size() + 5 + i),
                                    (asset.prefab ? "Prefab / " : "Model / ") + asset.displayName});
         }
     }
@@ -219,9 +223,9 @@ namespace gts::tools
     scene::Node NodeInspector::createAttachment(std::size_t option) const
     {
         scene::Node attachment;
-        if (option >= choices.size() + 2)
+        if (option >= choices.size() + 5)
         {
-            const auto& asset = project->entries.at(option - choices.size() - 2);
+            const auto& asset = project->entries.at(option - choices.size() - 5);
             attachment.name   = asset.displayName;
             if (asset.prefab)
                 attachment.source = scene::PrefabReference{asset.prefab->id, asset.prefab};
@@ -237,6 +241,42 @@ namespace gts::tools
         {
             attachment.name = "Terrain";
             attachment.source.emplace<scene::Terrain>();
+        }
+        else if (option >= choices.size() + 2)
+        {
+            auto& water = attachment.source.emplace<scene::Water>();
+            for (const auto& [key, location] : project->catalog->entries())
+                if (key.kind == assets::AssetKind::Texture && location.textureRole == "normal")
+                {
+                    water.appearance.textureId = key.id;
+                    break;
+                }
+            if (water.appearance.textureId.empty())
+                throw std::invalid_argument("Import a normal texture for water first");
+            if (option == choices.size() + 2)
+            {
+                attachment.name = "Water Surface";
+                std::get<scene::PaintedWater>(water.shape).fill();
+            }
+            else if (option == choices.size() + 3)
+            {
+                attachment.name = "Watercourse";
+                water.shape.emplace<scene::Watercourse>();
+                water.appearance.shading.flowVelocity = {0, .18f};
+            }
+            else
+            {
+                attachment.name = "Waterfall";
+                water.shape.emplace<scene::Waterfall>();
+                water.appearance.tint    = {.043f, .41f, .49f, .54f};
+                water.appearance.shading = {.flowVelocity = {0, 1.17f},
+                                            .displacement = .103f,
+                                            .turbulence   = .92f,
+                                            .deepColor    = {.012f, .19f, .29f},
+                                            .absorption   = .07f,
+                                            .refraction   = .032f,
+                                            .foam         = .49f};
+            }
         }
         else if (option == PointLightOption)
         {
@@ -256,6 +296,11 @@ namespace gts::tools
 
     void NodeInspector::editSource(scene::NodeSource& source, const ToolCommand& command) const
     {
+        if (auto* water = std::get_if<scene::Water>(&source))
+        {
+            waterEditor.edit(*water, *project->catalog, command);
+            return;
+        }
         if (auto* terrain = std::get_if<scene::Terrain>(&source))
         {
             if (command.value == "width")

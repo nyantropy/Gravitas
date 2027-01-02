@@ -1,4 +1,5 @@
 #include "Uuid.h"
+#include "water/WaterIO.h"
 #include "SceneComposition.h"
 #include <algorithm>
 #include <cmath>
@@ -82,6 +83,22 @@ namespace gts::scene
                         if (glm::any(glm::lessThan(visual.tint, glm::vec3(0))) ||
                             glm::any(glm::greaterThan(visual.tint, glm::vec3(1))))
                             throw std::runtime_error("Visual tint must be between zero and one");
+                    }
+                }
+                else if (type == "waterSurface" || type == "watercourse" || type == "waterfall")
+                {
+                    const auto matrix = parentWorld * node.local.getModelMatrix();
+                    try
+                    {
+                        auto water = readWater(entry);
+                        water.geometry({glm::length(glm::vec3(matrix[0])),
+                                        glm::length(glm::vec3(matrix[1])),
+                                        glm::length(glm::vec3(matrix[2]))});
+                        node.source = std::move(water);
+                    }
+                    catch (const std::exception& e)
+                    {
+                        throw std::invalid_argument(node.name + ": " + e.what());
                     }
                 }
                 else if (type == "terrain")
@@ -206,6 +223,8 @@ namespace gts::scene
                     if (visual->unlit || visual->tint != glm::vec3(1))
                         entry.emplace_back(visual->unlit ? "unlitTint" : "tint", visual->tint);
                 }
+                else if (const auto* water = std::get_if<Water>(&node.source))
+                    writeWater(entry, *water);
                 else if (const auto* patch = std::get_if<Terrain>(&node.source))
                 {
                     patch->validate();
@@ -258,6 +277,8 @@ namespace gts::scene
     } // namespace
     void Node::validateColliders(const std::vector<physics::ColliderShape>& shapes) const
     {
+        if (std::holds_alternative<Water>(source))
+            throw std::invalid_argument("Water is cosmetic and cannot own colliders");
         if (std::holds_alternative<Terrain>(source))
             throw std::invalid_argument("Terrain provides its own collision surface");
         if (std::holds_alternative<Visual>(source))
@@ -413,6 +434,13 @@ namespace gts::scene
                     users[{assets::AssetKind::Prefab, link->id}].push_back(where);
                 if (const auto* effect = std::get_if<Effect>(&node.source))
                     users[{assets::AssetKind::Particle, effect->id}].push_back(where);
+                if (const auto* water = std::get_if<Water>(&node.source))
+                {
+                    users[{assets::AssetKind::Texture, water->appearance.textureId}].push_back(where);
+                    const auto* fall = std::get_if<Waterfall>(&water->shape);
+                    if (fall && !fall->sprayId.empty())
+                        users[{assets::AssetKind::Particle, fall->sprayId}].push_back(where);
+                }
                 self(self, where, node.children);
             }
         };
@@ -512,6 +540,8 @@ namespace gts::scene
                                 variants.end())
                             throw std::runtime_error("Unknown appearance: " + visual->appearance);
                     }
+                    if (const auto* water = std::get_if<Water>(&node.source))
+                        water->validate(assetsById);
                     if (const auto* effect = std::get_if<Effect>(&node.source))
                         assetsById.resolve({assets::AssetKind::Particle, effect->id});
                     self(self, node.children);
@@ -562,11 +592,18 @@ namespace gts::scene
                 const auto  matrix  = parent * node.local.getModelMatrix();
                 const auto* visual  = std::get_if<scene::Visual>(&node.source);
                 const auto* terrain = std::get_if<scene::Terrain>(&node.source);
-                if (visual || terrain)
+                const auto* water   = std::get_if<Water>(&node.source);
+                if (visual || terrain || water)
                 {
                     assets::AssetManifestBounds box;
                     if (visual)
                         box = catalog.model(visual->modelId).bounds;
+                    else if (water)
+                        box = water
+                                  ->geometry({glm::length(glm::vec3(matrix[0])),
+                                              glm::length(glm::vec3(matrix[1])),
+                                              glm::length(glm::vec3(matrix[2]))})
+                                  .bounds;
                     else
                     {
                         const auto [bottom, top] = std::ranges::minmax(terrain->heights);

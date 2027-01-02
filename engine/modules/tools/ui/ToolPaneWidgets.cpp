@@ -410,6 +410,15 @@ namespace gts::tools
             case ObjectKind::Mesh:
                 icon.sync(context, "objects/cube", ToolTheme::icon);
                 break;
+            case ObjectKind::WaterSurface:
+                icon.sync(context, "objects/watersurface", ToolTheme::focus);
+                break;
+            case ObjectKind::Watercourse:
+                icon.sync(context, "objects/watercourse", ToolTheme::focus);
+                break;
+            case ObjectKind::Waterfall:
+                icon.sync(context, "objects/waterfall", ToolTheme::focus);
+                break;
             case ObjectKind::Terrain:
                 icon.sync(context, "objects/terrain", ToolTheme::curveGreen);
                 break;

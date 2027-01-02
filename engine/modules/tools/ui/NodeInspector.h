@@ -8,6 +8,7 @@
 #include "AssetBrowserSession.h"
 
 #include "SceneComposition.h"
+#include "WaterEditor.h"
 #include "ToolCommand.h"
 #include "ToolPropertyTypes.h"
 #include "UiDropdownWidget.h"
@@ -17,6 +18,7 @@ namespace gts::tools
     class NodeInspector
     {
         public:
+        WaterEditor waterEditor;
         static constexpr uint32_t PointLightOption   = 1;
         static constexpr uint32_t CreateEffectOption = 2;
         void                      refreshChoices(std::shared_ptr<const ProjectIndex> index);

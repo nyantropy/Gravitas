@@ -59,6 +59,12 @@ namespace gts::tools
                 return "Effect";
             case Kind::Prefab:
                 return "Prefab";
+            case Kind::WaterSurface:
+                return "Water Surface";
+            case Kind::Watercourse:
+                return "Watercourse";
+            case Kind::Waterfall:
+                return "Waterfall";
             case Kind::Terrain:
                 return "Terrain";
             }

@@ -104,6 +104,7 @@ namespace gts::tools
         const scene::Node* updateHierarchy(const EcsControllerContext& ctx, Entity selection);
         scene::Node*       findNode(const ECSWorld& world, Entity entity, NodePath* path = nullptr);
         void               record(CompositionEdit edit);
+        void               rescaleWater(ECSWorld& world, Entity entity, const scene::Node* node);
         void               place(const EcsControllerContext&        ctx,
                                  EngineToolStateComponent&          state,
                                  scene::Node                        node,
