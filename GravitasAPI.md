@@ -4647,7 +4647,9 @@ dispatch. A tab change also updates the viewport that frame. The shell and
 camera run before scene controllers. Gizmos, debug-draw authoring, picking,
 selection highlighting and debug-draw realization follow scene controllers.
 Selection uses a single bounds outline even when general debug drawing is
-disabled. Visible collider guides replace the outline for a selected collider.
+disabled. Selecting the open composition root draws one enclosing box for
+its contents. Individual selections keep their own outlines. Visible
+collider guides replace the outline for a selected collider.
 The runtime flushes and times each tool controller, then captures
 persistent state. Closing the editor releases both previews.
 
