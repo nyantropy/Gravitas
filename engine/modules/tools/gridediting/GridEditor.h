@@ -41,8 +41,8 @@ namespace gts::tools
         bool                       dragging  = false;
         bool                       shownDrag = false;
         std::optional<glm::ivec2>
-        cell(const ECSWorld& world, const WorkingPlanes& planes, const EngineToolPickRay& ray) const;
-        std::optional<GridOverlay>        surface;
+        cell(ECSWorld& world, const WorkingPlanes& planes, const EngineToolPickRay& ray) const;
+        std::optional<GridOverlay>        surface, proposedSurface;
         std::optional<GridStroke>         shown;
         std::optional<scene::Composition> proposed;
         glm::mat4                         placement{1};

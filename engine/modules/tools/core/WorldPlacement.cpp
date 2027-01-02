@@ -80,7 +80,7 @@ namespace gts::tools
                                sceneAnchor,
                                markerCatalog->viewport,
                                proposed ? *proposed : draft->content,
-                               changed ? planes.selected : std::string{});
+                               proposed ? planes.selected : std::string{});
         }
         catch (const std::exception& e)
         {
@@ -101,6 +101,8 @@ namespace gts::tools
             }
             catch (const std::exception& e)
             {
+                procedural.dirty |= gridEditor.proposal() != nullptr;
+                gridDisplay.clear(world);
                 gridEditor   = {};
                 planes       = {};
                 state.status = e.what();

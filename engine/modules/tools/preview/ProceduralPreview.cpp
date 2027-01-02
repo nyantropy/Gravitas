@@ -89,6 +89,7 @@ namespace gts::tools
                     const auto entity = world.createEntityWith(TransformComponent{},
                                                                std::move(mesh),
                                                                bounds,
+                                                               ProceduralPreviewComponent{},
                                                                material,
                                                                ToolEntityLabelComponent{part.key, "Tools", false});
                     meshes.emplace(part.key, entity);

@@ -311,7 +311,7 @@ namespace gts::scene
     std::vector<ResolvedMarker> Composition::markers(const glm::mat4& placementMatrix) const
     {
         std::vector<ResolvedMarker>     result;
-        std::unordered_set<std::string> ids;
+        std::unordered_set<std::string_view> ids;
         const auto                      check = [&](const Marker& value)
         {
             if (!validCompositionName(value.id) || !validCompositionName(value.type) || !ids.insert(value.id).second)

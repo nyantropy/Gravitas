@@ -180,6 +180,7 @@ namespace gts::tools
     {
         // Live scene edits share the undo stack but do not change the prefab's save point.
         markerPreview.reset();
+        planes.choices.clear();
         gridEditor.invalidate();
         procedural.dirty           = true;
         const bool changesDocument = !edit.liveTarget;
@@ -195,6 +196,7 @@ namespace gts::tools
     void WorldEditorSession::resetViewportForDocument(const std::string& definitionId)
     {
         markerPreview.reset();
+        planes.choices.clear();
         gridEditor.invalidate();
         procedural.dirty = true;
         if (definitionId == draft->definitionId)
@@ -373,6 +375,7 @@ namespace gts::tools
     {
         refreshSeconds = 0;
         markerPreview.reset();
+        planes.choices.clear();
         gridEditor.invalidate();
         procedural.dirty = true;
         if (!std::holds_alternative<TransformEdit>(edit.change))
@@ -740,6 +743,7 @@ namespace gts::tools
             world.createSingleton<EngineToolCameraStateComponent>().resume = reload.camera;
         editCatalog.reset();
         markerPreview.reset();
+        planes.choices.clear();
         gridEditor.invalidate();
         procedural.dirty = true;
         if (reload.document)
@@ -830,6 +834,7 @@ namespace gts::tools
                 world.destroyEntity(root);
         }
         markerPreview.reset();
+        planes.choices.clear();
         gridEditor.invalidate();
         procedural.dirty = true;
         draft->content   = content;
@@ -867,9 +872,9 @@ namespace gts::tools
         }
         else
         {
+            leaveWorld(ctx.world);
             if (ctx.world.hasComponent<TransformComponent>(root))
                 ctx.world.destroyEntity(root);
-            gridDisplay.clear(ctx.world);
             auto markers      = std::move(markerCatalog);
             *this             = WorldEditorSession{};
             markerCatalog     = std::move(markers);

@@ -1,4 +1,5 @@
 #include "SliceRay.h"
+#include "ProceduralPreview.h"
 #include "water/Water.h"
 #include "DynamicMeshComponent.h"
 #include <gtx/intersect.hpp>
@@ -87,6 +88,67 @@ namespace gts::tools
         return ToolPickTarget{selection, authored};
     }
 
+    namespace
+    {
+        std::optional<EngineToolHit> meshHit(const DynamicMeshComponent& mesh,
+                                             Entity                      entity,
+                                             const glm::mat4&            inverse,
+                                             const EngineToolPickRay&    ray,
+                                             glm::vec2                   range,
+                                             bool                        doubleSided)
+        {
+            const auto                   eye       = glm::vec3(inverse * glm::vec4(ray.origin, 1));
+            const auto                   direction = glm::vec3(inverse * glm::vec4(ray.direction, 0));
+            std::optional<EngineToolHit> result;
+            for (size_t i = 0; i < mesh.indices.size(); i += 3)
+            {
+                const auto a = mesh.vertices[mesh.indices[i]].pos;
+                const auto b = mesh.vertices[mesh.indices[i + 1]].pos;
+                const auto c = mesh.vertices[mesh.indices[i + 2]].pos;
+                glm::vec2  uv;
+                float      distance;
+                if (glm::intersectRayTriangle(eye, direction, a, b, c, uv, distance) && distance >= range.x &&
+                    distance <= range.y && distance > .0001f)
+                {
+                    const auto normal = glm::normalize(glm::transpose(glm::mat3(inverse)) * glm::cross(b - a, c - a));
+                    if (!doubleSided && glm::dot(normal, ray.direction) >= 0)
+                        continue;
+                    range.y = distance;
+                    result  = EngineToolHit{entity, entity, distance, normal};
+                }
+            }
+            return result;
+        }
+    } // namespace
+
+    std::optional<float> proceduralDistance(ECSWorld& world, const EngineToolPickRay& ray, float limit)
+    {
+        auto range = visibleDistances(world, ray);
+        if (!range)
+            return std::nullopt;
+        range->y = std::min(range->y, limit);
+        std::optional<float> nearest;
+        world.forEachNonstructural<const ProceduralPreviewComponent,
+                                   const WorldTransformComponent,
+                                   const BoundsComponent>(
+            [&](Entity entity, const auto&, const auto& transform, const auto& bounds)
+            {
+                const auto inverse   = glm::inverse(transform.matrix);
+                const auto origin    = glm::vec3(inverse * glm::vec4(ray.origin + range->x * ray.direction, 1));
+                const auto direction = glm::vec3(inverse * glm::vec4(ray.direction, 0));
+                const auto entry     = physics::rayBoundsEntry(origin, direction, bounds.min, bounds.max);
+                if (!entry || *entry + range->x > range->y)
+                    return;
+                if (auto hit =
+                        meshHit(world.getComponent<DynamicMeshComponent>(entity), entity, inverse, ray, *range, false))
+                {
+                    nearest  = hit->distance;
+                    range->y = *nearest;
+                }
+            });
+        return nearest;
+    }
+
     std::optional<EngineToolHit>
     pickToolEntity(ECSWorld& world, const EngineToolPickRay& ray, Entity preferredRoot, Entity exclude)
     {
@@ -143,22 +205,9 @@ namespace gts::tools
                     const auto owner = world.getComponent<scene::WaterVisualComponent>(entity).owner;
                     if (owner == exclude)
                         return;
-                    const auto& mesh = world.getComponent<DynamicMeshComponent>(entity);
-                    const auto  eye  = glm::vec3(inverse * glm::vec4(ray.origin, 1));
-                    const auto  dir  = glm::vec3(inverse * glm::vec4(ray.direction, 0));
-                    for (size_t i = 0; i < mesh.indices.size(); i += 3)
-                    {
-                        const auto a = mesh.vertices[mesh.indices[i]].pos;
-                        const auto b = mesh.vertices[mesh.indices[i + 1]].pos;
-                        const auto c = mesh.vertices[mesh.indices[i + 2]].pos;
-                        glm::vec2  uv;
-                        float      t;
-                        if (glm::intersectRayTriangle(eye, dir, a, b, c, uv, t))
-                            consider(owner,
-                                     t,
-                                     false,
-                                     glm::normalize(glm::transpose(glm::mat3(inverse)) * glm::cross(b - a, c - a)));
-                    }
+                    if (const auto water = meshHit(
+                            world.getComponent<DynamicMeshComponent>(entity), owner, inverse, ray, *range, true))
+                        consider(owner, water->distance, false, water->normal);
                     return;
                 }
                 const glm::vec3 local(inverse *

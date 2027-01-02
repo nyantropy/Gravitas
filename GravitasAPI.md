@@ -1366,8 +1366,10 @@ changes. The entity owns its foam and spray. Water creates no collision.
 `WaterVisualComponent::owner` identifies the source entity on both
 pickable meshes. Reapply after a scale change without a previous value.
 
-In World and Assets use **+ Add object → Water**. Choose **Viewport**
-in Details. **Paint** and **Erase** use the local waterline and a radius
+In World and Assets use **+ Add object → Water**. New shapes use the
+first normal texture in the catalogue. Choose **Flow texture** in
+**Water appearance** to change it. Select a **Viewport** tool in Details.
+**Paint** and **Erase** use the local waterline and a radius
 in cells. Enlarge the mask to extend it, or use **Fill mask** to fill
 its current extent. **Draw stream** replaces the path in one drag.
 Use **Point** to move a bank pair, edit its width, insert or delete.
@@ -3663,7 +3665,9 @@ or unchanged edit. Supply RGBA vertices, indexed triangles with optional
 grid addresses and styled line segments with widths in metres. A triangle
 without an address occludes picking. Use zero alpha for pick-only geometry.
 The editor batches the overlay, depth tests it and picks visible faces at
-the actual hit height. Empty cells use the working plane.
+the actual hit height, including the current proposal. Empty cells use the
+working plane. Visible procedural triangles block grid hits behind them
+and can guide water placement without becoming selectable objects.
 
 Set `MarkerType::gridPlane` for groups or patches maintained by a grid brush.
 The callback receives a borrowed marker and returns its working plane key.

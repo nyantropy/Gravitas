@@ -7,6 +7,10 @@ class ECSWorld;
 
 namespace gts::tools
 {
+    struct ProceduralPreviewComponent
+    {
+    };
+
     class ProceduralPreview
     {
         public:

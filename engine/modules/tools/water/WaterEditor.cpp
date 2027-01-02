@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cmath>
 #include <utility>
+#include <limits>
 namespace gts::tools
 {
     void WaterEditor::cancel(ECSWorld& world, const assets::AssetCatalog& catalog)
@@ -90,6 +91,12 @@ namespace gts::tools
                     planes.active() ? planes.hit(*ray) : pickToolEntity(world, *ray, INVALID_ENTITY, entity);
                 if (hit)
                     target = ray->origin + hit->distance * ray->direction;
+                if (!planes.active())
+                {
+                    const auto limit = hit ? hit->distance : std::numeric_limits<float>::max();
+                    if (const auto distance = proceduralDistance(world,*ray,limit))
+                        target = ray->origin + *distance * ray->direction;
+                }
             }
             if (!target)
             {

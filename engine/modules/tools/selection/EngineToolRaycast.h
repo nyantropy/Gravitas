@@ -30,6 +30,8 @@ namespace gts::tools
         glm::vec3 normal{0, 1, 0};
     };
 
+    std::optional<float> proceduralDistance(ECSWorld& world, const EngineToolPickRay& ray, float limit);
+
     std::optional<EngineToolHit> pickToolEntity(ECSWorld&                world,
                                                 const EngineToolPickRay& ray,
                                                 Entity                   preferredRoot = INVALID_ENTITY,

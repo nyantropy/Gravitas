@@ -18,6 +18,7 @@ namespace gts::tools
     {
         cancel();
         surface.reset();
+        proposedSurface.reset();
         proposalChanged |= proposed.has_value();
         proposed.reset();
         shown.reset();
@@ -91,7 +92,13 @@ namespace gts::tools
             if (!feedback.changed)
                 proposed.reset();
             if (host.overlay)
-                display.draw(world, host.overlay(content, *planes.active(), focus, &stroke, proposal()), placement);
+            {
+                auto overlay = host.overlay(content, *planes.active(), focus, &stroke, proposal());
+                display.draw(world, overlay, placement);
+                proposedSurface.reset();
+                if (dragging && proposed)
+                    proposedSurface.emplace(std::move(overlay));
+            }
             shown     = stroke;
             shownDrag = dragging;
             if (!dragging)
@@ -106,6 +113,7 @@ namespace gts::tools
     }
     void GridEditor::cancel()
     {
+        proposedSurface.reset();
         stroke = {};
         visited.clear();
         dragging = false;
@@ -229,7 +237,7 @@ namespace gts::tools
             options.push_back(readOnlyProperty("grid.profile", "Preview", profile));
     }
     std::optional<glm::ivec2>
-    GridEditor::cell(const ECSWorld& world, const WorkingPlanes& planes, const EngineToolPickRay& ray) const
+    GridEditor::cell(ECSWorld& world, const WorkingPlanes& planes, const EngineToolPickRay& ray) const
     {
         const auto                inverse   = glm::inverse(placement);
         const auto                eye       = glm::vec3(inverse * glm::vec4(ray.origin, 1));
@@ -237,13 +245,14 @@ namespace gts::tools
         float                     distance  = std::numeric_limits<float>::max();
         std::optional<glm::ivec2> result;
         const auto                uv = planes.coordinates(ray);
-        const auto index    = uv ? glm::ivec2(glm::floor((*uv - grid->origin) / grid->spacing)) : glm::ivec2(-1);
-        bool       occupied = false;
-        bool       hit      = false;
-        for (const auto& triangle : surface->triangles)
+        const auto  index     = uv ? glm::ivec2(glm::floor((*uv - grid->origin) / grid->spacing)) : glm::ivec2(-1);
+        bool        occupied  = false;
+        bool        hit       = false;
+        const auto& displayed = proposedSurface ? *proposedSurface : *surface;
+        for (const auto& triangle : displayed.triangles)
         {
             occupied |= triangle.cell == index;
-            const auto& v = surface->vertices;
+            const auto& v = displayed.vertices;
             const auto  i = triangle.indices;
             glm::vec2   barycentric;
             float       t;
@@ -256,9 +265,11 @@ namespace gts::tools
             distance = t;
         }
         if (hit && (result || !uv || distance <= glm::distance(ray.origin, planes.point(*uv))))
-            return result;
+            return result && !proceduralDistance(world, ray, distance - .002f) ? result : std::nullopt;
         if (!uv || occupied || !insideSlice(world, planes.point(*uv).y) ||
             glm::any(glm::lessThan(index, glm::ivec2(0))) || glm::any(glm::greaterThanEqual(index, grid->size)))
+            return std::nullopt;
+        if (proceduralDistance(world, ray, glm::distance(ray.origin, planes.point(*uv)) - .002f))
             return std::nullopt;
         return index;
     }
