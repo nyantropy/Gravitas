@@ -244,6 +244,7 @@ namespace gts::tools
             case ToolCommandType::Unpack:
             case ToolCommandType::SaveSelection:
             case ToolCommandType::AttachEffect:
+            case ToolCommandType::EditViewport:
             case ToolCommandType::EditMarker:
             case ToolCommandType::AddNode:
             case ToolCommandType::GroupNode:

@@ -1,8 +1,13 @@
 #pragma once
 #include "ViewportEditing.h"
 #include "EngineToolRaycast.h"
+class ECSWorld;
 namespace gts::tools
 {
+    struct ToolCommand;
+    struct ToolShellView;
+    struct EngineToolOrbitCameraState;
+
     struct WorkingPlanes
     {
         std::vector<WorkingPlane> choices;
@@ -14,5 +19,8 @@ namespace gts::tools
         std::optional<glm::vec2>     coordinates(const EngineToolPickRay& ray) const;
         glm::vec3                    point(glm::vec2 uv) const;
         std::optional<EngineToolHit> hit(const EngineToolPickRay& ray) const;
+        void                         describe(ECSWorld& world, ToolShellView& view) const;
+        void                         execute(const ToolCommand& cmd);
+        void frameView(ECSWorld& world, EngineToolOrbitCameraState& orbit, glm::vec3 centre, float radius) const;
     };
 } // namespace gts::tools

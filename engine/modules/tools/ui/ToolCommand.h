@@ -85,6 +85,7 @@ namespace gts::tools
         ToggleProject,
         AddNode,
         AttachEffect,
+        EditViewport,
         EditMarker,
         GroupNode,
         DuplicateNode,

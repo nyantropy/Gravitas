@@ -3582,6 +3582,12 @@ nonblank keys, labels, a centre, perpendicular unit axes U and V, positive
 half extents and optional lower and upper local Y values in metres.
 The editor also offers a horizontal plane with a manual height.
 
+Select a prefab in **World** or the isolated prefab in **Assets**. Under
+**Working plane**, choose Surface for normal picking or a plane for ray
+placement. Previous and Next step through the host order. Frame retains
+the camera direction. Reset returns to Surface. Drop still projects down
+onto scene geometry. Plane selection does not edit the document.
+
 #### Scene composition
 
 Supply `config.tools.markerCatalog` (`MarkerToolCatalog.h`) at startup. Each

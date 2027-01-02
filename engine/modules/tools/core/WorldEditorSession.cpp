@@ -887,6 +887,20 @@ namespace gts::tools
             case ToolCommandType::NameAttachment:
                 attachmentName = command.value;
                 break;
+            case ToolCommandType::EditViewport:
+            {
+                if (command.value == "plane.frame")
+                {
+                    if (const auto* plane = planes.active())
+                        planes.frameView(world,
+                                         draft->camera,
+                                         planes.point({}),
+                                         glm::distance(planes.point({}), planes.point(plane->halfExtent)));
+                }
+                else
+                    planes.execute(command);
+                break;
+            }
             case ToolCommandType::EditMarker:
                 editMarker(ctx, state, command);
                 break;
@@ -1457,6 +1471,8 @@ namespace gts::tools
                 row.nodeName = node->name;
             }
         }
+        if (root != INVALID_ENTITY)
+            planes.describe(world, view);
         describeMarkers(ctx, view, selected);
         if (state.selection.size() > 1)
         {
