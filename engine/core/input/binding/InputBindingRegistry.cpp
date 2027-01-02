@@ -323,7 +323,6 @@ void InputBindingRegistry::update(const InputSnapshot&              rawInput,
 
     if (!lastPressedTrigger.has_value())
     {
-        constexpr int MaxMouseButtons = 8;
         for (int button = 0; button < MaxMouseButtons; ++button)
         {
             if (!rawInput.isMouseButtonPressed(button))

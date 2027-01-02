@@ -19,6 +19,7 @@
 class InputBindingRegistry
 {
     public:
+    static constexpr int MaxMouseButtons = 8;
     void bind(const InputBinding& binding);
     void bindDefaults(std::span<const InputBinding> defaults);
     void bind(const std::string& action,

@@ -543,6 +543,9 @@ implementations; applications continue to own defaults and persistence policy.
 `InputBindingSerializer.h` parses/serializes binding documents and provides generic
 file helpers. A failed load preserves its output document; save reports stream
 write/close failures. The application selects and checks its document version.
+After loading JSON and checking the version, use `readInputBindingDocument(root)`
+to decode the same value. Invalid field types throw `std::invalid_argument`
+and unrecognized trigger or policy values return an empty optional.
 
 [InputBindingDisplay.h](engine/core/input/binding/InputBindingDisplay.h) exposes
 `formatInputTrigger(const InputTrigger&)`, returning an owned display string such
@@ -550,7 +553,8 @@ as `F`, `CTRL+F` or `MOUSE 1`. It shares keyboard names with `InputKeyNames.h` a
 formats modifiers in Ctrl, Shift, Alt, Super order. It does not query bindings,
 choose an action, load defaults or persist settings. Formatting a gamepad trigger
 does not imply input support: the current registry evaluates keyboard and mouse
-buttons only.
+buttons only. The registry captures mouse buttons from zero up to, but excluding,
+`InputBindingRegistry::MaxMouseButtons`.
 
 ## Audio
 

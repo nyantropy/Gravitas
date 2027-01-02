@@ -14,71 +14,75 @@ namespace
     constexpr char versionField[]  = "version";
     constexpr char bindingsField[] = "bindings";
 
-    std::optional<InputBindingDocument> readBindings(const GtsJsonValue& root)
+} // namespace
+
+std::optional<InputBindingDocument> readInputBindingDocument(const GtsJsonValue& root)
+{
+    InputBindingDocument document;
+    document.version = root.requireInt32(versionField);
+    for (const auto& json : root.requireArray(bindingsField))
     {
-        InputBindingDocument document;
-        document.version = root.requireInt32(versionField);
-        for (const auto& json : root.requireArray(bindingsField))
+        InputBinding binding;
+        binding.action      = json.requireString("action");
+        binding.passthrough = json.boolOr("passthrough", binding.passthrough);
+        if (json.find("context"))
+            binding.context = json.requireString("context");
+        if (json.find("mode"))
         {
-            InputBinding binding;
-            binding.action      = json.requireString("action");
-            binding.passthrough = json.boolOr("passthrough", binding.passthrough);
-            if (json.find("context"))
-                binding.context = json.requireString("context");
-            if (json.find("mode"))
-            {
-                const auto mode = gts::enumValue(activationModeNames, json.requireString("mode"));
-                if (!mode)
-                    return std::nullopt;
-                binding.mode = *mode;
-            }
-            if (json.find("pausePolicy"))
-            {
-                const auto policy = gts::enumValue(pausePolicyNames, json.requireString("pausePolicy"));
-                if (!policy)
-                    return std::nullopt;
-                binding.pausePolicy = *policy;
-            }
-            if (json.find("modifiers"))
-            {
-                for (const auto& modifier : json.requireArray("modifiers"))
-                {
-                    if (!modifier.isString())
-                        return std::nullopt;
-                    const auto flag = gts::enumValue(modifierFlagNames, modifier.asString());
-                    if (!flag)
-                        return std::nullopt;
-                    binding.trigger.modifiers |= *flag;
-                }
-            }
-
-            const auto&            codeName = json.requireString("code");
-            const std::string_view type     = json.find("type") ? std::string_view(json.requireString("type")) : "key";
-            const auto             triggerType = gts::enumValue(inputTriggerTypeNames, type);
-            if (!triggerType)
+            const auto mode = gts::enumValue(activationModeNames, json.requireString("mode"));
+            if (!mode)
                 return std::nullopt;
-            binding.trigger.type = *triggerType;
-            if (binding.trigger.type == InputTrigger::Type::Key)
-            {
-                const auto keyCode = stringToKeyCode(codeName);
-                if (!keyCode)
-                    return std::nullopt;
-                binding.trigger.code = *keyCode;
-            }
-            else
-            {
-                const auto result =
-                    std::from_chars(codeName.data(), codeName.data() + codeName.size(), binding.trigger.code);
-                if (result.ec != std::errc{} || result.ptr != codeName.data() + codeName.size())
-                    return std::nullopt;
-                if (binding.trigger.type == InputTrigger::Type::GamepadAxis)
-                    binding.trigger.axisIndex = binding.trigger.code;
-            }
-            document.bindings.push_back(std::move(binding));
+            binding.mode = *mode;
         }
-        return document;
-    }
+        if (json.find("pausePolicy"))
+        {
+            const auto policy = gts::enumValue(pausePolicyNames, json.requireString("pausePolicy"));
+            if (!policy)
+                return std::nullopt;
+            binding.pausePolicy = *policy;
+        }
+        if (json.find("modifiers"))
+        {
+            for (const auto& modifier : json.requireArray("modifiers"))
+            {
+                if (!modifier.isString())
+                    return std::nullopt;
+                const auto flag = gts::enumValue(modifierFlagNames, modifier.asString());
+                if (!flag)
+                    return std::nullopt;
+                binding.trigger.modifiers |= *flag;
+            }
+        }
 
+        const auto&            codeName    = json.requireString("code");
+        const std::string_view type        = json.find("type") ? std::string_view(json.requireString("type")) : "key";
+        const auto             triggerType = gts::enumValue(inputTriggerTypeNames, type);
+        if (!triggerType)
+            return std::nullopt;
+        binding.trigger.type = *triggerType;
+        if (binding.trigger.type == InputTrigger::Type::Key)
+        {
+            const auto keyCode = stringToKeyCode(codeName);
+            if (!keyCode)
+                return std::nullopt;
+            binding.trigger.code = *keyCode;
+        }
+        else
+        {
+            const auto result =
+                std::from_chars(codeName.data(), codeName.data() + codeName.size(), binding.trigger.code);
+            if (result.ec != std::errc{} || result.ptr != codeName.data() + codeName.size())
+                return std::nullopt;
+            if (binding.trigger.type == InputTrigger::Type::GamepadAxis)
+                binding.trigger.axisIndex = binding.trigger.code;
+        }
+        document.bindings.push_back(std::move(binding));
+    }
+    return document;
+}
+
+namespace
+{
     GtsJsonValue bindingDocument(const std::vector<InputBinding>& bindings, int version)
     {
         GtsJsonValue::Array array;
@@ -114,7 +118,7 @@ std::optional<InputBindingDocument> parseInputBindingDocument(const std::string&
         return std::nullopt;
     try
     {
-        return readBindings(root);
+        return readInputBindingDocument(root);
     }
     catch (const std::invalid_argument&)
     {
@@ -131,7 +135,7 @@ bool loadInputBindingDocumentFromFile(const std::string& path, InputBindingDocum
 {
     try
     {
-        auto parsed = readBindings(GtsJsonParser::loadFile(path));
+        auto parsed = readInputBindingDocument(GtsJsonParser::loadFile(path));
         if (!parsed)
             return false;
         document = std::move(*parsed);

@@ -12,6 +12,8 @@ struct InputBindingDocument
     std::vector<InputBinding> bindings;
 };
 
+struct GtsJsonValue;
+std::optional<InputBindingDocument> readInputBindingDocument(const GtsJsonValue& root);
 std::optional<InputBindingDocument> parseInputBindingDocument(const std::string& json);
 std::string serializeInputBindingDocument(const std::vector<InputBinding>& bindings, int version = 1);
 
