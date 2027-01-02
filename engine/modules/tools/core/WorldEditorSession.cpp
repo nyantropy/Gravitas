@@ -223,7 +223,8 @@ namespace gts::tools
 
     void WorldEditorSession::leaveWorld(ECSWorld& world)
     {
-        slice = {};
+        gridEditor = {};
+        slice      = {};
         slice.publish(world);
         finishStroke(world);
         if (world.hasAny<EngineToolStateComponent>())
@@ -783,6 +784,7 @@ namespace gts::tools
         auto& world = ctx.world;
         try
         {
+            gridEditor.cancel();
             switch (command.type)
             {
             case ToolCommandType::SelectEntity:

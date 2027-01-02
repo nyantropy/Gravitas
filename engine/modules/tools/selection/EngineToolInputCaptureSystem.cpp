@@ -51,6 +51,7 @@ namespace gts::tools
 
             using gts::input::defaults::tools::OrbitAction;
             using gts::input::defaults::tools::PanAction;
+            capture.cancel = ctx.input->isPressed("engine.ui_cancel");
             capture.primaryDown       = dispatch.primaryDown;
             capture.primaryPressed    = dispatch.primaryPressed;
             capture.primaryReleased   = dispatch.primaryReleased;

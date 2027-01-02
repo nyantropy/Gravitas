@@ -1,3 +1,5 @@
+#include "EngineToolInputCaptureComponent.h"
+#include <cmath>
 #include "GridEditor.h"
 #include "WorkingPlanes.h"
 #include "ToolPropertyTypes.h"
@@ -6,6 +8,61 @@
 #include <algorithm>
 namespace gts::tools
 {
+    void GridEditor::cancel()
+    {
+        stroke = {};
+        visited.clear();
+        dragging = false;
+        profile.clear();
+    }
+    bool GridEditor::sample(const EngineToolInputCaptureComponent& input, std::optional<glm::ivec2> hover)
+    {
+        if (!hover || input.cancel || input.toolUiPressed || input.pointerOverToolUi || input.orbitDown ||
+            input.panDown || (dragging && !input.primaryDown && !input.primaryReleased))
+        {
+            cancel();
+            return false;
+        }
+        const auto& tool = grid->operations.at(brush - 1);
+        if (!dragging || input.primaryPressed)
+        {
+            cancel();
+            dragging         = input.primaryPressed;
+            stroke.grid      = grid->key;
+            stroke.operation = tool.key;
+            stroke.value     = parameter;
+            stroke.start = stroke.end = *hover;
+        }
+        const auto last = stroke.end;
+        stroke.end      = *hover;
+        if (tool.gesture == GridGesture::Rectangle)
+        {
+            stroke.cells.clear();
+            const auto low = glm::min(stroke.start, *hover), high = glm::max(stroke.start, *hover);
+            for (int y = low.y; y <= high.y; ++y)
+                for (int x = low.x; x <= high.x; ++x)
+                    stroke.cells.emplace_back(x, y);
+        }
+        else
+        {
+            auto from = last;
+            if (tool.gesture == GridGesture::Segment)
+            {
+                stroke.cells.clear();
+                visited.clear();
+                from = stroke.start;
+            }
+            const auto delta = *hover - from;
+            const int  count = std::max(std::abs(delta.x), std::abs(delta.y));
+            for (int i = 0; i <= count; ++i)
+            {
+                const auto address = from + glm::ivec2(glm::round(glm::vec2(delta) * (float(i) / std::max(count, 1))));
+                if (visited.insert(size_t(address.y) * grid->size.x + address.x).second)
+                    stroke.cells.push_back(address);
+            }
+        }
+        return dragging && input.primaryReleased;
+    }
     bool GridEditor::painting() const
     {
         return grid && brush != 0;
@@ -19,6 +76,7 @@ namespace gts::tools
         if (!grid || !next || grid->key != next->key || next->operations.size() < brush ||
             (brush && next->operations.at(brush - 1).key != grid->operations.at(brush - 1).key))
         {
+            cancel();
             brush = 0;
             profile.clear();
         }

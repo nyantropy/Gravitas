@@ -6,6 +6,7 @@ namespace gts::tools
 {
     struct EngineToolInputCaptureComponent
     {
+        bool cancel=false;
         Entity marker              = INVALID_ENTITY;
         bool  pointerOverToolUi   = false;
         bool  toolUiPressed       = false;

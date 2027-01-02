@@ -4,6 +4,7 @@
 #include <unordered_set>
 namespace gts::tools
 {
+    struct EngineToolInputCaptureComponent;
     struct ToolCommand;
     struct ToolShellView;
     struct WorkingPlanes;
@@ -15,9 +16,15 @@ namespace gts::tools
         void command(const ToolCommand& input);
         void describe(ToolShellView& view) const;
         bool painting() const;
-        std::optional<glm::ivec2> cell(const WorkingPlanes& planes, const EngineToolPickRay& ray) const;
+        void cancel();
+        bool sample(const EngineToolInputCaptureComponent& input, std::optional<glm::ivec2> hover);
 
         private:
+        GridStroke                 stroke;
+        std::unordered_set<size_t> visited;
+        bool                       dragging = false;
+        std::optional<glm::ivec2>  cell(const WorkingPlanes& planes, const EngineToolPickRay& ray) const;
+
         std::optional<GridDescription> grid;
         uint32_t                       brush     = 0;
         int                            parameter = 0;
