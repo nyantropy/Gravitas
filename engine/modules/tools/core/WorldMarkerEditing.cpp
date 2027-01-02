@@ -181,31 +181,52 @@ namespace gts::tools
                 view.additions.insert(view.additions.begin() + 1 + i, {1000000 + i, types[i].label});
         auto&      world = ctx.world;
         const auto frame = transform::resolvedWorldMatrix(world, root);
-        try
+        // Validation and guides depend on the draft. Placement and cuts can change every frame.
+        if (!markerPreview || stroke)
         {
-            CompositionDocument::validate(content, *markerCatalog);
+            auto& preview = markerPreview.emplace();
+            try
+            {
+                CompositionDocument::validate(content, *markerCatalog);
+            }
+            catch (const std::exception& error)
+            {
+                preview.issue = error.what();
+            }
+            if (markerCatalog->guides)
+            {
+                try
+                {
+                    preview.guides = markerCatalog->guides(content);
+                }
+                catch (const std::exception& error)
+                {
+                    preview.guideIssue = error.what();
+                }
+            }
         }
-        catch (const std::exception& error)
+        if (!markerPreview->issue.empty())
         {
             auto& diagnostic = view.propertySections.emplace_back();
             diagnostic.title = "Cannot publish";
-            diagnostic.properties.push_back(readOnlyProperty("marker.issue", "Check", error.what()));
-            world.getSingleton<EngineToolStateComponent>().status = error.what();
+            diagnostic.properties.push_back(readOnlyProperty("marker.issue", "Check", markerPreview->issue));
+            world.getSingleton<EngineToolStateComponent>().status = markerPreview->issue;
         }
-        try
+        if (!markerPreview->guideIssue.empty())
+            world.getSingleton<EngineToolStateComponent>().status = markerPreview->guideIssue;
+        const auto limits = slice.interval();
+        for (const auto& guide : markerPreview->guides)
         {
-            if (markerCatalog->guides)
-                for (const auto& guide : markerCatalog->guides(content))
-                    debugdraw::bounds(world,
-                                      frame * guide.pose,
-                                      {-guide.size * .5f, guide.size * .5f},
-                                      guide.color.x > guide.color.y ? debugdraw::DebugDrawColor::Orange
-                                                                    : debugdraw::DebugDrawColor::Cyan,
-                                      .012f);
-        }
-        catch (const std::exception& error)
-        {
-            world.getSingleton<EngineToolStateComponent>().status = error.what();
+            const auto  pose   = frame * guide.pose;
+            const float radius = .5f * glm::dot(glm::abs(glm::vec3(pose[0].y, pose[1].y, pose[2].y)), guide.size);
+            if (pose[3].y + radius < limits.x || pose[3].y - radius > limits.y)
+                continue;
+            debugdraw::bounds(world,
+                              pose,
+                              {-guide.size * .5f, guide.size * .5f},
+                              guide.color.x > guide.color.y ? debugdraw::DebugDrawColor::Orange
+                                                            : debugdraw::DebugDrawColor::Cyan,
+                              .012f);
         }
         // Find authored markers once before attaching preview children. A separate tree
         // search per marker is expensive in large compositions with many editable cells.
@@ -251,7 +272,9 @@ namespace gts::tools
                     }
                 }
             }
-            drawMarker(world, transform::resolvedWorldMatrix(world, entity));
+            const auto pose = transform::resolvedWorldMatrix(world, entity);
+            if (pose[3].y >= limits.x && pose[3].y <= limits.y)
+                drawMarker(world, pose);
         }
         if (!view.canInspect || (!selected && revealed != root) || types.empty())
             return;

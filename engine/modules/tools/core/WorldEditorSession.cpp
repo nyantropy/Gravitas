@@ -168,6 +168,7 @@ namespace gts::tools
     void WorldEditorSession::record(CompositionEdit edit)
     {
         // Live scene edits share the undo stack but do not change the prefab's save point.
+        markerPreview.reset();
         const bool changesDocument = !edit.liveTarget;
         gridEditor.cancel();
         draft->history.record(std::move(edit), changesDocument);
@@ -181,6 +182,7 @@ namespace gts::tools
 
     void WorldEditorSession::resetViewportForDocument(const std::string& definitionId)
     {
+        markerPreview.reset();
         if (definitionId == draft->definitionId)
         {
             gridEditor.cancel();
@@ -332,6 +334,7 @@ namespace gts::tools
     {
         refreshSeconds = 0;
         gridEditor.cancel();
+        markerPreview.reset();
         if (!std::holds_alternative<TransformEdit>(edit.change))
             parentChoices.clear();
 
@@ -678,6 +681,7 @@ namespace gts::tools
         if (reload.camera)
             world.createSingleton<EngineToolCameraStateComponent>().resume = reload.camera;
         editCatalog.reset();
+        markerPreview.reset();
         if (reload.document)
         {
             const auto anchor = reload.anchored ? prefabAnchor(world, reload.file) : INVALID_ENTITY;
@@ -722,6 +726,7 @@ namespace gts::tools
             replaceChild(world, sceneAnchor, draft->openedId, replacement);
         else if (world.hasComponent<TransformComponent>(root))
             world.destroyEntity(root);
+        markerPreview.reset();
         draft->content = content;
         std::erase_if(draft->effectTargets,
                       [&](const auto& pair)

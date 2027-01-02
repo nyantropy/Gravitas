@@ -123,6 +123,14 @@ namespace gts::tools
             std::vector<Triangle> steep;
         };
 
+        struct MarkerPreview
+        {
+            std::string              issue;
+            std::string              guideIssue;
+            std::vector<MarkerGuide> guides;
+        };
+
+        std::optional<MarkerPreview>           markerPreview;
         std::optional<SlopeOverlay>            slopes;
         bool                                   showSlopes = false;
         std::vector<Entity>                    hidden;
