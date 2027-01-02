@@ -1,3 +1,6 @@
+#include "CameraFit.h"
+#include "RenderingControllerContext.h"
+#include "EngineToolCameraStateComponent.h"
 #include "EngineToolWorkspaceComponent.h"
 #include "VisualAsset.h"
 #include "WorldEditorSession.h"
@@ -1041,29 +1044,52 @@ namespace gts::tools
                         brush.tool                 = scene::TerrainTool::Off;
                     }
                 }
-                else if (command.value == "slice.frame")
+                else if (command.value == "slice.frame" || command.value == "plane.frame")
                 {
-                    auto centre =
-                        planes.active() ? planes.point({}) : glm::vec3(transform::resolvedWorldMatrix(world, root)[3]);
-                    if (slice.lower && slice.upper)
-                        centre.y = .5f * (slice.top + slice.bottom);
-                    else if (slice.lower)
-                        centre.y = slice.bottom;
-                    else if (slice.upper)
-                        centre.y = slice.top;
-                    planes.frameView(
-                        world, draft->camera, centre, planes.active() ? glm::length(planes.active()->halfExtent) : 5.f);
+                    CameraFit fit;
+                    if (const auto* plane = planes.active())
+                    {
+                        fit.centre   = planes.point({});
+                        fit.halfAxes = {glm::vec3(planes.frame[0]) * plane->halfExtent.x,
+                                        glm::vec3(0),
+                                        glm::vec3(planes.frame[2]) * plane->halfExtent.y};
+                    }
+                    else
+                    {
+                        const auto matrix = transform::resolvedWorldMatrix(world, root);
+                        const auto box    = draft->content.visualBounds(catalog()).transformed(matrix);
+                        fit.centre        = (box.min + box.max) * .5f;
+                        fit.halfAxes      = glm::mat3(glm::scale(glm::mat4(1), (box.max - box.min) * .5f));
+                    }
+                    if (command.value == "slice.frame")
+                    {
+                        if (slice.lower && slice.upper)
+                        {
+                            fit.centre.y    = .5f * (slice.top + slice.bottom);
+                            fit.halfAxes[1] = {0, .5f * (slice.top - slice.bottom), 0};
+                        }
+                        else if (slice.lower || slice.upper)
+                            fit.centre.y = slice.lower ? slice.bottom : slice.top;
+                    }
+                    const float aspect = rendering::controllerContext(ctx).sceneViewport.aspect();
+                    if (world.getSingleton<EngineToolWorkspaceComponent>().isolated)
+                        fit.frameOrbit(draft->camera, aspect);
+                    else if (world.hasAny<EngineToolCameraStateComponent>())
+                    {
+                        const auto entity = world.getSingleton<EngineToolCameraStateComponent>().toolCameraEntity;
+                        if (!world.hasComponent<CameraDescriptionComponent>(entity))
+                            break;
+                        auto&      camera = world.getComponent<CameraDescriptionComponent>(entity);
+                        const auto forward =
+                            glm::normalize(camera.target - world.getComponent<TransformComponent>(entity).position);
+                        const auto distance = fit.distance(forward, camera.up, camera.fov, aspect, camera.nearClip);
+                        transform::setLocalPosition(world, entity, fit.centre - forward * distance);
+                        camera.target  = fit.centre;
+                        camera.farClip = std::max(camera.farClip, 2 * distance);
+                    }
                 }
                 else if (command.value.starts_with("slice."))
                     slice.command(command);
-                else if (command.value == "plane.frame")
-                {
-                    if (const auto* plane = planes.active())
-                        planes.frameView(world,
-                                         draft->camera,
-                                         planes.point({}),
-                                         glm::distance(planes.point({}), planes.point(plane->halfExtent)));
-                }
                 else
                     planes.execute(command);
                 break;

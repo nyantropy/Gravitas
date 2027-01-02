@@ -5,12 +5,6 @@
 #include <unordered_set>
 #include "ToolPane.h"
 #include "ToolPropertyTypes.h"
-#include "EngineToolCameraStateComponent.h"
-#include "EngineToolViewportCameraControl.h"
-#include "EngineToolWorkspaceComponent.h"
-#include "TransformDirtyHelpers.h"
-#include "TransformComponent.h"
-#include "CameraDescriptionComponent.h"
 #include "BoundsComponent.h"
 #include "DebugDrawPrimitives.h"
 #include "ECSWorld.h"
@@ -90,26 +84,6 @@ namespace gts::tools
 
 namespace gts::tools
 {
-    void
-    WorkingPlanes::frameView(ECSWorld& world, EngineToolOrbitCameraState& orbit, glm::vec3 centre, float radius) const
-    {
-        const float distance = std::max(2.f, radius * 2.35f);
-        if (world.hasAny<EngineToolWorkspaceComponent>() && world.getSingleton<EngineToolWorkspaceComponent>().isolated)
-        {
-            orbit.target   = centre;
-            orbit.distance = distance;
-            return;
-        }
-        if (!world.hasAny<EngineToolCameraStateComponent>())
-            return;
-        const auto camera = world.getSingleton<EngineToolCameraStateComponent>().toolCameraEntity;
-        if (!world.hasComponent<CameraDescriptionComponent>(camera))
-            return;
-        auto&      desc      = world.getComponent<CameraDescriptionComponent>(camera);
-        const auto direction = glm::normalize(desc.target - world.getComponent<TransformComponent>(camera).position);
-        transform::setLocalPosition(world, camera, centre - direction * distance);
-        desc.target = centre;
-    }
     void WorkingPlanes::execute(const ToolCommand& cmd)
     {
         if (cmd.value == "plane.height")

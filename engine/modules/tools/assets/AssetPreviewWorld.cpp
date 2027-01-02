@@ -1,3 +1,4 @@
+#include "CameraFit.h"
 #include "EngineToolStateComponent.h"
 #include "BoundsComponent.h"
 #include "TransformHierarchyHelpers.h"
@@ -71,6 +72,7 @@ namespace gts::tools
     {
         glm::vec3 offset{0.0f};
         glm::vec3 center = {0.0f, 0.5f, 0.0f};
+        glm::vec3 halfExtent{};
         float     radius = 0.75f;
     };
     AssetPreviewWorld::AssetPreviewWorld(const ToolPreviewInputs& preview) : inputs(preview) {}
@@ -273,15 +275,15 @@ namespace gts::tools
                 else
                 {
                     const auto matrix = transform::resolvedWorldMatrix(world, selected);
-                    camera.target     = glm::vec3(matrix[3]);
-                    camera.distance   = 2;
                     if (world.hasComponent<BoundsComponent>(selected))
                     {
                         const auto& bounds = world.getComponent<BoundsComponent>(selected);
-                        camera.target      = glm::vec3(matrix * glm::vec4((bounds.min + bounds.max) * .5f, 1));
-                        camera.distance =
-                            std::max(.25f, 1.3f * glm::length(glm::mat3(matrix) * (bounds.max - bounds.min)));
+                        const auto centre = glm::vec3(matrix * glm::vec4((bounds.min + bounds.max) * .5f, 1));
+                        const auto axes = glm::mat3(glm::scale(matrix, (bounds.max - bounds.min) * .5f));
+                        CameraFit{centre, axes}.frameOrbit(camera, rendering::controllerContext(ctx).sceneViewport.aspect());
                     }
+                    else
+                        camera.target = glm::vec3(matrix[3]);
                 }
             }
             else
@@ -597,26 +599,23 @@ namespace gts::tools
         auto bounds = framedBounds(currentManifest);
         if (staging)
         {
-            bounds.center -= bounds.offset;
-            bounds.radius = std::max(1.25f, bounds.radius);
+            const auto pose   = transform::resolvedWorldMatrix(world, assetEntity);
+            const auto box    = currentManifest.bounds.transformed(pose);
+            bounds.center     = (box.min + box.max) * .5f;
+            bounds.halfExtent = (box.max - box.min) * .5f;
+            bounds.radius     = glm::length(bounds.halfExtent);
+            bounds.radius     = std::max(1.25f, bounds.radius);
         }
-        const float     distance      = std::max(currentManifest.preview.cameraDistance, bounds.radius * 2.35f + 0.35f);
-        const glm::vec3 viewDirection = glm::normalize(glm::vec3(0.88f, 0.42f, 1.08f));
-
+        cameraState.minDistance     = staging ? .08f : std::max(.08f, bounds.radius * .28f);
+        const float navigationLimit = std::max(20.f, bounds.radius * 12.f + 4.f);
         if (!cameraState.initialized)
         {
-            resetOrbitCamera(cameraState,
-                             bounds.center + viewDirection * distance,
-                             bounds.center,
-                             std::max(0.08f, bounds.radius * 0.28f),
-                             std::max(20.0f, bounds.radius * 12.0f + 4.0f));
+            const auto axes = glm::mat3(glm::scale(glm::mat4(1), bounds.halfExtent));
+            CameraFit{bounds.center, axes}.frameOrbit(
+                cameraState, viewport.aspect(), currentManifest.preview.cameraDistance);
         }
-        else
-        {
-            cameraState.minDistance = staging ? .08f : std::max(0.08f, bounds.radius * .28f);
-            cameraState.maxDistance = std::max(20.0f, bounds.radius * 12.0f + 4.0f);
-            cameraState.distance = glm::clamp(cameraState.distance, cameraState.minDistance, cameraState.maxDistance);
-        }
+        cameraState.maxDistance = std::max(navigationLimit, cameraState.distance);
+        cameraState.distance    = std::max(cameraState.distance, cameraState.minDistance);
 
         applyOrbitCameraInput(cameraState, inputCapture, !staging);
 
@@ -625,10 +624,10 @@ namespace gts::tools
         CameraDescriptionComponent& camera = world.getComponent<CameraDescriptionComponent>(cameraEntity);
         camera.target                      = cameraState.target;
         camera.up                          = {0.0f, 1.0f, 0.0f};
-        camera.fov                         = glm::radians(54.0f);
-        camera.nearClip                    = std::max(0.01f, cameraState.distance - bounds.radius * 4.0f);
-        camera.farClip                     = std::max(30.0f, cameraState.distance + bounds.radius * 5.0f);
-        camera.active                      = true;
+        camera.fov                         = PreviewFov;
+        camera.nearClip                    = PreviewNear;
+        camera.farClip = std::max({30.0f, 2 * cameraState.distance, cameraState.distance + bounds.radius * 5.0f});
+        camera.active  = true;
 
         TimeContext previewTime;
         previewTime.unscaledDeltaTime = std::clamp(dt, 0.0f, 0.1f);
@@ -738,8 +737,8 @@ namespace gts::tools
         CameraDescriptionComponent camera;
         camera.target              = {0.0f, 0.55f, 0.0f};
         camera.up                  = {0.0f, 1.0f, 0.0f};
-        camera.fov                 = glm::radians(54.0f);
-        camera.nearClip            = 0.03f;
+        camera.fov                 = PreviewFov;
+        camera.nearClip            = PreviewNear;
         camera.farClip             = 120.0f;
         camera.matchViewportAspect = true;
         camera.active              = true;
@@ -759,6 +758,7 @@ namespace gts::tools
         FramedBounds bounds;
         bounds.offset = {-center.x, -scaledMin.y, -center.z};
         bounds.center = center + bounds.offset;
+        bounds.halfExtent = (scaledMax - scaledMin) * .5f;
 
         const glm::vec3 size = glm::max(scaledMax - scaledMin, glm::vec3(0.10f, 0.10f, 0.10f));
         bounds.radius        = std::max(0.35f, glm::length(size) * 0.5f);

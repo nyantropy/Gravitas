@@ -3152,7 +3152,9 @@ unrelated fields. The collider-only operation uses the same writer.
 - `unlit_texture_override` requires `baseColorTexture` and replaces the
   entire asset's materials with the specified unlit image.
 
-`preview.cameraDistance` optionally sets a positive minimum orbit distance.
+`preview.cameraDistance` optionally sets a positive minimum initial orbit distance.
+Framing fits transformed corners to the viewport aspect, vertical lens and near
+clip, leaving five percent on each edge for guides.
 The viewer frames the scaled bounds above the grid. The host owns placement,
 grounding and gameplay rules. The optional [colliders](#authored-colliders)
 array defines the asset's default shapes for scene placement.

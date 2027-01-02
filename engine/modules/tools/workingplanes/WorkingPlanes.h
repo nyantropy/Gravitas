@@ -6,7 +6,6 @@ namespace gts::tools
 {
     struct ToolCommand;
     struct ToolShellView;
-    struct EngineToolOrbitCameraState;
 
     struct WorkingPlanes
     {
@@ -21,6 +20,5 @@ namespace gts::tools
         std::optional<EngineToolHit> hit(const EngineToolPickRay& ray) const;
         void                         describe(ECSWorld& world, ToolShellView& view) const;
         void                         execute(const ToolCommand& cmd);
-        void frameView(ECSWorld& world, EngineToolOrbitCameraState& orbit, glm::vec3 centre, float radius) const;
     };
 } // namespace gts::tools
