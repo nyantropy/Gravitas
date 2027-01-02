@@ -26,15 +26,6 @@ namespace gts::vn
         inline constexpr const char* ContinuePanel           = "VN.Continue.Panel";
         inline constexpr const char* ChoiceButton            = "VN.Choice.Button";
         inline constexpr const char* ChoiceLabel             = "VN.Choice.Label";
-        inline constexpr const char* MerchantWindow          = "Merchant.Window";
-        inline constexpr const char* MerchantHeader          = "Merchant.Header";
-        inline constexpr const char* MerchantItemRow         = "Merchant.ItemRow";
-        inline constexpr const char* MerchantPrice           = "Merchant.Price";
-        inline constexpr const char* MerchantPlayerInventory = "Merchant.PlayerInventory";
-        inline constexpr const char* MerchantVendorInventory = "Merchant.VendorInventory";
-        inline constexpr const char* MerchantActionButton    = "Merchant.ActionButton";
-        inline constexpr const char* MerchantDisabledItem    = "Merchant.DisabledItem";
-        inline constexpr const char* MerchantHighlightedItem = "Merchant.HighlightedItem";
     } // namespace VNThemeClass
 
     namespace VNThemeMetric

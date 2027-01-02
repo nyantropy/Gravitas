@@ -214,40 +214,6 @@ namespace gts::vn
         choiceLabel.base.typographyName  = "VN.Choice";
         theme.setStyleClass(VNThemeClass::ChoiceLabel, choiceLabel);
 
-        UiStyleClass merchantWindow;
-        merchantWindow.base.skin = profile.dialogueSkin.panel;
-        theme.setStyleClass(VNThemeClass::MerchantWindow, merchantWindow);
-
-        UiStyleClass merchantHeader;
-        merchantHeader.base.foregroundColor = {0.86f, 0.92f, 0.84f, 1.0f};
-        theme.setStyleClass(VNThemeClass::MerchantHeader, merchantHeader);
-
-        UiStyleClass merchantItemRow;
-        merchantItemRow.base.backgroundColor = {0.045f, 0.058f, 0.052f, 0.94f};
-        theme.setStyleClass(VNThemeClass::MerchantItemRow, merchantItemRow);
-
-        UiStyleClass merchantPrice;
-        merchantPrice.base.foregroundColor = {1.0f, 0.88f, 0.34f, 1.0f};
-        theme.setStyleClass(VNThemeClass::MerchantPrice, merchantPrice);
-
-        UiStyleClass merchantPane;
-        merchantPane.base.backgroundColor = {0.045f, 0.058f, 0.052f, 0.94f};
-        theme.setStyleClass(VNThemeClass::MerchantPlayerInventory, merchantPane);
-        theme.setStyleClass(VNThemeClass::MerchantVendorInventory, merchantPane);
-
-        UiStyleClass merchantActionButton         = choiceButton;
-        merchantActionButton.base.foregroundColor = {0.94f, 0.98f, 0.90f, 1.0f};
-        theme.setStyleClass(VNThemeClass::MerchantActionButton, merchantActionButton);
-
-        UiStyleClass merchantDisabledItem;
-        merchantDisabledItem.base.backgroundColor = {0.045f, 0.050f, 0.046f, 0.90f};
-        merchantDisabledItem.base.foregroundColor = {0.46f, 0.50f, 0.45f, 1.0f};
-        theme.setStyleClass(VNThemeClass::MerchantDisabledItem, merchantDisabledItem);
-
-        UiStyleClass merchantHighlightedItem;
-        merchantHighlightedItem.base.backgroundColor = {0.095f, 0.125f, 0.145f, 0.96f};
-        theme.setStyleClass(VNThemeClass::MerchantHighlightedItem, merchantHighlightedItem);
-
         return theme;
     }
 } // namespace gts::vn
