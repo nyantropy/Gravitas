@@ -68,9 +68,11 @@ namespace gts::tools
     };
     struct GridFeedback
     {
-        bool        changed = false;
-        std::string message;
+        bool                     changed = false;
+        std::string              message;
+        std::vector<std::string> branch;
     };
+    struct ProceduralPart;
     struct ViewportEditing
     {
         std::vector<WorkingPlane> (*planes)(const scene::Composition&)                           = nullptr;
@@ -81,5 +83,9 @@ namespace gts::tools
                                const std::string& selection,
                                const GridStroke*,
                                const scene::Composition* proposal)                               = nullptr;
+        std::string proceduralPrefab;
+        std::vector<ProceduralPart> (*procedural)(const scene::Composition&,
+                                                  const scene::Composition* previous,
+                                                  const std::string&        gridKey) = nullptr;
     };
 } // namespace gts::tools

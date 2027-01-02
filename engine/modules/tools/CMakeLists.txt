@@ -17,6 +17,7 @@ target_include_directories(gravitas_tools PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/workingplanes"
     "${CMAKE_CURRENT_SOURCE_DIR}/viewportslicing"
     "${CMAKE_CURRENT_SOURCE_DIR}/gridediting"
+    "${CMAKE_CURRENT_SOURCE_DIR}/preview"
     "${CMAKE_CURRENT_SOURCE_DIR}/input"
     "${CMAKE_CURRENT_SOURCE_DIR}/core"
     "${CMAKE_CURRENT_SOURCE_DIR}/ui"

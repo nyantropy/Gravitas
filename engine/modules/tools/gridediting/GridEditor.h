@@ -30,6 +30,8 @@ namespace gts::tools
                                                   GridDisplay&              display);
         const scene::Composition*         proposal() const;
         const std::string&                message() const;
+        std::vector<std::string>          branch;
+        bool                              proposalChanged = false;
 
         private:
         bool sample(const EngineToolInputCaptureComponent& input, std::optional<glm::ivec2> hover);

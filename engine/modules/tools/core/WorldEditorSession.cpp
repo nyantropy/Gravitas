@@ -170,6 +170,7 @@ namespace gts::tools
         // Live scene edits share the undo stack but do not change the prefab's save point.
         markerPreview.reset();
         gridEditor.invalidate();
+        procedural.dirty           = true;
         const bool changesDocument = !edit.liveTarget;
         draft->history.record(std::move(edit), changesDocument);
         refreshSeconds = 0;
@@ -184,6 +185,7 @@ namespace gts::tools
     {
         markerPreview.reset();
         gridEditor.invalidate();
+        procedural.dirty = true;
         if (definitionId == draft->definitionId)
             return;
         gridFocus.clear();
@@ -234,6 +236,7 @@ namespace gts::tools
     void WorldEditorSession::leaveWorld(ECSWorld& world)
     {
         gridDisplay.clear(world);
+        procedural.clear(world);
         gridEditor = {};
         slice      = {};
         slice.publish(world);
@@ -254,6 +257,7 @@ namespace gts::tools
         if (sceneAnchor != INVALID_ENTITY && transform::findAttachment(world, sceneAnchor, draft->openedId) != root)
         {
             gridDisplay.clear(world);
+            procedural.clear(world);
             auto markers          = std::move(markerCatalog);
             *this                 = WorldEditorSession{};
             markerCatalog         = std::move(markers);
@@ -336,6 +340,7 @@ namespace gts::tools
         refreshSeconds = 0;
         markerPreview.reset();
         gridEditor.invalidate();
+        procedural.dirty = true;
         if (!std::holds_alternative<TransformEdit>(edit.change))
             parentChoices.clear();
 
@@ -345,7 +350,8 @@ namespace gts::tools
             replaceDocument(ctx,
                             state,
                             forward ? replacement->after : replacement->before,
-                            forward ? replacement->selection : replacement->previous);
+                            forward ? replacement->selection : replacement->previous,
+                            replacement->branch);
             if (!forward)
                 for (const auto& path : replacement->previousRoots)
                 {
@@ -684,6 +690,7 @@ namespace gts::tools
         editCatalog.reset();
         markerPreview.reset();
         gridEditor.invalidate();
+        procedural.dirty = true;
         if (reload.document)
         {
             const auto anchor = reload.anchored ? prefabAnchor(world, reload.file) : INVALID_ENTITY;
@@ -718,19 +725,63 @@ namespace gts::tools
     void WorldEditorSession::replaceDocument(const EcsControllerContext& ctx,
                                              EngineToolStateComponent&   state,
                                              const scene::Composition&   content,
-                                             const NodePath&             path)
+                                             const NodePath&             path,
+                                             const NodePath&             branch)
     {
-        auto& world              = ctx.world;
-        auto  bookmark           = tree.bookmark(world, root, state.selectedEntity);
-        bookmark.selection       = path;
-        const Entity replacement = spawnDocument(ctx, content, sceneAnchor, catalog());
-        if (sceneAnchor != INVALID_ENTITY)
-            replaceChild(world, sceneAnchor, draft->openedId, replacement);
-        else if (world.hasComponent<TransformComponent>(root))
-            world.destroyEntity(root);
+        auto& world        = ctx.world;
+        auto  bookmark     = tree.bookmark(world, root, state.selectedEntity);
+        bookmark.selection = path;
+        Entity replacement = root;
+        if (!branch.empty())
+        {
+            Entity      parent   = root;
+            const auto* children = &content.children;
+            for (size_t i = 0; i < branch.size(); ++i)
+            {
+                const auto& part = branch[i];
+                const auto  node = std::ranges::find(*children, part, &scene::Node::name);
+                if (node == children->end())
+                    throw std::runtime_error("Missing grid branch " + part);
+                if (i + 1 == branch.size())
+                {
+                    const auto          group = transform::findAttachment(world, parent, part);
+                    std::vector<Entity> replacements;
+                    try
+                    {
+                        replacements.reserve(node->children.size());
+                        for (const auto& child : node->children)
+                            replacements.push_back(child.instantiate(ctx, INVALID_ENTITY, catalog()));
+                    }
+                    catch (...)
+                    {
+                        for (auto entity : replacements)
+                            world.destroyEntity(entity);
+                        throw;
+                    }
+                    const auto previous = world.getComponent<HierarchyComponent>(group).children;
+                    for (auto child : previous)
+                        if (world.hasComponent<scene::CompositionNodeComponent>(child))
+                            world.destroyEntity(child);
+                    for (size_t j = 0; j < replacements.size(); ++j)
+                        transform::attachOwnedChild(world, replacements[j], group, node->children[j].name);
+                    break;
+                }
+                parent   = transform::findAttachment(world, parent, part);
+                children = &node->children;
+            }
+        }
+        else
+        {
+            replacement = spawnDocument(ctx, content, sceneAnchor, catalog());
+            if (sceneAnchor != INVALID_ENTITY)
+                replaceChild(world, sceneAnchor, draft->openedId, replacement);
+            else if (world.hasComponent<TransformComponent>(root))
+                world.destroyEntity(root);
+        }
         markerPreview.reset();
         gridEditor.invalidate();
-        draft->content = content;
+        procedural.dirty = true;
+        draft->content   = content;
         std::erase_if(draft->effectTargets,
                       [&](const auto& pair)
                       {
@@ -1435,6 +1486,7 @@ namespace gts::tools
             }
             else if (!gridFocus.empty())
             {
+                procedural.dirty = true;
                 gridFocus.clear();
                 gridEditor = {};
             }

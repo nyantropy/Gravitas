@@ -60,6 +60,7 @@ namespace gts::tools
         scene::Composition    before, after;
         NodePath              previous, selection;
         std::vector<NodePath> previousRoots{};
+        NodePath              branch{};
     };
     struct CompositionEdit
     {

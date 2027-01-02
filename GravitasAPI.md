@@ -3628,6 +3628,24 @@ Other guides and location arrows are hidden while focused.
 Grid marker types are omitted from manual placement and role menus.
 The host owns the hierarchy and writes new patches into it. A stroke
 keeps the selected path or its nearest surviving ancestor.
+Return a nonempty `GridFeedback::branch` only when the change is confined
+to that existing named subtree. The editors then replace just that branch
+on commit and history traversal.
+
+#### Procedural previews
+
+Set `ViewportEditing::proceduralPrefab` to a definition ID and supply
+`procedural` to preview derived geometry in World and Assets. The callback
+borrows the current draft, an optional previous draft and a grid key hint
+(empty for general changes). Return all parts on first use and changed
+parts thereafter. Use stable keys and empty indices to remove a part.
+[`ProceduralPart.h`](engine/modules/tools/contracts/ProceduralPart.h)
+describes local indexed triangles, texture path and tint. The view computes
+bounds and owns the preview entities. Tag the corresponding scene meshes
+with `ToolProceduralPartComponent{anchor, key}` so World can hide them while
+previewing that placement and restore them on exit or failure. Throw a
+diagnostic for invalid geometry. Preview callbacks must leave gameplay
+and collision unchanged.
 
 #### Scene composition
 

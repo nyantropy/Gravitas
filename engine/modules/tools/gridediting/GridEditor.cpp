@@ -18,6 +18,7 @@ namespace gts::tools
     {
         cancel();
         surface.reset();
+        proposalChanged |= proposed.has_value();
         proposed.reset();
         shown.reset();
     }
@@ -74,6 +75,7 @@ namespace gts::tools
             if (shown)
                 display.draw(world, *surface, placement);
             shown.reset();
+            proposalChanged |= proposed.has_value();
             proposed.reset();
             return std::nullopt;
         }
@@ -81,9 +83,11 @@ namespace gts::tools
             shown->start != stroke.start || shown->end != stroke.end || shown->cells != stroke.cells ||
             shownDrag != dragging)
         {
+            proposalChanged |= dragging || proposed.has_value();
             proposed            = content;
             const auto feedback = host.paint(content, stroke, &*proposed);
             profile             = feedback.message;
+            branch              = feedback.branch;
             if (!feedback.changed)
                 proposed.reset();
             if (host.overlay)

@@ -65,6 +65,32 @@ namespace gts::tools
                                                    EngineToolStateComponent&   state,
                                                    const AssetDrag&            drag)
     {
+        updateGestures(ctx, state, drag);
+        if (root == INVALID_ENTITY || !markerCatalog)
+            return;
+        const bool changed = std::exchange(gridEditor.proposalChanged, false);
+        if (!changed && !procedural.dirty)
+            return;
+        const auto* proposed = gridEditor.proposal();
+        procedural.dirty     = true;
+        try
+        {
+            procedural.refresh(ctx.world,
+                               root,
+                               sceneAnchor,
+                               markerCatalog->viewport,
+                               proposed ? *proposed : draft->content,
+                               changed ? planes.selected : std::string{});
+        }
+        catch (const std::exception& e)
+        {
+            state.status = e.what();
+        }
+    }
+    void WorldEditorSession::updateGestures(const EcsControllerContext& ctx,
+                                            EngineToolStateComponent&   state,
+                                            const AssetDrag&            drag)
+    {
         auto& world = ctx.world;
         if (root != INVALID_ENTITY && markerCatalog)
         {
@@ -118,6 +144,7 @@ namespace gts::tools
                     change.after         = std::move(*request);
                     change.previous      = draft->selection;
                     change.previousRoots = draft->selectedRoots;
+                    change.branch        = gridEditor.branch;
                     {
                         // A brush may split or remove the selected patch. Keep its nearest surviving parent.
                         const auto* children = &change.after.children;

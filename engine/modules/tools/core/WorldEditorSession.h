@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "GridEditor.h"
+#include "ProceduralPreview.h"
 #include "ViewportSlice.h"
 #include "WorkingPlanes.h"
 #include "AssetManifest.h"
@@ -82,21 +83,23 @@ namespace gts::tools
         void updateView(const EcsControllerContext& ctx, EngineToolStateComponent& state, ToolShellView& view);
 
         private:
-        void updatePlacement(const EcsControllerContext& ctx, EngineToolStateComponent& state);
-        void updateBrush(ECSWorld& world, EngineToolStateComponent& state);
-        void saveSelection(const EcsControllerContext&, EngineToolStateComponent&, const ToolCommand&);
-        void editMarker(const EcsControllerContext&,
-                        EngineToolStateComponent&,
-                        const ToolCommand&,
-                        std::optional<glm::vec3> position = std::nullopt);
+        void              updateGestures(const EcsControllerContext&, EngineToolStateComponent&, const AssetDrag&);
+        void              updatePlacement(const EcsControllerContext& ctx, EngineToolStateComponent& state);
+        void              updateBrush(ECSWorld& world, EngineToolStateComponent& state);
+        void              saveSelection(const EcsControllerContext&, EngineToolStateComponent&, const ToolCommand&);
+        void              editMarker(const EcsControllerContext&,
+                                     EngineToolStateComponent&,
+                                     const ToolCommand&,
+                                     std::optional<glm::vec3> position = std::nullopt);
         const MarkerType* gridType(const scene::Node* node) const;
-        void describeMarkers(const EcsControllerContext&, ToolShellView&, const scene::Node*);
-        void snapMarker(const ECSWorld&, Entity, const scene::Marker&, TransformComponent&) const;
-        void resetViewportForDocument(const std::string& definitionId);
-        void replaceDocument(const EcsControllerContext&,
-                             EngineToolStateComponent&,
-                             const scene::Composition&,
-                             const NodePath&);
+        void              describeMarkers(const EcsControllerContext&, ToolShellView&, const scene::Node*);
+        void              snapMarker(const ECSWorld&, Entity, const scene::Marker&, TransformComponent&) const;
+        void              resetViewportForDocument(const std::string& definitionId);
+        void              replaceDocument(const EcsControllerContext&,
+                                          EngineToolStateComponent&,
+                                          const scene::Composition&,
+                                          const NodePath&,
+                                          const NodePath& branch = {});
 
         const scene::Node* updateHierarchy(const EcsControllerContext& ctx, Entity selection);
         scene::Node*       findNode(const ECSWorld& world, Entity entity, NodePath* path = nullptr);
@@ -144,7 +147,8 @@ namespace gts::tools
         Entity                                 strokeEntity = INVALID_ENTITY;
         std::optional<glm::vec2>               lastStamp;
         GridEditor                             gridEditor;
-        GridDisplay gridDisplay;
+        GridDisplay                            gridDisplay;
+        ProceduralPreview                      procedural;
         std::string                            gridFocus;
         ViewportSlice                          slice;
         WorkingPlanes                          planes;
