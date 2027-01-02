@@ -901,7 +901,9 @@ namespace gts::tools
                 break;
             case ToolCommandType::EditViewport:
             {
-                if (command.value == "slice.frame")
+                if (command.value.starts_with("grid."))
+                    gridEditor.command(command);
+                else if (command.value == "slice.frame")
                 {
                     auto centre =
                         planes.active() ? planes.point({}) : glm::vec3(transform::resolvedWorldMatrix(world, root)[3]);
@@ -1500,6 +1502,8 @@ namespace gts::tools
         }
         if (root != INVALID_ENTITY)
             planes.describe(world, view);
+        if (root != INVALID_ENTITY)
+            gridEditor.describe(view);
         if (root != INVALID_ENTITY)
             slice.describe(view);
         describeMarkers(ctx, view, selected);

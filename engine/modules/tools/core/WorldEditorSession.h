@@ -8,6 +8,7 @@
 #include <variant>
 #include <vector>
 
+#include "GridEditor.h"
 #include "ViewportSlice.h"
 #include "WorkingPlanes.h"
 #include "AssetManifest.h"
@@ -132,6 +133,7 @@ namespace gts::tools
         std::optional<CompositionEdit>         stroke;
         Entity                                 strokeEntity = INVALID_ENTITY;
         std::optional<glm::vec2>               lastStamp;
+        GridEditor                             gridEditor;
         ViewportSlice                          slice;
         WorkingPlanes                          planes;
         NodeInspector                          inspector;

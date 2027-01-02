@@ -70,15 +70,20 @@ namespace gts::tools
             try
             {
                 planes.refresh(markerCatalog->viewport, draft->content, transform::resolvedWorldMatrix(world, root));
+                gridEditor.bind(markerCatalog->viewport, draft->content, planes);
             }
             catch (const std::exception& e)
             {
+                gridEditor   = {};
                 planes       = {};
                 state.status = e.what();
             }
         }
         else
-            planes = {};
+        {
+            planes     = {};
+            gridEditor = {};
+        }
         const auto* asset = drag.asset;
         slice.update(planes);
         if (root == INVALID_ENTITY)
