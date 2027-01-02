@@ -1,5 +1,9 @@
 #include "EngineToolInputCaptureComponent.h"
 #include <cmath>
+#include "ActiveCameraViewStateComponent.h"
+#include "DebugDrawPrimitives.h"
+#include "ECSWorld.h"
+#include "SliceRay.h"
 #include "GridEditor.h"
 #include "WorkingPlanes.h"
 #include "ToolPropertyTypes.h"
@@ -8,6 +12,46 @@
 #include <algorithm>
 namespace gts::tools
 {
+    std::optional<GridStroke> GridEditor::preview(ECSWorld&                 world,
+                                                  const WorkingPlanes&      planes,
+                                                  const ViewportEditing&    host,
+                                                  const scene::Composition& content,
+                                                  const glm::mat4&          frame)
+    {
+        auto& input = world.getSingleton<EngineToolInputCaptureComponent>();
+        if (!input.pointerOverViewport || input.worldConsumed || !world.hasAny<ActiveCameraViewStateComponent>())
+        {
+            cancel();
+            return std::nullopt;
+        }
+        input.worldConsumed = true;
+        const auto& camera  = world.getSingleton<ActiveCameraViewStateComponent>();
+        const auto  ray =
+            camera.valid ? buildToolPickRay(camera, input.viewportPointerX, input.viewportPointerY) : std::nullopt;
+        auto hover = ray ? cell(planes, *ray) : std::nullopt;
+        if (hover && !insideSlice(world, planes.point(grid->origin + grid->spacing * (glm::vec2(*hover) + .5f)).y))
+            hover.reset();
+        const bool commit = sample(input, hover);
+        if (stroke.cells.empty())
+            return std::nullopt;
+        const auto feedback = host.paint(content, stroke, nullptr);
+        profile             = feedback.message;
+        using debugdraw::DebugDrawColor;
+        for (const auto& line : feedback.lines)
+            debugdraw::line(world,
+                            glm::vec3(frame * glm::vec4(line.from, 1)),
+                            glm::vec3(frame * glm::vec4(line.to, 1)),
+                            line.warning ? DebugDrawColor::Orange : DebugDrawColor::Cyan,
+                            .028f);
+        if (!commit)
+            return std::nullopt;
+        auto finished = std::move(stroke);
+        dragging      = false;
+        visited.clear();
+        if (!feedback.changed)
+            return std::nullopt;
+        return finished;
+    }
     void GridEditor::cancel()
     {
         stroke = {};

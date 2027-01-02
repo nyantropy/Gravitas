@@ -2,6 +2,7 @@
 #include "ViewportEditing.h"
 #include <cstddef>
 #include <unordered_set>
+class ECSWorld;
 namespace gts::tools
 {
     struct EngineToolInputCaptureComponent;
@@ -17,9 +18,15 @@ namespace gts::tools
         void describe(ToolShellView& view) const;
         bool painting() const;
         void cancel();
-        bool sample(const EngineToolInputCaptureComponent& input, std::optional<glm::ivec2> hover);
+        std::optional<GridStroke> preview(ECSWorld&                 world,
+                                          const WorkingPlanes&      planes,
+                                          const ViewportEditing&    host,
+                                          const scene::Composition& content,
+                                          const glm::mat4&          frame);
 
         private:
+        bool sample(const EngineToolInputCaptureComponent& input, std::optional<glm::ivec2> hover);
+
         GridStroke                 stroke;
         std::unordered_set<size_t> visited;
         bool                       dragging = false;

@@ -92,10 +92,28 @@ namespace gts::tools
         if (!asset && drag.markerType.empty() && drag.effectId.empty() && !drag.pointLight)
         {
             clearAssetPreview(world);
+            if (gridEditor.painting())
+            {
+                try
+                {
+                    gridEditor.preview(world,
+                                       planes,
+                                       markerCatalog->viewport,
+                                       draft->content,
+                                       transform::resolvedWorldMatrix(world, root));
+                }
+                catch (const std::exception& e)
+                {
+                    gridEditor.cancel();
+                    state.status = e.what();
+                }
+                return;
+            }
             updatePlacement(ctx, state);
             updateBrush(world, state);
             return;
         }
+        gridEditor.cancel();
         auto& capture         = world.getSingleton<EngineToolInputCaptureComponent>();
         capture.worldConsumed = true;
         const bool released   = capture.primaryReleased;
