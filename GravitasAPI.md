@@ -3588,6 +3588,11 @@ placement. Previous and Next step through the host order. Frame retains
 the camera direction. Reset returns to Surface. Drop still projects down
 onto scene geometry. Plane selection does not edit the document.
 
+**Height slice** in a prefab's Details controls upper and lower world Y
+limits in metres. Leave one side unchecked for an open cut. Follow plane
+uses the selected plane's suggested limits. Frame slice centres the view
+inside the interval. Reset leaves the full scene visible.
+
 #### Scene composition
 
 Supply `config.tools.markerCatalog` (`MarkerToolCatalog.h`) at startup. Each

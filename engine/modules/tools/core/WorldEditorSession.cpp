@@ -895,7 +895,22 @@ namespace gts::tools
                 break;
             case ToolCommandType::EditViewport:
             {
-                if (command.value == "plane.frame")
+                if (command.value == "slice.frame")
+                {
+                    auto centre =
+                        planes.active() ? planes.point({}) : glm::vec3(transform::resolvedWorldMatrix(world, root)[3]);
+                    if (slice.lower && slice.upper)
+                        centre.y = .5f * (slice.top + slice.bottom);
+                    else if (slice.lower)
+                        centre.y = slice.bottom;
+                    else if (slice.upper)
+                        centre.y = slice.top;
+                    planes.frameView(
+                        world, draft->camera, centre, planes.active() ? glm::length(planes.active()->halfExtent) : 5.f);
+                }
+                else if (command.value.starts_with("slice."))
+                    slice.command(command);
+                else if (command.value == "plane.frame")
                 {
                     if (const auto* plane = planes.active())
                         planes.frameView(world,
@@ -1479,6 +1494,8 @@ namespace gts::tools
         }
         if (root != INVALID_ENTITY)
             planes.describe(world, view);
+        if (root != INVALID_ENTITY)
+            slice.describe(view);
         describeMarkers(ctx, view, selected);
         if (state.selection.size() > 1)
         {

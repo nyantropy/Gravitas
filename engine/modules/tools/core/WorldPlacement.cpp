@@ -78,6 +78,7 @@ namespace gts::tools
         else
             planes = {};
         const auto* asset = drag.asset;
+        slice.update(planes);
         if (!asset && drag.markerType.empty() && drag.effectId.empty() && !drag.pointLight)
         {
             clearAssetPreview(world);
