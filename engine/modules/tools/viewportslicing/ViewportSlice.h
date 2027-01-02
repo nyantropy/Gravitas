@@ -8,7 +8,7 @@ namespace gts::tools
     struct WorkingPlanes;
     struct ViewportSlice
     {
-        bool      lower = false, upper = false, follow = false;
+        bool      lower = false, upper = false, follow = false, keepBelow = false;
         float     bottom = 0, top = 3;
         void      command(const ToolCommand& input);
         void      describe(ToolShellView& view) const;

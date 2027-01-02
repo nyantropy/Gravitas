@@ -7,7 +7,12 @@ namespace gts::tools
 {
     void ViewportSlice::command(const ToolCommand& input)
     {
-        auto next   = *this;
+        auto next = *this;
+        if (input.value == "slice.context")
+        {
+            keepBelow = input.boolValue;
+            return;
+        }
         next.follow = false;
         if (input.value == "slice.reset")
             next = {};
@@ -45,6 +50,7 @@ namespace gts::tools
         const float b     = y + planes.frame[1].y * (range.y - plane->origin.y);
         bottom            = glm::min(a, b);
         top               = glm::max(a, b);
+        lower             = !keepBelow;
         if (top - bottom < .001f)
             lower = upper = false;
     }
@@ -58,6 +64,8 @@ namespace gts::tools
         section.title = "Height slice";
         auto& options = section.properties;
         options.push_back(boolProperty("slice.follow", "Follow plane", follow));
+        if (follow)
+            options.push_back(boolProperty("slice.context", "Keep below", keepBelow));
         options.push_back(boolProperty("slice.upper", "Upper cut", upper));
         options.push_back(floatProperty("slice.top", "Upper Y", top, -10000, 10000, .25f));
         options.push_back(boolProperty("slice.lower", "Lower cut", lower));
