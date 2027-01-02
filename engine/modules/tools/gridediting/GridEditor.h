@@ -1,5 +1,7 @@
 #pragma once
 #include "ViewportEditing.h"
+#include "SceneComposition.h"
+#include "GridDisplay.h"
 #include <cstddef>
 #include <unordered_set>
 class ECSWorld;
@@ -18,19 +20,31 @@ namespace gts::tools
         void describe(ToolShellView& view) const;
         bool painting() const;
         void cancel();
-        std::optional<GridStroke> preview(ECSWorld&                 world,
-                                          const WorkingPlanes&      planes,
-                                          const ViewportEditing&    host,
-                                          const scene::Composition& content,
-                                          const glm::mat4&          frame);
+        void invalidate();
+        std::optional<scene::Composition> preview(ECSWorld&                 world,
+                                                  const WorkingPlanes&      planes,
+                                                  const ViewportEditing&    host,
+                                                  const scene::Composition& content,
+                                                  const glm::mat4&          frame,
+                                                  const std::string&        selection,
+                                                  GridDisplay&              display);
+        const scene::Composition*         proposal() const;
+        const std::string&                message() const;
 
         private:
         bool sample(const EngineToolInputCaptureComponent& input, std::optional<glm::ivec2> hover);
 
         GridStroke                 stroke;
         std::unordered_set<size_t> visited;
-        bool                       dragging = false;
-        std::optional<glm::ivec2>  cell(const WorkingPlanes& planes, const EngineToolPickRay& ray) const;
+        bool                       dragging  = false;
+        bool                       shownDrag = false;
+        std::optional<glm::ivec2>
+        cell(const ECSWorld& world, const WorkingPlanes& planes, const EngineToolPickRay& ray) const;
+        std::optional<GridOverlay>        surface;
+        std::optional<GridStroke>         shown;
+        std::optional<scene::Composition> proposed;
+        glm::mat4                         placement{1};
+        std::string                       focus;
 
         std::optional<GridDescription> grid;
         uint32_t                       brush     = 0;

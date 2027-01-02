@@ -144,6 +144,7 @@ namespace gts::tools
         Entity                                 strokeEntity = INVALID_ENTITY;
         std::optional<glm::vec2>               lastStamp;
         GridEditor                             gridEditor;
+        GridDisplay gridDisplay;
         std::string                            gridFocus;
         ViewportSlice                          slice;
         WorkingPlanes                          planes;

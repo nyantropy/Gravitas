@@ -227,8 +227,8 @@ namespace gts::tools
         const auto limits = slice.interval();
         for (const auto& guide : markerPreview->guides)
         {
-            if (!gridFocus.empty() && (guide.gridPlane.empty() || guide.gridPlane != planes.selected))
-                continue;
+            if (!gridFocus.empty())
+                break;
             const auto  pose   = frame * guide.pose;
             const float radius = .5f * glm::dot(glm::abs(glm::vec3(pose[0].y, pose[1].y, pose[2].y)), guide.size);
             if (pose[3].y + radius < limits.x || pose[3].y - radius > limits.y)

@@ -50,7 +50,6 @@ namespace gts::tools
         glm::mat4   pose{1};
         glm::vec3   size{};
         glm::vec3   color{1};
-        std::string gridPlane{};
     };
 
     struct MarkerToolCatalog

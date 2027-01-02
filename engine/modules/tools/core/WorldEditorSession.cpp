@@ -169,8 +169,8 @@ namespace gts::tools
     {
         // Live scene edits share the undo stack but do not change the prefab's save point.
         markerPreview.reset();
+        gridEditor.invalidate();
         const bool changesDocument = !edit.liveTarget;
-        gridEditor.cancel();
         draft->history.record(std::move(edit), changesDocument);
         refreshSeconds = 0;
     }
@@ -183,11 +183,9 @@ namespace gts::tools
     void WorldEditorSession::resetViewportForDocument(const std::string& definitionId)
     {
         markerPreview.reset();
+        gridEditor.invalidate();
         if (definitionId == draft->definitionId)
-        {
-            gridEditor.cancel();
             return;
-        }
         gridFocus.clear();
         gridEditor = {};
         planes     = {};
@@ -235,6 +233,7 @@ namespace gts::tools
 
     void WorldEditorSession::leaveWorld(ECSWorld& world)
     {
+        gridDisplay.clear(world);
         gridEditor = {};
         slice      = {};
         slice.publish(world);
@@ -254,6 +253,7 @@ namespace gts::tools
     {
         if (sceneAnchor != INVALID_ENTITY && transform::findAttachment(world, sceneAnchor, draft->openedId) != root)
         {
+            gridDisplay.clear(world);
             auto markers          = std::move(markerCatalog);
             *this                 = WorldEditorSession{};
             markerCatalog         = std::move(markers);
@@ -334,8 +334,8 @@ namespace gts::tools
                                    EngineToolStateComponent&   state)
     {
         refreshSeconds = 0;
-        gridEditor.cancel();
         markerPreview.reset();
+        gridEditor.invalidate();
         if (!std::holds_alternative<TransformEdit>(edit.change))
             parentChoices.clear();
 
@@ -683,6 +683,7 @@ namespace gts::tools
             world.createSingleton<EngineToolCameraStateComponent>().resume = reload.camera;
         editCatalog.reset();
         markerPreview.reset();
+        gridEditor.invalidate();
         if (reload.document)
         {
             const auto anchor = reload.anchored ? prefabAnchor(world, reload.file) : INVALID_ENTITY;
@@ -728,6 +729,7 @@ namespace gts::tools
         else if (world.hasComponent<TransformComponent>(root))
             world.destroyEntity(root);
         markerPreview.reset();
+        gridEditor.invalidate();
         draft->content = content;
         std::erase_if(draft->effectTargets,
                       [&](const auto& pair)
@@ -765,6 +767,7 @@ namespace gts::tools
         {
             if (ctx.world.hasComponent<TransformComponent>(root))
                 ctx.world.destroyEntity(root);
+            gridDisplay.clear(ctx.world);
             auto markers      = std::move(markerCatalog);
             *this             = WorldEditorSession{};
             markerCatalog     = std::move(markers);

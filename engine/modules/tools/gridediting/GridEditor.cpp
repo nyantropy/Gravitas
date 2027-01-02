@@ -1,7 +1,9 @@
 #include "EngineToolInputCaptureComponent.h"
 #include <cmath>
 #include "ActiveCameraViewStateComponent.h"
-#include "DebugDrawPrimitives.h"
+#include <gtx/intersect.hpp>
+#include <limits>
+#include <utility>
 #include "ECSWorld.h"
 #include "SliceRay.h"
 #include "GridEditor.h"
@@ -12,52 +14,97 @@
 #include <algorithm>
 namespace gts::tools
 {
-    std::optional<GridStroke> GridEditor::preview(ECSWorld&                 world,
-                                                  const WorkingPlanes&      planes,
-                                                  const ViewportEditing&    host,
-                                                  const scene::Composition& content,
-                                                  const glm::mat4&          frame)
+    void GridEditor::invalidate()
     {
-        auto& input = world.getSingleton<EngineToolInputCaptureComponent>();
-        if (!input.pointerOverViewport || input.worldConsumed || !world.hasAny<ActiveCameraViewStateComponent>())
+        cancel();
+        surface.reset();
+        proposed.reset();
+        shown.reset();
+    }
+
+    const scene::Composition* GridEditor::proposal() const
+    {
+        return proposed ? &*proposed : nullptr;
+    }
+    const std::string& GridEditor::message() const
+    {
+        return profile;
+    }
+
+    std::optional<scene::Composition> GridEditor::preview(ECSWorld&                 world,
+                                                          const WorkingPlanes&      planes,
+                                                          const ViewportEditing&    host,
+                                                          const scene::Composition& content,
+                                                          const glm::mat4&          frame,
+                                                          const std::string&        selection,
+                                                          GridDisplay&              display)
+    {
+        if (!grid || (selection.empty() && !painting()))
         {
-            cancel();
+            display.clear(world);
+            invalidate();
             return std::nullopt;
         }
-        input.worldConsumed = true;
-        const auto& camera  = world.getSingleton<ActiveCameraViewStateComponent>();
-        const auto  ray =
-            camera.valid ? buildToolPickRay(camera, input.viewportPointerX, input.viewportPointerY) : std::nullopt;
-        auto hover = ray ? cell(planes, *ray) : std::nullopt;
-        if (hover && !insideSlice(world, planes.point(grid->origin + grid->spacing * (glm::vec2(*hover) + .5f)).y))
-            hover.reset();
-        const bool commit = sample(input, hover);
+        if (!surface || focus != selection || placement != frame)
+        {
+            invalidate();
+            placement = frame;
+            focus     = selection;
+            surface   = host.overlay ? host.overlay(content, *planes.active(), focus, nullptr, nullptr) : GridOverlay{};
+            display.draw(world, *surface, placement);
+            shown.reset();
+        }
+        auto& input  = world.getSingleton<EngineToolInputCaptureComponent>();
+        bool  commit = false;
+        if (painting() && input.pointerOverViewport && !input.worldConsumed &&
+            world.hasAny<ActiveCameraViewStateComponent>())
+        {
+            input.worldConsumed = true;
+            const auto& camera  = world.getSingleton<ActiveCameraViewStateComponent>();
+            const auto  ray =
+                camera.valid ? buildToolPickRay(camera, input.viewportPointerX, input.viewportPointerY) : std::nullopt;
+            auto hover = ray ? cell(world, planes, *ray) : std::nullopt;
+            commit     = sample(input, hover);
+        }
+        else
+            cancel();
         if (stroke.cells.empty())
+        {
+            profile.clear();
+            if (shown)
+                display.draw(world, *surface, placement);
+            shown.reset();
+            proposed.reset();
             return std::nullopt;
-        const auto feedback = host.paint(content, stroke, nullptr);
-        profile             = feedback.message;
-        using debugdraw::DebugDrawColor;
-        for (const auto& line : feedback.lines)
-            debugdraw::line(world,
-                            glm::vec3(frame * glm::vec4(line.from, 1)),
-                            glm::vec3(frame * glm::vec4(line.to, 1)),
-                            line.warning ? DebugDrawColor::Orange : DebugDrawColor::Cyan,
-                            .028f);
+        }
+        if (!shown || shown->operation != stroke.operation || shown->value != stroke.value ||
+            shown->start != stroke.start || shown->end != stroke.end || shown->cells != stroke.cells ||
+            shownDrag != dragging)
+        {
+            proposed            = content;
+            const auto feedback = host.paint(content, stroke, &*proposed);
+            profile             = feedback.message;
+            if (!feedback.changed)
+                proposed.reset();
+            if (host.overlay)
+                display.draw(world, host.overlay(content, *planes.active(), focus, &stroke, proposal()), placement);
+            shown     = stroke;
+            shownDrag = dragging;
+            if (!dragging)
+                proposed.reset();
+        }
         if (!commit)
             return std::nullopt;
-        auto finished = std::move(stroke);
-        dragging      = false;
+        dragging = false;
+        stroke   = {};
         visited.clear();
-        if (!feedback.changed)
-            return std::nullopt;
-        return finished;
+        return std::exchange(proposed, std::nullopt);
     }
     void GridEditor::cancel()
     {
         stroke = {};
         visited.clear();
         dragging = false;
-        profile.clear();
     }
     bool GridEditor::sample(const EngineToolInputCaptureComponent& input, std::optional<glm::ivec2> hover)
     {
@@ -120,7 +167,7 @@ namespace gts::tools
         if (!grid || !next || grid->key != next->key || next->operations.size() < brush ||
             (brush && next->operations.at(brush - 1).key != grid->operations.at(brush - 1).key))
         {
-            cancel();
+            invalidate();
             brush = 0;
             profile.clear();
         }
@@ -177,15 +224,38 @@ namespace gts::tools
         if (!profile.empty())
             options.push_back(readOnlyProperty("grid.profile", "Preview", profile));
     }
-    std::optional<glm::ivec2> GridEditor::cell(const WorkingPlanes& planes, const EngineToolPickRay& ray) const
+    std::optional<glm::ivec2>
+    GridEditor::cell(const ECSWorld& world, const WorkingPlanes& planes, const EngineToolPickRay& ray) const
     {
-        const auto uv = planes.coordinates(ray);
-        if (!uv || !grid)
+        const auto                inverse   = glm::inverse(placement);
+        const auto                eye       = glm::vec3(inverse * glm::vec4(ray.origin, 1));
+        const auto                direction = glm::vec3(inverse * glm::vec4(ray.direction, 0));
+        float                     distance  = std::numeric_limits<float>::max();
+        std::optional<glm::ivec2> result;
+        const auto                uv = planes.coordinates(ray);
+        const auto index    = uv ? glm::ivec2(glm::floor((*uv - grid->origin) / grid->spacing)) : glm::ivec2(-1);
+        bool       occupied = false;
+        bool       hit      = false;
+        for (const auto& triangle : surface->triangles)
+        {
+            occupied |= triangle.cell == index;
+            const auto& v = surface->vertices;
+            const auto  i = triangle.indices;
+            glm::vec2   barycentric;
+            float       t;
+            if (!glm::intersectRayTriangle(
+                    eye, direction, v.at(i.x).position, v.at(i.y).position, v.at(i.z).position, barycentric, t) ||
+                t < 0 || t >= distance || !insideSlice(world, ray.origin.y + ray.direction.y * t))
+                continue;
+            hit      = true;
+            result   = triangle.cell;
+            distance = t;
+        }
+        if (hit && (result || !uv || distance <= glm::distance(ray.origin, planes.point(*uv))))
+            return result;
+        if (!uv || occupied || !insideSlice(world, planes.point(*uv).y) ||
+            glm::any(glm::lessThan(index, glm::ivec2(0))) || glm::any(glm::greaterThanEqual(index, grid->size)))
             return std::nullopt;
-        const auto index = glm::floor((*uv - grid->origin) / grid->spacing);
-        if (glm::any(glm::lessThan(index, glm::vec2(0))) ||
-            glm::any(glm::greaterThanEqual(index, glm::vec2(grid->size))))
-            return std::nullopt;
-        return glm::ivec2(index);
+        return index;
     }
 } // namespace gts::tools

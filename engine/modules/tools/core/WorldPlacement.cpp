@@ -93,23 +93,31 @@ namespace gts::tools
         if (!asset && drag.markerType.empty() && drag.effectId.empty() && !drag.pointLight)
         {
             clearAssetPreview(world);
-            if (gridEditor.painting())
+            if (root != INVALID_ENTITY && markerCatalog && (!gridFocus.empty() || gridEditor.painting()))
             {
                 try
                 {
-                    const auto request = gridEditor.preview(world,
-                                                            planes,
-                                                            markerCatalog->viewport,
-                                                            draft->content,
-                                                            transform::resolvedWorldMatrix(world, root));
+                    auto request = gridEditor.preview(world,
+                                                      planes,
+                                                      markerCatalog->viewport,
+                                                      draft->content,
+                                                      transform::resolvedWorldMatrix(world, root),
+                                                      gridFocus,
+                                                      gridDisplay);
+                    if (!gridEditor.painting())
+                    {
+                        updatePlacement(ctx, state);
+                        updateBrush(world, state);
+                        return;
+                    }
                     if (!request)
                         return;
+                    const auto   message = gridEditor.message();
                     DocumentEdit change;
-                    change.before = change.after = draft->content;
-                    change.previous              = draft->selection;
-                    change.previousRoots         = draft->selectedRoots;
-                    const auto result = markerCatalog->viewport.paint(draft->content, *request, &change.after);
-                    if (result.changed)
+                    change.before        = draft->content;
+                    change.after         = std::move(*request);
+                    change.previous      = draft->selection;
+                    change.previousRoots = draft->selectedRoots;
                     {
                         // A brush may split or remove the selected patch. Keep its nearest surviving parent.
                         const auto* children = &change.after.children;
@@ -126,20 +134,23 @@ namespace gts::tools
                         apply(ctx, action, true, state);
                         record(std::move(action));
                     }
-                    state.status = result.message;
+                    state.status = message;
                 }
                 catch (const std::exception& e)
                 {
-                    gridEditor.cancel();
+                    gridEditor.invalidate();
+                    gridDisplay.clear(world);
                     state.status = e.what();
                 }
                 return;
             }
+            gridDisplay.clear(world);
             updatePlacement(ctx, state);
             updateBrush(world, state);
             return;
         }
-        gridEditor.cancel();
+        gridEditor.invalidate();
+        gridDisplay.clear(world);
         auto& capture         = world.getSingleton<EngineToolInputCaptureComponent>();
         capture.worldConsumed = true;
         const bool released   = capture.primaryReleased;

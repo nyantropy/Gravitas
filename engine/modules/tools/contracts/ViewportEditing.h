@@ -44,21 +44,42 @@ namespace gts::tools
         glm::ivec2              start{}, end{};
         std::vector<glm::ivec2> cells;
     };
+    struct GridVertex
+    {
+        glm::vec3 position;
+        glm::vec4 color;
+    };
+    struct GridTriangle
+    {
+        glm::uvec3                indices;
+        std::optional<glm::ivec2> cell;
+    };
     struct GridLine
     {
         glm::vec3 from, to;
-        bool      warning = false;
+        glm::vec4 color;
+        float     width;
+    };
+    struct GridOverlay
+    {
+        std::vector<GridVertex>   vertices;
+        std::vector<GridTriangle> triangles;
+        std::vector<GridLine>     lines;
     };
     struct GridFeedback
     {
-        bool                  changed = false;
-        std::string           message;
-        std::vector<GridLine> lines;
+        bool        changed = false;
+        std::string message;
     };
     struct ViewportEditing
     {
         std::vector<WorkingPlane> (*planes)(const scene::Composition&)                           = nullptr;
         std::optional<GridDescription> (*grid)(const scene::Composition&, const WorkingPlane&)   = nullptr;
         GridFeedback (*paint)(const scene::Composition&, const GridStroke&, scene::Composition*) = nullptr;
+        GridOverlay (*overlay)(const scene::Composition&,
+                               const WorkingPlane&,
+                               const std::string& selection,
+                               const GridStroke*,
+                               const scene::Composition* proposal)                               = nullptr;
     };
 } // namespace gts::tools
