@@ -23,6 +23,8 @@ float viewDistance(float z)
 
 void main()
 {
+    if (position.y < cam.heightClip.x || position.y > cam.heightClip.y)
+        discard;
     vec2 velocity = water.flowDisplacementTurbulence.xy;
     float turbulence = water.flowDisplacementTurbulence.w;
     float time = water.refractionFoamTime.z;

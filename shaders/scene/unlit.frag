@@ -25,5 +25,7 @@ pc;
 
 void main()
 {
+    if (fragWorldPosition.y < cam.heightClip.x || fragWorldPosition.y > cam.heightClip.y)
+        discard;
     outColor = applyDistanceFog(sceneBaseColor(texSampler), fragWorldPosition);
 }

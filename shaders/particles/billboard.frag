@@ -49,8 +49,12 @@ float shapeAlpha(vec2 uv, float shapeValue, float edgeSoftness)
     return 1.0 - smoothstep(0.08, 0.5, d);
 }
 
+layout(location = 6) in vec2 clipDistances;
+
 void main()
 {
+    if (any(lessThan(clipDistances, vec2(0))))
+        discard;
     vec4  sampled   = texture(texSampler, fragTexCoord);
     float maskAlpha = shapeAlpha(fragLocalCoord, fragSpriteShape, fragEdgeSoftness);
 

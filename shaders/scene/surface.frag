@@ -305,6 +305,8 @@ void accumulatePointLight(inout vec3 direct, uint i, bool useStorage, vec3 baseR
 
 void main()
 {
+    if (fragWorldPosition.y < cam.heightClip.x || fragWorldPosition.y > cam.heightClip.y)
+        discard;
     if (pc.materialFlags.x != 0)
     {
         outColor = applyDistanceFog(sceneBaseColor(baseColorSampler), fragWorldPosition);

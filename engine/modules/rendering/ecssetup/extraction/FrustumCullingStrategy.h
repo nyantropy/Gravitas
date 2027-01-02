@@ -22,6 +22,7 @@ class FrustumCullingStrategy
     bool          frozen  = false;
     FrustumPlanes frozenFrustum{};
     bool          frozenFrustumValid = false;
+    glm::vec2     cachedHeightClip{};
     FrustumPlanes cachedFrustum{};
     uint64_t      cachedContentVersion = 0;
     bool          cachedEnabled        = true;

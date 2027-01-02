@@ -16,8 +16,12 @@ layout(location = 2) out vec4 fragInstanceColor;
 #include "camera.glsl"
 #include "fog.glsl"
 
+layout(location = 6) out vec2 clipDistances;
+
 void main()
 {
+    float worldY = (inModel * vec4(inPosition, 1.0)).y;
+    clipDistances = vec2(worldY - cam.heightClip.x, cam.heightClip.y - worldY);
     gl_Position       = cam.proj * cam.view * inModel * vec4(inPosition, 1.0);
     fragTexCoord      = inTexCoord * inUvTransform.xy + inUvTransform.zw;
     fragColor         = inColor.rgb;

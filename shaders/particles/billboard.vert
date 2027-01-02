@@ -23,6 +23,8 @@ vec2 cornerForVertex(int index)
     return corners[index];
 }
 
+layout(location = 6) out vec2 clipDistances;
+
 void main()
 {
     vec2 corner       = cornerForVertex(gl_VertexIndex);
@@ -42,5 +44,7 @@ void main()
 
     vec4 viewCenter   = cam.view * vec4(inPositionSize.xyz, 1.0);
     vec4 viewPosition = viewCenter + vec4(rotated, 0.0, 0.0);
+    float worldY = inPositionSize.y + dot(rotated, cam.view[1].xy);
+    clipDistances = vec2(worldY - cam.heightClip.x, cam.heightClip.y - worldY);
     gl_Position       = cam.proj * viewPosition;
 }
