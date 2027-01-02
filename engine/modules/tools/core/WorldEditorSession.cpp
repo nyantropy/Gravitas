@@ -169,6 +169,7 @@ namespace gts::tools
     {
         // Live scene edits share the undo stack but do not change the prefab's save point.
         const bool changesDocument = !edit.liveTarget;
+        gridEditor.cancel();
         draft->history.record(std::move(edit), changesDocument);
         refreshSeconds = 0;
     }
@@ -197,6 +198,7 @@ namespace gts::tools
             planes = {};
             slice  = {};
         }
+        gridEditor.cancel();
         draft = std::move(next);
         draft->history.forgetTransient();
         liveTargets.clear();
@@ -322,6 +324,7 @@ namespace gts::tools
                                    EngineToolStateComponent&   state)
     {
         refreshSeconds = 0;
+        gridEditor.cancel();
         if (!std::holds_alternative<TransformEdit>(edit.change))
             parentChoices.clear();
 
@@ -904,7 +907,14 @@ namespace gts::tools
             case ToolCommandType::EditViewport:
             {
                 if (command.value.starts_with("grid."))
+                {
                     gridEditor.command(command);
+                    if (gridEditor.painting())
+                    {
+                        placing    = INVALID_ENTITY;
+                        brush.tool = scene::TerrainTool::Off;
+                    }
+                }
                 else if (command.value == "slice.frame")
                 {
                     auto centre =

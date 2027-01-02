@@ -96,11 +96,26 @@ namespace gts::tools
             {
                 try
                 {
-                    gridEditor.preview(world,
-                                       planes,
-                                       markerCatalog->viewport,
-                                       draft->content,
-                                       transform::resolvedWorldMatrix(world, root));
+                    const auto request = gridEditor.preview(world,
+                                                            planes,
+                                                            markerCatalog->viewport,
+                                                            draft->content,
+                                                            transform::resolvedWorldMatrix(world, root));
+                    if (!request)
+                        return;
+                    DocumentEdit change;
+                    change.before = change.after = draft->content;
+                    change.previous              = draft->selection;
+                    change.previousRoots         = draft->selectedRoots;
+                    const auto result = markerCatalog->viewport.paint(draft->content, *request, &change.after);
+                    if (result.changed)
+                    {
+                        CompositionEdit action;
+                        action.change = std::move(change);
+                        apply(ctx, action, true, state);
+                        record(std::move(action));
+                    }
+                    state.status = result.message;
                 }
                 catch (const std::exception& e)
                 {
