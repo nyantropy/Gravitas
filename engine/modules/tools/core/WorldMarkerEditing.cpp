@@ -207,18 +207,26 @@ namespace gts::tools
         {
             world.getSingleton<EngineToolStateComponent>().status = error.what();
         }
-        for (const auto& entry : content.markers(frame))
+        // Find authored markers once before attaching preview children. A separate tree
+        // search per marker is expensive in large compositions with many editable cells.
+        std::vector<std::pair<Entity, const scene::Node*>> markers;
+        world.forEachNonstructural<const scene::CompositionNodeComponent>(
+            [&](Entity entity, const scene::CompositionNodeComponent& instance)
+            {
+                if (instance.markerId.empty())
+                    return;
+                const auto* node = findNode(world, entity);
+                if (node && node->marker && node->marker->id == instance.markerId)
+                    markers.emplace_back(entity, node);
+            });
+        for (const auto& [entity, node] : markers)
         {
-            const auto entity = scene::findMarker(world, root, entry.node.marker->id);
-            if (entity == INVALID_ENTITY)
-                continue;
-            if (std::holds_alternative<std::monostate>(entry.node.source) &&
-                !world.hasComponent<BoundsComponent>(entity))
+            if (std::holds_alternative<std::monostate>(node->source) && !world.hasComponent<BoundsComponent>(entity))
                 world.addComponent(entity, BoundsComponent{{-.2f, 0, -.2f}, {.2f, .4f, .2f}});
-            const auto type = std::ranges::find(types, entry.node.marker->type, &MarkerType::id);
+            const auto type = std::ranges::find(types, node->marker->type, &MarkerType::id);
             if (view.isolated && type != types.end() && !type->previewModel.empty())
             {
-                const auto previewName = "@preview:" + entry.node.marker->id;
+                const auto previewName = "@preview:" + node->marker->id;
                 if (transform::findAttachment(world, entity, previewName) == INVALID_ENTITY)
                 {
                     try
