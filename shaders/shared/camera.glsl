@@ -26,5 +26,6 @@ layout(set = 0, binding = 0) uniform CameraUBO
     // x selects the spot, y and z select the two point-light shadow maps.
     // w is zero for a full-resolution 3x3 filter, otherwise the single-tap resolution divisor.
     ivec4 shadowIndices;
+    vec4 heightClip;
 }
 cam;

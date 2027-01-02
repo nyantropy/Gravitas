@@ -34,6 +34,7 @@ void LightingPreparationStage::uploadLitViews(const std::span<const CameraUpload
     for (const auto& view : views)
     {
         auto uniforms = makeCameraUbo(view.viewMatrix, view.projMatrix, view.cameraWorldPosition, view.lighting);
+        uniforms.heightClip = glm::vec4(view.heightClip, 0, 0);
         if (!mainView || &view != &views.front())
             uniforms.shadowIndices = glm::ivec4(-1);
         resources.uploadCameraViewFrame(frameIndex, view.cameraViewID, uniforms, view.lighting.environment);

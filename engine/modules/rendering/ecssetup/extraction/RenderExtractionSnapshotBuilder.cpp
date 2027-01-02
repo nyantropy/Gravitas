@@ -1,5 +1,6 @@
 #include "RenderExtractionSnapshotBuilder.h"
 
+#include "clipping/HeightClip.h"
 #include <array>
 #include "ActiveCameraViewSystem.h"
 #include "CameraGpuComponent.h"
@@ -61,6 +62,7 @@ RenderExtractionSnapshot& RenderExtractionSnapshotBuilder::build(ECSWorld& world
             (lighting.shadowSpot >= 0 && camera.lighting.shadowViewProjection != lighting.shadowViewProjection);
         for (uint32_t slot = 0; slot < gts::rendering::MaxPointShadows; ++slot)
             shadowVolumeChanged[slot + 1] = camera.lighting.pointShadowVolume(slot) != lighting.pointShadowVolume(slot);
+        camera.heightClip=gts::rendering::activeHeightClip(world);
         camera.cameraViewID        = snapshot.cameraViewID;
         camera.viewMatrix          = snapshot.cameraViewMatrix;
         camera.projMatrix          = cameraProjectionMatrix;

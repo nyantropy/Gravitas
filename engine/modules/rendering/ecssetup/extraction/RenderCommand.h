@@ -81,6 +81,7 @@ struct CameraUploadCommand
     glm::mat4                         viewMatrix          = glm::mat4(1.0f);
     glm::mat4                         projMatrix          = glm::mat4(1.0f);
     glm::vec3                         cameraWorldPosition = {0.0f, 0.0f, 0.0f};
+    glm::vec2 heightClip{-1.e30f,1.e30f};
     gts::rendering::LightingFrameData lighting            = gts::rendering::defaultLightingFrameData();
     // The spotlight uses one face in slot zero. Each point uses six faces in its own image.
     std::array<std::vector<ShadowFace>, gts::rendering::ShadowMapCount> shadowMaps;

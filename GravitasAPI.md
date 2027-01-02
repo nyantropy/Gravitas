@@ -3593,6 +3593,11 @@ limits in metres. Leave one side unchecked for an open cut. Follow plane
 uses the selected plane's suggested limits. Frame slice centres the view
 inside the interval. Reset leaves the full scene visible.
 
+`clipping/HeightClip.h` supplies `gts::rendering::setHeightClip` on a
+camera entity. Pass increasing world Y limits or an empty optional to clear
+them. `activeHeightClip` returns the current camera's effective limits.
+Clipping leaves entity visibility, lighting, shadow casters and physics intact.
+
 #### Scene composition
 
 Supply `config.tools.markerCatalog` (`MarkerToolCatalog.h`) at startup. Each

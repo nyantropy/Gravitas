@@ -47,6 +47,7 @@ list(FILTER RENDERING_SOURCES EXCLUDE REGEX "/core/material/")
 # Compiled configuration operations belong to the lightweight window target.
 list(FILTER RENDERING_SOURCES EXCLUDE REGEX "/core/init/(GraphicsSettings|RenderSettings|GraphicsRuntimeState)\\.cpp$")
 list(APPEND RENDERING_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/scene/clipping/HeightClip.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/scene/RendererSceneFeature.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/scene/internal/RendererCameraSceneFeature.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/scene/internal/RendererGeometrySceneFeature.cpp"
